@@ -556,12 +556,19 @@ FADE_LOG=/tmp/almahdy-fade-log.txt \
   || FADE_VERDICT=${PIPESTATUS[0]}
 FADE_SPAN=$(sed -n 's/^FADE_SPAN_MS=\([0-9][0-9]*\).*/\1/p' /tmp/fadecheck.txt 2>/dev/null | tail -1)
 if [ "$ANIM_SCALES" = "zero" ]; then
-  # With animations off the question is not how long the fade took, it is that the cover leaves and
-  # the app is up. The span is printed beside it so the two runs can be compared, and it is not
-  # asserted here: this run has no standing to make a timing claim, and a green from a claim a run
-  # cannot support is the defect this whole change is about.
+  # The span is the whole point of this run. The ramp replaced an Animator precisely so that
+  # animator_duration_scale could not scale the fade, so this is the run that proves it - with the
+  # same 120 to 400 ms window as default mode, not a looser one. A span that comes back near 21 ms
+  # here means the ramp is being scaled after all, or its six steps are coalescing into one frame,
+  # and the fix did not fix what it said it fixed. "No stuck cover" is not this run's assertion: the
+  # backstop post guarantees that on every run, and it would hide exactly the failure this run exists
+  # to catch.
   in_front || fail "with the animation scales at 0.0 the app is not the window in front after the cover"
-  echo "PASS: with the animation scales at 0.0 the cover left and the app is up (fade span ${FADE_SPAN:-UNREADABLE} ms, not asserted on this run)"
+  [ -n "$FADE_SPAN" ] || fail "the fade span could not be read from the app's own lines, so 'the cover faded with animations off' was never measured"
+  if [ "$FADE_SPAN" -lt 120 ] || [ "$FADE_SPAN" -gt 400 ]; then
+    fail "with the device's animation scales at 0.0 the cover's hand-over measured ${FADE_SPAN} ms: the ramp is scaled by the setting after all, or its steps coalesced into one frame"
+  fi
+  echo "PASS: with the device's animation scales at 0.0 the cover still faded over ${FADE_SPAN} ms and the app is up - the fade does not depend on the setting"
 else
   [ -n "$FADE_SPAN" ] || fail "the fade span could not be read from the app's own lines, so 'the cover faded' was never measured"
   if [ "$FADE_SPAN" -lt 120 ] || [ "$FADE_SPAN" -gt 400 ]; then
