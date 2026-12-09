@@ -44,7 +44,11 @@ function arg(name, dflt = null) {
    shape datum-dl-worker's PRODUCTS table lists, and it is the only thing a product has to get right. */
 export function webTag(product, build) {
   if (!/^[a-z][a-z0-9-]*$/.test(String(product || ''))) throw new Error('bad product name: ' + product);
-  if (!/^\d+$/.test(String(build || ''))) throw new Error('bad build number: ' + build);
+  /* The build id is derived from the commit (build-id.py --from-commit), so it is a short sha as often
+     as it is a counter. Refusing anything that is not digits made the derived id unpublishable, which is
+     how the deploy at vc8c25fd reached its publish step and stopped. What matters is that the id is one
+     path segment: lowercase, no slashes, no dots that could climb out of the tag. */
+  if (!/^[0-9a-z][0-9a-z_-]*$/.test(String(build || ''))) throw new Error('bad build id: ' + build);
   return `${product}-web-v${build}`;
 }
 
