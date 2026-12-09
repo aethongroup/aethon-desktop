@@ -53,7 +53,11 @@ open_panel() { a shell am start -n "$PANEL" --ez aethon_control_panel true >/dev
 panel_front() { # retries until mCurrentFocus is LUCID, at most ~5s
   _i=0
   while [ "$_i" -lt 10 ]; do
-    a shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
+    # The 1.9.86 run made ten of these during a live task and ActivityTaskManager logged no START at
+    # all, while the same command after the task produced one. Keep the answer instead of discarding
+    # it: an am start that says why it did nothing is the only way to stop guessing at this.
+    _out=$(a shell am start -n "$PANEL" --ez aethon_control_panel true 2>&1 | tr -d '\r' | tr '\n' ' ')
+    note "am start attempt $_i: $_out"
     sleep 0.5
     if front | grep -q 'com.aethon.lucid'; then return 0; fi
     _i=$((_i+1))
