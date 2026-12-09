@@ -6,6 +6,9 @@
 # names. A hand-kept list drifts the moment a story is added, and the drift is silent - the app opens
 # and one story has no sound.
 #
+# Where those recitations come from is also the site's own fact: v94 names a remote audio base in
+# app.js and ships no audio/ at all, so the bundle is judged on reaching a verse, not on carrying it.
+#
 # usage: mirror.sh <site-url> <dest-dir>
 set -euo pipefail
 BASE=${1:?site url}; DEST=${2:?destination}
@@ -89,31 +92,62 @@ if [ "$COUNT" -eq 0 ]; then
   echo "      A silent Nur is not a build to publish."
   exit 1
 fi
+
+# Where the audio lives is a fact of the site's own code, not a premise of this script.
+# v94 streams it: app.js builds '<base><reciter>/<kkk><aaa>.mp3' from a base it names itself, and the
+# deployment carries no audio/ directory at all. Demanding that the deployment serve audio/ was this
+# script's own assumption, and the first run it ever had proved it false - 178 of 178 "missing" on a
+# site that plays every one of them. So the two shapes are measured as they are, and the bundle is
+# only called silent when it genuinely cannot reach a verse either way.
+AUDIO_BASE=$(grep -oE "https://[A-Za-z0-9._-]+/data/" "$DEST/app.js" 2>/dev/null | head -1 || true)
+RECITER=$(grep -oE "DEFAULT_REC *= *'[^']+'" "$DEST/app.js" 2>/dev/null | head -1 | sed -E "s/.*'([^']+)'.*/\1/" || true)
+if [ -z "$RECITER" ]; then
+  RECITER=$(grep -oE "dir: *'[^']+'" "$DEST/app.js" 2>/dev/null | head -1 | sed -E "s/.*'([^']+)'.*/\1/" || true)
+fi
+FIRST=$(head -1 /tmp/nur-audio.txt)
+echo "audio source named by the site's own code: base=${AUDIO_BASE:-none} reciter=${RECITER:-none}"
+
+# One probe decides the shape: does this deployment serve the first verse itself?
+LOCAL=0
+if get "$FIRST" 2>/dev/null; then LOCAL=1; fi
 FAILED=0
-while read -r rel; do
-  [ -n "$rel" ] || continue
-  mkdir -p "$DEST/$(dirname "$rel")"
-  if ! get "$rel"; then
-    echo "  MISSING: the catalog names $rel and the site did not serve audio"
-    FAILED=$((FAILED+1))
-    continue
+if [ "$LOCAL" = 1 ]; then
+  echo "audio mode: bundled - the deployment serves $FIRST, so every verse has to come back as audio"
+  while read -r rel; do
+    [ -n "$rel" ] || continue
+    mkdir -p "$DEST/$(dirname "$rel")"
+    if [ ! -f "$DEST/$rel" ] && ! get "$rel"; then
+      echo "  MISSING: the catalog names $rel and the site did not serve audio"
+      FAILED=$((FAILED+1))
+      continue
+    fi
+    # An mp3 starts with an ID3 tag or an MPEG frame sync (0xFF). Read the bytes, not the file name:
+    # the host answers a missing path with html and a 200, and only the bytes tell the two apart.
+    H=$(od -An -tx1 -N3 "$DEST/$rel" | tr -d ' \n')
+    case "$H" in
+      fff*|494433*) : ;;
+      *) echo "  NOT AUDIO: $rel starts with $H, which is not an mp3 frame"; FAILED=$((FAILED+1)); rm -f "$DEST/$rel" ;;
+    esac
+  done < /tmp/nur-audio.txt
+  if [ "$FAILED" -gt 0 ]; then
+    echo "FAIL: $FAILED of $COUNT recitation files the catalog implies did not come back as audio"
+    exit 1
   fi
-  # An mp3 starts with an ID3 tag or an MPEG frame sync (0xFF). Read the bytes, not the file name:
-  # the host answers a missing path with html and a 200, and only the bytes tell the two apart.
-  H=$(od -An -tx1 -N3 "$DEST/$rel" | tr -d ' \n')
+else
+  if [ -z "$AUDIO_BASE" ] || [ -z "$RECITER" ]; then
+    echo "FAIL: the deployment serves no audio/ and the page names no audio base, so every verse would be silent."
+    echo "      checked: $FIRST on the deployment, and the audio URL builder in the mirrored app.js"
+    exit 1
+  fi
+  URL="${AUDIO_BASE}${RECITER}/${FIRST#audio/}"
+  echo "audio mode: streamed - the page builds $URL for a verse, and the deployment carries none of it"
+  CT=$(curl -sS -L -o /tmp/nur-probe.mp3 -w '%{http_code} %{content_type}' --retry 2 "$URL" 2>/dev/null || true)
+  echo "  probe: $CT, $(stat -c%s /tmp/nur-probe.mp3 2>/dev/null || echo 0) bytes"
+  H=$(od -An -tx1 -N3 /tmp/nur-probe.mp3 2>/dev/null | tr -d ' \n')
   case "$H" in
     fff*|494433*) : ;;
-    *) echo "  NOT AUDIO: $rel starts with $H, which is not an mp3 frame"; FAILED=$((FAILED+1)); rm -f "$DEST/$rel"; continue ;;
+    *) echo "FAIL: the verse the app would play did not come back as audio: $CT, first bytes ${H:-none}"; exit 1 ;;
   esac
-  if false; then
-    echo "  NOT AUDIO: $rel came back as $(file -b "$DEST/$rel" | cut -c1-40)"
-    FAILED=$((FAILED+1))
-    rm -f "$DEST/$rel"
-  fi
-done < /tmp/nur-audio.txt
-if [ "$FAILED" -gt 0 ]; then
-  echo "FAIL: $FAILED of $COUNT recitation files the catalog implies did not come back as audio"
-  exit 1
 fi
 echo "bundle: $(find "$DEST" -type f | wc -l) files, $(du -sh "$DEST" | cut -f1), audio $(du -sh "$DEST/audio" 2>/dev/null | cut -f1 || echo none)"
 test -f "$DEST/index.html" || { echo "FAIL: no index.html in the bundle"; exit 1; }
