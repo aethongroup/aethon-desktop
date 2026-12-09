@@ -6,15 +6,10 @@
 # there. verify/windows-check.ps1 is byte-identical to what the lane wrote.
 name: windows-verify-desktop-agent
 
+# Dispatch only. The tree it runs lives on verify/lucid-desk-agent-windows, not on main, so a push
+# trigger here would fire a job that measures nothing on every commit that touches this file.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'lucid-desk-agent-src/src/**'
-      - 'lucid-desk-agent-src/ps/**'
-      - 'lucid-desk-agent-src/verify/**'
-      - '.github/workflows/windows-verify-desktop-agent.yml'
 
 jobs:
   verify:
@@ -34,7 +29,11 @@ jobs:
         shell: pwsh
         run: node --test "test/**/*.test.js"
 
+      # Measured even when the unit tests are red: the tests and the primitives are
+      # separate evidence, and a red test must not hide what the machine could say
+      # about capture, input, UIA and the clipboard. The job still fails on either.
       - name: Windows primitive check
+        if: always()
         shell: pwsh
         run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/windows-check.ps1 -OutDir artifacts
 
