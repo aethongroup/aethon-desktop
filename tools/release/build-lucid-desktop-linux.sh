@@ -209,12 +209,20 @@ test "$(grep -c 'ab-dot' rb/www/lucid-device.js)" -ge 1 || { echo "FAIL: the pac
 # run sat waiting for an AppImage that never arrived. One pattern, the one the app actually carries.
 pkill -f 'appimage_extracted' || true
 # Prove the cleanup instead of trusting it: an instance left behind holds Electron's single-instance
-# lock, the next launch exits, and the gate that needs a page then reports no page at all. This pattern
-# does not match this script's own command line, so it can only match the app.
-for _ in 1 2 3 4 5; do pgrep -f 'appimage_extracted' >/dev/null || break; sleep 1; done
-if pgrep -f 'appimage_extracted' >/dev/null; then
+# lock, the next launch exits, and the gate that needs a page then reports no page at all. The first
+# version of this check did exactly that on run 48282906248 - the app was still running five seconds
+# after pkill, so pkill's signal is not enough on its own: escalate to SIGKILL, then judge.
+for _ in 1 2 3 4 5; do
+  pids=$(pgrep -f '/appimage_extracted_' || true)
+  [ -z "$pids" ] && break
+  kill $pids 2>/dev/null || true
+  sleep 1
+done
+pids=$(pgrep -f '/appimage_extracted_' || true)
+if [ -n "$pids" ]; then kill -9 $pids 2>/dev/null || true; sleep 1; fi
+if pgrep -f '/appimage_extracted_' >/dev/null; then
   echo "FAIL: the launched app is still running after cleanup, so the next launch would hit the single-instance lock"
-  pgrep -af 'appimage_extracted' | head -3
+  pgrep -af '/appimage_extracted_' | head -3
   exit 1
 fi
 sleep 3
