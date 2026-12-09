@@ -1,7 +1,11 @@
 import puppeteer from 'puppeteer-core';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const UA='Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
-const U=process.env.BASE||'https://cortex-datum.pages.dev';
+const U = process.env.BASE;
+if (!U) {
+  console.error('FAIL: BASE is not set. This script measures the site you name, and a default would measure production while claiming to measure a build. Example: BASE=https://<deployment>.cortex-datum.pages.dev node sasweep2.mjs');
+  process.exit(1);
+}
 const AUDIT=`(function(){
   const cs=getComputedStyle(document.documentElement);
   const g=k=>parseFloat(cs.getPropertyValue(k))||0;

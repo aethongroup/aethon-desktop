@@ -1,7 +1,11 @@
 import puppeteer from 'puppeteer-core';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-gpu']});
-const URL=process.env.U||'https://cortex-datum.pages.dev/';
+const URL = process.env.U;
+if (!URL) {
+  console.error('FAIL: U is not set. This script measures the site you name, and a default would measure production while claiming to measure a build. Example: U=https://<deployment>.cortex-datum.pages.dev/ node aud.mjs');
+  process.exit(1);
+}
 const langs=(process.env.L||'en').split(','); const themes=(process.env.T||'dark').split(',');
 for(const lang of langs)for(const th of themes){
  const p=await b.newPage(); const errs=[];

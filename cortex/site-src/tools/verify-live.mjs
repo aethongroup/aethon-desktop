@@ -4,7 +4,11 @@
 // index with fresh assets (or the reverse) fails here.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-const LIVE = process.env.LIVE || 'https://cortex-datum.pages.dev';
+const LIVE = process.env.LIVE;
+if (!LIVE) {
+  console.error('FAIL: LIVE is not set. This script measures the site you name, and a default would measure production while claiming to measure a build. Example: LIVE=https://<deployment>.cortex-datum.pages.dev node verify-live.mjs');
+  process.exit(1);
+}
 const root = process.env.ROOT || 'public';
 const md5 = (b) => createHash('md5').update(b).digest('hex');
 const get = async (u) => { const r = await fetch(u + (u.includes('?') ? '&' : '?') + 'cb=' + Math.random().toString(36).slice(2)); return { status: r.status, buf: Buffer.from(await r.arrayBuffer()) }; };

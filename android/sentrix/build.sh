@@ -34,9 +34,7 @@ fi
 # manifest sat at 2.2.13 / 21 while the live releases were 2.2.24 / 33, so a build without VC and VN
 # produced the older number in silence and the only thing that caught it was the publish guard.
 # Refuse instead, the same way this script refuses to run without the keystore.
-VC=${VC:-}
-VN=${VN:-}
-[ -n "$VC" ] || { echo "FAIL: VC is not set. The versionCode is an input - a default goes stale and ships a number that installs over nothing. Example: VC=34 VN=2.2.25 ./build.sh"; exit 1; }
+[ -n "${VC:-}" ] || { echo "FAIL: VC is not set. The versionCode is an input - a default goes stale and ships a number that installs over nothing. Example: VC=34 VN=2.2.25 ./build.sh"; exit 1; }
 [ -n "$VN" ] || { echo "FAIL: VN is not set. The versionName is an input for the same reason. Example: VC=34 VN=2.2.25 ./build.sh"; exit 1; }
 case "$VC" in *[!0-9]*|'') echo "FAIL: VC='$VC' is not a whole number"; exit 1;; esac
 case "$VN" in *[!0-9.]*|'') echo "FAIL: VN='$VN' is not a dotted version"; exit 1;; esac

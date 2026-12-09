@@ -36,7 +36,8 @@ for i in $(seq 1 12); do
   [ "$GOT" = "$WANT" ] && break
   sleep 5
 done
-[ "$GOT" = "$WANT" ] || fail "the host serves ${GOT:-nothing} for app.css, not $WANT"
+[ -n "$GOT" ] || GOT="(no answer)"
+[ "$GOT" = "$WANT" ] || fail "the host serves $GOT for app.css, not $WANT"
 echo "   app.css $GOT"
 
 echo "== 4/5 the mask answers as an image"

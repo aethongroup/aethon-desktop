@@ -149,7 +149,16 @@ def scan(path):
             # a fallback inside a message is text: it prints "nothing" instead of blank and decides
             # nothing.
             continue
-        for m in list(SH.finditer(line)) + list(JS.finditer(line)):
+        # A shell expansion is only a shell expansion in a shell file. `${d===0?"cur":""}` inside a
+        # JavaScript template literal is the app's own expression, and reading its `===` as a default
+        # made the lint report UI code as a gate with a fallback.
+        ext = os.path.splitext(path)[1].lower()
+        matches = []
+        if ext in ('.sh', '.bash', '.yml', '.yaml'):
+            matches += list(SH.finditer(line))
+        if ext in ('.js', '.mjs'):
+            matches += list(JS.finditer(line))
+        for m in matches:
             var, default = m.group(1), m.group(3) if m.re is SH else m.group(2)
             default = default.strip().strip('\'"')
             if default == '' and re.search(r'-[nz]\s+"?\$\{?' + re.escape(var), line):

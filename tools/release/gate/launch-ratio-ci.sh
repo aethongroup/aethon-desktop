@@ -11,8 +11,8 @@ set -uo pipefail
 : "${PKG:?launch-ratio-ci.sh needs PKG}"
 : "${REFAPK:?launch-ratio-ci.sh needs REFAPK}"
 : "${REFPKG:?launch-ratio-ci.sh needs REFPKG}"
-MODE=${MODE:-ratio}
-KNOWN_BAD=${KNOWN_BAD:-false}
+: "${MODE:?launch-ratio-ci.sh needs MODE - ratio, legacy or both; the workflow passes it and a hand run must too}"
+: "${KNOWN_BAD:?launch-ratio-ci.sh needs KNOWN_BAD - true or false; the workflow passes it and a hand run must too}"
 
 echo "app under test: $PKG $(sha256sum "$APK" | cut -d' ' -f1)"
 echo "reference     : $REFPKG $(sha256sum "$REFAPK" | cut -d' ' -f1)"

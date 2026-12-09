@@ -33,7 +33,7 @@ set -uo pipefail
 : "${PKG:?launch-ratio.sh needs PKG - the package the app declares}"
 : "${REFAPK:?launch-ratio.sh needs REFAPK - the reference APK built from tools/release/gate/refapp}"
 : "${REFPKG:?launch-ratio.sh needs REFPKG - usually com.aethon.refgate}"
-RUNS=${RUNS:-3}
+: "${RUNS:?launch-ratio.sh needs RUNS - how many launches per app; a median needs at least three, and a default would pick that number for you}"
 OUT=${OUT:-ev/ratio}
 TAP_BUDGET_MS=${TAP_BUDGET_MS:-3000}
 mkdir -p "$OUT"
@@ -177,7 +177,7 @@ measure() {
   else
     # A build that carries its own pagepaint line gets it printed; one that does not is NA, not a fail.
     probe=$(grep -o 'pagepaint ms=[0-9]*' "$log" 2>/dev/null | tail -1 | sed 's/[^0-9]//g')
-    probe=${probe:-NA}
+    [ -n "$probe" ] || probe=NA   # NA is this line's own word for "the build printed no pagepaint", not a number
   fi
   # Counted, never failed on: an ANR line is a fact about this run, and this gate's verdict is the
   # ratio. Failing on it would put the host back in charge of the answer.
@@ -222,7 +222,7 @@ done
 # the run it came from, not something the next green run does for itself.
 ANR_TOTAL=0
 for v in "${APP_ANR[@]}"; do case "$v" in ''|*[!0-9]*) continue;; esac; ANR_TOTAL=$(( ANR_TOTAL + v )); done
-ANR_BASE_FILE=${ANR_BASE_FILE:-$(dirname "$0")/anr-baseline.txt}
+[ -n "${ANR_BASE_FILE:-}" ] || ANR_BASE_FILE="$(dirname "$0")/anr-baseline.txt"
 ANR_BASE=$(head -1 "$ANR_BASE_FILE" 2>/dev/null | tr -dc '0-9')
 echo "  anr lines across the app launches: $ANR_TOTAL (accepted baseline: ${ANR_BASE:-none})"
 if [ -z "$ANR_BASE" ]; then

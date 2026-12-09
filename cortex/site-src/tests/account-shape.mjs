@@ -6,7 +6,11 @@
 // This test feeds the page shapes the script has not produced yet - absent, flat, wrapped, and a long label -
 // and measures the layout, so a change on the shared side shows up here rather than on a phone.
 import puppeteer from 'puppeteer-core';
-const BASE = process.env.BASE || 'https://cortex-datum.pages.dev';
+const BASE = process.env.BASE;
+if (!BASE) {
+  console.error('FAIL: BASE is not set. This script measures the site you name, and a default would measure production while claiming to measure a build. Example: BASE=https://<deployment>.cortex-datum.pages.dev node account-shape.mjs');
+  process.exit(1);
+}
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
 const SCRIPT = 'https://datumhq.pages.dev/datum-account.js';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

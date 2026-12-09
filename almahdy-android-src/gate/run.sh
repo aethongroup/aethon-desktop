@@ -283,8 +283,11 @@ grep -q "pagepaint ms=" /tmp/almahdy-cold-log.txt \
 # the system's "isn't responding" dialog is not evidence about what the app drew, and its presence in
 # the strip is evidence about the launch: it is the one line that says the app failed to answer the
 # main thread while the capture loop was loading the device.
-ANR_FRAMES=$(grep -c "Not Responding" /tmp/frames/ts.txt 2>/dev/null || true)
-ANR_FRAMES=${ANR_FRAMES:-0}
+# The count is only a count if the timeline was there to count. Defaulting to 0 said "no dialog was in
+# focus" about a file that was never read.
+[ -s /tmp/frames/ts.txt ] || { echo "FAIL: the frame timeline /tmp/frames/ts.txt is missing or empty, so the not-responding count measured nothing"; exit 1; }
+ANR_FRAMES=$(grep -c "Not Responding" /tmp/frames/ts.txt || true)
+[ -n "$ANR_FRAMES" ] || { echo "FAIL: /tmp/frames/ts.txt gave no count, so the not-responding check measured nothing"; exit 1; }
 echo "strip: $ANR_FRAMES frame(s) had the system's not-responding dialog in focus"
 if [ "$ANR_FRAMES" -gt 0 ] 2>/dev/null; then
   adb root >/dev/null 2>&1 || true
