@@ -1,0 +1,67 @@
+name: CORTEX cold start, responsive or ANR (the number behind the ANR line)
+# The device gate reported an ANR on cold start on 5.16.18 without a number. This runs three cold
+# starts on one device and prints, per run: how long am start took, when the page first painted, and
+# whether an ANR or a crash was logged. A slow start and a blocked main thread look the same in a
+# single ANR line; they do not look the same here.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The build run whose artifact holds the APK
+        required: true
+        type: string
+      artifact:
+        description: Artifact name from that run
+        required: true
+        type: string
+      runs:
+        description: How many cold starts to measure
+        required: false
+        default: '3'
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cortex-anr-probe-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  anr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: The APK that was built
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          name: ${{ inputs.artifact }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+      - name: Name it the way the probe looks for it
+        run: |
+          set -e
+          found=$(ls apk/CORTEX-*Android-*.apk 2>/dev/null | head -1)
+          test -n "$found" || { echo "FAIL: the artifact holds no CORTEX APK"; exit 1; }
+          cp "$found" .
+          sha256sum CORTEX-*Android-*.apk
+      - name: The package the APK declares
+        run: |
+          set -e
+          pkg=$(python3 cortex-android-src/gate-port/apk-package.py CORTEX-*Android-*.apk)
+          test -n "$pkg" || { echo "FAIL: the APK manifest gave no package id"; exit 1; }
+          echo "package: $pkg"
+          echo "$pkg" > apk-package.txt
+      - name: Three cold starts, measured
+        uses: ./.github/actions/android-emu
+        with:
+          script: |
+            APK=$(realpath CORTEX-*Android-*.apk | head -1) PKG=$(cat apk-package.txt) RUNS='${{ inputs.runs }}' bash cortex-android-src/gate-port/anr-probe.sh
+      - name: The numbers and the logcat, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortex-anr-probe
+          path: |
+            ${{ github.workspace }}/ev/anr/
+          if-no-files-found: warn
