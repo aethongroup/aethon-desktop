@@ -3,6 +3,26 @@
 # measure what the running app actually gives the page. Every line below is a
 # reading from the device, not a claim about the source.
 set -uo pipefail
+
+# Every adb call is bounded. Before this, a device that went offline left `adb logcat -d` printing
+# "waiting for device" until the step's 35-minute timeout fired, so run 48251055667 read as a slow
+# gate when the truth was that the emulator had died 46 seconds after the launch and nothing had
+# been measured. A call that runs out of time is named, and the gate exits 78 (NOT RUN).
+ADB_TIMEOUT=${ADB_TIMEOUT:-45}
+adb() {
+  timeout "$ADB_TIMEOUT" command adb "$@"
+  local rc=$?
+  if [ "$rc" = 124 ]; then echo "adb $1 did not answer within ${ADB_TIMEOUT}s"; fi
+  return $rc
+}
+
+# The verdict goes where a person reads it: the run's own summary, and a file the evidence upload
+# carries. An exit code alone is a code nobody reads.
+verdict() {
+  printf '%s\n' "$1" | tee -a ev/GATE-VERDICT.txt
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"; fi
+}
+
 mkdir -p ev
 PKG=dev.aethongroup.forge
 FAILED=0
@@ -16,6 +36,15 @@ adb shell dumpsys package "$PKG" | grep -A3 "grantedPermissions" | head -20 || t
 
 adb shell am start -W -n $PKG/.MainActivity | tail -6
 sleep 25
+
+# A device that stopped answering must not be measured, and must not hang the step: name what
+# happened and leave a verdict a person can read, instead of letting the step timeout stand in for one.
+STATE=$(timeout 20 command adb get-state 2>&1 | tail -1)
+echo "device state after the launch: ${STATE:-no answer}"
+if [ "$STATE" != "device" ]; then
+  verdict "GATE: NOT RUN - the emulator stopped answering adb ('${STATE:-no answer}') after the app was launched, so nothing about the running app was measured. Not a pass and not a product failure: ev/emu-crash* and the emulator's own log say why it died."
+  exit 78
+fi
 
 adb shell wm size
 adb shell wm density
@@ -35,6 +64,10 @@ PROBE=""
 for i in $(seq 1 15); do
   PROBE=$(adb logcat -d -s FORGE:I | grep -o 'probe insets[^"]*' | tail -1)
   if [ -n "$PROBE" ]; then break; fi
+  if ! timeout 15 command adb get-state 2>/dev/null | grep -qx device; then
+    verdict "GATE: NOT RUN - the emulator stopped answering adb while the page was still loading, so the safe-area probe was never read. Not a product failure."
+    exit 78
+  fi
   adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
   sleep 3
 done
@@ -84,4 +117,9 @@ else
   echo "NOT MEASURED: the page never answered the safe-area probe (logcat FORGE:I had no 'probe insets' line)"
 fi
 
-if [ "$FAILED" = 0 ]; then echo "GATE: PASS"; else echo "GATE: FAIL"; exit 1; fi
+if [ "$FAILED" = 0 ]; then
+  verdict "GATE: PASS - FORGE ${VERSION:-?} installed, opened, stayed in front, rendered text on screen, and the crash buffer named no crash."
+else
+  verdict "GATE: FAIL - at least one reading from the device did not pass; the FAIL lines above say which."
+  exit 1
+fi

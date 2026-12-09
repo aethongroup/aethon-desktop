@@ -306,6 +306,20 @@ jobs:
         with:
           script: bash forge-android-src/gate/run.sh
 
+      - name: Say the gate verdict in words
+        if: always()
+        shell: bash
+        run: |
+          # The run's own report, not only an exit status: NOT RUN and FAIL are different things and
+          # a reader of this run must be able to tell which one happened without opening the log.
+          if [ -f ev/GATE-VERDICT.txt ]; then
+            cat ev/GATE-VERDICT.txt >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "GATE: NO VERDICT - ev/GATE-VERDICT.txt is absent, so the gate never reached a verdict. The step above stopped before it could measure anything. This is NOT a pass." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "evidence in this run: $(ls ev 2>/dev/null | tr '\n' ' ')" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload the evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -313,6 +327,8 @@ jobs:
           name: forge-android-evidence
           path: |
             ev/**
+            /tmp/android-runner/emu-crash*
+            /tmp/emulator-install-*.log
             /tmp/badging.txt
             /tmp/perms.txt
             /tmp/certs.txt

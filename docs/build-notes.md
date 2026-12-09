@@ -139,3 +139,21 @@ second start with "already-running" while the first consent is still waiting, an
 that reason with the same card a real failure gets, so a case that never ran looked like a case that
 failed. Each case now has its own stub servers and ports, its own Chrome profile awaited to exit, and
 a pass requires that case's own authorize hit. See tools/drive-chain-selftest.js.
+
+## A green over a file that was never there (FORGE, 9 Dec)
+
+Three times in one day a FORGE build reported success over something absent, and each one looked
+like a finished build:
+
+1. `forge-desktop2.yml` published v1.0.18 without ever fetching a pack set. Its only inputs were
+   index.html and sw.js, and `forge-desk-src/app` has no i18n directory, so the desktop shipped with
+   no translations at all; the page's English fallback made it look done.
+2. The Android APK (v1.0.10) carried 96 packs and neither en.json nor ar.json, so the phone could
+   not switch language from the pack set even though every key it needed was in the release.
+3. The desktop's app packs were missing from the artifact, which is why Arabic chrome rendered and
+   the template names (Team roster, Order form, Unit converter, Video player, Saved places) stayed
+   English.
+
+What to do about it: a check that passes says what it read and the number it read it from. If the
+subject of a check is absent, the check is NOT RUN (exit 78) or a failure, never a pass. When you
+add an assertion, remove the thing it asserts and watch it go red before you trust it.
