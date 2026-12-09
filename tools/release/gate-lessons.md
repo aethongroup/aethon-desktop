@@ -133,3 +133,35 @@ keyed by the English source string, so a key a pack does not carry falls back to
 be chased: `t_packFallback` is shown only when a pack failed to load, so the pack that would carry its
 translation is the one that is missing. It can only ever be translated from an inline table, and its 96
 pack entries would be written, shipped and never read.
+
+## A published release must prove the commit it came from, and the tag is not the proof
+
+9 December. `lucid-android-v1.9.95` was published carrying an APK built from a branch-only experiment,
+`07a0541b` on `feat/wifi-panel-1.9.95` ("the task opens the system Wi-Fi panel instead of reading
+Settings"), whose engine deliberately does not press the Wi-Fi switch and whose gate asserted that it must
+not. The tag itself points at `d30f21bc`, a different commit that does not contain the experiment at all.
+Nothing in the release page, the tag, the asset name or the download feed said so. Six hours later that
+APK was chosen as the "known-good control" for a pair gate, on the strength of its name and a green run,
+and its failure was read as the product's.
+
+The tag is a check that is present, non-empty, plausible, and cannot go red for the thing it names. The
+proof has to come from the artifact:
+
+- the APK carries its own build identity, stamped at build time: commit, versionCode, versionName, the
+  payload id it was packed from, and the run id that built it;
+- the release step reads that identity out of the APK and compares the commit against the commit the tag
+  points at, and refuses to publish when they disagree;
+- a control build is only a control when its identity is read the same way. "The control passed" is worth
+  nothing without saying what the control was.
+
+The same rule applies to every product's APK and desktop package: a tag that names a commit the artifact
+does not carry is a claim about provenance that nobody checked.
+
+Sweep of the LUCID Android releases on 9 December, tag commit against the commit the APK was built from:
+
+| release | tag commit | built from | verdict |
+| --- | --- | --- | --- |
+| `lucid-android-v1.9.95` | `d30f21bc` | `07a0541b` (branch-only experiment) | DISAGREE - the tag does not contain the built commit |
+| `lucid-android-v1.9.96` | none (draft, never tagged) | - | never published |
+| `lucid-android-v1.9.97` | `c823f9f0` | `4bd8f3e5` | tag contains the built commit, but the tag is a later commit than the APK's source |
+| `lucid-android-v1.9.98` | `db7d72f0` | `e6967894` | same shape, and this tag was created by the agent writing this note |
