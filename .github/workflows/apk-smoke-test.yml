@@ -14,8 +14,19 @@ on:
         default: ''
         type: string
       release_tag:
-        description: Release tag holding the APK
-        required: true
+        description: Release tag holding the APK (leave empty when testing a build run's artifact)
+        required: false
+        default: ''
+        type: string
+      candidate_run_id:
+        description: Build run id whose artifact holds the candidate APK. Use this to test bytes before they are published; exactly one of this and release_tag must be given.
+        required: false
+        default: ''
+        type: string
+      candidate_artifact:
+        description: Artifact name in that run (empty takes the first artifact that carries an .apk)
+        required: false
+        default: ''
         type: string
       release_asset:
         description: Asset name (empty takes the first .apk)
@@ -54,24 +65,49 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Take the APK from its release
+      - name: Take the APK from its release, or from the build run that made it
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           REPO="${{ inputs.release_repo }}"; [ -n "$REPO" ] || REPO="${{ github.repository }}"
-          if [ -n "${{ inputs.release_asset }}" ]; then PATTERN="${{ inputs.release_asset }}"; else PATTERN='*.apk'; fi
+          RUN="${{ inputs.candidate_run_id }}"
+          TAG="${{ inputs.release_tag }}"
           mkdir -p apk
-          gh release download "${{ inputs.release_tag }}" --repo "$REPO" --pattern "$PATTERN" --dir apk --clobber
+          # A build that has not been published yet is exactly the build worth testing: waiting for
+          # a release to test it means the untested bytes are already the ones a phone downloads.
+          # So this takes either a release or the artifact of the run that built the candidate, and
+          # refuses to guess when neither or both are named.
+          if [ -n "$RUN" ] && [ -n "$TAG" ]; then
+            echo "FAIL: give either release_tag or candidate_run_id, not both"
+            exit 1
+          fi
+          if [ -z "$RUN" ] && [ -z "$TAG" ]; then
+            echo "FAIL: neither a release tag nor a build run was named, so there is no APK to test"
+            exit 1
+          fi
+          if [ -n "$RUN" ]; then
+            ART="${{ inputs.candidate_artifact }}"
+            if [ -n "$ART" ]; then
+              gh run download "$RUN" --repo "$REPO" -n "$ART" -D apk
+            else
+              gh run download "$RUN" --repo "$REPO" -D apk
+            fi
+            echo "took the candidate from build run $RUN"
+          else
+            if [ -n "${{ inputs.release_asset }}" ]; then PATTERN="${{ inputs.release_asset }}"; else PATTERN='*.apk'; fi
+            gh release download "$TAG" --repo "$REPO" --pattern "$PATTERN" --dir apk --clobber
+            echo "downloaded the published asset(s) for pattern $PATTERN from $TAG"
+          fi
           N=$(find apk -name '*.apk' | wc -l || true)
           N=${N:-0}
-          echo "downloaded $N APK(s) for pattern $PATTERN"
+          echo "found $N APK(s)"
           find apk -name '*.apk'
-          test "$N" -ge 1 || { echo "FAIL: ${{ inputs.release_tag }} carries no APK matching $PATTERN"; exit 1; }
+          test "$N" -ge 1 || { echo "FAIL: ${TAG:-build run $RUN} carries no APK"; exit 1; }
           APK=$(find apk -name '*.apk' | head -1)
           # When the run names the asset, the file that gets installed has to be
           # that asset - not whichever file the pattern matched first.
-          if [ -n "${{ inputs.release_asset }}" ]; then
+          if [ -n "${{ inputs.release_asset }}" ] && [ -z "$RUN" ]; then
             [ -n "$APK" ] || { echo "FAIL: nothing was compared: no APK path was found to compare"; exit 1; }
             _base="$(basename "$APK" || true)"
             [ -n "${_base}" ] || { echo "FAIL: nothing was compared: basename printed nothing for $APK"; exit 1; }
