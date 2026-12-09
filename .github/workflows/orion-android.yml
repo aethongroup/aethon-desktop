@@ -166,6 +166,19 @@ jobs:
           cp "$APK" "$GITHUB_WORKSPACE/ORION-Android-$VERSION-$SUFFIX.apk"
           ls -l "$GITHUB_WORKSPACE"/*.apk
 
+      - name: Prove the launcher icon judge, then judge the icon
+        shell: bash
+        run: |
+          set -e
+          # The audit that reads each APK measured ORION's launcher icon at 49 percent
+          # fully opaque against EON 2, LUCID 12, PRISM 6: ORION's legacy icons were cut
+          # full bleed, so the icon read as a filled tile rather than a mark. The judge
+          # proves itself first - it must accept these icons and reject a plated copy -
+          # because a gate that fails a good build is worse than no gate.
+          python3 -c "import PIL" 2>/dev/null || pip install pillow --quiet
+          python3 orion-android-src/gate/icon-shape.py --selftest orion-android-src/app/src/main/res
+          python3 orion-android-src/gate/icon-shape.py orion-android-src/app/src/main/res
+
       - name: Prove the splash gate itself before it judges a build
         run: |
           set -e

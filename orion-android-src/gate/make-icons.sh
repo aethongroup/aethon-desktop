@@ -20,19 +20,22 @@ for pair in mdpi:108 hdpi:162 xhdpi:216 xxhdpi:324 xxxhdpi:432; do
     "$RES/mipmap-$d/ic_launcher_foreground.png"
 done
 
-# Legacy launcher icons, full bleed. Every one of them is a real export or a
-# downscale: nothing is upscaled, because an upscaled launcher icon is the size
-# that shows in app lists and it reads as blur.
-magick "$MARK/orion-mark-48.png" -background none -gravity center \
-  -extent 48x48 "$RES/mipmap-mdpi/ic_launcher.png"
-magick "$MARK/orion-mark-1024.png" -filter lanczos -resize 72x72 \
-  -background none -gravity center -extent 72x72 "$RES/mipmap-hdpi/ic_launcher.png"
-magick "$MARK/orion-mark-1024.png" -filter lanczos -resize 96x96 \
-  -background none -gravity center -extent 96x96 "$RES/mipmap-xhdpi/ic_launcher.png"
-magick "$MARK/orion-mark-1024.png" -filter lanczos -resize 144x144 \
-  -background none -gravity center -extent 144x144 "$RES/mipmap-xxhdpi/ic_launcher.png"
-magick "$MARK/orion-mark-1024.png" -filter lanczos -resize 192x192 \
-  -background none -gravity center -extent 192x192 "$RES/mipmap-xxxhdpi/ic_launcher.png"
+# Legacy launcher icons: the same mark at the same scale the adaptive icon uses,
+# on transparency, so every carrier of the icon reads as the shape alone. Full
+# bleed made ORION the outlier in the family - its launcher icon measured 49
+# percent fully opaque against EON 2, LUCID 12, PRISM 6 - which reads as a filled
+# tile with a mark on it rather than a mark. Generated from the foreground so the
+# two can never drift apart.
+for pair in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+  d=${pair%%:*}; px=${pair##*:}
+  inner=$(( px * 62 / 100 ))
+  magick "$RES/mipmap-$d/ic_launcher_foreground.png" -trim +repage \
+    -resize "${inner}x${inner}" -background none -gravity center -extent "${px}x${px}" \
+    "$RES/mipmap-$d/ic_launcher.png"
+  magick "$RES/mipmap-$d/ic_launcher_foreground.png" -trim +repage \
+    -resize "${inner}x${inner}" -background none -gravity center -extent "${px}x${px}" \
+    "$RES/mipmap-$d/ic_launcher_round.png"
+done
 
 cat > "$RES/values/ic_launcher_background.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
