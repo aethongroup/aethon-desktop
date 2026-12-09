@@ -347,15 +347,27 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
   window.__aethonOtaState=state;
   var node=null,pending=false,reg=null,auto=null;
   function lang(){var l='en';try{l=(JSON.parse(localStorage.getItem('lucid.v1')||'{}').lang)||'en'}catch(e){}return l}
-  /* a string the packs already carry, so no new source string and no retranslation */
-  function isArCode(v){return /^ar/i.test(String(v||''))}
-  function tr(en,ar){var l=lang();if(isArCode(l))return ar;if(window.LUCID_SRC&&window.LUCID_PACK){var i=window.LUCID_SRC.indexOf(en);if(i>-1&&window.LUCID_PACK[i])return window.LUCID_PACK[i]}return en}
-  function word(){var l=lang();
-    /* desktop: the button downloads an installer, so it says Update rather than Refresh */
-    if(window.aethonDesktop&&window.aethonDesktop.update){var gi=window.LUCID_SRC?window.LUCID_SRC.indexOf('Close'):-1;var xx=(l==='ar')?'إغلاق':((gi>-1&&window.LUCID_PACK&&window.LUCID_PACK[gi])||'Close');return {go:tr('Update','تحديث'),x:xx,name:'Update',again:tr('Try again','إعادة المحاولة'),fail:tr('Could not install the update.','تعذّر تثبيت التحديث.')}}
-    if(isArCode(l))return {go:'تحديث',x:'إغلاق',name:'نسخة جديدة',again:'إعادة المحاولة',fail:'تعذّر تثبيت التحديث.'};
-    if(l!=='en'&&window.LUCID_SRC&&window.LUCID_PACK){var i=window.LUCID_SRC.indexOf('Refresh');if(i>-1&&window.LUCID_PACK[i])return {go:window.LUCID_PACK[i],x:(window.LUCID_SRC.indexOf('Close')>-1&&window.LUCID_PACK[window.LUCID_SRC.indexOf('Close')])||'Close',name:'Update',again:tr('Try again','إعادة المحاولة'),fail:tr('Could not install the update.','تعذّر تثبيت التحديث.')}}
-    return {go:tr('Update','تحديث'),x:tr('Close','إغلاق'),name:'Update',again:tr('Try again','إعادة المحاولة'),fail:tr('Could not install the update.','تعذّر تثبيت التحديث.')}}
+  /* One translator, and it asks the packs first for every language, falling back to the English key.
+     The shape it replaces took an English string and an Arabic string and returned the Arabic literal
+     whenever the language started with "ar" - which is ar, ar-EG and ar-SA alike - so the three Arabic
+     packs that ship were downloaded, served and never read, and any Arabic sentence written here would
+     have been invisible to the pack gate as well. */
+  function tr(en){
+    /* The keyed pack first - the store every other string on the page comes from - then the older
+       positional pack, then the English key. No second Arabic argument anywhere. */
+    var m=window.LUCIDTR&&window.LUCIDTR[lang()];
+    if(m&&m[en])return m[en];
+    if(window.LUCID_SRC&&window.LUCID_PACK){var i=window.LUCID_SRC.indexOf(en);if(i>-1&&window.LUCID_PACK[i])return window.LUCID_PACK[i]}
+    return en;
+  }
+  /* The card's four words. The pack decides the word in every language; English falls back to the key.
+     The go button says Update where it downloads an installer and Refresh where it reloads the page,
+     which is what the packs already carry for both keys in all ninety-six languages, so the split is
+     about the platform and never about the language. The name field went with the Arabic branch: it
+     held a third Arabic sentence that nothing in this file ever read. */
+  function word(){
+    return {go:tr((window.aethonDesktop&&window.aethonDesktop.update)?'Update':'Refresh'),x:tr('Close'),again:tr('Try again'),fail:tr('Could not install the update.')};
+  }
   function snap(){return JSON.parse(JSON.stringify(state))}
   function paint(){
     var w=word();
