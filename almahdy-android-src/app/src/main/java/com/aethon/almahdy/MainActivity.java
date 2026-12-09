@@ -66,6 +66,17 @@ public class MainActivity extends Activity {
     private static final long COVER_FADE_MS = 180;
 
     /**
+     * The fade this launch actually uses. It is COVER_FADE_MS on every phone. The gate can ask for a
+     * longer one through a file in the app's own external files directory, because a screencap on the
+     * emulator costs 650 to 1090 ms and a 180 ms fade cannot be photographed at all - run 48341011207's
+     * first frame began 195 ms after the fade line, past its end, so no frame could ever land inside it.
+     * The file is read only when the harness has also armed the marker, so a phone in the yard never
+     * sees either, and the number used goes into the same log line the gate takes the window from. A
+     * build that measured a stretched fade therefore says so in its own log, not only in the harness.
+     */
+    private long coverFadeMs = COVER_FADE_MS;
+
+    /**
      * The store page's own background (its --bg). The window, the root view and
      * the WebView are all painted this colour, so the frame Android puts up
      * before the page paints is the same colour as the page: there is no
@@ -910,23 +921,47 @@ public class MainActivity extends Activity {
      * published APK is the same one the gate measures. The line carries a clock value and the fact
      * that a fade started: no data, no paths, nothing that would matter to a reader.
      */
-    private void noteFadeStartForInstrument(final long atMs) {
-        if (!fadeMarkerChecked) {
-            fadeMarkerChecked = true;
-            try {
-                java.io.File dir = getExternalFilesDir(null);
-                java.io.File flag = dir == null ? null : new java.io.File(dir, "fade-enabled");
-                if (flag != null && flag.exists()) {
-                    fadeMarkerArmed = true;
-                    // Truncated once per launch, so a phone left for a week cannot grow a file
-                    // nobody looks at.
-                    java.io.File marker = new java.io.File(dir, "fade-marker.txt");
-                    java.io.FileOutputStream cut = new java.io.FileOutputStream(marker, false);
-                    cut.close();
-                }
-            } catch (Throwable ignored) {
-            }
+    /**
+     * The harness's two files, read once per launch: fade-enabled arms the marker, and fade-ms.txt asks
+     * for a longer fade than the shipping one. Neither exists on a phone in the yard. Called before the
+     * fade line is logged, so the duration in that line is the duration the animation is given.
+     */
+    private void armInstrumentIfAsked() {
+        if (fadeMarkerChecked) {
+            return;
         }
+        fadeMarkerChecked = true;
+        try {
+            java.io.File dir = getExternalFilesDir(null);
+            java.io.File flag = dir == null ? null : new java.io.File(dir, "fade-enabled");
+            if (flag == null || !flag.exists()) {
+                return;
+            }
+            fadeMarkerArmed = true;
+            // Truncated once per launch, so a phone left for a week cannot grow a file nobody looks at.
+            java.io.File marker = new java.io.File(dir, "fade-marker.txt");
+            java.io.FileOutputStream cut = new java.io.FileOutputStream(marker, false);
+            cut.close();
+            // A longer fade for the camera, clamped: a stray number must not be able to strand the
+            // cover over the page for a minute.
+            java.io.File asked = new java.io.File(dir, "fade-ms.txt");
+            if (asked.exists()) {
+                java.io.BufferedReader in =
+                        new java.io.BufferedReader(new java.io.FileReader(asked));
+                try {
+                    long ms = Long.parseLong(in.readLine().trim());
+                    if (ms >= 100 && ms <= 5000) {
+                        coverFadeMs = ms;
+                    }
+                } finally {
+                    in.close();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void noteFadeStartForInstrument(final long atMs) {
         if (!fadeMarkerArmed) {
             return;
         }
@@ -993,9 +1028,10 @@ public class MainActivity extends Activity {
         // end action runs, which is a main-thread post: run 48325767078 removed it 1071 ms after a
         // 180 ms animation ended. A frame taken in that gap is the page with no cover over it, and a
         // judge that treated the removal as the end of the fade would call a finished fade a cut.
+        armInstrumentIfAsked();
         final long fadeAt = SystemClock.elapsedRealtime();
         Log.i(TAG, "cover fade starts ms=" + (SystemClock.uptimeMillis() - createdMs)
-                + " duration=" + COVER_FADE_MS
+                + " duration=" + coverFadeMs
                 + " clock=elapsedRealtime at=" + fadeAt);
         noteFadeStartForInstrument(fadeAt);
         // The fade belongs to the compositor, not to this thread.
@@ -1012,7 +1048,7 @@ public class MainActivity extends Activity {
         // with the scale at 1.0; with the scale at 0.0 it asserts that the cover left at once.
         // The number this produces is the duration of the fade. It is not a measurement of
         // main-thread load.
-        c.animate().alpha(0f).setDuration(COVER_FADE_MS)
+        c.animate().alpha(0f).setDuration(coverFadeMs)
                 .withStartAction(new Runnable() {
                     @Override
                     public void run() {
@@ -1041,7 +1077,7 @@ public class MainActivity extends Activity {
                     removeCover(c);
                 }
             }
-        }, COVER_FADE_MS * 4);
+        }, coverFadeMs * 4);
     }
 
     /**

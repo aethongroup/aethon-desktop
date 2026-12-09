@@ -550,6 +550,13 @@ adb shell mkdir -p /sdcard/Android/data/$PKG/files >/dev/null 2>&1 || true
 adb shell rm -f /sdcard/Android/data/$PKG/files/fade-marker.txt >/dev/null 2>&1 || true
 adb shell touch /sdcard/Android/data/$PKG/files/fade-enabled >/dev/null 2>&1 || true
 echo "fade marker: armed at /sdcard/Android/data/$PKG/files/fade-enabled"
+# The fade the camera can actually catch. A screencap here costs 650 to 1090 ms, so a 180 ms fade
+# cannot be photographed at all (run 48341011207: the first frame began 195 ms after the fade line,
+# past its end). The app reads this only when the marker is armed, so the shipping fade stays 180 ms,
+# and the blend below is judged at the duration the app logs, not at the number asked for here.
+FADE_MEASURE_MS=${FADE_MEASURE_MS:-1200}
+adb shell "echo $FADE_MEASURE_MS > /sdcard/Android/data/$PKG/files/fade-ms.txt" >/dev/null 2>&1 || true
+echo "fade: the shipping fade is 180 ms; this run asked the app for ${FADE_MEASURE_MS} ms so that a screencap can begin inside the fade"
 adb push "$(dirname "$0")/fadeburst.sh" /sdcard/fadeburst.sh >/dev/null 2>&1 || true
 # Bounded from the outside as well as from inside the script: run 48302628976 hung here for
 # twenty-two minutes and had to be cancelled, which costs a run and teaches nothing.
@@ -570,6 +577,7 @@ cat /tmp/fadeburst.txt 2>/dev/null || true
 adb pull /sdcard/frames-fade /tmp/frames-fade-pull >/dev/null 2>&1 || true
 echo "fade marker: the app wrote $(adb shell cat /sdcard/Android/data/$PKG/files/fade-marker.txt 2>/dev/null | tr '\n' ' ' | tr -d '\r')"
 adb shell rm -f /sdcard/Android/data/$PKG/files/fade-enabled >/dev/null 2>&1 || true
+adb shell rm -f /sdcard/Android/data/$PKG/files/fade-ms.txt >/dev/null 2>&1 || true
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-fade-log.txt 2>/dev/null || true
 FADE_VERDICT=0
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
@@ -680,6 +688,7 @@ case "$FADE_VERDICT:$FADE_BLEND" in
   3:*) echo "NOT MEASURED: the app never logged both ends of the fade, so there was nothing to time" ;;
   *) echo "NOT MEASURED: the fade's verdict came back $FADE_VERDICT with blend state ${FADE_BLEND:-none}; nothing here is a pass" ;;
 esac
+echo "fade: the shipping fade is 180 ms; this run asked for ${FADE_MEASURE_MS:-180} ms and the window above is the duration the app logged - a blend judged here is a blend at that duration, not at the shipping one"
 sleep 4
 
 # Android's own "Viewing full screen" panel is not the app: clear it so the
