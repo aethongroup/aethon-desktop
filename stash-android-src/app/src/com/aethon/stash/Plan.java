@@ -32,6 +32,13 @@ public final class Plan {
         List<VideoFormat> formats = info == null ? null : info.getFormats();
         if (formats == null) formats = new ArrayList<VideoFormat>();
 
+        // A direct file reports no height and no codec at all. The only honest request for it is
+        // its own format id: an expression like bestvideo+bestaudio asks for streams the source
+        // does not have, and the engine refuses it with "Requested format is not available".
+        Option whole = wholeFile(formats);
+        if (whole != null) out.add(whole);
+        boolean audio = hasAudio(formats);
+
         if (!ffmpeg) {
             // No ffmpeg binary. A height served as separate video and audio streams is still
             // reachable: download both and join the tracks with the platform muxer, which copies
@@ -60,6 +67,10 @@ public final class Plan {
                 if (single) {
                     o.format = "best[height<=" + h + "]/best";
                     o.approxBytes = sSize;
+                } else if (!audio) {
+                    // Nothing to join the video to: ask for the video stream itself, not a pair.
+                    o.format = "bestvideo[height<=" + h + "]/best";
+                    o.approxBytes = vSize;
                 } else {
                     o.merge = true;
                     o.videoFormat = "bestvideo[height<=" + h + "][ext=mp4]/bestvideo[height<=" + h + "]";
@@ -74,7 +85,10 @@ public final class Plan {
                 o.tag = "best"; o.label = "Best"; o.container = "mp4"; o.format = "best/bestvideo+bestaudio";
                 out.add(o);
             }
-            out.add(audioOption(formats, false));
+            if (audio) {
+                Option a = audioOption(formats, false);
+                if (a != null) out.add(a);
+            }
             return out;
         }
 
@@ -116,8 +130,11 @@ public final class Plan {
             out.add(o);
         }
 
-        out.add(audioOption(formats, ffmpeg));
-        if (ffmpeg) {
+        if (audio) {
+            Option a = audioOption(formats, ffmpeg);
+            if (a != null) out.add(a);
+        }
+        if (ffmpeg && audio) {
             // with conversion available, offer the untouched M4A stream as well as the MP3
             Option m4a = new Option();
             m4a.audio = true; m4a.tag = "M4A"; m4a.label = "M4A"; m4a.container = "m4a";
@@ -154,15 +171,15 @@ public final class Plan {
             if (score > bestScore) { bestScore = score; best = e; }
         }
         if (best == null) {
-            o.tag = "M4A"; o.label = "M4A"; o.container = "m4a";
-            o.format = "bestaudio[ext=m4a]/bestaudio";
-        } else {
-            o.format = "bestaudio[ext=" + best + "]/bestaudio";
-            if ("m4a".equals(best) || "aac".equals(best)) { o.tag = "M4A"; o.label = "M4A"; o.container = "m4a"; }
-            else if ("mp3".equals(best)) { o.tag = "MP3"; o.label = "MP3"; o.container = "mp3"; }
-            else if ("opus".equals(best) || "webm".equals(best)) { o.tag = "OPUS"; o.label = "Opus"; o.container = "opus"; }
-            else { o.tag = best.toUpperCase(); o.label = best.toUpperCase(); o.container = best; }
+            // No audio-only stream in the source, and no ffmpeg to extract one with: an audio row
+            // here would ask the engine for a stream the file does not have.
+            return null;
         }
+        o.format = "bestaudio[ext=" + best + "]/bestaudio";
+        if ("m4a".equals(best) || "aac".equals(best)) { o.tag = "M4A"; o.label = "M4A"; o.container = "m4a"; }
+        else if ("mp3".equals(best)) { o.tag = "MP3"; o.label = "MP3"; o.container = "mp3"; }
+        else if ("opus".equals(best) || "webm".equals(best)) { o.tag = "OPUS"; o.label = "Opus"; o.container = "opus"; }
+        else { o.tag = best.toUpperCase(); o.label = best.toUpperCase(); o.container = best; }
         o.approxBytes = approxAudio(formats, 128);
         return o;
     }
@@ -183,6 +200,49 @@ public final class Plan {
             if (s > 0) return s;
         }
         return 0;
+    }
+
+    /**
+     * A source that is one finished file, not a menu of streams.
+     *
+     * The generic extractor answers with a single format: no height, no vcodec, no acodec, just an
+     * id and an ext. The row for it asks for that id, because anything else is a request for
+     * streams that are not there.
+     */
+    static Option wholeFile(List<VideoFormat> formats) {
+        for (int k = 0; k < formats.size(); k++) {
+            VideoFormat f = formats.get(k);
+            if (f != null && f.getHeight() > 0) return null; // a real stream list, not a bare file
+        }
+        for (int k = 0; k < formats.size(); k++) {
+            VideoFormat f = formats.get(k);
+            if (f == null) continue;
+            if (f.getHeight() > 0) continue;
+            if (f.getVcodec() != null || f.getAcodec() != null) continue; // codecs known: not a bare file
+            String id = f.getFormatId();
+            String ext = f.getExt() == null ? "" : f.getExt().toLowerCase(java.util.Locale.ROOT);
+            if (id == null || id.length() == 0 || ext.length() == 0) continue;
+            Option o = new Option();
+            o.tag = ext.toUpperCase(java.util.Locale.ROOT);
+            o.label = o.tag;
+            o.container = ext;
+            o.format = id;
+            o.approxBytes = f.getFileSize() > 0 ? f.getFileSize() : f.getFileSizeApproximate();
+            return o;
+        }
+        return null;
+    }
+
+    /** Whether the source carries any audio at all, separate or inside one file. */
+    static boolean hasAudio(List<VideoFormat> formats) {
+        for (int k = 0; k < formats.size(); k++) {
+            VideoFormat f = formats.get(k);
+            if (f == null) continue;
+            if (isAudioOnly(f)) return true;
+            String a = f.getAcodec();
+            if (a != null && !"none".equals(a)) return true;
+        }
+        return false;
     }
 
     static boolean isVideo(VideoFormat f) {

@@ -115,6 +115,20 @@ public class Tests {
         ok("parse-direct-title", dinfo != null && dinfo.getTitle() != null && dinfo.getTitle().length() > 0, "title=" + (dinfo == null ? "null" : dinfo.getTitle()));
         List<Plan.Option> dopts = Plan.options(dinfo, false);
         ok("parse-direct-rows", dopts.size() >= 1, "rows=" + dopts.size());
+        // The file has no audio track and no stream menu: the one honest row asks for the file.
+        ok("parse-direct-one-row", dopts.size() == 1, "rows=" + dopts.size());
+        ok("parse-direct-format-id", dopts.size() == 1 && "mp4".equals(dopts.get(0).format), "fmt=" + (dopts.isEmpty() ? "?" : dopts.get(0).format));
+        ok("parse-direct-tag", dopts.size() == 1 && "MP4".equals(dopts.get(0).tag), "tag=" + (dopts.isEmpty() ? "?" : dopts.get(0).tag));
+        ok("parse-direct-no-audio-row", dopts.size() == 1 && !dopts.get(0).audio, "an audio row for a file with no audio is a row that cannot be filled");
+        List<Plan.Option> dff = Plan.options(dinfo, true);
+        ok("parse-direct-ffmpeg-one-row", dff.size() == 1, "rows=" + dff.size());
+        // A source with a video stream and no audio at all: no audio row, and no row asking for a pair.
+        String voJson = "{\"id\":\"v\",\"formats\":[{\"format_id\":\"137\",\"ext\":\"mp4\",\"height\":1080,\"vcodec\":\"avc1\",\"acodec\":\"none\",\"filesize\":52428800}]}";
+        List<Plan.Option> vo = Plan.options(new ObjectMapper().readValue(voJson, VideoInfo.class), false);
+        boolean voAudio = false;
+        for (Plan.Option o : vo) if (o.audio) voAudio = true;
+        ok("plan-video-only-no-audio-row", !voAudio, "rows=" + vo.size());
+        ok("plan-video-only-no-pair", vo.size() == 1 && !vo.get(0).merge && vo.get(0).format.indexOf('+') < 0, "fmt=" + (vo.isEmpty() ? "?" : vo.get(0).format));
         boolean threw = false;
         try { Engine.parseInfo(""); } catch (Exception e) { threw = true; }
         ok("parse-empty-throws", threw, "an empty answer must not look like a format list");

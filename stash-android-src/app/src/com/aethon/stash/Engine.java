@@ -47,16 +47,29 @@ public final class Engine {
 
         step = "unpacking";
         Log.d(TAG, "engine unpack start");
+        long t0 = System.currentTimeMillis();
         try {
             YoutubeDL.getInstance().init(c);
-            Log.d(TAG, "engine unpack returned");
+            Log.d(TAG, "engine unpack returned in " + (System.currentTimeMillis() - t0) + "ms");
         } catch (Throwable t) {
             fail("unpack failed: " + msg(t));
             return false;
         }
+        // ffmpeg has its own extractor and its own init. Without this call the payload in
+        // lib/libffmpeg.zip.so is never unpacked, findFfmpeg finds nothing, and the app decides
+        // conversion formats are off while the binary sits in the package unopened.
+        step = "unpacking ffmpeg";
+        t0 = System.currentTimeMillis();
+        try {
+            FFmpeg.getInstance().init(c);
+            Log.d(TAG, "ffmpeg unpack returned in " + (System.currentTimeMillis() - t0) + "ms");
+        } catch (Throwable t) {
+            Log.d(TAG, "ffmpeg unpack failed after " + (System.currentTimeMillis() - t0) + "ms: " + msg(t));
+        }
 
         step = "asking the engine for its version";
         String why = "";
+        long tv = System.currentTimeMillis();
         for (int i = 0; i < 3; i++) {
             try {
                 YoutubeDLRequest r = new YoutubeDLRequest("--version");
@@ -83,11 +96,11 @@ public final class Engine {
         step = "looking for ffmpeg";
         File ff = findFfmpeg(c);
         ffmpegPath = ff == null ? "" : ff.getAbsolutePath();
-        Log.d(TAG, "ffmpeg: " + (ff == null ? "no executable in the payload - conversion formats are off" : ffmpegPath));
+        Log.d(TAG, "ffmpeg: " + (ff == null ? "no executable in the payload - conversion formats are off (" + listing(c) + ")" : ffmpegPath));
 
         step = "ready";
         ready = true;
-        Log.d(TAG, "engine ready, version=" + version);
+        Log.d(TAG, "engine ready, version=" + version + " after " + (System.currentTimeMillis() - tv) + "ms of version probing");
         return true;
     }
 
@@ -141,6 +154,23 @@ public final class Engine {
         }
     }
 
+    /** Names what is actually in the ffmpeg package dir, so a miss says where it looked. */
+    static String listing(Context c) {
+        try {
+            File root = new File(c.getNoBackupFilesDir(), "youtubedl-android/packages/ffmpeg");
+            String[] names = root.list();
+            if (names == null) return "no " + root.getAbsolutePath();
+            StringBuilder b = new StringBuilder(root.getAbsolutePath()).append(" holds ");
+            for (int i = 0; i < names.length && i < 8; i++) {
+                if (i > 0) b.append(", ");
+                b.append(names[i]);
+            }
+            return b.toString();
+        } catch (Throwable t) {
+            return "could not list: " + msg(t);
+        }
+    }
+
     private static File walk(File dir, int depth) {
         if (dir == null || depth > 5 || !dir.isDirectory()) return null;
         File[] kids = dir.listFiles();
@@ -160,6 +190,28 @@ public final class Engine {
     /** The last line the engine printed. Kept so a failure can say what the engine last said. */
     public static volatile String lastLine = "";
 
+    /** The probe running now, if any. Kept so the next attempt can kill it instead of stacking. */
+    private static volatile String probeId = "";
+
+    /**
+     * Kills the probe that is running, if one is.
+     *
+     * The sheet gives up at 30 s and the probe's own watchdog fires at 40, so a retry lands in
+     * between, while the first engine is still alive. Without this, a retry starts a second engine
+     * on top of a live one and every attempt that hangs leaves a child behind.
+     */
+    public static void killProbe() {
+        String id = probeId;
+        if (id.length() == 0) return;
+        probeId = "";
+        Log.d(TAG, "killing probe " + id);
+        try {
+            YoutubeDL.getInstance().destroyProcessById(id);
+        } catch (Throwable t) {
+            Log.d(TAG, "probe kill failed for " + id + ": " + msg(t));
+        }
+    }
+
     /**
      * Asks the engine what formats a link has.
      *
@@ -176,8 +228,13 @@ public final class Engine {
         r.addOption("--socket-timeout", "20");
         r.addOption("--retries", "2");
         r.addOption("--no-progress");
+        // Verbose on purpose while nothing has been proven on a device: with it the engine says
+        // what it is doing line by line, and a stall names its own step instead of going silent.
+        r.addOption("--verbose");
         r.addOption("--dump-single-json");
+        killProbe();
         final String pid = "probe-" + System.currentTimeMillis();
+        probeId = pid;
         lastLine = "";
         Log.d(TAG, "probe " + url + " (process " + pid + ")");
         final java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -186,6 +243,7 @@ public final class Engine {
                 try { Thread.sleep(40000); } catch (InterruptedException e) { return; }
                 if (done.get()) return;
                 Log.e(TAG, "probe watchdog: no answer after 40s, last line: " + lastLine);
+                if (pid.equals(probeId)) probeId = "";
                 try { YoutubeDL.getInstance().destroyProcessById(pid); } catch (Throwable t) { Log.e(TAG, "probe watchdog could not kill " + pid, t); }
             }
         });
@@ -202,8 +260,13 @@ public final class Engine {
                     return Unit.INSTANCE;
                 }
             });
+        } catch (Throwable t) {
+            // The call threw while the child may still be running: do not leave it behind.
+            killProbe();
+            throw t;
         } finally {
             done.set(true);
+            if (pid.equals(probeId)) probeId = "";
         }
         String out = resp.getOut() == null ? "" : resp.getOut();
         String err = resp.getErr() == null ? "" : resp.getErr();

@@ -260,7 +260,10 @@ public class MainActivity extends Activity {
         h.postDelayed(new Runnable() {
             public void run() {
                 if (Engine.ready() || Engine.error().length() > 0) { show(shown); return; }
-                if (System.currentTimeMillis() - start > 20000) { Engine.timeout(); show(shown); return; }
+                // The unpack is python and ffmpeg both, on a phone, on first launch: the bound has
+                // to be generous enough that a slow unpack is not called a dead engine, because a
+                // timeout here poisons the engine until the person taps to retry.
+                if (System.currentTimeMillis() - start > 60000) { Engine.timeout(); show(shown); return; }
                 h.postDelayed(this, 500);
             }
         }, 400);

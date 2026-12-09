@@ -26,6 +26,7 @@ public class FormatSheet {
     public interface Done { void onQueued(Store.Task t); }
 
     public static void show(final MainActivity a, final String url, final Done done) {
+        Log.d("STASH", "sheet open: " + url);
         final Dialog d = new Dialog(a);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         final LinearLayout card = UI.col(a);
@@ -88,6 +89,9 @@ public class FormatSheet {
                 if (settled[0]) return;
                 settled[0] = true;
                 Log.d("STASH", "sheet gave up waiting at: " + Engine.step());
+                // The screen giving up is not the engine stopping: kill the probe too, or a retry
+                // starts a second engine on top of the one that is still alive.
+                Engine.killProbe();
                 listWrap.removeAllViews();
                 sub.setText(L10n.t("sheet.failed"));
                 listWrap.addView(UI.text(a, L10n.t("err_engine") + " " + Engine.step(), 12, Theme.danger(), false));
@@ -103,6 +107,7 @@ public class FormatSheet {
         final String site = Site.of(url);
         new Thread(new Runnable() {
             public void run() {
+                Log.d("STASH", "link read start");
                 String title = "";
                 final java.util.ArrayList<Plan.Option> opts = new java.util.ArrayList<Plan.Option>();
                 String err = null;
@@ -199,6 +204,7 @@ public class FormatSheet {
         UI.press(r);
         r.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                Log.d("STASH", "row tapped: " + o.tag + " fmt=" + o.format);
                 Store.Task t = queue(a, url, site, title, o);
                 if (done != null) done.onQueued(t);
                 // The sheet becomes this download instead of closing: a file that lands with no
