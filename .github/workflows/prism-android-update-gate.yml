@@ -128,8 +128,12 @@ jobs:
           VNEW=$(grep -oE 'installed after: versionCode=[0-9]+' update.txt | grep -oE '[0-9]+$')
           test -n "$VOLD" && test -n "$VNEW" || { echo "FAIL: the versionCode pair is not in this run's own log, so the note cannot name it"; exit 1; }
           # The pair goes on its own line: a Latin fragment inside the Arabic sentence reads badly to the
-          # person the note is for, so the sentence stays whole and the numbers sit under it.
-          gh release edit "${{ inputs.to_tag }}" --repo ${{ github.repository }} --notes "$BODY
-          $SENTENCE
-          versionCode $VOLD → $VNEW"
-          echo "note now carries: $SENTENCE / versionCode $VOLD → $VNEW"
+          # person the note is for, so the sentence stays whole and the numbers sit under it. The note is
+          # built with printf and passed as one variable, never as a quoted string continued across lines
+          # in this block: a continued line carries the block's own indentation into the string, so the
+          # note's shape would depend on how far this file happens to be indented, and four leading spaces
+          # is Markdown's code-block threshold. As pushed, the block scalar strips that common indent and
+          # the note came out clean; this makes it stay clean when someone re-lines the step.
+          NOTE=$(printf '%s\n%s\nversionCode %s → %s' "$BODY" "$SENTENCE" "$VOLD" "$VNEW")
+          gh release edit "${{ inputs.to_tag }}" --repo ${{ github.repository }} --notes "$NOTE"
+          printf 'note now carries:\n%s\n' "$NOTE"
