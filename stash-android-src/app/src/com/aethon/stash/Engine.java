@@ -96,7 +96,7 @@ public final class Engine {
         step = "looking for ffmpeg";
         File ff = findFfmpeg(c);
         ffmpegPath = ff == null ? "" : ff.getAbsolutePath();
-        Log.d(TAG, "ffmpeg: " + (ff == null ? "no executable in the payload - conversion formats are off (" + listing(c) + ")" : ffmpegPath));
+        Log.d(TAG, "ffmpeg: " + (ff == null ? "no executable in the payload - conversion formats are off" : ff.getAbsolutePath()));
 
         step = "ready";
         ready = true;
@@ -144,31 +144,33 @@ public final class Engine {
         return one.length() > 120 ? one.substring(0, 117) + "..." : one;
     }
 
-    /** The ffmpeg command line tool, if this payload actually carries one. */
+    /**
+     * The ffmpeg executable, which the engine runs from the APK's own library directory.
+     *
+     * There is no executable inside the ffmpeg package: FFmpeg.init unpacks usr/lib, and the binary
+     * itself is the ELF shipped as libffmpeg.so in nativeLibraryDir. The engine passes
+     * --ffmpeg-location for that file and puts the unpacked usr/lib on LD_LIBRARY_PATH itself, so
+     * the only question here is whether both halves are present and runnable.
+     */
     static File findFfmpeg(Context c) {
         try {
-            File root = new File(c.getNoBackupFilesDir(), "youtubedl-android/packages/ffmpeg");
-            return walk(root, 0);
+            File bin = new File(c.getApplicationInfo().nativeLibraryDir, "libffmpeg.so");
+            File libs = new File(c.getNoBackupFilesDir(), "youtubedl-android/packages/ffmpeg/usr/lib");
+            boolean usable = usable(bin, libs);
+            Log.d(TAG, "ffmpeg payload: " + bin.getAbsolutePath() + " (exists=" + bin.exists()
+                    + " len=" + bin.length() + " exec=" + bin.canExecute() + "), libs " + libs.getAbsolutePath()
+                    + " (exists=" + libs.exists() + ") -> " + (usable ? "usable" : "not usable"));
+            return usable ? bin : null;
         } catch (Throwable t) {
+            Log.d(TAG, "ffmpeg payload could not be checked: " + msg(t));
             return null;
         }
     }
 
-    /** Names what is actually in the ffmpeg package dir, so a miss says where it looked. */
-    static String listing(Context c) {
-        try {
-            File root = new File(c.getNoBackupFilesDir(), "youtubedl-android/packages/ffmpeg");
-            String[] names = root.list();
-            if (names == null) return "no " + root.getAbsolutePath();
-            StringBuilder b = new StringBuilder(root.getAbsolutePath()).append(" holds ");
-            for (int i = 0; i < names.length && i < 8; i++) {
-                if (i > 0) b.append(", ");
-                b.append(names[i]);
-            }
-            return b.toString();
-        } catch (Throwable t) {
-            return "could not list: " + msg(t);
-        }
+    /** The rule, without Android: an executable file and the shared libraries it runs against. */
+    public static boolean usable(File bin, File libs) {
+        return bin != null && bin.isFile() && bin.length() > 0 && bin.canExecute()
+                && libs != null && libs.isDirectory();
     }
 
     private static File walk(File dir, int depth) {
@@ -362,7 +364,6 @@ public final class Engine {
         r.addOption("--no-mtime");
         r.addOption("--retries", "5");
         r.addOption("--socket-timeout", "20");
-        if (ffmpegAvailable()) r.addOption("--ffmpeg-location", ffmpegPath);
         Log.d(TAG, "stream start fmt=" + format);
         YoutubeDL.getInstance().execute(r, id, new Function3<Float, Long, String, Unit>() {
             public Unit invoke(Float pct, Long eta, String line) {
@@ -418,7 +419,6 @@ public final class Engine {
         r.addOption("--retries", "5");
         r.addOption("--socket-timeout", "20");
         if (ffmpegAvailable()) {
-            r.addOption("--ffmpeg-location", ffmpegPath);
             if (t.audio && "mp3".equals(t.container)) {
                 r.addOption("-x");
                 r.addOption("--audio-format", "mp3");
