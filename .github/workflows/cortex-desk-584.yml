@@ -129,8 +129,16 @@ jobs:
           print('kit patched: oldExe accepted for renamed-product updates')
           KPEOF
           python3 -c "import json,os;p='ui/styles/index.json';k=['minimal-light','dark-glass','neon-cyber','windows-fluent','bold-type','terminal'];assert all(os.path.isdir('ui/styles/'+x) for x in k);json.dump(k,open(p,'w'));print('SETUP STYLE POOL (exactly',len(k),'):',k)"
+          # The four fields a right-click shows. The sed above sets Product and Company; it never set
+          # AssemblyTitle or Version, so every CORTEX installer published so far says FileDescription
+          # "AethonSetup" and FileVersion 1.0.0.0 on a file whose release is 5.87.0. Command-line
+          # properties override the project's own assignments; the step after the build reads all four
+          # back out of the exe and fails if they disagree.
+          CV=$(node -p "require('./work/package.json').version")
+          test -n "$CV" || { echo "FAIL: the payload carries no version, so the installer could not state one"; exit 1; }
+          echo "installer identity: DATUM / CORTEX / $CV"
           cd host
-          dotnet build -c Release -o out0 2>&1 | tail -15
+          dotnet build -c Release -o out0 -p:Company=DATUM -p:Product=CORTEX -p:AssemblyTitle=CORTEX -p:Version="$CV" 2>&1 | tail -15
           mkdir -p res
           cp ../work/icon.ico res/app.ico
           ls -l res/app.ico
@@ -149,9 +157,22 @@ jobs:
               for n in f:
                   p=os.path.join(r,n); z.write(p,os.path.relpath(p,'../ui').replace(os.sep,'/'))
           z.close()"
-          dotnet build -c Release -o out1 2>&1 | tail -8
+          dotnet build -c Release -o out1 -p:Company=DATUM -p:Product=CORTEX -p:AssemblyTitle=CORTEX -p:Version="$CV" 2>&1 | tail -8
           cp out1/AethonSetup.exe ../CORTEX-Setup.exe
           ls -l ../CORTEX-Setup.exe
+      - name: The Setup exe states the product's identity, not the template's
+        shell: pwsh
+        run: |
+          $ver = node -p "require('./work/package.json').version"
+          $vi = (Get-Item 'CORTEX-Setup.exe').VersionInfo
+          $want = [ordered]@{ CompanyName = 'DATUM'; ProductName = 'CORTEX'; FileDescription = 'CORTEX' }
+          $bad = @()
+          foreach ($k in $want.Keys) { if ($vi.$k -ne $want[$k]) { $bad += "$k is '$($vi.$k)', wanted '$($want[$k])'" } }
+          if (-not ($vi.FileVersion -like "$ver*")) { $bad += "FileVersion is '$($vi.FileVersion)', wanted '$ver'" }
+          if (-not ($vi.ProductVersion -like "$ver*")) { $bad += "ProductVersion is '$($vi.ProductVersion)', wanted '$ver'" }
+          $vi | Format-List CompanyName,ProductName,FileDescription,FileVersion,ProductVersion,OriginalFilename
+          if ($bad.Count) { Write-Host 'FAIL: the installer Details tab disagrees with the build:'; $bad | ForEach-Object { Write-Host "  $_" }; exit 1 }
+          Write-Host "the installer states DATUM / CORTEX / $ver"
       - name: Run the setup three times
         shell: pwsh
         run: |
