@@ -352,24 +352,7 @@ jobs:
             adb shell settings put global hide_error_dialogs 1
             adb logcat -c
             python3 flow.py 2>&1 | tee ev/flow-out.txt
-            python3 - <<'GATEPY'
-            import json,sys
-            R=json.load(open('ev/report.json'))
-            def glass_ok(v):
-                return isinstance(v,dict) and v.get('vis',0)>0 and all(g[0]=='rgba(0, 0, 0, 0)' for g in v.get('glass',[]))
-            req={
-              'phone-menu-buttons': lambda v: isinstance(v,list) and any('App info' in b for b in v),
-              'app-info-click': lambda v: v=='ok',
-              'app-info-text': lambda v: v is True,
-              'uninstall-click': lambda v: v=='ok',
-              'home-menu-buttons': lambda v: isinstance(v,list) and any('App info' in b for b in v),
-              'pages-native': glass_ok,
-              'cold-start-airplane-am': lambda v: isinstance(v,str) and 'Status: ok' in v,
-            }
-            bad=[k for k,f in req.items() if not f(R.get(k))]
-            print('GATE FAIL:',bad) if bad else print('GATE PASS')
-            sys.exit(1 if bad else 0)
-            GATEPY
+            python3 -c "import json,sys; R=json.load(open('ev/report.json')); glass_ok=lambda v: isinstance(v,dict) and v.get('vis',0)>0 and all(g[0]=='rgba(0, 0, 0, 0)' for g in v.get('glass',[])); req={'phone-menu-buttons': lambda v: isinstance(v,list) and any('App info' in b for b in v),'app-info-click': lambda v: v=='ok','app-info-text': lambda v: v is True,'uninstall-click': lambda v: v=='ok','home-menu-buttons': lambda v: isinstance(v,list) and any('App info' in b for b in v),'pages-native': glass_ok,'cold-start-airplane-am': lambda v: isinstance(v,str) and 'Status: ok' in v}; bad=[k for k,f in req.items() if not f(R.get(k))]; print('GATE FAIL:',bad) if bad else print('GATE PASS'); sys.exit(1 if bad else 0)"
             adb logcat -d | grep -E 'aethon|chromium|AndroidRuntime' | tail -300 > ev/logcat.txt
       - uses: actions/upload-artifact@v4
         if: always()

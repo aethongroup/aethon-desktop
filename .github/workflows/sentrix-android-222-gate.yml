@@ -74,9 +74,8 @@ jobs:
             adb install -r Sentrix-Android.apk
             # A probe reports; it does not judge. || true keeps a missing version line from killing
             # the step at the assignment, before this line can say what it found and what it expected.
-            V=$(adb shell dumpsys package app.sentrix | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r' || true)
-            echo "installed versionName: '${V}' (expected '2.2.2')"
-            test "$V" = "2.2.2" || { echo "FAIL: the installed versionName is '${V}', expected '2.2.2'"; exit 1; }
+            V=$(adb shell dumpsys package app.sentrix | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r' || true); [ -n "$V" ] || { echo "FAIL: nothing was compared: the installed package reports no versionName"; exit 1; }
+            V=$(adb shell dumpsys package app.sentrix | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r' || true); echo "installed versionName: '${V}' (expected '2.2.2')"; test "$V" = "2.2.2" || { echo "FAIL: the installed versionName is '${V}', expected '2.2.2'"; exit 1; }
             adb shell svc wifi disable
             adb shell svc data disable
             adb shell cmd connectivity airplane-mode enable

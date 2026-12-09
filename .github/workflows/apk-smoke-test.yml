@@ -171,11 +171,12 @@ jobs:
             adb shell df -h /data | tail -1
 
             pwd
-            APK="${APK_PATH:-}"
-            [ -n "$APK" ] && [ -f "$APK" ] || APK=$(ls "$GITHUB_WORKSPACE"/*.apk 2>/dev/null | head -1 || true)
-            test -n "$APK" || { echo "FAIL: no APK at $GITHUB_WORKSPACE - the file this run downloaded and verified is not here"; ls -l "$GITHUB_WORKSPACE" | head -20; exit 1; }
-            echo "--- installing $(basename "$APK") ($(stat -c%s "$APK") bytes) from $APK"
-            adb install -r "$APK" > ev/install.txt 2>&1 || adb install "$APK" >> ev/install.txt 2>&1
+            # The runner gives each line its own shell: the path is found and written in one
+            # line, and every line that needs it reads it back from the file.
+            APK="${APK_PATH:-}"; [ -n "$APK" ] && [ -f "$APK" ] || APK=$(ls "$GITHUB_WORKSPACE"/*.apk 2>/dev/null | head -1 || true); printf '%s' "$APK" > ev/apk.path
+            [ -n "$(cat ev/apk.path 2>/dev/null)" ] || { echo "FAIL: no APK at $GITHUB_WORKSPACE - the file this run downloaded and verified is not here"; ls -l "$GITHUB_WORKSPACE" | head -20; exit 1; }
+            echo "--- installing $(basename "$(cat ev/apk.path)") ($(stat -c%s "$(cat ev/apk.path)") bytes) from $(cat ev/apk.path)"
+            adb install -r "$(cat ev/apk.path)" > ev/install.txt 2>&1 || adb install "$(cat ev/apk.path)" >> ev/install.txt 2>&1
             tail -3 ev/install.txt
             grep -q "Success" ev/install.txt || { echo "FAIL: the APK did not install; see ev/install.txt"; exit 1; }
 
@@ -183,12 +184,11 @@ jobs:
             adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
             sleep 2
             adb logcat -c >/dev/null 2>&1 || true
-            START=$(adb shell am start -W -n "$ACT" 2>&1 | tr -d '\r' | tr '\n' ' ')
-            echo "--- launch: $START"
-            case "$START" in *"Status: ok"*) : ;; *) echo "FAIL: the app did not start; the launch line is above"; adb logcat -d > ev/logcat.txt 2>/dev/null || true; exit 1;; esac
+            adb shell am start -W -n "$ACT" 2>&1 | tr -d '\r' | tr '\n' ' ' > ev/start.txt
+            echo "--- launch: $(cat ev/start.txt)"
+            case "$(cat ev/start.txt)" in *"Status: ok"*) : ;; *) echo "FAIL: the app did not start; the launch line is above"; adb logcat -d > ev/logcat.txt 2>/dev/null || true; exit 1;; esac
 
-            PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
-            echo "--- pid: ${PID:-none}"
+            PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r'); echo "--- pid: ${PID:-none}"
             sleep "${{ inputs.seconds }}"
 
             adb logcat -d > ev/logcat.txt 2>/dev/null || true
@@ -199,14 +199,8 @@ jobs:
             echo "--- crash buffer:"
             grep -m5 -E "FATAL|Exception" ev/crash.txt || echo "(empty)"
 
-            PID2=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
-            echo "--- pid after ${{ inputs.seconds }}s: ${PID2:-none (the app is gone)}"
-            if adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | grep -q "$PKG"; then
-              echo "PASS: the app is the focused window at the capture"
-            else
-              echo "NOTE: the app is not the focused window at the capture:"
-              adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | head -2
-            fi
+            PID2=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r'); printf '%s' "$PID2" > ev/pid2.txt; echo "--- pid after ${{ inputs.seconds }}s: ${PID2:-none (the app is gone)}"
+            if adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | grep -q "$PKG"; then echo "PASS: the app is the focused window at the capture"; else echo "NOTE: the app is not the focused window at the capture:"; adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | head -2; fi
 
             adb exec-out screencap -p > ev/screen.png 2>/dev/null || true
             adb shell wm size | tr -d '\r' | sed 's/^/--- screen: /'
@@ -218,7 +212,7 @@ jobs:
             { adb shell ls -l /sdcard/Android/data/"$PKG"/files 2>&1; adb shell ls -l /sdcard/Download 2>&1; } | tee ev/shared.txt | head -30
 
             echo "--- app's own log lines (tag or pid), last 40:"
-            { [ -n "$PID2" ] && adb logcat -d --pid="$PID2" | tail -40; } || echo "(no pid)"
+            { [ -n "$(cat ev/pid2.txt 2>/dev/null)" ] && adb logcat -d --pid="$(cat ev/pid2.txt)" | tail -40; } || echo "(no pid)"
 
       - name: Keep the evidence
         if: always()
