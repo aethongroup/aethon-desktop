@@ -55,8 +55,8 @@
  },
  {
   "file": "010-MANIFEST.mjs",
-  "bytes": 189172,
-  "sha256": "df8a4e73a31070dcb7e204faaf314f73856529cc5007bde9acd5ada83e9b8841",
+  "bytes": 190358,
+  "sha256": "414c9ae54f7d90097593345fb50323f7e039da48ac18be77353841bc22ad49ee",
   "starts_with": "var MANIFEST = {\n  name: \"IDENT\",\n  short_name: \"IDENT\",\n  d"
  },
  {
