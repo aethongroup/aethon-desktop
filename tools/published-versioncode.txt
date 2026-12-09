@@ -12,10 +12,16 @@
 # tools/check-versioncode.py --apk <apk> --record raises a package's line after a publish.
 #
 # A bare number on its own line, if present, is a general floor for any package without a line of its own.
+#
+# A third field is that package's derivation, when it is not the default major*10000 + minor*100 + patch.
+# LUCID is the one: it has shipped its whole line as major*10000 + minor*1000 + patch (1.9.83 = 19083,
+# 1.9.95 = 19095). Under the default formula 1.9.95 derives to 10995, 8100 below its own floor, which
+# would make LUCID unpublishable for ever. Recording the derivation keeps the rule intact; lowering the
+# floor to 10995 would instead re-open the install trap for every phone already on 1.9.95.
 app.sentrix 33
 com.aethon.almahdy 10018
 com.aethon.eon 11211
-com.aethon.lucid 19095
+com.aethon.lucid 19095 minor1000
 com.aethon.nur 10002
 com.aethon.omniverse 51618
 com.aethon.omniverse.full 54

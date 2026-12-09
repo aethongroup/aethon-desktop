@@ -30,22 +30,36 @@ import re
 import sys
 
 
-def derive(version):
-    """major*10000 + minor*100 + patch for an x.y.z versionName."""
+SCHEMES = {
+    # major*10000 + minor*100 + patch. The default, and what most products ship.
+    "minor100": lambda a, b, c: a * 10000 + b * 100 + c,
+    # major*10000 + minor*1000 + patch. LUCID has shipped its whole line this way: 1.9.83 was 19083
+    # and 1.9.95 is 19095. Under the default formula 1.9.95 derives to 10995, which is 8100 BELOW
+    # LUCID's own floor, so the rule as written would have made LUCID unpublishable for ever. Its
+    # numbering is recorded here instead of its floor being lowered, which would re-open the install
+    # trap for every phone on 1.9.95.
+    "minor1000": lambda a, b, c: a * 10000 + b * 1000 + c,
+}
+
+
+def derive(version, scheme="minor100"):
+    """The versionCode a versionName derives to, under this package's scheme."""
     m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version.strip())
     if not m:
         raise ValueError(
             "versionName %r is not major.minor.patch, so no versionCode can be derived from it"
             % version
         )
+    if scheme not in SCHEMES:
+        raise ValueError("unknown derivation %r: known ones are %s" % (scheme, ", ".join(sorted(SCHEMES))))
     major, minor, patch = (int(g) for g in m.groups())
-    return major * 10000 + minor * 100 + patch
+    return SCHEMES[scheme](major, minor, patch)
 
 
 def read_floors(path):
     """The floor file: one 'package code' per line, plus an optional bare number
     that applies to any package without its own line."""
-    floors, general = {}, None
+    floors, schemes, general = {}, {}, None
     with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.split("#", 1)[0].strip()
@@ -56,11 +70,18 @@ def read_floors(path):
                 general = int(parts[0])
             elif len(parts) == 2 and parts[1].isdigit():
                 floors[parts[0]] = int(parts[1])
+            elif len(parts) == 3 and parts[1].isdigit() and parts[2] in SCHEMES:
+                floors[parts[0]] = int(parts[1])
+                schemes[parts[0]] = parts[2]
             else:
                 raise ValueError("%s line %r is neither 'package code' nor a bare code" % (path, line))
     if general is None and not floors:
         raise ValueError("%s is empty; it must hold the last published versionCode per package" % path)
-    return floors, general
+    return floors, schemes, general
+
+
+def scheme_for(schemes, package):
+    return schemes.get(package, "minor100")
 
 
 def floor_for(floors, general, package):
@@ -83,8 +104,8 @@ def read_gradle(path):
     return name.group(1), int(code.group(1)), (app_id.group(1) if app_id else None)
 
 
-def check(version, code, floor, floor_why="the recorded floor"):
-    want = derive(version)
+def check(version, code, floor, floor_why="the recorded floor", scheme="minor100"):
+    want = derive(version, scheme)
     problems = []
     if code != want:
         problems.append(
@@ -119,7 +140,7 @@ def read_apk(path):
 
 def record(path, package, code):
     """Raise this package's floor. Never lowers it."""
-    floors, general = read_floors(path)
+    floors, schemes, general = read_floors(path)
     if floors.get(package, 0) >= code:
         return False
     floors[package] = code
@@ -130,7 +151,8 @@ def record(path, package, code):
                 head.append(line.rstrip())
             else:
                 break
-    body = ["%s %d" % (pk, c) for pk, c in sorted(floors.items())]
+    body = ["%s %d%s" % (pk, c, (" " + schemes[pk]) if pk in schemes else "")
+            for pk, c in sorted(floors.items())]
     if general is not None:
         body.append("%d" % general)
     with open(path, "w", encoding="utf-8") as f:
@@ -153,7 +175,7 @@ def main(argv=None):
     # one that broke Al-Mahdi's installs was typed.
 
     try:
-        floors, general = read_floors(args.floor)
+        floors, schemes, general = read_floors(args.floor)
         package = None
         code = None
         if args.apk:
@@ -179,15 +201,18 @@ def main(argv=None):
             floor, why = general, "the general floor"
         else:
             floor, why = floor_for(floors, general, package)
+            scheme = scheme_for(schemes, package)
+            if scheme != "minor100":
+                print("derivation for %s: %s" % (package, scheme))
         if code is None:
-            want = derive(version)
+            want = derive(version, scheme_for(schemes, package) if package else "minor100")
             print("derived from versionName %s: versionCode %d" % (version, want))
             problems = []
             if want <= floor:
                 problems.append("derived versionCode %d does not rise above %d (%s)" % (want, floor, why))
             code = want
         else:
-            want, problems = check(version, code, floor, why)
+            want, problems = check(version, code, floor, why, scheme_for(schemes, package) if package else "minor100")
     except (ValueError, OSError, KeyError) as e:
         print("FAIL: %s" % e)
         return 1

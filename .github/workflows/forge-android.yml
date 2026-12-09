@@ -412,6 +412,8 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "FAIL: $TAG already exists; a published version is never overwritten"; exit 1
           fi
+          # versionCode derived from the version name and floored per package, read from the APK itself.
+          python3 tools/check-versioncode.py --apk "$APK"
           gh release create "$TAG" "$APK" "$APK.sha256" \
             --title "FORGE Android $VERSION" \
             --notes "FORGE on Android $VERSION (versionCode $VCODE). Built from $(git rev-parse --short HEAD). Permissions: the web app's six. Signed by the same key as 1.0.8."

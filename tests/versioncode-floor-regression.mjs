@@ -123,6 +123,16 @@ expect('a package with no line and no general floor is refused, not waved throug
 expect('an unparseable versionName is refused', ['--version', '1.12.7-beta', '--floor', floorFile], 1);
 expect('an empty floor file is refused', ['--version', '1.12.7', '--floor', floorFixture('')], 1);
 
+// LUCID's own derivation, which the rule has to allow rather than break: its line is numbered
+// major*10000 + minor*1000 + patch, so 1.9.95 is 19095, not the default formula's 10995 - which would
+// sit 8100 below its own floor and make the product unpublishable.
+expect('a package on the minor1000 derivation derives its own way',
+  ['--package', 'com.aethon.lucid', '--version', '1.9.96', '--floor', floorFixture('com.aethon.lucid 19095 minor1000')], 0);
+expect('and the same version on the default derivation is refused',
+  ['--package', 'com.aethon.lucid', '--version', '1.9.96', '--floor', floorFixture('com.aethon.lucid 19095')], 1);
+expect('an unknown derivation is refused rather than assumed',
+  ['--package', 'com.aethon.lucid', '--version', '1.9.96', '--floor', floorFixture('com.aethon.lucid 19095 bogus')], 1);
+
 // The code is not an input any more. If the flag comes back, this test says so.
 expect('--code is not accepted', ['--version', '1.13.0', '--code', '11300', '--floor', floorFile], 2);
 
