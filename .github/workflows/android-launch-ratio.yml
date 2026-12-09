@@ -85,6 +85,10 @@ jobs:
           test -n "$PKG" || { echo "FAIL: the app manifest gave no package id"; exit 1; }
           echo "package: $PKG"
           echo "$PKG" > apk-package.txt
+          # The emulator step runs in its own shell, so a variable set here does not reach it. Run
+          # 48275807628 died at "APK: launch-ratio-ci.sh needs APK" with the APK sitting right there.
+          echo "APK=$PWD/app-under-test.apk" >> "$GITHUB_ENV"
+          echo "PKG=$PKG" >> "$GITHUB_ENV"
       - name: Build the reference app
         run: |
           set -e
@@ -105,6 +109,7 @@ jobs:
           SLOWPKG=$(printf '%s\n' "$out" | tail -1)
           cp "$SLOWAPK" ./app-under-test.apk
           echo "$SLOWPKG" > apk-package.txt
+          echo "PKG=$SLOWPKG" >> "$GITHUB_ENV"
           echo "app under test is the 4 s stalled reference: $SLOWPKG"
           sha256sum app-under-test.apk
       - name: The gate, on the emulator
