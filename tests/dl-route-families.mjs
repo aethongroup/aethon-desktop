@@ -22,6 +22,9 @@ const RELEASES = [
   // The Simulator is its own product and its tags must never satisfy an ORION route.
   rel('orion-sim-v0.3.4', ['ORION-Simulator-0.3.4-x64.exe'], '2026-12-05T00:00:00Z'),
   rel('orion-android-v0.5.1', ['ORION-Android-0.5.1-release.apk'], '2026-12-08T00:00:00Z'),
+  // ORION's desktop family, published 2026-12-09. Before it existed the route was deliberately null,
+  // so these assertions used to demand a 404; the product changed and the contract changed with it.
+  rel('orion-desktop-v0.5.2', ['ORION-0.5.2-x64.exe', 'ORION-0.5.2-x86_64.AppImage', 'ORION-0.5.2-amd64.deb', 'ORION-0.5.2-arm64.dmg', 'ORION-0.5.2-x64.dmg'], '2026-12-09T03:00:00Z'),
   rel('lucid-android-v1.9.70', ['LUCID-1.9.70-release.apk'], '2026-12-08T10:15:00Z'),
   rel('lucid-android-v1.9.78', ['LUCID-1.9.78-release.apk'], '2026-12-08T12:00:00Z'),
   rel('forge-desktop-v1.0.17', ['FORGE-Setup.exe'], '2026-12-08T09:00:00Z'),
@@ -78,20 +81,20 @@ ok(familyMatch('forge-desktop-v1.0.17', 'forge-desktop-v') === true, 'a version 
 ok(familyMatch('sentrix-v2.2.13', 'sentrix-v') === true, 'sentrix-v matches its own tag');
 ok(familyMatch('sentrix-android-v2.2.15', 'sentrix-v') === false, 'sentrix-v does not claim a sentrix-android tag');
 
-// The route an ORION client asks for its update check.
+// The route an ORION client asks for its update check. ORION ships a desktop family now, so this
+// answers a real build - and it still must never answer with the Simulator, which is a different
+// product that happens to run ORION's installer.
 const orionWin = await ask('/version/orion/windows');
-ok(orionWin.status === 404, '/version/orion/windows answers 404, not a build of another product', orionWin.status + ' ' + orionWin.body.slice(0, 120));
-// The answer may explain where the Simulator lives, but it must not offer it as ORION's build: no tag,
-// no file name, and not_available as the error.
+ok(orionWin.status === 200 && orionWin.json && orionWin.json.version === '0.5.2', '/version/orion/windows answers the 0.5.2 desktop build', orionWin.status + ' ' + orionWin.body.slice(0, 160));
+ok(/\.exe$/.test((orionWin.json && orionWin.json.file) || ''), '/version/orion/windows names the Windows executable', (orionWin.json && orionWin.json.file) || '');
 ok(!/orion-sim|ORION-Simulator/i.test(orionWin.body), '/version/orion/windows offers no Simulator tag or file', orionWin.body.slice(0, 160));
-ok(orionWin.json && orionWin.json.error === 'not_available', '/version/orion/windows says not_available', orionWin.json && orionWin.json.error);
 // A missing platform says why it is missing, so nobody goes off to build what should not exist.
 const cortexMac = await ask('/version/cortex/mac');
 ok(cortexMac.status === 200 && cortexMac.json && cortexMac.json.version === '5.85.0' && /\.dmg$/.test((cortexMac.json && cortexMac.json.file) || ''), '/version/cortex/mac answers the 5.85.0 dmg once it exists', cortexMac.status + ' ' + JSON.stringify(cortexMac.json && cortexMac.json.file));
 const cortexWeb = await ask('/version/cortex/web');
 ok(cortexWeb.status === 404 && /live site/i.test(cortexWeb.body), '/version/cortex/web says the live site is the web version', cortexWeb.body.slice(0, 200));
 const orionLatest = await ask('/latest/orion/windows');
-ok(orionLatest.status === 404, '/latest/orion/windows is an honest 404', orionLatest.status + ' ' + orionLatest.location);
+ok(orionLatest.status === 302 && /orion-desktop-v0\.5\.2/.test(orionLatest.location), '/latest/orion/windows reaches the desktop build', orionLatest.status + ' ' + orionLatest.location);
 ok(!/orion-sim/i.test(orionLatest.location), '/latest/orion/windows never redirects into orion-sim', orionLatest.location);
 
 // The Simulator keeps a route under its own name.
@@ -128,7 +131,7 @@ ok(forge.status === 200 && forge.json && forge.json.version === '1.0.17', '/vers
 const versions = await ask('/dl/versions');
 ok(versions.status === 200, '/dl/versions answers 200', versions.status + ' ' + versions.body.slice(0, 120));
 const table = versions.json && versions.json.products ? versions.json.products : {};
-ok(table.orion && !table.orion.windows, '/dl/versions has no Windows entry for ORION', JSON.stringify(table.orion));
+ok(table.orion && table.orion.windows && /orion-desktop-v0\.5\.2/.test((table.orion.windows && table.orion.windows.tag) || ''), '/dl/versions carries the ORION Windows entry', JSON.stringify(table.orion));
 ok(table.ident && !table.sentrix, '/dl/versions names the family ident, not sentrix', Object.keys(table).join(','));
 ok(!JSON.stringify(table).includes('orion-sim'), '/dl/versions offers the Simulator to nobody', JSON.stringify(table).slice(0, 200));
 

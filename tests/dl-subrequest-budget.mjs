@@ -41,7 +41,9 @@ if (res.status === 200) {
   const table = JSON.stringify((json && json.products) || {});
   ok(!table.includes('orion-sim'), 'no product in the table is offered the Simulator');
   const orion = (json && json.products && json.products.orion) || {};
-  ok(!orion.windows, 'ORION has no Windows entry in the table');
+  // ORION ships a desktop family now, so a Windows entry is expected. What must stay true is that it
+  // is ORION's own build and never the Simulator, which the check above already holds table-wide.
+  ok(!orion.windows || /orion-desktop-v/.test(JSON.stringify(orion.windows)), "ORION's Windows entry, when it exists, is the desktop family and not another product");
 }
 
 fs.unlinkSync(tmp);
