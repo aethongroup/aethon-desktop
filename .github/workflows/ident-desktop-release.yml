@@ -33,6 +33,11 @@ on:
         type: choice
         options: ['false', 'true']
         default: 'false'
+      temp_root:
+        description: 'Experiment: set TMP and TEMP to this path before the odd-path installs, so the NSIS plugin extracts somewhere plain. Empty keeps the runner default.'
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: write
 jobs:
@@ -171,6 +176,16 @@ jobs:
         shell: pwsh
         run: |
           $bad = 0
+          # Every 0xc0000005 we have seen faulted inside a copy of the NSIS System.dll plugin extracted under
+          # %TEMP% (C:\Users\RUNNER~1\AppData\Local\Temp\...), not in the install directory. temp_root moves
+          # TMP and TEMP for these three installs so the two questions - the path the plugin is extracted to
+          # and the path the app is installed to - can be told apart. Empty keeps the runner's own temp.
+          $tr = '${{ inputs.temp_root }}'
+          if ($tr) {
+            New-Item -ItemType Directory -Force -Path $tr | Out-Null
+            $env:TMP = $tr; $env:TEMP = $tr
+            Write-Host "TMP and TEMP for these installs: $tr"
+          }
           # Three shapes, because they fail for different reasons: a space alone, a non-ASCII letter
           # alone, and both. The Arabic-only case is the one that proves a non-ASCII profile is safe on
           # the default path; it is here to catch the next bug in this family, not this one.
