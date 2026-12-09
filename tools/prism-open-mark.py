@@ -9,6 +9,12 @@ place and not the other fails a test instead of shipping a stale mark.
     python3 tools/prism-open-mark.py            # regenerate
     python3 tools/prism-open-mark.py --check    # fail if the embed or the hash is stale
 
+What --check does NOT cover: it compares the region between the PRISM-BOOT markers and nothing else.
+Everything else in the head - two style blocks, 73,838 bytes at the time of writing - is hand-written CSS
+that no check compares to anything, so a mistake there is caught by a person or by a screenshot, not here.
+If you add a style that has to win the cascade, put it AFTER the PRISM-BOOT-END marker and know that
+nothing verifies it. Putting it inside the markers is worse than unchecked: it works until the next run
+of this script deletes it (commit 3a8e307f did exactly that with the toast rules, and the loss was silent).
 It also writes the mark into index.html as STATIC markup and CSS (#prismBoot), because the mark has
 to be in the page's own first painted frame. A mark assigned by prism-open.js only exists once that
 script has arrived and run, and by then the WebView has already painted the fill over the starting
