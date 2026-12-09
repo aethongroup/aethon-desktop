@@ -43,6 +43,15 @@ inputs:
       experiment, one variable at a time.
     required: false
     default: '34'
+  target:
+    description: >
+      The emulator target, which decides whether Google Play Services is on the machine at all. It was
+      hardcoded to google_apis until 9 Dec, and Play Services dying took EON's WebView font provider with
+      it in three runs in a row - an app that needs no Google services cannot be killed by them. A gate
+      that does not need Play services passes target: default. The default here stays google_apis so no
+      caller moves without saying so.
+    required: false
+    default: 'google_apis'
 runs:
   using: composite
   steps:
@@ -133,7 +142,7 @@ runs:
       uses: reactivecircus/android-emulator-runner@v2
       with:
         api-level: ${{ inputs['api-level'] }}
-        target: google_apis
+        target: ${{ inputs.target }}
         arch: x86_64
         profile: pixel_2
         cores: 4
