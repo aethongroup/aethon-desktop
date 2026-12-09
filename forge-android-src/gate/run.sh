@@ -9,8 +9,14 @@ set -uo pipefail
 # gate when the truth was that the emulator had died 46 seconds after the launch and nothing had
 # been measured. A call that runs out of time is named, and the gate exits 78 (NOT RUN).
 ADB_TIMEOUT=${ADB_TIMEOUT:-45}
+# The real binary, resolved before the function exists: `timeout 45 command adb` cannot work because
+# `command` is a shell builtin, not a program (run 48256484487 died on "timeout: failed to execute
+# process: No such file or directory"), and calling plain `adb` inside a function named adb recurses.
+ADB_BIN=$(command -v adb || true)
+[ -n "$ADB_BIN" ] || ADB_BIN="${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools/adb"
+echo "adb: $ADB_BIN (each call bounded at ${ADB_TIMEOUT}s)"
 adb() {
-  timeout "$ADB_TIMEOUT" command adb "$@"
+  timeout "$ADB_TIMEOUT" "$ADB_BIN" "$@"
   local rc=$?
   if [ "$rc" = 124 ]; then echo "adb $1 did not answer within ${ADB_TIMEOUT}s"; fi
   return $rc

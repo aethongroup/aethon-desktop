@@ -28,12 +28,12 @@ on:
       version:
         description: versionName the APK must carry
         required: true
-        default: '1.0.9'
+        default: '1.0.11'
         type: string
       version_code:
-        description: versionCode the APK must carry (higher than the published 9)
+        description: versionCode the APK must carry (higher than the published 10)
         required: true
-        default: '10'
+        default: '11'
         type: string
       publish:
         description: Publish the signed APK to its release
@@ -103,6 +103,26 @@ jobs:
             fi
           done
           echo "wrapper: no dead device-access rows"
+
+      - name: The version this run would publish is not already published
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Dispatching this workflow with its default inputs builds whatever the defaults say. On
+          # 9 Dec a re-run was dispatched with no inputs and built 1.0.9 / code 10 - an older version
+          # than the 1.0.11 the lane had just built - and spent ten minutes doing it. The publish step
+          # would have refused the tag, but only after the whole build. Say it in the first minute.
+          set -e
+          echo "dispatch inputs: versionName=$VERSION versionCode=$VCODE publish=$PUBLISH gate=$RUN_GATE"
+          TAG="forge-android-v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "FAIL: $TAG is already published, so this run would build a version nobody can ship."
+            echo "      The dispatch inputs are $VERSION / $VCODE. Pass the version you mean; the defaults"
+            echo "      in this workflow's on.workflow_dispatch.inputs are only a starting point."
+            exit 1
+          fi
+          echo "PASS: $TAG does not exist yet, so this run is building something it can publish"
 
       - name: Build the page the site serves, never a copy of it
         shell: bash
