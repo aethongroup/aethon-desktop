@@ -211,7 +211,8 @@ jobs:
         # the router's own routes before it reports success.
         env:
           # RELEASE_TOKEN: creating a release and uploading its asset is a contents write, and
-          # GITHUB_TOKEN answers 403 for it in this repository since 16:51 on 9 December.
+          # GITHUB_TOKEN answered 403 for it on the LUCID runs of 9 December at 16:51 and 16:58. The
+          # cause is still being named from those runs; this makes the publish step independent of it.
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e

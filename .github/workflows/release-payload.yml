@@ -30,8 +30,9 @@ on:
       tag: {required: true, type: string}
       version: {required: true, type: string}
 
-# RELEASE_TOKEN, not GITHUB_TOKEN: this repository's default workflow permission is read and the
-# workflow-level declaration stopped lifting it at 16:51 on 9 December (403 on POST /releases).
+# RELEASE_TOKEN, not GITHUB_TOKEN: GITHUB_TOKEN answered 403 on POST /releases for the LUCID runs of
+# 9 December at 16:51 and 16:58. The cause is still being named from those runs; this keeps the
+# release steps independent of it.
 permissions:
   contents: write
 

@@ -393,12 +393,14 @@ jobs:
           expected: .github/android-permissions/lucid.txt
           source-manifest: lucid-android-src/android/app/src/main/AndroidManifest.xml
 
-      # RELEASE_TOKEN, not GITHUB_TOKEN, on every step that creates or uploads a release. At 16:51 on
-      # 9 December GITHUB_TOKEN began answering 403 "Resource not accessible by integration" to
-      # POST /releases, with the same file that had created a draft 22 minutes earlier, and a minimal
-      # workflow declaring contents: write was refused the same way. The repository's default workflow
-      # permission is read and the workflow-level declaration no longer lifts it. The token below is the
-      # one that already pushes commits to this repository; it is used only here, and never printed.
+      # RELEASE_TOKEN, not GITHUB_TOKEN, on every step that creates or uploads a release. Two reasons,
+      # both measured tonight: GITHUB_TOKEN answered 403 "Resource not accessible by integration" to
+      # POST /releases on runs 48353770575 and 48355754311 at 16:51 and 16:58 on 9 December, and the
+      # cause of that is still being named from those runs - it is NOT the repository's default workflow
+      # permission, which another lane's probe showed does not stop a workflow that declares
+      # contents: write. The second reason stands on its own: reading a draft release asset needs a
+      # contents write, and a read-scoped token 403s on it. The token below is the one that already
+      # pushes commits to this repository. It is used only on the release steps, and never printed.
       - name: Attach the APK to the release as a draft
         if: steps.build.outputs.signed == 'release' && inputs.publish == 'true'
         shell: bash
