@@ -32,7 +32,7 @@ jobs:
         run: |
           set -e
           mkdir -p work && cp -r forge-desk-src/. work/
-          gh release download packs-forge-1.0.16 --repo "$GITHUB_REPOSITORY" --pattern 'packs.tar.gz' --pattern 'packs.tar.gz.sha256' --pattern 'manifest.json' --dir /tmp/pk --clobber
+          gh release download packs-forge-1.0.17 --repo "$GITHUB_REPOSITORY" --pattern 'packs.tar.gz' --pattern 'packs.tar.gz.sha256' --pattern 'manifest.json' --dir /tmp/pk --clobber
           (cd /tmp/pk && shasum -a 256 -c packs.tar.gz.sha256)
           rm -rf /tmp/pkx && mkdir -p /tmp/pkx && tar xzf /tmp/pk/packs.tar.gz -C /tmp/pkx
           rm -rf work/app/i18n && mkdir -p work/app/i18n && cp -a /tmp/pkx/. work/app/i18n/
