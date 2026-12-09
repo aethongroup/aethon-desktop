@@ -1,0 +1,15 @@
+name: tmp write probe
+permissions:
+  contents: write
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: try to create a draft release with GITHUB_TOKEN
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -x
+          gh release create probe-token-check --repo ${{ github.repository }} --draft --target "$GITHUB_SHA" --title probe --notes probe && echo "WRITE OK"
