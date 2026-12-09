@@ -201,20 +201,32 @@ def main():
         except Exception as exc:
             bad.append((STALE, 'could not be checked: %s' % exc))
 
+<<<<<<< Updated upstream
     page = DOCUMENT
+=======
+>>>>>>> Stashed changes
     if not DOCUMENT:
         # Some projects build the published tree inside the run (PRISM does), so there is no committed
         # file to compare. Say so rather than passing quietly.
         print('document: not compared, because this run was told there is no committed tree to compare')
     else:
+<<<<<<< Updated upstream
         want, _want_len = document_hash(open(page, 'rb').read())
         # Which file is being compared, and whether the tree carries a build stamp: a project that
         # stamps index.html at deploy time legitimately differs from the tree in the repo, and a red
         # should say so instead of leaving someone guessing whether the site or the tree was wrong.
+=======
+        page = DOCUMENT
+        want = hashlib.sha256(open(page, 'rb').read()).hexdigest()
+        # Which file is being compared, and what stamp it carries. A project that stamps index.html at
+        # deploy time legitimately differs from the tree in the repo, and a red should say so instead of
+        # leaving someone guessing whether the site or the tree was wrong.
+>>>>>>> Stashed changes
         try:
             head = open(page, 'r', encoding='utf-8', errors='replace').read(4000)
         except Exception:
             head = ''
+<<<<<<< Updated upstream
         _m = re.search(r'name="(lucid-build|build)"\s+content="([^"]*)"', head)
         if _m and STAMP_META:
             print('document check: comparing / against %s, whose %s is %r, with the value normalised to '
@@ -223,6 +235,14 @@ def main():
             print('document check: comparing / against %s, whose %s is %r - a project that stamps its '
                   'build id at deploy time differs here by design, and the mismatch is that stamp, not '
                   'the site; pass --stamp-meta to normalise it' % (page, _m.group(1), _m.group(2)))
+=======
+        import re as _re
+        _m = _re.search(r'name="(lucid-build|build)"\s+content="([^"]*)"', head)
+        if _m:
+            print('document check: comparing / against %s, whose %s is %r - a project that stamps its '
+                  'build id at deploy time differs here by design, and the mismatch is that stamp, not '
+                  'the site' % (page, _m.group(1), _m.group(2)))
+>>>>>>> Stashed changes
         else:
             print('document check: comparing / against %s, which carries no build stamp, so a mismatch '
                   'here means the served document really is a different file' % page)
