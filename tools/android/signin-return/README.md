@@ -1,0 +1,61 @@
+# SigninReturn: keep a web sign-in inside a Capacitor app
+
+Shared component. Written for LUCID, intended for every Capacitor app we ship (CORTEX, EON, PRISM,
+FORGE). It is one Java file and one line of wiring, and it exists because the same bug is waiting in
+each of them.
+
+## The bug it fixes
+
+A sign-in page on another host does not load inside the WebView. Capacitor's `Bridge.launchIntent`
+opens an external `ACTION_VIEW` intent for any navigation whose host is neither the app's own nor in
+`server.allowNavigation`. So the user leaves the app, signs in inside the system browser, the provider
+redirects to the app's registered web callback, and the browser keeps the code and the token. The app
+is never signed in, and nothing in the app's own logs says why.
+
+Measured on LUCID 1.9.95, Capacitor Android 6.2.4: `BridgeWebViewClient.shouldOverrideUrlLoading`
+hands every URL to `Bridge.launchIntent`, and `launchIntent` starts an external intent unless the host
+matches the app URL or `appAllowNavigationMask`.
+
+## The two halves
+
+1. **`server.allowNavigation`** in `capacitor.config.json` lists the provider's host, so the sign-in
+   page loads inside the WebView. Nothing in this component does that.
+2. **This plugin** catches the navigation to the registered redirect URI. The redirect is a web URL on
+   a host that is not the app's own (a Capacitor app is a bundled tree on its local origin), so it must
+   not be loaded at all: the plugin hands `code` and `state` to the page's own handler and blocks the
+   navigation. The page exchanges the code itself, with the PKCE verifier it stored when it started.
+
+No second registered redirect URI is needed. The `redirect_uri` string in both legs stays the one the
+provider registered; the app only intercepts the answer instead of serving the page.
+
+## Adopting it
+
+1. Copy `SigninReturnPlugin.java` into the app module, keeping the package `com.aethon.capacitor.signin`.
+2. In `capacitor.config.json`, add the provider's host to `server.allowNavigation`.
+3. In `MainActivity.onCreate`, before `super.onCreate`, configure the redirect and register the plugin:
+
+   ```java
+   SigninReturnPlugin.configure("lucid-aethon.pages.dev", "/auth");
+   registerPlugin(SigninReturnPlugin.class);
+   ```
+
+4. The page's handler must accept `(code, state)` and compare `state` against the value it stored when
+   it started the flow, refusing a mismatch. On LUCID that is `window.DatumOAuth.finishCode(code, state)`
+   in `lucid-web/datum-oauth.js`, the same entry the desktop shell calls from its `lucid://` return.
+
+## What it deliberately does not do
+
+- It does not open the callback page in the WebView, not even briefly: loading it would run the
+  callback against the wrong origin and store the session where the app cannot read it.
+- It does not skip the `state` check. A navigation carrying someone else's code is refused by the page
+  rather than exchanged.
+- It does not handle the Google or GitHub sign-in buttons. Those leave the app for
+  `accounts.google.com` / `github.com` and would need their own entry in `allowNavigation` and their own
+  return path; the DATUM form posts to the provider host and works with this.
+
+## Not yet proven
+
+No APK has been built from this component, so it has not been driven on a device. The first app to take
+it must run the flow on the emulator and record: the sign-in page drawn inside the app, the navigation
+blocked, `finishCode` called, and the account control showing the signed-in email after the app
+returns to `/`.
