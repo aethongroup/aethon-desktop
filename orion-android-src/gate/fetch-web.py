@@ -299,43 +299,26 @@ if gone:
     raise SystemExit('FAIL: the page names files that did not reach the APK: %s'
                      % ', '.join(gone))
 
-# ---------- the tree's own file list, when the tree publishes one ----------
-# A list derived from the page's markup cannot know about a file nothing references
-# until some screen is opened, and a hand-maintained list is exactly how the icon
-# families went missing. The tree knows what it deploys, so if the site serves its own
-# build list at /files.txt, that list is the pack list and every path in it must be
-# served or the build stops. The site answers a request for a missing path with its own
-# index.html and a 200, so the answer is checked for what it is, not for its status.
+# ---------- the pack list, which is the manifest and nothing else ----------
+# A list derived from the page's markup cannot know about a file nothing references until some
+# screen is opened, and a hand-maintained list is exactly how the icon families went missing.
 page_bytes = open(DEST + '/index.html', 'rb').read()
-MANIFEST = 'files.txt'
-manifest = None
-try:
-    req = urllib.request.Request(SITE.rstrip('/') + '/' + MANIFEST,
-                                 headers={'User-Agent': UA, 'Accept': 'text/plain,*/*'})
-    with OPENER.open(req, timeout=30) as r:
-        mbody = r.read()
-    mhead = mbody[:400].lstrip().lower()
-    if mhead.startswith(b'<!doctype') or b'<html' in mhead:
-        print('no %s on the site: it answered with its own page' % MANIFEST)
-    else:
-        lines = [l.strip().lstrip('./') for l in
-                 mbody.decode('utf-8', 'replace').splitlines()]
-        manifest = [l for l in lines if l and not l.startswith('#')]
-        print('the site publishes its own file list: %s, %d paths'
-              % (MANIFEST, len(manifest)))
-except Exception as exc:
-    print('no %s on the site (%s)' % (MANIFEST, exc))
+# This used to read a second list, /files.txt, that the tree also publishes. Two lists are the same
+# defect one step removed: the manifest already names every path with its hash, so the pack list comes
+# from it and nothing else. The read is retired rather than kept as a cross-check nobody would notice
+# diverging.
+manifest = sorted(SERVED_FILES)
+print('the pack list is the manifest: %d paths, of which %d are language tables'
+      % (len(manifest), len([n for n in manifest if n.startswith('lang/')])))
 
 if manifest:
-    # lang/<code>.json is inlined into lang-bundle.js below, because fetch cannot read a
-    # file: URL at all; packing the 98 tables again would double the bundle for nothing.
+    # lang/<code>.json ships as files and the page fetches them on demand; nothing is inlined.
     inlined = [n for n in manifest if n.startswith('lang/')]
     todo = [n for n in manifest
             if n not in PACKAGED and not n.startswith('lang/')
             and not os.path.isfile(DEST + '/' + n)]
     if inlined:
-        print('%d language tables in the list are inlined into lang-bundle.js, not packed'
-              % len(inlined))
+        print('%d language tables ship as files; the page fetches the one it needs' % len(inlined))
     listed = {}
     with ThreadPoolExecutor(max_workers=16) as pool:
         for name, body, why in pool.map(take, todo):
@@ -491,33 +474,29 @@ if missing:
                      % (len(missing), len(index), 'them' if len(missing) > 1 else 'it',
                         ', '.join(missing)))
 
-with open(DEST + '/lang-bundle.js', 'w', encoding='utf-8') as f:
-    f.write('window.ORION_LANG_INDEX=')
-    f.write(json.dumps(index, ensure_ascii=False, separators=(',', ':')))
-    f.write(';\nwindow.ORION_LANG=window.ORION_LANG||{};\n')
-    for code in sorted(tables):
-        f.write('window.ORION_LANG[%s]='
-                % json.dumps(code))
-        f.write(json.dumps(tables[code], ensure_ascii=False, separators=(',', ':')))
-        f.write(';\n')
+# The tables are NOT inlined any more. They used to be, and the bundle was 4,978,825 bytes of 98
+# languages injected as a blocking <script> before the app's own first script - five megabytes parsed
+# on every launch, on a phone, for ninety-seven languages nobody had chosen. The page already has the
+# lazy path: langLoad() resolves 'en' from the key text, uses window.ORION_LANG[code] when it is
+# there, and otherwise fetches lang/<code>.json, falling back to English if that fails. Every one of
+# those files is in the manifest and therefore in the bundle, so the fetch is a local read.
+packed_langs = [n for n in SERVED_FILES if n.startswith('lang/') and n.endswith('.json')]
+missing_files = sorted(set(index) - {n[len('lang/'):-len('.json')] for n in packed_langs} - {'en'})
+if missing_files:
+    raise SystemExit('FAIL: %d of the %d locales lang/index.json lists have no file in the bundle, so '
+                     'the packed app would answer %s in English: %s'
+                     % (len(missing_files), len(index), 'them' if len(missing_files) > 1 else 'it',
+                        ', '.join(missing_files)))
+lang_bytes = sum(os.path.getsize(os.path.join(DEST, n)) for n in packed_langs if os.path.isfile(os.path.join(DEST, n)))
+print('language tables: %d packs in the bundle as files, %d bytes total, none inlined into a blocking'
+      ' script' % (len(packed_langs), lang_bytes))
 
-bundle = os.path.getsize(DEST + '/lang-bundle.js')
-print('language bundle: %d languages, %d bytes' % (len(tables) + 1, bundle))
-
-# The page has to read the globals, or the bundle is dead weight and the picker
-# goes back to promising languages it cannot load.
+# The page has to have the lazy loader, or the packs in the bundle are never read.
 page = open(DEST + '/index.html', encoding='utf-8', errors='replace').read()
-if 'ORION_LANG_INDEX' not in page or 'ORION_LANG' not in page:
-    raise SystemExit('FAIL: the page does not read window.ORION_LANG_INDEX / '
-                     'window.ORION_LANG, so an inlined corpus would never be used')
-if 'lang-bundle.js' not in page:
-    tag = '<script src="lang-bundle.js"></script>\n'
-    at = page.find('<script')
-    if at < 0:
-        at = page.find('<head>')
-        if at < 0:
-            raise SystemExit('FAIL: no place to put the language bundle')
-        at += len('<head>')
-    page = page[:at] + tag + page[at:]
-    open(DEST + '/index.html', 'w', encoding='utf-8').write(page)
-    print('index.html now loads lang-bundle.js before its own scripts')
+if 'langLoad' not in page:
+    raise SystemExit('FAIL: the packaged page has no langLoad(), so the language packs in the bundle '
+                     'would never be read and every locale would answer in English')
+if 'lang-bundle.js' in page:
+    raise SystemExit('FAIL: the packaged page still asks for lang-bundle.js, which is no longer built - '
+                     'a blocking five-megabyte script before the first paint is what this changed')
+print('the page loads its packs on demand through langLoad(); no language bundle is injected')
