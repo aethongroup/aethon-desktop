@@ -48,14 +48,21 @@ await build({
 // typed by hand is a number that stays put when the page changes: on 2026-12-09 cortex-datum served a
 // changed app.css while version.json and the service worker's cache name both still said 20261209095522.
 // The site looked right on the host and every "same build" check agreed with itself about two different
-// pages. A commit cannot leave its own id alone, so the id is derived here from HEAD by the one script
-// that derives ids (tools/release/build-id.py --from-commit: v + the first 7 characters) and written
-// from this one value into sw.js's cache name, version.json, the page's meta and the manifest.
+// pages. The id is a hash of the web tree's own bytes (tools/release/build-id.py --from-tree), written
+// from that one value into sw.js's cache name, version.json, the page's meta and the manifest.
+//
+// It is derived in two phases, and the order is the whole point. Everything that can change a file is
+// written FIRST, with a placeholder where the id will go; the id is then derived from that settled tree;
+// and only the fields that carry the id are replaced. Deriving it before the page was written described a
+// tree that no longer existed by the time it was stamped: on 2026-12-09 a one-line change to app.css made
+// the build print va99173a and the guard re-derive v0bfa807 from the tree it had just written. It only
+// ever looked right on a clean tree, because there the regenerated page is byte-identical to the old one.
 //
 // A tree that is not its commit cannot be labelled with that commit's id, so the build refuses to run
 // on one. The files this build writes are exempt: they are its output, not its input.
 const GENERATED = new Set(['public/app.js', 'public/sw.js', 'public/version.json', 'public/manifest-files.json', 'public/index.html']);
-const stamp = (() => {
+const PLACEHOLDER = 'vplaceholder';
+const deriveStamp = () => {
   const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
   const root = git('rev-parse', '--show-toplevel');
   const dir = git('rev-parse', '--show-prefix').replace(/\/$/, '');
@@ -77,15 +84,15 @@ const stamp = (() => {
   const id = execFileSync('python3', [new URL('../../tools/release/build-id.py', import.meta.url).pathname, 'cortex', '--from-tree', 'public'], { encoding: 'utf8' }).trim();
   if (!/^v[0-9a-z]+$/.test(id)) { console.error('build id: FAIL - build-id.py printed ' + JSON.stringify(id)); process.exit(1); }
   return id;
-})();
-writeFileSync('public/sw.js', readFileSync('src/sw.js', 'utf8').replaceAll('__OMNI_BUILD__', stamp));
-console.log('built public/app.js + public/sw.js (' + stamp + ')');
+};
+writeFileSync('public/sw.js', readFileSync('src/sw.js', 'utf8').replaceAll('__OMNI_BUILD__', PLACEHOLDER));
+console.log('built public/app.js + public/sw.js (id written after the page settles)');
 
 /* One field other programs can read, from the same stamp the page and the cache name carry. CORTEX is a
    single-page app that answers unknown paths with itself, so /version.json used to come back as the page:
    a drift check reading .build out of it compared nothing with nothing and looked green. This is a real
    file now, and tools/guard-build-stamp.mjs fails the build if it disagrees with the other three. */
-writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: stamp }) + '\n');
+writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: PLACEHOLDER }) + '\n');
 
 // Pre-paint theme script: inlined at the top of <body>, hash added to the CSP (no unsafe-inline).
 {
@@ -103,7 +110,7 @@ writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: 
   // The build label reads this instead of guessing from the ?v= counter: a payload that names a build
   // it is not is a false statement in every report that quotes it.
   html = html.replace(/<meta name="build"[^>]*>\s*/, '');
-  html = html.replace('</head>', `<meta name="build" content="${stamp}">\n</head>`);
+  html = html.replace('</head>', `<meta name="build" content="${PLACEHOLDER}">\n</head>`);
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => hash(m[1]));
   html = html.replace(/script-src [^;]*;/, "script-src 'self' https://datumhq.pages.dev " + scripts.join(' ') + ';');
   /* Cache-bust the shell from the content itself. A deploy that leaves app.js?v= alone leaves
@@ -137,6 +144,18 @@ writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: 
 // The file list the site publishes about itself: every file it serves, with its sha256, written last
 // so it covers everything above. The desktop build mirrors the live site from this list and fails if
 // a packaged file differs or a served file is missing - parity by construction, not by memory.
+  // Everything that can change a file has now been written. Derive the id from that tree, then put it
+  // into the fields that carry it. build-id.py blanks exactly those fields, so the guard's re-derivation
+  // from the written tree gives the same answer - and any file that is NOT a carrier still moves the id.
+  const stamp = deriveStamp();
+  for (const f of ['public/sw.js', 'public/index.html', 'public/version.json']) {
+    const before = readFileSync(f, 'utf8');
+    const after = before.split(PLACEHOLDER).join(stamp);
+    if (after === before) { console.error('build id: FAIL - ' + f + ' never carried the placeholder, so the id is not in it'); process.exit(1); }
+    writeFileSync(f, after);
+  }
+  console.log('build id: ' + stamp);
+
 {
   const { readdirSync, statSync } = await import('node:fs');
   const walk = (dir, base = '') => readdirSync(dir).flatMap((name) => {
