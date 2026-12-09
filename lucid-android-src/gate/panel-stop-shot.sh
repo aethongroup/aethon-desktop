@@ -94,11 +94,14 @@ fi
 
 screen_dp() { # "WxHdp", read from the device rather than from the number asked for
   local px dn
-  px=$(a shell wm size 2>/dev/null | tr -d '\r' | sed 's/.*: //' | cut -dx -f1)
-  dn=$(a shell wm density 2>/dev/null | tr -d '\r' | sed 's/.*: //')
+  # tail -1, because an override prints a second line ("Physical density: 420" then "Override density:
+  # 480"). Reading the whole output made this say "unreadable" on the run that was in fact 360dp wide,
+  # and the dp arithmetic downstream silently used the physical density instead of the one in force.
+  px=$(a shell wm size 2>/dev/null | tr -d '\r' | sed 's/.*: //' | tail -1 | cut -dx -f1)
+  dn=$(a shell wm density 2>/dev/null | tr -d '\r' | sed 's/.*: //' | tail -1)
   case "$px" in ''|*[!0-9]*) echo "unreadable"; return;; esac
   case "$dn" in ''|*[!0-9]*) echo "unreadable"; return;; esac
-  echo "$((px*160/dn))dp wide ($(a shell wm size 2>/dev/null | tr -d '\r' | sed 's/.*: //') at $(a shell wm density 2>/dev/null | tr -d '\r' | sed 's/.*: //')dpi)"
+  echo "$((px*160/dn))dp wide ($(a shell wm size 2>/dev/null | tr -d '\r' | sed 's/.*: //' | tr '\n' ' ') at $(a shell wm density 2>/dev/null | tr -d '\r' | sed 's/.*: //' | tr '\n' ' ')dpi)"
 }
 note "screen: $(screen_dp)"
 
@@ -210,8 +213,10 @@ try:
 except Exception as e:
     print("the dump could not be parsed, so the bottom edge is unmeasured (%s)" % e); raise SystemExit
 def num(s):
-    m = re.search(r"(\d+)", s or "")
-    return int(m.group(1)) if m else 0
+    # The last number, not the first: a density override adds a second line, and the first number is
+    # the physical density the override replaced.
+    m = re.findall(r"(\d+)", s or "")
+    return int(m[-1]) if m else 0
 disp = num((sys.argv[2] or "").split("x")[-1])
 dens = num(sys.argv[3]) or 160
 best = None
