@@ -1,0 +1,25 @@
+# Without Docker: install Node 22.13+ and Caddy, copy the project to /opt/sentrix, then
+#   cp deploy/sentrix.service /etc/systemd/system/ && systemctl enable --now sentrix
+# Caddy: use deploy/Caddyfile with  DOMAIN=app.example.com ACME_EMAIL=you@example.com UPSTREAM=127.0.0.1:3000
+[Unit]
+Description=IDENT
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=sentrix
+WorkingDirectory=/opt/sentrix
+EnvironmentFile=/etc/sentrix.env
+Environment=HOST=127.0.0.1 PORT=3000 SENTRIX_TRUST_PROXY=1 SENTRIX_DB=/var/lib/sentrix/sentrix.db
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning server.js
+Restart=always
+RestartSec=3
+StateDirectory=sentrix
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/sentrix
+
+[Install]
+WantedBy=multi-user.target

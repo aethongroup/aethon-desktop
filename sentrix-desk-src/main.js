@@ -1,0 +1,59 @@
+'use strict';
+// IDENT Desktop: runs the full IDENT engine locally (own database, webhooks, cron) and opens the console.
+const { app, dialog } = require('electron');
+const { createShell } = require('./shell');
+const { spawn } = require('child_process');
+const path = require('path'), http = require('http'), net = require('net'), fs = require('fs');
+let child = null, win = null, port = 0;
+const dataDir = () => { const d = path.join(app.getPath('userData'), 'data'); fs.mkdirSync(d, { recursive: true }); return d; };
+function freePort(pref) {
+  return new Promise((res) => { const s = net.createServer(); s.once('error', () => { const t = net.createServer(); t.listen(0, '127.0.0.1', () => { const p = t.address().port; t.close(() => res(p)); }); }); s.listen(pref, '127.0.0.1', () => s.close(() => res(pref))); });
+}
+function waitHealth(p, tries = 80) {
+  return new Promise((res, rej) => { const go = (n) => { http.get({ host: '127.0.0.1', port: p, path: '/health', timeout: 1500 }, (r) => { r.resume(); r.statusCode === 200 ? res() : retry(n); }).on('error', () => retry(n)); }; const retry = (n) => n <= 0 ? rej(new Error('engine did not start')) : setTimeout(() => go(n - 1), 250); go(tries); });
+}
+async function start() {
+  port = await freePort(3737);
+  const dir = dataDir();
+  child = spawn(process.execPath, [path.join(__dirname, 'src', 'server-multi.js')], {
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', PORT: String(port), HOST: '127.0.0.1', SENTRIX_DB: path.join(dir, 'sentrix.db'), SENTRIX_DATA: path.join(dir, 'sentrix.json'), SENTRIX_PUBLIC_URL: 'http://127.0.0.1:' + port, NODE_NO_WARNINGS: '1' },
+    stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+  });
+  let log = ''; for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { log = (log + d).slice(-4000); });
+  child.on('exit', (c) => { if (!app.isQuitting) { dialog.showErrorBox('IDENT engine stopped', 'Exit code ' + c + '\n' + log); app.quit(); } });
+  await waitHealth(port);
+}
+async function createWindow() {
+  const origin = 'http://127.0.0.1:' + port;
+  const sh = createShell({ title: 'IDENT', bg: '#06070d', externalOk: (u) => u.startsWith(origin), contentPreload: path.join(__dirname, 'preload-update.js') });
+  win = sh.win;
+  // In-app updates: the console asks the main process for a new version and installs it.
+  try { require('./updater').install({ product: 'sentrix', getView: () => sh.content }); } catch (e) { console.log('updater:', e.message); }
+  // The setup wizard's language choice, picked up on first launch.
+  const langFile = require('path').join(require('path').dirname(process.execPath), 'setup-language.txt');
+  let wizLang = ''; try { wizLang = fs.readFileSync(langFile, 'utf8').trim(); } catch {}
+  wizLang = wizLang.toLowerCase().replace(/^([a-z]{2,3})-([a-z0-9]+)$/, (m, a, b) => a + '-' + b.toUpperCase());
+  await sh.content.webContents.loadURL(origin + '/?shell=1');
+  if (wizLang) {
+    const js = wizLang === 'en' ? "localStorage.setItem('sx-lang','en');localStorage.removeItem('sx-tl')"
+      : wizLang === 'ar' ? "localStorage.setItem('sx-lang','ar');localStorage.removeItem('sx-tl')"
+      : `localStorage.setItem('sx-lang','en');localStorage.setItem('sx-tl',${JSON.stringify(wizLang)})`;
+    try { await sh.content.webContents.executeJavaScript(js + ';location.reload()'); } catch (e) { console.log('wizard language:', e.message); }
+    try { fs.unlinkSync(langFile); } catch {}
+  }
+  if (process.env.SX_SHOT) await shot(sh);
+}
+async function shot(sh) {
+  await new Promise((r) => setTimeout(r, 2500));
+  fs.writeFileSync(process.env.SX_SHOT, (await sh.content.webContents.capturePage()).toPNG());
+  fs.writeFileSync(process.env.SX_SHOT.replace(/\.png$/, '-bar.png'), (await sh.bar.webContents.capturePage()).toPNG());
+  if (process.env.SX_TEST) { await sh.bar.webContents.executeJavaScript("document.getElementById('x').click()"); await new Promise((r) => setTimeout(r, 400)); await sh.bar.webContents.executeJavaScript("document.getElementById('m').click()"); await new Promise((r) => setTimeout(r, 400)); await sh.bar.webContents.executeJavaScript("document.getElementById('c').click()"); await new Promise((r) => setTimeout(r, 1500)); }
+  app.quit();
+}
+const lock = app.requestSingleInstanceLock();
+if (!lock) app.quit(); else {
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.whenReady().then(async () => { try { await start(); await createWindow(); } catch (e) { dialog.showErrorBox('IDENT could not start', String(e.message || e)); app.quit(); } });
+  app.on('before-quit', () => { app.isQuitting = true; if (child) child.kill(); });
+  app.on('window-all-closed', () => app.quit());
+}

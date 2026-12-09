@@ -1,0 +1,11 @@
+# IDENT has no npm dependencies on purpose. What does age is the Docker base image and the CI actions: keep them current.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly

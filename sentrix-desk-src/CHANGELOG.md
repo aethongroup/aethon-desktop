@@ -1,0 +1,116 @@
+# Changelog
+
+Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
+
+## 2.2.13 - 2026-12-07
+- The app carries the new IDENT mark: the window, the taskbar, the shortcut and the installer show the ribbon instead of the older three-petal mark // التطبيق بقى شايل علامة سينتركس الجديدة: الشباك والتاسك بار والشورتكت والمثبّت بقوا بيوروا الشريط بدل العلامة القديمة اللي كانت تلات فصوص
+
+## 2.2.12 - 2026-12-07
+- The language picker on the empty screen offers only the five languages the console ships - English, Arabic, German, Persian, Uyghur - instead of twelve, nine of which could not load // قائمة اللغة في الشاشة الفاضية بقت بتوري الخمس لغات اللي الكونسول بيشيلها - الإنجليزي والعربي والألماني والفارسي والأويغوري - بدل اتناشر لغة، تسعة منهم مكانوش بيحملوا
+- Arabic now covers the console: about forty sentences that stayed English are Arabic, and the phrases that glue a name or a number onto a word read in Arabic too // العربي بقى مغطي الكونسول: حوالي أربعين جملة كانت بالإنجليزي بقت بالعربي، والعبارات اللي بتلزق اسم أو رقم في كلمة بقت عربي كمان
+
+## 2.2.11 - 2026-12-07
+- The Workflows panel's three buttons sit on one line again instead of stacking on top of each other // زراير لوحة الـWorkflows رجعت على سطر واحد بدل ما تتراكم فوق بعضها
+- The tabs are visible before you log in, greyed out with a note saying to log in first, instead of a nearly empty page // التابات بقت ظاهرة قبل ما تسجل دخول، باهتة ومعاها ملاحظة إنك تسجل دخول الأول، بدل صفحة شبه فاضية
+- iPhone is off the platform list, because there is no iOS build // الآيفون اتشال من ليستة المنصات، لأن مفيش نسخة iOS
+- Inside the desktop app the Platform, SCIM and announcement panel loads again instead of failing silently // جوه تطبيق الديسكتوب لوحة Platform وSCIM والإعلانات بقت تحمّل تاني بدل ما كانت بتفشل في صمت
+- German names Approvals, Runs, Dashboard and the sign-in header in German // الألماني بقى بيسمّي الموافقات والتشغيلات واللوحة وترويسة تسجيل الدخول بالألماني
+- The console speaks five languages of its own - English, Arabic, German, Persian and Uyghur - instead of a hundred through an outside translator, and it says when a translation is machine-made // الكونسول بقى بيتكلم خمس لغات من عنده - الإنجليزي والعربي والألماني والفارسي والأويغوري - بدل مية لغة من خلال مترجم خارجي، وبيقول لما الترجمة تكون من الآلة
+- Every page carries the build it was made from, so the app can say which build is running // كل صفحة بقت شايلة البيلد اللي اتعملت منه، فالتطبيق يقدر يقول هو شغال على أنهي بيلد
+
+## 2.2.10 - 2026-12-07
+- Closing the window quits the app on Windows and Linux, so it no longer keeps running with no window you can reach, and on macOS the window hides and the dock brings it back // قفل الشباك بقى بيقفل التطبيق على ويندوز ولينكس، فمابقاش يفضل شغال من غير شباك تقدر توصله، وعلى ماك الشباك بيتخبى والأيقونة في الدوك بترجّعه
+- The opening screen stays fully opaque until it lifts away, instead of fading over the console // شاشة البداية بقت معتمة بالكامل لحد ما تتحرك وتشيل نفسها بدل ما تبهت فوق الكونسول
+- The console carries its own language packs and no longer loads an outside translator // الكونسول بقى شايل لغاته جواه ومابقاش بيحمّل مترجم خارجي
+
+## 2.2.9 - 2026-12-07
+- A request that fails now says what happened in words instead of showing the server's status code where the list should be, and the light theme's glass shows the colour behind it instead of reading as a white box // الطلب اللي بيفشل بقى بيقول إيه اللي حصل بالكلام بدل ما يعرض كود الحالة من السيرفر مكان اللستة، وزجاج الثيم الفاتح بقى بيوري اللون اللي وراه بدل ما يبان كصندوق أبيض
+
+## 2.2.8 - 2026-12-07
+- One opening screen, not two: inside the desktop app the page no longer draws a second mark after the window's own, and the mark leaves on a timer instead of on an animation frame, so a busy moment at startup cannot leave it sitting there // شاشة بداية واحدة مش اتنين: جوه تطبيق الديسكتوب الصفحة مابقتش ترسم علامة تانية بعد علامة الشباك، والعلامة بتمشي بمؤقت مش بفريم أنيميشن، فمش هتفضل واقفة لو الجهاز كان مشغول
+
+## 2.2.7 - 2026-12-07
+- The opening screen gets out of the way of your first click: moving the mouse, scrolling or pressing a key takes it away before the click lands, so the app gets the click you were aiming at // شاشة البداية بتوسّع لضربتك الأولى: حركة الماوس أو التمرير أو أي زرار بيشيلها قبل ما الضغطة توصل، فالتطبيق بياخد الضغطة اللي كنت قاصدها
+
+## 2.2.6 - 2026-12-07
+- The opening screen now keeps its mark until the app has drawn, however long that takes, and freezes it instead of leaving it moving; a slow start shows a settled mark rather than a blank window // شاشة البداية بقت تفضل بالعلامة لحد ما التطبيق يرسم، مهما خد وقت، وبتثبّت الحركة؛ البداية البطيئة بتوري علامة ثابتة مش شاشة فاضية
+
+## 2.2.5 - 2026-12-07
+- The opening screen now stays until the app has actually drawn, so you never look at a black window: the mark on #06070d, then the app // شاشة البداية بقت تفضل لحد ما التطبيق يرسم فعلاً، فمش هتشوف شاشة سودة: العلامة على #06070d وبعدين التطبيق
+
+## 2.2.4 - 2026-12-07
+- The opening screen runs the same rhythm as every other AETHON program: the mark on #06070d, settled by half a second, gone in 1.15 seconds // شاشة البداية بقت بنفس إيقاع كل برامج AETHON: العلامة على #06070d، بتستقر في نص ثانية، وبتختفي في 1.15 ثانية
+
+## 2.2.3 - 2026-12-07
+- Nothing is drawn under the phone status bar and nothing is clipped by the navigation or gesture bar: the console pads itself by the real safe-area insets // مفيش حاجة بتترسم تحت شريط الحالة ولا بيتقطع منها حاجة بسبب شريط التنقل أو الإيماءة: الكونسول بيحترم مساحات الأمان الحقيقية
+
+## 2.2.2 - 2026-12-06
+- The console footer links to the published privacy policy and terms of use, in English and Arabic // فوتر الكونسول بقى فيه لينكات سياسة الخصوصية وشروط الاستخدام، بالإنجليزي والعربي
+
+## 2.2.1 - 2026-12-06
+- The Windows and Mac app icon is now the same outlined mark as the web and Android app // أيقونة تطبيق ويندوز والماك بقت نفس العلامة بالإطار زي تطبيق الويب والأندرويد
+
+## 2.2.0 - 2026-12-05
+- SCIM: your identity provider (Okta, Entra ID...) adds, updates, disables and removes people by itself, and signed-in people are logged out the moment they are deactivated // SCIM: مزوّد الهوية (Okta وEntra ID...) بيضيف ويعدّل ويعطّل ويشيل الناس لوحده، والمعطَّل بيتخرّج فوراً
+- Require two-factor for everyone in a workspace // فرض التحقق بخطوتين على كل أعضاء مساحة العمل
+- QR code for the two-factor setup // QR code لإعداد التحقق بخطوتين
+- Announcement banner (planned maintenance) shown to everyone, and a public /status endpoint // شريط إعلان (صيانة مجدولة) بيظهر للكل، وendpoint عام /status
+- Prometheus /metrics for the operator (SENTRIX_METRICS_TOKEN) // مقاييس Prometheus للمشغّل
+- Scheduled runs that cannot start (plan limit, feature off) now show in the Audit tab // التشغيلات المجدولة اللي ماقدرتش تبدأ (حد الخطة، ميزة متوقفة) بتظهر في تبويب Audit
+- Repository files: .gitignore, SECURITY.md, CONTRIBUTING.md, issue and pull request templates // ملفات المستودع: .gitignore وSECURITY.md وCONTRIBUTING.md وقوالب الـ issues والـ pull requests
+
+## 2.1.6 - 2026-12-06
+- The window dots carry nothing inside them: no x, no minus, no box, at rest or with the pointer on them. Hovering lightens the dot itself and pressing dims it // أزرار النافذة مفيش جواها حاجة: لا × ولا شرطة ولا مربع، لا وهي سايبة ولا والماوس عليها. الوقوف عليها بيفتّح لونها والدوس بيغمّقه
+
+## 2.1.5 - 2026-12-05
+- The company behind IDENT is now DATUM: the installer, the Windows publisher name and the in-app update address say DATUM // الشركة اللي ورا سينتريكس بقت DATUM: المثبّت واسم الناشر في ويندوز وعنوان التحديث جوه التطبيق بقوا DATUM
+- Downloads come from the new datum-dl address; every old aethon-dl link still works // التحميل بقى من عنوان datum-dl الجديد، وكل لينكات aethon-dl القديمة لسه شغالة
+
+## 2.1.4 - 2026-12-05
+- New app icon, the same mark as the web app and the phone app: the installer, the desktop shortcut, the dock and the window all carry it // أيقونة جديدة للتطبيق، نفس العلامة اللي في الويب والموبايل: المثبّت واختصار سطح المكتب والأيقونة في الشريط كلهم بقوا عليها
+
+## 2.1.3 - 2026-12-05
+- IDENT updates itself inside the app: it checks for a new version, shows an update card and installs over the old copy, so no new download from the site // سينتريكس بيحدّث نفسه جوه التطبيق: بيتأكد من إصدار جديد، ويطلّع كارت تحديث، ويثبّت فوق النسخة القديمة من غير تحميل جديد من الموقع
+
+## 2.1.2 - 2026-12-03
+- The Windows installer gets the new setup styles with Mac-style window controls // مثبّت الويندوز بقى بستايلات جديدة فيها أزرار النافذة بستايل ماك
+
+## 2.1.1 - 2026-12-03
+- Mac-style window controls (red, yellow, green) in the AETHON title bar, on the left like the Mac // أزرار النافذة بستايل ماك (أحمر وأصفر وأخضر) في شريط AETHON، على الشمال زي الماك
+
+## 2.1.0 - 2026-11-30
+- Safe updates: the database is upgraded in numbered steps with an automatic backup first, and an older program refuses a newer database // تحديثات آمنة: قاعدة البيانات بتترقّى على خطوات مرقّمة مع نسخة احتياطية تلقائية قبلها، والنسخة القديمة بترفض قاعدة أحدث منها
+- "What's new" inside the app, and the platform admin is told when a newer release exists // "الجديد" جوه التطبيق، ومدير المنصة بيتبلّغ لما يظهر إصدار أحدث
+- Send feedback from Settings; the platform admin reads it in the Platform tab // إرسال ملاحظات من الإعدادات، ومدير المنصة بيقراها في تبويب المنصة
+- Alerts to the operator (Slack, Discord...) on start, crash, failed migration and failed payments // تنبيهات للمشغّل (Slack وDiscord...) عند التشغيل والانهيار وفشل الترقية وفشل الدفع
+- Switch AI features off server-wide with SENTRIX_FEATURES_OFF // إيقاف ميزات الذكاء الاصطناعي على السيرفر كله بـ SENTRIX_FEATURES_OFF
+- Automatic updates with automatic rollback, tests on every change, and release builds (GitHub Actions) // تحديث تلقائي مع تراجع تلقائي، واختبارات مع كل تعديل، وبناء الإصدارات (GitHub Actions)
+
+## 2.0.0 - 2026-11-30
+- Two-factor sign-in with an authenticator app and recovery codes // تسجيل الدخول بخطوتين بتطبيق مصادقة وأكواد استرجاع
+- API tokens per workspace for scripts and integrations // توكنات API لكل مساحة عمل للسكريبتات والربط
+- "Require company login" for company SSO domains // إجبار الدخول بحساب الشركة لدومينات الـ SSO
+- Sign out everywhere // تسجيل الخروج من كل الأجهزة
+
+## 1.9.0 - 2026-11
+- Create workflows with AI from a plain description, checked by the same validator as the editor // إنشاء أتمتة بالذكاء الاصطناعي من وصف بسيط، ومتفحّصة بنفس الـ validator
+- Platform overview for the operator, webhook flood protection, strict Content-Security-Policy // لوحة المنصة للمشغّل، وحماية الـ webhooks من الإغراق، وCSP صارم
+
+## 1.7.0 - 2026-11
+- Password reset and email confirmation, with invites claimed only after the address is confirmed // استرجاع كلمة المرور وتأكيد الإيميل، والدعوات بتتفعّل بعد التأكيد بس
+- Export and delete a workspace, delete your account, audit log of admin actions // تصدير وحذف مساحة العمل، حذف الحساب، وسجل تدقيق للإجراءات الإدارية
+
+## 1.5.0 - 2026-11
+- Company login per customer with domain proof, invites list, plans and limits with Stripe // دخول الشركة لكل عميل بإثبات الدومين، وقايمة الدعوات، والخطط والحدود مع Stripe
+
+## 1.3.0 - 2026-11
+- AI agent with tools (search, database, workflows, HTTP) and human approval for risky actions; 22 ready-made templates // وكيل ذكاء اصطناعي بأدوات وموافقة بشرية للحاجات الخطرة، و22 قالب جاهز
+
+## 1.2.0 - 2026-11
+- Accounts, roles, Google, GitHub and OpenID sign-in // حسابات وأدوار وتسجيل دخول بـ Google وGitHub وOpenID
+
+## 1.1.0 - 2026-11
+- SQLite database and separate workspaces per customer // قاعدة SQLite ومساحات عمل منفصلة لكل عميل
+
+## 1.0.0 - 2026-11
+- First server edition: real webhooks, cron, SMTP, secrets // أول نسخة سيرفر: webhooks وcron وSMTP وأسرار حقيقية

@@ -1,0 +1,4 @@
+const net=require('net'),fs=require('fs');fs.writeFileSync((process.env.SX_MAILS||'/tmp/mails.jsonl'),'');
+net.createServer(s=>{let data=false,buf='',rcpt='',body=[];s.write('220 fake\r\n');s.on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\r\n'))>=0){const l=buf.slice(0,i);buf=buf.slice(i+2);
+if(data){if(l==='.'){data=false;s.write('250 queued\r\n');fs.appendFileSync((process.env.SX_MAILS||'/tmp/mails.jsonl'),JSON.stringify({rcpt,data:body.join('\n')})+'\n');body=[]}else body.push(l);continue}
+const c=l.slice(0,4).toUpperCase();if(c==='EHLO'||c==='HELO')s.write('250 hello\r\n');else if(c==='RCPT'){rcpt=l.replace(/.*<([^>]+)>.*/,'$1');s.write('250 ok\r\n')}else if(c==='DATA'){data=true;s.write('354 go\r\n')}else if(c==='QUIT'){s.write('221 bye\r\n');s.end()}else s.write('250 ok\r\n')}})}).listen(2526,()=>console.log('fake smtp2 up'));
