@@ -71,7 +71,8 @@
       ],
       "build": {
         "file": "sw.js",
-        "regex": "CACHE=\"prism-static-([^\"]+)\""
+        "regex": "CACHE=\"prism-static-([^\"]+)\"",
+        "content_addressed": true
       },
       "min_files": 100,
       "dir": "prism/desk-src/app"

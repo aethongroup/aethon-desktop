@@ -26,6 +26,10 @@ def tree_id(webdir):
         for n in sorted(names):
             path = os.path.join(base, n)
             rel = os.path.relpath(path, webdir).replace(os.sep, "/")
+            # The i18n packs are generated at build time from their .json neighbours, so they are derived
+            # too: counting them would make the id depend on whether a build had run in this copy yet.
+            if rel.startswith("i18n/") and rel.endswith(".js") and os.path.exists(os.path.join(webdir, rel[:-3] + ".json")):
+                continue
             if rel in ("version.json", "manifest-files.json"):
                 # version.json is the stamp itself; manifest-files.json is the stamp plus a hash of
                 # every other file, so it moves whenever the stamp moves. Both are derived, not content.
@@ -41,6 +45,9 @@ def tree_id(webdir):
             # CORTEX names its cache 'cortex-vXXXXXXX'; the stamp writes that name, so hashing it as
             # written would make the id depend on itself.
             data = re.sub(rb"const CACHE = 'cortex-v[0-9a-z]*'", b"const CACHE = 'cortex-vID'", data)
+            # PRISM writes its cache name without spaces and with the id inside it, so the derivation has to
+            # blank that field too - otherwise the id would be hashing the value it is about to write.
+            data = re.sub(rb'const CACHE="prism-static-v[0-9a-z]*"', b'const CACHE="prism-static-vID"', data)
         if rel == "index.html":
             data = re.sub(rb'(<meta name="(?:build|lucid-build)" content=")[^"]*(")', rb"\1vID\2", data)
             # Only this origin's own assets: a ?v= on another origin names that file's version, and

@@ -16,6 +16,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { emitPacks } from '../i18n/pack_source.mjs';
 
 const argv = process.argv.slice(2);
@@ -26,17 +27,39 @@ if (!src) { console.error('usage: stamp-build.mjs --src <app dir> [--out <dir>]'
 
 const swPath = path.join(src, 'sw.js');
 if (!fs.existsSync(swPath)) { console.error(`FAIL [stamp-build]: no sw.js in ${src}, so there is no build id to read`); process.exit(1); }
-const sw = fs.readFileSync(swPath, 'utf8');
+
+if (out !== src) fs.cpSync(src, out, { recursive: true });
+
+/* When products.json says this product's id is content-addressed - PRISM's is - the id is a hash of the
+ * tree's own bytes, written here rather than read from a constant someone typed. That is what makes two
+ * different builds unable to carry the same id: change one page file and the id moves, so a cache keyed on
+ * it cannot serve yesterday's page under today's name. The derivation blanks the field it is about to
+ * write, so the id does not depend on itself and stamping twice leaves the same id and the same bytes. */
+/* The packs are generated before the id is derived, because they are part of the tree the id names: a
+ * derivation that ran first would hash a tree that did not yet hold its own packs, and the second stamp
+ * would disagree with the first. */
+emitPacks(out);
+const toolsDir = path.dirname(new URL(import.meta.url).pathname);
+const products = JSON.parse(fs.readFileSync(path.join(toolsDir, 'products.json'), 'utf8'));
+const swOutPath = path.join(out, 'sw.js');
+if (products.prism?.web?.build?.content_addressed) {
+  const derived = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), 'prism', '--from-tree', out], { encoding: 'utf8' }).trim();
+  if (!/^v[0-9a-f]{7}$/.test(derived)) { console.error(`FAIL [stamp-build]: the derived id ${JSON.stringify(derived)} is not a content id`); process.exit(1); }
+  const before = fs.readFileSync(swOutPath, 'utf8');
+  const after = before.replace(/const CACHE="prism-static-v[0-9a-z]*"/, `const CACHE="prism-static-${derived}"`);
+  if (after === before && !before.includes(`prism-static-${derived}`)) { console.error('FAIL [stamp-build]: sw.js carries no CACHE="prism-static-..." line to write the derived id into'); process.exit(1); }
+  fs.writeFileSync(swOutPath, after);
+  console.log(`the id is the tree's own bytes: ${derived}`);
+}
+const sw = fs.readFileSync(swOutPath, 'utf8');
 const m = sw.match(/CACHE="prism-static-([^"]+)"/);
 if (!m) { console.error('FAIL [stamp-build]: sw.js carries no CACHE="prism-static-..." line'); process.exit(1); }
 const build = m[1];
-
-if (out !== src) fs.cpSync(src, out, { recursive: true });
 /* The packs' .js are generated here, not tracked. The page loads i18n/<code>.js as a script tag and
  * keeps the .json as its fetch fallback, so the two used to be hand-maintained copies that drifted:
  * a fix written into one of them reached half the readers. Generating at the moment the payload is
  * made is what keeps the thing that ships identical to the thing the gates read. */
-emitPacks(out);
+/* (the packs were emitted above, before the id was derived) */
 const page = path.join(out, 'index.html');
 const html = fs.readFileSync(page, 'utf8');
 const re = /<meta name="build" content="[^"]*">/;

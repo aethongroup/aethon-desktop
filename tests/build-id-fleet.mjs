@@ -70,9 +70,13 @@ for (const [name, spec] of Object.entries(products)) {
       tree = join(work, 'base', src.slice(parent.length + 1));
     }
     const idFile = join(tree, web.build.file);
-    const derived = name === 'lucid'
-      ? execFileSync('python3', [join(root, 'tools/release/build-id.py'), name, '--from-tree', tree], { encoding: 'utf8' }).trim()
-      : idFromFile(name, idFile);
+    /* A product whose id is content-addressed is asked for the derivation, not for whatever value its
+       service worker happens to hold: the value in the file is what the stamp wrote, so reading it back
+       proves the stamp ran and proves nothing about whether the id follows the content. products.json's
+       web.build.content_addressed is the signal, which is why LUCID stopped being a special case here. */
+    const contentAddressed = !!(products[name]?.web?.build?.content_addressed);
+    const derive = () => execFileSync('python3', [join(root, 'tools/release/build-id.py'), name, '--from-tree', tree], { encoding: 'utf8' }).trim();
+    const derived = contentAddressed ? derive() : idFromFile(name, idFile);
     row.id = derived;
 
     stamp(name, tree, row.id);
@@ -85,9 +89,7 @@ for (const [name, spec] of Object.entries(products)) {
     if (!target) row.why = 'no shipped .js/.css/.html to change';
     else {
       appendFileSync(target, '\n/* one byte, for the check */\n');
-      const after = name === 'lucid'
-        ? execFileSync('python3', [join(root, 'tools/release/build-id.py'), name, '--from-tree', tree], { encoding: 'utf8' }).trim()
-        : idFromFile(name, idFile);
+      const after = contentAddressed ? derive() : idFromFile(name, idFile);
       row.moves = after !== row.id ? 'yes' : 'no';
       if (row.moves === 'no') row.why = `the id ${row.id} is a value in ${web.build.file} and does not move with the content`;
     }
