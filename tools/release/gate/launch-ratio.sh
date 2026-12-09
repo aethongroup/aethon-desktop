@@ -91,10 +91,16 @@ measure() {
   local log="$OUT/logcat-$tag-$i.txt"
   adb logcat -d > "$log" 2>/dev/null || true
   local probe anr crash
-  if [ "$tag" = app ]; then
-    probe=$(grep -o 'pagepaint ms=[0-9]*' "$log" 2>/dev/null | tail -1 | sed 's/[^0-9]//g')
-  else
+  # The 1000 ms posted-task wait is the reference's own ruler: it says how much this host inflates a
+  # known piece of work on the main thread. The app under test has no such tag - we do not get to add
+  # one to somebody else's build - so its probe is reported as NA and its paint is proven below by the
+  # platform's own Displayed line and by rendered frames.
+  if [ "$tag" = ref ]; then
     probe=$(grep -o 'refprobe ms=[0-9]*' "$log" 2>/dev/null | tail -1 | sed 's/[^0-9]//g')
+  else
+    # A build that carries its own pagepaint line gets it printed; one that does not is NA, not a fail.
+    probe=$(grep -o 'pagepaint ms=[0-9]*' "$log" 2>/dev/null | tail -1 | sed 's/[^0-9]//g')
+    probe=${probe:-NA}
   fi
   # Counted, never failed on: an ANR line is a fact about this run, and this gate's verdict is the
   # ratio. Failing on it would put the host back in charge of the answer.
@@ -103,7 +109,18 @@ measure() {
   printf '%s %s %s %s %s\n' "${total:-NA}" "${wait:-NA}" "${probe:-NA}" "${anr:-NA}" "${crash:-NA}"
 }
 
-median3() { printf '%s\n' "$1" "$2" "$3" | sort -n | sed -n '2p'; }
+# The median of everything measured, whatever RUNS is. The old form took three arguments and silently
+# ignored a fourth, so a five-launch run would have reported the median of the first three.
+median_of() {
+  local n=$# vals
+  vals=$(printf '%s\n' "$@" | sort -n)
+  local mid=$(( (n + 1) / 2 ))
+  if [ $(( n % 2 )) -eq 1 ]; then
+    printf '%s\n' "$vals" | sed -n "${mid}p"
+  else
+    printf '%s\n' "$vals" | sed -n "${mid}p;$(( mid + 1 ))p" | awk '{s+=$1} END{printf "%.0f\n", s/2}'
+  fi
+}
 
 REF=(); APP=(); REF_P=(); APP_P=()
 for i in $(seq 1 "$RUNS"); do
@@ -121,17 +138,17 @@ for v in "${REF[@]}" "${APP[@]}"; do
 done
 [ "$FAILS" -eq 0 ] || { echo "FAIL: the numbers above are incomplete; no verdict is given"; exit 1; }
 
-R=$(median3 "${REF[0]}" "${REF[1]}" "${REF[2]}")
-S=$(median3 "${APP[0]}" "${APP[1]}" "${APP[2]}")
+R=$(median_of "${REF[@]}")
+S=$(median_of "${APP[@]}")
 WORST_APP=$(printf '%s\n' "${APP[@]}" | sort -n | tail -1)
 RATIO=$(awk -v s="$S" -v r="$R" 'BEGIN{ if (r<=0) {print "NA"} else printf "%.2f", s/r }')
 
 echo
 echo "=== the six numbers"
-echo "  reference launches : ${REF[0]} ${REF[1]} ${REF[2]} ms   median R = $R ms"
-echo "  app launches       : ${APP[0]} ${APP[1]} ${APP[2]} ms   median S = $S ms   worst = $WORST_APP ms"
-echo "  reference probe    : ${REF_P[0]} ${REF_P[1]} ${REF_P[2]} ms (the wait of a 1000 ms posted task)"
-echo "  app probe          : ${APP_P[0]} ${APP_P[1]} ${APP_P[2]} ms"
+echo "  reference launches : ${REF[*]} ms   median R = $R ms"
+echo "  app launches       : ${APP[*]} ms   median S = $S ms   worst = $WORST_APP ms"
+echo "  reference probe    : ${REF_P[*]} ms (the wait of a 1000 ms posted task on this host)"
+echo "  app probe          : ${APP_P[*]} ms (NA where the app carries no pagepaint line)"
 echo "  S/R = $RATIO   (pass needs S <= 2.5R, so S <= $(awk -v r="$R" 'BEGIN{printf "%.0f", 2.5*r}') ms; worst app <= 4R = $(awk -v r="$R" 'BEGIN{printf "%.0f", 4*r}') ms)"
 echo "  device uptime at gate start: ${UPTIME_START:-unknown} s"
 
@@ -144,12 +161,14 @@ sleep 10
 adb shell am start -W -n "$PKG/$ACT" >/dev/null 2>&1
 PAINTED=0
 for _ in $(seq 1 60); do
-  adb logcat -d 2>/dev/null | grep -q 'pagepaint ms=' && { PAINTED=1; break; }
+  if adb logcat -d 2>/dev/null | grep -qE "Displayed ${PKG}/" ; then PAINTED=1; break; fi
+  fr=$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/^Total frames rendered: //p' | head -1)
+  if [ -n "${fr:-}" ] && [ "$fr" -gt 0 ] 2>/dev/null; then PAINTED=1; break; fi
   sleep 0.5
 done
 TAP_MS=NA
 if [ "$PAINTED" -eq 0 ]; then
-  fail "the app never logged pagepaint, so the tap clause has nothing to measure from"
+  fail "the app never painted (no Displayed line, no rendered frames), so the tap clause has nothing to measure from"
 else
   adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1 || true
   before=$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/^Total frames rendered: //p' | head -1)
