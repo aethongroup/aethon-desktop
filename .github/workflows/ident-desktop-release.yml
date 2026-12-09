@@ -353,7 +353,22 @@ jobs:
             Start-Sleep -Seconds 2
           }
           Write-Host "FLAKE COUNT: $fails of 20 plain-path installs failed. Exit codes: $($codes -join ',')"
-          throw "FLAKE COUNT - $fails of 20 plain-path installs failed, exit codes: $($codes -join ','). Same payload, same machine, same driver as the install step; this is the rate to compare a fix against."
+          # How many faults that is, against how many failed attempts, in the same step that produced the
+          # attempts. Without this the count and the fault log are two numbers from two places and nobody
+          # can tell whether one fault produced one failure or ten did.
+          $ev = @(Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 200 -ErrorAction SilentlyContinue)
+          $uniq = @($ev | Sort-Object RecordId -Unique)
+          $sig = @($uniq | ForEach-Object {
+            $m = $_.Message
+            $ex = ([regex]::Match($m, 'Exception code: (0x[0-9a-fA-F]+)')).Groups[1].Value
+            $mod = ([regex]::Match($m, 'Faulting module name: ([^,]+),')).Groups[1].Value
+            $off = ([regex]::Match($m, 'Fault offset: (0x[0-9a-fA-F]+)')).Groups[1].Value
+            $app = ([regex]::Match($m, 'Faulting application name: ([^,]+),')).Groups[1].Value
+            "$app|$mod|$off|$ex"
+          }) | Group-Object | Sort-Object Count -Descending
+          Write-Host "FLAKE FAULTS: $($uniq.Count) distinct application error events ($($ev.Count) read) against $fails failed attempts of 20."
+          foreach ($g in $sig) { Write-Host "  $($g.Count) fault(s) with the same signature: $($g.Name)" }
+          throw "FLAKE COUNT - $fails of 20 plain-path installs failed, exit codes: $($codes -join ','). $($uniq.Count) distinct application error events were recorded ($($ev.Count) read) against those $fails failures. Same payload, same machine, same driver as the install step; this is the rate to compare a fix against."
 
       - name: Probe the payload directly, without the styled host
         if: inputs.flake_only != 'true'
@@ -443,20 +458,27 @@ jobs:
         # a red build can still hand over its evidence.
         shell: pwsh
         run: |
-          $ev = @(Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 10 -ErrorAction SilentlyContinue)
+          $ev = @(Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 200 -ErrorAction SilentlyContinue)
+          # De-duplicated by RecordId, and the cap is 200 rather than 10. At 10 this step and the
+          # reporting step below both printed the same ten events while the flake count had sixteen
+          # failed attempts, so the evidence accounted for ten faults against sixteen failures and read
+          # as if it were the whole story. A number that is present, plausible and smaller than the
+          # truth is the failure mode this step exists to avoid.
+          $uniq = @($ev | Sort-Object RecordId -Unique)
           if ($ev.Count -gt 0) {
-            Write-Host "application error events: $($ev.Count)"
-            foreach ($e in $ev) { Write-Host "=== $($e.TimeCreated)"; Write-Host $e.Message }
-            throw "$($ev.Count) application fault(s) were recorded while the installers ran. A fault is a crash even when the step above it passed: 0xc0000005 inside the NSIS System.dll plugin is the one that keeps landing on a different step in each run."
+            Write-Host "application error events: $($ev.Count) read, $($uniq.Count) distinct by record id"
+            foreach ($e in $uniq) { Write-Host "=== $($e.TimeCreated) record $($e.RecordId)"; Write-Host $e.Message }
+            throw "$($uniq.Count) distinct application fault(s) were recorded while the installers ran ($($ev.Count) events read). A fault is a crash even when the step above it passed: 0xc0000005 inside the NSIS System.dll plugin is the one that keeps landing on a different step in each run."
           }
           Write-Host "application error events: 0"
       - name: What Windows says about a fault
         if: always()
         shell: pwsh
         run: |
-          $ev = @(Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 10 -ErrorAction SilentlyContinue)
-          Write-Host "application error events: $($ev.Count)"
-          foreach ($e in $ev) { Write-Host "=== $($e.TimeCreated)"; Write-Host $e.Message }
+          $ev = @(Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 200 -ErrorAction SilentlyContinue)
+          $uniq = @($ev | Sort-Object RecordId -Unique)
+          Write-Host "application error events: $($ev.Count) read, $($uniq.Count) distinct by record id"
+          foreach ($e in $uniq) { Write-Host "=== $($e.TimeCreated) record $($e.RecordId)"; Write-Host $e.Message }
           Write-Host "--- dumps"
           Get-ChildItem C:\dumps -ErrorAction SilentlyContinue | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
       - name: The rename - the last Sentrix build creates his data, then IDENT installs over it

@@ -136,6 +136,7 @@ try:
 except Exception:
     sys.exit(0)
 hits = []
+refused = 0
 for tag in re.findall(r'<node[^>]*>', xml):
     a = dict(re.findall(r'([\w-]+)="([^"]*)"', tag))
     text = (a.get('text', '') + ' ' + a.get('content-desc', '')).strip().lower()
@@ -152,6 +153,7 @@ for tag in re.findall(r'<node[^>]*>', xml):
         # room, and the next step could not find the menu. A tap that lands nowhere must not count as
         # a tap, so a zero-area node is skipped rather than sorted to the front.
         if x2 <= x1 or y2 <= y1:
+            refused += 1
             continue
         x = (x1 + x2) // 2
         y = (y1 + y2) // 2
@@ -162,12 +164,21 @@ for tag in re.findall(r'<node[^>]*>', xml):
         rank = 0 if (clickable and a.get('class', '').endswith('Button')) else (1 if clickable else 2)
         hits.append((rank, x, y))
 if not hits:
+    # A match that has no area on screen is not a control, and the tap would land on the top-left
+    # corner of the display. Say so rather than report "nothing matched": the caller fails the step on
+    # this, because a tap that lands nowhere is not a tap and must not read as one.
+    if refused:
+        print('REFUSED %d' % refused)
     sys.exit(0)
 hits.sort()
 print('%d %d' % (hits[0][1], hits[0][2]))
 PY
 )
   if [ -z "$coords" ]; then return 1; fi
+  case "$coords" in
+    REFUSED*) echo "  refused '$labels': $coords match(es) had no area on screen, so there was nothing to tap"; return 2 ;;
+  esac
+  if [ "$coords" = "0 0" ]; then echo "  refused '$labels': the only match would tap the top-left corner of the display (0 0)"; return 2; fi
   echo "  tapping '$labels' at $coords"
   adb shell input tap $coords
   return 0
@@ -237,10 +248,18 @@ if [ -n "${OFFER_PATH:-}" ]; then
     [ -n "$STEP" ] || continue
     STEPNO=$((STEPNO+1))
     HIT=0
+    REFUSED=0
     for _ in $(seq 1 10); do
-      if tap_label "$STEP"; then HIT=1; break; fi
+      tap_label "$STEP"; rc=$?
+      if [ "$rc" -eq 0 ]; then HIT=1; break; fi
+      if [ "$rc" -eq 2 ]; then REFUSED=1; break; fi
       sleep 2
     done
+    if [ "$REFUSED" -eq 1 ]; then
+      dump_ui; cp /tmp/ui.xml "$EV/ui-no-offer-path.xml" 2>/dev/null || true
+      fail "offer-path-step-$STEPNO" "'$STEP' matched only nodes with no area on screen, and the step refused to tap the corner of the display: a tap that lands nowhere is not a tap"
+      finish
+    fi
     if [ "$HIT" -ne 1 ]; then
       dump_ui; cp /tmp/ui.xml "$EV/ui-no-offer-path.xml" 2>/dev/null || true
       couldnot "offer-path-step-$STEPNO" "no control matching '$STEP' appeared within 20 s, so the harness could not walk to the offer and the app was never asked; this is the configured OFFER_PATH, not a verdict on the app"
@@ -251,8 +270,11 @@ if [ -n "${OFFER_PATH:-}" ]; then
   done
 fi
 FOUND=0
+REFUSED=0
 for _ in $(seq 1 30); do
-  if tap_label "$LABELS"; then FOUND=1; break; fi
+  tap_label "$LABELS"; rc=$?
+  if [ "$rc" -eq 0 ]; then FOUND=1; break; fi
+  if [ "$rc" -eq 2 ]; then REFUSED=1; break; fi
   sleep 3
 done
 if [ "$FOUND" -eq 1 ]; then
@@ -262,6 +284,12 @@ if [ "$FOUND" -eq 1 ]; then
     pass "app-offers-the-update" "a control matching '$LABELS' was on screen without any help from the harness"
   fi
 else
+  if [ "$REFUSED" -eq 1 ]; then
+    dump_ui; cp /tmp/ui.xml "$EV/ui-no-prompt.xml" 2>/dev/null || true
+    adb logcat -d > "$EV/logcat-no-prompt.txt" 2>/dev/null || true
+    fail "app-offers-the-update" "'$LABELS' matched only nodes with no area on screen, so the step refused to tap the corner of the display rather than record a tap that landed nowhere; ui-no-prompt.xml is in the evidence"
+    finish
+  fi
   dump_ui; cp /tmp/ui.xml "$EV/ui-no-prompt.xml" 2>/dev/null || true
   adb logcat -d > "$EV/logcat-no-prompt.txt" 2>/dev/null || true
   fail "app-offers-the-update" "no control matching '$LABELS' appeared in 90 s on the screen the app opened; ui-no-prompt.xml and logcat-no-prompt.txt are in the evidence - if this product keeps the offer behind a menu, set offer_path instead of reading this as a product fault"
@@ -278,7 +306,9 @@ case "$FRONT" in
 esac
 INSTALL_LABELS=${INSTALL_LABELS:-Update|Install|تحديث|تثبيت|OK}
 for _ in $(seq 1 20); do
-  if tap_label "$INSTALL_LABELS"; then break; fi
+  tap_label "$INSTALL_LABELS"; rc=$?
+  if [ "$rc" -eq 0 ]; then break; fi
+  if [ "$rc" -eq 2 ]; then echo "  refused '$INSTALL_LABELS': matched only nodes with no area on screen, so the installer dialog was never tapped"; break; fi
   sleep 3
 done
 
