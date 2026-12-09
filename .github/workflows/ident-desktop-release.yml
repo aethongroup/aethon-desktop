@@ -123,7 +123,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/839052604" -o kit.tgz
+          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/855001016" -o kit.tgz
           tar -xzf kit.tgz
           cd host
           dotnet build -c Release -o out0 2>&1 | tail -15
@@ -138,7 +138,7 @@ jobs:
           cp "$L" res/WebView2Loader.dll
           cp ../work/dist/${{ matrix.p }}-Payload.exe res/payload.exe
           SIZE=$(cat ../unpacked.size)
-          printf '{"product":"${{ matrix.p }}","tagline":"by AETHON","publisher":"AETHON Technology Group","descriptor":"","exe":"${{ matrix.p }}.exe","dir":"${{ matrix.p }}","size":%s}' "$SIZE" > res/meta.json
+          printf '{"product":"${{ matrix.p }}","tagline":"by AETHON","publisher":"AETHON Technology Group","descriptor":"","exe":"${{ matrix.p }}.exe","dir":"${{ matrix.p }}","size":%s,"prevExe":"Sentrix.exe"}' "$SIZE" > res/meta.json
           python -c "
           import zipfile,os
           z=zipfile.ZipFile('res/ui.zip','w',zipfile.ZIP_DEFLATED)
