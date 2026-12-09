@@ -170,7 +170,7 @@ jobs:
           trap { try { Save-Evidence $dir } catch {}; Write-Host "step failed: $_"; exit 1 }
           $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
           function Entries([string]$pat) { Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like $pat } }
-          function Save-Evidence([string]$d) {
+          function Save-Evidence([string]$d, [string]$tag = "") {
             $ev = "$env:GITHUB_WORKSPACE\evidence\ident-rename"
             New-Item -ItemType Directory -Force $ev | Out-Null
             foreach ($f in "ident-hook.log","ident-migrate.log","ident-ps.log","sentrix-old-uninstall.out","sentrix-old-uninstall.out.err") {
@@ -181,13 +181,15 @@ jobs:
             # MainWindowTitle, Responding and CPU are the fields that tell a wizard waiting for a click
             # apart from a process doing work with no window, which is the question this evidence exists
             # to answer. tasklist /v carries the window title as well, from the other side.
-            Get-Process -ErrorAction SilentlyContinue | Select-Object ProcessName,Id,StartTime,Responding,CPU,MainWindowTitle,Path | Sort-Object ProcessName | Format-Table -AutoSize | Out-String -Width 240 | Set-Content "$ev\processes.txt"
-            & tasklist /v 2>&1 | Set-Content "$ev\tasklist.txt"
-            Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "IDENT|Sentrix|Setup|powershell|cmd|msedgewebview" } | Select-Object ProcessId,ParentProcessId,Name,CommandLine | Format-List | Out-String -Width 400 | Set-Content "$ev\command-lines.txt"
-            Get-ChildItem $d -Recurse -ErrorAction SilentlyContinue | Select-Object FullName,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Width 240 | Set-Content "$ev\target-dir.txt"
-            Get-ChildItem "$env:APPDATA" -Directory -ErrorAction SilentlyContinue | Select-Object Name,LastWriteTime | Format-Table -AutoSize | Out-String | Set-Content "$ev\appdata-folders.txt"
-            Get-ChildItem $env:TEMP -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "install|ident|sentrix" } | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String | Set-Content "$ev\temp-installers.txt"
-            "evidence taken at $((Get-Date).ToString('o')) for target dir $d" | Set-Content "$ev\taken.txt"
+            # Every snapshot is tagged, because a snapshot taken while the setup is alive is the only
+            # one that can say what was running, and the trap takes a second one after the kill.
+            Get-Process -ErrorAction SilentlyContinue | Select-Object ProcessName,Id,StartTime,Responding,CPU,MainWindowTitle,MainWindowHandle,Path | Sort-Object ProcessName | Format-Table -AutoSize | Out-String -Width 240 | Set-Content "$ev\processes$tag.txt"
+            & tasklist /v 2>&1 | Set-Content "$ev\tasklist$tag.txt"
+            Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "IDENT|Sentrix|Setup|powershell|cmd|msedgewebview" } | Select-Object ProcessId,ParentProcessId,Name,CommandLine | Format-List | Out-String -Width 400 | Set-Content "$ev\command-lines$tag.txt"
+            Get-ChildItem $d -Recurse -ErrorAction SilentlyContinue | Select-Object FullName,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Width 240 | Set-Content "$ev\target-dir$tag.txt"
+            Get-ChildItem "$env:APPDATA" -Directory -ErrorAction SilentlyContinue | Select-Object Name,LastWriteTime | Format-Table -AutoSize | Out-String | Set-Content "$ev\appdata-folders$tag.txt"
+            Get-ChildItem $env:TEMP -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "install|ident|sentrix" } | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String | Set-Content "$ev\temp-installers$tag.txt"
+            "evidence taken at $((Get-Date).ToString('o')) for target dir $d" | Set-Content "$ev\taken$tag.txt"
             Write-Host "evidence saved to $ev"
           }
           function Show-Hook([string]$d) {
@@ -251,20 +253,60 @@ jobs:
           # The rename hook in installer.nsh runs before the payload extracts, so a plain timeout cannot say
           # whether the installer is slow or the payload is. Poll the hook log and print every stage with the
           # second it appeared, so the minutes land on a named step instead of on "the setup".
+          # The hook log lives in %TEMP% and is not cleared between runs, so the copy printed at the kill
+          # could be the previous run's. Clear it and stamp this run's start, so a stage line in the log
+          # belongs to the setup that is being timed.
+          foreach ($f in "ident-hook.log","ident-migrate.log","ident-ps.log") {
+            Remove-Item "$env:TEMP\$f" -Force -ErrorAction SilentlyContinue
+          }
+          "rename run started $((Get-Date).ToString('o')) by the gate step, not by the three-run step above" | Set-Content evidence\ident-rename\run-start.txt
           $t0 = Get-Date
           $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru
           $n = 0
+          # Whether the setup ever put a window on screen is the one field that separates a stalled
+          # auto-driver from a wizard nobody can see, so it is sampled while the process is alive.
+          $sawWindow = $false
+          $firstWindow = ""
           while (-not $p.HasExited) {
             $el = [int]((Get-Date) - $t0).TotalSeconds
+            $alive = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+            if ($alive -and $alive.MainWindowHandle -ne 0 -and -not $sawWindow) {
+              $sawWindow = $true
+              $firstWindow = "[{0}s] window appeared: handle {1} title '{2}' responding {3}" -f $el, $alive.MainWindowHandle, $alive.MainWindowTitle, $alive.Responding
+              Write-Host "  $firstWindow"
+              Add-Content -Path evidence\ident-rename\window-timeline.txt -Value $firstWindow
+            }
             if (Test-Path "$env:TEMP\ident-hook.log") {
               $lines = @(Get-Content "$env:TEMP\ident-hook.log" -ErrorAction SilentlyContinue)
               for ($i = $n; $i -lt $lines.Count; $i++) { Write-Host ("  [{0,4}s] {1}" -f $el, $lines[$i]) }
               $n = $lines.Count
             }
-            if ($el -gt 600) { $p.Kill(); Show-Hook $dir; throw "new setup timed out after 600 s" }
+            if ($el -gt 600) {
+              # Evidence first, kill second. A process list taken after the kill says nothing about what
+              # was running when the setup stopped moving, which is the question this run exists to answer.
+              $alive = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+              @(
+                "elapsed at the kill: $el s",
+                "HasExited: $($p.HasExited)",
+                "sawWindow: $sawWindow",
+                "firstWindow: $firstWindow",
+                "mainWindowHandle now: $(if ($alive) { $alive.MainWindowHandle } else { 'process already gone' })",
+                "mainWindowTitle now: $(if ($alive) { $alive.MainWindowTitle } else { '' })",
+                "responding now: $(if ($alive) { $alive.Responding } else { '' })",
+                "cpu seconds now: $(if ($alive) { $alive.CPU } else { '' })",
+                "working set MB now: $(if ($alive) { [math]::Round($alive.WorkingSet64/1MB,1) } else { '' })",
+                "hook log lines read so far: $n"
+              ) | Set-Content evidence\ident-rename\timeout-state.txt
+              Save-Evidence $dir "-before-kill"
+              Show-Hook $dir
+              $p.Kill()
+              throw "new setup timed out after 600 s"
+            }
             Start-Sleep -Seconds 3
           }
-          Write-Host ("new setup finished in {0} s, exit code {1}" -f [int]((Get-Date) - $t0).TotalSeconds, $p.ExitCode)
+          $finishLine = "new setup finished in {0} s, exit code {1}, sawWindow {2}" -f [int]((Get-Date) - $t0).TotalSeconds, $p.ExitCode, $sawWindow
+          Write-Host $finishLine
+          Set-Content evidence\ident-rename\exit.txt $finishLine
           if ($p.ExitCode -ne 0) { throw "new setup exit code $($p.ExitCode)" }
           $afterI = @(Entries "IDENT*"); $afterS = @(Entries "Sentrix*")
           $folders = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "Sentrix" -or $_.Name -eq "IDENT" } | ForEach-Object { $_.Name })
