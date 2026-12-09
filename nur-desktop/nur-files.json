@@ -1,4 +1,6 @@
 {
+ "product": "Nur",
+ "slug": "nur",
  "files": [
   {
    "path": "404.html",
@@ -12,13 +14,13 @@
   },
   {
    "path": "app.css",
-   "bytes": 77271,
-   "sha256": "ccd000880d7d815c1ed23389ad8a467a7fc73a08f97e69cd43008844a902a4f5"
+   "bytes": 77554,
+   "sha256": "e833f9e61fe2c9901c5ae29212abe5e9431b20c855eb6dee8bbd4cb877b5e57e"
   },
   {
    "path": "app.js",
-   "bytes": 105362,
-   "sha256": "8ace297fd343da667a50c146f97f9b9f9b642ba5140d169b57f94f9461d2ab85"
+   "bytes": 106664,
+   "sha256": "1f227c7ffbceeb511d5aaffd31e9c9cb7350492cb4810ed5404174b2e78cd5db"
   },
   {
    "path": "data/adhkar.js",
@@ -87,8 +89,8 @@
   },
   {
    "path": "data/index.js",
-   "bytes": 59855,
-   "sha256": "aaedc33c38fe454a4d5d79d6db9bbc00b397c86393fe614f30ad41b8a516811e"
+   "bytes": 59962,
+   "sha256": "c4f3167d81f59291d898a847cdde24cb2ea265069d3429c8b844c75b2a053d75"
   },
   {
    "path": "data/mushaf/basmala.js",
@@ -162,8 +164,8 @@
   },
   {
    "path": "data/prophet-refs.json",
-   "bytes": 2320,
-   "sha256": "e9013822b9c7656086f3429cbbd96a4ce64e0ea82a4ed38f08caaf7e794ab481"
+   "bytes": 4269,
+   "sha256": "5726f222f4df1e1c679fb261d52cd0c65eb3964e402047670c6c75252225dd4f"
   },
   {
    "path": "data/q/q-001.js",
@@ -757,8 +759,8 @@
   },
   {
    "path": "data/refdebt.js",
-   "bytes": 94,
-   "sha256": "5ac6d90e660937adba1ffa90243068f9210b6971b59be355d533fc84a5d75fb9"
+   "bytes": 95,
+   "sha256": "e0bb32b6d88f914cbdec5ad2c8e2df215044d82809d2cbe490643583befdafd2"
   },
   {
    "path": "data/s-ad-ahqaf.js",
@@ -807,13 +809,13 @@
   },
   {
    "path": "data/s-alyasa.js",
-   "bytes": 3581,
-   "sha256": "c97df6140cf42394bdbf7df845837a737ff6b758a2accd9d484df31f994fc27e"
+   "bytes": 2969,
+   "sha256": "e197cedc0c1e1cd587fa2ebb3b2ec5d2c9461eabe772457dad256a662381682a"
   },
   {
    "path": "data/s-alyasa.json",
-   "bytes": 3518,
-   "sha256": "7734dc9ebaf1e798010d2bf8ccffbe5a8f74efe33864b62541c52061eddf6f3c"
+   "bytes": 2906,
+   "sha256": "edf8bb2ae08c4c09e2daef910753e0df9576a793b20cbea5124487cba5a4049d"
   },
   {
    "path": "data/s-ashab-jannah.js",
@@ -872,8 +874,13 @@
   },
   {
    "path": "data/s-dhul-kifl.js",
-   "bytes": 5397,
-   "sha256": "bccaf01a478d6477fe68500d845a0f0ba79314740a77d4a50b0130737180cfff"
+   "bytes": 4018,
+   "sha256": "73342175cdd9ef929262db17a867a3e6c64fa6bf8b2971307833733e378cbc8c"
+  },
+  {
+   "path": "data/s-dhul-kifl.json",
+   "bytes": 3952,
+   "sha256": "8f396e69307023cad0b45d494af3bb667385dd1b499b27e71cf1963b30a3e10f"
   },
   {
    "path": "data/s-dhul-qarnayn.js",
@@ -987,13 +994,13 @@
   },
   {
    "path": "data/s-idris.js",
-   "bytes": 3319,
-   "sha256": "967b76e8ac301aec9db487549755e52271bbc9684610e45690dfdcfcfc330c25"
+   "bytes": 3911,
+   "sha256": "748adfe09a10f549575df1dac4291170470bb6733f5eaebf817b7a3cd90b46ae"
   },
   {
    "path": "data/s-idris.json",
-   "bytes": 3257,
-   "sha256": "5578e27c2353e3afe861619c428edddaf70b78436de22c77c0474b2c96269caa"
+   "bytes": 3849,
+   "sha256": "b93cb63af80c87e3fc12fd72d6c45a00a728aa059c602e1274b2f885cc88c1ff"
   },
   {
    "path": "data/s-ilyas.js",
@@ -1277,8 +1284,13 @@
   },
   {
    "path": "data/s-yahya.js",
-   "bytes": 9521,
-   "sha256": "1f0a3237c08a15c9e1042e6b68c58092a2f34838cd54ff176657bec189befba8"
+   "bytes": 7447,
+   "sha256": "3fe6dcae09661b3ffb22f5dc4cfacdc5c77c98c948174b71866e65c8150ee4ca"
+  },
+  {
+   "path": "data/s-yahya.json",
+   "bytes": 7385,
+   "sha256": "ea6fdf71985f2c508ac6ace17c0a4c881a1665af0971074e5e84e15fc2a69981"
   },
   {
    "path": "data/s-yaqub.js",
@@ -1292,13 +1304,13 @@
   },
   {
    "path": "data/s-yunus.js",
-   "bytes": 12144,
-   "sha256": "9118da38aa0cedb0b66fdfa344c862e8e16b9af68dd5f7335dc3d00b71ec5956"
+   "bytes": 13830,
+   "sha256": "5b843615aa3798723470685f6fe684401b94eccc6523f7881478e45ba79a4277"
   },
   {
    "path": "data/s-yunus.json",
-   "bytes": 12082,
-   "sha256": "b9f3b6c8fb2c9df11fe4e9e03c31379f30183e4bcbf9b04822784bc8c404cb31"
+   "bytes": 13768,
+   "sha256": "8ba2dcb492d4e561af656f8e88703552a62ed8ab8a591caf4672cbacfdf48174"
   },
   {
    "path": "data/s-yusuf.js",
@@ -1312,18 +1324,18 @@
   },
   {
    "path": "data/s-zakariya.js",
-   "bytes": 13884,
-   "sha256": "1be643e0eced4d94e1905cf71677b5c32f320a1a9505a23bf0b8e20434a12c9b"
+   "bytes": 16418,
+   "sha256": "c9cffb8e3b641e1c1d960c7c3d9d3b67f2c9864cc6105643d423f87ef3902634"
   },
   {
    "path": "data/s-zakariya.json",
-   "bytes": 13819,
-   "sha256": "bfd4c684332c5e52666affdb7475c02f33d6625c12eff582c0072f64a1d6e6c5"
+   "bytes": 16353,
+   "sha256": "a94a2fccd70c39ef9169d49b7c6b558d948f144f907afe2140644d6590bc8573"
   },
   {
    "path": "data/verse-hashes.json",
-   "bytes": 59390,
-   "sha256": "24b8272c75965d5d04d5d0b519beb4ac5b59aabf3f37556a9eb90948f2ba69e1"
+   "bytes": 57577,
+   "sha256": "b4f76b3384e34bd50961295415b5028dae6759d2e9ad5dba32bb22b28822a7d4"
   },
   {
    "path": "fill-ui.js",
@@ -1423,7 +1435,7 @@
   {
    "path": "index.html",
    "bytes": 69491,
-   "sha256": "bc85c1ba23f80e4678f7bc24b1f98bb465511a9fe627642d5e58308e927e9a46"
+   "sha256": "e2a8b39d4847b2cbd7bdcf03094c5aed7f9a26e413790a31e27885bd58089e08"
   },
   {
    "path": "lang/fr.json",
@@ -1488,16 +1500,10 @@
   {
    "path": "sw.js",
    "bytes": 6401,
-   "sha256": "8196159b7c2e07d2c8e0b8ea015a7af3ff439f1c1df3b3c6db0c2023fa93dfad"
+   "sha256": "cf97e6b536f9cd409de3b29eb2fe5d68efea90899ba3918c7670c2bae4c2a199"
   }
  ],
- "count": 298,
- "bytes": 17130080,
- "build": {
-  "stamp": "nur-web-v152",
-  "files": 298,
-  "bytes": 17130080,
-  "digest": "554d67931583022b"
- },
- "deployment_url": "https://nur-bpc.pages.dev"
+ "count": 300,
+ "bytes": 17148193,
+ "note": "generated from the built bundle by desktop_manifest.py; the fetcher refuses any file whose length or sha256 differs"
 }
