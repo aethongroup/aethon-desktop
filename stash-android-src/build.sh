@@ -42,7 +42,7 @@ esac
 # whatever happens to sit next to this script. Both are stated by the caller or the build
 # stops here, by name.
 stage "inputs"
-[ -n "${VNAME:-}" ] || die "VNAME is not set: state the versionName this build carries (VNAME=1.0.6 or VNAME=1.0.6-test)"
+[ -n "$VNAME" ] || die "VNAME is not set: state the versionName this build carries (VNAME=1.0.6 or VNAME=1.0.6-test)"
 [ -n "${VCODE:-}" ] || die "VCODE is not set: state the versionCode this build carries (VCODE=7)"
 case "$VNAME" in
   *[!A-Za-z0-9._-]*) die "VNAME '$VNAME' carries characters a versionName cannot: letters, digits, dot, dash, underscore";;
@@ -66,7 +66,7 @@ AAR=${3:-/tmp/aar}
 # marker next to itself. Test builds go out on a test tag, never as a normal
 # release next to the real one.
 TESTBUILD=0
-case "${VNAME:-}" in
+case "$VNAME" in
   *test*|*TEST*)
     TESTBUILD=1
     case "$OUT" in
