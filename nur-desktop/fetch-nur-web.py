@@ -10,6 +10,20 @@ the length and sha256 recorded in nur-files.json, which was generated from the b
 that was actually tested. One mismatch fails the build and names the file.
 
 No third-party packages: python3 standard library only, so it runs on the runner.
+
+Two rules, learned the expensive way, and both are load-bearing here:
+
+A hash in a manifest and a hash of the served bytes must be computed the same way. The manifest measures
+index.html with its build stamp normalised to BUILD because deploy.sh rewrites that stamp at cut time, and
+this file compared the served bytes against that hash unchanged - so every cut refused index.html by seven
+bytes, which is the difference between "nur-web-v155" and "BUILD".
+
+Every field masked out of a comparison needs a separate guard that is not masked. Normalising the stamp means
+a package could ship a stale one and still pass the byte check, so the workflow's expected_shell names the
+stamp the package must carry, and it has no default for exactly that reason.
+
+The planted cases for both directions are in test-fetch-nur-web.py and run in the preflight job before this
+fetcher is trusted with a package.
 """
 import hashlib
 import json

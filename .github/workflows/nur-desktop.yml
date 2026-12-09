@@ -29,6 +29,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+      - name: The fetcher's own planted cases, before it is trusted with a package
+        # Three Nur legs refused index.html for a comparison that could never pass, and the same three would
+        # have accepted a tree that had drifted. A gate that has only been seen to pass has not been seen to
+        # refuse, so both directions run here on a site served from the runner: no network, no Cloudflare.
+        shell: bash
+        run: |
+          set -e
+          python3 nur-desktop/test-fetch-nur-web.py
       - name: Refuse a dispatch that does not name the shell it must ship
         shell: bash
         run: |
