@@ -14,13 +14,13 @@
   },
   {
    "path": "app.css",
-   "bytes": 56020,
-   "sha256": "451f66ed3c0be9554f1ebc0695891b86ee632ba7acffd59a5deefa70bbf7fd15"
+   "bytes": 57159,
+   "sha256": "2f45b0704306c186e5843e8356579c1fc9e3311fafc087ce1663817f13bfad70"
   },
   {
    "path": "app.js",
-   "bytes": 48716,
-   "sha256": "7f8d2f402b8b74e1f041e0084bb87f7d5a7cd501bcc1f94f8ea3de132e8432ad"
+   "bytes": 50178,
+   "sha256": "f74dd8b695eb271466897db98fe9678c750695174525a4eac43f0962d1141644"
   },
   {
    "path": "audio/002030.mp3",
@@ -5123,6 +5123,11 @@
    "sha256": "e1da2207a02c2440ec384ce7ba8ba5db73a9182287626a3f4a61f0434948e755"
   },
   {
+   "path": "hifz.js",
+   "bytes": 11236,
+   "sha256": "32eaa9f1ccc95086521b5538d9e7482cfc4885ed50e7599bbaf1519a36cbc01a"
+  },
+  {
    "path": "icons/adaptive-background-1024.png",
    "bytes": 5338,
    "sha256": "78ae9e9d1769277849e7cc9ede316138f88847ffad98d856dc4de2662d5a53c7"
@@ -5189,8 +5194,8 @@
   },
   {
    "path": "index.html",
-   "bytes": 68600,
-   "sha256": "62cc04bf56a4216b001d5cb7d9c77a0ae7251844de778737f7945847c8064ff0"
+   "bytes": 68631,
+   "sha256": "0ea1b9febadc3211bc3fe41210ed53b743f487e7ce8aec5d1b77cd746da2e1d1"
   },
   {
    "path": "look.html",
@@ -5239,11 +5244,11 @@
   },
   {
    "path": "sw.js",
-   "bytes": 3123,
-   "sha256": "198e0e7cc7803c991fc238b5463d7c11ba9faf8fff591e2b396e0095623d297f"
+   "bytes": 3136,
+   "sha256": "a06cf4403e9baa40daec7030f4398696cfc61c386bd8be9dc265fd544cb6e4ae"
   }
  ],
- "count": 1048,
- "bytes": 63802073,
- "note": "generated from the built bundle by make-manifest.py; the fetcher refuses any file whose length or sha256 differs"
+ "count": 1049,
+ "bytes": 63815954,
+ "note": "generated from the built bundle by desktop_manifest.py; the fetcher refuses any file whose length or sha256 differs"
 }
