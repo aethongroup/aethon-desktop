@@ -145,17 +145,28 @@ def main():
         print('burst: screencap costs %d-%d ms here, so a fade shorter than that can only be in the '
               'first frame of the burst, and only if its capture began inside the fade' % (min(costs), max(costs)))
 
-    if start is None or end is None:
+    # The window is the duration the app asked its animation for. The removal line is a main-thread
+    # post that can run late by a second, and on run 48348089743 it did not appear at all inside the
+    # burst's dump - which refused a run whose four frames were all inside the window the app had
+    # logged. So a logged duration is enough to judge: the removal is reported when it is there and
+    # named as missing when it is not, and neither is used as the window.
+    if start is None or (end is None and dur is None):
         print('NOT MEASURED: the app logged %s, so there is no fade window to time'
-              % ('neither end' if start is None and end is None else 'only one end'))
+              % ('neither end' if start is None and end is None
+                 else 'a fade start but neither a duration nor a removal'))
         return 3
 
-    span = end - start
-    print('fade: starts %d, gone %d on clock=elapsedRealtime, span %d ms' % (start, end, span))
+    span = (end - start) if end is not None else dur
+    if end is None:
+        print('fade: starts %d, no removal line in this dump; the window comes from the %d ms the app '
+              'asked its animation for' % (start, dur))
+    else:
+        print('fade: starts %d, gone %d on clock=elapsedRealtime, span %d ms' % (start, end, span))
     # The gate asserts on these rather than parsing the sentences above: a run that measures the
     # fade's length has to be able to fail on it, and a sentence is not something a shell can compare.
     print('FADE_START_MS=%d' % start)
-    print('FADE_GONE_MS=%d' % end)
+    if end is not None:
+        print('FADE_GONE_MS=%d' % end)
     print('FADE_SPAN_MS=%d' % span)
     if frames:
         print('FADE_FIRST_OFFSET_MS=%d' % (frames[0][1] - start))
@@ -172,9 +183,14 @@ def main():
     # exists to catch a real one.
     if dur:
         win_end = start + dur
-        print('fade window: %d..%d on the app\'s own clock - the fade line plus the %d ms the app '
-              'asked the animation for (the cover was removed at %d, %d ms later, by a main-thread '
-              'post and that is not the fade)' % (start, win_end, dur, end, end - win_end))
+        if end is None:
+            print('fade window: %d..%d on the app\'s own clock - the fade line plus the %d ms the app '
+                  'asked the animation for; this dump carries no removal line, so the end action is '
+                  'not reported and not used' % (start, win_end, dur))
+        else:
+            print('fade window: %d..%d on the app\'s own clock - the fade line plus the %d ms the app '
+                  'asked the animation for (the cover was removed at %d, %d ms later, by a main-thread '
+                  'post and that is not the fade)' % (start, win_end, dur, end, end - win_end))
     else:
         win_end = end
         print('fade window: %d..%d on the app\'s own clock - the app did not log a duration, so the '

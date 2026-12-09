@@ -602,7 +602,11 @@ echo "fade: the shipping fade is 180 ms; this run asked the app for ${FADE_MEASU
 adb push "$(dirname "$0")/fadeburst.sh" /sdcard/fadeburst.sh >/dev/null 2>&1 || true
 # Bounded from the outside as well as from inside the script: run 48302628976 hung here for
 # twenty-two minutes and had to be cancelled, which costs a run and teaches nothing.
-timeout 90 adb shell "sh /sdcard/fadeburst.sh 4" >/tmp/fadeburst.txt 2>&1 &
+# Eight frames, not four: at 550 to 680 ms per capture, four frames stop at about 2.6 s, which is
+# short of the 3000 ms window this run asks the app for - run 48348089743's burst ended at +2637 ms
+# with the window still open. Eight frames carry the burst past the end of the window, so the frames
+# after it are the bare page the judge needs as its other end.
+timeout 90 adb shell "sh /sdcard/fadeburst.sh 8" >/tmp/fadeburst.txt 2>&1 &
 FB=$!
 i=0
 while [ "$i" -lt 80 ]; do
