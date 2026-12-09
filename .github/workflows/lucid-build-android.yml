@@ -204,6 +204,21 @@ jobs:
           test -n "$WEBV" || { echo "FAIL: the bundled web has no sw.js cache version"; exit 1; }
           echo "bundled web build: $WEBV"
 
+      - name: The versionCode must be high enough for the sign-in return scheme this build asks for
+        # The bridge asks the DATUM handoff to return on aethonlucid:// only when the host build number is
+        # at least AUTH_SCHEME_MIN_BUILD, and the host build number IS the versionCode this run passes.
+        # A build below it silently keeps asking for lucid://, which the provider refuses with bad_return -
+        # so the app would ship looking fixed and still never receive a code. The number is read from the
+        # bridge itself, not typed here, so the two cannot drift.
+        run: |
+          set -e
+          MIN=$(grep -oE 'AUTH_SCHEME_MIN_BUILD = [0-9]+' lucid-android-src/www/native.js | grep -oE '[0-9]+$')
+          test -n "$MIN" || { echo "FAIL: could not read AUTH_SCHEME_MIN_BUILD out of the bridge"; exit 1; }
+          echo "the bridge asks for the new return scheme from build $MIN; this run asks for ${{ inputs.version_code }}"
+          if [ "${{ inputs.version_code }}" -lt "$MIN" ]; then
+            echo "FAIL: versionCode ${{ inputs.version_code }} is below $MIN, so this APK would keep asking for lucid://, which the provider refuses"; exit 1
+          fi
+
       - name: The versionCode must be higher than anything already published
         shell: bash
         env:

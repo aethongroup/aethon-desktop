@@ -21,7 +21,18 @@
   var C = window.Capacitor;
   var isNative = !!(C && (C.isNativePlatform ? C.isNativePlatform() : (C.platform && C.platform !== 'web')));
   var API_BASE = 'https://lucid-aethon.pages.dev';
-  var AUTH_SCHEME = 'lucid';
+  /* Two return schemes during the migration, and the host decides which one this build may use.
+     The DATUM handoff refuses lucid:// with bad_return, so no code was ever issued and the app had
+     nothing to exchange - downstream that is indistinguishable from a verifier that was never stored,
+     which is where everyone looked. A build that declares aethonlucid:// asks for it; a build that does
+     not keeps asking for lucid:// and stays exactly as broken as it is today, which is no worse. The
+     build number is the host's own (versionCode, through the App plugin), never a user agent string. */
+  var AUTH_SCHEME_OLD = 'lucid', AUTH_SCHEME_NEW = 'aethonlucid', AUTH_SCHEME_MIN_BUILD = 2;
+  var AUTH_SCHEME = AUTH_SCHEME_OLD;
+  /* The whole decision, as one pure function, so a test can run it without a phone. */
+  function authSchemeFor(build) {
+    return (parseInt(String(build == null ? 0 : build), 10) || 0) >= AUTH_SCHEME_MIN_BUILD ? AUTH_SCHEME_NEW : AUTH_SCHEME_OLD;
+  }
 
   var cache = {};
   function plugin(name) {
@@ -127,8 +138,18 @@
     })();
   }
 
+  /* Read the host's build once, at load. Until it answers the scheme is the old one, so a host that
+     cannot answer (an older APK with no App plugin) keeps the old behaviour rather than guessing. */
+  if (isNative) {
+    call('App', 'getInfo').then(function (info) {
+      AUTH_SCHEME = authSchemeFor(info && info.build);
+    }).catch(function () {});
+  }
+
   function onUrl(u) {
-    if (!u || u.indexOf(AUTH_SCHEME + '://') !== 0) return false;
+    /* Both prefixes are accepted for as long as both are declared: an intent can arrive on either one. */
+    var s = String(u || '');
+    if (s.indexOf(AUTH_SCHEME_OLD + '://') !== 0 && s.indexOf(AUTH_SCHEME_NEW + '://') !== 0) return false;
     closeBrowser();
     var m = String(u).match(/([0-9a-fA-F]{64})/);
     if (!m) return false;

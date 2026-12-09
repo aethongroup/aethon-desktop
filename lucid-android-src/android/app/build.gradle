@@ -7,7 +7,10 @@ android {
         applicationId "com.aethon.lucid"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        // 2, because the host build number decides which return scheme this APK may ask for: the DATUM
+        // handoff refuses lucid://, so a build at 2 or above asks for aethonlucid://, and the bridge reads
+        // that number from this file through the App plugin. Not a cosmetic bump.
+        versionCode 2
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

@@ -22,13 +22,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- The sign-in sheet opens the DATUM page in Custom Tabs and comes back on lucid://auth.
-                 Without this filter the browser has nowhere to return to and sign-in dead-ends. -->
+            <!-- The sign-in sheet opens the DATUM page in Custom Tabs and comes back on a custom scheme.
+                 Both are declared during the migration: the DATUM handoff refuses lucid:// with bad_return,
+                 so this build asks for aethonlucid://, while an older build that only knows lucid:// keeps
+                 working the way it always did. lucid:// is dropped in the release after this APK is the only
+                 one offered. Without a filter here the browser has nowhere to return to and sign-in dead-ends. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="lucid" android:host="auth" />
+                <data android:scheme="aethonlucid" android:host="auth" />
             </intent-filter>
 
         </activity>
