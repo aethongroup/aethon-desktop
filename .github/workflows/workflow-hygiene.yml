@@ -18,6 +18,8 @@ on:
       - 'tests/version-write-exceptions.json'
       - 'tools/ci/lint-probe-guards.py'
       - 'tools/ci/lint-empty-verdict.py'
+      - 'tools/ci/lint-defaulted-inputs.py'
+      - 'tools/ci/defaulted-inputs-exceptions.json'
       - 'tools/release/**'
   # Every pull request, with no paths filter on purpose: one list is one list. A second copy of the
   # paths above would drift from the first, and a pull request that adds a nested composite action
@@ -98,3 +100,30 @@ jobs:
         run: python3 tools/ci/lint-empty-verdict.py --rule empty-read
       - name: No one-shell-per-line block reads a variable from another line or a line it cannot run
         run: python3 tools/ci/lint-empty-verdict.py --rule script-lines
+
+  defaulted-inputs:
+    # The worst thing found tonight, and it was inside the gate being quoted as proof: a blanked
+    # PRIVATE_NS turned `grep -v "^${PRIVATE_NS}"` into `grep -v "^"`, which drops every permission
+    # before the comparison - so a build carrying the camera would have compared a clean sheet and
+    # passed. A fallback that makes a missing input look like a supplied one is how a check stops
+    # being a check, and `:-` is the idiom that does it.
+    #
+    # Narrow on purpose: it flags a fallback on a variable that then feeds a comparison, a grep
+    # pattern, an expected list, or a host, URL, path or device target - and any fallback whose
+    # default is a live host, whatever else it does. SDK paths, ports, timings and evidence
+    # directories keep their defaults; those fail closed when they are wrong.
+    #
+    # The list of what was already here is frozen in tools/ci/defaulted-inputs-exceptions.json, one
+    # entry per file and variable, each naming the tree that owns it. It can only shrink: an entry
+    # that stops matching fails the check. Six of the frozen ones default to a live host, which is the
+    # case that matters most and is recorded as such.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check still catches a planted case
+        run: python3 tools/ci/lint-defaulted-inputs.py --self-test
+      - name: The three real regressions are still caught on the line that was wrong
+        run: python3 tools/ci/lint-defaulted-inputs.py --prove
+      - name: No fallback turns a missing input into a plausible one
+        run: python3 tools/ci/lint-defaulted-inputs.py

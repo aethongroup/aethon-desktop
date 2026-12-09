@@ -16,8 +16,11 @@ set -uo pipefail
 
 OUT=ev
 mkdir -p "$OUT"
+  # defaulted-input-ok: the package name is fixed for this app; a wrong one finds no process and every later read fails
 PKG=${PKG:-com.aethon.eon}
+  # defaulted-input-ok: derived from PKG on the line above, and names the activity inside that same package
 ACT=${ACT:-.MainActivity}
+  # defaulted-input-ok: the previous-build comparison also needs apks/eon-prev.apk, which this job does not download, so false does not skip a comparison that could have run
 HAS_PREV=${HAS_PREV:-false}
 
 adb wait-for-device

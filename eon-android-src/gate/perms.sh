@@ -12,7 +12,9 @@
 #
 # Exit: 0 the three hold, 1 one of them does not, 2 the screen could not be read (nothing compared).
 set -u
+  # defaulted-input-ok: the package name is fixed for this app; a wrong one finds no process and the gate fails at the first dumpsys
 PKG=${PKG:-com.aethon.eon}
+  # defaulted-input-ok: derived from PKG on the line above, and names the activity inside that same package
 ACT=${ACT:-$PKG/.MainActivity}
 EV=${EV:-ev}
 ADB=${ADB:-adb}

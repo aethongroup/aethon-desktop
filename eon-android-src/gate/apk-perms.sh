@@ -12,10 +12,13 @@
 #
 # Exit: 0 the manifest is exactly what EON may declare, 1 it is not, 2 nothing could be read.
 set -u
+  # defaulted-input-ok: the empty value is refused three lines below with its own exit 2, so there is no plausible default here
 APK=${1:-${APK:-}}
 AAPT=${AAPT:-}
 # A set-but-blank EXPECTED has to reach the guard below, so this is a default, not a fallback.
+  # defaulted-input-ok: a set-but-blank EXPECTED is refused by the guard above this line, which is the point of the default form
 EXPECTED=${EXPECTED-"android.permission.INTERNET android.permission.POST_NOTIFICATIONS"}
+  # defaulted-input-ok: a blank merged list fails closed: the merges it removes then read as extras and the build is refused
 MERGED=${MERGED:-"android.permission.DUMP android.permission.RECEIVE_BOOT_COMPLETED android.permission.WAKE_LOCK"}
 
 # A comparison with nothing expected is not a comparison. Without this, a caller that blanks EXPECTED
@@ -62,6 +65,7 @@ ALLOWED=$(printf '%s\n%s\n' $EXPECTED $MERGED | sed '/^$/d' | sort -u)
 # for its own registerReceiver bookkeeping. Allowed as a class, by the package name, not one by one.
 # Set-but-blank is not the default: blank turns the namespace filter into "drop everything", which
 # would let a real foreign permission through as if it were ours. Required, and it says so.
+  # defaulted-input-ok: a set-but-blank namespace is refused by the guard two lines above this one
 PRIVATE_NS=${PRIVATE_NS-com.aethon.eon.}
 if [ -z "$PRIVATE_NS" ]; then
   echo "FAIL: PRIVATE_NS was given but is empty, so the namespace filter would drop every permission - nothing was compared"

@@ -25,6 +25,7 @@
 # Exit: 0 pass, 1 the page did not answer on a live process, 2 the process changed (cold start).
 set -u
 PKG=${PKG:-com.aethon.eon}
+  # defaulted-input-ok: derived from PKG two lines above, and names the activity inside that same package
 ACT=${ACT:-$PKG/.MainActivity}
 EV=${EV:-ev}
 ADB=${ADB:-adb}

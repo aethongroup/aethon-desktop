@@ -17,6 +17,7 @@ ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
 PKG=com.aethon.eon
 ACT="$PKG/.MainActivity"
+  # defaulted-input-ok: the glob is a convenience for a local run; the guard below refuses an empty result before anything is installed
 APK=${APK:-$(ls "$ROOT"/EON-Android-*.apk 2>/dev/null | head -1)}
 # No APK is its own failure. Without this the run reaches "adb install" and reports that the APK did
 # not install, which reads as a broken build when in fact nothing was given to it.
