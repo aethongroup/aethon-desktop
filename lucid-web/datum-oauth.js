@@ -148,6 +148,14 @@
     if (!window.__datumOAuthNoAuto && /[?&](code|error)=/.test(location.search)) {
       finish().then(function (r) {
         try { window.dispatchEvent(new CustomEvent('datum-auth', { detail: r && r.ok ? { email: r.email } : null })); } catch (e) {}
+        if (r && r.ok) {
+          /* The shared account control paints from the session it reads when it initialises, and it does
+             not listen for datum-auth, so a session stored here is invisible to it: on v866 the button
+             still read "Se connecter" fifteen seconds after a successful sign-in, with a valid token in
+             storage and userinfo answered. The callback also leaves the browser on /auth, which is not
+             where the app lives. Send it to the app, which boots with the session and paints it. */
+          if (location.pathname !== '/') { location.replace('/'); return; }
+        }
         if (!r || !r.ok) {
           try { console.warn('datum sign-in failed:', r && r.error); } catch (e) {}
           var m = document.getElementById('otacard'); if (m) m.hidden = false;
