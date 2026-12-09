@@ -45,3 +45,29 @@ gradle file to sit exactly on `tools/published-versioncode.txt` and to be refuse
 release, so bumping it makes that test fail instead. The right shape, which ORION already uses: the
 tree stays on the published number, the dispatch carries the new version and code, and the workflow
 stamps them into the build.
+
+## A rule that reads as "nothing left" can exempt the exact case it exists to catch
+
+PRISM Android Arabic gate, 2026-12-09. Three runs, three versions of the same mistake, each one a number
+that looked like a measurement and was not.
+
+The first sampled the page as soon as it answered and reported lang=ar with 29 English labels. The sample
+still had "Preparing..." in it: the page was mid-load, and a half-built page reads exactly like a
+translation defect. A gate that judges a painted language has to wait for a settled page - two identical
+reads a second apart - and say NOT MEASURED rather than FAIL when it never settles.
+
+The second counted any line with a Latin letter as untranslated copy, so it failed a correct build on the
+timeline's V1 and T1 track labels and the AA+ text size control. A line is English only if it carries a
+real word: three or more Latin letters, or a short word that is genuinely copy (OK, NO, ON, OFF), and
+never a token touching a digit or a "+".
+
+The third is the one to remember. "A line with Arabic anywhere on it is not English" is right for the
+English-painted count and wrong as a total statement, because a line reading Arabic-then-English - an
+Arabic label with an English word still inside it - passes that rule silently. That is the half-translated
+string the gate exists to find. It now has its own counter, reported as a list before it is allowed to
+fail a build: the first version of a new counter is usually wrong somewhere, and a list is easier to judge
+than a red run.
+
+`tools/device/arabic_check_test.py` holds the cases that pin all of this down, and it runs in the workflow
+before any emulator boots. Writing it forced the checker to stop calling sys.exit at import time: a filter
+that cannot be tested on a runner with no device is a filter nobody can trust.
