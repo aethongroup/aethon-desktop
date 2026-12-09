@@ -292,7 +292,13 @@ grep -q "pagepaint ms=" /tmp/almahdy-cold-log.txt \
 # the strip is evidence about the launch: it is the one line that says the app failed to answer the
 # main thread while the capture loop was loading the device.
 ANR_FRAMES=$(grep -c "Not Responding" /tmp/frames/ts.txt 2>/dev/null || true)
-ANR_FRAMES=${ANR_FRAMES:-0}
+# A missing or unreadable frame list is not a clean strip. grep prints 0 when the file exists and has no
+# match, and prints nothing when it cannot be read at all - so an empty read means "whether the dialog
+# appeared is unknown", and a default of 0 here would report that unknown as a pass.
+if [ -z "$ANR_FRAMES" ]; then
+  echo "FAIL: could not read /tmp/frames/ts.txt, so whether the system's not-responding dialog appeared during the strip is unknown"
+  exit 1
+fi
 echo "strip: $ANR_FRAMES frame(s) had the system's not-responding dialog in focus"
 if [ "$ANR_FRAMES" -gt 0 ] 2>/dev/null; then
   adb root >/dev/null 2>&1 || true

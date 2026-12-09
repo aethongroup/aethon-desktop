@@ -71,8 +71,15 @@ if [ -z "$_livevj" ] || ! printf '%s' "$_livevj" | jq -e . >/dev/null 2>&1; then
   echo "FAIL: the live /version.json did not answer JSON, so there is no published build to compare $B against"; exit 1
 fi
 if [ "$_liveb" = "$B" ]; then
-  echo "no-op: the site already publishes $B, the same bytes this tree builds; nothing was deployed and no row was added"
-  exit 0
+  # Same bytes already live is a no-op for the upload, but not for the row: if the release the router
+  # reads was never published - a run that died between the upload and the release - the row would stay
+  # on an older build forever, and a green no-op is how nobody notices.
+  if gh release view "prism-web-$B" --repo "$REPO" >/dev/null 2>&1; then
+    echo "no-op: the site already publishes $B and prism-web-$B is published; nothing was deployed and no row was added"
+    exit 0
+  fi
+  echo "the site already serves $B but prism-web-$B was never published; skipping the upload and publishing the row for bytes that are already live"
+  SKIP_UPLOAD=1
 fi
 case "$_liveb" in
   v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f])
@@ -142,7 +149,11 @@ fi
 node tools/release/i18n_served_gate.mjs "$OUT" | tail -2
 
 echo "== 3/6 deploy"
-npx --yes wrangler@3 pages deploy "$OUT" --project-name "$PROJECT" --branch main --commit-dirty=true | tail -3
+if [ "${SKIP_UPLOAD:-0}" = "1" ]; then
+  echo "   skipped: the site already serves these exact bytes"
+else
+  npx --yes wrangler@3 pages deploy "$OUT" --project-name "$PROJECT" --branch main --commit-dirty=true | tail -3
+fi
 
 echo "== 4/6 wait for the alias to serve these bytes"
 WANT=$(sha256sum "$OUT/index.html" | cut -d' ' -f1)
@@ -161,10 +172,20 @@ echo "== 4b/6 /version.json answers JSON, and the page agrees with it"
 # A drift check reads /version.json and expects JSON. Without the file the site's fallback serves the
 # page: a 200 with 640 KB of HTML, which looks like a hit and parses as nothing. So this reads the live
 # URL, requires it to parse, and requires the file and the page stamp to be the same number.
-VJ=$(curl -fsS "https://${PROJECT}-axd.pages.dev/version.json" || true)
-printf '%s' "$VJ" | jq -e . >/dev/null 2>&1 \
-  || { echo "FAIL: /version.json did not answer JSON: $(printf '%s' "$VJ" | head -c 160)"; exit 1; }
-VJB=$(printf '%s' "$VJ" | jq -r '.build // empty')
+VJ=""; VJB=""
+# The alias can start serving the new index a second or two before /version.json, and one read of the
+# other file failed a deploy whose bytes were already correct. Read until the two agree, and fail only
+# when the retries run out.
+for i in $(seq 1 6); do
+  VJ=$(curl -fsS "https://${PROJECT}-axd.pages.dev/version.json" || true)
+  printf '%s' "$VJ" | jq -e . >/dev/null 2>&1 \
+    || { echo "FAIL: /version.json did not answer JSON: $(printf '%s' "$VJ" | head -c 160)"; exit 1; }
+  VJB=$(printf '%s' "$VJ" | jq -r '.build // empty')
+  [ "$VJB" = "$B" ] && break
+  echo "   /version.json still answers '$VJB', waiting (attempt $i of 6)"
+  sleep 3
+done
+[ "$VJB" = "$B" ] || { echo "FAIL: /version.json answers build '$VJB', not $B"; exit 1; }
 # The stamp is read by tools/release/stamp-id.mjs, the one reader for the id's shape. A digits-only
 # pattern here turned a v92be51a page into "v92" and then reported the page as disagreeing with
 # /version.json about a build that was in fact correct.
