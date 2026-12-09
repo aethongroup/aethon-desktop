@@ -65,10 +65,17 @@ jobs:
         run: |
           set -e
           fail=0
-          for f in index.html app.js sw.js datum-oauth.js version.json i18n.js; do
+          # index.html is read at "/" because the host answers 500 for /index.html?query - and a proof
+          # that cannot fetch the page is not a proof. Every other file is fetched by name.
+          curl -fsSL -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/?prove=$GITHUB_RUN_ID" -o /tmp/live-index.html || { echo "UNREACHABLE the site root"; fail=1; }
+          if cmp -s /tmp/live-index.html lucid-web/index.html; then echo "identical: index.html"; else echo "MISMATCH: index.html"; fail=1; fi
+          for f in app.js sw.js datum-oauth.js version.json i18n.js; do
             curl -fsSL -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/$f?prove=$GITHUB_RUN_ID" -o "/tmp/live-$f" || { echo "UNREACHABLE $f"; fail=1; continue; }
             if cmp -s "/tmp/live-$f" "lucid-web/$f"; then echo "identical: $f"; else echo "MISMATCH: $f"; fail=1; fi
           done
+          # A file that never arrived must fail the checks below, not make them print a pass: the first
+          # version of this step read a missing /tmp/live-index.html as "absent on live: isArCode".
+          test -s /tmp/live-index.html || { echo "FAIL: the live page never arrived, so nothing below is a verdict"; exit 1; }
           if grep -q "${{ inputs.expect_absent }}" /tmp/live-index.html; then echo "FAIL: live index.html still carries ${{ inputs.expect_absent }}"; fail=1; else echo "absent on live: ${{ inputs.expect_absent }}"; fi
           if grep -q "${{ inputs.expect_present }}" /tmp/live-index.html; then echo "present on live: ${{ inputs.expect_present }}"; else echo "FAIL: live index.html does not carry ${{ inputs.expect_present }}"; fail=1; fi
           LIVEB=$(python3 -c "import json;print(json.load(open('/tmp/live-version.json'))['build'])")
