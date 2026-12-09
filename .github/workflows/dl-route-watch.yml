@@ -59,17 +59,22 @@ jobs:
           # asset was published after the site's build time is reported as lagging and is not a failure,
           # and every other rule is still checked exactly as before. This does not widen a timeout; a
           # route that is wrong for any other reason still fails.
+          # The build time is read with curl, not from python: the Pages host answers python's default
+          # user agent with 403, and on 9 Dec that made this whole tolerance a no-op - it read an empty
+          # build time, held nothing back, and failed two PRISM routes that were a rebuild behind.
+          BUILT=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null | jq -r '.generated // empty' 2>/dev/null || true)
+          export BUILT
           python3 - <<'PY'
-          import json, urllib.request
-          built = ''
-          try:
-              built = (json.loads(urllib.request.urlopen('https://datum-dl.pages.dev/build.json', timeout=20).read()) or {}).get('generated') or ''
-          except Exception as e:
-              print('could not read the site build time (%s); every rule is checked' % e)
+          import json, os
+          built = os.environ.get('BUILT', '').strip()
+          if not built:
+              print('could not read the site build time; every rule is checked')
           feed = json.load(open('/tmp/dl/versions.json'))
           published = {}
+          # The urls live under platforms, not directly under the product: reading prod.values() walked
+          # the product name and label and found no urls at all, so nothing could ever be held back.
           for prod in (feed.get('products') or {}).values():
-              for v in prod.values():
+              for v in (prod.get('platforms') or {}).values():
                   if isinstance(v, dict) and v.get('url'):
                       published[v['url']] = v.get('published') or ''
           keep, lag = [], []
