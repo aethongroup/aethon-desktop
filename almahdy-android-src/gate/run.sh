@@ -487,40 +487,6 @@ else
 fi
 sleep 4
 
-# Second launch, permission already granted: the launch a person gets every time after the first, and
-# the only one where the splash is the only thing between the tap and the app. The first launch cannot
-# carry the splash-to-app-mark comparison, because the permission dialog owns the screen for most of
-# its strip and those frames are the system's, not the app's (run 48293339046: 12 of 40 frames were
-# not the app's own, and the comparison came back NOT MEASURED - the right answer for a first launch,
-# and no answer at all for the second). Two launches, two honest verdicts, rather than one launch
-# measured under a load it does not have.
-echo "--- second launch, permission already granted"
-rm -rf /tmp/frames-first
-mv /tmp/frames /tmp/frames-first 2>/dev/null || true
-mkdir -p ev/frames-first && cp /tmp/frames-first/*.png ev/frames-first/ 2>/dev/null || true
-echo "evidence: $(ls ev/frames-first/*.png 2>/dev/null | wc -l) first-launch frames kept in ev/frames-first"
-STRIP2_T0=$(adb shell 'date +"%m-%d %H:%M:%S"' 2>/dev/null | tr -d '\r' || true)
-echo "strip: second capture window starts at ${STRIP2_T0:-UNREADABLE}"
-ACT="$ACT" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || true
-STRIP2_T1=$(adb shell 'date +"%m-%d %H:%M:%S"' 2>/dev/null | tr -d '\r' || true)
-echo "strip: second capture window ends at ${STRIP2_T1:-UNREADABLE}"
-SECOND_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/null || true)
-echo "strip: second launch sampled at ${SECOND_RATE:-UNREADABLE} ms/frame"
-adb logcat -d -s ALMAHDY:I > /tmp/almahdy-second-log.txt 2>/dev/null || true
-echo "--- second launch timing"
-grep -E "firstframe ms=|pagepaint ms=" /tmp/almahdy-second-log.txt 2>/dev/null | tail -3 || true
-FIRSTFRAME2_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1)
-SECOND_VERDICT=0
-FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
-FIRSTFRAME_MS=${FIRSTFRAME2_MS:-} \
-FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
-  python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-16-second-launch.png || SECOND_VERDICT=$?
-case "$SECOND_VERDICT" in
-  0) echo "PASS: the second launch's strip judged the launch surface and the splash-to-app-mark comparison" ;;
-  3) echo "strip: NOT MEASURED on the second launch as well - frames.py could not settle the launch surface (exit 3), so the splash-to-app-mark comparison was not made on this run either" ;;
-  *) fail "the second launch's strip failed the launch rules above; that is the launch a person gets every time after the first" ;;
-esac
-
 # The fade, photographed at the instant the app says it starts. The strip above samples on a cadence,
 # so whether it lands inside a 180 ms fade is luck; this launch does not sample. The device blocks on
 # the app's own log stream and takes its frames the moment "cover fade starts" is written, and the
@@ -601,6 +567,40 @@ case "$FADE_VERDICT" in
   2) echo "NOT MEASURED: the app's fade lasted longer than 0 ms, but the burst's frames cost more than the fade did, so no frame could land inside it - the fade's existence is the app's own log, its visibility is not measured" ;;
   3) echo "NOT MEASURED: the app never logged both ends of the fade, so there was nothing to time" ;;
   *) fail "the cover was cut instead of faded: the app's own two log lines put the fade at 0 ms or less" ;;
+esac
+
+# Second launch, permission already granted: the launch a person gets every time after the first, and
+# the only one where the splash is the only thing between the tap and the app. The first launch cannot
+# carry the splash-to-app-mark comparison, because the permission dialog owns the screen for most of
+# its strip and those frames are the system's, not the app's (run 48293339046: 12 of 40 frames were
+# not the app's own, and the comparison came back NOT MEASURED - the right answer for a first launch,
+# and no answer at all for the second). Two launches, two honest verdicts, rather than one launch
+# measured under a load it does not have.
+echo "--- second launch, permission already granted"
+rm -rf /tmp/frames-first
+mv /tmp/frames /tmp/frames-first 2>/dev/null || true
+mkdir -p ev/frames-first && cp /tmp/frames-first/*.png ev/frames-first/ 2>/dev/null || true
+echo "evidence: $(ls ev/frames-first/*.png 2>/dev/null | wc -l) first-launch frames kept in ev/frames-first"
+STRIP2_T0=$(adb shell 'date +"%m-%d %H:%M:%S"' 2>/dev/null | tr -d '\r' || true)
+echo "strip: second capture window starts at ${STRIP2_T0:-UNREADABLE}"
+ACT="$ACT" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || true
+STRIP2_T1=$(adb shell 'date +"%m-%d %H:%M:%S"' 2>/dev/null | tr -d '\r' || true)
+echo "strip: second capture window ends at ${STRIP2_T1:-UNREADABLE}"
+SECOND_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/null || true)
+echo "strip: second launch sampled at ${SECOND_RATE:-UNREADABLE} ms/frame"
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-second-log.txt 2>/dev/null || true
+echo "--- second launch timing"
+grep -E "firstframe ms=|pagepaint ms=" /tmp/almahdy-second-log.txt 2>/dev/null | tail -3 || true
+FIRSTFRAME2_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1)
+SECOND_VERDICT=0
+FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
+FIRSTFRAME_MS=${FIRSTFRAME2_MS:-} \
+FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
+  python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-16-second-launch.png || SECOND_VERDICT=$?
+case "$SECOND_VERDICT" in
+  0) echo "PASS: the second launch's strip judged the launch surface and the splash-to-app-mark comparison" ;;
+  3) echo "strip: NOT MEASURED on the second launch as well - frames.py could not settle the launch surface (exit 3), so the splash-to-app-mark comparison was not made on this run either" ;;
+  *) fail "the second launch's strip failed the launch rules above; that is the launch a person gets every time after the first" ;;
 esac
 sleep 4
 
