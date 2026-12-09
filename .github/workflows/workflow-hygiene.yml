@@ -2,16 +2,32 @@ name: Workflow hygiene
 # The one rule that keeps 8 Dec from happening again: a workflow reads the payload's version and
 # asserts it, it never writes a version over the package. tests/no-version-writes.mjs holds the rule
 # and tests/version-write-exceptions.json freezes the workflows that still do it, so the list can
-# shrink and cannot grow. This runs on any change to a workflow, which is when a new writer would land.
+# shrink and cannot grow.
+#
+# When this runs is part of the rule. A push that touches a workflow or a composite action, every
+# pull request whether or not it touches one, and once a night: the three ways a gate gets written,
+# changed, or quietly stops matching the thing it was written for. The checks themselves glob the
+# repo at run time, so a file added tomorrow is in scope with nobody wiring anything - the trigger is
+# what decides whether they run at all.
 on:
   push:
     paths:
       - '.github/workflows/**'
+      - '.github/actions/**'
       - 'tests/no-version-writes.mjs'
       - 'tests/version-write-exceptions.json'
       - 'tools/ci/lint-probe-guards.py'
       - 'tools/ci/lint-empty-verdict.py'
       - 'tools/release/**'
+  # Every pull request, with no paths filter on purpose: one list is one list. A second copy of the
+  # paths above would drift from the first, and a pull request that adds a nested composite action
+  # is exactly the case that has to be covered whether or not somebody remembered to extend a filter.
+  pull_request:
+  # Drift arrives without touching a listed path: a bot commit, a tool that changes what it prints, a
+  # file written by something other than a person. Once a night is enough to surface it, and it costs
+  # nothing on the nights it is green.
+  schedule:
+    - cron: '41 2 * * *'
   workflow_dispatch:
 permissions:
   contents: read

@@ -340,7 +340,9 @@ def inert_set_e(paths):
 def targets():
     return sorted(
         glob.glob('.github/workflows/*.yml')
-        + glob.glob('.github/actions/*/action.yml')
+        + glob.glob('.github/workflows/*.yaml')
+        + glob.glob('.github/actions/**/action.yml', recursive=True)
+        + glob.glob('.github/actions/**/action.yaml', recursive=True)
         + glob.glob('tools/release/**/*.sh', recursive=True)
     )
 
