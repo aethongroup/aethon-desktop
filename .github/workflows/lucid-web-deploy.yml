@@ -11,6 +11,11 @@ on:
         description: "A string the live page must NOT carry after this deploy (the thing being removed). Required, no default: a default is an expectation about an earlier change. Pass 'none' to say this deploy removes nothing from index.html; the run then prints NOT CHECKED for it and the per-file comparison is the proof."
         required: true
         type: string
+      tts_gate:
+        description: "Run the streamed-voice gate after this deploy ('1'). It spends six voice requests two minutes apart, so it is opt-in rather than on every deploy, and it is the only thing that proves first audio actually moved."
+        required: false
+        default: '0'
+        type: string
       expect_present:
         description: "A string the live page MUST carry after this deploy (the thing being added). Required, no default. Pass 'none' to say this deploy adds nothing to index.html (an i18n-only change, say); the run then prints NOT CHECKED for it."
         required: true
@@ -210,3 +215,17 @@ jobs:
           find lucid-web -exec touch -t 198001010000 {} +
           (cd lucid-web && find . -type f | LC_ALL=C sort | TZ=UTC zip -qX "/tmp/lucid-$BUILD-web.zip" -@)
           node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --zip "/tmp/lucid-$BUILD-web.zip"
+
+      - name: The voice, measured, with the tail in the gate
+        # A gate that records only the median passes while one request in twenty takes twelve seconds,
+        # and that is the request the person remembers. This one asserts the median AND the worst case,
+        # and records which model answered each sample, because the slow sample in the first run was
+        # found by its content type rather than by its time.
+        if: ${{ inputs.tts_gate == '1' }}
+        shell: bash
+        env:
+          LUCID_ALLOW_PROD: '1'
+          LUCID_BASE: https://lucid-aethon.pages.dev
+        run: |
+          set -euo pipefail
+          node tests/lucid-tts-stream-gate.mjs
