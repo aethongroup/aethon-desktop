@@ -1724,3 +1724,10 @@ body[data-ui="desktop"] .os-grid, body[data-ui="desktop"] .app-grid.os-grid {
   max-height: calc(100vh - 248px);
   max-height: calc(round(down, calc(100vh - 250px), 114px) + 2px);
 }
+
+/* Desktop windows: the dots are 12px at left:12px, so the title starts after a real gap, and the panel is
+   opaque enough that icons and labels behind a window never read through it. */
+body:not([data-ui="phone"]) .titlebar{padding-left:84px}
+body:not([data-ui="phone"]) .window{background:rgba(6,24,17,.95)}
+.dev-card h3{margin:0 0 6px}.dev-card .grid{margin:0 0 4px}.dev-card label{display:grid;gap:6px}
+html[data-desktop-signin="off"] .hs-account-row,html[data-desktop-signin="off"] .hs-account,html[data-desktop-signin="off"] #datumAccountBtn,html[data-desktop-signin="off"] .datum-account-btn{display:none!important}
