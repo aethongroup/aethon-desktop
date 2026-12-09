@@ -95,7 +95,7 @@ set_locale() {
 
 write_ui_lang() {
   [ -n "${UI_LANG:-}" ] || return 0
-  uid=$(a shell dumpsys package "$PKG" 2>/dev/null | grep -m1 userId= | tr -d '\r' | sed 's/.*userId=//')
+  uid=$(a shell stat -c %u "/data/data/$PKG" 2>/dev/null | tr -d '\r')
   case "$uid" in ''|*[!0-9]*) note "the app's uid was unreadable, so the stored language was not written"; return 0;; esac
   printf "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <string name=\"ui_lang\">%s</string>\n</map>\n" "$UI_LANG" > /tmp/lucid_control.xml
   a push /tmp/lucid_control.xml /data/local/tmp/lucid_control.xml >/dev/null 2>&1
@@ -140,16 +140,22 @@ screen_dp() { # "WxHdp", read from the device rather than from the number asked 
 }
 note "screen: $(screen_dp)"
 
-tap_label() { # dumpname label
-  local name="$1" label="$2" xy i
+# One label per language. The panel now speaks the app's choice, so a run in Arabic has a button that
+# says ابدأ المهمة and a Stop that says إيقاف; asking only for the English words made the Arabic run
+# report "steps started: 0" and look like a broken panel rather than a harness that could not find the
+# button it was told to press.
+tap_label() { # dumpname label [label...]
+  local name="$1" xy i lbl; shift
   for i in 0 1 2 3 4; do
     dump "$name"
-    xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/$name.xml" "$label" 2>/dev/null)
-    if [ -n "${xy:-}" ]; then a shell input tap $xy; note "tapped '$label' at $xy (scroll $i)"; return 0; fi
+    for lbl in "$@"; do
+      xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/$name.xml" "$lbl" 2>/dev/null)
+      if [ -n "${xy:-}" ]; then a shell input tap $xy; note "tapped '$lbl' at $xy (scroll $i)"; return 0; fi
+    done
     a shell input swipe 540 1500 540 700 250 >/dev/null 2>&1
     sleep 1
   done
-  note "'$label' was never on screen"
+  note "none of '$*' was ever on screen"
   return 1
 }
 
@@ -162,7 +168,7 @@ for n in 1 2 3; do
   open_panel
   dump "before-$n"
   note "before: $(front)"
-  tap_label "before-$n" "Start the task" || continue
+  tap_label "before-$n" "Start the task" "ابدأ المهمة" || continue
   STARTED_AT=$(date +%s)
   # The Start tap sent the panel to the back, so bring it forward before reading it. This is the step
   # run 48210208144 does not do: it reads the screen the tap left behind, which is Settings.
@@ -194,7 +200,7 @@ for n in 1 2 3; do
   RUNNING_STATE=yes
   if text "running-$n" | grep -q 'Stop'; then
     STOP_OFFERED=yes; note "the panel offers Stop while the task runs"
-    if tap_label "stop-tap" "Stop"; then
+    if tap_label "stop-tap" "Stop" "إيقاف"; then
       PRESSED=yes; note "pressed Stop from the panel"
     fi
   else
