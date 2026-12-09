@@ -15,6 +15,13 @@
  *   node tools/i18n/collect-keys.mjs --product EON
  *   node tools/i18n/collect-keys.mjs --product LUCID --out lucid-web/i18n-keys.json --clicks 80
  *
+ * A COUNT FROM THIS TOOL IS ONLY COMPARABLE TO A RUN WITH THE SAME NETWORK RULES. The chrome it
+ * launches is given --host-resolver-rules so external DNS fails fast instead of hanging the browser
+ * on hosts this sandbox cannot reach. That means the page loads less and the walk reaches less: EON
+ * measured 182 keys from 1,124 calls before that rule and 179 from 842 after it, with no change to
+ * the app. Nobody should read that drop as three keys lost. The success line prints the rule it ran
+ * under for the same reason.
+ *
  * The output is the asked-key list for that build. The walk only visits screens it can reach, so
  * the list is a floor: "a key the app asked for is missing from the packs" is a failure, "a pack
  * key the walk never asked for" is a report.
@@ -179,7 +186,10 @@ function main() {
       process.exitCode = 1; return;
     }
     writeFileSync(out, JSON.stringify({ product: name, clicks, ms, asked: got.asked, keys: got.keys.sort() }, null, 1) + '\n');
-    console.log(`${name}: ${got.keys.length} distinct keys from ${got.asked} calls in ${ms} ms -> ${out}`);
+    // The rule goes on the success line so a copied number carries its conditions with it: the same
+    // app measures fewer keys when external hosts are blocked, and a bare count invites the wrong
+    // conclusion three weeks later.
+    console.log(`${name}: ${got.keys.length} distinct keys from ${got.asked} calls in ${ms} ms -> ${out} [external hosts blocked by --host-resolver-rules: comparable only to a run with the same rule]`);
     return 0;
   }, 800);
 }
