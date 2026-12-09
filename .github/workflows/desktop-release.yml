@@ -313,6 +313,21 @@ jobs:
               || echo "note: the $a volume was not mounted after its build, which is the normal case"
           done
           ls -l dist/*.dmg
+          # The volume name is the thing that broke this three times, and a passing build prints nothing
+          # about it: the only place it ever appeared was in the failure text. So mount both images and
+          # list /Volumes - the two names the person will see in Finder, read off the artifacts rather
+          # than inferred from a build that did not fail. A macro that did not expand would show up here
+          # as the literal "${arch}" in the mounted name.
+          for f in dist/*.dmg; do
+            hdiutil attach -nobrowse -readonly "$f" >/dev/null 2>&1 \
+              || echo "note: could not attach $f to read its volume name"
+          done
+          echo "== mounted volumes after attaching both images:"
+          ls -1 /Volumes
+          for v in /Volumes/*; do
+            case "$v" in "/Volumes/Macintosh HD") continue;; esac
+            hdiutil detach "$v" >/dev/null 2>&1 || true
+          done
           ls -la dist
           ls dist/*.dmg >/dev/null || { echo 'FAIL: no dmg was built'; exit 1; }
       - name: Read the app back and prove what shipped
