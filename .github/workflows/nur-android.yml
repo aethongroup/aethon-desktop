@@ -54,17 +54,26 @@ jobs:
       # the site publishes one, it replaces the committed copy here and is checked against build.json and
       # against the served bytes before anything is packaged. When it does not, the committed copy is used
       # and the run says so: that is the state before the deploy writes its own manifest, not the goal.
+      #
+      # Every run says which of the two it packaged, in one line, read back out of the file that goes into
+      # the APK. A fallback that runs silently is how a stale manifest gets shipped believing it came from
+      # the site: the committed copy sat at v147 while the site was serving v152, and nothing in the log
+      # disagreed with itself.
       - name: The manifest comes from the site being packaged
         shell: bash
         env:
           S: ${{ env.SITE }}
         run: |
           set -euo pipefail
+          M=nur-desktop/nur-files.json
           if curl -fsSL "$S/nur-files.json" -o /tmp/site-manifest.json; then
             bash tools/release/nur-manifest-from-deploy.sh "$S" --sample 40
+            SOURCE="the deployment ($S/nur-files.json)"
           else
-            echo "the site publishes no nur-files.json; using the committed manifest, which is a copy a person updates by hand"
+            echo "!! the site publishes no nur-files.json; using the committed manifest, which is a copy a person updates by hand"
+            SOURCE="the tree (nur-desktop/nur-files.json), because $S publishes no manifest of its own"
           fi
+          echo "manifest from $SOURCE: $(jq -r '.build.stamp // "no build block"' "$M"), $(jq -r '.count // 0' "$M") files, $(jq -r '.bytes // 0' "$M") bytes, digest $(jq -r '.build.digest // "none"' "$M")"
 
       - uses: actions/setup-java@v4
         with:
