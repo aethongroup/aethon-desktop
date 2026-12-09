@@ -475,3 +475,42 @@ in the mirror so the mirror matches live again. A mirror that is the only place 
 no mirror: the next person finds it there and believes it shipped.
 
 Rule: find the deploy path before you find the bug. Matching live proves provenance, not authority.
+
+## The fault we called an Arabic-letter bug was a space in the path (IDENT, 9 Dec)
+
+The first reading of runs 48302372106 and 48303065186 was wrong and this corrects it. Those runs install
+IDENT 2.2.24 into three shapes: a folder with a space, a folder with an Arabic letter, and a folder with
+both. The failures were put down to the Arabic letters. They were not.
+
+What the per-shape lines say, identically in both runs:
+
+- `space`, `<temp>\odd path\inst`: payload exit `-1073741819` (0xc0000005), no exe, no uninstall entry.
+- `arabic-no-space`, `<temp>\مجلد\inst`: payload exit 0, installed, and the uninstall entry named the folder.
+- `arabic-and-space`, `<temp>\مجلد الاختبار\inst`: payload exit `-1073741819`.
+
+The two failures are the two paths that contain a space. Arabic on its own installed cleanly, twice, in
+both runs. A note that calls this an Arabic-letter fault will send the next person to the encoding, where
+there is nothing to find.
+
+What was not the cause either: the temp path. With `TMP` and `TEMP` set to `C:\Temp` the faulting module
+moved with them - `C:\Temp\nso2E23.tmp\System.dll`, against
+`C:\Users\RUNNER~1\AppData\Local\Temp\nsr728A.tmp\System.dll` in the plain run - and the same two of three
+installs still failed. The fault follows the temp directory; it is not caused by which directory that is.
+
+Still open, and not to be closed by assumption: in the same run a plain path with no space and no Arabic,
+`<temp>\proof`, faulted on the first attempt and installed on the second. So a race sits on top of the
+space, and a 2 of 3 result has to be read as a race with a bias, not as a rule.
+
+The lesson is the one about ordering: a shape that differs in two ways proves neither. The three shapes
+were designed to tell a space from a letter and they could not, because the third mixed them. Two paths
+one character apart, one with a space and one without, would have answered it in the first run.
+
+## A list endpoint's asset field is not the release's assets (9 Dec)
+
+`gh api repos/aethongroup/aethon-desktop/releases` reported `eon-desktop-v1.12.11` with no assets.
+`gh release view eon-desktop-v1.12.11 --json assets` on the same tag showed eight, including the
+82,824,585-byte Windows installer the feed was serving at the time.
+
+Anything that counts, filters or decides on `assets` from the list response is deciding on a different
+field from the one it names. When the question is what a release holds, read the release, one tag at a
+time. The scan that answered "no release on this repo has zero assets" cost 764 reads for that reason.

@@ -404,9 +404,17 @@ jobs:
           Write-Host "--- dumps"
           Get-ChildItem C:\dumps -ErrorAction SilentlyContinue | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
       - name: The rename - the last Sentrix build creates his data, then IDENT installs over it
+        # Always, because a skipped probe is silence and silence reads as "nothing to report" - that
+        # is how the evidence upload came to attach nothing in both of 2026-12-09's odd-path runs.
+        # An unqualified probe on a broken payload is worse than silence, though: it would produce a
+        # verdict about the rename that is really a verdict about the space in a path. So the step
+        # always runs and its first line says which question it is answering.
+        if: always()
         shell: pwsh
         timeout-minutes: 8
         run: |
+          $precondition = "a verdict on the rename only if the old Sentrix build installs, starts, writes its own database, and the new setup then replaces it. If the base install does not land, this step says so and the 2.2.25 decision stays open."
+          Write-Host "PRECONDITION: $precondition"
           New-Item -ItemType Directory -Force evidence\update | Out-Null
           $old = "$PWD\Sentrix-old-Setup.exe"
           # sentrix-v2.2.13 carries IDENT-Setup-2.2.13.exe, not Sentrix-Setup.exe, so this URL was a 404.
@@ -416,7 +424,7 @@ jobs:
           Invoke-WebRequest -Uri "https://github.com/aethongroup/aethon-desktop/releases/download/$oldRel/$oldAsset" -OutFile $old
           $oldLen = (Get-Item $old).Length
           Write-Host "old-build fixture: $oldRel/$oldAsset $oldLen bytes"
-          if ($oldLen -ne $oldWant) { throw "the old-build fixture is not the release asset: $oldRel/$oldAsset is $oldLen bytes, expected $oldWant" }
+          if ($oldLen -ne $oldWant) { throw "NOT A VERDICT ON THE RENAME - the fixture cannot answer the question: $oldRel/$oldAsset is $oldLen bytes, expected $oldWant. The 2.2.25 decision stays open." }
           $dir = "$env:RUNNER_TEMP\upd"
           # Any terminating error in this step saves the evidence before it ends the step. The job log
           # is not readable without a token that has admin on the repo, so a failure that can only be
@@ -459,10 +467,10 @@ jobs:
           }
           # 1. a clean machine with the last build that still carried the old name
           $env:AETHON_SETUP_DIR = $dir; $env:AETHON_SETUP_NOLAUNCH = "1"; $env:AETHON_SETUP_AUTOCLOSE = "1"; $env:AETHON_SETUP_SHOTS = ""; $env:AETHON_SETUP_AUTO = "en"
-          $p = Start-Process -FilePath $old -PassThru; if (-not $p.WaitForExit(150000)) { $p.Kill(); throw "old setup timed out" }
+          $p = Start-Process -FilePath $old -PassThru; if (-not $p.WaitForExit(150000)) { $p.Kill(); throw "NOT A VERDICT ON THE RENAME - the base install did not land: the old setup timed out. The 2.2.25 decision stays open." }
           $before = @(Entries "Sentrix*")
-          if ($before.Count -ne 1) { throw "the old build did not install: expected one Sentrix entry, got $($before.Count)" }
-          if (-not (Test-Path "$dir\Sentrix.exe")) { throw "the old build did not put Sentrix.exe in place" }
+          if ($before.Count -ne 1) { throw "NOT A VERDICT ON THE RENAME - the base install did not land: expected one Sentrix entry, got $($before.Count). The 2.2.25 decision stays open." }
+          if (-not (Test-Path "$dir\Sentrix.exe")) { throw "NOT A VERDICT ON THE RENAME - the base install did not land: the old build did not put Sentrix.exe in place. The 2.2.25 decision stays open." }
           # 2. the old build runs and makes its own database, the way it would on his machine
           npm install ws@8 --no-audit --no-fund 2>&1 | Select-Object -Last 1
           Set-Content -Path oldprobe.js -Encoding utf8 -Value @'
@@ -490,9 +498,9 @@ jobs:
           $o = node oldprobe.js
           Write-Host $o
           Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 4
-          if ($o -notmatch '^OLDPROBE created ') { throw "the old build did not create a workflow: $o" }
+          if ($o -notmatch '^OLDPROBE created ') { throw "NOT A VERDICT ON THE RENAME - the base install did not land: the old build did not create a workflow: $o. The 2.2.25 decision stays open." }
           $oldDb = "$env:APPDATA\Sentrix\data\sentrix.db"
-          if (-not (Test-Path $oldDb)) { throw "the old build created no database at $oldDb" }
+          if (-not (Test-Path $oldDb)) { throw "NOT A VERDICT ON THE RENAME - the base install did not land: the old build created no database at $oldDb. The 2.2.25 decision stays open." }
           $oldDbSize = (Get-Item $oldDb).Length
           Write-Host "old database: $oldDb $oldDbSize bytes"
           $beforeLine = "entries=$($before.Count) name=$($before[0].DisplayName) version=$($before[0].DisplayVersion) exe=$(Test-Path "$dir\Sentrix.exe") db=$oldDbSize"
@@ -644,6 +652,9 @@ jobs:
           if (-not $newExe) { throw "IDENT.exe is missing after install" }
           if (-not $oldGone) { throw "the old Sentrix.exe is still installed" }
           if (-not $dbMoved) { throw "the database the old build wrote is not at $newDb" }
+          # Reached only with the base install landed and every rename assertion above passed, so this
+          # line is the verdict and not a summary of one.
+          Write-Host "VERDICT ON THE RENAME: the base install landed and the new setup replaced it - one IDENT entry, no Sentrix entry, the database moved to $newDb"
           # 4. the workflow he made in the old build is still there in the new one
           Set-Content -Path newprobe.js -Encoding utf8 -Value @'
           const http=require('http'),WebSocket=require('ws');
