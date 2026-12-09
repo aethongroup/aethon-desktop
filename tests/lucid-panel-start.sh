@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# The panel gate's search for Start, driven with fake dumps. Run from the repo root:
+#   bash tests/lucid-panel-start.sh
+#
+# Each row plants the fault it is meant to catch. Row 2 is the live shape from run 48330143558: the panel
+# is taller than the screen, the first dump does not carry the Start button, and the gate reported "the
+# panel does not offer Start" about a panel that offers it - judging the viewport instead of the panel.
+# Row 3 is the other side: a panel that really never shows Start must go red, and must not tap anything.
+set -u
+PG=lucid-android-src/gate/panel-midtask-gate.sh
+[ -f "$PG" ] || { echo "FAIL: $PG not found (run from the repo root)"; exit 1; }
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+OUT="$TMP/out"
+mkdir -p "$OUT"
+
+extract() { awk -v n="$1" '$0 ~ "^"n"\\(\\) \\{" {p=1} p {print} p && /^\}/ {exit}' "$2"; }
+extract tap_start "$PG" > "$TMP/tap_start.sh"
+extract panel_text "$PG" > "$TMP/panel_text.sh"
+for f in "$TMP/tap_start.sh" "$TMP/panel_text.sh"; do
+  [ -s "$f" ] || { echo "FAIL: could not extract $(basename "$f" .sh) from the gate"; exit 1; }
+done
+
+FAILS=0
+fail() { FAILS=$((FAILS+1)); FAIL_MSG="$*"; }
+note() { :; }
+SWIPES=0
+TAPS=0
+TAP_AT=""
+adb_t() {
+  case "$*" in
+    *"wm size"*) echo "Physical size: 1080x2280" ;;
+    *"input swipe"*) SWIPES=$((SWIPES+1)) ;;
+    *"input tap"*) TAPS=$((TAPS+1)); TAP_AT="$*" ;;
+    *) : ;;
+  esac
+}
+sleep() { :; }                       # the gate waits a second between scrolls; keep the test instant
+DUMP_N=0
+QUEUE=()
+dump_ui() { # write the next queued dump; the last one repeats; an empty queue fails like a bad read
+  local src
+  DUMP_N=$((DUMP_N+1))
+  if [ "${#QUEUE[@]}" -eq 0 ]; then return 1; fi
+  if [ "$DUMP_N" -le "${#QUEUE[@]}" ]; then src="${QUEUE[$((DUMP_N-1))]}"; else src="${QUEUE[$((${#QUEUE[@]}-1))]}"; fi
+  case "$src" in none) return 1 ;; esac
+  cp "$src" "$1"
+}
+. "$TMP/panel_text.sh"
+. "$TMP/tap_start.sh"
+
+# Two fixtures: the panel with Start below the fold (no Start node) and the panel scrolled to it.
+cat > "$TMP/no-start.xml" <<'XML'
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node text="Phone control is on" bounds="[40,300][1040,360]" />
+  <node text="The task: turn the Wi-Fi on" bounds="[40,900][1040,960]" />
+  <node text="1.  Open Settings" bounds="[40,980][1040,1040]" />
+</hierarchy>
+XML
+cat > "$TMP/with-start.xml" <<'XML'
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node text="The task: turn the Wi-Fi on" bounds="[40,900][1040,960]" />
+  <node text="Start the task" bounds="[100,1700][980,1800]" />
+</hierarchy>
+XML
+
+row() { # label want_rc want_swipes want_taps queue...
+  local label="$1" want_rc="$2" want_swipes="$3" want_taps="$4"
+  shift 4
+  FAILS=0; FAIL_MSG=""; SWIPES=0; TAPS=0; TAP_AT=""; DUMP_N=0; QUEUE=("$@")
+  tap_start 412 >"$TMP/out.txt" 2>&1
+  local rc=$?
+  if [ "$rc" -ne "$want_rc" ]; then echo "FAIL $label -> exit $rc, expected $want_rc"; return; fi
+  if [ "$SWIPES" -ne "$want_swipes" ]; then echo "FAIL $label -> $SWIPES swipe(s), expected $want_swipes"; return; fi
+  if [ "$TAPS" -ne "$want_taps" ]; then echo "FAIL $label -> $TAPS tap(s), expected $want_taps"; return; fi
+  case "$label" in
+    "Start on the first read"*)
+      case "$TAP_AT" in *"540 1750") ;; *) echo "FAIL $label -> tapped '$TAP_AT', expected the Start rect's centre"; return ;; esac ;;
+    "never shown"*)
+      case "$FAIL_MSG" in *"never showed 'Start the task'"*) ;; *) echo "FAIL $label -> red without saying the panel never showed Start: $FAIL_MSG"; return ;; esac ;;
+    "unreadable"*)
+      case "$FAIL_MSG" in *"could not read the panel"*) ;; *) echo "FAIL $label -> red without saying the read failed: $FAIL_MSG"; return ;; esac ;;
+  esac
+  echo "ok   $label -> exit $rc, $SWIPES swipe(s), $TAPS tap(s)"
+}
+
+row "Start on the first read: taps, no scroll"      0 0 1 "$TMP/with-start.xml"
+row "never shown in 4 reads: red, and no tap"       1 4 0 "$TMP/no-start.xml"
+row "unreadable dumps: red, and no tap"             1 0 0 none
+
+echo
+# The live shape, and the one that would have caught 9 December: absent, then present after a scroll.
+FAILS=0; FAIL_MSG=""; SWIPES=0; TAPS=0; TAP_AT=""; DUMP_N=0; QUEUE=("$TMP/no-start.xml" "$TMP/with-start.xml")
+tap_start 412 >"$TMP/out.txt" 2>&1; rc=$?
+case "$TAP_AT" in *"540 1750") ON_RECT=yes ;; *) ON_RECT=no ;; esac
+if [ "$rc" -eq 0 ] && [ "$SWIPES" -eq 1 ] && [ "$TAPS" -eq 1 ] && [ "$ON_RECT" = yes ]; then
+  echo "ok   Start below the fold then found: one scroll, one tap on it -> exit 0"
+else
+  echo "FAIL Start below the fold then found -> exit $rc, $SWIPES swipe(s), $TAPS tap(s) at '$TAP_AT'"
+  FAILS=$((FAILS+1))
+fi
+
+echo
+if [ "$FAILS" -gt 0 ]; then echo "FAIL: $FAILS row(s) wrong"; exit 1; fi
+echo "PASS: Start is found below the fold, a panel that never shows it goes red without a tap, and an unreadable panel goes red without a tap"

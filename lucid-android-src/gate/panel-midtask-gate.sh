@@ -93,20 +93,54 @@ enable_phone_control() {
   return 1
 }
 
+# The panel is taller than the screen. At 412 and at 360 the Start button sits below the fold, so the
+# first dump does not carry it - and on 9 December this gate read one dump, found no Start, and failed with
+# "the panel does not offer Start" about a panel that offers it. control-gate.sh already scrolls for the
+# same button; this does the same, and taps as soon as it is on screen. A control below the fold is not a
+# control that is missing, and a gate that cannot tell the two apart is judging the viewport.
+tap_start() { # label
+  local label="$1" i w h xy="" size
+  # Physical size, not the wm override: the dump reports bounds in physical pixels even at 360dp, which is
+  # why the leg gate's tap at 540 1756 lands on a 360-wide screen. Swiping in the override space would miss.
+  size=$(adb_t shell wm size 2>/dev/null | sed -n 's/^Physical size: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -1)
+  w=${size%% *}; h=${size##* }
+  case "$w" in ''|*[!0-9]*) w=1080 ;; esac
+  case "$h" in ''|*[!0-9]*) h=2280 ;; esac
+  for i in 1 2 3 4; do
+    if ! dump_ui "$OUT/ui-before-$label.xml"; then
+      fail "could not read the panel before starting a task ($label), so nothing was measured"
+      return 1
+    fi
+    case "$(panel_text "$OUT/ui-before-$label.xml")" in
+      *"Start the task"*)
+        note "the panel offers Start ($label)"
+        xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-before-$label.xml" "Start the task" 2>/dev/null)
+        break ;;
+    esac
+    note "'Start the task' is not on screen yet ($label); scrolling and reading again (attempt $i of 4)"
+    adb_t shell input swipe $((w/2)) $((h*9/10)) $((w/2)) $((h*2/5)) 250 >/dev/null 2>&1
+    sleep 1
+  done
+  if [ -z "${xy:-}" ]; then
+    case "$(panel_text "$OUT/ui-before-$label.xml")" in
+      *"Start the task"*) fail "Start was in the dump but its rect could not be read ($label)" ;;
+      *) fail "the panel never showed 'Start the task' in 4 reads with scrolling ($label), so no task could be put in flight (last read: $(panel_text "$OUT/ui-before-$label.xml" | cut -c1-200))" ;;
+    esac
+    return 1
+  fi
+  adb_t shell input tap $xy
+  note "tapped Start ($label)"
+  return 0
+}
+
 # Read the panel while a task runs and judge it. $1 is a label used for the files.
 # Returns 0 when the read happened mid-task, 3 when the task had already ended by the time the panel
 # was read (that read is discarded, not judged).
 read_midtask() {
-  local label="$1" step_before ended_before step_after ended_after xy txt
+  local label="$1" step_before ended_before step_after ended_after txt
   step_before=$(log_count "step 1/4")
   ended_before=$(log_count "task ended")
-  if ! dump_ui "$OUT/ui-before-$label.xml"; then fail "could not read the panel before starting a task ($label), so nothing was measured"; return 1; fi
-  case "$(panel_text "$OUT/ui-before-$label.xml")" in
-    *"Start the task"*) note "the panel offers Start ($label)" ;;
-    *) fail "the panel does not offer Start ($label), so this run could not put a task in flight (read: $(panel_text "$OUT/ui-before-$label.xml" | cut -c1-200))"; return 1 ;;
-  esac
-  xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-before-$label.xml" "Start the task" 2>/dev/null)
-  if [ -n "${xy:-}" ]; then adb_t shell input tap $xy; else fail "Start was in the dump but its rect could not be read ($label)"; return 1; fi
+  tap_start "$label" || return 1
   # Read the panel straight away: the task opens Settings, so the panel has to be brought back in front
   # by the same tap a person would use, and every second spent here is a second the task may finish in.
   open_panel 1
