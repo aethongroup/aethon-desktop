@@ -96,23 +96,35 @@ if adb shell dumpsys window 2>/dev/null | grep -q GrantPermissionsActivity; then
   adb exec-out screencap -p > ev/ah2-4-room-clean.png 2>/dev/null || true
 fi
 
-echo "--- open the voice controls"
-if ! tap_node 'Voice' ev/ah2-ui-voice-tab.xml; then
-  echo "FAIL: no Voice control on this screen, so the microphone cannot be reached"
+# The room screen after the name carries no Voice control: run 48429522400 listed every node on it
+# and the voice path lives behind one of the tabs. So each tab is opened in turn and searched for
+# anything that would ask for the microphone - by name, not by a coordinate.
+echo "--- looking for the microphone behind the room's tabs"
+FOUND=""
+for tab in Chat Class Explain; do
+  if ! tap_node "$tab" "ev/ah2-ui-tab-$tab.xml"; then echo "    (no $tab tab)"; continue; fi
+  sleep 5
+  adb exec-out screencap -p > "ev/ah2-5-tab-$tab.png" 2>/dev/null || true
+  say_screen "ev/ah2-ui-tab-$tab-screen.xml"
+  for want in 'Join voice' 'Hold to talk' 'Open mic' 'Voice' 'mic' 'call'; do
+    if python3 /tmp/node.py "ev/ah2-ui-tab-$tab-screen.xml" "$want" >/dev/null 2>&1; then
+      echo "    the $tab tab offers \"$want\""
+      tap_node "$want" "ev/ah2-ui-tab-$tab-press.xml" && FOUND="$want" && break
+    fi
+  done
+  [ -n "$FOUND" ] && break
+done
+if [ -z "$FOUND" ]; then
+  echo "FAIL: none of the room's tabs offers a control that asks for the microphone"
   exit 1
 fi
-sleep 5
+echo "--- pressed \"$FOUND\""
+sleep 6
 adb exec-out screencap -p > ev/ah2-5-voice.png 2>/dev/null || true
 say_screen ev/ah2-ui-voice.xml
 
-echo "--- press the thing that needs the mic"
-BEFORE=$(focus)
-if ! tap_node 'Join voice' ev/ah2-ui-join.xml; then
-  if ! tap_node 'Hold to talk' ev/ah2-ui-hold.xml; then
-    tap_node 'Open mic' ev/ah2-ui-openmic.xml || echo "    (no voice control found to press)"
-  fi
-fi
-sleep 6
+echo "--- the request goes out as the control is pressed, so capture immediately"
+sleep 2
 adb exec-out screencap -p > ev/ah2-6-mic-request.png 2>/dev/null || true
 echo "--- focused window when the request went out: $(focus)"
 echo "--- was it the system's own dialog:"
