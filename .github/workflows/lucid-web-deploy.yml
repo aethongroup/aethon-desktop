@@ -1,0 +1,76 @@
+name: LUCID web deploy - the site is the tree, and the tree is the site
+# The site had no deploy path in CI. Every earlier ship was a hand on a machine with a token, which is
+# how the live page ended up one commit behind the tree while nothing noticed: web-drift.yml compares the
+# site's build number to the newest APK's, not the site to the repo. This job is the missing half - it
+# runs the gates deploy-lucid.sh runs, writes the build stamp from the service worker, deploys, and then
+# proves the live bytes against the tree it just deployed. It publishes nothing else and cuts no payload.
+on:
+  workflow_dispatch:
+    inputs:
+      expect_absent:
+        description: 'A string the live page must NOT carry after this deploy (the thing being removed)'
+        required: false
+        default: 'isArCode'
+      expect_present:
+        description: 'A string the live page MUST carry after this deploy (the thing being added)'
+        required: false
+        default: 'asks the packs first'
+permissions:
+  contents: read
+concurrency:
+  group: lucid-web-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: The gates a deploy runs first
+        run: |
+          set -e
+          node tools/release/pack-parse-gate.mjs --dir lucid-web/i18n
+          node tools/release/lucid-union-keys-gate.mjs
+          node tools/release/lucid-pack-align.mjs
+          node tools/release/lucid-union-literal-gate.mjs
+
+      - name: The stamp comes from the service worker, never from a hand
+        run: node tools/release/lucid-stamp.mjs --dir lucid-web
+
+      - name: What this deploy is supposed to change
+        run: |
+          set -e
+          B=$(grep -o 'const C = "[^"]*"' lucid-web/sw.js | cut -d'"' -f2)
+          echo "BUILD=$B" >> "$GITHUB_ENV"
+          echo "deploying build $B"
+          test -n "${{ inputs.expect_absent }}"  && ! grep -q "${{ inputs.expect_absent }}" lucid-web/index.html || {
+            echo "FAIL: the tree still carries '${{ inputs.expect_absent }}', so there is nothing to remove"; exit 1; }
+          grep -q "${{ inputs.expect_present }}" lucid-web/index.html || {
+            echo "FAIL: the tree does not carry '${{ inputs.expect_present }}', so the change is not there to ship"; exit 1; }
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -e
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo 'FAIL: CF_API_TOKEN is not set for this repository'; exit 1; }
+          npx --yes wrangler@4 pages deploy lucid-web --project-name=lucid-aethon --branch=main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
+          grep -qE 'Deployment complete|Success' /tmp/deploy.txt || { echo 'FAIL: wrangler did not report a completed deployment'; exit 1; }
+
+      - name: Prove it against the change itself
+        run: |
+          set -e
+          fail=0
+          for f in index.html app.js sw.js datum-oauth.js version.json i18n.js; do
+            curl -fsSL -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/$f?prove=$GITHUB_RUN_ID" -o "/tmp/live-$f" || { echo "UNREACHABLE $f"; fail=1; continue; }
+            if cmp -s "/tmp/live-$f" "lucid-web/$f"; then echo "identical: $f"; else echo "MISMATCH: $f"; fail=1; fi
+          done
+          if grep -q "${{ inputs.expect_absent }}" /tmp/live-index.html; then echo "FAIL: live index.html still carries ${{ inputs.expect_absent }}"; fail=1; else echo "absent on live: ${{ inputs.expect_absent }}"; fi
+          if grep -q "${{ inputs.expect_present }}" /tmp/live-index.html; then echo "present on live: ${{ inputs.expect_present }}"; else echo "FAIL: live index.html does not carry ${{ inputs.expect_present }}"; fail=1; fi
+          LIVEB=$(python3 -c "import json;print(json.load(open('/tmp/live-version.json'))['build'])")
+          if [ "$LIVEB" = "$BUILD" ]; then echo "live version.json names $LIVEB"; else echo "FAIL: live version.json says $LIVEB, this deploy is $BUILD"; fail=1; fi
+          exit $fail
