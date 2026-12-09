@@ -10,12 +10,20 @@ Two faults this catches, both of which reach a phone as "App not installed":
     versionName says. The floor is the code of the release that actually went
     out (tools/published-versioncode.txt), not the code we meant to publish.
 
-Usage:
-  check-versioncode.py --version 1.12.7 --code 11207
-  check-versioncode.py --gradle eon-android-src/android/app/build.gradle
-  check-versioncode.py --gradle FILE --floor OTHER --version V --code C
+A versionCode is never an input. It is derived from the versionName, and the
+APK has to carry the number the name derives to. The floor is per PACKAGE, not
+one number for the whole repository: Al-Mahdi shipped 1.0.18 as 10018 and then
+1.0.19 as 1019, and a single global floor would have called that build fine
+while every phone holding 1.0.18 refused it with "App not installed".
 
-Exit 0 when both hold, 1 with the reason when either fails.
+Usage:
+  check-versioncode.py --apk app.apk
+  check-versioncode.py --apk app.apk --record
+  check-versioncode.py --version 1.12.7
+  check-versioncode.py --gradle eon-android-src/android/app/build.gradle
+  check-versioncode.py --floor OTHER --apk app.apk
+
+Exit 0 when it holds, 1 with the reason when it does not.
 """
 import argparse
 import re
@@ -34,28 +42,48 @@ def derive(version):
     return major * 10000 + minor * 100 + patch
 
 
-def read_floor(path):
+def read_floors(path):
+    """The floor file: one 'package code' per line, plus an optional bare number
+    that applies to any package without its own line."""
+    floors, general = {}, None
     with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.split("#", 1)[0].strip()
-            if line:
-                if not line.isdigit():
-                    raise ValueError("%s does not hold a versionCode: %r" % (path, line))
-                return int(line)
-    raise ValueError("%s is empty; it must hold the last published versionCode" % path)
+            if not line:
+                continue
+            parts = line.split()
+            if len(parts) == 1 and parts[0].isdigit():
+                general = int(parts[0])
+            elif len(parts) == 2 and parts[1].isdigit():
+                floors[parts[0]] = int(parts[1])
+            else:
+                raise ValueError("%s line %r is neither 'package code' nor a bare code" % (path, line))
+    if general is None and not floors:
+        raise ValueError("%s is empty; it must hold the last published versionCode per package" % path)
+    return floors, general
+
+
+def floor_for(floors, general, package):
+    if package in floors:
+        return floors[package], "the floor recorded for %s" % package
+    if general is not None:
+        return general, "the general floor (no per-package line for %s)" % package
+    raise ValueError("no floor for %s and no general floor, so this cannot say whether the code rises" % package)
 
 
 def read_gradle(path):
+    """versionName, versionCode and (when it is there) the applicationId."""
     with open(path, encoding="utf-8") as f:
         text = f.read()
     code = re.search(r"versionCode\s+(\d+)", text)
     name = re.search(r'versionName\s+"([^"]+)"', text)
+    app_id = re.search(r'applicationId\s+"([^"]+)"', text)
     if not code or not name:
         raise ValueError("%s does not carry both versionCode and versionName" % path)
-    return name.group(1), int(code.group(1))
+    return name.group(1), int(code.group(1)), (app_id.group(1) if app_id else None)
 
 
-def check(version, code, floor):
+def check(version, code, floor, floor_why="the recorded floor"):
     want = derive(version)
     problems = []
     if code != want:
@@ -65,31 +93,102 @@ def check(version, code, floor):
         )
     if code <= floor:
         problems.append(
-            "versionCode %d does not rise above the last published code %d; "
-            "a phone with that release installed would refuse this APK" % (code, floor)
+            "versionCode %d does not rise above %d (%s); a phone with that release installed "
+            "would refuse this APK" % (code, floor, floor_why)
         )
     return want, problems
 
 
+def read_apk(path):
+    """package, versionCode and versionName out of the APK's own manifest."""
+    import importlib.util
+    import os
+    import zipfile
+    here = os.path.dirname(os.path.abspath(__file__))
+    spec = importlib.util.spec_from_file_location(
+        "perm_audit", os.path.join(here, "release", "perm-audit.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    with zipfile.ZipFile(path) as z:
+        data = z.read("AndroidManifest.xml")
+    for name, attrs in mod.axml(data):
+        if name == "manifest":
+            return attrs.get("package"), attrs.get("versionCode"), attrs.get("versionName")
+    raise ValueError("%s has no manifest element" % path)
+
+
+def record(path, package, code):
+    """Raise this package's floor. Never lowers it."""
+    floors, general = read_floors(path)
+    if floors.get(package, 0) >= code:
+        return False
+    floors[package] = code
+    head = []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if line.lstrip().startswith("#") or not line.strip():
+                head.append(line.rstrip())
+            else:
+                break
+    body = ["%s %d" % (pk, c) for pk, c in sorted(floors.items())]
+    if general is not None:
+        body.append("%d" % general)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(head + body) + "\n")
+    return True
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--version", help="versionName the APK must carry")
-    ap.add_argument("--code", help="versionCode the APK must carry")
+    ap.add_argument("--apk", help="the APK whose own manifest is read: package, versionCode, versionName")
+    ap.add_argument("--version", help="versionName the build must carry")
+    ap.add_argument("--package", help="applicationId, when there is no --apk to read it from")
     ap.add_argument("--gradle", help="read versionName and versionCode from this build.gradle")
     ap.add_argument("--floor", default="tools/published-versioncode.txt",
-                    help="file holding the last published versionCode")
+                    help="file holding the last published versionCode, per package")
+    ap.add_argument("--record", action="store_true",
+                    help="after a pass, raise this package's floor to the code just verified")
     args = ap.parse_args(argv)
+    # There is deliberately no --code. A code typed into a workflow is a code nobody derived, and the
+    # one that broke Al-Mahdi's installs was typed.
 
     try:
-        floor = read_floor(args.floor)
-        if args.gradle:
-            version, code = read_gradle(args.gradle)
+        floors, general = read_floors(args.floor)
+        package = None
+        code = None
+        if args.apk:
+            package, code, version = read_apk(args.apk)
+            if code is None or version is None or package is None:
+                raise ValueError("%s does not carry package, versionCode and versionName" % args.apk)
+            code = int(code)
+            print("APK %s: %s versionName %s versionCode %d" % (args.apk, package, version, code))
+        elif args.gradle:
+            version, code, package = read_gradle(args.gradle)
+            if package:
+                print("build.gradle %s declares applicationId %s" % (args.gradle, package))
+        elif args.version:
+            version = args.version.strip()
+            package = args.package
         else:
-            if not args.version or not args.code:
-                ap.error("give --version and --code, or --gradle")
-            version, code = args.version.strip(), int(args.code.strip())
-        want, problems = check(version, code, floor)
-    except (ValueError, OSError) as e:
+            ap.error("give --apk, --gradle or --version")
+        if package is None:
+            # Without an APK there is no package to look a per-package floor up by. Only the general
+            # floor can apply, and saying so is better than silently using somebody else's number.
+            if general is None:
+                raise ValueError("no --apk, so there is no package to look up a per-package floor for")
+            floor, why = general, "the general floor"
+        else:
+            floor, why = floor_for(floors, general, package)
+        if code is None:
+            want = derive(version)
+            print("derived from versionName %s: versionCode %d" % (version, want))
+            problems = []
+            if want <= floor:
+                problems.append("derived versionCode %d does not rise above %d (%s)" % (want, floor, why))
+            code = want
+        else:
+            want, problems = check(version, code, floor, why)
+    except (ValueError, OSError, KeyError) as e:
         print("FAIL: %s" % e)
         return 1
 
@@ -97,7 +196,11 @@ def main(argv=None):
         print("FAIL: %s" % p)
     if problems:
         return 1
-    print("PASS: %s -> versionCode %d, above the published floor %d" % (version, code, floor))
+    print("PASS: %s -> versionCode %d, above %s (%d)" % (version, code, why, floor))
+    if args.record and args.apk:
+        moved = record(args.floor, package, code)
+        print(("floor raised to %d for %s in %s" % (code, package, args.floor)) if moved
+              else ("floor for %s already at or above %d" % (package, code)))
     return 0
 
 
