@@ -1420,7 +1420,7 @@ jobs:
           foreach ($sub in @('dumps','nsis','ident-rename','update','run1','run2','run3')) {
             $n = @(Get-ChildItem "evidence\$sub" -Recurse -File -ErrorAction SilentlyContinue).Count
             $state = if ($n -gt 0) { "$n file(s)" } else { "none" }
-            Write-Host "  evidence\$sub: $state"
+            Write-Host "  evidence\$($sub): $state"
           }
           Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### Evidence: $outcome, $($files.Count) file(s), $mb MB`n`n| directory | files |`n| --- | --- |`n"
           foreach ($sub in @('dumps','nsis','ident-rename','update','run1','run2','run3')) {
