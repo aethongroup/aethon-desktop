@@ -363,6 +363,12 @@ TOPRES=$(grep -m1 -E "topResumedActivity|ResumedActivity:" "$OUT/dumpsys-activit
 note "top resumed activity after Start: $TOPRES"
 PANELLIVE=$(grep -c "ControlPanelActivity" "$OUT/dumpsys-activity-after-start.txt" || true)
 note "ControlPanelActivity mentions in the activity dump: $PANELLIVE"
+# Is a UiAutomation connection LIVE right now? The system's own accessibility state says so; the log only
+# says when connections were opened, not how long they lived (run 48259470974 opened one two seconds
+# before the task and no log line says it closed).
+adb_t shell dumpsys accessibility > "$OUT/dumpsys-accessibility-after-start.txt" 2>&1
+UIA_LIVE=$(grep -ciE "UiAutomation|UiTestAutomationService" "$OUT/dumpsys-accessibility-after-start.txt" || true)
+note "UiAutomation entries in the system's accessibility state after Start: $UIA_LIVE"
 # The app must get out of the way, and this is the check that says so plainly instead of blaming the
 # switch. An accessibility service cannot read its own package's windows, so while the panel is the
 # focused window every look from inside the service is honest and empty - windows=N active=null mine=0 -
@@ -434,7 +440,7 @@ PYEOF
 note "UiAutomation overlap check: $(head -1 "$OUT/uiautomation-overlap.txt")"
 sed -n 2,9p "$OUT/uiautomation-overlap.txt" | cut -c1-200
 case "$(head -1 "$OUT/uiautomation-overlap.txt")" in
-  *"inside=0"*) note "NO UiAutomation connection overlapped the task, so a null root is the app's own service being handed it" ;;
+  *"inside=0"*) note "no UiAutomation connection was OPENED inside the task window; this does not say none was live (see the accessibility-state line above)" ;;
   NO_WINDOW*) fail "NOT MEASURED: the log has no task window, so the UiAutomation overlap could not be judged" ;;
   *) fail "NOT MEASURED (harness): a UiAutomation connection was live inside the task window, so the service may have been suppressed by the gate itself; this says nothing about the app" ;;
 esac
