@@ -88,6 +88,19 @@ def main():
     a = ap.parse_args()
 
     expected, source, headnotes = read_expected(a.expected)
+    # A short name ('RECORD_AUDIO') would never match the string the manifest carries
+    # ('android.permission.RECORD_AUDIO'), and the miss would show up as a permission that
+    # disappeared - a note, not a failure. Refuse the list instead of reading it wrong.
+    shorts = [p for p in expected if '.' not in p]
+    if shorts:
+        print('FAIL: %s lists %s, which is not the full name a manifest carries. Every line in the'
+              % (a.expected, ', '.join(shorts)))
+        print('  expected list must be the permission string as the APK declares it, for example')
+        print('  android.permission.RECORD_AUDIO. A short name never matches and would be read as a')
+        print('  permission that disappeared, which is a note rather than a failure.')
+        print('apk-permissions: %s NOT MEASURED - the expected list carries a short name'
+              % (a.product or a.expected))
+        return 1
     pkg, declared = read_apk_perms(a.apk)
     size = os.path.getsize(a.apk)
     sha = hashlib.sha256(open(a.apk, 'rb').read()).hexdigest()
@@ -131,6 +144,8 @@ def main():
         print('      expected list is now describing something this build does not ship:')
         for p in gone:
             print('    %s' % short(p))
+    # One line, always, whatever the verdict. A build whose log lacks it is a build where this guard
+    # did not run, which is the one failure the other eight builds cannot catch for each other.
     if extra:
         print('FAIL: %d permission(s) are in the APK and not in the expected list:' % len(extra))
         for p in extra:
@@ -138,9 +153,13 @@ def main():
         print('  either the build grew a capability nobody decided on, or the expected list is out of')
         print('  date. Both are decisions for the product, not for this guard: do not edit the expected')
         print('  list to match the APK without the product saying so.')
+        print('apk-permissions: %s %d declared against %d expected -> FAIL (%d extra, %d gone)'
+              % (a.product or a.expected, len(declared), len(expected), len(extra), len(gone)))
         return 1
     print('PASS: the APK declares %d permissions, all of them in the expected list (%d listed, %d gone)'
           % (len(declared), len(expected), len(gone)))
+    print('apk-permissions: %s %d declared against %d expected -> PASS'
+          % (a.product or a.expected, len(declared), len(expected)))
     return 0
 
 

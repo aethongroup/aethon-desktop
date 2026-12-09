@@ -38,6 +38,7 @@ runs:
         if [ "${#FILES[@]}" -ne 1 ]; then
           echo "FAIL: $APK_GLOB matched ${#FILES[@]} files. The permissions of one artifact are the only"
           echo "  thing this step can answer, so pass a path that names the APK this build made."
+          echo "apk-permissions: $PRODUCT NOT MEASURED - $APK_GLOB matched ${#FILES[@]} files"
           exit 1
         fi
         ARGS=(--product "$PRODUCT" --apk "${FILES[0]}" --expected "$EXPECTED")
