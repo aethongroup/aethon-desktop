@@ -6,7 +6,7 @@
 <title>Signing in · DATUM</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0a0d16">
-<link rel="icon" href="/icons/datum-mark-512.png">
+<link rel="icon" href="/icon-512.png">
 <!-- /auth answers a 308 to /auth/ on Pages and the query string survives it, which is why the
      registered redirect can stay without the trailing slash. Do not "fix" the hop by moving
      this file: it would mean re-registering every client's redirect.
@@ -31,7 +31,6 @@ window.__OAUTH_GOT = (function () {
   return out;
 })();
 </script>
-<link rel="stylesheet" href="/fonts/fonts.css">
 <style>
   :root{--bg:#0a0d16;--card:rgba(255,255,255,.045);--bd:rgba(255,255,255,.12);--fg:#eef1fb;--mut:#9aa3bf;--a:#7c8cff}
   *{box-sizing:border-box}
@@ -54,7 +53,7 @@ window.__OAUTH_GOT = (function () {
 </head>
 <body>
 <main class="card" role="status" aria-live="polite">
-  <img src="/icons/datum-mark-512.png" alt="DATUM">
+  <img src="/icon-512.png" alt="PRISM">
   <div class="spin" id="sp"></div>
   <h1 id="h">Signing you in…</h1>
   <p id="m">One moment while DATUM hands your session back to the app.</p>
