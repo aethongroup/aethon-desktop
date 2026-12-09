@@ -143,6 +143,24 @@ fi
 note "package: $PKG, launch activity: ${ACT:-unknown}"
 echo "  abis in the apk: $(unzip -l "$APK" 2>/dev/null | grep -o 'lib/[^/]*/' | sort -u | tr -d ' ' | tr '\n' ' ')"
 
+# Which build is this? A test build and a shipping build can now carry the same certificate, so the run
+# states which of the two it is holding before it installs anything: the artifact's own name, the
+# versionName and versionCode read from its badging, and whether either name says "test". A run that
+# cannot say which build it measured leaves the reader to guess, which is the ambiguity this removes.
+ART_NAME=$(basename "$APK")
+VC_APK=$(sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" ev/badging.txt 2>/dev/null | head -1)
+VN_APK=$(sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" ev/badging.txt 2>/dev/null | head -1)
+note "holding: artifact $ART_NAME, versionName '$VN_APK', versionCode '$VC_APK' (an empty value means the badging did not name it)"
+{ echo "artifact: $ART_NAME"; echo "versionName: $VN_APK"; echo "versionCode: $VC_APK"; } >> ev/which-build.txt
+if [ -z "$VN_APK" ]; then
+  unmeasured "the APK's badging named no versionName, so whether this run is holding a test build or a shipping one was not established"
+else
+  case "$VN_APK$ART_NAME" in
+    *test*|*TEST*) note "holding: a TEST build (\"test\" in its versionName or artifact name) - it may never be published as a normal release";;
+    *) note "holding: no \"test\" in its versionName or artifact name, so it reads as a shipping build";;
+  esac
+fi
+
 # ---- the device's language, read and asserted before anything reads a label -------------------
 # STATE 3 below reads the sheet's own button labels by name. On 9 Dec it looked for "Open" and
 # "Share", the screen said "Play" and "Share", and the run reported "the device was not in
