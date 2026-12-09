@@ -155,7 +155,13 @@ def scan(path):
             if host == 'local':
                 continue
             if host:
-                why = 'defaults to a host (%s)' % host
+                # Not exemptable. Every other fallback here fails closed when it is blank; a host
+                # default fails open in the worst direction, measuring production while reporting on
+                # the app. A written reason cannot make that acceptable, so the option does not exist:
+                # a tool that needs a default host reads it from a committed config file.
+                hits.append((rel, i + 1, var, default[:40],
+                             'defaults to a live host (%s) - not exemptable' % host, False))
+                continue
             elif OPTIONAL.match(var):
                 continue
             else:
@@ -280,6 +286,8 @@ def write_exceptions(hits):
     """
     entries = {}
     for rel, _line, var, _default, why, _bare in hits:
+        if why.startswith('defaults to a live host'):
+            continue        # never frozen: a host default is fixed, not held
         entries.setdefault((rel, var), (rel.split('/')[0], why))
     data = {
         'why': ('Fallbacks that were already in the tree when this check landed on 2026-12-09. Each one '
@@ -287,9 +295,7 @@ def write_exceptions(hits):
                 'or write a defaulted-input-ok: reason. The list can only shrink - the check fails on an '
                 'entry that no longer matches anything.'),
         'entries': [{'file': f, 'var': v,
-                     'reason': ('frozen 2026-12-09, and it defaults to a live host - the case that matters '
-                                'most: %s owns this file and decides' % owner) if why.startswith('defaults to a host') else
-                               'frozen 2026-12-09: %s owns this file and decides' % owner}
+                     'reason': 'frozen 2026-12-09: %s owns this file and decides' % owner}
                     for (f, v), (owner, why) in sorted(entries.items())],
     }
     json.dump(data, open(EXC_PATH, 'w'), indent=1)
@@ -311,7 +317,8 @@ def main(argv):
               % (n, 'y' if n == 1 else 'ies', os.path.relpath(EXC_PATH, ROOT)))
         return 0
     frozen = load_exceptions()
-    fresh = [h for h in hits if (h[0], h[2]) not in frozen]
+    fresh = [h for h in hits
+             if h[4].startswith('defaults to a live host') or (h[0], h[2]) not in frozen]
     seen = {(h[0], h[2]) for h in hits}
     stale = [k for k in frozen if k not in seen]
     report(fresh)

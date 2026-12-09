@@ -57,11 +57,6 @@
    "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
   },
   {
-   "file": "almahdy-android-src/gate/run.sh",
-   "var": "SITE",
-   "reason": "frozen 2026-12-09, and it defaults to a live host - the case that matters most: almahdy-android-src owns this file and decides"
-  },
-  {
    "file": "android/sentrix/build.sh",
    "var": "KS",
    "reason": "frozen 2026-12-09: android owns this file and decides"
@@ -148,11 +143,6 @@
   },
   {
    "file": "cortex-android-src/gate-port/run.sh",
-   "var": "CORTEX_SITE",
-   "reason": "frozen 2026-12-09, and it defaults to a live host - the case that matters most: cortex-android-src owns this file and decides"
-  },
-  {
-   "file": "cortex-android-src/gate-port/run.sh",
    "var": "CUT",
    "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
   },
@@ -180,11 +170,6 @@
    "file": "cortex-android-src/gate-port/run.sh",
    "var": "PKG",
    "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-  },
-  {
-   "file": "cortex-android-src/gate-port/run.sh",
-   "var": "SITE",
-   "reason": "frozen 2026-12-09, and it defaults to a live host - the case that matters most: cortex-android-src owns this file and decides"
   },
   {
    "file": "cortex-android-src/gate/fullscreen.sh",
@@ -437,11 +422,6 @@
    "reason": "frozen 2026-12-09: orion-android-src owns this file and decides"
   },
   {
-   "file": "tests/lucid-memory.mjs",
-   "var": "LUCID_BASE",
-   "reason": "frozen 2026-12-09, and it defaults to a live host - the case that matters most: tests owns this file and decides"
-  },
-  {
    "file": "tools/device/launch-visual.sh",
    "var": "clock_rc",
    "reason": "frozen 2026-12-09: tools owns this file and decides"
@@ -450,11 +430,6 @@
    "file": "tools/device/launch-visual.sh",
    "var": "first",
    "reason": "frozen 2026-12-09: tools owns this file and decides"
-  },
-  {
-   "file": "tools/release/build-prism-apk.sh",
-   "var": "PREV_APK_URL",
-   "reason": "frozen 2026-12-09, and it defaults to a live host - the case that matters most: tools owns this file and decides"
   },
   {
    "file": "tools/release/build-prism-apk.sh",
@@ -530,11 +505,6 @@
    "file": "tools/release/gate/opening.sh",
    "var": "GOT",
    "reason": "frozen 2026-12-09: tools owns this file and decides"
-  },
-  {
-   "file": "tools/translation-worker/client/translate-packs.mjs",
-   "var": "TW_URL",
-   "reason": "frozen 2026-12-09, and it defaults to a live host - the case that matters most: tools owns this file and decides"
   }
  ]
 }
