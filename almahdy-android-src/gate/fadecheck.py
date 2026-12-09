@@ -43,8 +43,8 @@ LOG = os.environ.get('FADE_LOG', '/tmp/almahdy-fade-log.txt')
 
 
 def read_fade(path):
-    """The app's own two lines, in elapsedRealtime ms."""
-    start = end = None
+    """The app's own lines: the fade's start, the duration it asked for, and when the cover left."""
+    start = end = dur = None
     try:
         with open(path, errors='replace') as fh:
             for line in fh:
@@ -54,11 +54,13 @@ def read_fade(path):
                 if 'cover fade starts' in line:
                     start = int(m.group(1))
                     end = None      # an end from an earlier launch is not this launch's end
+                    d = re.search(r'\bduration=(\d+)', line)
+                    dur = int(d.group(1)) if d else None
                 elif 'cover gone' in line and start is not None:
                     end = int(m.group(1))
     except OSError:
         pass
-    return start, end
+    return start, end, dur
 
 
 # The cover's own fill, from the app's launch package: the light fill of #f4efe8. A blended frame is
@@ -115,7 +117,7 @@ def read_frames(d):
 def main():
     d = sys.argv[1] if len(sys.argv) > 1 else '/tmp/frames-fade-pull'
     frames = read_frames(d)
-    start, end = read_fade(LOG)
+    start, end, dur = read_fade(LOG)
 
     print('burst: %d frame(s) stamped with /proc/uptime ms since boot (includes suspend)' % len(frames))
     for i, ub, ua in frames:
@@ -150,21 +152,37 @@ def main():
               'millisecond is a cut, and this is the regression the burst exists to catch' % span)
         return 1
 
-    inside = [(i, ub, ua) for i, ub, ua in frames if start <= ub <= end]
+    # The window the fade actually occupies: from the app's own fade line to the moment the
+    # animation it asked for ends. NOT [start, cover gone]: the cover is removed by a main-thread
+    # post that ran 1071 ms late on run 48325767078, and a frame in that gap is the bare page with a
+    # finished fade behind it. Judging that as a cut would be a false failure on the one check that
+    # exists to catch a real one.
+    if dur:
+        win_end = start + dur
+        print('fade window: %d..%d on the app\'s own clock - the fade line plus the %d ms the app '
+              'asked the animation for (the cover was removed at %d, %d ms later, by a main-thread '
+              'post and that is not the fade)' % (start, win_end, dur, end, end - win_end))
+    else:
+        win_end = end
+        print('fade window: %d..%d on the app\'s own clock - the app did not log a duration, so the '
+              'removal is the only end it gives; a frame in the gap before the removal is the bare '
+              'page and cannot be told from a cut' % (start, win_end))
+    inside = [(i, ub, ua) for i, ub, ua in frames if start <= ub <= win_end]
     if not inside:
         print('NOT MEASURED: the fade lasted %d ms and no frame of the burst began its capture '
               'inside it; the burst is slower than the fade, so whether the cover was visible is '
-              'unproven rather than failed' % span)
+              'unproven rather than failed' % (win_end - start))
         print('FADE_BLEND=none')
         return 2
 
     i, ub, _ua = inside[0]
     at = ub - start
     print('FADE_BLEND_AT_MS=%d' % at)
-    print('frame f%02d began its capture %d ms into the %d ms fade window' % (i, at, span))
+    print('frame f%02d began its capture %d ms into the %d ms fade window'
+          % (i, at, win_end - start))
 
     # The page, from the same burst: the first frame that began after the app logged the cover gone.
-    after = [(j, u) for j, u, _ in frames if u > end]
+    after = [(j, u) for j, u, _ in frames if u > win_end]
     if not after:
         print('NOT MEASURED: no frame of this burst was taken after the cover was gone, so there is '
               'no bare page from the same launch to compare the fade against')

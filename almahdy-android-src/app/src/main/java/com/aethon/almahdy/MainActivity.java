@@ -935,7 +935,13 @@ public class MainActivity extends Activity {
         // are logged on elapsedRealtime - the same clock, counted from boot, suspend included - and
         // the clock is named in the line. uptimeMillis, which every other number here uses, stops
         // during deep sleep and would be off by however long the device slept.
+        // The fade's own window is [this moment, this moment + the duration asked for], and that is
+        // what the burst is judged against. The cover stays in the view tree until the animation's
+        // end action runs, which is a main-thread post: run 48325767078 removed it 1071 ms after a
+        // 180 ms animation ended. A frame taken in that gap is the page with no cover over it, and a
+        // judge that treated the removal as the end of the fade would call a finished fade a cut.
         Log.i(TAG, "cover fade starts ms=" + (SystemClock.uptimeMillis() - createdMs)
+                + " duration=" + COVER_FADE_MS
                 + " clock=elapsedRealtime at=" + SystemClock.elapsedRealtime());
         // The fade belongs to the compositor, not to this thread.
         // A ramp posted frame by frame from here draws only when this thread delivers a frame, and at
