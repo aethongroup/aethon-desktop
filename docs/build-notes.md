@@ -447,3 +447,31 @@ made on different days.
 
 Rule: measure contrast on the composited pixels, per glyph, and quote the worst percentile rather than the
 average. An average ratio passes exactly where the page is unreadable.
+
+## A file that is byte-identical to live was copied from live; it is not where live comes from
+
+Symptom: FORGE's page was fixed in `aethon-desktop/forge-site/index.html`, because that is where the page
+lives in this repo and the file matched the live page exactly (497,023 bytes, md5
+`6987655adaec990d5c46802def065723`). The fix was measured against that file, committed, and could never
+have shipped. aethonforge.pages.dev is deployed from `aethongroup/forge`, whose `public/index.html` is a
+different file: 502,515 bytes, md5 `c78335b882ada6a2584ed6438aa2fd94`.
+
+What the two copies say about the ship, on 2026-12-09: the mirror matches live byte for byte, and the
+shipping tree carries 34 rule blocks and six functions the mirror does not (gtag, the fbq pixel, recAsk,
+closedUI, setEm, check) while lacking four the mirror has (acTell, acLang and the AethonAuth code around
+them). So the tree that ships holds analytics, consent and account UI that has never reached the live
+page. A host that matches a copy is not evidence that the copy is the source; it is evidence that nothing
+has shipped since the copy was taken.
+
+How to tell before editing: find the deploy path. `aethonforge` is deployed by a ship script in
+`aethongroup/forge` from one staged directory holding `public/`, `functions/` and `wrangler.toml`. If a
+repo holds the page but has no `functions/` beside it, and the host answers `/api/*` with a real service,
+the page in that repo is not the deployed one. The same test applies to any static host: fetch a route
+only the deployment can serve, and see which tree has the code behind it.
+
+What was done about it: the fix was re-measured on a local serve of the shipping tree (same defects, same
+numbers style for style), ported there as branch `hero-contrast` (34a116c) without merging, and reverted
+in the mirror so the mirror matches live again. A mirror that is the only place a fix exists is worse than
+no mirror: the next person finds it there and believes it shipped.
+
+Rule: find the deploy path before you find the bug. Matching live proves provenance, not authority.
