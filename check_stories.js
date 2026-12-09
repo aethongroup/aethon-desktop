@@ -9,7 +9,10 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, 'story-meta.js'), 'utf8'), 
 const META = sandbox.window.MK_META;
 /* Every verse carries a recorded sha256 of its Arabic text, made by build_verse_prov.py from the
    source. Recomputed here, so a verse cannot be edited by hand without the deploy failing: a verse
-   that came from a source is reproducible, a verse someone typed is a claim. */
+   that came from a source is reproducible, a verse someone typed is a claim.
+   Scope: labels and notes are not hashed; only ayah text is. Prose is written by a person and read
+   by a person, scripture is the thing that cannot be edited by hand - so a green gate is not a
+   statement that nothing in a story file changed. */
 const crypto = require('crypto');
 const PROV = JSON.parse(fs.readFileSync(path.join(dir, 'verse-hashes.json'), 'utf8')).v;
 let provFail = 0;
