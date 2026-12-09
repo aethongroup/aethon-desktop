@@ -31,6 +31,11 @@ The rule:
   the leader already carries: 2.2.23 on Android is a specific build of a specific commit, and a
   desktop binary rebuilt from tonight's tree wearing 2.2.23 makes the number mean two things at once.
   A number that identifies a build is worth four releases.
+- A versionName is half of an Android release. A phone compares versionCodes, so the next cut needs
+  a versionName whose derived code (`major*10000 + minor*100 + patch`) clears the last code that
+  actually went out - `tools/published-versioncode.txt`, written by the Android workflow on publish.
+  1.12.8 is 11208 and clears 11207; a cut at 1.12.7 would have been 11207 and refused as a downgrade.
+  `tools/check-versioncode.py` enforces both halves and `version-parity.mjs` prints the floor.
 - `node tools/release/version-parity.mjs` (needs `GH_TOKEN`) reads the published releases with the
   download worker's own tag families and exits non-zero when one product's platforms disagree. The
   install map shows what a page says; this shows what shipped.

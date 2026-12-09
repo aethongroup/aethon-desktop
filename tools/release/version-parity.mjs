@@ -9,6 +9,9 @@
 //
 // Usage: GH_TOKEN=... node tools/release/version-parity.mjs [--product ident] [--json]
 import { execFileSync } from 'node:child_process';
+import { readFileSync, existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const REPO = arg('repo', 'aethongroup/aethon-desktop');
@@ -98,13 +101,21 @@ for (const [product, fams] of Object.entries(PRODUCTS)) {
   if (versions.length > 1) problems.push({ product, versions, found });
 }
 
+// A versionName is only half of an Android release. A phone compares versionCodes, so the next cut
+// needs a versionName whose derived code clears the last one that actually went out - 1.12.8 is
+// 11208 and it clears 11207, and a cut at 1.12.7 would have been 11207 and refused. That floor is a
+// file the Android workflow writes on publish; print it here so a parity run cannot miss it.
+const FLOOR_FILE = resolve(dirname(fileURLToPath(import.meta.url)), '../../tools/published-versioncode.txt');
+const floor = existsSync(FLOOR_FILE) ? readFileSync(FLOOR_FILE, 'utf8').trim().split(/\s/)[0] : null;
+
 if (process.argv.includes('--json')) {
-  console.log(JSON.stringify({ rows, problems }, null, 2));
+  console.log(JSON.stringify({ rows, problems, android_versioncode_floor: floor }, null, 2));
 } else {
   const w = (s, n) => String(s).padEnd(n);
   console.log(w('product', 10) + w('platform', 9) + w('version', 14) + 'tag');
   for (const r of rows) console.log(w(r.product, 10) + w(r.platform, 9) + w(r.version, 14) + r.tag);
   console.log('');
+  if (floor) console.log(`android versionCode floor: ${floor} (tools/published-versioncode.txt) - the next Android cut needs a versionName whose derived code clears it; check-versioncode.py enforces both halves.`);
   if (!problems.length) console.log('version-parity: every product carries one version across its platforms');
   else {
     for (const p of problems) console.log(`version-parity: ${p.product} carries ${p.versions.length} versions: ${p.versions.join(', ')}`);
