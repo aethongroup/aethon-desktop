@@ -178,6 +178,13 @@ jobs:
           # fault. The build either produced the installer or this step fails.
           if [ "$ok" != "1" ]; then echo "electron-builder failed on all three attempts"; ls -l work/dist || true; exit 1; fi
           test -f "work/dist/${{ matrix.p }}-Payload.exe" || { echo "no payload at work/dist/${{ matrix.p }}-Payload.exe"; exit 1; }
+          # What shipped is the claim that counts, so the version is read back out of the app that
+          # was actually packed rather than out of the input it was built from.
+          apv=$(node -p "require('./work/dist/win-unpacked/resources/app/package.json').version")
+          echo "the unpacked app carries $apv"
+          test "$apv" = "${{ matrix.ver }}" || { echo "FAIL: the unpacked app carries $apv and this run built ${{ matrix.ver }}"; exit 1; }
+          du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
+          cat unpacked.size
 
       - name: The payload alone, with the same folder (a measurement, not a verdict)
         if: inputs.flake_only != 'true'
@@ -215,13 +222,6 @@ jobs:
           echo "payload bytes: $psize"
           if [ "$psize" -lt 20000000 ]; then echo "payload is too small to be an installer: $psize bytes"; exit 1; fi
           ls -l work/dist
-          # What shipped is the claim that counts, so the version is read back out of the app that
-          # was actually packed rather than out of the input it was built from.
-          apv=$(node -p "require('./work/dist/win-unpacked/resources/app/package.json').version")
-          echo "the unpacked app carries $apv"
-          test "$apv" = "${{ matrix.ver }}" || { echo "FAIL: the unpacked app carries $apv and this run built ${{ matrix.ver }}"; exit 1; }
-          du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
-          cat unpacked.size
       - name: The packaged pages carry a stamp that verifies
         run: node work/scripts/check-stamp.js work ${{ matrix.ver }}
       - name: Build the styled setup host
