@@ -3,12 +3,11 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- The store's own pages use the microphone (voice search / recording) and
-         the camera (photo uploads). A WebView gets neither unless the app holds
-         the Android permission and hands it to the page, so both are declared
-         and asked for at the moment the page needs them. -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Neither the microphone nor the camera is declared. The page makes no getUserMedia call, and
+         its photo button opens a camera app through ACTION_IMAGE_CAPTURE, which holds its own
+         permission; declaring CAMERA here would only make this app required to hold it, and an app
+         that declares CAMERA and lacks the grant gets a SecurityException from that intent. A first
+         launch that opens on a camera-and-microphone prompt asks for two things nothing uses. -->
     <!-- Asked for at first open on Android 13+, but it was never declared here,
          and Android answers a request for an undeclared permission with a refusal
          that never shows a dialog. That is a permission the app asked for and

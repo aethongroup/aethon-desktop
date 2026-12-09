@@ -67,7 +67,6 @@ public class MainActivity extends Activity {
     private static final int REQ_PAGE_PERMISSIONS = 4001;
     private static final int REQ_FILE_CHOOSER = 4002;
     private static final int REQ_CAMERA = 4003;
-    private static final int REQ_FIRST_RUN = 4004;
 
     /**
      * The store page's own background (its --bg). The window, the root view and
@@ -96,7 +95,6 @@ public class MainActivity extends Activity {
     // stays visible (so it keeps compositing); the sheet is what the eye sees
     // instead of its black first surface.
     private View cover;
-    private boolean firstRunAsked;
 
     /** Gate hook: reports back from the page's own JavaScript, for the emulator proof. */
     public class Probe {
@@ -314,7 +312,6 @@ public class MainActivity extends Activity {
                       + "+' sw='+(navigator.serviceWorker&&navigator.serviceWorker.controller"
                       + "?navigator.serviceWorker.controller.scriptURL:'none')}catch(e){return 'build=err '+e}})()",
                         value -> Log.i(TAG, "page build " + value));
-                askFirstRunPermissions();
                 runGateProbe();
                 runBackProbe(url);
             }
@@ -390,77 +387,20 @@ public class MainActivity extends Activity {
     private class Chrome extends WebChromeClient {
 
         /**
-         * The page asked for the microphone or the camera. Grant it only when
-         * the app already holds the Android permission; otherwise ask for that
-         * permission now, so the Android dialog appears here and the page gets
-         * its answer as soon as the person answers it.
+         * A page asked for the microphone or the camera. This app declares neither permission, so
+         * there is nothing to grant and nothing to ask for: it denies and logs why.
          */
         @Override
         public void onPermissionRequest(final PermissionRequest request) {
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                  try {
-                    List<String> needed = new ArrayList<>();
-                    List<String> grantable = new ArrayList<>();
-                    for (String res : request.getResources()) {
-                        String perm = null;
-                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) {
-                            perm = Manifest.permission.RECORD_AUDIO;
-                        } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) {
-                            perm = Manifest.permission.CAMERA;
-                        }
-                        if (perm == null) {
-                            continue;
-                        }
-                        grantable.add(res);
-                        if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) {
-                            needed.add(perm);
-                        }
-                    }
-                    if (grantable.isEmpty()) {
-                        Log.i(TAG, "page permission request not supported, denying");
-                        request.deny();
-                        return;
-                    }
-                    if (needed.isEmpty()) {
-                        Log.i(TAG, "page permission granted: " + grantable);
-                        request.grant(grantable.toArray(new String[0]));
-                        return;
-                    }
-                    boolean blockedForGood = false;
-                    for (String perm : needed) {
-                        if (isPermanentlyDenied(perm)) {
-                            blockedForGood = true;
-                        }
-                    }
-                    if (blockedForGood) {
-                        // Android will not show a dialog for this one any more;
-                        // the request would come back denied with nothing on
-                        // screen, so point at App info instead.
-                        Log.i(TAG, "page permission refused for good: " + needed);
-                        request.deny();
-                        offerAppSettings();
-                        return;
-                    }
-                    Log.i(TAG, "page permission needs the Android dialog: " + needed);
-                    if (pendingPageRequest != null) {
-                        pendingPageRequest.deny();
-                    }
-                    pendingPageRequest = request;
-                    pendingAndroidPermissions = needed.toArray(new String[0]);
-                    requestPermissions(pendingAndroidPermissions, REQ_PAGE_PERMISSIONS);
-                  } catch (Throwable t) {
-                    // Never let the permission plumbing take the app down with it:
-                    // a denied page is a bad page, a dead app is a dead store.
-                    Log.i(TAG, "page permission request failed: " + t);
-                    try {
-                        request.deny();
-                    } catch (Throwable ignored) {
-                    }
-                  }
-                }
-            });
+            // Nothing in the store asks the page for a microphone or a camera: the page makes no
+            // getUserMedia call, and its photo button goes through a camera app that holds its own
+            // permission. So the app declares neither permission, and there is nothing it could
+            // grant here. It says so and denies, instead of starting a request Android answers with
+            // a refusal nobody sees. If a page ever needs one, the permission is declared then and
+            // asked for at the moment that feature is opened, never at launch.
+            Log.i(TAG, "page asked for " + java.util.Arrays.toString(request.getResources())
+                    + ", and this app declares no microphone or camera permission, so it is denied");
+            request.deny();
         }
 
         @Override
@@ -585,43 +525,6 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * First launch: Android's own permission dialogs, one after another, with
-     * nothing of ours in front of them. He asked for the real prompts when he
-     * opens the app, not a card listing what the app wants.
-     *
-     * A permission Android will not show a dialog for any more ("don't ask
-     * again") is left alone here: asking again comes back denied without a
-     * dialog, which looks like nothing happened. That one case gets the
-     * App-info line, and only when a feature actually needs the permission.
-     */
-    private void askFirstRunPermissions() {
-        if (firstRunAsked) {
-            return;
-        }
-        firstRunAsked = true;
-        List<String> wanted = new ArrayList<>();
-        wanted.add(Manifest.permission.CAMERA);
-        wanted.add(Manifest.permission.RECORD_AUDIO);
-        List<String> missing = new ArrayList<>();
-        for (String perm : wanted) {
-            if (checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED) {
-                continue;
-            }
-            if (isPermanentlyDenied(perm)) {
-                Log.i(TAG, "permissions=skipped " + perm + ", Android will not show its dialog again");
-                continue;
-            }
-            missing.add(perm);
-        }
-        if (missing.isEmpty()) {
-            Log.i(TAG, "permissions=nothing to ask on first launch");
-            return;
-        }
-        Log.i(TAG, "permissions=asking on first launch " + missing);
-        requestPermissions(missing.toArray(new String[0]), REQ_FIRST_RUN);
-    }
-
-    /**
      * True only when Android has refused this permission for good: it was asked
      * before and the person chose "don't ask again", so a new request returns
      * denied without showing anything. That, and only that, is when a plain
@@ -660,22 +563,6 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         goFullScreen();
-        if (requestCode == REQ_FIRST_RUN) {
-            SharedPreferences sp = getSharedPreferences("nur", MODE_PRIVATE);
-            for (int i = 0; i < permissions.length; i++) {
-                boolean ok = i < results.length && results[i] == PackageManager.PERMISSION_GRANTED;
-                Log.i(TAG, "first-run permission " + permissions[i] + " granted=" + ok);
-                if (!ok) {
-                    // Remembered so a later launch does not send a request
-                    // Android answers with a silent denial. The page still asks
-                    // at the moment it needs the permission.
-                    sp.edit().putBoolean("denied_" + permissions[i], true).apply();
-                }
-            }
-            // The camera button no longer waits on this permission: it opens a
-            // camera app whatever this app was granted. Nothing to resume here.
-            return;
-        }
         if (requestCode != REQ_PAGE_PERMISSIONS) {
             return;
         }
