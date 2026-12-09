@@ -380,6 +380,15 @@ jobs:
           (command -v magick || command -v convert) >/dev/null
           ffmpeg -version | head -1
 
+      - name: Prove the resume check itself before it judges a build
+        shell: bash
+        run: |
+          set -e
+          # The same rule the splash gate follows: a check that has never been shown to fail is not a
+          # check. Four logcats we actually have - one real resume, one cold start, one stale passing
+          # line, one live page that never answers - and the answer the previous check gave beside each.
+          bash eon-android-src/gate/resume-check-test.sh
+
       - name: Record the start and photograph the edges on a notched phone
         timeout-minutes: 30
         uses: ./.github/actions/android-emu

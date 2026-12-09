@@ -194,34 +194,13 @@ adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
 python3 eon-android-src/gate/edges.py "$EV" || fail "the edges could not be read"
 adb logcat -d > "$EV/eon-logcat.txt" 2>/dev/null || true
 grep -E 'FATAL EXCEPTION|ANR in com.aethon.eon' "$EV/eon-logcat.txt" && fail "the app crashed or stopped responding" || true
-# The page's own answer, not the wrapper's assumption: after the activity
-# resumes, the page must report itself visible.
-# A resume needs something to resume from. The sequence above is force-stop then start, which is a
-# cold start and never fires onResume, so this check could not pass whatever the app did. Exercise
-# a real cycle: send the app home, wait, and bring it back.
-adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
-sleep 4
-# Poll for the answer instead of sleeping a fixed six seconds and reading once. Six seconds cannot
-# tell a slow page from a broken one: a page that answers at eight seconds and a page that never
-# answers looked identical. Clear the buffer first so a line from an earlier resume in this same run
-# cannot be mistaken for this one's answer, then start the clock at the moment the activity comes back.
-adb logcat -c >/dev/null 2>&1 || true
-T_RESUME=$(date +%s)
-adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
-ANSWER_S=""
-for i in $(seq 1 20); do
-  sleep 1
-  if adb logcat -d 2>/dev/null | grep -q "after resume .*vis=visible hidden=false"; then
-    ANSWER_S=$(( $(date +%s) - T_RESUME ))
-    break
-  fi
-done
-adb logcat -d > "$EV/eon-resume-logcat.txt" 2>/dev/null || true
-grep -E 'after resume ' "$EV/eon-resume-logcat.txt" | tail -3 || true
-if [ -n "$ANSWER_S" ]; then
-  echo "PASS: the page reports itself visible after resume - first answer ${ANSWER_S}s after the activity came back (window 20s, polled every second)"
-else
-  fail "no 'after resume ... vis=visible hidden=false' within 20s of the activity coming back, polled every second, so the page never reported itself visible after a resume - not a slow page: the window is more than three times the answer the previous build gave"
+# The page's own answer, not the wrapper's assumption: after the activity resumes, the page must
+# report itself visible, in its own words. The check lives in gate/resume-check.sh because it has to
+# tell three things apart that this block could not: a real resume, a cold start (the emulator killed
+# the app during HOME, so no visibilitychange can fire), and a live page that never answers. Run
+# 48201285507 reported the third when the second had happened.
+if ! PKG="$PKG" ACT="$ACT" EV="$EV" bash eon-android-src/gate/resume-check.sh; then
+  fail "the resume check did not pass - the line above says whether the page or the emulator was at fault"
 fi
 echo "PASS: the app started, ran for the whole session and did not crash"
 ls -l "$EV"/*.png | head -20

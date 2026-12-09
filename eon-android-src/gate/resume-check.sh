@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# The page's own answer after a resume, and nothing else.
+#
+# Three things this check has to tell apart, because on 9 Dec it could tell apart none of them
+# (run 48201285507 reported "the page did not report itself visible" when the emulator had killed
+# the app and a cold start came back):
+#
+#   1. A real resume, where the page reports itself visible. PASS.
+#   2. A cold start, where the app process is new and no visibilitychange can ever fire. That is
+#      the emulator's doing, and the message has to say so instead of blaming the page.
+#   3. A live page that simply never answers. That is a real fault in the page.
+#
+# Two rules make that possible:
+#   - Only the page's own line counts: "js-after resume ...". The wrapper also logs a line at
+#     onResume, and its hidden= is derived from whether the app has announced itself, not from
+#     visibility, so it can never be evidence about visibility. It is printed for diagnosis only.
+#   - Lines count only if they are stamped at or after the moment the activity came back.
+#     `logcat -c` does not reliably clear this image: run 48201285507 kept lines from forty seconds
+#     earlier, and a stale passing line is the worst kind of green.
+#
+# Exit: 0 pass, 1 the page did not answer on a live process, 2 the process changed (cold start).
+set -u
+PKG=${PKG:-com.aethon.eon}
+ACT=${ACT:-$PKG/.MainActivity}
+EV=${EV:-ev}
+ADB=${ADB:-adb}
+WINDOW=${WINDOW:-20}
+HOME_WAIT=${HOME_WAIT:-4}
+ATTEMPTS=${ATTEMPTS:-2}
+RAW="$EV/eon-resume-raw.txt"
+mkdir -p "$EV"
+
+pid_of() { $ADB shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1; exit}'; }
+
+# Lines whose own timestamp is at or after the stamp, that are the page's own answer.
+fresh_answer() {
+  awk -v s="$1" '
+    match($0, /^[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]/) {
+      if (substr($0, RSTART, RLENGTH) >= s) print
+    }' "$RAW" | grep -q "js-after resume .*vis=visible hidden=false"
+}
+
+one_cycle() {
+  local before after stamp t0 i
+  before=$(pid_of)
+  if [ -z "$before" ]; then
+    echo "resume: $PKG has no pid before HOME - it was not running to resume from"
+    return 1
+  fi
+  $ADB shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+  sleep "$HOME_WAIT"
+  stamp=$($ADB shell date +"%m-%d %H:%M:%S.000" 2>/dev/null | tr -d '\r')
+  [ -n "$stamp" ] || stamp="00-00 00:00:00.000"
+  t0=$(date +%s)
+  $ADB shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+  for i in $(seq 1 "$WINDOW"); do
+    sleep 1
+    $ADB logcat -d 2>/dev/null > "$RAW" || true
+    if fresh_answer "$stamp"; then
+      ANSWER_S=$(( $(date +%s) - t0 ))
+      return 0
+    fi
+  done
+  $ADB logcat -d 2>/dev/null > "$RAW" || true
+  after=$(pid_of)
+  if [ "${after:-gone}" != "$before" ]; then
+    echo "resume: the app came back as a different process ($before -> ${after:-gone})"
+    echo "resume: the emulator destroyed it during HOME instead of keeping it, so this cycle was a"
+    echo "        cold start and no visibilitychange could fire - the page was never asked"
+    return 2
+  fi
+  return 1
+}
+
+ANSWER_S=""
+RC=1
+for attempt in $(seq 1 "$ATTEMPTS"); do
+  RC=0
+  one_cycle || RC=$?
+  [ "$RC" -eq 0 ] && break
+  if [ "$attempt" -lt "$ATTEMPTS" ]; then
+    echo "resume: attempt $attempt did not pass (rc=$RC), running the cycle again once"
+  fi
+done
+echo "--- the lines this check read, last three:"
+grep -E "after resume |js-after resume " "$RAW" 2>/dev/null | tail -3 || true
+case "$RC" in
+  0)
+    echo "PASS: the page reports itself visible after resume - first answer ${ANSWER_S}s after the activity came back (window ${WINDOW}s, polled every second)"
+    exit 0 ;;
+  2)
+    echo "FAIL: the emulator destroyed the app instead of resuming it (the pid changed across HOME), so this run measured the emulator and not the page - nothing here says the app is wrong"
+    exit 2 ;;
+  *)
+    echo "FAIL: no 'js-after resume ... vis=visible hidden=false' within ${WINDOW}s of the activity coming back on the same process, polled every second - the page never reported itself visible after a real resume"
+    exit 1 ;;
+esac
