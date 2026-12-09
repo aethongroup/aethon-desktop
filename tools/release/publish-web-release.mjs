@@ -93,6 +93,31 @@ async function uploadAsset(uploadUrl, token, name, bytes) {
   return res.json();
 }
 
+/* A tag is a promise about bytes. If the tag already carries the zip under the same name, either it is
+   the same file or it is a different build wearing that tag's name. Uploading again would not fix the
+   second case: GitHub keeps the asset that is already there, the router goes on serving it, and the tag
+   ends up meaning two builds. That is how lucid-web-v868 came to serve a zip nobody had just built. So:
+   same sha, nothing to do; different sha, refuse and let the build number move. A file under the tag
+   that is neither the zip nor the sums file is removed, because a release that carries a stray file is
+   how the download route finds the wrong name. */
+export function planAssets({ existing, assetName, wantSha }) {
+  const remove = [];
+  const why = [];
+  let needZip = true;
+  const zip = existing.get(assetName);
+  if (zip) {
+    const have = String(zip.digest || '').replace(/^sha256:/, '');
+    if (have && have === wantSha) needZip = false;
+    else why.push(`the tag already carries ${assetName} with sha256 ${have || 'no digest reported'}, and this build is ${wantSha}; a tag that means two builds needs a new build number, not a second upload`);
+  }
+  for (const [name, a] of existing) {
+    if (name !== assetName && name !== 'SHA256SUMS.txt') remove.push(a.id);
+  }
+  const sums = existing.get('SHA256SUMS.txt');
+  if (sums) remove.push(sums.id);
+  return { refuse: why.join('; '), remove, needZip };
+}
+
 async function ensureRelease({ repo, tag, product, build, token }) {
   const existing = await gh(`/repos/${repo}/releases/tags/${tag}`, { token }).catch(() => null);
   if (existing) return { release: existing, created: false };
@@ -145,15 +170,23 @@ async function main() {
   console.log(`[web-release] release ${created ? 'created' : 'reused'}: ${release.id}`);
 
   const have = new Map((release.assets || []).map(a => [a.name, a]));
-  const upload = [];
-  if (!have.has(assetName)) upload.push([assetName, bytes]);
+  const plan = planAssets({ existing: have, assetName, wantSha });
+  if (plan.refuse) {
+    console.log('[web-release] FAIL: ' + plan.refuse);
+    process.exit(1);
+  }
+  for (const id of plan.remove) {
+    await gh(`/repos/${repo}/releases/assets/${id}`, { token, method: 'DELETE' });
+    console.log(`[web-release] removed asset ${id} so the tag carries only this build's files`);
+  }
   const sums = Buffer.from(`${wantSha}  ${assetName}\n`, 'utf8');
-  if (!have.has('SHA256SUMS.txt')) upload.push(['SHA256SUMS.txt', sums]);
+  const upload = plan.needZip ? [[assetName, bytes]] : [];
+  upload.push(['SHA256SUMS.txt', sums]);
   for (const [name, buf] of upload) {
     await uploadAsset(release.upload_url, token, name, buf);
     console.log(`[web-release] uploaded ${name}`);
   }
-  if (!upload.length) console.log('[web-release] the release already carries both assets');
+  if (!plan.needZip) console.log(`[web-release] the tag already carries ${assetName} with these exact bytes`);
 
   /* Verify through the worker. refresh=1 bypasses its 600s release-list cache, which is the only way a
      check run seconds after a publish can see the release it just made. */
@@ -201,6 +234,22 @@ function selftest() {
     const ok = got.ok === expectOk;
     if (!ok) failed++;
     console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} -> ${got.ok ? 'pass' : 'fail'} (${got.why})`);
+  }
+  const A = 'lucid-v814-web.zip';
+  const asset = (id, sha) => [A, { id, digest: sha ? 'sha256:' + sha : undefined }];
+  const planCases = [
+    ['a fresh tag uploads the zip', new Map(), true, 0, ''],
+    ['a tag that already carries these exact bytes uploads nothing', new Map([asset(1, 'aa')]), false, 0, ''],
+    ['a tag carrying a different build refuses', new Map([asset(1, 'bb')]), true, 0, 'refuses'],
+    ['a tag with no digest reported refuses rather than assume', new Map([asset(1, '')]), true, 0, 'refuses'],
+    ['a stray file under the tag is removed', new Map([['lucid-v61-web.tar.gz', { id: 9 }]]), true, 1, ''],
+  ];
+  for (const [name, existing, needZip, removeCount, refuse] of planCases) {
+    const got = planAssets({ existing, assetName: A, wantSha: 'aa' });
+    const ok = got.needZip === needZip && got.remove.length === removeCount &&
+      (refuse ? got.refuse.length > 0 : got.refuse === '');
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} -> upload ${got.needZip} remove ${got.remove.length} refuse "${got.refuse}"`);
   }
   console.log(failed ? `selftest FAILED: ${failed} case(s)` : 'selftest passed: every case was judged as it must be');
   process.exit(failed ? 1 : 0);
