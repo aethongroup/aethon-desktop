@@ -5,7 +5,16 @@
 #   - after a task the panel is in front again, and the window in front is the app's own package;
 #   - that panel carries the task it just ran;
 #   - the task that just ran reports success, quoted from the app's own log;
-#   - the same three hold at 360dp wide.
+#   - the same three hold at 360dp wide;
+#   - a task started from anywhere but the panel does NOT take the screen when it ends.
+#
+# History, so nobody reads the earlier reds as a regression: until 9 December this gate asserted the panel
+# after the task and never passed, and the reason was not the app's panel but the app's design - the panel
+# finishes itself before a task starts (an accessibility service cannot read its own package's windows, so a
+# panel left in front makes the service blind), and nothing brought it back. The reds before that were real
+# statements about a behaviour the app did not have; the app now returns to the panel, but only for a task the
+# panel started, which is why the last check above exists. One earlier reading of the logs credited the app
+# with a return at +2.7s that was in fact control-gate.sh calling open_panel before it read the panel.
 #
 # What it records and does NOT gate: what the panel looks like mid-task. While the panel is in front the
 # accessibility service cannot see the Wi-Fi switch, so the task pulls Settings back over the panel to keep
@@ -34,6 +43,7 @@ ADB="${ADB:-adb}"
 FAILS=0
 OBSERVED=0
 AFTER=0
+LONE=0
 HARNESS=0
 END_BASE=0
 mkdir -p "$OUT"
@@ -326,6 +336,26 @@ assert_panel_after_task() { # label
   AFTER=$((AFTER+1))
 }
 
+# The other half of the same behaviour, and the half that keeps the fix from becoming a screen grab: a task
+# that was NOT started from the panel must leave the screen where the person left it. The service carries
+# that fact from the panel's Start, so a task started any other way passes nothing, and the panel must not
+# appear when it ends. Without this row, making the return unconditional would look like a pass.
+assert_screen_left_alone() { # label
+  local label="$1" spkg
+  if ! dump_ui "$OUT/ui-after-$label.xml"; then
+    harness_fail "could not read the screen after the task ($label), so whether the panel took it was not measured"
+    return 1
+  fi
+  spkg=$(dump_package "$OUT/ui-after-$label.xml")
+  [ -n "$spkg" ] || spkg="unreadable"
+  if [ "$spkg" = "$PKG" ]; then
+    fail "the panel took the screen for a task it did not start ($label): the window in front is $spkg, and nothing asked for it"
+    return 1
+  fi
+  note "the screen was left alone ($label): the window in front is $spkg, and this task was not started from the panel"
+  LONE=$((LONE+1))
+}
+
 echo "== the panel mid-task (observation only): 412dp"
 adb_t shell wm size reset >/dev/null 2>&1
 adb_t shell wm density reset >/dev/null 2>&1
@@ -350,11 +380,24 @@ else harness_fail "the task never wrote an ending line within ${TASK_WAIT:-90}s,
 adb_t shell wm size reset >/dev/null 2>&1
 adb_t shell wm density reset >/dev/null 2>&1
 
+echo "== a task started from the service, not the panel, leaves the screen alone"
+# The panel comes back only for a task the panel started. This starts the same service with no flag - the
+# path any other entry point would take - and requires that the panel does NOT take the screen when it ends.
+END_BASE=$(log_count "task ended" 2>/dev/null) || END_BASE=0
+case "$END_BASE" in ''|*[!0-9]*) END_BASE=0 ;; esac
+adb_t shell am start-foreground-service -n "$PKG/com.aethon.lucid.control.ControlTaskService" -a com.aethon.lucid.control.RUN >/dev/null 2>&1
+if await_task_end service; then
+  sleep 2
+  assert_screen_left_alone service || true
+else
+  harness_fail "the service-started task never wrote an ending line within ${TASK_WAIT:-90}s, so whether the panel took the screen was not measured"
+fi
+
 echo
 # A defect outranks a gate that could not look: "the panel did not come back" is a real red even though it
 # also means nothing was counted, and reporting it as NOT REACHED would file a product defect as an instrument.
 if [ "$FAILS" -gt 0 ]; then echo "FAIL: $FAILS check(s) do not hold ($AFTER panel(s) read after a task; $OBSERVED mid-task observation(s) recorded and not gated)"; exit 1; fi
 if [ "$HARNESS" -gt 0 ]; then echo "NOT REACHED: the gate could not look - $HARNESS harness fault(s), so the panel after the task was not measured. This is the instrument, not the panel."; exit 2; fi
 if [ "$AFTER" -eq 0 ]; then echo "NOT REACHED: the panel was never read after a task, so nothing about it was asserted"; exit 2; fi
-echo "PASS: after the task the panel was in front, it was the app's own window, it carried the task it just ran, and that task reported success - at 412 and 360 ($AFTER reads; $OBSERVED mid-task observation(s) recorded, not gated)"
+echo "PASS: after the task the panel was in front, it was the app's own window, it carried the task it just ran, and that task reported success - at 412 and 360 ($AFTER reads; $OBSERVED mid-task observation(s) recorded, not gated); and a task started outside the panel left the screen alone ($LONE)"
 exit 0

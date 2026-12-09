@@ -12,7 +12,7 @@ android {
         // handoff refuses lucid://, so any build at or above the bridge's AUTH_SCHEME_MIN_BUILD asks for
         // aethonlucid://, and the bridge reads this number through the App plugin. Not a cosmetic bump, and
         // never below the published 19097: a lower number cannot install over the app already on his phone.
-        versionCode 19098
+        versionCode 19099
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

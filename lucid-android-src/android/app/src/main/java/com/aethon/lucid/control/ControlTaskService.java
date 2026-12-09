@@ -26,15 +26,25 @@ public class ControlTaskService extends Service {
 
     private static final String TAG = "LUCID-Control";
     private static final String ACTION_RUN = "com.aethon.lucid.control.RUN";
+    /* Whether the panel is what started this task. The panel finishes itself before the task starts,
+       so there is nothing left to come back to; when the task ends the service puts it back - but only
+       for a task the panel started. A task that ends while the person is in another app must not take
+       the screen, and that is the difference this extra carries. */
+    private static final String EXTRA_FROM_PANEL = "com.aethon.lucid.control.FROM_PANEL";
 
     private static volatile boolean running;
+    private boolean fromPanel;
 
     public static boolean isRunning() { return running; }
 
     /** Called from the panel's Start. The panel finishes behind it. */
-    public static void run(Context c) {
+    public static void run(Context c) { run(c, false); }
+
+    /** Called from the panel's Start, which is the only caller that wants the panel back afterwards. */
+    public static void run(Context c, boolean fromPanel) {
         Intent i = new Intent(c, ControlTaskService.class);
         i.setAction(ACTION_RUN);
+        i.putExtra(EXTRA_FROM_PANEL, fromPanel);
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) c.startForegroundService(i);
             else c.startService(i);
@@ -63,6 +73,7 @@ public class ControlTaskService extends Service {
             Log.i(TAG, "startForeground was refused: " + t.getClass().getSimpleName() + ": " + t.getMessage());
         }
         running = true;
+        if (intent != null && intent.hasExtra(EXTRA_FROM_PANEL)) fromPanel = intent.getBooleanExtra(EXTRA_FROM_PANEL, false);
         Log.i(TAG, "task service is foreground (specialUse): the task does not belong to the panel any more");
         ControlEngine.get(getApplicationContext()).start();
         return START_NOT_STICKY;
@@ -72,6 +83,21 @@ public class ControlTaskService extends Service {
     public void onDestroy() {
         running = false;
         Log.i(TAG, "task service stopped; the running notification goes with it");
+        /* The panel finished itself when the task started, so if the panel is where this began, this is
+           the only moment it can come back. Only then: a task started from anywhere else leaves the
+           screen where the person left it, and the notification is the way back. */
+        if (fromPanel) {
+            try {
+                Intent back = new Intent(this, ControlPanelActivity.class);
+                back.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                startActivity(back);
+                Log.i(TAG, "returned to the panel: this task was started from it");
+            } catch (Throwable t) {
+                Log.w(TAG, "could not return to the panel: " + t.getClass().getSimpleName() + ": " + t.getMessage());
+            }
+        } else {
+            Log.i(TAG, "left the screen alone: this task was not started from the panel");
+        }
         super.onDestroy();
     }
 }

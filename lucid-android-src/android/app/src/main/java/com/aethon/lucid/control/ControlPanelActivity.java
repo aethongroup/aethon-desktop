@@ -355,7 +355,9 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
        driving - a step list over the target was ruled out at 360, and an accessibility service cannot
        read its own package's windows, so a panel left in front makes the service blind. */
     private void startTaskAndLeave() {
-        ControlTaskService.run(this);
+        /* true: this task was started from the panel, so the service brings the panel back when it ends.
+           A task started from anywhere else passes false and leaves the screen alone. */
+        ControlTaskService.run(this, true);
         finish();
     }
 

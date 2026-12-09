@@ -17,7 +17,7 @@ OUT="$TMP/out"
 mkdir -p "$OUT"
 
 extract() { awk -v n="$1" '$0 ~ "^"n"\\(\\) \\{" {p=1} p {print} p && /^\}/ {exit}' "$2"; }
-for f in read_midtask assert_panel_after_task await_task_end panel_text dump_package log_count wait_for_panel tap_start; do
+for f in read_midtask assert_panel_after_task assert_screen_left_alone await_task_end panel_text dump_package log_count wait_for_panel tap_start; do
   extract "$f" "$PG" > "$TMP/$f.sh"
   [ -s "$TMP/$f.sh" ] || { echo "FAIL: could not extract $f from the gate"; exit 1; }
 done
@@ -71,6 +71,7 @@ extract log_count "$PG" | sed 's/^log_count()/gate_log_count()/' > "$TMP/gate_lo
 . "$TMP/wait_for_panel.sh"
 . "$TMP/read_midtask.sh"
 . "$TMP/assert_panel_after_task.sh"
+. "$TMP/assert_screen_left_alone.sh"
 . "$TMP/await_task_end.sh"
 # The real tap_start, under its own name, so the rows about whose window Start is looked for in run the gate's
 # function, while the rows above keep the stub that just counts a task as started.
@@ -215,6 +216,28 @@ taps "the panel offers Start: taps it"                    0 0 0 ""              
 taps "Settings in front: harness fault, not a missing Start" 1 0 1 "not the panel"       "$S"
 taps "Settings, then the panel: the wait pays off"         0 0 0 ""                    "$S" "$P_START"
 taps "the panel, then Settings mid-scroll: harness fault"  1 0 1 "not a read of the panel" "$P_OK" "$S"
+
+echo
+echo "-- a task the panel did not start leaves the screen alone"
+# The other half of the same behaviour: the panel comes back for a task it started, and must not appear for
+# one it did not. Without these rows, making the return unconditional would look like a pass.
+lone() { # label want_rc want_fails want_harness want_msg dumps...
+  local label="$1" want_rc="$2" want_fails="$3" want_harness="$4" want_msg="$5"
+  shift 5
+  FAILS=0; FAIL_MSG=""; HARNESS=0; HARNESS_MSG=""; DUMP_N=0; LONE=0; QUEUE=("$@")
+  assert_screen_left_alone service >"$TMP/out.txt" 2>&1
+  local rc=$?
+  [ "$rc" -ne "$want_rc" ] && { FAILROW "FAIL $label -> exit $rc, expected $want_rc"; return; }
+  [ "$FAILS" -ne "$want_fails" ] && { FAILROW "FAIL $label -> $FAILS failure(s), expected $want_fails: $FAIL_MSG"; return; }
+  [ "$HARNESS" -ne "$want_harness" ] && { FAILROW "FAIL $label -> HARNESS=$HARNESS, expected $want_harness: $HARNESS_MSG"; return; }
+  if [ -n "$want_msg" ]; then
+    case "$FAIL_MSG$HARNESS_MSG" in *"$want_msg"*) ;; *) FAILROW "FAIL $label -> message was '$FAIL_MSG$HARNESS_MSG', expected it to carry '$want_msg'"; return ;; esac
+  fi
+  echo "ok   $label -> exit $rc, $FAILS failure(s), LONE=$LONE"
+}
+lone "the task pushed Settings and nothing else: the screen is left alone" 0 0 0 "" "$S"
+lone "the panel took the screen: red"                        1 1 0 "did not start" "$P_OK"
+lone "the screen could not be read: harness fault"             1 0 1 "not measured" "$TMP/nonexistent.xml"
 
 echo
 echo "-- the wait for the task's own ending line"
