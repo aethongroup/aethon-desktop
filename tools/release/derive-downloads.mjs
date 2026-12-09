@@ -56,6 +56,76 @@ writeFileSync(shimPath, shim);
 const R = await import(pathToFileURL(shimPath).href);
 rmSync(shimPath, { force: true });
 
+// ---- publish time is not version order ------------------------------------------------------------
+// The feed picks, for each product and platform, the release that was PUBLISHED last. That rule is
+// right for "what did we ship most recently" and says nothing about which version is newest, and on
+// 9 Dec 2026 the two disagreed: eon-desktop-v1.11.9 was published three hours after
+// eon-desktop-v1.12.11, so windows, linux and linux-deb were served 1.11.9 while mac - which has no
+// 1.11.9 asset - stayed on 1.12.11. Nothing was mislabelled; every check agreed on a version that was
+// behind, because agreement is not ordering.
+//
+// So the pick is checked against the highest version already published for that same platform, read
+// from the release list itself rather than from any plan: a feed that would serve a lower version than
+// one it can already see fails to build instead of deploying.
+function cmpVersion(a, b) {
+  const pa = String(a).split(/[.+-]/).map((x) => parseInt(x, 10) || 0);
+  const pb = String(b).split(/[.+-]/).map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
+// rels are newest-published-first, which is the order the feed resolves in.
+//
+// Only real version numbers are compared. The web line's tags are content ids (lucid-web-v6985474),
+// and a hash has no order: "is this newer" can only be answered by the commit or by "the id moved".
+// Comparing them numerically would invent an ordering and then fail a healthy feed for it.
+const VERSION_SHAPE = /^\d+(\.\d+)+$/;
+
+function versionOrderViolation(rels, prefixes, os, label) {
+  const carries = (rel) => {
+    const prefix = prefixes.find((pre) => R.familyMatch(rel.tag_name, pre));
+    if (!prefix) return null;
+    if (!R.bestAsset((rel.assets || []).map((a) => a.name), os)) return null;
+    const version = versionOf(rel.tag_name, prefix);
+    return VERSION_SHAPE.test(version) ? { prefix, version } : null;
+  };
+  const picked = rels.map((r) => ({ rel: r, c: carries(r) })).find((x) => x.c);
+  if (!picked) return null;
+  for (const other of rels) {
+    if (other === picked.rel) continue;
+    const c = carries(other);
+    if (!c) continue;
+    if (cmpVersion(c.version, picked.c.version) > 0) {
+      return {
+        label,
+        served: { tag: picked.rel.tag_name, version: picked.c.version, published: picked.rel.published_at },
+        higher: { tag: other.tag_name, version: c.version, published: other.published_at }
+      };
+    }
+  }
+  return null;
+}
+
+if (process.argv.includes('--self-test')) {
+  // Two planted cases, one that must trip and one that must not: the real shape of 9 Dec, and the same
+  // two releases published in the order that matches their versions.
+  const prefixes = R.prefixesFor(R.PRODUCTS.eon, 'windows');
+  const lower = { tag_name: 'eon-desktop-v1.11.9', published_at: '2026-12-09T12:21:16Z', assets: [{ name: 'EON-1.11.9-x64.exe' }] };
+  const higher = { tag_name: 'eon-desktop-v1.12.11', published_at: '2026-12-09T09:07:35Z', assets: [{ name: 'EON-1.12.11-x64.exe' }] };
+  const tripped = versionOrderViolation([lower, higher], prefixes, 'windows', 'eon/windows');
+  const quiet = versionOrderViolation([higher, lower], prefixes, 'windows', 'eon/windows');
+  const ok = tripped && !quiet && tripped.served.version === '1.11.9' && tripped.higher.version === '1.12.11';
+  if (ok) {
+    console.log('self-test: a lower version published later trips the check (1.11.9 over 1.12.11), and the same two releases in version order do not');
+    process.exit(0);
+  }
+  console.error('self-test FAIL: planted case did not behave. tripped=' + JSON.stringify(tripped) + ' quiet=' + JSON.stringify(quiet));
+  process.exit(1);
+}
+
 const REPO_DEFAULT = 'aethongroup/aethon-desktop';
 // Every download link we publish is ours. The router's /gh route carries the bytes, so a link in
 // someone's hand names a host we control and keeps its shape when the bytes move behind it (GitHub
@@ -186,6 +256,15 @@ function resolveOne(product, os) {
     const asset = rel.assets.find((a) => a.name === best);
     const url = R.routerUrl(PUBLIC_BASE, p.repo || REPO_DEFAULT, rel.tag_name, best);
     const digest = asset.digest && /^sha256:/i.test(asset.digest) ? String(asset.digest).slice(7).toLowerCase() : null;
+    const violation = versionOrderViolation(rels, prefixes, os, `${product}/${os}`);
+    if (violation) {
+      throw new Error(
+        `${violation.label} would serve ${violation.served.version} from ${violation.served.tag} because it was published ` +
+        `${violation.served.published}, while ${violation.higher.version} from ${violation.higher.tag} was published ` +
+        `${violation.higher.published} and is a higher version for the same platform. Publish time is not version ` +
+        `order. Withdraw the lower-numbered release (draft it: the feed skips drafts and the assets are kept), ` +
+        `or cut a version above ${violation.higher.version}.`);
+    }
     return {
       ok: true,
       product, os, tag: rel.tag_name, prefix,
