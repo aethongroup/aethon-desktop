@@ -12,3 +12,12 @@
 # answered 308 location "/" and the code was gone). "/" is already canonical, so the rewrite is served as
 # the shell with a 200 and the path stays /auth.
 /auth / 200
+
+# /datum-oauth.js was the local copy of the DATUM handler. The file is deleted from the tree (bccfa239)
+# and the deploy does not serve it, but the edge kept answering 200 with the 11 KB handler for a path
+# with no file behind it (measured 15:02 EET: 200 application/javascript 11497 bytes with no query, 404
+# with a cache-buster). A copy that is unloaded today is one script tag from winning tomorrow, which is
+# how EON shipped a handler that beat the canonical one. This rule tells the edge the path is not a file
+# on this origin: anything that still loads it is sent to the canonical handler on datumhq, which is the
+# one place the handler is allowed to live. It is a redirect, not a published copy.
+/datum-oauth.js https://datumhq.pages.dev/datum-oauth.v1.js 302

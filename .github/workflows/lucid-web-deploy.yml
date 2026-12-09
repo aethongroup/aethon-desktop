@@ -221,6 +221,23 @@ jobs:
           (cd lucid-web && find . -type f | LC_ALL=C sort | TZ=UTC zip -qX "/tmp/lucid-$BUILD-web.zip" -@)
           node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --zip "/tmp/lucid-$BUILD-web.zip"
 
+      - name: The old handler path points at the canonical handler, not at a copy
+        # The file is deleted from the tree, but the edge kept answering 200 with the 11 KB handler for a
+        # path with no file behind it. _redirects now sends that path to the canonical handler on datumhq.
+        # This step is the experiment and the proof at once: a 302 to the canonical URL passes, and the
+        # cached object winning instead of the rule fails the run with the status it actually answered.
+        run: |
+          set -e
+          got=$(curl -sS -o /tmp/old-handler -w '%{http_code} %{redirect_url}' -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/datum-oauth.js?prove=$GITHUB_RUN_ID")
+          code=${got%% *}; url=${got#* }
+          echo "/datum-oauth.js answered $code -> $url ($(wc -c < /tmp/old-handler) bytes)"
+          test "$code" = 302 || { echo "FAIL: /datum-oauth.js answered $code, so the edge is still serving the deleted file"; exit 1; }
+          case "$url" in
+            https://datumhq.pages.dev/datum-oauth.v1.js*) echo "PASS: /datum-oauth.js redirects to the canonical handler";;
+            *) echo "FAIL: /datum-oauth.js redirects to $url"; exit 1;;
+          esac
+          test "$(wc -c < /tmp/old-handler)" -lt 400 || { echo "FAIL: the path answered a body, so something is still published there"; exit 1; }
+
       - name: The site read back, including its backend
         # A Pages deploy uploads what is in the directory, so a deploy that leaves the Functions behind
         # turns every /api/* route into the app page with a 200 - the TTS and every model call go
@@ -243,7 +260,6 @@ jobs:
             --health /api/health \
             --auth /auth \
             --canonical https://datumhq.pages.dev/datum-oauth.v1.js \
-            --stale /datum-oauth.js \
             --document lucid-web/index.html --stamp-meta
 
       - name: The voice, measured, with the tail in the gate
