@@ -7,9 +7,9 @@
 # side the first ink sits on - so a page that flashed English and then corrected itself would show the
 # English frame in the strip and fail here.
 #
-# env: APK (required), PKG (default com.aethon.omniverse)
+# env: APK (required), PKG (required: the package the APK declares, e.g. from apk-package.py)
 set -u
-PKG=${PKG:-com.aethon.omniverse}
+PKG=${PKG:?arabic-coldstart.sh needs PKG - the package the APK declares}
 APK=${APK:?arabic-coldstart.sh needs APK}
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)

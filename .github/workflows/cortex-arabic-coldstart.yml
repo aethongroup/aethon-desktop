@@ -39,6 +39,15 @@ jobs:
           test -n "$found" || { echo "FAIL: the artifact holds no CORTEX APK"; exit 1; }
           cp "$found" .
           sha256sum CORTEX-*Android-*.apk
+      - name: The package the APK declares
+        # The gate compares and launches by package id. Read it from the APK rather than defaulting it,
+        # so a renamed package fails here instead of measuring the wrong thing later.
+        run: |
+          set -e
+          pkg=$(python3 cortex-android-src/gate-port/apk-package.py CORTEX-*Android-*.apk)
+          test -n "$pkg" || { echo "FAIL: the APK manifest gave no package id"; exit 1; }
+          echo "package: $pkg"
+          echo "$pkg" > apk-package.txt
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -48,7 +57,7 @@ jobs:
         uses: ./.github/actions/android-emu
         with:
           script: |
-            APK=$(ls CORTEX-*Android-*.apk | head -1) bash cortex-android-src/gate-port/arabic-coldstart.sh
+            APK=$(ls CORTEX-*Android-*.apk | head -1) PKG=$(cat apk-package.txt) bash cortex-android-src/gate-port/arabic-coldstart.sh
       - name: The frames, whatever happened
         if: always()
         uses: actions/upload-artifact@v4
