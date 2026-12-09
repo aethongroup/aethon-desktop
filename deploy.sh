@@ -133,22 +133,49 @@ PY
 # Proof, not intent: the tooling the site used to publish must be gone. This checks
 # the immutable address of this deploy, so it reads the bytes just uploaded rather
 # than an alias that may still be settling.
-echo "-- leak check: tooling must not be served"
+# Two addresses, because the check and the thing being checked must not be the same address.
+# The allowlist is proven on the immutable snapshot of this upload, but a person reads the alias,
+# and Cloudflare's edge can keep serving a file the deployment no longer contains: on 09 Dec the
+# immutable address answered 404 for all nineteen of these while the alias still returned eight of
+# them from cache (cf-cache-status: HIT, age 731, cache-control: public, s-maxage=604800). The old
+# check queried only the immutable address, so it passed while the site was still handing them out.
+# The alias half therefore prints the cache headers, and a cached 200 fails this gate.
+echo "-- leak check: tooling must not be served, on the deployment and on the alias"
 CHECK_URL="${DEPLOY_URL2:-$DEPLOY_URL}"
+ALIAS_URL="https://nur-bpc.pages.dev"
+[ "$BRANCH" = "merged" ] && ALIAS_URL="https://merged.nur-bpc.pages.dev"
+LEAK_TOOLING="deploy.sh stamp.py deploy_url.py check_stories.js check_search.js check_hadith.js check_hadith_split.js check_gating.js diag2.js _patch_fs.py credits-adhan.txt data.json proof-basmala.html desktop_manifest.py stage_upload.py deploy-dev-files.txt build_adhkar.py make_mark.py patch_adhkar.py"
 if [ -z "$CHECK_URL" ]; then
   echo "!! no deployment address was parsed, so the leak check could not run; check by hand"
 else
   LEAK=0
-  for p in deploy.sh stamp.py deploy_url.py check_stories.js check_search.js check_hadith.js diag2.js _patch_fs.py credits-adhan.txt data.json proof-basmala.html; do
+  ALIAS_LEAK=0
+  HDR="$(mktemp)"
+  for p in $LEAK_TOOLING; do
     code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$CHECK_URL/$p" || echo ERR)"
     case "$code" in
-      404|410) echo "   ok   $p -> $code" ;;
-      *) echo "   FAIL $p -> $code"; LEAK=1 ;;
+      404|410) echo "   ok       $p -> $code  (deployment)" ;;
+      *) echo "   FAIL     $p -> $code  (deployment)"; LEAK=1 ;;
+    esac
+    acode="$(curl -s -D "$HDR" -o /dev/null -w '%{http_code}' --max-time 20 "$ALIAS_URL/$p" || echo ERR)"
+    CACHE_ST="$(grep -i '^cf-cache-status:' "$HDR" 2>/dev/null | tr -d '\r' | sed 's/^[^:]*: *//')"
+    AGE="$(grep -i '^age:' "$HDR" 2>/dev/null | tr -d '\r' | sed 's/^[^:]*: *//')"
+    CC="$(grep -i '^cache-control:' "$HDR" 2>/dev/null | tr -d '\r' | sed 's/^[^:]*: *//')"
+    case "$acode" in
+      404|410) echo "   ok       $p -> $acode  (alias, cache=${CACHE_ST:-none} age=${AGE:-0})" ;;
+      *) echo "   CACHED   $p -> $acode  (alias, cache=${CACHE_ST:-none} age=${AGE:-0} cache-control=${CC:-none})"
+         ALIAS_LEAK=$((ALIAS_LEAK + 1)) ;;
     esac
   done
+  rm -f "$HDR"
   if [ "$LEAK" = "1" ]; then
-    echo "!! tooling is still served from $CHECK_URL: the allowlist did not take effect"
+    echo "!! tooling is still in the deployment at $CHECK_URL: the allowlist did not take effect"
     exit 1
   fi
-  echo "-- allowlist verified on $CHECK_URL"
+  if [ "$ALIAS_LEAK" != "0" ]; then
+    echo "!! the deployment is clean, but $ALIAS_URL still serves $ALIAS_LEAK of these paths from Cloudflare's edge cache"
+    echo "!! they are not in this deployment and they age out with the cached copy; nothing in this script can purge them"
+    exit 1
+  fi
+  echo "-- allowlist verified on $CHECK_URL and on $ALIAS_URL"
 fi
