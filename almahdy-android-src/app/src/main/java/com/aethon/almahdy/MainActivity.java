@@ -950,11 +950,23 @@ public class MainActivity extends Activity {
         // alpha that belongs to that moment, so the cover is gone in COVER_FADE_MS of real time on a
         // fast phone and on a slow one - with more frames on the fast one. A frame callback is not
         // an Animator, and no animation scale touches it.
-        final long fadeStart = SystemClock.elapsedRealtime();
+        // The ramp starts on the first frame the app can actually draw, not when it asked to fade.
+        // Run 48308014316 showed why: the six posts of the previous version all ran in the same
+        // millisecond, 487 ms after the fade was asked for, because the main thread was busy for
+        // that long after the page committed. Measuring from the request would have called that a
+        // 487 ms fade; measuring from the first frame says what the person sees, which is a fade
+        // that begins when the app can draw.
+        final long[] rampStart = {0L};
         c.postOnAnimation(new Runnable() {
             @Override
             public void run() {
-                long dt = SystemClock.elapsedRealtime() - fadeStart;
+                long now = SystemClock.elapsedRealtime();
+                if (rampStart[0] == 0L) {
+                    rampStart[0] = now;
+                    Log.i(TAG, "cover ramp starts ms=" + (SystemClock.uptimeMillis() - createdMs)
+                            + " clock=elapsedRealtime at=" + now);
+                }
+                long dt = now - rampStart[0];
                 if (dt >= COVER_FADE_MS) {
                     removeCover(c);
                     return;
@@ -976,7 +988,13 @@ public class MainActivity extends Activity {
         c.postDelayed(new Runnable() {
             @Override
             public void run() {
-                removeCover(c);
+                // Only if the ramp never began. Once it has, the ramp owns the removal, and a timed
+                // post that fired first would cut the fade it is there to protect.
+                if (rampStart[0] == 0L) {
+                    Log.i(TAG, "cover removed before any frame: the ramp never started ms="
+                            + (SystemClock.uptimeMillis() - createdMs));
+                    removeCover(c);
+                }
             }
         }, COVER_FADE_MS);
         // And a backstop for the case where that post itself never runs: a cover stranded over the
