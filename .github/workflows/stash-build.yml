@@ -1,7 +1,10 @@
-name: STASH build from source (test, debug-signed)
+name: STASH build from source (test)
 # STASH was the one product whose APK came from a machine nobody can check. This builds it from the
-# tree in this repo, with a throwaway debug key: a CI-signed APK cannot install over a published one
-# (signature mismatch), so this build is for the emulator gate only and never publishes.
+# tree in this repo, for the emulator gate only - it never publishes.
+#
+# A dispatched run on main is the run the gate measures, so it is signed with the shipping key from
+# the repo secret, and a missing secret stops the build rather than quietly producing an APK that
+# cannot install over the published app. Any other event gets a generated key instead.
 #
 # The engine jars are the one input the source archive does not carry. build.sh wants them under
 # $AAR: lib/ (the youtubedl-android AAR unpacked), ffm/ (the ffmpeg AAR unpacked), plus the flat jars
@@ -96,20 +99,36 @@ jobs:
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             echo "  $abi: lib $(ls "$AAR/lib/jni/$abi" 2>/dev/null | wc -l) so, ffm $(ls "$AAR/ffm/jni/$abi" 2>/dev/null | wc -l) so"
           done
-      - name: A throwaway key, and the jars named before javac runs
+      - name: The signing key, and the jars named before javac runs
         shell: bash
+        env:
+          # The shipping key, held in the repo the way the other six products' keys are.
+          SHIPPING_KS_B64: ${{ secrets.STASH_KEYSTORE_BASE64 }}
+          SHIPPING_KS_PASS: ${{ secrets.STASH_KEYSTORE_PASSWORD }}
         run: |
           set -e
-          # The archive carries no keystore: the author's key is not ours to have. This one is
-          # generated here and its passphrase lives in a file, so the APK it signs is a different
-          # signer from the published app and can never install over it. build.sh prints the
-          # certificate digest and says "GATE KEY: signed with ... not the shipping key".
+          # A dispatched run on main is the run the emulator gate measures, and the only run whose APK
+          # could ever install over the published app - so it is signed with the shipping key, or it
+          # does not build. The first gate run measured a generated-key APK and had to be reported as
+          # clean-install evidence only; a missing secret that fell back silently would repeat that.
+          # Every other event keeps a generated key: it can never install over a published app, which
+          # is the right blast radius for a run nobody chose.
           KS="$RUNNER_TEMP/keystore.jks"
-          head -c 32 /dev/urandom | base64 | tr -d '\n' > "$RUNNER_TEMP/ks.pass"
-          chmod 600 "$RUNNER_TEMP/ks.pass"
-          keytool -genkeypair -keystore "$KS" -storepass "$(cat "$RUNNER_TEMP/ks.pass")" \
-            -keypass "$(cat "$RUNNER_TEMP/ks.pass")" -alias stash -keyalg RSA -keysize 2048 \
-            -validity 10000 -dname 'CN=STASH CI gate build, O=Aethon CI, C=EG' >/dev/null
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            [ -n "$SHIPPING_KS_B64" ] || { echo "FAIL: this is a dispatched run on main and STASH_KEYSTORE_BASE64 is empty - refusing to build an APK that cannot install over the published app"; exit 1; }
+            [ -n "$SHIPPING_KS_PASS" ] || { echo "FAIL: STASH_KEYSTORE_PASSWORD is empty, so the shipping keystore cannot be opened - refusing to fall back to a generated key"; exit 1; }
+            printf '%s' "$SHIPPING_KS_B64" | base64 -d > "$KS"
+            printf '%s' "$SHIPPING_KS_PASS" > "$RUNNER_TEMP/ks.pass"
+            chmod 600 "$KS" "$RUNNER_TEMP/ks.pass"
+            echo "SIGNING: the shipping key from the repo secret (dispatch on main)"
+          else
+            head -c 32 /dev/urandom | base64 | tr -d '\n' > "$RUNNER_TEMP/ks.pass"
+            chmod 600 "$RUNNER_TEMP/ks.pass"
+            keytool -genkeypair -keystore "$KS" -storepass "$(cat "$RUNNER_TEMP/ks.pass")" \
+              -keypass "$(cat "$RUNNER_TEMP/ks.pass")" -alias stash -keyalg RSA -keysize 2048 \
+              -validity 10000 -dname 'CN=STASH CI gate build, O=Aethon CI, C=EG' >/dev/null
+            echo "SIGNING: a generated key - this APK cannot install over the published app"
+          fi
           echo "KS=$KS" >> "$GITHUB_ENV"
           echo "KS_PASS_FILE=$RUNNER_TEMP/ks.pass" >> "$GITHUB_ENV"
           keytool -list -keystore "$KS" -storepass "$(cat "$RUNNER_TEMP/ks.pass")" | grep -i 'Your keystore contains' || true
