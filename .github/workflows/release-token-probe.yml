@@ -3,15 +3,17 @@
 # Main reported on 2026-12-09 that the default workflow token in this repository is refused with
 # "Resource not accessible by integration" even when the workflow declares contents: write, and
 # that releases therefore cannot be created from CI here. That is a claim about a live permission,
-# so it gets measured rather than argued: every workflow in this repository that creates or uploads
-# release assets already declares contents: write (209 of 209), the repository's default workflow
-# permission is read-only, and the last release this repository created was lucid-android-v1.9.99
-# at 16:29. So the static picture says write is granted and honoured, and the only way to know
-# whether something changed after 16:29 is to try it.
+# so it gets measured rather than argued.
 #
-# The probe creates a draft release under a tag nobody else uses, prints whether that succeeded,
-# and deletes it and its tag in the same step. A draft is invisible to the public, and the delete
-# is cleanup-tagged, so the repository is left exactly as it was found. It never prints a token.
+# The first version of this probe was invalid and is worth remembering: it ran `gh release create`
+# without a checkout, gh tried to read the commit to tag from a git repository that was not there,
+# and printed "failed to run git: fatal: not a git repository" - which the probe reported as
+# "REFUSED". A check that reads every failure as the failure it is looking for proves nothing. This
+# version talks to the API directly with an explicit target commit, so there is no git state to be
+# missing, and it prints gh's own error verbatim when the call fails instead of summarising it.
+#
+# The probe creates a draft release, prints whether that succeeded and with which id, then deletes
+# it. A draft is invisible to the public. It never prints a token.
 name: Release token probe
 
 on:
@@ -29,21 +31,41 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -e
+          set -uo pipefail
           TAG="probe-token-${{ github.run_id }}"
           echo "repository: ${{ github.repository }}"
-          echo "attempting: gh release create $TAG --draft"
-          if gh release create "$TAG" --draft \
-               --title "release token probe" \
-               --notes "Created by the release token probe to answer whether the default workflow token can create a release in this repository. Deleted immediately by the same run."; then
-            echo "RESULT: the default workflow token CREATED a draft release"
-            if gh release delete "$TAG" --yes --cleanup-tag; then
-              echo "RESULT: probe release and tag deleted"
-            else
-              echo "FAIL: the probe release could not be deleted - delete $TAG by hand"
-              exit 1
-            fi
-          else
-            echo "RESULT: the default workflow token was REFUSED"
+          echo "attempting: POST /repos/${{ github.repository }}/releases  tag_name=$TAG draft=true target=${{ github.sha }}"
+          out=$(gh api -X POST "repos/${{ github.repository }}/releases" \
+                  -f tag_name="$TAG" \
+                  -f target_commitish="${{ github.sha }}" \
+                  -f name="release token probe" \
+                  -f body="Created by the release token probe to answer whether the default workflow token can create a release in this repository. Deleted immediately by the same run." \
+                  -F draft=true 2>&1)
+          rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "RESULT: the call failed. gh said, verbatim:"
+            printf '%s\n' "$out"
             exit 1
+          fi
+          id=$(printf '%s' "$out" | jq -r '.id // empty')
+          if [ -z "$id" ]; then
+            echo "RESULT: the call returned no release id, so it did not create one. gh said:"
+            printf '%s\n' "$out"
+            exit 1
+          fi
+          echo "RESULT: the default workflow token CREATED draft release id $id under tag $TAG"
+          if gh api -X DELETE "repos/${{ github.repository }}/releases/$id"; then
+            echo "RESULT: probe release deleted"
+          else
+            echo "FAIL: the probe release $id could not be deleted - delete it by hand"
+            exit 1
+          fi
+          # A draft does not create its tag, so this normally finds nothing; if it does exist, the
+          # probe removes it rather than leaving a stray ref behind.
+          if gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/$TAG" \
+              && echo "RESULT: probe tag deleted" \
+              || echo "FAIL: tag $TAG exists and could not be deleted"
+          else
+            echo "RESULT: no tag ref was created, nothing else to clean up"
           fi
