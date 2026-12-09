@@ -302,6 +302,9 @@ async function main() {
     for (const f of failures) console.log('  - ' + f);
     process.exit(1);
   }
+  /* Two numbers, one result, and a reader who sees only one of them will think something is missing:
+     this count is the locales the picker offers, while lucid-web/i18n holds 97 packs plus ar and en,
+     which the picker does not list separately. "96 locales" and "97 packs" are the same tree. */
   console.log('\nPASS: every locale the app offers is complete against the ' + asked.size
     + ' strings it asks for, read from ' + BASE + ' (' + codes.length + ' locales, ' + ms + 'ms)');
 }
