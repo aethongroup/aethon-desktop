@@ -266,6 +266,13 @@ trap save_strip EXIT
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cold-log.txt 2>/dev/null || true
 INSET_BOTTOM=$(grep -o 'padBottom=[0-9]*' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 | cut -d= -f2 || true)
 echo "inset bottom for the strip: ${INSET_BOTTOM:-0} px (from the app's own insets log)"
+# The launch surface's fill, read from the app's own firstframe line rather than a literal kept in
+# this script. The app takes that value from res/values/colors.xml splash_bg, which the starting
+# window's layer-list also references and values-night overrides, so the fill has one definition and
+# the number the strips and the fade judge measure from is the colour this device actually painted.
+# Unreadable is not a reason to fall back to a remembered colour: every consumer of it refuses.
+COVER_FILL=$(sed -n 's/.*firstframe ms=[0-9][0-9]* bg=\(#[0-9a-fA-F]\{6\}\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | head -1)
+echo "cover fill: ${COVER_FILL:-UNREADABLE} (from the app's own firstframe line)"
 FRAME_RC=0
 # The app dates its own first frame, and frames.py needs that number to tell "the launch was faster
 # than the instrument" apart from "the strip missed the launch". This path never passed it, so a
@@ -274,7 +281,7 @@ FRAME_RC=0
 FIRSTFRAME_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | head -1)
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
 FIRSTFRAME_MS=${FIRSTFRAME_MS:-} \
-FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
+FRAME_FILL=${FRAME_FILL:-${COVER_FILL},#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
   python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png || FRAME_RC=$?
 # frames.py exits 3 when the strip could not settle the launch surface at all. That is its own
 # outcome: it is not a pass, and it is not a finding about the app either. Calling it a failure with
@@ -596,8 +603,14 @@ adb shell rm -f /sdcard/Android/data/$PKG/files/fade-enabled >/dev/null 2>&1 || 
 adb shell rm -f /sdcard/Android/data/$PKG/files/fade-ms.txt >/dev/null 2>&1 || true
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-fade-log.txt 2>/dev/null || true
 FADE_VERDICT=0
+# The fill the judge measures its cover end from, from this launch's own firstframe line if it wrote
+# one, and otherwise from the cold launch of the same build on the same device. Never a literal.
+FADE_COVER_FILL=$(sed -n 's/.*firstframe ms=[0-9][0-9]* bg=\(#[0-9a-fA-F]\{6\}\).*/\1/p' /tmp/almahdy-fade-log.txt 2>/dev/null | head -1)
+if [ -z "${FADE_COVER_FILL:-}" ]; then FADE_COVER_FILL=${COVER_FILL:-}; fi
+echo "cover fill for the fade judge: ${FADE_COVER_FILL:-UNREADABLE}"
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
 FADE_LOG=/tmp/almahdy-fade-log.txt \
+COVER_FILL=${FADE_COVER_FILL:-} \
   python3 almahdy-android-src/gate/fadecheck.py /tmp/frames-fade-pull 2>&1 | tee /tmp/fadecheck.txt \
   || FADE_VERDICT=${PIPESTATUS[0]}
 FADE_SPAN=$(sed -n 's/^FADE_SPAN_MS=\([0-9][0-9]*\).*/\1/p' /tmp/fadecheck.txt 2>/dev/null | tail -1)
@@ -659,7 +672,7 @@ FIRSTFRAME2_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-
 SECOND_VERDICT=0
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
 FIRSTFRAME_MS=${FIRSTFRAME2_MS:-} \
-FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
+FRAME_FILL=${FRAME_FILL:-${COVER_FILL},#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
 COVER_FADE_START_MS=${COVER_FADE2:-} COVER_GONE_MS=${COVER_GONE2:-} \
   python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-16-second-launch.png || SECOND_VERDICT=$?
 case "$SECOND_VERDICT" in

@@ -27,6 +27,12 @@ include suspend, so they are comparable, and a frame whose capture began inside 
 the cover was on screen at that moment. The app's uptimeMillis, which its firstframe and pagepaint
 numbers use, stops during deep sleep: it is a different clock and is not compared here.
 
+The 0 end of the coordinate is the fill the app itself painted, passed in as COVER_FILL from the
+firstframe line the app logs (bg=#rrggbb). The app takes that value from res/values/colors.xml
+splash_bg, which the starting window's layer-list also references and values-night overrides, so the
+judge holds no copy of the colour: a copy here would keep measuring the old one after a theme change.
+No COVER_FILL and this refuses to judge, because it would not know where 0 is.
+
 Exit: 0 a frame inside the fade window shows the cover blended with the page.
       1 the fade lasted 0 ms or less, or a frame inside the window shows the bare page: a cut.
       2 the fade existed but no frame began its capture inside it, or the only frame inside it shows
@@ -63,20 +69,17 @@ def read_fade(path):
     return start, end, dur
 
 
-# The cover's own fill, from the app's launch package: the light fill of #f4efe8. A blended frame is
-# the page mixed with this colour, so the further a frame is from the page and the closer it is to
-# this, the more cover is on it.
-FILL = os.environ.get('COVER_FILL', '#f4efe8')
-
-
-def rmse(a, b):
-    """Root-mean-square difference between two images, on the 0-255 scale, or None."""
-    r = subprocess.run(['magick', 'compare', '-metric', 'RMSE', a, b, 'null:'],
-                       capture_output=True, text=True)
-    m = re.search(r'\(([0-9.]+)\)', r.stderr or '')
+# The cover's own fill, as the app painted it. Not a literal: the app logs the fill it used on its
+# firstframe line, and that value comes from res/values/colors.xml splash_bg, so the judge and the app
+# read one definition. An empty or malformed value means this judge does not know where 0 is, and it
+# refuses rather than measuring from a colour it made up.
+def cover_colour():
+    raw = (os.environ.get('COVER_FILL') or '').strip()
+    m = re.match(r'^#([0-9a-fA-F]{6})$', raw)
     if not m:
-        return None
-    return float(m.group(1)) * 255.0
+        return None, raw
+    v = m.group(1)
+    return (float(int(v[0:2], 16)), float(int(v[2:4], 16)), float(int(v[4:6], 16))), raw
 
 
 def patch_mean(path, geom):
@@ -96,17 +99,6 @@ def patch_mean(path, geom):
 def dist(a, b):
     """Straight-line distance between two RGB triples, on the 0-255 scale."""
     return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
-
-
-def fill_image(path, out):
-    """A flat image in the cover's fill, the same size as the frame."""
-    r = subprocess.run(['magick', 'identify', '-format', '%wx%h', path],
-                       capture_output=True, text=True)
-    size = (r.stdout or '').strip()
-    if not size:
-        return None
-    r = subprocess.run(['magick', '-size', size, 'xc:' + FILL, out], capture_output=True, text=True)
-    return out if r.returncode == 0 else None
 
 
 # The thresholds are measured, not chosen. Two frames that are both known to be the bare page - the
@@ -216,7 +208,15 @@ def main():
     # cover reads too. It also replaces the two-threshold noise floor taken from two moving page
     # frames, which came to 81 of 255 in that run and swamped every blend it was meant to detect.
     patch = os.environ.get('FADE_PATCH', '40x40+8+8')
-    cover_rgb = (244.0, 239.0, 232.0)  # the app's own light fill, #f4efe8, which the theme test checks
+    cover_rgb, cover_raw = cover_colour()
+    if cover_rgb is None:
+        print('NOT MEASURED: the cover colour was not passed in as COVER_FILL (got %r), so this judge '
+              'does not know where 0 on its coordinate is. The app logs it on its firstframe line '
+              '(bg=#rrggbb) from res/values/colors.xml splash_bg; a literal here would be a second copy '
+              'that kept measuring the old colour after a theme change' % cover_raw)
+        print('FADE_BLEND=none')
+        return 2
+    print('cover fill: %s, from the app\'s own firstframe line' % cover_raw)
     page_means = []
     for j, _u in after:
         m = patch_mean(os.path.join(d, 'f%02d.png' % j), patch)

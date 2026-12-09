@@ -81,8 +81,15 @@ public class MainActivity extends Activity {
      * the WebView are all painted this colour, so the frame Android puts up
      * before the page paints is the same colour as the page: there is no
      * coloured screen, no flash and no logo in front of the store.
+     *
+     * Read from res/values/colors.xml splash_bg, which the starting window's
+     * layer-list also references and values-night overrides, so the fill has one
+     * definition and this is the colour the device actually painted. A literal
+     * here was a second copy: it would have kept the old colour after a theme
+     * change, and the gate's fade judge measures its cover end from the value
+     * this app logs on its firstframe line.
      */
-    static final String PAGE_BG = "#f4efe8";
+    private String pageBg;
 
     private FrameLayout root;
     private WebView web;
@@ -121,6 +128,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         createdMs = SystemClock.uptimeMillis();
+        pageBg = String.format("#%06x", 0xFFFFFF
+                & androidx.core.content.ContextCompat.getColor(this, R.color.splash_bg));
         Log.i(TAG, "oncreate start, cold=" + (savedInstanceState == null));
 
         // Edge to edge for real: the window is laid out over the system bars,
@@ -142,7 +151,7 @@ public class MainActivity extends Activity {
         // same 83 dp of ink and nothing pops at the hand-over.
 
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor(PAGE_BG));
+        root.setBackgroundColor(Color.parseColor(pageBg));
         setContentView(root);
         goFullScreen();
 
@@ -154,7 +163,7 @@ public class MainActivity extends Activity {
                     public boolean onPreDraw() {
                         root.getViewTreeObserver().removeOnPreDrawListener(this);
                         Log.i(TAG, "firstframe ms=" + (SystemClock.uptimeMillis() - createdMs)
-                                + " bg=" + PAGE_BG);
+                                + " bg=" + pageBg);
                         return true;
                     }
                 });
@@ -208,7 +217,7 @@ public class MainActivity extends Activity {
     private void createWeb() {
         Log.i(TAG, "first frame painted, creating the WebView");
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor(PAGE_BG));
+        web.setBackgroundColor(Color.parseColor(pageBg));
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
