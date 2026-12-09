@@ -137,6 +137,11 @@ if [ "${STARTED_AT:-}" != "" ]; then
   note "after: the panel says $(text stopped | tr -s ' ' | cut -c1-200)"
 fi
 
+# The app's own lines, kept with the frames. Without them a verdict about the panel cannot say which
+# code path ran: 1.9.84 and 1.9.85 both produced a Settings dump and the log is what tells them apart.
+a logcat -d 2>/dev/null | grep -E 'LUCID-Control|ActivityTaskManager.*aethon.lucid' > "$OUT/full-control.log" || true
+note "the app's log: $(wc -l < "$OUT/full-control.log" 2>/dev/null || echo 0) line(s) in full-control.log"
+
 {
   echo "SHOT: panel read while a task was running: $RUNNING_STATE"
   echo "SHOT: the panel was the front-most window mid-task: $PANEL_FRONT"
