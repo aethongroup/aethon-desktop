@@ -29,7 +29,35 @@ node tools/release/page-integrity.mjs "$OUT" --require-stamp
 PV=$(jq -r .version prism/desk-src/package.json)
 jq -e --arg b "$B" --arg v "$PV" '.build==$b and .product=="prism" and .version==$v' "$OUT/version.json" >/dev/null \
   || { echo "FAIL: the built version.json does not carry $B"; cat "$OUT/version.json" 2>/dev/null | head -c 200; echo; exit 1; }
-node tools/release/check-cache-version.mjs --pre "$APP"
+# VERSION-FILE-ONLY EXCEPTION. The cache gate below refuses a build whose cache name is already live, because
+# shipping new bytes under an old cache name leaves phones on the old ones. That is the right rule for every
+# real build and the wrong one for a deploy that adds a field to /version.json and changes nothing else:
+# bumping the build to do it would make every phone and desktop download the whole app for a value no running
+# code reads. The exception is narrow on purpose. It applies only when ALL of these hold, and any doubt falls
+# through to the unchanged gate:
+#   - the live index.html and the live sw.js are byte-identical to the ones just built,
+#   - the published prism-web-$B zip exists, and every file in it is byte-identical to the built tree except
+#     version.json, with no file added or removed.
+# Anything else that differs, even one byte of one pack, runs the old check and fails the deploy.
+VERSION_ONLY=0
+LIVE_BASE="https://${PROJECT}-axd.pages.dev"
+if [ "$(curl -fsS "$LIVE_BASE/" | sha256sum | cut -d' ' -f1)" = "$(sha256sum "$OUT/index.html" | cut -d' ' -f1)" ] \
+   && [ "$(curl -fsS "$LIVE_BASE/sw.js" | sha256sum | cut -d' ' -f1)" = "$(sha256sum "$OUT/sw.js" | cut -d' ' -f1)" ]; then
+  PZ=$(mktemp -d)
+  if gh release download "prism-web-${B}" --repo "$REPO" -p "prism-${B}-web.zip" -D "$PZ" >/dev/null 2>&1 \
+     && unzip -q "$PZ/prism-${B}-web.zip" -d "$PZ/z" 2>/dev/null; then
+    DIFFS=$(diff -rq "$PZ/z" "$OUT" 2>&1 | sed "s#$PZ/z#PUBLISHED#g; s#$OUT#BUILT#g" || true)
+    if [ "$(printf '%s\n' "$DIFFS" | grep -c .)" = "1" ] && printf '%s\n' "$DIFFS" | grep -q '^Files PUBLISHED/version.json and BUILT/version.json differ$'; then
+      VERSION_ONLY=1
+    fi
+  fi
+  rm -rf "$PZ"
+fi
+if [ "$VERSION_ONLY" = "1" ]; then
+  echo "   version-file-only deploy: the page, the service worker and every other file equal what is live; only version.json differs, so the cache-bump check does not apply"
+else
+  node tools/release/check-cache-version.mjs --pre "$APP"
+fi
 node tools/release/i18n_served_gate.mjs "$OUT" | tail -2
 
 echo "== 3/6 deploy"
