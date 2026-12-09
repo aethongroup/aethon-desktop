@@ -5,6 +5,7 @@ import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
+import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -25,6 +26,9 @@ public class OmniNotifications extends NotificationListenerService {
 
     @Override // android.service.notification.NotificationListenerService
     public void onNotificationPosted(StatusBarNotification statusBarNotification) {
+        /* One line per arrival, so the gate can read receipt from adb instead of inferring it from pixels.
+           A listener that binds, receives and drops looks exactly like a working one from the outside. */
+        Log.i("OMNINOTIF", "received " + statusBarNotification.getKey());
         fire("posted", statusBarNotification.getKey());
     }
 
@@ -36,6 +40,8 @@ public class OmniNotifications extends NotificationListenerService {
     static void fire(String str, String str2) {
         final MainActivity mainActivity = ui;
         if (mainActivity == null || mainActivity.web == null) {
+            /* The other silent drop: the listener is bound and the page is not there to take it. */
+            Log.i("OMNINOTIF", "dropped " + str + " " + str2 + ": no web view attached");
             return;
         }
         final String str3 = "window.dispatchEvent(new CustomEvent(\u0027omni-notifications\u0027,{detail:{action:\u0027" + str + "\u0027,key:" + JSONObject.quote(str2) + "}}))";
