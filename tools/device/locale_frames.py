@@ -3,18 +3,20 @@
 
 Why this exists: the language gate reads the page's own lang, dir and painted labels and uploads a text
 file, by design - it judges state, not pixels. That leaves one question nothing answered: does the Android
-app, drawing the page inside its WebView, put the same rail on the screen as the web page does. A frame
+app, drawing the page inside its WebView, put the same rail on the glass as the web page does. A frame
 answers it and a text file cannot, and frames taken in a browser are not frames from the app.
 
-It drives the page the same way the gate does (same CDP plumbing, imported rather than copied), switches
-each mode with the mode bar's own buttons, and takes the frame with adb, so what lands in the artifact is
-what the emulator composited, not what the page believes it painted.
+The modes are switched by tapping the rail, which is what a person does, rather than by calling the page's
+own function over the devtools socket. The first run of this workflow drove the page over CDP and lost the
+socket after the first mode, so it captured one frame and reported success; a tap cannot lose a socket, and
+the devtools connection is now used only for the numbers and is allowed to fail without losing a frame.
 
 Environment: PKG (package id, from the APK's manifest), EXPECT_LANG (base tag of the device locale),
 FRAMES_DIR (where the PNGs go, default frames).
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -26,18 +28,27 @@ OUT = os.environ.get('FRAMES_DIR', 'frames')
 LANG = (os.environ.get('EXPECT_LANG', '') or 'ar').strip().lower()
 MODES = ('edit', 'photo', 'broadcast', 'studio')
 
-# The rail, read from the page at the same moment the frame is taken: a label that is clipped in the DOM
-# and a label that is clipped on the glass are the same defect, and this says which one it is.
+# The rail, read from the page: a label clipped in the DOM and a label clipped on the glass are the same
+# defect, and this says which one it is. Every rect is CSS px; the tap below converts with the ratio the
+# device reports, not with a guess.
 RAIL_JS = ("(function(){var b=document.getElementById('modeBar');if(!b)return JSON.stringify({err:'no bar'});"
            "var br=b.getBoundingClientRect();"
            "var btns=[].slice.call(b.querySelectorAll('button')).map(function(e){"
            "var l=e.querySelector('.ml'),r=e.getBoundingClientRect(),lr=l.getBoundingClientRect(),"
            "cs=getComputedStyle(l),lh=parseFloat(cs.lineHeight)||parseFloat(cs.fontSize)*1.2;"
            "return {mode:e.dataset.mode,label:l.textContent,w:Math.round(lr.width),"
+           "cx:r.left+r.width/2,cy:r.top+r.height/2,"
            "clip:l.scrollWidth-l.clientWidth,lines:Math.round(lr.height/lh),"
            "inside:(r.left>=br.left-0.5&&r.right<=br.right+0.5),on:e.classList.contains('on')};});"
            "return JSON.stringify({lang:document.documentElement.lang,dir:document.documentElement.dir,"
-           "win:innerWidth,barSW:b.scrollWidth,barCW:b.clientWidth,btns:btns});})()")
+           "win:innerWidth,winH:innerHeight,barSW:b.scrollWidth,barCW:b.clientWidth,btns:btns});})()")
+
+
+def physical_size():
+    """(width, height) of the glass in device px, read from the device."""
+    out = A.sh('adb shell wm size')
+    m = re.search(r'(\d+)x(\d+)', out)
+    return (int(m.group(1)), int(m.group(2))) if m else (1080, 2400)
 
 
 def screencap(path):
@@ -46,43 +57,62 @@ def screencap(path):
     return os.path.getsize(path)
 
 
+def read_rail(ws):
+    try:
+        v = A.ev(ws, RAIL_JS)
+        return json.loads(v) if v else {}
+    except Exception as e:
+        print('  rail read failed: %s' % e)
+        return {}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
-    print('device screen: %s' % A.sh('adb shell wm size').strip())
-    print('device density: %s' % A.sh('adb shell wm density').strip())
+    dev_w, dev_h = physical_size()
+    print('device screen: %s, density: %s' % (A.sh('adb shell wm size').strip(), A.sh('adb shell wm density').strip()))
     st, ws = A.launch(clear_saved=True)
     if not ws:
         print('FAIL: the app never came up with a page to drive')
         return 1
     print('settled: lang=%s dir=%s saved=%r, %d visible lines'
           % (st.get('lang'), st.get('dir'), st.get('saved'), len(A.lines_of(st))))
+    rail = read_rail(ws)
+    if not rail.get('btns'):
+        print('FAIL: the rail could not be read, so there is nothing to tap')
+        return 1
+    css_w = float(rail.get('win') or dev_w)
+    scale = dev_w / css_w
+    print('rail: lang=%s dir=%s, window %s css px, glass %d px, scale %.3f'
+          % (rail.get('lang'), rail.get('dir'), css_w, dev_w, scale))
+    by_mode = {b['mode']: b for b in rail['btns']}
     rows = []
     for mode in MODES:
-        clicked = A.ev(ws, "(function(){var b=document.getElementById('mb_%s');"
-                           "if(!b)return 'no button';b.click();return 'ok';})()" % mode)
+        b = by_mode.get(mode)
+        if not b:
+            print('%s: FAIL no rail button for this mode' % mode)
+            return 1
+        x, y = int(round(b['cx'] * scale)), int(round(b['cy'] * scale))
+        A.sh('adb shell input tap %d %d' % (x, y))
         time.sleep(2.5)
-        rail = A.ev(ws, RAIL_JS)
-        try:
-            rail = json.loads(rail) if rail else {}
-        except Exception:
-            rail = {}
         path = os.path.join(OUT, '%s-%s.png' % (LANG or 'xx', mode))
         size = screencap(path)
-        print('%s: clicked=%s -> %s (%d bytes)' % (mode, clicked, path, size))
-        print('  rail: lang=%s dir=%s bar %d/%d  %s'
-              % (rail.get('lang'), rail.get('dir'), rail.get('barCW') or 0, rail.get('barSW') or 0,
-                 ' | '.join('%s %r w=%d clip=%d lines=%d inside=%s%s'
-                            % (b.get('mode'), b.get('label'), b.get('w'), b.get('clip'), b.get('lines'),
-                               b.get('inside'), ' ON' if b.get('on') else '')
-                            for b in (rail.get('btns') or []))))
-        rows.append({'mode': mode, 'frame': path, 'bytes': size, 'rail': rail})
+        print('%s: tapped (%d,%d) -> %s (%d bytes)' % (mode, x, y, path, size))
+        rows.append({'mode': mode, 'tap': [x, y], 'frame': path, 'bytes': size})
+    # Numbers, after the frames are safe. A dead socket costs the rail read, never a frame.
+    rail2 = read_rail(ws)
+    if rail2.get('btns'):
+        rail = rail2
+    for b in rail.get('btns') or []:
+        print('  rail %-9s %-12r w=%d clip=%d lines=%d inside=%s%s'
+              % (b.get('mode'), b.get('label'), b.get('w') or 0, b.get('clip') or 0, b.get('lines') or 0,
+                 b.get('inside'), ' ON' if b.get('on') else ''))
     with open(os.path.join(OUT, 'rail-%s.json' % (LANG or 'xx')), 'w') as f:
-        json.dump({'lang': LANG, 'device': A.sh('adb shell wm size').strip(), 'modes': rows}, f, indent=1)
-    bad = [b for r in rows for b in ((r['rail'] or {}).get('btns') or [])
-           if b.get('clip') or (b.get('lines') or 1) > 1 or not b.get('inside')]
-    print('FRAMES: %d mode(s) captured in %s, %d label(s) clipped, wrapped or outside the rail'
-          % (len(rows), LANG, len(bad)))
-    return 0 if len(rows) == len(MODES) else 1
+        json.dump({'lang': LANG, 'device': A.sh('adb shell wm size').strip(), 'rail': rail, 'modes': rows}, f, indent=1)
+    bad = [b for b in (rail.get('btns') or []) if b.get('clip') or (b.get('lines') or 1) > 1 or not b.get('inside')]
+    missing = [r for r in rows if not (os.path.exists(r['frame']) and r['bytes'] > 1000)]
+    print('FRAMES: %d/%d mode(s) captured in %s, %d label(s) clipped, wrapped or outside the rail'
+          % (len(rows) - len(missing), len(MODES), LANG, len(bad)))
+    return 0 if (not missing and len(rows) == len(MODES)) else 1
 
 
 if __name__ == '__main__':

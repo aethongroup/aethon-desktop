@@ -83,7 +83,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
-            set -e
+            set -euo pipefail
             python3 -m pip install --quiet websocket-client
             echo "--- emulator api level $(adb shell getprop ro.build.version.sdk), requested locale ${{ inputs.device_locale }}"
             adb root || true
@@ -94,7 +94,10 @@ jobs:
             sleep 25
             echo "--- device locale now: $(adb shell getprop persist.sys.locale)"
             adb install -r apk/*.apk
+            # pipefail, because the first run of this workflow lost the devtools socket after the first
+            # mode, and `| tee` handed the step tee's exit status: one frame captured, run reported success.
             FRAMES_DIR=frames python3 tools/device/locale_frames.py | tee frames.txt
+            test "$(ls frames/*.png 2>/dev/null | wc -l)" -eq 4 || { echo "FAIL: fewer than four frames"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         if: always()
