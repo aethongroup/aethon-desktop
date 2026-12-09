@@ -7,29 +7,26 @@ was 2.3.0 (versionCode 14) and the repository's own site/version.json still said
 agent had deployed a 2.4 candidate to the same Pages project. A phone following that banner
 downloads a build nobody published, nobody tested on a device, and nobody can find again.
 
-So the pointer is checked against the releases, not against itself: every field it names has to
-match a published, non-draft release asset with the same sha256. A pointer that resolves to
-nothing is not a smaller update - it is a broken promise rendered as a button.
+So the pointer is checked against the releases, not against itself: the versionName, versionCode
+and sha256 it names have to match a published, non-draft release asset, and the pointer's own
+download URL has to serve those same bytes. A pointer that resolves to nothing is not a smaller
+update - it is a broken promise rendered as a button.
+
+Exit codes, because a check that cannot run must never read as a pass:
+  0  a published release carries exactly the bytes the pointer names, and the URL serves them
+  1  the pointer and the releases disagree (a real defect, established from both sides)
+  2  the check could not be made: no pointer, unreadable pointer, unreachable URL, no token,
+     no releases to compare against
 
 Usage:
   check-update-pointer.py --pointer https://alhayat-789.pages.dev/version.json \
-      --repo aethongroup/aethon-desktop --tag-prefix alhayat-android-v [--token-env GH_TOKEN]
-
-  --pointer may be a URL or a path to a version.json.
-  --tag-prefix selects which releases can answer for the pointer.
-
-Exit 0 only when a published release carries the exact bytes the pointer names, and the pointer's
-own download URL serves those bytes.
-Exit 1 when it does not.
-Exit 2 when the check could not run (no pointer readable, no token): a check that cannot run is
-not a pass.
+      --repo aethongroup/aethon-desktop --tag-prefix alhayat-android-v
 """
 import argparse
 import hashlib
 import json
 import os
 import sys
-import urllib.error
 import urllib.request
 
 API = 'https://api.github.com'
@@ -60,7 +57,8 @@ def published_releases(repo, tag_prefix, token):
     out = []
     page = 1
     while page <= 5:
-        data = json.loads(fetch('%s/repos/%s/releases?per_page=100&page=%d' % (API, repo, page), token).decode('utf-8'))
+        url = '%s/repos/%s/releases?per_page=100&page=%d' % (API, repo, page)
+        data = json.loads(fetch(url, token).decode('utf-8'))
         if not data:
             break
         for rel in data:
@@ -83,6 +81,26 @@ def asset_sha(asset, token):
     return sha256_of_bytes(body), 'downloaded %d bytes' % len(body)
 
 
+def tag_version(tag, prefix):
+    t = tag[len(prefix):] if prefix and tag.startswith(prefix) else tag
+    return t.lstrip('vV')
+
+
+def version_agrees(tag_ver, pointer_ver):
+    """Agree when equal, allowing a trailing .0 on either side ('2.3' against '2.3.0')."""
+    a = (tag_ver or '').strip().lower()
+    b = (pointer_ver or '').strip().lower()
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    for short, long_ in ((b, a), (a, b)):
+        if long_.startswith(short + '.'):
+            rest = [p for p in long_[len(short) + 1:].split('.') if p]
+            return all(p == '0' for p in rest)
+    return False
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument('--pointer', required=True)
@@ -93,39 +111,46 @@ def main(argv):
     args = ap.parse_args(argv[1:])
 
     token = os.environ.get(args.token_env) or ''
+
     try:
         pointer = read_pointer(args.pointer, token)
     except Exception as exc:
         print('NO CHECK: the pointer %s could not be read: %s' % (args.pointer, exc))
         return 2
+    if not isinstance(pointer, dict):
+        print('NO CHECK: the pointer %s is not a JSON object' % args.pointer)
+        return 2
 
-    print('pointer: versionName %s versionCode %s size %s' % (
-        pointer.get('versionName'), pointer.get('versionCode'), pointer.get('size')))
-    print('pointer: sha256 %s' % pointer.get('sha256'))
-    print('pointer: apk %s' % pointer.get('apk'))
-
-    want = (pointer.get('sha256') or '').lower()
-    if not want:
-        print('FAIL: the pointer names no sha256, so nothing can be verified against it')
+    p_ver = str(pointer.get('versionName') or '')
+    p_code = str(pointer.get('versionCode') or '')
+    p_sha = (pointer.get('sha256') or '').lower()
+    p_size = str(pointer.get('size') or '')
+    apk_url = pointer.get('apk') or ''
+    print('pointer %s' % args.pointer)
+    print('  versionName %r versionCode %r size %r' % (p_ver, p_code, p_size))
+    print('  sha256      %s' % (p_sha or '(none)'))
+    print('  apk         %s' % (apk_url or '(none)'))
+    if not p_sha:
+        print('FAIL: the pointer names no sha256, so no release could be matched to it')
+        return 1
+    if not p_ver or not p_code:
+        print('FAIL: the pointer names no versionName or versionCode, so it does not say what build it offers')
         return 1
 
-    # The pointer's own download has to serve the bytes it names, or the banner lies even when a
-    # release matches.
-    apk_url = pointer.get('apk') or ''
     if apk_url.startswith('http'):
         try:
             body = fetch(apk_url, token)
-            got = sha256_of_bytes(body)
-            if got != want:
-                print('FAIL: %s serves %s (%d bytes), not the %s the pointer names'
-                      % (apk_url, got, len(body), want))
-                return 1
-            print('PASS: the pointer\'s download serves the bytes it names (%s)' % got)
         except Exception as exc:
-            print('FAIL: the pointer\'s download %s could not be read: %s' % (apk_url, exc))
+            print('NO CHECK: the pointer download %s could not be read: %s' % (apk_url, exc))
+            return 2
+        served = sha256_of_bytes(body)
+        if served != p_sha:
+            print('  its download serves %s (%d bytes)' % (served, len(body)))
+            print('FAIL: the pointer names %s but its own URL serves %s' % (p_sha, served))
             return 1
+        print('  its download serves the bytes it names (%d bytes)' % len(body))
     else:
-        print('NOTE: the pointer names no download URL, so only the release side can be checked')
+        print('  no download URL in the pointer, so only the release side can be checked')
 
     if not token:
         print('NO CHECK: no %s in the environment, so the releases could not be listed' % args.token_env)
@@ -136,13 +161,16 @@ def main(argv):
     except Exception as exc:
         print('NO CHECK: the releases of %s could not be listed: %s' % (args.repo, exc))
         return 2
-
     if not releases:
-        print('FAIL: %s has no published release with a tag starting %s, so the pointer names a build nobody can get'
-              % (args.repo, args.tag_prefix or '(any)'))
-        return 1
+        print('NO CHECK: %s lists no published release with a tag starting %r, so there is nothing '
+              'to compare the pointer against' % (args.repo, args.tag_prefix))
+        return 2
 
+    print('compared against %d published %s release(s) in %s:' % (len(releases), args.tag_prefix or '', args.repo))
+    match = None
     for rel in releases:
+        tag = rel.get('tag_name') or ''
+        tv = tag_version(tag, args.tag_prefix)
         for asset in rel.get('assets') or []:
             name = asset.get('name') or ''
             if not name.lower().endswith(args.asset_suffix):
@@ -150,23 +178,28 @@ def main(argv):
             try:
                 sha, how = asset_sha(asset, token)
             except Exception as exc:
-                print('  %s %s: could not be hashed (%s)' % (rel['tag_name'], name, exc))
+                print('  %-28s %-24s could not be hashed (%s)' % (tag, name, exc))
                 continue
-            if sha == want:
-                print('PASS: %s %s carries the bytes the pointer names (%s, %s)'
-                      % (rel['tag_name'], name, sha, how))
-                return 0
+            sha_ok = sha == p_sha
+            ver_ok = version_agrees(tv, p_ver)
+            print('  %-28s %-24s version %-8s %s bytes  sha256 %s' % (tag, name, tv, asset.get('size'), sha))
+            print('    pointer versionName %s vs tag %s -> %s ; pointer sha256 -> %s%s'
+                  % (p_ver, tv, 'match' if ver_ok else 'DIFFERS', 'match' if sha_ok else 'DIFFERS',
+                     '' if how != 'api digest' else ' (compared on the API digest)'))
+            if sha_ok and ver_ok and match is None:
+                match = (tag, name, sha)
+            elif sha_ok and not ver_ok:
+                print('    NOTE: the bytes match but the tag says version %s and the pointer says %s'
+                      % (tv, p_ver))
+
+    if match:
+        print('PASS: %s %s is published and carries exactly the bytes the pointer names (%s)'
+              % (match[0], match[1], match[2]))
+        return 0
 
     print('FAIL: no published release carries the bytes the pointer names.')
-    print('      the pointer offers versionName %s versionCode %s sha256 %s'
-          % (pointer.get('versionName'), pointer.get('versionCode'), want))
-    print('      published %s releases and their APKs:' % (args.tag_prefix or ''))
-    for rel in releases:
-        for asset in rel.get('assets') or []:
-            if (asset.get('name') or '').lower().endswith(args.asset_suffix):
-                print('        %s %s %s bytes %s' % (rel['tag_name'], asset['name'],
-                                                     asset.get('size'), asset.get('digest') or 'no digest'))
-    print('      a phone following that banner installs a build that was never published')
+    print('      the pointer offers versionName %s versionCode %s sha256 %s' % (p_ver, p_code, p_sha))
+    print('      a phone following that banner installs a build nobody published')
     return 1
 
 

@@ -48,6 +48,16 @@ on:
         required: false
         default: '40'
         type: string
+      candidate_asset_id:
+        description: Release asset id holding the candidate APK (a draft release's asset is not public). Use when the bytes are handed over rather than built here.
+        required: false
+        default: ''
+        type: string
+      device_profile:
+        description: AVD device profile. pixel_2 is 1080x1920; pixel_6 is 1080x2400 for a tall phone ratio.
+        required: false
+        default: pixel_2
+        type: string
       expected_sha256:
         description: sha256 the downloaded APK must have. Empty skips the check; a mismatch stops the run.
         required: false
@@ -55,7 +65,10 @@ on:
         type: string
 
 permissions:
-  contents: read
+  # contents: write is here for one reason: a draft release's asset cannot be read with read
+  # scope, and a candidate handed over before publication lives exactly there. Nothing in this
+  # workflow writes anything.
+  contents: write
   actions: read
 
 jobs:
@@ -73,20 +86,24 @@ jobs:
           REPO="${{ inputs.release_repo }}"; [ -n "$REPO" ] || REPO="${{ github.repository }}"
           RUN="${{ inputs.candidate_run_id }}"
           TAG="${{ inputs.release_tag }}"
+          ASSET="${{ inputs.candidate_asset_id }}"
           mkdir -p apk
           # A build that has not been published yet is exactly the build worth testing: waiting for
           # a release to test it means the untested bytes are already the ones a phone downloads.
           # So this takes either a release or the artifact of the run that built the candidate, and
           # refuses to guess when neither or both are named.
-          if [ -n "$RUN" ] && [ -n "$TAG" ]; then
-            echo "FAIL: give either release_tag or candidate_run_id, not both"
+          NAMED=0
+          [ -n "$RUN" ] && NAMED=$((NAMED+1))
+          [ -n "$TAG" ] && NAMED=$((NAMED+1))
+          [ -n "$ASSET" ] && NAMED=$((NAMED+1))
+          if [ "$NAMED" -ne 1 ]; then
+            echo "FAIL: name exactly one of release_tag, candidate_run_id or candidate_asset_id; $NAMED were given"
             exit 1
           fi
-          if [ -z "$RUN" ] && [ -z "$TAG" ]; then
-            echo "FAIL: neither a release tag nor a build run was named, so there is no APK to test"
-            exit 1
-          fi
-          if [ -n "$RUN" ]; then
+          if [ -n "$ASSET" ]; then
+            gh api -H "Accept: application/octet-stream" "/repos/$REPO/releases/assets/$ASSET" > apk/candidate.apk
+            echo "took the candidate from release asset $ASSET"
+          elif [ -n "$RUN" ]; then
             ART="${{ inputs.candidate_artifact }}"
             if [ -n "$ART" ]; then
               gh run download "$RUN" --repo "$REPO" -n "$ART" -D apk
@@ -192,7 +209,7 @@ jobs:
           api-level: 34
           target: google_apis
           arch: x86_64
-          profile: pixel_2
+          profile: ${{ inputs.device_profile }}
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -camera-back none -camera-front none
           script: |
