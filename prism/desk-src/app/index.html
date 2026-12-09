@@ -4556,7 +4556,14 @@ function ensureAudioGraph(){
   return true;
 }
 async function exportWebm(end){
-  const canvas=$("preview");
+  /* The export gets a canvas of its own and nothing but the compositor draws to it. This used to record
+     the editor's preview canvas, so every overlay drawPreview painted - the selection outline, the grid,
+     hover handles - landed inside the file. A dashed selection box shipped in an export that way. Hiding
+     the overlays for the duration of the export would have papered over it and left the next overlay to
+     be discovered the same way, so the preview stays a preview and the file is drawn from the timeline. */
+  const canvas=document.createElement("canvas");
+  canvas.width=S.W;canvas.height=S.H;
+  const ectx=canvas.getContext("2d");
   const vs=canvas.captureStream(S.fps);
   let stream=vs;
   let withAudio=false;
@@ -4568,14 +4575,22 @@ async function exportWebm(end){
   const rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:8e6}:undefined);
   const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
   const stopped=new Promise(r=>rec.onstop=r);
-  S.t=0;drawPreview();
+  S.t=0;
+  renderFrame(ectx,0,S.W,S.H);
+  let raf=0;
+  const paint=()=>{ try{renderFrame(ectx,S.t,S.W,S.H);}catch(e){} raf=requestAnimationFrame(paint); };
+  raf=requestAnimationFrame(paint);
   rec.start(250);
   setStage(T("expRender"));setBar(0.05);
   play();
-  await new Promise(res=>{const iv=setInterval(()=>{
-    setBar(0.05+0.9*(S.t/Math.max(end,0.01)));
-    if(!S.playing||xCancel){clearInterval(iv);res();}
-  },200);});
+  try{
+    await new Promise(res=>{const iv=setInterval(()=>{
+      setBar(0.05+0.9*(S.t/Math.max(end,0.01)));
+      if(!S.playing||xCancel){clearInterval(iv);res();}
+    },200);});
+  }finally{
+    if(raf)cancelAnimationFrame(raf);
+  }
   if(xCancel)throw"cancel";
   rec.stop();await stopped;
   const blob=new Blob(chunks,{type:"video/webm"});
