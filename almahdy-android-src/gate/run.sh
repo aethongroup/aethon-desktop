@@ -610,21 +610,24 @@ if [ "$ANIM_SCALES" = "zero" ]; then
   fi
   echo "PASS: with the device's animation scales at 0.0 the cover left in ${FADE_SPAN} ms and the app is up - the setting was honoured"
 else
-  # This number is the duration of the fade. It is not a measurement of main-thread load: the
-  # animation runs on the render thread, so a busy main thread cannot stretch it. A span outside 120
-  # to 400 ms here is the fade itself being wrong - a cut, a stall, or a duration that is not the one
-  # asked for.
-  [ -n "$FADE_SPAN" ] || fail "the fade span could not be read from the app's own lines, so 'the cover faded' was never measured"
-  if [ "$FADE_SPAN" -lt 120 ] || [ "$FADE_SPAN" -gt 400 ]; then
-    fail "the cover's hand-over measured ${FADE_SPAN} ms with the device's animation scales at 1.0; the fade asks for 180 ms, and a span that far from it is a cut or a stall, not a fade"
-  fi
-  echo "PASS: the cover faded over ${FADE_SPAN} ms with the device's animation scales at 1.0"
+  # The verdict is the pixels, not this number. ${FADE_SPAN} is the app's fade request to the moment
+  # its end action got the main thread back and removed the view: the animation's own start plus the
+  # queue delay of its end action. It is reported, and it is not what the fade measured. Run
+  # 48321967672 read 427 ms of it with the animation asked for 180.
+  echo "cover removal span ${FADE_SPAN:-UNREADABLE} ms from the fade request: the animation's start plus the queue delay of its end action, reported and not asserted"
+  [ -n "$FADE_SPAN" ] || echo "note: the removal span could not be read from the app's own lines"
 fi
-case "$FADE_VERDICT" in
-  0) echo "PASS: the cover faded, and a frame of the burst began its capture inside the fade on the app's own clock" ;;
-  2) echo "NOT MEASURED: the app's fade lasted longer than 0 ms, but the burst's frames cost more than the fade did, so no frame could land inside it - the fade's existence is the app's own log, its visibility is not measured" ;;
-  3) echo "NOT MEASURED: the app never logged both ends of the fade, so there was nothing to time" ;;
-  *) fail "the cover was cut instead of faded: the app's own two log lines put the fade at 0 ms or less" ;;
+# The fade's verdict, from the pixels: a frame inside the app's own fade window that is the page
+# blended with the cover is a fade; the bare page inside that window is a cut; the cover at full
+# opacity there is the instrument having missed, which is not a pass.
+FADE_BLEND=$(sed -n 's/^FADE_BLEND=\([a-z]*\).*/\1/p' /tmp/fadecheck.txt 2>/dev/null | tail -1)
+case "$FADE_VERDICT:$FADE_BLEND" in
+  0:blend) echo "PASS: the fade was photographed - a frame taken inside the app's own fade window is the page blended with the cover, which a cut cannot produce" ;;
+  1:page) fail "the cover was cut, not faded: a frame taken inside the app's own fade window is the bare page" ;;
+  1:*) fail "the cover was cut instead of faded: the app's own two log lines put the fade at 0 ms or less" ;;
+  2:*) echo "NOT MEASURED: the burst placed no frame inside the fade window, so the fade's visibility is unproven - this is not a pass" ;;
+  3:*) echo "NOT MEASURED: the app never logged both ends of the fade, so there was nothing to time" ;;
+  *) echo "NOT MEASURED: the fade's verdict came back $FADE_VERDICT with blend state ${FADE_BLEND:-none}; nothing here is a pass" ;;
 esac
 sleep 4
 

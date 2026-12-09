@@ -2,12 +2,23 @@
 """Judge the event-triggered burst that photographs the app's opening cover fade.
 
 The question is narrow: when the app hands the screen over from its own cover to the page, does the
-cover fade or is it cut? It cannot be answered from the pictures, and that is worth writing down
-because it looks like it can. During a fade the frame is the page, already painted, with a
-semi-transparent cover over it, so trimming a frame down to "the ink that is not the fill colour"
-measures the page's own header and edges: on real frames from run 48286513165 that came back as
-310 dp and 317 dp of ink against an 83 dp mark. A check that reads the picture cannot tell "the
-cover is over the page" from "the page has dark pixels there".
+cover fade or is it cut?
+
+It is answered here from the pictures, but not by looking for ink. Trimming a frame down to "the ink
+that is not the fill colour" measures the page's own header and edges - on real frames from run
+48286513165 that came back as 310 dp and 317 dp against an 83 dp mark - and a check like that cannot
+tell "the cover is over the page" from "the page has dark pixels there".
+
+What it can do is compare two frames of the same burst, pixel for pixel, with the fill known:
+  a frame taken while the cover is fading is the page blended with the cover's fill, so it differs
+  from the bare page by part of the fill-to-page distance;
+  a cut is either the cover at full opacity (the fill, and the mark on it) or the bare page, never
+  something in between;
+  and a frame that is the bare page, taken inside the app's own fade window, is a cut - that is the
+  case this check exists for.
+The end action that removes the cover from the view tree runs on the main thread and is late by
+however busy that thread is, so it is not used as the verdict. It stays in the log, named for what it
+is: the animation's start plus the queue delay of its end action.
 
 What can be answered exactly is arithmetic on one clock. The app logs the fade's start and end in
 SystemClock.elapsedRealtime milliseconds; the burst stamps each frame's screencap with the device's
@@ -16,13 +27,15 @@ include suspend, so they are comparable, and a frame whose capture began inside 
 the cover was on screen at that moment. The app's uptimeMillis, which its firstframe and pagepaint
 numbers use, stops during deep sleep: it is a different clock and is not compared here.
 
-Exit: 0 a frame's capture began inside a fade that lasted longer than 0 ms.
-      1 the fade lasted 0 ms or less on the app's own clock - the hand-over is a cut again.
-      2 the fade existed but no frame's capture began inside it: the instrument could not reach it.
+Exit: 0 a frame inside the fade window shows the cover blended with the page.
+      1 the fade lasted 0 ms or less, or a frame inside the window shows the bare page: a cut.
+      2 the fade existed but no frame began its capture inside it, or the only frame inside it shows
+        the cover at full opacity: the instrument could not see the fade, which is not a pass.
       3 the app never logged both ends of the fade: nothing to time.
 """
 import os
 import re
+import subprocess
 import sys
 
 DENSITY = float(os.environ.get('FRAME_DENSITY', '2.625'))
@@ -46,6 +59,42 @@ def read_fade(path):
     except OSError:
         pass
     return start, end
+
+
+# The cover's own fill, from the app's launch package: the light fill of #f4efe8. A blended frame is
+# the page mixed with this colour, so the further a frame is from the page and the closer it is to
+# this, the more cover is on it.
+FILL = os.environ.get('COVER_FILL', '#f4efe8')
+
+
+def rmse(a, b):
+    """Root-mean-square difference between two images, on the 0-255 scale, or None."""
+    r = subprocess.run(['magick', 'compare', '-metric', 'RMSE', a, b, 'null:'],
+                       capture_output=True, text=True)
+    m = re.search(r'\(([0-9.]+)\)', r.stderr or '')
+    if not m:
+        return None
+    return float(m.group(1)) * 255.0
+
+
+def fill_image(path, out):
+    """A flat image in the cover's fill, the same size as the frame."""
+    r = subprocess.run(['magick', 'identify', '-format', '%wx%h', path],
+                       capture_output=True, text=True)
+    size = (r.stdout or '').strip()
+    if not size:
+        return None
+    r = subprocess.run(['magick', '-size', size, 'xc:' + FILL, out], capture_output=True, text=True)
+    return out if r.returncode == 0 else None
+
+
+# A frame this close to the bare page is the page: no cover over it at all. Tight on purpose - a
+# cover at 7 percent still moves every pixel by about four levels, and calling that "the page" would
+# turn the last tenth of a real fade into a cut.
+PAGE_RMSE = float(os.environ.get('FADE_PAGE_RMSE', '2.0'))
+# A frame this close to a flat fill is the cover at full opacity (the mark in the middle is the only
+# thing that moves it off the fill).
+FULL_RMSE = float(os.environ.get('FADE_FULL_RMSE', '12.0'))
 
 
 def read_frames(d):
@@ -99,18 +148,76 @@ def main():
               'millisecond is a cut, and this is the regression the burst exists to catch' % span)
         return 1
 
-    inside = [i for i, ub, ua in frames if start <= ub <= end]
-    if inside:
-        i = inside[0]
-        ub = [u for j, u, _ in frames if j == i][0]
-        print('PASS: frame f%02d began its capture %d ms into a %d ms fade, so the cover was on '
-              'screen then and is drawn, not cut' % (i, ub - start, span))
-        return 0
+    inside = [(i, ub, ua) for i, ub, ua in frames if start <= ub <= end]
+    if not inside:
+        print('NOT MEASURED: the fade lasted %d ms and no frame of the burst began its capture '
+              'inside it; the burst is slower than the fade, so whether the cover was visible is '
+              'unproven rather than failed' % span)
+        print('FADE_BLEND=none')
+        return 2
 
-    print('NOT MEASURED: the fade lasted %d ms and no frame of the burst began its capture inside '
-          'it; the burst is slower than the fade, so whether the cover was visible is unproven '
-          'rather than failed' % span)
-    return 2
+    i, ub, _ua = inside[0]
+    at = ub - start
+    print('FADE_BLEND_AT_MS=%d' % at)
+    print('frame f%02d began its capture %d ms into the %d ms fade window' % (i, at, span))
+
+    # The page, from the same burst: the first frame that began after the app logged the cover gone.
+    after = [(j, u) for j, u, _ in frames if u > end]
+    if not after:
+        print('NOT MEASURED: no frame of this burst was taken after the cover was gone, so there is '
+              'no bare page from the same launch to compare the fade against')
+        print('FADE_BLEND=none')
+        return 2
+    pj, pub = after[0]
+    fpath = os.path.join(d, 'f%02d.png' % i)
+    ppath = os.path.join(d, 'f%02d.png' % pj)
+    if not (os.path.exists(fpath) and os.path.exists(ppath)):
+        print('NOT MEASURED: the burst frames f%02d.png and f%02d.png are not both on disk, so the '
+              'pixels were not compared' % (i, pj))
+        print('FADE_BLEND=none')
+        return 2
+
+    d_page = rmse(fpath, ppath)
+    fpath_fill = fill_image(fpath, os.path.join(d, 'fill-%02d.png' % i))
+    d_fill = rmse(fpath, fpath_fill) if fpath_fill else None
+    print('blend: f%02d against the bare page (f%02d) differs by RMSE %.2f of 255; against the '
+          'cover\'s flat fill by %s'
+          % (i, pj, d_page if d_page is not None else -1.0,
+             ('%.2f' % d_fill) if d_fill is not None else 'unreadable'))
+    if d_page is None:
+        print('NOT MEASURED: the two frames could not be compared (ImageMagick returned no metric)')
+        print('FADE_BLEND=none')
+        return 2
+    print('FADE_BLEND_RMSE_PAGE=%.2f' % d_page)
+    if d_fill is not None:
+        print('FADE_BLEND_RMSE_FILL=%.2f' % d_fill)
+
+    if d_page <= PAGE_RMSE:
+        print('FAIL: f%02d was taken %d ms into the app\'s own fade window and it is the bare page '
+              '(%d ms from the frame it is compared with, RMSE %.2f): the cover was gone before the '
+              'fade window closed, which is a cut' % (i, at, pub - ub, d_page))
+        print('FADE_BLEND=page')
+        return 1
+    if d_fill is not None and d_fill <= FULL_RMSE:
+        print('NOT MEASURED: f%02d was taken %d ms into the fade window and it is the cover at full '
+              'opacity (RMSE %.2f from the flat fill): the window moved under the stamp, or the fade '
+              'had not begun. That is not a pass.'
+              % (i, at, d_fill))
+        print('FADE_BLEND=full')
+        return 2
+
+    # The fade ended somewhere between the last frame that still showed the cover blended and the
+    # first that showed the bare page. That gap bounds the fade from above at this cadence; it is not
+    # the fade's duration, and with a 320 ms screencap it can only ever be a bound.
+    bound = pub - ub
+    print('FADE_BLEND_WINDOW_MS=%d' % bound)
+    print('PASS: f%02d was taken %d ms into the fade and it is the page blended with the cover '
+          '(RMSE %.2f from the bare page, %.2f from the flat fill): the cover was drawn part way '
+          'over the page, which a cut cannot produce. The fade ended inside the %d ms before f%02d '
+          'showed the bare page, so that bounds it from above at this cadence'
+          % (i, at, d_page, d_fill if d_fill is not None else -1.0, bound, pj))
+    print('FADE_BLEND=blend')
+    return 0
 
 
 if __name__ == '__main__':
