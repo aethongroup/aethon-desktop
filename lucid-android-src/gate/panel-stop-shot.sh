@@ -243,7 +243,7 @@ for n in 1 2 3; do
   shot "panel-running-$n"
   FRONT_LINE=$(front)
   note "running: $FRONT_LINE"
-  note "packages in the running dump: $(pkgs "running-$n")"
+  note "packages in the early dump: $(pkgs "running-early-$n")"
   # The 1.9.84 photograph is why this exists. That run said the panel had been read while a task was
   # running, and the dump was the Settings screen, because the task had re-opened Settings over the
   # panel. A verdict about the panel has to prove the panel was the front-most window, not assume it.
