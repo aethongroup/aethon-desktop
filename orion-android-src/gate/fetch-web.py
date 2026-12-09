@@ -6,6 +6,7 @@ index.html and a 200, so a plain "did it return 200" check quietly packs two
 megabytes of HTML under the name of every icon. Each file is therefore checked
 against the bytes it must start with, and anything that fails is dropped.
 """
+import hashlib
 import json
 import os
 import re
@@ -195,6 +196,45 @@ if not_served:
     print('named by the page but not served by the site (reported, and left out):')
     for line in not_served:
         print('  ' + line)
+
+# ---------- the page version.json describes ----------
+# A build id is not an identity: on 2026-12-09 orion-web-v332 was served as two different pages, so
+# an APK could carry a page the site had already replaced while both sides said v332. version.json
+# carries indexSha256 and indexBytes when the site publishes them, and when it does the page just
+# fetched has to be that page - otherwise this bundle is a mixture of two deploys. When the fields
+# are absent the comparison is NOT MEASURED and says so: a null is never a pass, and a real hash is
+# never compared against a null field.
+try:
+    with open(DEST + '/version.json', encoding='utf-8') as f:
+        vj = json.load(f) or {}
+except Exception as exc:
+    vj = {}
+    print('NOT MEASURED: version.json could not be read (%s), so the page was not compared to it' % exc)
+page_bytes = open(DEST + '/index.html', 'rb').read()
+page_sha = hashlib.sha256(page_bytes).hexdigest()
+want_sha = str(vj.get('indexSha256') or '')
+want_bytes = vj.get('indexBytes')
+identity = ''
+if want_sha:
+    if want_sha != page_sha:
+        raise SystemExit(
+            'FAIL: version.json says the page is indexSha256 %s (%s bytes) and the page this build '
+            'fetched is %s (%s bytes). The site changed between the two fetches, so this bundle mixes '
+            'two deploys and no stamp can say which page it holds.'
+            % (want_sha, want_bytes, page_sha, len(page_bytes)))
+    if isinstance(want_bytes, int) and want_bytes != len(page_bytes):
+        raise SystemExit(
+            'FAIL: version.json says the page is %d bytes and the page this build fetched is %d, so '
+            'they are not the same file even though their hashes agreed' % (want_bytes, len(page_bytes)))
+    identity = 'measured: indexSha256 %s, %d bytes, build %s' % (page_sha, len(page_bytes), vj.get('build') or 'unknown')
+    print('page matches version.json: ' + identity)
+else:
+    identity = ('not measured: version.json carries no indexSha256 (build %s), so the page fetched was '
+                'not compared to the page version.json describes' % (vj.get('build') or 'unknown'))
+    print('NOT MEASURED: version.json carries no indexSha256 (build %s), so the page fetched was not '
+          'compared to the page version.json describes' % (vj.get('build') or 'unknown'))
+with open(DEST + '/page-identity.txt', 'w', encoding='utf-8') as f:
+    f.write(identity + '\npage sha256 %s, %d bytes\n' % (page_sha, len(page_bytes)))
 
 gone = []
 for line in served:
