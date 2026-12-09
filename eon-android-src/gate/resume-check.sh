@@ -27,6 +27,7 @@ ADB=${ADB:-adb}
 WINDOW=${WINDOW:-20}
 HOME_WAIT=${HOME_WAIT:-4}
 ATTEMPTS=${ATTEMPTS:-2}
+RELAUNCH_WAIT=${RELAUNCH_WAIT:-10}
 RAW="$EV/eon-resume-raw.txt"
 mkdir -p "$EV"
 
@@ -44,8 +45,23 @@ one_cycle() {
   local before after stamp t0 i
   before=$(pid_of)
   if [ -z "$before" ]; then
-    echo "resume: $PKG has no pid before HOME - it was not running to resume from"
-    return 1
+    # Run 48202967396 reached this point with no app at all: ActivityManager had killed it eight
+    # seconds earlier ("depends on provider com.google.android.gms/.fonts.provider.FontsProvider in
+    # dying proc com.google.android.gms.persistent"), the same death that produced run 48201285507's
+    # cold start. Nothing had been measured yet, so bring the app back once and measure the thing
+    # the check exists for. If it will not come back, that is the emulator's answer, not the page's.
+    echo "resume: $PKG was not running when the cycle started - the emulator had killed it; relaunching once"
+    $ADB shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+    for i in $(seq 1 "$RELAUNCH_WAIT"); do
+      sleep 1
+      before=$(pid_of)
+      [ -n "$before" ] && break
+    done
+  fi
+  if [ -z "$before" ]; then
+    echo "resume: $PKG did not come back after a relaunch, so there was nothing to resume and"
+    echo "        nothing was measured - the emulator destroyed the app before the check began"
+    return 2
   fi
   $ADB shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
   sleep "$HOME_WAIT"

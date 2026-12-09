@@ -25,7 +25,8 @@ case "${1:-}" in
       pidof*) n=$(cat "$state/n" 2>/dev/null || echo 0); n=$((n+1)); echo "$n" > "$state/n"
               v=$(echo "$FAKE_PIDS" | awk -v n="$n" '{print $n}')
               [ -n "$v" ] || v=$(echo "$FAKE_PIDS" | awk '{print $NF}')
-              echo "$v" ;;
+              # EMPTY is an app that is not running: pidof prints nothing at all.
+              [ "$v" = EMPTY ] || echo "$v" ;;
       date*)  echo "$FAKE_STAMP" ;;
       *)      true ;;
     esac ;;
@@ -59,7 +60,7 @@ t() { # name expected-rc pids stamp log
   rm -rf "$WORK/state"; mkdir -p "$WORK/state"
   out=$(PATH="$WORK/bin:$PATH" FAKE_STATE="$WORK/state" FAKE_PIDS="$3" FAKE_STAMP="$4" FAKE_LOGCAT="$5" \
         PKG=com.aethon.eon ACT=com.aethon.eon/.MainActivity EV="$WORK/ev" \
-        WINDOW=1 HOME_WAIT=0 ATTEMPTS=1 bash "$CHECK" 2>&1); rc=$?
+        WINDOW=1 HOME_WAIT=0 ATTEMPTS=1 RELAUNCH_WAIT=1 bash "$CHECK" 2>&1); rc=$?
   # the old check, as it was written: whole buffer, no timestamp, no pid
   if grep -q "after resume .*vis=visible hidden=false" "$5"; then old=0; else old=1; fi
   if [ "$rc" = "$2" ]; then printf 'ok   %-34s new rc=%s   old rc=%s\n' "$1" "$rc" "$old"
@@ -69,5 +70,9 @@ t "a real resume passes"              0 "5860 5860" "12-09 00:02:20.000" "$WORK/
 t "cold start names the emulator"     2 "5560 7160" "12-09 01:06:57.000" "$WORK/cold.txt"
 t "stale passing line does not count" 1 "7160 7160" "12-09 01:06:57.000" "$WORK/stale.txt"
 t "live process that never answers"   1 "7160 7160" "12-09 01:07:00.000" "$WORK/silent.txt"
-[ "$fail" = 0 ] && echo "resume-check: all four cases behave, and the two the old check got wrong are the two named above"
+# run 48202967396: the emulator killed the app before the cycle began (GMS again), so the check has
+# to bring it back and measure, not report a page fault for an app that was not there.
+t "killed before the cycle, relaunched" 0 "EMPTY 5860 5860" "12-09 00:02:20.000" "$WORK/good.txt"
+t "killed before the cycle, never back" 2 "EMPTY" "12-09 00:02:20.000" "$WORK/good.txt"
+[ "$fail" = 0 ] && echo "resume-check: all six cases behave - the cold start, the stale line and the killed app are the three the old check could not tell apart"
 exit "$fail"
