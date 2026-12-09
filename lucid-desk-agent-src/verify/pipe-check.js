@@ -6,9 +6,9 @@ const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
+const { defaultPipePath } = require('../src/pipe-path');
 
-const isWin = process.platform === 'win32';
-const pipePath = isWin ? '\\\\.\\pipe\\lucid-agent-check' : path.join(os.tmpdir(), 'lucid-agent-check.sock');
+const pipePath = defaultPipePath({ name: 'lucid-agent-check-' + process.pid });
 
 function out(obj) {
   process.stdout.write(JSON.stringify(obj) + '\n');

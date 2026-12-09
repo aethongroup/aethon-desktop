@@ -37,6 +37,16 @@ public class LucidInput {
     a[1].type = INPUT_KEYBOARD; a[1].ki.wVk = vk; a[1].ki.dwFlags = KEYEVENTF_KEYUP;
     SendInput(2, a, Marshal.SizeOf(typeof(INPUT)));
   }
+  public static void SendVkDown(ushort vk) {
+    INPUT[] a = new INPUT[1];
+    a[0].type = INPUT_KEYBOARD; a[0].ki.wVk = vk;
+    SendInput(1, a, Marshal.SizeOf(typeof(INPUT)));
+  }
+  public static void SendVkUp(ushort vk) {
+    INPUT[] a = new INPUT[1];
+    a[0].type = INPUT_KEYBOARD; a[0].ki.wVk = vk; a[0].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(1, a, Marshal.SizeOf(typeof(INPUT)));
+  }
 }
 "@
   $LEFTDOWN = 0x0002; $LEFTUP = 0x0004; $RIGHTDOWN = 0x0008; $RIGHTUP = 0x0010
@@ -72,12 +82,27 @@ public class LucidInput {
   }
 
   if ($Mode -eq 'key') {
-    $map = @{ enter = 0x0D; tab = 0x09; esc = 0x1B; escape = 0x1B; space = 0x20; backspace = 0x08; delete = 0x2E; up = 0x26; down = 0x28; left = 0x25; right = 0x27; home = 0x24; end = 0x23; pageup = 0x21; pagedown = 0x22; f1 = 0x70; f2 = 0x71; f3 = 0x72; f4 = 0x73; f5 = 0x74; f6 = 0x75 }
-    $parts = $Key.ToLower().Split('+')
-    $name = $parts[$parts.Count - 1].Trim()
-    if (-not $map.ContainsKey($name)) { @{ ok = $false; reason = 'unknown_key'; key = $Key } | ConvertTo-Json -Compress; exit 0 }
-    [LucidInput]::SendVk([uint16]$map[$name])
-    @{ ok = $true; key = $Key } | ConvertTo-Json -Compress
+    # "ctrl+shift+s", "enter", "f5", "a". Modifiers are held down around the key
+    # so combinations actually reach the app instead of a bare letter.
+    $map = @{ enter = 0x0D; tab = 0x09; esc = 0x1B; escape = 0x1B; space = 0x20; backspace = 0x08; delete = 0x2E; insert = 0x2D; up = 0x26; down = 0x28; left = 0x25; right = 0x27; home = 0x24; end = 0x23; pageup = 0x21; pagedown = 0x22; f1 = 0x70; f2 = 0x71; f3 = 0x72; f4 = 0x73; f5 = 0x74; f6 = 0x75; f7 = 0x76; f8 = 0x77; f9 = 0x78; f10 = 0x79; f11 = 0x7A; f12 = 0x7B }
+    $mods = @{ ctrl = 0x11; control = 0x11; shift = 0x10; alt = 0x12; win = 0x5B; meta = 0x5B }
+    $parts = @($Key.ToLower().Split('+') | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
+    if ($parts.Count -eq 0) { @{ ok = $false; reason = 'unknown_key'; key = $Key } | ConvertTo-Json -Compress; exit 0 }
+    $name = $parts[$parts.Count - 1]
+    $modVks = New-Object System.Collections.ArrayList
+    for ($i = 0; $i -lt $parts.Count - 1; $i++) {
+      if ($mods.ContainsKey($parts[$i])) { [void]$modVks.Add([uint16]$mods[$parts[$i]]) }
+      else { @{ ok = $false; reason = 'unknown_modifier'; key = $Key; modifier = $parts[$i] } | ConvertTo-Json -Compress; exit 0 }
+    }
+    $vk = $null
+    if ($map.ContainsKey($name)) { $vk = [uint16]$map[$name] }
+    elseif ($name.Length -eq 1 -and $name -match '^[a-z0-9]$') { $vk = [uint16][char]::ToUpper($name) }
+    if ($null -eq $vk) { @{ ok = $false; reason = 'unknown_key'; key = $Key } | ConvertTo-Json -Compress; exit 0 }
+    foreach ($m in $modVks) { [LucidInput]::SendVkDown($m) }
+    [LucidInput]::SendVkDown($vk)
+    [LucidInput]::SendVkUp($vk)
+    for ($i = $modVks.Count - 1; $i -ge 0; $i--) { [LucidInput]::SendVkUp([uint16]$modVks[$i]) }
+    @{ ok = $true; key = $Key; vk = $vk; modifiers = $modVks.Count } | ConvertTo-Json -Compress
     exit 0
   }
 

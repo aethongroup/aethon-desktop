@@ -10,6 +10,7 @@ const executors = require('./executors');
 const send = require('./send');
 const contactsMod = require('./contacts');
 const files = require('./files');
+const card = require('./card');
 
 function deferred() {
   let resolve;
@@ -107,13 +108,15 @@ class Agent {
 
     const planId = 'pl' + crypto.randomBytes(4).toString('hex');
     this.currentPlan = { planId, instruction, steps: plan.steps, needs: plan.needs || [], source: plan.source };
+    const publicSteps = this.publicSteps(plan.steps);
     this.emit({
       event: 'plan',
       planId,
       instruction,
       source: plan.source,
       needs: plan.needs || [],
-      steps: this.publicSteps(plan.steps)
+      steps: publicSteps,
+      card: card.planCard({ instruction, steps: publicSteps, lang: this.deps.lang })
     });
     this.state = 'awaiting_approval';
     this.emitState({ planId });
@@ -181,7 +184,8 @@ class Agent {
       cancel_label_ar: cons.cancel_label_ar,
       answers: ['deny', 'once', 'always'],
       default_answer: 'deny',
-      focus: 'cancel'
+      focus: 'cancel',
+      card: card.confirmCard({ step: req.step, lang: this.deps.lang })
     });
     const restore = () => { if (this.state === 'awaiting_permission') { this.state = was; this.emitState(); } };
     const origDecide = this.deps.perms.decide.bind(this.deps.perms);

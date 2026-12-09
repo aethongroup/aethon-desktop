@@ -17,8 +17,37 @@ $psDir = Join-Path (Split-Path -Parent $here) 'ps'
 $OutDir = [System.IO.Path]::GetFullPath($OutDir)
 $shotsDir = Join-Path $OutDir 'shots'
 New-Item -ItemType Directory -Path $shotsDir -Force | Out-Null
-$work = Join-Path $env:TEMP ('lucid-check-' + [guid]::NewGuid().ToString('substring(0,8)'))
-New-Item -ItemType Directory -Path $work -Force | Out-Null
+# Guid.ToString takes only N, D, B, P or X. ToString('substring(0,8)') throws,
+# and with ErrorActionPreference Continue that left $work null while three checks
+# below still tried to use it. Build the stamp first, then prove the directory
+# exists before any check runs.
+$stamp = ([guid]::NewGuid().ToString()).Substring(0, 8)
+$tmpRoot = $env:TEMP
+if (-not $tmpRoot) { $tmpRoot = $env:TMPDIR }
+if (-not $tmpRoot) { $tmpRoot = [System.IO.Path]::GetTempPath() }
+$work = Join-Path $tmpRoot ('lucid-check-' + $stamp)
+try { New-Item -ItemType Directory -Path $work -Force -ErrorAction Stop | Out-Null } catch { $work = $null }
+Write-Output ('[preflight] out=' + $OutDir + ' shots=' + $shotsDir + ' work=' + $work + ' stamp=' + $stamp)
+
+if (-not $work -or -not (Test-Path $work)) {
+  $pre = [ordered]@{
+    machine = $env:COMPUTERNAME
+    commit = $env:GITHUB_SHA
+    when = (Get-Date).ToString('s')
+    passed = 0
+    failed = 1
+    could_not_run = 0
+    green = $false
+    preflight = 'work_dir_unavailable'
+    work_dir = [string]$work
+    results = @()
+  }
+  $preJson = $pre | ConvertTo-Json -Depth 4
+  $noBom = New-Object System.Text.UTF8Encoding($false)
+  [System.IO.File]::WriteAllText((Join-Path $OutDir 'results.json'), $preJson, $noBom)
+  Write-Output $preJson
+  exit 1
+}
 
 $results = New-Object System.Collections.ArrayList
 
@@ -26,8 +55,9 @@ function Shot($name) {
   $out = Join-Path $shotsDir ($name + '.png')
   try {
     $r = & (Join-Path $psDir 'capture.ps1') -Out $out | ConvertFrom-Json
-    if ($r.ok -and (Test-Path $out)) { return $out }
+    if ($r.ok -and (Test-Path $out)) { $script:lastCapture = $r; return $out }
   } catch { }
+  $script:lastCapture = $null
   return $null
 }
 
@@ -66,7 +96,7 @@ Check 'capture' {
   $shot = Shot '01-desktop'
   if (-not $shot) { return @{ ok = $false; reason = 'capture_failed'; error = 'capture.ps1 did not produce a file' } }
   $len = (Get-Item $shot).Length
-  $dim = & (Join-Path $psDir 'capture.ps1') -Out (Join-Path $work 'probe.png') | ConvertFrom-Json
+  $dim = $script:lastCapture
   @{ ok = ($len -gt 1000); shot = $shot; bytes = $len; width = $dim.width; height = $dim.height; dpi = $dim.dpi }
 }
 
@@ -113,7 +143,7 @@ Check 'type-arabic-and-read-back' {
 Check 'ocr' {
   $target = Join-Path $shotsDir '04-arabic-typed.png'
   if (-not (Test-Path $target)) { $target = Join-Path $shotsDir '01-desktop.png' }
-  if (-not (Test-Path $target)) { return @{ ok = $false; reason = 'no_screenshot' } }
+  if (-not (Test-Path $target)) { return @{ status = 'could_not_run'; reason = 'no_screenshot_to_read'; note = 'capture did not produce an image to OCR' } }
   $r = & (Join-Path $psDir 'ocr.ps1') -Path $target -Lang 'ar' | ConvertFrom-Json
   if ($r.ok) {
     $text = (@($r.lines | ForEach-Object { $_.text }) -join ' ').Trim()
@@ -179,11 +209,13 @@ $summary = [ordered]@{
   failed = $failed
   could_not_run = $skipped
   green = ($failed -eq 0 -and $skipped -eq 0)
+  work_dir = [string]$work
   results = $results
 }
 $json = $summary | ConvertTo-Json -Depth 6
 $target = $OutFile
 if (-not $target) { $target = Join-Path $OutDir 'results.json' }
-[System.IO.File]::WriteAllText($target, $json, [System.Text.Encoding]::UTF8)
+$noBomOut = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($target, $json, $noBomOut)
 Write-Output $json
 if (-not $summary.green) { exit 1 }

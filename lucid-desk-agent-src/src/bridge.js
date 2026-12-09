@@ -2,6 +2,8 @@
 // The one entry point LUCID's desktop shell talks to. Newline-delimited JSON,
 // UTF-8, every message carries v:1, handshake on connect.
 const net = require('net');
+const fs = require('fs');
+const { isNamedPipe } = require('./pipe-path');
 
 const PROTOCOL = 1;
 
@@ -43,7 +45,21 @@ function createBridge(opts) {
   return {
     server,
     clients,
-    listen(pipePath) {
+    listen(pipePath, opts) {
+      const platform = (opts && opts.platform) || process.platform;
+      if (platform === 'win32' && !isNamedPipe(pipePath)) {
+        // A filesystem path here becomes a Unix domain socket, which Windows
+        // does not have. Say so instead of letting bind fail with EACCES.
+        return Promise.reject(new Error('win32 needs a named pipe like \\\\.\\pipe\\' + 'name, got: ' + pipePath));
+      }
+      if (platform !== 'win32') {
+        // A killed process leaves its socket file behind and the next bind fails
+        // with EADDRINUSE. Named pipes on Windows do not have this problem.
+        try {
+          const st = fs.statSync(pipePath);
+          if (st.isSocket()) fs.unlinkSync(pipePath);
+        } catch { }
+      }
       return new Promise((resolve, reject) => {
         server.once('error', reject);
         server.listen(pipePath, () => {

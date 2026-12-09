@@ -5,6 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createBridge } = require('./bridge');
+const { defaultPipePath } = require('./pipe-path');
 const { Agent } = require('./agent');
 const { Permissions } = require('./permissions');
 const planner = require('./planner');

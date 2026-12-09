@@ -9,19 +9,26 @@ const { Harness } = require('./helpers');
 const book = [{ name: 'سارة أحمد', channel: 'whatsapp' }];
 
 function showPlan(plan) {
-  console.log('  الخطة (' + plan.steps.length + ' خطوة):');
-  plan.steps.forEach((s, i) => {
-    console.log('   ' + (i + 1) + '. ' + s.label_ar + ' - ' + s.detail_ar + (s.gated ? '   [محتاج إذن]' : ''));
+  const c = plan.card;
+  console.log('  ' + (c ? c.title : 'الخطة') + '  [' + (c ? c.key + ', dir=' + c.dir : '') + ']');
+  const steps = c ? c.steps : plan.steps.map((s, i) => ({ n: i + 1, label: s.label_ar, detail: s.detail_ar, gated: s.gated }));
+  steps.forEach((s) => {
+    console.log('   ' + s.n + '. ' + s.label + ' - ' + s.detail + (s.gated ? '   [محتاج إذن]' : ''));
   });
+  if (c) console.log('   أزرار: [' + c.actions.start.label + '] [' + c.actions.stop.label + ']');
 }
 
 function showConfirm(evt) {
-  console.log('  بطاقة التأكيد:');
+  console.log('  بطاقة التأكيد:' + (evt.card ? '  [' + evt.card.key + ', dir=' + evt.card.dir + ']' : ''));
   console.log('   ' + evt.title_ar);
   evt.lines_ar.forEach((l) => console.log('    • ' + l));
   if (evt.irreversible) console.log('    ! ' + evt.irreversible_ar);
-  console.log('    [' + evt.cancel_label_ar + ']  [' + evt.confirm_label_ar + ']   (الافتراضي: ' + evt.default_answer + '، التركيز على: ' + evt.focus + ')');
-  console.log('    إجابات: ' + evt.answers.join(' / '));
+  if (evt.card) {
+    console.log('    أزرار: ' + evt.card.answers.map((a) => '[' + a.label + ']').join(' ') + '   (الافتراضي: ' + evt.card.default_decision + '، التركيز على: ' + evt.card.focus + ')');
+  } else {
+    console.log('    [' + evt.cancel_label_ar + ']  [' + evt.confirm_label_ar + ']   (الافتراضي: ' + evt.default_answer + ')');
+  }
+  if (evt.card) console.log('    ' + evt.card.foot);
 }
 
 function showLog(h) {

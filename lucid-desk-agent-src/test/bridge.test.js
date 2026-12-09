@@ -6,10 +6,12 @@ const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { startServer } = require('../src/index');
+const { defaultPipePath } = require('../src/pipe-path');
 const { fakeWin } = require('./helpers');
 
+// Windows has no Unix domain socket: the name has to be a named pipe there.
 function socketPath() {
-  return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lucid-pipe-')), 'agent.sock');
+  return defaultPipePath({ name: 'lucid-pipe-' + process.pid + '-' + Date.now() });
 }
 
 function connect(p) {
