@@ -11,8 +11,19 @@ on:
   workflow_dispatch:
     inputs:
       asset_id:
-        description: Release asset id of the x86_64 APK to measure
-        required: true
+        description: Release asset id of the x86_64 APK to measure. Leave empty when build_run_id is given.
+        required: false
+        default: ''
+        type: string
+      build_run_id:
+        description: Run id of a stash-build.yml run whose APK artifact to measure instead of a release asset. The source is that run's tree and the digest is that run's own, so anyone can rebuild it.
+        required: false
+        default: ''
+        type: string
+      build_artifact:
+        description: Artifact name the CI build uploaded
+        required: false
+        default: 'stash-test-apk'
         type: string
       want_sha256:
         description: sha256 the APK must have (a prefix is enough, e.g. 90168440). Empty measures whatever the asset is, and says so.
@@ -28,6 +39,8 @@ permissions:
   # The test APK lives on a draft release, and a draft's assets are only readable with write access:
   # with read the run dies at `gh api .../releases/assets/<id>` with 403 before it installs anything.
   contents: write
+  # and a CI-built APK is read out of the run that built it
+  actions: read
 jobs:
   emu:
     runs-on: ubuntu-latest
@@ -45,11 +58,34 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh api -H "Accept: application/octet-stream" \
-            "/repos/${{ github.repository }}/releases/assets/${{ inputs.asset_id }}" > stash.apk
+          ASSET="${{ inputs.asset_id }}"
+          RUNID="${{ inputs.build_run_id }}"
+          if [ -n "$ASSET" ] && [ -n "$RUNID" ]; then
+            echo "FAIL: give one source, not two - asset_id and build_run_id are both set"; exit 1
+          fi
+          if [ -z "$ASSET" ] && [ -z "$RUNID" ]; then
+            echo "FAIL: neither asset_id nor build_run_id was given, so there is no APK to measure"; exit 1
+          fi
+          if [ -n "$RUNID" ]; then
+            # A CI-built APK, taken from the run that built it rather than from a release. The source
+            # is the repo tree at that run's sha and the digest is the run's own, so anyone can
+            # rebuild it and check the same number - which a binary built in one sandbox is not.
+            rm -rf /tmp/ci-build; mkdir -p /tmp/ci-build
+            gh run download "$RUNID" -R "${{ github.repository }}" -n "${{ inputs.build_artifact }}" -D /tmp/ci-build
+            APK=$(find /tmp/ci-build -name '*.apk' | head -1)
+            [ -n "$APK" ] || { echo "FAIL: run $RUNID carries no APK in artifact ${{ inputs.build_artifact }}"; find /tmp/ci-build -type f | head; exit 1; }
+            cp "$APK" stash.apk
+            echo "apk from CI run $RUNID: $(basename "$APK")"
+          else
+            gh api -H "Accept: application/octet-stream" \
+              "/repos/${{ github.repository }}/releases/assets/$ASSET" > stash.apk
+          fi
           GOT=$(sha256sum stash.apk | cut -d' ' -f1)
           echo "apk: $(stat -c%s stash.apk) bytes sha256 $GOT"
           WANT="${{ inputs.want_sha256 }}"
+          if [ -z "$WANT" ] && [ -n "$RUNID" ]; then
+            echo "FAIL: this run measures a CI build and was given no want_sha256, so the APK was not held to the digest that build produced - a build nobody chose is not worth photographing"; exit 1
+          fi
           if [ -z "$WANT" ]; then
             echo "NOT MEASURED: no want_sha256 was given, so the APK was not held to a digest - this run measures whatever the asset carried, and that is not a run of a chosen build"
           else
