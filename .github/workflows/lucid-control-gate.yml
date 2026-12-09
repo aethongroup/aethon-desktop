@@ -65,10 +65,11 @@ jobs:
           {
             case "${GATE_EXIT:-missing}" in
               0) echo "GATE: PASS - the permission, the task, the stop and the 360 layout all held on an API 34 emulator." ;;
+              2) echo "HARNESS: FAULT (exit 2) - the gate could not measure the app: the accessibility service was not bound for at least one check, so this run is not a verdict on LUCID either way." ;;
               *) echo "GATE: FAILED (exit ${GATE_EXIT:-missing}) - a check did not pass, or the gate never ran." ;;
             esac
             echo
-            echo "Not covered by this run: any real phone, any OEM's Settings layout, the Android 13 'Allow restricted settings' screen (the gate writes the secure setting directly), and any task other than turning Wi-Fi on."
+            echo "Not covered by this run: any real phone, any OEM's Settings layout, the Android 13 'Allow restricted settings' screen (the gate sets that app-op directly, then verifies the service is bound before each check rather than trusting the setting), and any task other than turning Wi-Fi on."
           } >> "$GITHUB_STEP_SUMMARY"
 
       # The build workflow leaves its release as a draft so nothing can reach the download link before

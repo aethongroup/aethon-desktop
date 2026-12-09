@@ -24,8 +24,51 @@ FAILS=0
 mkdir -p "$OUT"
 elapsed() { echo "+$(( $(date +%s) - T0 ))s"; }
 adb_t() { timeout "${ADB_TIMEOUT:-90}" "$ADB" "$@"; }
-fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
+HARNESS_FAILS=0
+SERVICE_OK=1
+MEASURED=()
+fail() {
+  if [ "$SERVICE_OK" -eq 0 ]; then
+    echo "SKIP: not counted as an app failure - the accessibility service was not bound when this was measured: $*"
+    return
+  fi
+  echo "FAIL: $*"; FAILS=$((FAILS+1))
+}
 note() { echo "  $*"; }
+
+# Is the accessibility service actually bound, right now?
+#
+# A line in enabled_accessibility_services is not a bound service. The system unbinds on force-stop,
+# on a crash and on the user's own toggle, and it leaves the setting naming the service while it does
+# it - so the app's every look returns nothing and a check reads that as the app failing at something
+# it was never given the means to do. This run did exactly that: the Stop check force-stopped the app,
+# the setting still named the service, and the 360 check below then reported an app failure measured
+# with nothing bound.
+#
+# So every check that needs a screen to read asks this first. When the service is not bound the check
+# is a harness fault, counted separately, and the app is not blamed for it. The check's name is printed
+# with the verdict, so a log can say which checks were measured with the service verified bound.
+require_service() { # what the next check measures
+  local what="$1" i b d
+  adb_t shell settings put secure enabled_accessibility_services "$SVC" >/dev/null 2>&1
+  adb_t shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
+  for i in $(seq 1 20); do
+    d=$(adb_t shell dumpsys accessibility 2>/dev/null | tr '\n' ' ')
+    b=$(printf '%s' "$d" | sed -n 's/.*Bound services:{\([^}]*\)}.*/\1/p')
+    case "$b" in
+      *"LUCID phone control"*|*"com.aethon.lucid"*)
+        SERVICE_OK=1
+        MEASURED+=("$what")
+        echo "  service verified bound before: $what"
+        return 0 ;;
+    esac
+    sleep 1
+  done
+  SERVICE_OK=0
+  HARNESS_FAILS=$((HARNESS_FAILS+1))
+  echo "HARNESS: FAIL - the accessibility service is not bound (dumpsys accessibility bound services: ${b:-none}), so '$what' measured nothing. This is a harness fault, not an app verdict."
+  return 1
+}
 
 shot() {
   local sz
@@ -269,6 +312,8 @@ echo "HARNESS_OK=$HARNESS_OK" >> "${GITHUB_ENV:-/dev/null}" 2>/dev/null || true
 adb_t shell am force-stop com.android.settings >/dev/null 2>&1
 sleep 1
 
+require_service "the task: turn the Wi-Fi on" || true
+
 echo "== the task: turn the Wi-Fi on"
 adb_t shell svc wifi disable >/dev/null 2>&1
 wait_wifi 0 20 || fail "the emulator's Wi-Fi would not go off before the task, so the task had nothing to turn on"
@@ -334,6 +379,7 @@ wait_wifi 0 20 || note "wifi did not read as off before the stop test"
 open_panel soft
 tap_label "Start the task" || true
 sleep 1
+require_service "the Stop control" || true
 tap_label "Stop" || true
 sleep 3
 open_panel
@@ -391,8 +437,7 @@ fi
 echo "== the same screen at 360dp"
 adb_t shell wm density 480 >/dev/null 2>&1
 sleep 2
-adb_t shell settings put secure enabled_accessibility_services "$SVC" >/dev/null 2>&1
-adb_t shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
+require_service "the same screen at 360dp" || true
 open_panel
 dump_ui "$OUT/ui-360.xml"
 TXT=$(panel_text "$OUT/ui-360.xml")
@@ -420,6 +465,13 @@ adb_t logcat -d 2>/dev/null | grep -iE "FATAL EXCEPTION|AndroidRuntime.*$PKG" | 
 
 adb_t shell wm density reset >/dev/null 2>&1
 echo
+echo "checks measured with the service verified bound: ${#MEASURED[@]}"
+for m in "${MEASURED[@]}"; do echo "  bound: $m"; done
+if [ "$HARNESS_FAILS" -gt 0 ]; then
+  echo "HARNESS: FAIL - $HARNESS_FAILS check(s) could not be measured because the accessibility service was not bound ($(elapsed))."
+  echo "This run says nothing about the app: the checks that depend on a screen were measured with no service to read it. Fix the harness, then run it again."
+  exit 2
+fi
 if [ "$FAILS" -eq 0 ]; then
   echo "GATE: PASS - $(elapsed)"
   exit 0
