@@ -136,6 +136,7 @@ def classify(path):
 
 
 ts = {}
+focus = {}
 tspath = os.path.join(sys.argv[1], 'ts.txt')
 if os.path.exists(tspath):
     for line in open(tspath):
@@ -143,12 +144,49 @@ if os.path.exists(tspath):
         # Two fields is the older stamp (time after the capture). Three is the current one:
         # number, uptime before the screencap, uptime after it. The frame is dated from the
         # first reading, which is when the pixels were read, not when the slow write finished.
-        if len(bits) in (2, 3) and bits[0].isdigit():
+        # A fourth field onwards is the window that held focus when the pixels were read.
+        if len(bits) >= 3 and bits[0].isdigit():
             ts[int(bits[0])] = int(bits[1])
+            if len(bits) > 3:
+                focus[int(bits[0])] = ' '.join(bits[3:])
+        elif len(bits) == 2 and bits[0].isdigit():
+            ts[int(bits[0])] = int(bits[1])
+
+
+def fnum(path):
+    m = re.search(r'f(\d+)\.png$', os.path.basename(path))
+    return int(m.group(1)) if m else 0
+
+
+# A frame the app does not own cannot prove anything about what the app drew. The capture reads the
+# focused window with every frame, and a frame whose focus is a system dialog - the "isn't responding"
+# dialog, a permission prompt, the launcher - is dropped from every judgement below. Run 48286513165
+# is why: the strip failed a launch for a "blank window" over frames f08..f15 that were the system's
+# ANR dialog dimming the app's own screen, and the fill test cannot tell a dimmed screen from an empty
+# one. The rule the owner set is that a frame is only judged for surface if the app owns it.
+APP_ACTIVITY = os.environ.get('APP_ACTIVITY', 'com.aethon.almahdy/')
+owned, dropped = [], []
+for path in frames:
+    k = fnum(path)
+    f = focus.get(k)
+    if f and APP_ACTIVITY not in f:
+        dropped.append((k, path, f))
+    else:
+        owned.append(path)
+if dropped:
+    print('strip: %d of %d frames are not the app\'s own window and are not judged: %s'
+          % (len(dropped), len(frames),
+             '; '.join('%s owned by %s' % (os.path.basename(p), f) for _, p, f in dropped)))
+frames = owned
+if not frames and dropped:
+    print('NOT MEASURED: every one of the %d frames belongs to a window that is not the app\'s own, '
+          'so the strip has nothing of the app to judge' % len(dropped))
+    sys.exit(3)
 
 rows = []
 strict = {}
-for k, path in enumerate(frames, 1):
+for path in frames:
+    k = fnum(path)
     kind, colours, dom, box = classify(path)
     rows.append((k, path, kind, colours, dom, box))
     if kind == 'mark' and box is not None:

@@ -6,6 +6,12 @@
 # misses a 1.15 s launch entirely. Here every frame is taken on the device, so
 # the strip covers the whole start at a few frames a second.
 #
+# Each frame also carries the window that holds focus when the pixels are read. A frame of a system
+# dialog - the "isn't responding" dialog, a permission prompt, the launcher - says nothing about what
+# the app drew, and frames.py drops it for that reason (run 48286513165 failed a launch for a "blank
+# window" that was the ANR dialog dimming the app's own screen). The focus is read BEFORE the
+# screencap, so it belongs to the moment the framebuffer read begins.
+#
 # usage: sh /sdcard/coldframes.sh [frames]
 N=${1:-28}
 D=/sdcard/frames
@@ -23,9 +29,10 @@ while [ "$i" -lt "$N" ]; do
   i=$((i + 1))
   n=$(printf '%02d' "$i")
   UB=$(cut -d' ' -f1 /proc/uptime)
+  FW=$(dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus' | sed 's/^[[:space:]]*//')
   screencap -p $D/f$n.png
   UA=$(cut -d' ' -f1 /proc/uptime)
-  echo "$i $(awk -v a="$UB" -v b="$U0" 'BEGIN{printf "%d", (a-b)*1000}') $(awk -v a="$UA" -v b="$U0" 'BEGIN{printf "%d", (a-b)*1000}')" >> $D/ts.txt
+  echo "$i $(awk -v a="$UB" -v b="$U0" 'BEGIN{printf "%d", (a-b)*1000}') $(awk -v a="$UA" -v b="$U0" 'BEGIN{printf "%d", (a-b)*1000}') $FW" >> $D/ts.txt
 done
 echo "captured $i frames"
 cat $D/ts.txt

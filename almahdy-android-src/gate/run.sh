@@ -245,6 +245,25 @@ grep -q "pagepaint ms=" /tmp/almahdy-cold-log.txt \
 # so the number does not depend on how fast this device can screencap. mainthread-start.sh clears the
 # app's data first, so the launch measured is a cold start, and leaves the app installed and running
 # for the first-launch proof that follows.
+# Who owned the screen during the strip, said in the log rather than left in the artifact. A frame of
+# the system's "isn't responding" dialog is not evidence about what the app drew, and its presence in
+# the strip is evidence about the launch: it is the one line that says the app failed to answer the
+# main thread while the capture loop was loading the device.
+ANR_FRAMES=$(grep -c "Not Responding" /tmp/frames/ts.txt 2>/dev/null || true)
+ANR_FRAMES=${ANR_FRAMES:-0}
+echo "strip: $ANR_FRAMES frame(s) had the system's not-responding dialog in focus"
+if [ "$ANR_FRAMES" -gt 0 ] 2>/dev/null; then
+  adb root >/dev/null 2>&1 || true
+  adb wait-for-device >/dev/null 2>&1 || true
+  ANRFILE=$(adb shell ls -t /data/anr 2>/dev/null | tr -d '\r' | sed -n 1p)
+  if [ -n "${ANRFILE:-}" ]; then
+    echo "strip: the newest trace in /data/anr is $ANRFILE; its main thread:"
+    adb shell "cat /data/anr/$ANRFILE" 2>/dev/null | tr -d '\r' > ev/anr-trace.txt || true
+    awk '/^"main" /{p=1} p{print} /^$/{if(p)exit}' ev/anr-trace.txt | grep -E '^"main"|^ +at |native: #0[0-9]' | sed -n '1,24p' | sed 's/^/    /'
+  else
+    echo "strip: no trace in /data/anr, so what the main thread was doing is not recorded"
+  fi
+fi
 STRIP_FRAMES=$(ls /tmp/frames/*.png 2>/dev/null | wc -l | tr -d ' ' || true)
 STRIP_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/null || true)
 echo "--- cold start, measured on the app's own main thread"
