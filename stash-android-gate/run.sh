@@ -12,11 +12,25 @@ fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
 unmeasured() { echo "NOT MEASURED: $1"; UNMEASURED=$((UNMEASURED+1)); }
 note() { echo "  $*"; }
 shot() { # $1 = name
-  adb exec-out screencap -p > "ev/$1.png" 2>/dev/null
+  # Two hashes, one on each side of the pull. A hash taken only on the runner cannot tell "the screen
+  # did not change" from "the pull handed back the file from before", and on 9 Dec the gate raised the
+  # second as if it were the first. The device hashes its own screencap, the runner hashes what it
+  # pulled, and the focused window is recorded at the same moment: device and host agreeing means the
+  # pull is honest, and a device hash that moves while two pulled files match means the pull is stale.
+  local dev_sha host_sha focus
+  dev_sha=$(adb shell "screencap -p /sdcard/shot-$1.png >/dev/null 2>&1; sha256sum /sdcard/shot-$1.png 2>/dev/null" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+  adb pull "/sdcard/shot-$1.png" "ev/$1.png" >/dev/null 2>&1 || true
+  host_sha=$(sha256sum "ev/$1.png" 2>/dev/null | cut -d' ' -f1)
+  focus=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus' | sed 's/^ *//')
   local sz; sz=$(stat -c%s "ev/$1.png" 2>/dev/null || echo 0)
-  note "shot ev/$1.png ($sz bytes)"
+  note "shot ev/$1.png ($sz bytes) device-sha ${dev_sha:-unreadable} host-sha ${host_sha:-unreadable}"
+  note "focus at $1: ${focus:-unreadable}"
+  echo "$1 device=${dev_sha:-unreadable} host=${host_sha:-unreadable} ${focus:-unreadable}" >> ev/shots-focus.txt
   [ "$sz" -gt 0 ] && sha256sum "ev/$1.png" >> ev/shots.sha256
   [ "$sz" -gt 1000 ] || fail "the screencap for $1 came back empty ($sz bytes), so there is no photograph of that screen"
+  if [ -n "$dev_sha" ] && [ -n "$host_sha" ] && [ "$dev_sha" != "$host_sha" ]; then
+    fail "the pull for $1 is not the file the device hashed (device $dev_sha, pulled $host_sha), so ev/$1.png is not this screen and every capture pulled the same way is suspect"
+  fi
 }
 pswatch() { # $1 = label -> ev/ps-all-$1.txt (everything), ev/ps-$1.txt (matches), ev/ps-counts.txt
   # The engine runs as a child process of the app, and the app names its children itself: the run on
@@ -180,15 +194,22 @@ devicever() { adb shell dumpsys package "$PKG" 2>/dev/null | sed -n 's/.*version
 devicename() { adb shell dumpsys package "$PKG" 2>/dev/null | sed -n 's/.*versionName=\([^ ]*\).*/\1/p' | head -1 | tr -d '\r'; }
 
 if [ -z "$PUB" ] || [ ! -f "$PUB" ]; then
-  fail "no published APK was provided (PUBLISHED_APK='${PUB:-unset}'), so the install-over-the-published-app question was not asked - and a run that did not ask it is not a gate"
+  # A published APK that is not there is the environment not giving this run the thing to compare
+  # against: a question it could not ask, not a fact about our APK. Everything the device itself
+  # reports below is still PASS or FAIL.
+  unmeasured "the published app was not available to install first (PUBLISHED_APK='${PUB:-unset}'), so whether the new APK installs over it was not asked"
 else
   note "published apk: $PUB $(stat -c%s "$PUB") bytes sha256 $(sha256sum "$PUB" | cut -d' ' -f1)"
   NEW_CERT=$(certof "$APK"); PUB_CERT=$(certof "$PUB")
-  { echo "new apk cert: ${NEW_CERT:-unreadable}"
-    echo "published apk cert: ${PUB_CERT:-unreadable}"
+  # Printed empty when nothing was read: a plausible-looking default like "unreadable" is a value the
+  # check invented, and a value the check invented must never sit where a measured one goes.
+  { echo "new apk cert: $NEW_CERT"
+    echo "published apk cert: $PUB_CERT"
     echo "shipping cert: $SHIP_CERT"; } | tee ev/certs.txt | sed 's/^/  /'
-  if [ -z "$NEW_CERT" ] || [ -z "$PUB_CERT" ]; then
-    fail "the certificate of the new APK or of the published app could not be read, so whether this APK can install over the published app was not established"
+  if [ -z "$NEW_CERT" ]; then
+    fail "the new APK's own certificate could not be read, so nothing about whether it can install over the published app was established"
+  elif [ -z "$PUB_CERT" ]; then
+    unmeasured "the published app's certificate could not be read, so the two certificates were not compared"
   elif [ "$NEW_CERT" != "$PUB_CERT" ]; then
     fail "the new APK is signed by ${NEW_CERT} and the published app by ${PUB_CERT}: different certificates, so this APK cannot install over the published app and no update can be shipped from it"
   elif [ "$NEW_CERT" != "$SHIP_CERT" ]; then
