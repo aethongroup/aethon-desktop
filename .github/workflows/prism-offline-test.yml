@@ -1,16 +1,55 @@
 name: PRISM Android offline test
+# What this proves: with every radio off, the real app creates a project, saves it, restarts, and still
+# has the work. Two things made the old version unable to prove it. It checked out `ref: gate-prism-1045`,
+# a branch, and ran `prism-offline/gate.sh`, a script that existed only on that branch and was never on
+# main - so the tree it gated was not the tree that shipped, and on main the step had nothing to run. It
+# also installed a hardcoded prism145/PRISM-Android-1.0.45.apk. It now checks out the commit that
+# triggered the run, and installs the APK of the release tag the run names, so the verdict is about the
+# build being cut rather than about a December branch.
 on:
   workflow_dispatch:
+    inputs:
+      apk_tag:
+        description: Release tag whose APK is installed (for example prism-android-v1.0.106)
+        required: true
+        type: string
+      expected_sha256:
+        description: sha256 the APK must have. Empty skips the check; a mismatch stops the run.
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: read
+# Shares the language gate's queue: one emulator job at a time, because two on one host were the cause
+# of every short page read in the language gate.
+concurrency:
+  group: prism-android-language-gate
+  cancel-in-progress: false
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-        with: { ref: gate-prism-1045 }
+        with: { ref: '${{ github.sha }}' }
       - run: pip install websocket-client
+      - name: Take the published APK this run is about
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p prism145
+          gh release download "${{ inputs.apk_tag }}" --repo ${{ github.repository }} --pattern '*.apk' --dir prism145
+          APK=$(find prism145 -name '*.apk' | head -1)
+          test -n "$APK" || { echo "FAIL: ${{ inputs.apk_tag }} carries no APK"; exit 1; }
+          GOT=$(sha256sum "$APK" | cut -d' ' -f1)
+          echo "--- $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $GOT"
+          if [ -n "${{ inputs.expected_sha256 }}" ]; then
+            [ "$GOT" = "${{ inputs.expected_sha256 }}" ] || { echo "FAIL: the download is not the verified file"; exit 1; }
+            echo "PASS: the downloaded bytes are the verified bytes"
+          fi
+          echo "APK=$APK" >> "$GITHUB_ENV"
+          echo "APK_SHA256=$GOT" >> "$GITHUB_ENV"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
