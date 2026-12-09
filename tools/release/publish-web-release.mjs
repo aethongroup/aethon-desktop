@@ -240,6 +240,30 @@ async function main() {
   const tag = webTag(product, build, server);
   const assetName = `${product}-v${build}-web.zip`;
 
+  /* --verify-only: the routes are read on their own, after the feed and the static rules have been
+     asked for. /latest is answered from rules the router deploy generates, and those rules cannot
+     name a tag before the feed has been regenerated from it, so a publish and its verification are
+     two moments. The bytes are taken from the release the publish made, not from a local file, so
+     what is verified is what a person downloads. */
+  if (process.argv.includes('--verify-only')) {
+    const rel = await gh(`/repos/${repo}/releases/tags/${tag}`, { token });
+    const asset = (rel.assets || []).find(a => a.name === assetName);
+    if (!asset) {
+      console.log(`[web-release] FAIL: ${tag} carries no ${assetName}, so there is nothing to verify`);
+      process.exit(1);
+    }
+    const dl = await fetch(`https://api.github.com/repos/${repo}/releases/assets/${asset.id}`, {
+      headers: { authorization: 'token ' + token, accept: 'application/octet-stream', 'user-agent': 'datum-web-release' },
+    });
+    if (!dl.ok) {
+      console.log(`[web-release] FAIL: ${assetName} could not be downloaded for verification (${dl.status})`);
+      process.exit(1);
+    }
+    const buf = Buffer.from(await dl.arrayBuffer());
+    await verifyRoutes({ product, tag, worker, wantSize: buf.length, wantSha: sha256(buf) });
+    return;
+  }
+
   let bytes;
   if (zipPath && zipPath !== true) {
     bytes = readFileSync(String(zipPath));
@@ -297,6 +321,20 @@ async function main() {
   }
   if (!plan.needZip) console.log(`[web-release] the tag already carries ${assetName} with these exact bytes`);
 
+  if (process.argv.includes('--publish-only')) {
+    console.log('[web-release] published; the route verification is a separate step, because /latest is answered from static rules the router deploy generates and those cannot name this tag until the feed has been regenerated from it');
+    return;
+  }
+
+  await verifyRoutes({ product, tag, worker, wantSize, wantSha });
+}
+
+/* The route verification, as its own step. Run 48359108270 is why: the paired tag
+   lucid-web-vfb7d905-s72227a6 was created and its assets uploaded correctly, and the check failed
+   because /latest still pointed at the tag before it - the static rule had not been regenerated from
+   a feed that named the new tag yet. The publish is right; the order was wrong. */
+async function verifyRoutes({ product, tag, worker, wantSize, wantSha }) {
+
   /* Verify through the worker. refresh=1 bypasses its release-list cache, and the random `cb` gives the
      edge a different cache key for the response itself: /version answers with max-age=300, so without it
      a check seconds after a publish reads the previous build's body and calls a correct publish a
@@ -317,10 +355,10 @@ async function main() {
       file = { size: buf.length, sha256: sha256(buf) };
     }
   }
-  const verdict = judge({ product, build, tag, resolved: version, located, file, wantSize, wantSha });
+  const verdict = judge({ product, build: tag, tag, resolved: version, located, file, wantSize, wantSha });
   console.log('[web-release] ' + (verdict.ok ? 'PASS' : 'FAIL') + ': ' + verdict.why);
   if (!verdict.ok) process.exit(1);
-}
+} 
 
 /* The selftest drives judge() with fixtures. A guard that has never been seen to fail is not a guard,
    so each case below is one the check must reject, plus the one it must accept. */
