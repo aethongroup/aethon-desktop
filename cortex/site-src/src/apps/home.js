@@ -6,7 +6,17 @@ import { renderTvHome } from './tvhome.js';
 import { getPins, siteTile } from '../sitepins.js';
 import { applyPager } from '../pager.js';
 import { iconTile, mark, glyph } from '../icons.js';
-import { startDatumSignIn } from '../auth.js';
+/* The sign-in entry point is the shared one. This file used to import a local PKCE start; that copy
+   is gone, so the button calls the shared module on datumhq and nothing here knows a client id, a
+   redirect_uri or a verifier key. */
+const startDatumSignIn = () => {
+  const go = () => { if (window.DATUM_OAUTH) window.DATUM_OAUTH.start(location.pathname + location.search + location.hash); };
+  if (window.DATUM_OAUTH) return go();
+  const s = document.createElement('script');
+  s.src = 'https://datumhq.pages.dev/datum-oauth.v1.js?v=15874537';
+  s.onload = go;
+  document.head.appendChild(s);
+};
 import { hasNative, nativeApps, nativeTile, wireNative, filterNative, launchNative, pinned, setPinned, sheet } from '../native.js';
 import { wireIconMove, DEFAULT_DOCK } from '../iconmove.js';
 import { hiddenApps } from '../iconmenu.js';
