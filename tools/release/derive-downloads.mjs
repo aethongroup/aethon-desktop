@@ -856,6 +856,9 @@ if (CHECK_LINKS) {
   // retried with backoff and the second is not, and the verdict says which happened. If retries run
   // out that is still a failure: a row nobody could check is not a row that checked out.
   const ATTEMPTS = 3;
+  // 403 is deliberately not in this list: it is a verdict about the asset, not weather. If a 403 is
+  // ever seen passing on a retry, this list is what is wrong, not the feed - a rate limiter that
+  // answers 403 rather than 429 belongs here, and that observation is the reason to add it.
   const TRANSIENT_STATUS = new Set([0, 408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524]);
   // Test-only fault injection, so the retry path can be seen firing in a real run rather than described.
   // FEED_LINK_FAULT=transient fails the first attempt of the first row; =mismatch answers that row 404.

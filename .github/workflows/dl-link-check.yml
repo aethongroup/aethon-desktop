@@ -1,0 +1,38 @@
+name: Download feed link check (no deploy)
+# The generated-link check normally runs inside the deploy workflow, so proving both of its verdicts
+# meant putting a deploy behind them. This runs the check alone: a red here is a check's red, not a
+# deploy's, and that difference is the whole point of the gate it proves.
+#
+# Two verdicts, and they must not share a sentence:
+#   transient - the fetch threw, timed out, or answered 408/425/429/5xx. Retried three times with
+#               backoff; retries running out is still a failure.
+#   mismatch  - the row names a file that answers 404/403/410/400. Not retried, and the run stops on it.
+on:
+  workflow_dispatch:
+    inputs:
+      link_fault:
+        description: 'none, transient (first row fails its first attempt, must be retried and pass) or mismatch (first row answers 404, must fail at once)'
+        required: false
+        default: 'none'
+        type: string
+permissions:
+  contents: read
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The generated-link check, on its own
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FEED_LINK_FAULT: ${{ inputs.link_fault }}
+        run: |
+          set -euo pipefail
+          echo "fault: ${FEED_LINK_FAULT:-none}"
+          node tools/release/derive-downloads.mjs --out /tmp/feed --check-links
