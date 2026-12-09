@@ -92,16 +92,44 @@ a dialog is outside it by construction, and those are exactly the places an untr
 for months while the gate reports zero English. Walk the states the app can enter, write down the ones no
 gate visits, and keep that list next to the gates instead of reading a green as a clean surface.
 
+### The moments this app has
+
+A gate reads one moment. This is the list of moments PRISM has, and which of them anything reads:
+
+| moment | what a person sees | read by a gate |
+| --- | --- | --- |
+| a settled launch | the first screen | yes - the device gate, per locale |
+| a new build replacing an open tab | the update toast | no |
+| a language pack failing to load | the fallback toast, then English | no |
+| first launch | the intro card | no |
+| export running, export failing | the progress panel, the failure toast | no |
+| a save failing | the save toast | no |
+| sample clip generation failing | the sample toast | no |
+| auto-caption upload | progress, then its failure states | no |
+| Drive connect, upload, failure | the Drive panel's states | no |
+| an update being available | the update dialog | no |
+| being offline | the offline banner | no |
+| a scheduled marker firing | the marker toast | no |
+| the About, Appearance and Projects dialogs | whole screens of text | no |
+
+The key-set check (english-identical) is the only thing that covers a string in those moments, and it
+covers it by key, not by paint. A string with no key at all is invisible to every check in the repo,
+which is why the update toast survived three green language gates.
+
 ### Known gap: strings outside every gate
 
-Two user-visible strings are translated only in the inline tables (`en`, `ar`) and nowhere else. The 96
-pack files are keyed by the English source string, so a key they do not carry falls back to English:
+Five user-visible strings are translated only in the inline tables (`en`, `ar`). The 96 pack files are
+keyed by the English source string, so a key a pack does not carry falls back to English.
 
-| key | English | shipped in | packs translated |
-| --- | --- | --- | --- |
-| `t_updated` | PRISM was updated | en, ar inline | 0 of 96 |
-| `t_packFallback` | Language pack unavailable, showing English | en, ar inline | 0 of 96 |
+| key | English | packs |
+| --- | --- | --- |
+| `t_updated` | PRISM was updated | 96 owed |
+| `t_exportFailed` | Export failed | 96 owed |
+| `t_saveFailed` | Could not save the file | 96 owed |
+| `t_sampleFailed` | Sample failed: | 96 owed |
+| `t_packFallback` | Language pack unavailable, showing English | 96 never - dead by construction |
 
-192 pack entries are owed to the contextualised translator pass. Until they land, a user in any of those
-96 languages sees these two in English, and `t_packFallback` can only ever be translated from an inline
-table, because the moment it is needed is the moment the pack is missing.
+384 pack entries are owed to the contextualised translator pass. The fifth row is not debt and must not
+be chased: `t_packFallback` is shown only when a pack failed to load, so the pack that would carry its
+translation is the one that is missing. It can only ever be translated from an inline table, and its 96
+pack entries would be written, shipped and never read.
