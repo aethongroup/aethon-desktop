@@ -2,8 +2,11 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.24 - 2026-12-09
+- No visible change in the app itself; the installer in this build is the one that moves an existing Sentrix install to IDENT, keeps your data and leaves one entry in Add or remove programs. // لا تغيير ظاهر في التطبيق نفسه؛ المثبّت في البناء ده هو اللي بينقل نسخة Sentrix المثبتة لـIDENT، وبيحفظ بياناتك، ويسيب مدخل واحد في إضافة أو إزالة البرامج.
+
 ## 2.2.13 - 2026-12-07
-- The app carries the new IDENT mark: the window, the taskbar, the shortcut and the installer show the ribbon instead of the older three-petal mark // التطبيق بقى شايل علامة سينتركس الجديدة: الشباك والتاسك بار والشورتكت والمثبّت بقوا بيوروا الشريط بدل العلامة القديمة اللي كانت تلات فصوص
+- The app carries the new IDENT mark: the window, the taskbar, the shortcut and the installer show the ribbon instead of the older three-petal mark // التطبيق بقى شايل علامة IDENT الجديدة: الشباك والتاسك بار والشورتكت والمثبّت بقوا بيوروا الشريط بدل العلامة القديمة اللي كانت تلات فصوص
 
 ## 2.2.12 - 2026-12-07
 - The language picker on the empty screen offers only the five languages the console ships - English, Arabic, German, Persian, Uyghur - instead of twelve, nine of which could not load // قائمة اللغة في الشاشة الفاضية بقت بتوري الخمس لغات اللي الكونسول بيشيلها - الإنجليزي والعربي والألماني والفارسي والأويغوري - بدل اتناشر لغة، تسعة منهم مكانوش بيحملوا
@@ -63,14 +66,14 @@ Each line: English // العربي. This file is shown inside the app ("What's n
 - The window dots carry nothing inside them: no x, no minus, no box, at rest or with the pointer on them. Hovering lightens the dot itself and pressing dims it // أزرار النافذة مفيش جواها حاجة: لا × ولا شرطة ولا مربع، لا وهي سايبة ولا والماوس عليها. الوقوف عليها بيفتّح لونها والدوس بيغمّقه
 
 ## 2.1.5 - 2026-12-05
-- The company behind IDENT is now DATUM: the installer, the Windows publisher name and the in-app update address say DATUM // الشركة اللي ورا سينتريكس بقت DATUM: المثبّت واسم الناشر في ويندوز وعنوان التحديث جوه التطبيق بقوا DATUM
+- The company behind IDENT is now DATUM: the installer, the Windows publisher name and the in-app update address say DATUM // الشركة اللي ورا IDENT بقت DATUM: المثبّت واسم الناشر في ويندوز وعنوان التحديث جوه التطبيق بقوا DATUM
 - Downloads come from the new datum-dl address; every old aethon-dl link still works // التحميل بقى من عنوان datum-dl الجديد، وكل لينكات aethon-dl القديمة لسه شغالة
 
 ## 2.1.4 - 2026-12-05
 - New app icon, the same mark as the web app and the phone app: the installer, the desktop shortcut, the dock and the window all carry it // أيقونة جديدة للتطبيق، نفس العلامة اللي في الويب والموبايل: المثبّت واختصار سطح المكتب والأيقونة في الشريط كلهم بقوا عليها
 
 ## 2.1.3 - 2026-12-05
-- IDENT updates itself inside the app: it checks for a new version, shows an update card and installs over the old copy, so no new download from the site // سينتريكس بيحدّث نفسه جوه التطبيق: بيتأكد من إصدار جديد، ويطلّع كارت تحديث، ويثبّت فوق النسخة القديمة من غير تحميل جديد من الموقع
+- IDENT updates itself inside the app: it checks for a new version, shows an update card and installs over the old copy, so no new download from the site // IDENT بيحدّث نفسه جوه التطبيق: بيتأكد من إصدار جديد، ويطلّع كارت تحديث، ويثبّت فوق النسخة القديمة من غير تحميل جديد من الموقع
 
 ## 2.1.2 - 2026-12-03
 - The Windows installer gets the new setup styles with Mac-style window controls // مثبّت الويندوز بقى بستايلات جديدة فيها أزرار النافذة بستايل ماك
