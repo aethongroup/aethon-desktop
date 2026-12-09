@@ -10,14 +10,14 @@ on:
   workflow_dispatch:
     inputs:
       cortex_url:
-        description: CORTEX plain APK URL
-        required: true
-        default: 'https://github.com/aethongroup/aethon-desktop/releases/download/cortex-android-v5.16.5/CORTEX-Android-5.16.5-release.apk'
+        description: 'Optional. CORTEX APK URL; empty means the newest published cortex-android-v* APK.'
+        required: false
+        default: ''
         type: string
       orion_url:
-        description: ORION APK URL (build A)
-        required: true
-        default: 'https://github.com/aethongroup/aethon-desktop/releases/download/orion-android-v0.4.11/ORION-Android-0.4.11-release.apk'
+        description: 'Optional. ORION APK URL (build A); empty means the newest published orion-android-v* APK.'
+        required: false
+        default: ''
         type: string
       orion_b_url:
         description: Optional second ORION APK URL (build B), for the cold-start delta
@@ -25,14 +25,14 @@ on:
         default: ''
         type: string
       redline_url:
-        description: REDLINE APK URL
-        required: true
-        default: 'https://github.com/aethongroup/redline-downloads/releases/download/v0.8.40/REDLINE-android.apk'
+        description: 'Optional. REDLINE APK URL; empty means the newest published release in redline-downloads.'
+        required: false
+        default: ''
         type: string
       forge_url:
-        description: FORGE APK URL
-        required: true
-        default: 'https://github.com/aethongroup/aethon-desktop/releases/download/forge-android-v1.0.9/FORGE-Android-1.0.9-release.apk'
+        description: 'Optional. FORGE APK URL; empty means the newest published forge-android-v* APK.'
+        required: false
+        default: ''
         type: string
       profile:
         description: Emulator device profile
@@ -50,8 +50,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch the four APKs
+      - name: Resolve the APK each program is shipping today
+        shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
           CORTEX_URL: ${{ inputs.cortex_url }}
           ORION_URL: ${{ inputs.orion_url }}
           ORION_B_URL: ${{ inputs.orion_b_url }}
@@ -59,14 +62,65 @@ jobs:
           FORGE_URL: ${{ inputs.forge_url }}
         run: |
           set -e
+          # This workflow carried four release URLs as input defaults, so it measured whatever those
+          # tags held however old they were: on 9 Dec its defaults named CORTEX 5.16.5, ORION 0.4.11,
+          # REDLINE v0.8.40 and FORGE 1.0.9, while the products were shipping 5.16.20 and 1.0.12. A
+          # check that reads a hand-kept list is a check about the list. Each input is an override now;
+          # empty means the newest published APK for that program, read from the API at run time, and a
+          # program with no published APK fails here instead of being quietly left out.
+          : > /tmp/apk-list.txt
+          pick() {  # label pkg activity repo tag-prefix override
+            label="$1"; pkg="$2"; act="$3"; repo="$4"; prefix="$5"; override="$6"
+            if [ -n "$override" ]; then
+              name=$(basename "${override%%\?*}")
+              echo "$label|$pkg|$act|$name|$override" >> /tmp/apk-list.txt
+              echo "$label: override $name"
+              return 0
+            fi
+            tag=$(gh release list --repo "$repo" --limit 100 --json tagName,isDraft,publishedAt \
+                    | jq -r --arg p "$prefix" '[.[] | select(.isDraft == false) | select(.tagName | startswith($p))] | sort_by(.publishedAt) | last | .tagName // empty')
+            if [ -z "$tag" ]; then
+              echo "FAIL: $label has no published release whose tag starts with $prefix in $repo, so there is nothing to measure"
+              exit 1
+            fi
+            name=$(gh release view "$tag" --repo "$repo" --json assets \
+                    | jq -r '[.assets[] | select(.name | endswith(".apk")) | select(.size > 0) | .name] | first // empty')
+            if [ -z "$name" ]; then
+              echo "FAIL: $label's newest release $tag carries no APK of non-zero size, so there is nothing to measure"
+              exit 1
+            fi
+            echo "$label|$pkg|$act|$name|https://github.com/$repo/releases/download/$tag/$name" >> /tmp/apk-list.txt
+            echo "$label: $tag carries $name"
+          }
+          pick cortex  com.aethon.omniverse  com.aethon.omniverse.MainActivity  aethongroup/aethon-desktop      cortex-android-v "$CORTEX_URL"
+          pick orion   com.aethon.orion      com.aethon.orion.MainActivity      aethongroup/aethon-desktop      orion-android-v  "$ORION_URL"
+          pick redline group.aethon.overdrive group.aethon.overdrive.MainActivity aethongroup/redline-downloads  v               "$REDLINE_URL"
+          pick forge   dev.aethongroup.forge dev.aethongroup.forge.MainActivity aethongroup/aethon-desktop      forge-android-v  "$FORGE_URL"
+          if [ -n "$ORION_B_URL" ]; then
+            pick orionb com.aethon.orion com.aethon.orion.MainActivity aethongroup/aethon-desktop orion-android-v "$ORION_B_URL"
+          fi
+          cat /tmp/apk-list.txt
+
+      - name: Fetch them
+        shell: bash
+        run: |
+          set -e
           mkdir -p apks
-          get() { curl -fsSL --retry 3 -o "apks/$2" "$1"; echo "$2 $(stat -c%s "apks/$2") $(sha256sum "apks/$2" | cut -c1-16)"; }
-          get "$CORTEX_URL"  CORTEX-Android-5.16.5-release.apk
-          get "$ORION_URL"   ORION-Android-0.4.11-release.apk
-          if [ -n "$ORION_B_URL" ]; then get "$ORION_B_URL" ORION-Android-0.4.12-release.apk; fi
-          get "$REDLINE_URL" REDLINE-android.apk
-          get "$FORGE_URL"   FORGE-Android-1.0.9-release.apk
+          while IFS='|' read -r label pkg act name url; do
+            curl -fsSL --retry 3 -o "apks/$name" "$url"
+            echo "$label $name $(stat -c%s "apks/$name") $(sha256sum "apks/$name" | cut -c1-16)"
+          done < /tmp/apk-list.txt
           ls -l apks
+
+      - name: The list the recorder reads, from what was resolved
+        shell: bash
+        run: |
+          set -e
+          : > /tmp/apps.txt
+          while IFS='|' read -r label pkg act name url; do
+            echo "$label|$pkg|$act|$name" >> /tmp/apps.txt
+          done < /tmp/apk-list.txt
+          cat /tmp/apps.txt
 
       - name: Enable KVM
         run: |
