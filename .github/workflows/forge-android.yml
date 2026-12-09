@@ -325,6 +325,7 @@ jobs:
         uses: ./.github/actions/android-emu
         with:
           script: bash forge-android-src/gate/run.sh
+          extra-emulator-options: -memory 4096
           # 4096 MB, not the action's 3072: on 9 Dec the emulator was killed twice, 22 and 46 seconds
           # after the app launched, and it left no crash record - the crash detector's database held
           # only its own settings file. A process that vanishes without a crash and dies while a
