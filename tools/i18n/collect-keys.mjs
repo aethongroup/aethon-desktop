@@ -35,12 +35,21 @@ const PRODUCTS = {
   EON: {
     dir: 'eon-android-src/www',
     hook: { file: 'eon.js', find: 'function L(en){' },
-    out: 'eon-android-src/www/i18n-keys.json',
+    // Never inside the tree it walks: a run must not leave an untracked file in the source it is
+    // measuring, or the next person debugging a dirty build will not think to look at the i18n tool.
+    out: null,
   },
   LUCID: {
     dir: 'lucid-web',
     hook: { file: 'app.js', find: 'function packText(s) {' },
-    out: 'lucid-web/i18n-keys.json',
+    out: null,
+  },
+  CORTEX: {
+    // c(t) is the translator; every key passes through the legacy alias table _f first, so the
+    // asked key is the argument before aliasing, which is what the packs are keyed by.
+    dir: 'cortex/desk-src/app',
+    hook: { file: 'app.js', find: 'function c(t){' },
+    out: null,
   },
 };
 
@@ -55,17 +64,30 @@ window.addEventListener('load', function () {
   setTimeout(function () {
     var els = [].slice.call(document.querySelectorAll('button,a,[role=tab],input[type=button]')).slice(0, __CLICKS__);
     var i = 0;
+    function keys(what) {
+      var el = document.createElement('script');
+      el.type = 'application/json'; el.id = '__keys';
+      el.textContent = JSON.stringify(what);
+      document.documentElement.appendChild(el);
+    }
     function step() {
-      if (i < els.length) { try { els[i].click(); } catch (e) {} i++; setTimeout(step, 120); }
-      else {
-        var uniq = {};
-        (window.__K || []).forEach(function (x) { if (typeof x === 'string' && x) uniq[x] = 1; });
-        // The keys go into the DOM, not document.title: the app updates its own title on state
-        // changes and overwrites whatever the walk put there.
-        var el = document.createElement('script');
-        el.type = 'application/json'; el.id = '__keys';
-        el.textContent = JSON.stringify({ asked: (window.__K || []).length, keys: Object.keys(uniq) });
-        document.documentElement.appendChild(el);
+      try {
+        if (i < els.length) {
+          // Which click the page was on, written into the DOM rather than a console nobody reads:
+          // when a click blocks the main thread this attribute is the only record of where it stopped.
+          document.documentElement.setAttribute('data-walk', String(i));
+          try { els[i].click(); } catch (e) {}
+          i++; setTimeout(step, 120);
+        } else {
+          var uniq = {};
+          (window.__K || []).forEach(function (x) { if (typeof x === 'string' && x) uniq[x] = 1; });
+          // The keys go into the DOM, not document.title: the app updates its own title on state
+          // changes and overwrites whatever the walk put there.
+          keys({ asked: (window.__K || []).length, keys: Object.keys(uniq) });
+        }
+      } catch (e) {
+        // A page that throws on click 40 reports click 40 instead of reporting nothing.
+        keys({ asked: 0, keys: [], failedAt: i, error: String((e && e.message) || e) });
       }
     }
     step();
@@ -82,10 +104,11 @@ function main() {
   }
   const root = resolve('.');
   const src = join(root, spec.dir);
-  const out = resolve(arg('out', spec.out));
+  const out = arg('out') ? resolve(arg('out'))
+    : join(tmpdir(), `i18n-keys-${name.toLowerCase()}.json`);
   const clicks = Number(arg('clicks', 60));
   const budget = Number(arg('budget', 20000));
-  const chromeTimeout = Number(arg('chrome-timeout', 60000));
+  const chromeTimeout = Number(arg('chrome-timeout', 180000));
   if (!existsSync(src)) { console.error(`no such directory: ${spec.dir}`); return 2; }
 
   const work = mkdtempSync(join(tmpdir(), 'keys-'));
@@ -114,9 +137,16 @@ function main() {
     // returns; a shell redirect to a file gives us the DOM and a clean exit.
     const domFile = join(work, 'dom.html');
     const cmd = ['google-chrome', '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run',
-      `--user-data-dir=${join(work, '.chrome')}`, '--disable-dev-shm-usage', `--virtual-time-budget=${budget}`,
+      `--user-data-dir=${join(work, '.chrome')}`, '--disable-dev-shm-usage', '--disable-background-networking',
+      // quoted: this string goes through `sh -c`, and an unquoted * glob-expands to the files in
+      // the working directory, which mangles the flag and kills chrome with exit 13.
+      `'--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'`, `--virtual-time-budget=${budget}`,
       '--dump-dom', `http://127.0.0.1:${port}/index.html`, '>', domFile, '2>/dev/null'].join(' ');
-    const chrome = spawnSync('sh', ['-c', cmd], { encoding: 'utf8', timeout: chromeTimeout });
+    // The walk's own budget, not a blanket: 300 ms per click plus 30 s for load. A click that blocks
+    // the main thread cannot report itself, so the only honest timeout is out here, and the message
+    // below must not claim to know which click it was unless the page wrote that down.
+    const walkTimeout = Math.min(chromeTimeout, 30000 + clicks * 300);
+    const chrome = spawnSync('sh', ['-c', cmd], { encoding: 'utf8', timeout: walkTimeout });
     if (has('debug')) console.error(`chrome exit ${chrome.status} signal ${chrome.signal} error ${chrome.error || '-'}`);
     let dom = '';
     try { dom = readFileSync(domFile, 'utf8'); } catch {}
@@ -125,16 +155,31 @@ function main() {
     try { rmSync(work, { recursive: true, force: true }); } catch {}
     const m = /<script type="application\/json" id="__keys">(.*?)<\/script>/.exec(dom);
     if (!m) {
+      // A killed browser and an empty walk are different failures and must not share a message:
+      // a timeout that reads as "no keys" is the empty-result-looking-clean failure again.
+      if (chrome.status === null) {
+        let at = null;
+        try { const d = readFileSync(domFile, 'utf8'); const mm = /data-walk="(\d+)"/.exec(d); if (mm) at = mm[1]; } catch {}
+        const where = at === null
+          ? 'The walk stopped at an unknown click: --dump-dom wrote no DOM after the kill, so nothing recorded where it was.'
+          : `The page recorded it was on click ${at}.`;
+        console.error(`${name}: chrome was killed after ${walkTimeout} ms (signal ${chrome.signal}); this is a timeout, not a zero-key result. ${where} Nothing written.`);
+        process.exitCode = 3; return;
+      }
       console.error(`${name}: the walk produced no keys (chrome exit ${chrome.status}). Nothing written.`);
-      return 1;
+      process.exitCode = 1; return;
     }
     const got = JSON.parse(m[1]);
+    if (got.failedAt !== undefined) {
+      console.error(`${name}: the walk threw on click ${got.failedAt}${got.error ? ': ' + got.error : ''}. Nothing written.`);
+      process.exitCode = 1; return;
+    }
     if (!got.asked) {
       console.error(`${name}: the walk finished but the translator was never called. The hook is on the wrong function for this product; nothing written.`);
-      return 1;
+      process.exitCode = 1; return;
     }
     writeFileSync(out, JSON.stringify({ product: name, clicks, ms, asked: got.asked, keys: got.keys.sort() }, null, 1) + '\n');
-    console.log(`${name}: ${got.keys.length} distinct keys from ${got.asked} calls in ${ms} ms -> ${arg('out', spec.out)}`);
+    console.log(`${name}: ${got.keys.length} distinct keys from ${got.asked} calls in ${ms} ms -> ${out}`);
     return 0;
   }, 800);
 }
