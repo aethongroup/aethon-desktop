@@ -9,6 +9,11 @@
 # package: com.aethon.lucid
 
 android.permission.ACCESS_NETWORK_STATE
+# 1.9.92: the task runs in a foreground service so it has the standing to open Settings for the
+#   user on Android 14 and keeps Stop on a notification the service owns. The product directed
+#   that design on 2026-12-09, so these two are its decision and not a drift fix.
+android.permission.FOREGROUND_SERVICE
+android.permission.FOREGROUND_SERVICE_SPECIAL_USE
 android.permission.INTERNET
 android.permission.POST_NOTIFICATIONS
 android.permission.RECORD_AUDIO
