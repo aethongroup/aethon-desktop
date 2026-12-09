@@ -1,16 +1,23 @@
 // AETHON / DATUM download router.
-// /gh/<owner>/<repo>/<tag>/<file> 302 to the GitHub release asset (it used to stream it)
+// /gh/<owner>/<repo>/<tag>/<file> stream the release asset for a repo we own, 302 to GitHub otherwise
 // /latest/<product>/<os>           302 to the newest release that really has an asset for that OS
 // /version/<product>/<os>          JSON: resolved version, file, url, sha256 sidecar
 // /version/<product>               JSON: every platform at once
 // A download route never falls back to an HTML page: a missing asset is a JSON 404.
 //
-// Every route here redirects; none of them carries bytes. Until 2026-12-08 /gh streamed the asset
-// through the worker, so one download was one request per byte range and a paused-and-resumed
-// download was several, and on 8 Dec that plus the metadata polling spent the free plan's 100,000
-// requests by 15:05Z and left every download and every in-app update dead until the reset.
-// A 302 costs one request per download however many ranges the client asks GitHub for, and GitHub
-// is not subject to the Worker allowance at all.
+// Every URL this worker hands out is its own /gh path, so a download link in someone's hand names a
+// host we control. What sits behind /gh can change - GitHub's release asset today, R2 next - without
+// a single published string moving. That is the point: on 2026-12-09 aethon-desktop had 186 links in
+// the user's chat that were raw github.com asset URLs, and none of them could have survived the repo
+// going private.
+//
+// WHAT STREAMING COSTS, because this was tried and reverted once. Until 2026-12-08 /gh streamed
+// every repo; a download was one request per byte range, a paused-and-resumed download several, and
+// on 8 Dec that plus metadata polling spent the free plan's 100,000 requests by 15:05Z and left every
+// download and in-app update dead until the reset. Streaming is back on 2026-12-09 for our own repos
+// only, on the arithmetic that a download is a handful of requests and the polling was the fire. If
+// the allowance ever gets close again, the answer is to move the bytes to R2 and 302 there, not to
+// widen this route.
 
 var REPO_DEFAULT = "aethongroup/aethon-desktop";
 var CACHE_VERSION = "v34";
@@ -201,6 +208,42 @@ function repoFor(product) {
 function githubAssetUrl(repo, tag, asset) {
   var enc = function (x) { return String(x).split("/").map(encodeURIComponent).join("/"); };
   return "https://github.com/" + repo + "/releases/download/" + encodeURIComponent(tag) + "/" + enc(asset);
+}
+
+// The URL every route hands a client: our own /gh path, never GitHub's. What answers it can change
+// without moving a published string.
+function routerUrl(origin, repo, tag, asset) {
+  var enc = function (x) { return String(x).split("/").map(encodeURIComponent).join("/"); };
+  return origin + "/gh/" + repo + "/" + encodeURIComponent(tag) + "/" + enc(asset);
+}
+
+// Repos whose bytes this worker will carry. Anything else still gets a 302 to GitHub, so /gh cannot
+// be used as an open proxy for arbitrary files.
+function ownRepo(repo) {
+  if (repo === REPO_DEFAULT) return true;
+  return Object.keys(PRODUCTS).some(function (k) { return PRODUCTS[k] && PRODUCTS[k].repo === repo; });
+}
+
+// Stream a release asset. The Range header passes through untouched, so a paused download resumes at
+// the byte it stopped at instead of starting again. No Authorization header goes to GitHub: the asset
+// path ends at a signed S3 URL, and an Authorization header on that hop is an error. The repos this
+// route carries are public, which is what makes that safe.
+async function streamAsset(request, repo, tag, asset) {
+  var headers = { "user-agent": "datum-dl-stream" };
+  var range = request.headers.get("range");
+  if (range) headers.range = range;
+  var res = await fetch(githubAssetUrl(repo, tag, asset), { headers: headers, redirect: "follow" });
+  if (res.status !== 200 && res.status !== 206) {
+    return jsonOut({ error: "asset_unavailable", repo: repo, tag: tag, file: asset, upstream: res.status }, res.status === 404 ? 404 : 502);
+  }
+  var out = new Headers();
+  ["content-type", "content-length", "content-range", "accept-ranges", "etag", "last-modified", "content-disposition"].forEach(function (k) {
+    var v = res.headers.get(k);
+    if (v) out.set(k, v);
+  });
+  out.set("cache-control", "public, max-age=300");
+  out.set("x-dl-proxy", "1");
+  return new Response(res.body, { status: res.status, headers: out });
 }
 
 function releases(env, repo, refresh) {
@@ -597,7 +640,7 @@ function rowFor(origin, repo, prod, pl, c) {
     version: r.rel.tag.slice(r.prefix.length),
     tag: r.rel.tag,
     file: r.asset,
-    url: githubAssetUrl(repo, r.rel.tag, r.asset)
+    url: routerUrl(origin, repo, r.rel.tag, r.asset)
   };
 }
 
@@ -662,7 +705,7 @@ function describe(product, os, env, origin, refresh, memo, light) {
       tag: r.rel.tag,
       repo: repo,
       file: r.asset,
-      url: githubAssetUrl(repo, r.rel.tag, r.asset),
+      url: routerUrl(origin, repo, r.rel.tag, r.asset),
       sha256: hs ? origin + "/sha256/" + product + "/" + os : null,
       sha256_source: hs ? hs.kind : "none",
       sha256_asset: hs ? hs.name : null,
@@ -947,12 +990,13 @@ async function handle(request, env) {
       }, 404);
     }
     var owner = m[1], repo2 = m[2], tag = m[3], asset = m[4];
-    // Redirect, do not stream. This route carried the bytes: every request was a request on the
-    // free plan's allowance, a client that asked for ranges asked once per range, and a client that
-    // paused and resumed asked again each time. GitHub serves the same bytes with range support and
-    // costs this account nothing. The link a client already holds keeps its shape and its answer -
-    // a 302 to the file - so nothing that was published has to change.
-    var target = githubAssetUrl(owner + "/" + repo2, tag, asset);
+    // Our own repos stream; everyone else still gets a 302. The link a client holds keeps its shape
+    // and its answer - it starts the same download - whichever of the two happens.
+    var full = owner + "/" + repo2;
+    if (ownRepo(full)) {
+      return streamAsset(request, full, tag, asset);
+    }
+    var target = githubAssetUrl(full, tag, asset);
     return new Response(null, {
       status: 302,
       headers: { location: target, "cache-control": "public, max-age=300", "x-dl-redirect": "1" }

@@ -49,7 +49,7 @@ const already = new Set([...src.matchAll(/^export\s*\{([^}]*)\}/gm)]
   .flatMap((m) => m[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop()))
   .filter(Boolean));
 const want = ['PRODUCTS', 'ALIASES', 'PLATFORMS', 'NO_BUILD_REASON', 'RETIRED', 'RETIRED_TAG_FAMILIES', 'canonical',
-  'familyMatch', 'prefixesFor', 'scoreAsset', 'bestAsset', 'repoFor'];
+  'familyMatch', 'prefixesFor', 'scoreAsset', 'bestAsset', 'repoFor', 'routerUrl'];
 const shim = src + `\nexport { ${want.filter((n) => !already.has(n)).join(', ')} };\n`;
 const shimPath = join(tmpdir(), 'dl-router-shim-' + process.pid + '.mjs');
 writeFileSync(shimPath, shim);
@@ -57,6 +57,11 @@ const R = await import(pathToFileURL(shimPath).href);
 rmSync(shimPath, { force: true });
 
 const REPO_DEFAULT = 'aethongroup/aethon-desktop';
+// Every download link we publish is ours. The router's /gh route carries the bytes, so a link in
+// someone's hand names a host we control and keeps its shape when the bytes move behind it (GitHub
+// today, R2 next). Until 2026-12-09 this script built raw github.com URLs, which meant every link we
+// handed out lived or died with the repo's visibility: 186 of them are in the user's chat history.
+const PUBLIC_BASE = 'https://aethon-dl.aethongroup.workers.dev';
 const PRODUCTS = R.PRODUCTS;
 const PLATFORMS = R.PLATFORMS;
 const ALIASES = R.ALIASES;        // historical product keys, the worker's own table (sentrix -> ident)
@@ -179,7 +184,7 @@ function resolveOne(product, os) {
     const best = R.bestAsset(names, os);
     if (!best) continue;
     const asset = rel.assets.find((a) => a.name === best);
-    const url = `https://github.com/${p.repo || REPO_DEFAULT}/releases/download/${encodeURIComponent(rel.tag_name)}/${encodeURIComponent(best)}`;
+    const url = R.routerUrl(PUBLIC_BASE, p.repo || REPO_DEFAULT, rel.tag_name, best);
     const digest = asset.digest && /^sha256:/i.test(asset.digest) ? String(asset.digest).slice(7).toLowerCase() : null;
     return {
       ok: true,
