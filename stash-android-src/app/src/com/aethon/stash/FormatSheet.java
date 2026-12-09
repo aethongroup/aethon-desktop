@@ -47,6 +47,10 @@ public class FormatSheet {
     static void onClosed(final Dialog d, final Runnable then) {
         d.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
             public void onDismiss(android.content.DialogInterface di) {
+                // Its own line, because "sheet back" only says the key arrived. This one says the
+                // dialog reported itself dismissed, which is the difference between a close path
+                // that ran and one that was never reached.
+                Log.d("STASH", "sheet closed");
                 if (openSheet == d) openSheet = null;
                 if (then != null) then.run();
             }
