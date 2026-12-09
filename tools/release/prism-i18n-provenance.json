@@ -1,0 +1,1958 @@
+{
+ "af": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM is updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, show English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The failure example:",
+   "at": "2026-12-09"
+  }
+ },
+ "am": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "the model returned the English string",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: The certificate:",
+   "at": "2026-12-09"
+  }
+ },
+ "az": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: The PRISM",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language pack unavailable, showing English (English)",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  }
+ },
+ "be": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: PRISM has been published",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package unavailable, shows in English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: I didn’t get out:",
+   "at": "2026-12-09"
+  }
+ },
+ "bg": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM is updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language resource package is lacking, English is shown",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The example failed:",
+   "at": "2026-12-09"
+  }
+ },
+ "bn": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language Pack Not Available, Showing English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The sample failed.",
+   "at": "2026-12-09"
+  }
+ },
+ "bs": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Prism is updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available, it is displayed in English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample failed:",
+   "at": "2026-12-09"
+  }
+ },
+ "ca": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, English is displayed",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: The show failed:",
+   "at": "2026-12-09"
+  }
+ },
+ "ceb": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: The PRISM",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Not in English, but in English.",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: They answered:",
+   "at": "2026-12-09"
+  }
+ },
+ "cs": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Prism has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, English is displayed",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The sample failed:",
+   "at": "2026-12-09"
+  }
+ },
+ "cy": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Customized PRISM",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Free language package available, shows English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: The samples are falch:",
+   "at": "2026-12-09"
+  }
+ },
+ "da": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Prism Updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package unavailable, shows English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model returned the English string",
+   "at": "2026-12-09"
+  }
+ },
+ "de": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, English is displayed",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model returned the English string",
+   "at": "2026-12-09"
+  }
+ },
+ "el": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: PRISM has been informed",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Additional language package is unavailable, appears in English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Failure of samples",
+   "at": "2026-12-09"
+  }
+ },
+ "eo": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  }
+ },
+ "es": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, English is shown",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: The show failed.",
+   "at": "2026-12-09"
+  }
+ },
+ "et": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available, appears in English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The Failed Example:",
+   "at": "2026-12-09"
+  }
+ },
+ "eu": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  }
+ },
+ "fa": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Prism is on.",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available, English is displayed",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Examples that failed:",
+   "at": "2026-12-09"
+  }
+ },
+ "fi": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Prism has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available, is shown in English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The example failed:",
+   "at": "2026-12-09"
+  }
+ },
+ "fr": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Unavailable language package, display in English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Failure of the sample",
+   "at": "2026-12-09"
+  }
+ },
+ "fy": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: PRISM is up to date",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package just available, became English werjûn",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: The Mistake:",
+   "at": "2026-12-09"
+  }
+ },
+ "ga": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: This is an amaryllis on it.",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: “God is the God of the world, and He is the God of the world.”",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: About the Amaryllis:",
+   "at": "2026-12-09"
+  }
+ },
+ "gl": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Updated PRISM",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, showing English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model returned the English string",
+   "at": "2026-12-09"
+  }
+ },
+ "gu": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: (تيْحي أَمثَان سُورِيُويْتو)",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Nothing to do with",
+   "at": "2026-12-09"
+  }
+ },
+ "ha": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM is updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, is displayed in English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Sample has downloaded:",
+   "at": "2026-12-09"
+  }
+ },
+ "haw": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  }
+ },
+ "he": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Updated Prism",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, English display",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The Failed Example:",
+   "at": "2026-12-09"
+  }
+ },
+ "hi": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language Pack Unavailable, English Showing",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model returned the English string",
+   "at": "2026-12-09"
+  }
+ },
+ "hr": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM is updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available, it is displayed in English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The sample failed:",
+   "at": "2026-12-09"
+  }
+ },
+ "ht": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM Updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "language park is not available, Angle display",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: A missing sample:",
+   "at": "2026-12-09"
+  }
+ },
+ "hu": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Updated Prism",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model returned the English string",
+   "at": "2026-12-09"
+  }
+ },
+ "hy": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "the model returned the English string",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The book is unusual, it is shown in English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: He made a mistake.",
+   "at": "2026-12-09"
+  }
+ },
+ "id": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Prism Updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available, shows English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The failed sample:",
+   "at": "2026-12-09"
+  }
+ },
+ "ig": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: PRISM transformers",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Appliance package, showing English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Rate of speed:",
+   "at": "2026-12-09"
+  }
+ },
+ "is": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, shows English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Examples of failure:",
+   "at": "2026-12-09"
+  }
+ },
+ "it": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, showing English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: The failed champion:",
+   "at": "2026-12-09"
+  }
+ },
+ "ja": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Prism has been updated.",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language pack is not available, English is displayed.",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The sample failed:",
+   "at": "2026-12-09"
+  }
+ },
+ "ka": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The PRISM update",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package with guide, English language display",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  }
+ },
+ "kk": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Primary Prism",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "English Language Pack Not Available, Showing English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Yippidy yi yi yippity yay.",
+   "at": "2026-12-09"
+  }
+ },
+ "km": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: PRISM is installed",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Features of unsuccessful:",
+   "at": "2026-12-09"
+  }
+ },
+ "kn": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: PRISM Application",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: And then the following:",
+   "at": "2026-12-09"
+  }
+ },
+ "ko": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Prism has been updated.",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language Package Not Available, Show English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The failed sample:",
+   "at": "2026-12-09"
+  }
+ },
+ "ku": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  }
+ },
+ "ky": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  }
+ },
+ "la": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  }
+ },
+ "lb": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM is updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language pack is available, English is available",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: and failed:",
+   "at": "2026-12-09"
+  }
+ },
+ "lo": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Unresolved categories:",
+   "at": "2026-12-09"
+  }
+ },
+ "lt": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Prisma has been updated.",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, displayed in English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The example was unsuccessful:",
+   "at": "2026-12-09"
+  }
+ },
+ "lv": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Prism has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available when English is shown",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model returned the English string",
+   "at": "2026-12-09"
+  }
+ },
+ "mg": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: The PRISM is developed.",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language pack not available, showing the English language",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: The failure is:",
+   "at": "2026-12-09"
+  }
+ },
+ "mk": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM is updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available, shows English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model returned the English string",
+   "at": "2026-12-09"
+  }
+ },
+ "ml": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM is updated.",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available, English is shown",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model returned the English string",
+   "at": "2026-12-09"
+  }
+ },
+ "mn": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language pack unavailable, English language display",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Not rated:",
+   "at": "2026-12-09"
+  }
+ },
+ "mr": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM is updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language Pack Not Available, Showing English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Examples of failure:",
+   "at": "2026-12-09"
+  }
+ },
+ "ms": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: PRISM is now packed",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available, showing English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Failure of sample:",
+   "at": "2026-12-09"
+  }
+ },
+ "mt": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  }
+ },
+ "my": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: English page page page page page page page page page page",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Without copyright:",
+   "at": "2026-12-09"
+  }
+ },
+ "ne": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Updated by Princeton",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, English view",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: and failure:",
+   "at": "2026-12-09"
+  }
+ },
+ "nl": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, shows English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample has failed:",
+   "at": "2026-12-09"
+  }
+ },
+ "no": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM is updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, shows English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Examples that failed:",
+   "at": "2026-12-09"
+  }
+ },
+ "ny": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  }
+ },
+ "pa": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM Updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language Pack is not available, English is shown",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample error:",
+   "at": "2026-12-09"
+  }
+ },
+ "pl": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, English display",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model returned the English string",
+   "at": "2026-12-09"
+  }
+ },
+ "ps": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language pack unavailable, English Show",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model returned the English string",
+   "at": "2026-12-09"
+  }
+ },
+ "pt": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Unavailable language package, showing English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model returned the English string",
+   "at": "2026-12-09"
+  }
+ },
+ "ro": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available, display English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model returned the English string",
+   "at": "2026-12-09"
+  }
+ },
+ "ru": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM Updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available, shows English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: The pattern failed:",
+   "at": "2026-12-09"
+  }
+ },
+ "rw": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  }
+ },
+ "sd": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM is updated.",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Not the English language, but the English language.",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: The model is wrong:",
+   "at": "2026-12-09"
+  }
+ },
+ "si": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Updates to PRISM",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available, Show English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Results of failure:",
+   "at": "2026-12-09"
+  }
+ },
+ "sk": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Prism has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available, shows English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The sample failed:",
+   "at": "2026-12-09"
+  }
+ },
+ "sl": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Prism has been updated.",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available, shows English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model returned the English string",
+   "at": "2026-12-09"
+  }
+ },
+ "sm": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  }
+ },
+ "sn": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  }
+ },
+ "so": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: PRISM can be used",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language pack is unavailable, according to English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Requirements for women:",
+   "at": "2026-12-09"
+  }
+ },
+ "sq": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM is updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available, showing English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Examples of failure:",
+   "at": "2026-12-09"
+  }
+ },
+ "sr": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Prism is updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available, shows English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Oracle failed to:",
+   "at": "2026-12-09"
+  }
+ },
+ "sv": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM has been updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, showing English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample failed with:",
+   "at": "2026-12-09"
+  }
+ },
+ "sw": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: PRISM is published",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, show English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Examples of failure:",
+   "at": "2026-12-09"
+  }
+ },
+ "ta": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Download with PRISM.",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: They don’t have the power to do it, they’re going to see the world.",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: The Loss of Cyclone:",
+   "at": "2026-12-09"
+  }
+ },
+ "te": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  }
+ },
+ "tg": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  }
+ },
+ "th": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM Updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Unavailable language packages display English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Failed Examples:",
+   "at": "2026-12-09"
+  }
+ },
+ "tl": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Updated by PRISM",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language pack not available, show English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: The samples are not:",
+   "at": "2026-12-09"
+  }
+ },
+ "tr": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM is updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The language package is not available, it is shown in English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample has failed:",
+   "at": "2026-12-09"
+  }
+ },
+ "uk": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM updated",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, shows English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model returned the English string",
+   "at": "2026-12-09"
+  }
+ },
+ "ur": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "PRISM is updated.",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package is not available, English shows",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model returned the English string",
+   "at": "2026-12-09"
+  }
+ },
+ "uz": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Prism o’z o’z.",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language pack is unavailable, showing English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: O’Z O’Z O’Z O’Z O’Z",
+   "at": "2026-12-09"
+  }
+ },
+ "vi": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Prism is updated.",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language pack unavailable, display English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The failure sample:",
+   "at": "2026-12-09"
+  }
+ },
+ "xh": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: PRISM launched",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language pack unavailable, Showing English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Products available:",
+   "at": "2026-12-09"
+  }
+ },
+ "yi": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: PRISM is administered",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Tagged as: ubiquitous ubiquitous ubiquitous",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: and failure:",
+   "at": "2026-12-09"
+  }
+ },
+ "yo": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Prism advanced",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language pack no more, show English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Filed to:",
+   "at": "2026-12-09"
+  }
+ },
+ "zh-CN": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Prism has been updated.",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, display in English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The sample failed:",
+   "at": "2026-12-09"
+  }
+ },
+ "zh-TW": {
+  "PRISM was updated": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Prism has been updated.",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language package not available, display in English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The sample failed:",
+   "at": "2026-12-09"
+  }
+ },
+ "zu": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: PRISM established",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Language pack no, shows English",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Related sample:",
+   "at": "2026-12-09"
+  }
+ }
+}
