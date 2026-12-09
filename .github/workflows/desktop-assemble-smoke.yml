@@ -1,0 +1,72 @@
+name: Desktop assemble smoke
+# The shared assemble step takes its flags from whichever desktop workflow calls it, and a flag that is
+# always passed but usually empty is easy to make accidentally required. That is exactly what happened to
+# serve-scheme: desktop-release.yml passes it on every build, empty for every product that does not set a
+# scheme, and arg() read the empty string as a missing flag - so every desktop caller that sets no scheme
+# failed at assemble and nothing noticed, because no caller in that set was dispatched in the window.
+#
+# This runs assemble the way a caller with no scheme does, twice: once with the flag absent and once with
+# it passed empty, which is what desktop-release.yml actually does. It needs no network, no electron and
+# no emulator, so it is cheap enough to run on every change to the shared desktop tooling.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/desktop/**'
+      - '.github/workflows/desktop-release.yml'
+      - '.github/workflows/desktop-assemble-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+
+      - name: Assemble with no scheme, the way a caller that sets none does
+        run: |
+          set -e
+          mkdir -p /tmp/fx/renderer
+          printf '<html><head><meta name="build" content="fixture-web-v1"></head><body>fixture</body></html>' \
+            > /tmp/fx/renderer/index.html
+          python3 - <<'PY'
+          import base64
+          # 1x1 transparent PNG
+          open('/tmp/fx/icon.png','wb').write(base64.b64decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='))
+          PY
+
+          ARGS="--template tools/desktop/shell --renderer /tmp/fx/renderer --product Fixture --slug fixture
+                --appid com.example.fixture --version 0.0.1 --site https://example.invalid --icon /tmp/fx/icon.png"
+
+          echo "== flag absent"
+          node tools/desktop/assemble.mjs $ARGS --out /tmp/fx/app-absent
+          node -e "const c=require('/tmp/fx/app-absent/app-config.json');
+            if (c.serveScheme !== '') { console.error('FAIL: serveScheme is '+JSON.stringify(c.serveScheme)+' when the flag was not passed'); process.exit(1); }
+            console.log('serveScheme is empty when the flag is absent')"
+
+          echo "== flag passed empty, which is what desktop-release.yml does for every product with no scheme"
+          node tools/desktop/assemble.mjs $ARGS --out /tmp/fx/app-empty --serve-scheme ""
+          node -e "const c=require('/tmp/fx/app-empty/app-config.json');
+            if (c.serveScheme !== '') { console.error('FAIL: serveScheme is '+JSON.stringify(c.serveScheme)+' when the flag was passed empty - an empty value must not read as a missing flag'); process.exit(1); }
+            console.log('serveScheme is empty when the flag is passed empty')"
+
+          echo "== and a scheme that is set still reaches the shell"
+          node tools/desktop/assemble.mjs $ARGS --out /tmp/fx/app-scheme --serve-scheme app
+          node -e "const c=require('/tmp/fx/app-scheme/app-config.json');
+            if (c.serveScheme !== 'app') { console.error('FAIL: serveScheme is '+JSON.stringify(c.serveScheme)+', not app'); process.exit(1); }
+            console.log('serveScheme is app when it is set')"
+
+          echo "== the shell it assembled is the shell it was given"
+          for d in app-absent app-empty app-scheme; do
+            grep -q 'content="fixture-web-v1"' "/tmp/fx/$d/renderer/index.html" \
+              || { echo "FAIL: $d carries no build identity from the renderer it was given"; exit 1; }
+            test -f "/tmp/fx/$d/main.js" && test -f "/tmp/fx/$d/preload.js" \
+              || { echo "FAIL: $d is missing the shell's main.js or preload.js"; exit 1; }
+          done
+          echo "ASSEMBLE SMOKE: PASS - no scheme, empty scheme and a set scheme all assemble"

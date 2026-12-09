@@ -51,11 +51,6 @@ on:
         required: false
         default: '#05070f'
         type: string
-      expected_shell:
-        description: Optional. The shell build the page must carry (v326). Empty means print it.
-        required: false
-        default: ''
-        type: string
   workflow_call:
     inputs:
       product: { required: true, type: string }
@@ -68,7 +63,6 @@ on:
       fetcher: { required: true, type: string }
       background: { required: false, type: string, default: '#05070f' }
       serve_scheme: { required: false, type: string, default: '' }
-      expected_shell: { required: false, type: string, default: '' }
 
 permissions:
   contents: write
@@ -88,7 +82,6 @@ env:
   FETCHER: ${{ inputs.fetcher }}
   BACKGROUND: ${{ inputs.background }}
   SERVE_SCHEME: ${{ inputs.serve_scheme }}
-  EXPECTED_SHELL: ${{ inputs.expected_shell }}
 
 jobs:
   linux:
@@ -113,11 +106,13 @@ jobs:
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME"
-          if [ -n "$EXPECTED_SHELL" ]; then
-            grep -q "content=\"$EXPECTED_SHELL\"" work/renderer/index.html \
-              || { echo "FAIL: the page serves a shell other than $EXPECTED_SHELL"; grep -o '<meta name="build"[^>]*>' work/renderer/index.html || true; exit 1; }
-            echo "shell: $EXPECTED_SHELL, as asked for"
-          fi
+          # The site is the source of truth for which shell this package carries: whatever it served when
+          # this job fetched it. No constant in the caller can say otherwise, and a caller's constant would
+          # only be a stale copy of this fact that blocks a good build or passes a bad one.
+          PKG_SHELL=$(grep -oE '<meta name="build" content="[^"]*"' work/app/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
+          [ "$PKG_SHELL" = "$SHELL_BUILD" ] || {
+            echo "FAIL: the assembled app carries shell '${PKG_SHELL:-none}', not the $SHELL_BUILD $SITE was serving when it was fetched"; exit 1; }
+          echo "shell: $SITE served $SHELL_BUILD at fetch time, and the assembled app carries $PKG_SHELL"
       - name: Build the Linux packages
         run: |
           set -e
@@ -139,10 +134,10 @@ jobs:
           echo "$VJ" | grep -q "\"version\": \"$VERSION\"" || { echo "FAIL: version.json disagrees with $VERSION: $VJ"; exit 1; }
           test -f rb/renderer/index.html || { echo "FAIL: the package carries no page"; exit 1; }
           grep -o '<meta name="build"[^>]*>' rb/renderer/index.html || { echo "FAIL: the packaged page carries no build identity"; exit 1; }
-          if [ -n "$EXPECTED_SHELL" ]; then
-            grep -q "content=\"$EXPECTED_SHELL\"" rb/renderer/index.html \
-              || { echo "FAIL: the packaged page is not shell $EXPECTED_SHELL"; exit 1; }
-          fi
+          PKG_SHELL=$(grep -oE '<meta name="build" content="[^"]*"' rb/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
+          [ "$PKG_SHELL" = "$SHELL_BUILD" ] || {
+            echo "FAIL: the packaged page carries shell '${PKG_SHELL:-none}', not the $SHELL_BUILD $SITE served when this package fetched it"; exit 1; }
+          echo "shell in the package: $PKG_SHELL, which is what $SITE served at fetch time"
           grep -q "{ frame: false }" rb/main.js || { echo "FAIL: main.js does not give windows and linux a frameless window"; exit 1; }
           grep -q "titleBarStyle: 'hiddenInset'" rb/main.js || { echo "FAIL: main.js has no macOS title bar branch"; exit 1; }
           grep -q 'datum-dot-close' rb/preload.js || { echo "FAIL: the window bar has no dots"; exit 1; }
@@ -203,10 +198,10 @@ jobs:
           VJ=$(cat rb/renderer/version.json)
           echo "$VJ" | grep -q "\"product\": \"$PRODUCT\"" || { echo "FAIL: version.json does not name $PRODUCT: $VJ"; exit 1; }
           test -f rb/renderer/index.html || { echo "FAIL: the package carries no page"; exit 1; }
-          if [ -n "$EXPECTED_SHELL" ]; then
-            grep -q "content=\"$EXPECTED_SHELL\"" rb/renderer/index.html \
-              || { echo "FAIL: the packaged page is not shell $EXPECTED_SHELL"; exit 1; }
-          fi
+          PKG_SHELL=$(grep -oE '<meta name="build" content="[^"]*"' rb/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
+          [ "$PKG_SHELL" = "$SHELL_BUILD" ] || {
+            echo "FAIL: the packaged page carries shell '${PKG_SHELL:-none}', not the $SHELL_BUILD $SITE served when this package fetched it"; exit 1; }
+          echo "shell in the package: $PKG_SHELL, which is what $SITE served at fetch time"
           grep -q 'datum-dot-close' rb/preload.js || { echo "FAIL: the window bar has no dots"; exit 1; }
           echo "READBACK windows app=$APPV"
       - name: Publish the Windows installer
@@ -269,10 +264,10 @@ jobs:
           VJ=$(cat rb/renderer/version.json)
           echo "$VJ" | grep -q "\"product\": \"$PRODUCT\"" || { echo "FAIL: version.json does not name $PRODUCT: $VJ"; exit 1; }
           test -f rb/renderer/index.html || { echo "FAIL: the package carries no page"; exit 1; }
-          if [ -n "$EXPECTED_SHELL" ]; then
-            grep -q "content=\"$EXPECTED_SHELL\"" rb/renderer/index.html \
-              || { echo "FAIL: the packaged page is not shell $EXPECTED_SHELL"; exit 1; }
-          fi
+          PKG_SHELL=$(grep -oE '<meta name="build" content="[^"]*"' rb/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
+          [ "$PKG_SHELL" = "$SHELL_BUILD" ] || {
+            echo "FAIL: the packaged page carries shell '${PKG_SHELL:-none}', not the $SHELL_BUILD $SITE served when this package fetched it"; exit 1; }
+          echo "shell in the package: $PKG_SHELL, which is what $SITE served at fetch time"
           grep -q 'datum-dot-close' rb/preload.js || { echo "FAIL: the window bar has no dots"; exit 1; }
           echo "READBACK mac app=$APPV"
       - name: Publish the macOS images

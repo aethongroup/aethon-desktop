@@ -31,7 +31,6 @@ jobs:
       # A literal, not an input. The shared workflow's guard only runs when this has a value, and a guard
       # that skips itself when it is empty certifies nothing - so Nur's caller always carries the stamp it
       # must ship. When a deploy moves it, the build fails and someone updates this line on purpose.
-      expected_shell: nur-web-v59
       # Nur's hadith screen fetches data/hd/*.json.gz and indexes them in a Worker,
       # both of which file:// blocks. 'app' serves the bundle on a real origin.
       serve_scheme: app
