@@ -64,6 +64,32 @@ READ_JS = """(async function(){
            json.dumps(IDB_STORE), json.dumps(IDB_KEY))
 
 
+def open_app():
+    """Cold start and read the page, retrying when the page's debug connection drops.
+
+    Run 48281916342: after `adb install -r` the new version started, the page connection was lost in the
+    middle of the first read ("Connection to remote host was lost") with the emulator logging graphics
+    buffer errors, and the whole gate died with a traceback and no verdict. A dropped connection is the
+    emulator, not a measurement, so the app is opened again, up to three times, and every attempt is
+    printed. If all three drop, the result is NOT MEASURED, never a pass and never a data-loss claim.
+    """
+    last = None
+    for attempt in (1, 2, 3):
+        try:
+            st, ws = ac.launch(clear_saved=False)
+            if ws is not None:
+                if attempt > 1:
+                    print('opened on attempt %d after: %s' % (attempt, last))
+                return st, ws
+            last = 'no page connection'
+        except Exception as e:  # websocket closed, device offline
+            last = '%s: %s' % (type(e).__name__, str(e)[:100])
+        print('open attempt %d failed: %s' % (attempt, last))
+        ac.sh('adb shell am force-stop %s' % ac.PKG)
+        time.sleep(5)
+    return None, None
+
+
 def installed():
     """versionCode, versionName, signer digest of what is installed, from the package manager."""
     out = ac.sh('adb shell dumpsys package %s' % ac.PKG)
@@ -111,7 +137,7 @@ def data_kept(got):
 
 
 def plant():
-    st, ws = ac.launch(clear_saved=False)
+    st, ws = open_app()
     if ws is None:
         print('NOT MEASURED: the installed app did not open, so no data could be planted')
         return 1
@@ -132,7 +158,7 @@ def plant():
     time.sleep(FLUSH_WAIT_S)
     ac.sh('adb shell am force-stop %s' % ac.PKG)
     time.sleep(1)
-    st2, ws2 = ac.launch(clear_saved=False)
+    st2, ws2 = open_app()
     ctl = read_data(ws2) if ws2 else None
     ctl_ok, ctl_bad = data_kept(ctl)
     print('control, same version after a force-stop and reopen: %s' % ('data kept' if ctl_ok else 'DATA NOT KEPT %r' % (ctl_bad,)))
@@ -149,9 +175,9 @@ def verify():
     want = int(os.environ.get('EXPECT_VERSION_CODE', '0') or 0)
     vc, vn, sg = installed()
     print('installed after: versionCode=%s versionName=%s signer=%s' % (vc, vn, sg))
-    st, ws = ac.launch(clear_saved=False)
+    st, ws = open_app()
     if ws is None:
-        print('VERDICT FAIL update: the updated app did not open')
+        print('NOT MEASURED: the updated app could not be opened in 3 attempts, so nothing was read; this is not a pass and not a data-loss finding')
         return 1
     got = read_data(ws)
     lines = ac.lines_of(st) if st else []
