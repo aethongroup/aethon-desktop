@@ -19,6 +19,8 @@ WRAP=${WRAP:-$(cd "$(dirname "$0")/../.." && pwd)/prism-android-src}
 # The APK the versionCode is read off, kept in a committed file rather than typed into this script:
 # a host written here is a host nobody reviewed, and it silently pins every build to one old release.
 # Update the file when the previous release moves.
+# defaulted-input-ok: the default is the committed file beside this script, and the guard on the next
+# line stops the build if that file is missing or empty, so nothing plausible is invented here.
 PREV_APK_URL=${PREV_APK_URL:-$(cat "$(dirname "$0")/prism-prev-apk.url" 2>/dev/null | tr -d '[:space:]')}
 [ -n "$PREV_APK_URL" ] || { echo "FAIL: no previous APK to read the versionCode from - pass PREV_APK_URL= or commit tools/release/prism-prev-apk.url"; exit 1; }
 W=$(mktemp -d)
