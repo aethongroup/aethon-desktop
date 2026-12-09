@@ -159,16 +159,44 @@ else:
                      'bottom, which is a scroll position, not the resting screen: %s'
                      % (d['bottom_coveredN'], '; '.join(d.get('bottom_covered') or [])))
 
-# The wallpaper has to be the one this theme asks for. The app picks it in CSS from the
-# `light` class on <html>, so a page that renders the dark file in the light theme is
-# telling us the theme did not reach the wallpaper. No wallpaper found is a FAIL: the
-# check was asked for and cannot pass on an absence.
+# The wallpaper has to be the one this theme asks for, and there are two kinds of wallpaper now.
+# Each is judged on what it can prove about itself.
+#
+# A file: the app picks it in CSS from the `light` class on <html>, so a page that renders the dark
+# file in the light theme is telling us the theme did not reach the wallpaper.
+#
+# A motion layer: since orion-web-v363 the default wall is a canvas design, and #wall then carries
+# no background-image at all. Naming a file would prove nothing there, so the layer is read instead
+# - the mean luma of the pixels it painted. The palette follows the theme (measured on the shipped
+# v363 page: dark 24, light 230), and a class name cannot fake a canvas, which is the whole point.
+# The bounds are wide because the ten designs differ: nothing dark is above 96, nothing light is
+# below 150, so a layer painted with the other theme's palette fails by a mile rather than by a
+# hair. A layer that is present but does not cover the screen is not a wallpaper, and the file
+# rule is applied to whatever else the page resolved.
+DARK_LUMA_MAX = 96
+LIGHT_LUMA_MIN = 150
 wp = d.get('wallpaper')
 if d.get('gridFound'):
     theme = d.get('theme')
+    motion = d.get('motion') or None
     if theme not in ('dark', 'light'):
         bad.append('the page reported no theme (%r), so the wallpaper could not be matched'
                    % (theme,))
+    elif motion and motion.get('visible'):
+        lum = motion.get('luma')
+        if lum is None:
+            bad.append('the motion wallpaper layer is on screen but answered no pixels, so the '
+                       '%s wallpaper was not checked: %s' % (theme, motion.get('why') or 'no reason given'))
+        elif theme == 'dark' and lum > DARK_LUMA_MAX:
+            bad.append('the dark theme is showing a motion wallpaper with mean luma %s, which is '
+                       'not a dark wallpaper (dark must be %d or lower)' % (lum, DARK_LUMA_MAX))
+        elif theme == 'light' and lum < LIGHT_LUMA_MIN:
+            bad.append('the light theme is showing a motion wallpaper with mean luma %s, which is '
+                       'not a light wallpaper (light must be %d or higher)' % (lum, LIGHT_LUMA_MIN))
+        else:
+            notes.append('wallpaper: motion layer %s at %s, mean luma %s over %s sample(s) in the '
+                         '%s theme' % (motion.get('bitmap'), motion.get('rect'), lum,
+                                       motion.get('samples'), theme))
     elif not wp or not (wp.get('url') or ''):
         bad.append('the page resolved no wallpaper, so the %s wallpaper was not checked'
                    % theme)
@@ -177,6 +205,8 @@ if d.get('gridFound'):
         if ('-%s' % theme) not in url:
             bad.append('the %s theme resolved a wallpaper that is not the %s one: %s'
                        % (theme, theme, url))
+        else:
+            notes.append('wallpaper: file %s in the %s theme' % (url, theme))
 
 # The dock: a pin has to be reachable, which is a different question from whether the
 # row overflows. The row is overflow-x:auto by design - when there are more pins than

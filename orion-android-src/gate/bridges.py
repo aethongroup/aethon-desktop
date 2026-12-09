@@ -279,6 +279,21 @@ JS = {
             "for(var j=0;j<ctrls.length;j++){var q=ctrls[j].getBoundingClientRect();"
             "if(cb.left<q.right&&cb.right>q.left&&cb.top<q.bottom&&cb.bottom>q.top)hits.push(nm(ctrls[j]));}"
             "chipNote=hits.length?('overlaps '+hits.slice(0,4).join(', ')):'clear';}"
+            # The wallpaper can be a motion layer, not a file: since orion-web-v363 the default wall is
+            # one of ten canvas designs, so #wall carries no background-image at all and the old
+            # wallpaper rule (a URL that names the theme) could never pass again. The layer is read
+            # instead: where it is, whether it covers the screen, and the mean luma of its own pixels.
+            # A canvas is the one thing whose theme cannot be faked by a class name, so the judge
+            # compares what it actually painted against the theme the page says it is in.
+            "out.motion=(function(){var cv=document.querySelector('#wall canvas.wm-canvas')||document.querySelector('canvas.wm-canvas');"
+            "if(!cv)return null;var c3=getComputedStyle(cv),r3=cv.getBoundingClientRect();"
+            "var vis=parseFloat(c3.opacity)>0.5&&c3.display!=='none'&&c3.visibility!=='hidden'&&r3.width>vw*0.5&&r3.height>vh*0.5;"
+            "var lum=null,why='',n=0;"
+            "try{var ctx=cv.getContext('2d');var xs=[0.1,0.5,0.9],ys=[0.1,0.5,0.9],tot=0;"
+            "for(var xi=0;xi<3;xi++)for(var yi=0;yi<3;yi++){var dd=ctx.getImageData(Math.floor(xs[xi]*(cv.width-1)),Math.floor(ys[yi]*(cv.height-1)),1,1).data;"
+            "tot+=0.2126*dd[0]+0.7152*dd[1]+0.0722*dd[2];n++;}lum=Math.round(tot/n);}catch(e){why=''+e}"
+            "return {present:true,visible:vis,rect:[Math.round(r3.left),Math.round(r3.top),Math.round(r3.width),Math.round(r3.height)],"
+            "bitmap:[cv.width,cv.height],luma:lum,samples:n,why:why};})();"
             "out.chip=chipNote;"
             "return JSON.stringify(out);})()"),
     # A cheap count, for watching the launcher appear without scrolling anything: the fit
