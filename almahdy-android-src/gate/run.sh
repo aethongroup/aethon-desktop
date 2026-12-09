@@ -59,9 +59,13 @@ adb shell cmd uimode night no >/dev/null 2>&1 || true
 THEME_MODE=$(adb shell cmd uimode night 2>/dev/null | tr -d '\r')
 echo "theme: ${THEME_MODE:-UNREADABLE} (pinned to light for this run)"
 case "${THEME_MODE:-}" in
-  *no) ;;
-  *) echo "note: the device did not confirm light mode, so the fill the app logs below is whatever mode it is in and the fade judge measures that one" ;;
+  *no) THEME_CONFIRMED="light mode confirmed" ;;
+  *) THEME_CONFIRMED="light mode NOT confirmed (the device reported ${THEME_MODE:-nothing})" ;;
 esac
+# The condition travels inside the verdict rather than in a note beside it: a note is what a reader
+# skips when they are looking for a number, and a number quoted without its mode is a number about an
+# unknown screen.
+echo "theme: $THEME_CONFIRMED"
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do
   v=$(adb shell settings get global "$s" 2>/dev/null | tr -d '\r' || true)
   echo "  $s = ${v:-UNREADABLE}"
@@ -722,12 +726,12 @@ fi
 # opacity there is the instrument having missed, which is not a pass.
 FADE_BLEND=$(sed -n 's/^FADE_BLEND=\([a-z]*\).*/\1/p' /tmp/fadecheck.txt 2>/dev/null | tail -1)
 case "$FADE_VERDICT:$FADE_BLEND" in
-  0:blend) echo "PASS: the fade was photographed - a frame taken inside the app's own fade window is the page blended with the cover, which a cut cannot produce" ;;
-  1:page) fail "the cover was cut, not faded: a frame taken inside the app's own fade window is the bare page" ;;
-  1:*) fail "the cover was cut instead of faded: the app's own two log lines put the fade at 0 ms or less" ;;
-  2:*) echo "NOT MEASURED: the burst placed no frame inside the fade window, so the fade's visibility is unproven - this is not a pass" ;;
-  3:*) echo "NOT MEASURED: the app never logged both ends of the fade, so there was nothing to time" ;;
-  *) echo "NOT MEASURED: the fade's verdict came back $FADE_VERDICT with blend state ${FADE_BLEND:-none}; nothing here is a pass" ;;
+  0:blend) echo "PASS: the fade was photographed, $THEME_CONFIRMED - a frame taken inside the app's own fade window is the page blended with the cover, which a cut cannot produce" ;;
+  1:page) fail "the cover was cut, not faded, $THEME_CONFIRMED: a frame taken inside the app's own fade window is the bare page" ;;
+  1:*) fail "the cover was cut instead of faded, $THEME_CONFIRMED: the app's own two log lines put the fade at 0 ms or less" ;;
+  2:*) echo "NOT MEASURED: the burst placed no frame inside the fade window, $THEME_CONFIRMED - the fade's visibility is unproven, and this is not a pass" ;;
+  3:*) echo "NOT MEASURED: the app never logged both ends of the fade, $THEME_CONFIRMED - there was nothing to time" ;;
+  *) echo "NOT MEASURED: the fade's verdict came back $FADE_VERDICT with blend state ${FADE_BLEND:-none}, $THEME_CONFIRMED; nothing here is a pass" ;;
 esac
 echo "fade: the shipping fade is 180 ms; this run asked for ${FADE_MEASURE_MS:-180} ms and the window above is the duration the app logged - a blend judged here is a blend at that duration, not at the shipping one"
 sleep 4
@@ -1339,9 +1343,9 @@ echo "night fill: the app painted ${NIGHT_LOGGED:-UNREADABLE} in ${NIGHT_MODE:-a
 if [ -z "${NIGHT_FILL:-}" ] || [ -z "${NIGHT_LOGGED:-}" ]; then
   echo "NOT MEASURED: the night fill could not be read (resource ${NIGHT_FILL:-UNREADABLE}, app line ${NIGHT_LOGGED:-UNREADABLE}), so the app's second theme is unproven - this is not a pass"
 elif [ "$NIGHT_LOGGED" = "$NIGHT_FILL" ]; then
-  echo "PASS: in night mode the app painted the night fill $NIGHT_FILL, the same resource the starting window's layer-list references"
+  echo "PASS: the app painted the night fill $NIGHT_FILL in ${NIGHT_MODE:-an unconfirmed mode}, the same resource the starting window's layer-list references"
 else
-  fail "in night mode the app painted $NIGHT_LOGGED and res/values-night/colors.xml says $NIGHT_FILL: the app's own surfaces disagree about the fill, which is the two-copies defect the resource was meant to end"
+  fail "in ${NIGHT_MODE:-an unconfirmed mode} the app painted $NIGHT_LOGGED and res/values-night/colors.xml says $NIGHT_FILL: the app's own surfaces disagree about the fill, which is the two-copies defect the resource was meant to end"
 fi
 adb shell cmd uimode night no >/dev/null 2>&1 || true
 echo "theme: $(adb shell cmd uimode night 2>/dev/null | tr -d '\r') (back to light after the night check)"
