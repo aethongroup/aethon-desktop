@@ -219,7 +219,14 @@ jobs:
           # sorted list make the archive a function of the content, like the id it is published under.
           find lucid-web -exec touch -t 198001010000 {} +
           (cd lucid-web && find . -type f | LC_ALL=C sort | TZ=UTC zip -qX "/tmp/lucid-$BUILD-web.zip" -@)
-          node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --zip "/tmp/lucid-$BUILD-web.zip"
+          # The build id hashes the bytes the site serves and leaves out every _-prefixed host file, by
+          # convention, because Pages never answers a request for _headers. So the identity a release
+          # records is the pair: build, plus the hash over those host files. A worker-only change moves
+          # `server` and the guard accepts it as a different build; the same pair with different bytes is
+          # still refused. build-id.py is the one place either hash is computed.
+          SERVER=$(python3 tools/release/build-id.py lucid --server-of lucid-web)
+          echo "[web-release] pair: build $BUILD server $SERVER"
+          node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --zip "/tmp/lucid-$BUILD-web.zip"
 
       - name: The old handler path points at the canonical handler, not at a copy
         # The file is deleted from the tree, but the edge kept answering 200 with the 11 KB handler for a

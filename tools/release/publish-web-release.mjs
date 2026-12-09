@@ -99,16 +99,34 @@ async function uploadAsset(uploadUrl, token, name, bytes) {
    ends up meaning two builds. That is how lucid-web-v868 came to serve a zip nobody had just built. So:
    same sha, nothing to do; different sha, refuse and let the build number move. A file under the tag
    that is neither the zip nor the sums file is removed, because a release that carries a stray file is
-   how the download route finds the wrong name. */
-export function planAssets({ existing, assetName, wantSha }) {
+   how the download route finds the wrong name.
+
+   The build id is a hash of the bytes the site serves, and by convention it deliberately leaves out every
+   file whose basename starts with "_" - Pages never answers a request for _headers, so a tree pulled back
+   from the live site could never match it. That is why a worker-only change kept the same id, and why
+   this guard refused a correct deploy on 9 December: the tag said vf1764be and the bytes were right. The
+   identity is the pair (build, server), where server is the hash over those _-prefixed host files, and the
+   two predicates are complements so every file in the tree is in exactly one of them. The pair is what a
+   release body records and what this guard compares:
+     same pair, same bytes   -> nothing to do;
+     same pair, other bytes  -> refuse; one pair with two builds is the thing this guard exists to stop;
+     other pair              -> a genuinely different build, and the upload replaces it.
+   A release with no pair in its body is an old one, and there a different sha still refuses: the pair is
+   not known, so the conservative answer is the one that cannot publish two builds under one name. */
+export function planAssets({ existing, assetName, wantSha, existingPair, wantPair }) {
   const remove = [];
   const why = [];
   let needZip = true;
   const zip = existing.get(assetName);
   if (zip) {
     const have = String(zip.digest || '').replace(/^sha256:/, '');
+    const known = !!(existingPair && existingPair.build);
+    const samePair = known && !!(wantPair && wantPair.build)
+      && existingPair.build === wantPair.build && existingPair.server === wantPair.server;
     if (have && have === wantSha) needZip = false;
-    else why.push(`the tag already carries ${assetName} with sha256 ${have || 'no digest reported'}, and this build is ${wantSha}; a tag that means two builds needs a new build number, not a second upload`);
+    else if (samePair) why.push(`the tag already carries ${assetName} with sha256 ${have || 'no digest reported'}, and this build is ${wantSha}; both are build ${wantPair.build} server ${wantPair.server}, so one pair is about to mean two builds - a new build number, not a second upload`);
+    else if (!known) why.push(`the tag already carries ${assetName} with sha256 ${have || 'no digest reported'} and records no build/server pair, so this guard cannot tell whether it is the same build; refusing rather than replacing bytes it cannot identify`);
+    else console.log(`[web-release] the tag carries ${assetName} for ${existingPair.build} server ${existingPair.server}; this build is ${wantPair.build} server ${wantPair.server}, so the bytes are replaced rather than refused`);
   }
   for (const [name, a] of existing) {
     if (name !== assetName && name !== 'SHA256SUMS.txt') remove.push(a.id);
@@ -118,10 +136,18 @@ export function planAssets({ existing, assetName, wantSha }) {
   return { refuse: why.join('; '), remove, needZip };
 }
 
-async function ensureRelease({ repo, tag, product, build, token }) {
+/* The pair a release records about itself. Absent on releases published before the pair existed, and
+   absent means unknown, which the guard treats conservatively rather than as a match. */
+export function pairFromBody(body) {
+  const b = /\bbuild (v[0-9a-z]+)\b/.exec(String(body || ''));
+  const s = /\bserver (v[0-9a-z]+|none)\b/.exec(String(body || ''));
+  return { build: b ? b[1] : '', server: s ? s[1] : '' };
+}
+
+async function ensureRelease({ repo, tag, product, build, token, server }) {
   const existing = await gh(`/repos/${repo}/releases/tags/${tag}`, { token }).catch(() => null);
   if (existing) return { release: existing, created: false };
-  const body = `${product} web build v${build}. Published by the product's web deploy so the download ` +
+  const body = `${product} web build v${build}, server ${server || 'none'}. Published by the product's web deploy so the download ` +
     `router resolves /latest/${product}/web to a file instead of answering 404.`;
   const release = await gh(`/repos/${repo}/releases`, {
     token, method: 'POST', body: { tag_name: tag, name: `${product.toUpperCase()} web v${build}`, body, draft: false, prerelease: false },
@@ -138,6 +164,11 @@ async function main() {
   const worker = String(arg('worker') || DEFAULT_WORKER).replace(/\/$/, '');
   const payloadTag = arg('payload-tag');
   const zipPath = arg('zip');
+  /* The other half of the build identity: build-id.py --server-of is the one place that hashes the host
+     files, so this never computes it itself. Absent means the caller did not pass it, and then the pair is
+     incomplete and the guard behaves as it did before the pair existed. */
+  const server = String(arg('server') || '');
+  if (server && !/^(v[0-9a-z]+|none)$/.test(server)) throw new Error(`--server must be build-id.py --server-of's answer (vXXXXXXX or none), read ${JSON.stringify(server)}`);
   const tokenFile = arg('token-file');
   const token = process.env.GITHUB_TOKEN || (tokenFile ? readFileSync(String(tokenFile), 'utf8').trim() : '');
   if (!token) throw new Error('no GitHub token: set GITHUB_TOKEN or pass --token-file');
@@ -166,11 +197,16 @@ async function main() {
   const wantSize = bytes.length;
   console.log(`[web-release] ${tag}: ${assetName} ${wantSize} bytes sha256 ${wantSha}`);
 
-  const { release, created } = await ensureRelease({ repo, tag, product, build, token });
+  const { release, created } = await ensureRelease({ repo, tag, product, build, token, server });
   console.log(`[web-release] release ${created ? 'created' : 'reused'}: ${release.id}`);
+  if (server) console.log(`[web-release] the pair this deploy publishes: build v${build} server ${server}`);
 
   const have = new Map((release.assets || []).map(a => [a.name, a]));
-  const plan = planAssets({ existing: have, assetName, wantSha });
+  const plan = planAssets({
+    existing: have, assetName, wantSha,
+    existingPair: pairFromBody(release.body),
+    wantPair: { build: 'v' + build, server: server || '' },
+  });
   if (plan.refuse) {
     console.log('[web-release] FAIL: ' + plan.refuse);
     process.exit(1);
@@ -241,19 +277,39 @@ function selftest() {
   }
   const A = 'lucid-v814-web.zip';
   const asset = (id, sha) => [A, { id, digest: sha ? 'sha256:' + sha : undefined }];
+  /* The pair is what the guard compares now. wantPair is this deploy's (build v814, server v72227a6);
+     existingPair is what the tag's release body records. A worker-only change moves server and must be
+     accepted as a different build, while one pair with two different byte streams must still refuse. */
+  const wantPair = { build: 'v814', server: 'v72227a6' };
+  const samePair = { build: 'v814', server: 'v72227a6' };
+  const olderServer = { build: 'v814', server: 'v0212d1c' };
+  const noPair = { build: '', server: '' };
   const planCases = [
-    ['a fresh tag uploads the zip', new Map(), true, 0, ''],
-    ['a tag that already carries these exact bytes uploads nothing', new Map([asset(1, 'aa')]), false, 0, ''],
-    ['a tag carrying a different build refuses', new Map([asset(1, 'bb')]), true, 0, 'refuses'],
-    ['a tag with no digest reported refuses rather than assume', new Map([asset(1, '')]), true, 0, 'refuses'],
-    ['a stray file under the tag is removed', new Map([['lucid-v61-web.tar.gz', { id: 9 }]]), true, 1, ''],
+    ['a fresh tag uploads the zip', new Map(), noPair, true, 0, ''],
+    ['a tag that already carries these exact bytes uploads nothing', new Map([asset(1, 'aa')]), samePair, false, 0, ''],
+    ['one pair with two different byte streams refuses', new Map([asset(1, 'bb')]), samePair, true, 0, 'refuses'],
+    ['a tag with no digest reported refuses rather than assume', new Map([asset(1, '')]), samePair, true, 0, 'refuses'],
+    ['a worker-only change moves server, so the bytes are replaced not refused', new Map([asset(1, 'bb')]), olderServer, true, 0, ''],
+    ['an old release with no recorded pair still refuses different bytes', new Map([asset(1, 'bb')]), noPair, true, 0, 'refuses'],
+    ['a stray file under the tag is removed', new Map([['lucid-v61-web.tar.gz', { id: 9 }]]), noPair, true, 1, ''],
   ];
-  for (const [name, existing, needZip, removeCount, refuse] of planCases) {
-    const got = planAssets({ existing, assetName: A, wantSha: 'aa' });
+  for (const [name, existing, existingPair, needZip, removeCount, refuse] of planCases) {
+    const got = planAssets({ existing, assetName: A, wantSha: 'aa', existingPair, wantPair });
     const ok = got.needZip === needZip && got.remove.length === removeCount &&
       (refuse ? got.refuse.length > 0 : got.refuse === '');
     if (!ok) failed++;
     console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} -> upload ${got.needZip} remove ${got.remove.length} refuse "${got.refuse}"`);
+  }
+  const bodyCases = [
+    ['a body that records the pair', 'lucid web build v814, server v72227a6. Published by the product\'s web deploy', { build: 'v814', server: 'v72227a6' }],
+    ['a body from before the pair existed', 'lucid web build v814. Published by the product\'s web deploy', { build: 'v814', server: '' }],
+    ['a tree with no host config says none, and that is a value', 'lucid web build v814, server none. Published', { build: 'v814', server: 'none' }],
+  ];
+  for (const [name, body, want] of bodyCases) {
+    const got = pairFromBody(body);
+    const ok = got.build === want.build && got.server === want.server;
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} -> ${JSON.stringify(got)}`);
   }
   console.log(failed ? `selftest FAILED: ${failed} case(s)` : 'selftest passed: every case was judged as it must be');
   process.exit(failed ? 1 : 0);
