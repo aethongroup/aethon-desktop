@@ -6,16 +6,18 @@
 # with a focused, active, full-screen window whose root is null. uiautomator, on the same screen at the
 # same moment, read Settings' tree fine.
 #
-# The one thing that differs between the two readers is what the harness itself does: every
-# `uiautomator dump` in the gate connects a UiAutomation, and a UiAutomation can suppress the other
-# accessibility services while it is connected. The gate dumps the UI to find the Start button, so the
-# tap that starts the task is the last thing before the search - and the search is what came back empty.
+# The first version of this script tapped 540 1371 for Start and never started the task, so pass A
+# measured a panel that was simply left sitting there. The tap is now found, not assumed: the panel's
+# own scroll position decides where its Start button is, so each pass taps a short list of candidates
+# and stops as soon as the app's log says a task began. A pass whose task never began is reported as a
+# missed tap, never as an app result.
 #
-# So the same APK is driven twice, and the only difference between the two passes is one dump:
+# Same APK, twice, and the only difference between the passes is one uiautomator dump:
 #   pass A: no uiautomator anywhere. Enable the service, open the panel, swipe, tap by coordinates.
 #   pass B: the same, with exactly one `uiautomator dump` between opening the panel and the tap.
-# If A turns the Wi-Fi on and B fails with the same counters, the dump is the cause and the app is not.
-# If both fail, the dumps are innocent and the full logcat and dumpsys kept here say what else it is.
+# A sampler runs alongside both passes, writing the system's own view of the bound service every
+# moment the app is reading the screen, so "was the service alive when the root was null" is answered
+# from outside the app as well as from its own log.
 #
 # It never publishes anything and it exits 0 whatever the app did: the evidence is the point.
 set -u
@@ -39,20 +41,56 @@ wait_wifi() { # want timeout_s
 }
 shot() { adb_t exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; note "shot $1.png ($(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes)"; }
 focus() { adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r'; }
+task_started() { adb_t logcat -d 2>/dev/null | grep -qE 'LUCID-Control: step 1/'; }
 
-# The panel is opened the way the gate opens it, and its Start button is below the fold: one swipe and
-# the coordinates the 1.9.82 run itself tapped (540 1371) are used, so this drives the same control the
-# gate drove, without asking uiautomator where it is.
+# The system's view, sampled while the app works. Two cheap calls, timestamped, so the bound state can
+# be lined up against the app's own lines by the second.
+sample() { # seconds outfile
+  local end=$(( $(date +%s) + $1 ))
+  : > "$2"
+  while [ "$(date +%s)" -lt "$end" ]; do
+    local t en svc
+    t=$(date -u +%H:%M:%S.%3N)
+    en=$(adb_t shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')
+    svc=$(adb_t shell dumpsys activity services "$PKG" 2>/dev/null | grep -c 'LucidControlService')
+    echo "$t enabled=${en:-none} serviceRecords=$svc" >> "$2"
+  done
+}
+
+# The panel is opened the way the gate opens it. Its Start button moves with the panel's own state, so
+# it is tapped by candidate and the tap is confirmed by the app's log, not by the tap returning.
 open_panel() {
   adb_t shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
   sleep 4
   note "focused after opening the panel: $(focus)"
 }
 
-start_task() {
+start_task() { # returns 0 when the app's log says a task began
   adb_t shell input swipe 540 1400 540 700 300 >/dev/null 2>&1
   sleep 1
-  adb_t shell input tap 540 1371 >/dev/null 2>&1
+  local y
+  for y in 1753 1690 1810 1600 1400; do
+    # A candidate that lands on one of the panel's other buttons takes the panel out of front, and the
+    # next tap would then land in whatever it opened. Put the panel back before each try.
+    case "$(focus)" in *"$PKG"*) ;; *) adb_t shell input keyevent 4 >/dev/null 2>&1; sleep 1; open_panel
+      adb_t shell input swipe 540 1400 540 700 300 >/dev/null 2>&1; sleep 1 ;; esac
+    adb_t shell input tap 540 "$y" >/dev/null 2>&1
+    sleep 2
+    if task_started; then note "Start tapped at 540 $y and the app began its task"; return 0; fi
+    note "no task began after a tap at 540 $y"
+  done
+  # One more swipe, then the same candidates: the panel's content is taller than the screen and the
+  # button sits at different heights depending on which state line it is showing.
+  adb_t shell input swipe 540 1400 540 700 300 >/dev/null 2>&1
+  sleep 1
+  for y in 1753 1810 1690 1400; do
+    case "$(focus)" in *"$PKG"*) ;; *) adb_t shell input keyevent 4 >/dev/null 2>&1; sleep 1; open_panel
+      adb_t shell input swipe 540 1400 540 700 300 >/dev/null 2>&1; sleep 1 ;; esac
+    adb_t shell input tap 540 "$y" >/dev/null 2>&1
+    sleep 2
+    if task_started; then note "Start tapped at 540 $y after a second swipe and the app began its task"; return 0; fi
+  done
+  return 1
 }
 
 echo "== install"
@@ -69,7 +107,7 @@ adb_t shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
 sleep 5
 adb_t shell dumpsys accessibility > "$OUT/a11y-enabled.txt" 2>/dev/null
 note "the service the system has bound, and what it was granted:"
-grep -iE 'Service\[|lucid|capabilities|canRetrieve|eventTypes|flags|bound' "$OUT/a11y-enabled.txt" 2>/dev/null | head -20 | cut -c1-180
+grep -oE 'Bound services:\{Service\[[^]]*\]' "$OUT/a11y-enabled.txt" 2>/dev/null | cut -c1-220
 
 echo "== pass A: nothing but adb input, no uiautomator at any point"
 adb_t shell svc wifi disable >/dev/null 2>&1
@@ -77,16 +115,22 @@ wait_wifi 0 20 || note "Wi-Fi would not go off before pass A"
 note "wifi_on before pass A: $(wifi_state)"
 adb_t logcat -c >/dev/null 2>&1
 open_panel
-start_task
-sleep 4
+A_STARTED=no
+( sample 22 "$OUT/nouia-a-sampler.txt" ) &
+SAMPLER=$!
+if start_task; then A_STARTED=yes; fi
 note "focused while pass A runs: $(focus)"
 shot nouia-a-running
-sleep 10
+wait $SAMPLER 2>/dev/null || true
 shot nouia-a-after
 A_WIFI=$(wifi_state)
 note "wifi_on after pass A: $A_WIFI"
 adb_t logcat -d > "$OUT/nouia-a-logcat.txt" 2>/dev/null
 grep -E 'LUCID-Control' "$OUT/nouia-a-logcat.txt" 2>/dev/null | cut -c1-220 | tail -30
+note "the system's view during pass A, first and last five samples:"
+sed -n '1,5p' "$OUT/nouia-a-sampler.txt" 2>/dev/null
+echo "  ..."
+tail -5 "$OUT/nouia-a-sampler.txt" 2>/dev/null
 
 echo "== pass B: the same, with one uiautomator dump before the tap"
 adb_t shell am force-stop "$PKG" >/dev/null 2>&1
@@ -110,11 +154,13 @@ txt = [ x for x in txt if x ]
 print(" | ".join(txt[:6])[:180])
 PY
 )"
-start_task
-sleep 4
+B_STARTED=no
+( sample 22 "$OUT/nouia-b-sampler.txt" ) &
+SAMPLER=$!
+if start_task; then B_STARTED=yes; fi
 note "focused while pass B runs: $(focus)"
 shot nouia-b-running
-sleep 10
+wait $SAMPLER 2>/dev/null || true
 shot nouia-b-after
 B_WIFI=$(wifi_state)
 note "wifi_on after pass B: $B_WIFI"
@@ -124,13 +170,15 @@ adb_t shell dumpsys accessibility > "$OUT/a11y-after-b.txt" 2>/dev/null
 adb_t shell dumpsys window > "$OUT/windows-after-b.txt" 2>/dev/null
 
 echo "== what this run measured"
-note "pass A (no uiautomator): wifi_on=$A_WIFI"
-note "pass B (one uiautomator dump before the tap): wifi_on=$B_WIFI"
-if [ "$A_WIFI" = "1" ] && [ "$B_WIFI" != "1" ]; then
+note "pass A (no uiautomator): task started=$A_STARTED wifi_on=$A_WIFI"
+note "pass B (one uiautomator dump before the tap): task started=$B_STARTED wifi_on=$B_WIFI"
+if [ "$A_STARTED" = "no" ] || [ "$B_STARTED" = "no" ]; then
+  echo "RESULT: a pass never started the task, so the tap missed and that pass measured nothing - this run settles nothing about the app"
+elif [ "$A_WIFI" = "1" ] && [ "$B_WIFI" != "1" ]; then
   echo "RESULT: the dump is the cause - the app found and pressed the switch with no uiautomator in the run, and could not after one dump"
 elif [ "$A_WIFI" = "1" ] && [ "$B_WIFI" = "1" ]; then
   echo "RESULT: the app turned Wi-Fi on in both passes - the dump is not the cause of anything"
 else
-  echo "RESULT: the app did not turn Wi-Fi on with no uiautomator in the run either, so the harness is not the explanation - read the two logcats"
+  echo "RESULT: the app ran its task with no uiautomator in the run and still did not turn Wi-Fi on, so the harness is not the explanation - read the two logcats and the samplers"
 fi
 exit 0
