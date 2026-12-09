@@ -26,8 +26,10 @@ def tree_id(webdir):
         for n in sorted(names):
             path = os.path.join(base, n)
             rel = os.path.relpath(path, webdir).replace(os.sep, "/")
-            if rel == "version.json":
-                continue  # the stamp writes the id into it; hashing it would be circular
+            if rel in ("version.json", "manifest-files.json"):
+                # version.json is the stamp itself; manifest-files.json is the stamp plus a hash of
+                # every other file, so it moves whenever the stamp moves. Both are derived, not content.
+                continue
             files.append((rel, path))
     if not files:
         sys.exit("FAIL: the web tree %s holds no files, so it has no id" % webdir)
@@ -39,8 +41,7 @@ def tree_id(webdir):
             # CORTEX names its cache 'cortex-vXXXXXXX'; the stamp writes that name, so hashing it as
             # written would make the id depend on itself.
             data = re.sub(rb"const CACHE = 'cortex-v[0-9a-z]*'", b"const CACHE = 'cortex-vID'", data)
-        if rel == "manifest-files.json":
-            data = re.sub(rb'"build":\s*"[^"]*"', b'"build": "vID"', data)
+
         if rel == "index.html":
             data = re.sub(rb'(<meta name="(?:build|lucid-build)" content=")[^"]*(")', rb"\1vID\2", data)
             # Only this origin's own assets: a ?v= on another origin names that file's version, and
