@@ -247,7 +247,7 @@ window.LUCIDTR["ru-RU"] = {
  "/diff — show the last change": "/diff — показать последнее изменение",
  "/undo — take the last change back": "/undo — отменить последнее изменение",
  "/save — save to this device": "/save — сохранить на это устройство",
- "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.",
+ "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Все остальное — инструкция: файл возвращается целиком, с diff и отменой.",
  "No project open. Start one in Code Canvas.": "Нет открытого проекта. Создайте его в Code Canvas.",
  "lines": "строк",
  "Name a file: /open index.html": "Укажите файл: /open index.html",
