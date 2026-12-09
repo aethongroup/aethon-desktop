@@ -1,4 +1,11 @@
 name: CORTEX Android build (rebuild over the installed app)
+# CORTEX's number: unify on the desktop line at the next Android cut (decided 2026-12-09).
+# Desktop is 5.85.x and Android 5.16.16, which is not drift but two numbering schemes, and a person
+# with the phone and the laptop cannot tell which is newer without a changelog. The next Android
+# release takes the desktop number (and a versionCode above the last one, which is never reused).
+# If CORTEX Full turns out to be a genuinely different product rather than the same shell on a phone,
+# rename it instead - a name that invites the comparison and a number that cannot answer it is worse
+# than either alone. See tools/release/README.md, "One product wears one number".
 # CORTEX's wrapper rebuilt from the three real classes, signed with the key the
 # APK on the phone already carries, at a versionCode above the one it carries.
 # Same package id and same key is what makes this an update rather than a second
