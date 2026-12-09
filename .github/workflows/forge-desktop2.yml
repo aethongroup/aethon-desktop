@@ -205,4 +205,10 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash tools/release/ask-feed-rebuild.sh
+        run: |
+          set -e
+          # This job never checks the repository out, so tools/release/ask-feed-rebuild.sh is not on
+          # the runner: the shell would say "No such file or directory" and the feed would stay a
+          # version behind a green run. The dispatch is one command, so it is written out here.
+          gh workflow run downloads-page.yml --repo "${{ github.repository }}"
+          echo "download feed rebuild dispatched"

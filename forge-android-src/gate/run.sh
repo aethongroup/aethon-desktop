@@ -3,6 +3,7 @@
 # measure what the running app actually gives the page. Every line below is a
 # reading from the device, not a claim about the source.
 set -uo pipefail
+: "${VERSION:?run.sh needs VERSION from the workflow; a default here would name a build nobody shipped}"
 
 # Every adb call is bounded. Before this, a device that went offline left `adb logcat -d` printing
 # "waiting for device" until the step's 35-minute timeout fired, so run 48251055667 read as a slow
@@ -46,9 +47,15 @@ sleep 25
 # A device that stopped answering must not be measured, and must not hang the step: name what
 # happened and leave a verdict a person can read, instead of letting the step timeout stand in for one.
 STATE=$(timeout 20 "$ADB_BIN" get-state 2>&1 | tail -1)
-echo "device state after the launch: ${STATE:-no answer}"
+echo "device state after the launch: '${STATE}'"
+if [ -z "$STATE" ]; then
+  # No default here on purpose: a read that returned nothing is a read that did not happen, and a
+  # defaulted string would then be compared as if it were a device state.
+  verdict "GATE: NOT RUN - adb get-state printed nothing, so the device state was never read and nothing about the running app was measured."
+  exit 78
+fi
 if [ "$STATE" != "device" ]; then
-  verdict "GATE: NOT RUN - the emulator stopped answering adb ('${STATE:-no answer}') after the app was launched, so nothing about the running app was measured. Not a pass and not a product failure: ev/emu-crash* and the emulator's own log say why it died."
+  verdict "GATE: NOT RUN - the emulator stopped answering adb ('$STATE') after the app was launched, so nothing about the running app was measured. Not a pass and not a product failure: ev/emu-crash* and the emulator's own log say why it died."
   exit 78
 fi
 
@@ -124,7 +131,7 @@ else
 fi
 
 if [ "$FAILED" = 0 ]; then
-  verdict "GATE: PASS - FORGE ${VERSION:-?} installed, opened, stayed in front, rendered text on screen, and the crash buffer named no crash."
+  verdict "GATE: PASS - FORGE $VERSION installed, opened, stayed in front, rendered text on screen, and the crash buffer named no crash."
 else
   verdict "GATE: FAIL - at least one reading from the device did not pass; the FAIL lines above say which."
   exit 1
