@@ -1,4 +1,4 @@
-const VERSION = 'mk-v45';
+const VERSION = 'mk-v47';
 const AUD = 'mk-audio-v4';
 
 /* Offline test switch. The cloud browser has no airplane mode, so the only honest way to prove
@@ -60,7 +60,10 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+    /* AUD holds the recitation files a person downloaded for offline listening. It is not this
+       build's cache and a new build must never delete it: the whole point of a saved surah is that
+       it survives an update. */
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== AUD).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

@@ -1241,7 +1241,7 @@
     $('#bar').setAttribute('aria-valuenow', String(Math.round(pct)));
   }
 
-  audio.addEventListener('playing', function () { var b = $('#playBtn'); if (b) b.classList.remove('is-loading'); });
+  audio.addEventListener('playing', function () { errRetry = null; var b = $('#playBtn'); if (b) b.classList.remove('is-loading'); });
   audio.addEventListener('play', function () { setPlaying(true); });
   audio.addEventListener('pause', function () { setPlaying(false); });
   audio.addEventListener('timeupdate', function () {
@@ -1252,7 +1252,20 @@
     if (state.idx < state.queue.length - 1) select(state.idx + 1, true);
     else setPlaying(false);
   });
-  audio.addEventListener('error', function () { setPlaying(false); var b = $('#playBtn'); if (b) b.classList.remove('is-loading'); });
+  /* A lost connection, or a service worker swapping under the page, leaves the element dead:
+     it stays in the error state for that source until it is reloaded. Retry the same verse once,
+     silently, and only then leave it to the person. */
+  var errRetry = null;
+  audio.addEventListener('error', function () {
+    setPlaying(false); var b = $('#playBtn'); if (b) b.classList.remove('is-loading');
+    var src = audio.currentSrc || audio.src;
+    if (src && errRetry !== src) {
+      errRetry = src;
+      var was = state.playing;
+      audio.load();
+      if (was) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); }
+    }
+  });
 
   /* ---------- events ---------- */
   document.addEventListener('input', function (e) {
