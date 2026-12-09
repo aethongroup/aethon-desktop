@@ -114,6 +114,33 @@ export function applyToBody(body, pin, nowIso) {
   return { body, before };
 }
 
+// The feed is four shapes of the same fact, and versions.json is the one the apps read, so getting this
+// wrong means a pin that looks applied in three files and does nothing where it counts. Run 1 of this
+// script did exactly that: it wrote a top-level "platforms" key into versions.json, which has none, and
+// left products.orion.platforms.android alone. Each shape is named here and each one is self-tested.
+export function applyToFeedFile(json, pin, nowIso) {
+  if (!json || typeof json !== 'object') return { body: json, before: null, where: 'not JSON' };
+  if (json.products && json.products[pin.product]) {
+    const r = applyToBody(json.products[pin.product], pin, nowIso);
+    return { body: json, before: r.before, where: `products.${pin.product}.platforms.${pin.os}` };
+  }
+  if (json.platforms && typeof json.platforms === 'object') {
+    const r = applyToBody(json, pin, nowIso);
+    return { body: json, before: r.before, where: `platforms.${pin.os}` };
+  }
+  if (json.product === pin.product && json.os === pin.os) {
+    const before = json.version || null;
+    Object.assign(json, {
+      version: pin.version, tag: pin.tag, file: pin.file, url: pin.url, size: pin.size,
+      published: pin.published, sha256: pin.sha256,
+      notes: pin.notes || `candidate build, advertised for its own update proof until ${pin.expires}`,
+      advertised: { pin: true, run_id: String(pin.run_id), expires: pin.expires, applied: nowIso }
+    });
+    return { body: json, before, where: 'this platform file directly' };
+  }
+  return { body: json, before: null, where: 'not a shape this script knows, left alone' };
+}
+
 async function selfTest() {
   const now = Date.parse('2026-12-09T15:00:00Z');
   const good = {
@@ -137,10 +164,24 @@ async function selfTest() {
   cases.push(['a stale run is refused', pinRunProblem(run({ created_at: '2026-12-09T05:00:00Z' }), 'aethongroup/aethon-desktop', now), /six hours/]);
   let bad = 0;
   for (const [label, got, want] of cases) {
-    const pass = want === null ? got === null : typeof got === 'string' && want.test(got);
+    const pass = want === null ? got === null : typeof want === 'boolean' ? got === want : typeof got === 'string' && want.test(got);
     if (!pass) { bad++; console.log(`FAIL ${label}: got ${JSON.stringify(got)}`); }
     else console.log(`ok   ${label}`);
   }
+  const fleet = { generated: 'x', products: {
+    orion: { product: 'orion', platforms: { android: { version: '0.5.1' }, web: { version: 'orion-web-v423' } } },
+    lucid: { product: 'lucid', platforms: { android: { version: '1.9.98' } } }
+  } };
+  const fleetOut = applyToFeedFile(JSON.parse(JSON.stringify(fleet)), good, '2026-12-09T15:00:00Z');
+  cases.length = 0;
+  cases.push(['fleet: the product it names carries the candidate', fleetOut.body.products.orion.platforms.android.version === '0.5.2', true]);
+  cases.push(['fleet: it says where it wrote', fleetOut.where === 'products.orion.platforms.android', true]);
+  cases.push(['fleet: the version it replaced is reported', fleetOut.before === '0.5.1', true]);
+  cases.push(['fleet: another product is untouched', fleetOut.body.products.lucid.platforms.android.version === '1.9.98', true]);
+  cases.push(['fleet: no stray top-level platforms key', fleetOut.body.platforms === undefined, true]);
+  cases.push(['fleet: the other platform of the same product is untouched', fleetOut.body.products.orion.platforms.web.version === 'orion-web-v423', true]);
+  const single = applyToFeedFile({ product: 'orion', os: 'android', version: '0.5.1', generated: 'x' }, good, '2026-12-09T15:00:00Z');
+  cases.push(['per-platform file: pinned', single.body.version === '0.5.2', true]);
   const body = { product: 'orion', platforms: { android: { version: '0.5.1' }, web: { version: 'orion-web-v423' } } };
   const { body: after, before } = applyToBody(body, good, '2026-12-09T15:00:00Z');
   const checks = [
@@ -178,26 +219,21 @@ async function main() {
   if (runProblem) refuse(runProblem);
 
   const nowIso = new Date(nowMs).toISOString();
-  const targets = [
+  const candidates = [
     join(out, 'versions.json'),
     join(out, 'version', `${pin.product}.json`),
-    join(out, pin.product, 'latest.json')
+    join(out, pin.product, 'latest.json'),
+    join(out, 'version', pin.product, `${pin.os}.json`)
   ].filter((p) => existsSync(p));
-  if (!targets.length) refuse(`no generated feed files under ${out}, so there is nothing to pin`);
+  if (!candidates.length) refuse(`no generated feed files under ${out}, so there is nothing to pin`);
 
   const changed = [];
-  for (const t of targets) {
-    const body = JSON.parse(readFileSync(t, 'utf8'));
-    const { body: after, before } = applyToBody(body, pin, nowIso);
+  for (const t of candidates) {
+    const before = JSON.parse(readFileSync(t, 'utf8'));
+    const { body: after, before: was, where } = applyToFeedFile(before, pin, nowIso);
+    if (where.startsWith('not a shape')) refuse(`${t} is ${where}; the pin cannot be applied there`);
     writeFileSync(t, JSON.stringify(after, null, 2) + '\n');
-    changed.push(`${t}: ${pin.os} ${before || 'nothing'} -> ${pin.version}`);
-  }
-  const perOs = join(out, 'version', pin.product, `${pin.os}.json`);
-  if (existsSync(perOs)) {
-    const one = JSON.parse(readFileSync(perOs, 'utf8'));
-    const { body: after } = applyToBody({ product: one.product, platforms: { [pin.os]: one } }, pin, nowIso);
-    writeFileSync(perOs, JSON.stringify({ product: one.product, os: pin.os, ...after.platforms[pin.os], generated: one.generated }, null, 2) + '\n');
-    changed.push(`${perOs}: pinned`);
+    changed.push(`${t}: ${where}, ${was || 'nothing'} -> ${pin.version}`);
   }
   console.log(`PIN APPLIED: ${pin.product}/${pin.os} ${pin.version} from run ${pin.run_id}, until ${pin.expires}`);
   console.log(`  advertised in the feed itself: run_id ${pin.run_id}, expires ${pin.expires}`);
