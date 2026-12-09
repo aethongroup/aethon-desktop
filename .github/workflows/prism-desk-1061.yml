@@ -647,6 +647,9 @@ jobs:
       contents: write
       actions: write   # to dispatch the download feed rebuild once the release is public
     steps:
+      # This job asks the feed to rebuild by running tools/release/ask-feed-rebuild.sh, and it had no
+      # checkout, so the script was never in the workspace - the same fault that broke Nur's finalize.
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: setup-PRISM-141
