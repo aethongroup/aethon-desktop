@@ -85,11 +85,17 @@ def scheme_for(schemes, package):
 
 
 def floor_for(floors, general, package):
+    """The floor for one package, and whether that package was actually recorded.
+
+    A package with no line is not a package with no floor: it is a package nobody has
+    written down, and answering with the general floor is how EON shipped an APK that a
+    phone holding the previous one would refuse - the general number belonged to a
+    different product. So the third value is False and the caller fails closed."""
     if package in floors:
-        return floors[package], "the floor recorded for %s" % package
+        return floors[package], "the floor recorded for %s" % package, True
     if general is not None:
-        return general, "the general floor (no per-package line for %s)" % package
-    raise ValueError("no floor for %s and no general floor, so this cannot say whether the code rises" % package)
+        return general, "the general floor (no per-package line for %s)" % package, False
+    return None, "no floor recorded for %s" % package, False
 
 
 def read_gradle(path):
@@ -200,7 +206,20 @@ def main(argv=None):
                 raise ValueError("no --apk, so there is no package to look up a per-package floor for")
             floor, why = general, "the general floor"
         else:
-            floor, why = floor_for(floors, general, package)
+            floor, why, recorded = floor_for(floors, general, package)
+            if not recorded:
+                # Fail closed. The remedy is one line in the floor file, written by someone who looked
+                # at the code the last published APK actually carries - not a fallback to a number that
+                # belongs to another product, and not a skip that reads as a pass.
+                print("FAIL: %s has no line in %s, so there is no recorded floor for it" % (package, args.floor))
+                print("      Add '%s <code>' where <code> is the versionCode of the last APK this package "
+                      "actually published (read it out of that APK with --apk and no floor line is why this "
+                      "refuses), then re-run. A package nobody wrote down is not a package with no floor."
+                      % package)
+                if code is not None:
+                    print("      This build carries %s versionCode %d; if it is the first of this package, "
+                          "record that code as the floor deliberately." % (version, code))
+                return 1
             scheme = scheme_for(schemes, package)
             if scheme != "minor100":
                 print("derivation for %s: %s" % (package, scheme))
@@ -229,5 +248,38 @@ def main(argv=None):
     return 0
 
 
+def self_test():
+    """Planted cases for the floor rule, including the one that shipped the EON gap."""
+    import tempfile, os
+    bad = []
+    with tempfile.TemporaryDirectory() as d:
+        f = os.path.join(d, "floors.txt")
+        with open(f, "w", encoding="utf-8") as fh:
+            fh.write("com.example.known 10000\n99999\n")
+        floors, schemes, general = read_floors(f)
+        if floor_for(floors, general, "com.example.known")[2] is not True:
+            bad.append("a recorded package was not reported as recorded")
+        if floor_for(floors, general, "com.example.unknown")[2] is not False:
+            bad.append("an unrecorded package was reported as recorded")
+        argv = ["--version", "1.2.1", "--package", "com.example.unknown", "--floor", f]
+        if main(argv) != 1:
+            bad.append("an unrecorded package did not fail closed")
+        argv = ["--version", "1.2.1", "--package", "com.example.known", "--floor", f]
+        if main(argv) != 0:
+            bad.append("a recorded package above its floor did not pass")
+        argv = ["--version", "1.0.0", "--package", "com.example.known", "--floor", f]
+        if main(argv) != 1:
+            bad.append("a code below the recorded floor did not fail")
+    if bad:
+        print("SELF-TEST FAILED")
+        for b in bad:
+            print("  " + b)
+        return 1
+    print("self-test: 5 cases, 0 failed (unrecorded package fails closed)")
+    return 0
+
+
 if __name__ == "__main__":
+    if "--self-test" in sys.argv:
+        sys.exit(self_test())
     sys.exit(main())
