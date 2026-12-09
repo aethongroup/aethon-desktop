@@ -65,8 +65,55 @@ def tree_id(webdir):
     return "v" + h.hexdigest()[:7]
 
 
+def server_id(webdir):
+    """The id of the files the host reads as configuration: _worker.js, _routes.json, _redirects, _headers.
+
+    Why this is a second field and not part of tree_id(). tree_id() hashes the bytes the site SERVES, and it
+    leaves every _-prefixed file out on purpose: Pages never answers a request for _headers, so a tree pulled
+    back from the live site cannot contain it, and the round trip could never pass (the built tree gave
+    v4cb922e and the same tree pulled from the site gave va3e5016, differing only in _headers).
+
+    But the served bytes are not everything that ships. LUCID's case: a change to _worker.js alone changes what
+    the site does and changes the zip a release carries, while tree_id() stays put - so a release guard that
+    keys on tree_id() alone finds a tag already carrying different bytes under the same id and refuses, which
+    is the right refusal about the wrong identity.
+
+    So the identity is the pair (build, server), and the two predicates are complements by construction: the
+    same os.path.basename(rel).startswith("_") test that excludes a file from tree_id() includes it here.
+    Every file in the tree is in exactly one of the two, so nothing that ships can change without moving one
+    of them.
+
+    Both are content: a re-deploy of identical bytes produces an identical pair. That is why the host's own
+    deployment id is NOT used for this - a deployment id names an event, and it would change on a legitimate
+    re-deploy of the same bytes, which is a false refusal caused by the fix rather than found by it.
+    """
+    files = []
+    for base, dirs, names in os.walk(webdir):
+        dirs.sort()
+        for n in sorted(names):
+            rel = os.path.relpath(os.path.join(base, n), webdir).replace(os.sep, "/")
+            if not os.path.basename(rel).startswith("_"):
+                continue
+            files.append((rel, os.path.join(base, n)))
+    if not files:
+        # A product that ships no host config has no server bytes to identify. "none" is a value, not a
+        # blank: a guard reading the pair can tell "this product has none" from "nobody computed it".
+        return "none"
+    h = hashlib.sha256()
+    for rel, path in sorted(files):
+        h.update(rel.encode("utf-8") + b"\0" + hashlib.sha256(open(path, "rb").read()).hexdigest().encode("ascii") + b"\0")
+    return "v" + h.hexdigest()[:7]
+
+
 if len(sys.argv) == 4 and sys.argv[2] == "--from-tree":
     print(tree_id(sys.argv[3]))
+    sys.exit(0)
+if len(sys.argv) == 4 and sys.argv[2] == "--server-of":
+    print(server_id(sys.argv[3]))
+    sys.exit(0)
+if len(sys.argv) == 4 and sys.argv[2] == "--pair-of":
+    # The pair as a release guard should key on it, so no two callers can spell it differently.
+    print("build=%s server=%s" % (tree_id(sys.argv[3]), server_id(sys.argv[3])))
     sys.exit(0)
 if len(sys.argv) == 4 and sys.argv[2] == "--from-commit":
     # DEPRECATED, kept working on purpose. This script is shared: CORTEX and OMNIVERSE call this flag,
@@ -81,7 +128,7 @@ if len(sys.argv) == 4 and sys.argv[2] == "--from-commit":
     print("v" + commit[:7])
     sys.exit(0)
 if len(sys.argv) != 3:
-    sys.exit("usage: build-id.py <product> <url-or-path> | <product> --from-tree <webdir>")
+    sys.exit("usage: build-id.py <product> <url-or-path> | <product> --from-tree <webdir> | <product> --server-of <webdir> | <product> --pair-of <webdir>")
 product, src = sys.argv[1], sys.argv[2]
 here = os.path.dirname(os.path.abspath(__file__))
 products = json.load(open(os.path.join(here, "products.json"), encoding="utf-8"))
