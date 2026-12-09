@@ -1,0 +1,237 @@
+'use strict';
+// Arabic instruction -> plan. Deterministic rules cover the shapes the user
+// actually asks for; anything else goes to LUCID's model through `llm`, and the
+// result is sanitised before it can run. A plan is never executed unapproved.
+const path = require('path');
+const { makeStep } = require('./steps');
+const policy = require('./policy');
+
+// Strip diacritics and tatweel, collapse spaces. Letters are NOT folded, so the
+// name we show back and resolve is the name he actually typed.
+function norm(s) {
+  return String(s || '')
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const APP_ALIASES = [
+  { match: /وورد|word|مايكروسوفت وورد/i, app: 'winword' },
+  { match: /اكسل|excel/i, app: 'excel' },
+  { match: /بوربوينت|powerpoint/i, app: 'powerpnt' },
+  { match: /كروم|كرم|chrome/i, app: 'chrome' },
+  { match: /نوتباد|notepad|المفكره/i, app: 'notepad' },
+  { match: /الاله الحاسبه|calculator|كالكوليتر/i, app: 'calc' },
+  { match: /الملفات|explorer|اكسبلورر/i, app: 'explorer' },
+  { match: /واتس|whatsapp/i, app: 'whatsapp' },
+  { match: /تليجرام|telegram/i, app: 'telegram' },
+  { match: /الاعدادات|settings/i, app: 'ms-settings:' }
+];
+
+function findApp(text) {
+  const hit = APP_ALIASES.find((a) => a.match.test(text));
+  return hit ? hit.app : null;
+}
+
+// Pull a plausible file name out of the sentence.
+function findFileName(text) {
+  const quoted = String(text).match(/["\u00ab\u201c]([^"\u00bb\u201d]{1,120})["\u00bb\u201d]/);
+  if (quoted) return quoted[1].trim();
+  const m = String(text).match(/([\p{L}\p{N}_\-()]+\.(?:docx?|pdf|xlsx?|pptx?|txt|csv|png|jpe?g|mp4|zip|md))/iu);
+  return m ? m[1].trim() : null;
+}
+
+function stripPoliteness(text) {
+  return text
+    .replace(/^(يا\s*)?(لوسيد|lucid)\s*[,،]?\s*/i, '')
+    .replace(/^(من فضلك|لو سمحت|بليز|please)\s*/i, '')
+    .replace(/^(عايز|عاوز|محتاج|ممكن|ينفع)\s+/i, '')
+    .trim();
+}
+
+const BOUNDARY = /^(الملف|ملف|فايل|الفاتوره|الفاتورة|الصوره|الصورة|رساله|رسالة|ده|دي|قول|وقول|انه|ان|علي|على|مع)$/;
+
+// "سارة الملف" -> {name:'سارة', file:null}, "سارة" -> {name:'سارة'},
+// "الملف لسارة" -> {name:'سارة'}, "سارة رسالة بتقول كذا" -> {name, body}
+function splitRecipient(rest) {
+  const tokens = String(rest || '').trim().split(/\s+/).filter(Boolean);
+  const nameParts = [];
+  const bodyParts = [];
+  let file = null;
+  let inBody = false;
+  let firstWasBoundary = false;
+  for (const t of tokens) {
+    const isFile = /\.\w{2,5}$/.test(t);
+    if (!inBody && BOUNDARY.test(t)) {
+      if (!nameParts.length && !file) firstWasBoundary = true;
+      inBody = true; continue;
+    }
+    if (!inBody && isFile) { file = t; continue; }
+    if (inBody) { bodyParts.push(t); continue; }
+    nameParts.push(t.replace(/^ل(?=[\u0600-\u06FF])/, ''));
+  }
+  if (!nameParts.length && bodyParts.length && (file || firstWasBoundary)) {
+    return { name: bodyParts.join(' '), body: '', file };
+  }
+  return { name: nameParts.join(' '), body: bodyParts.join(' '), file };
+}
+
+function planFromRules(instruction, ctx) {
+  const raw = String(instruction || '').trim();
+  const text = norm(stripPoliteness(raw));
+  const steps = [];
+  const needs = [];
+
+  if (!text) return { steps: [], needs: ['instruction'], refused: null };
+
+  // money / secrets asked for in words -> refuse before planning anything
+  if (policy.SPEND_PATTERNS.some((p) => p.test(text))) {
+    return {
+      steps: [],
+      needs: [],
+      refused: { code: 'spend_blocked', message_ar: 'مش بدفع ولا بشتري حاجة. ده مش مسموح نهائي.' }
+    };
+  }
+  if (/باسورد|كلمه السر|كلمه المرور|password/i.test(text)) {
+    return {
+      steps: [],
+      needs: [],
+      refused: { code: 'secret_blocked', message_ar: 'مش بكتب باسورد في أي خانة. اكتبه انت.' }
+    };
+  }
+
+  // send to a person by name
+  const sendHead = text.match(/^(?:ابعت|أبعت|إبعت|ارسل|أرسل|ودي|بلغ)\s+(.+)$/u);
+  if (sendHead) {
+    const parsed = splitRecipient(sendHead[1]);
+    const fileName = findFileName(text) || (parsed.file || null);
+    steps.push(makeStep('ask', {
+      question_ar: 'أبعت لمين بالظبط؟',
+      detail_ar: 'الاسم: ' + (parsed.name || '؟') + (fileName ? ' - الملف: ' + fileName : ''),
+      purpose: 'resolve_contact',
+      name: parsed.name || null
+    }));
+    steps.push(makeStep('send_message', {
+      contact: { name: parsed.name || null },
+      file: fileName,
+      body: parsed.body || '',
+      channel: ctx && ctx.defaultChannel ? ctx.defaultChannel : 'compose',
+      detail_ar: 'إرسال إلى ' + (parsed.name || '؟') + (fileName ? ' مع ' + fileName : '')
+    }));
+    if (!fileName) needs.push('file');
+    if (!parsed.name) needs.push('recipient');
+    return { steps, needs, refused: null };
+  }
+
+  // convert a file
+  if (/حول|حوّل|اعمل\s*(لي\s*)?pdf|خليه\s*pdf/i.test(text)) {
+    const fileName = findFileName(text);
+    const to = /pdf/i.test(text) ? 'pdf' : null;
+    steps.push(makeStep('convert', {
+      path: fileName,
+      to,
+      detail_ar: (fileName || 'الملف') + ' → ' + (to || '؟')
+    }));
+    if (!fileName) needs.push('file');
+    if (!to) needs.push('target_format');
+    return { steps, needs, refused: null };
+  }
+
+  // clean up old files
+  if (/امسح|نضف|نظف|فضي|فضّي/.test(text)) {
+    const days = (text.match(/(\d+)\s*يوم/) || [])[1];
+    const n = days ? Number(days) : 30;
+    steps.push(makeStep('delete_files', {
+      folder: null,
+      olderThanDays: n,
+      detail_ar: 'مسح الملفات الأقدم من ' + n + ' يوم من مجلد التنزيلات'
+    }));
+    return { steps, needs, refused: null };
+  }
+
+  // clipboard
+  if (/انسخ|كوبي|حط في الحافظه|خد من الحافظه|الصق|بست/i.test(text)) {
+    if (/الصق|بست/i.test(text)) {
+      steps.push(makeStep('clipboard_read', { detail_ar: 'قراءة اللي في الحافظة' }));
+      steps.push(makeStep('type', { from: 'clipboard', detail_ar: 'لصق في الخانة اللي قدامنا' }));
+    } else {
+      steps.push(makeStep('clipboard_read', { detail_ar: 'قراءة اللي في الحافظة' }));
+      steps.push(makeStep('clipboard_write', { from: 'selection', detail_ar: 'نسخ المحدد' }));
+    }
+    return { steps, needs, refused: null };
+  }
+
+  // open an app
+  const app = findApp(text);
+  const fileName = findFileName(text);
+  if (app && /افتح|شغل|شغّل|هات|روح/.test(text)) {
+    steps.push(makeStep('open_app', { app, detail_ar: 'فتح ' + app }));
+    if (fileName) steps.push(makeStep('open_path', { path: fileName, detail_ar: 'فتح ' + fileName }));
+    return { steps, needs, refused: null };
+  }
+
+  // open a path / folder
+  const openMatch = text.match(/^(?:افتح|روح ل|هات)\s+(.+)$/);
+  if (openMatch) {
+    const target = openMatch[1].trim();
+    if (/[\\/]|^[a-z]:/i.test(target) || /\.\w{2,5}$/.test(target)) {
+      steps.push(makeStep('open_path', { path: target, detail_ar: 'فتح ' + target }));
+    } else {
+      steps.push(makeStep('open_app', { app: target, detail_ar: 'فتح ' + target }));
+    }
+    return { steps, needs, refused: null };
+  }
+
+  // read a file / folder
+  if (/اقرا|اقرالي|شوف|وريني|افتحلي/i.test(text) && fileName) {
+    steps.push(makeStep('read_file', { path: fileName, detail_ar: 'قراءة ' + fileName }));
+    return { steps, needs, refused: null };
+  }
+
+  // look at the screen
+  if (/الشاشه|الشاشة|شوف قدامك|ايه اللي مكتوب/i.test(text)) {
+    steps.push(makeStep('screenshot', { detail_ar: 'قراءة الشاشة' }));
+    return { steps, needs, refused: null };
+  }
+
+  return { steps: [], needs: ['model_plan'], refused: null };
+}
+
+// Steps the model proposes must survive the same policy. Anything that would
+// spend money or type a secret is dropped and the plan is refused outright.
+function sanitizePlan(steps, ctx) {
+  const clean = [];
+  for (const s of steps || []) {
+    if (!s || !s.kind) continue;
+    const step = makeStep(s.kind, Object.assign({}, s, { id: undefined }));
+    const deny = policy.hardDeny(step, ctx);
+    if (deny) return { steps: [], refused: { code: deny.code, message_ar: deny.message_ar } };
+    clean.push(step);
+  }
+  return { steps: clean, refused: null };
+}
+
+async function plan(instruction, ctx) {
+  const c = ctx || {};
+  const ruled = planFromRules(instruction, c);
+  if (ruled.refused || ruled.steps.length) {
+    return Object.assign({ source: 'rules', instruction }, ruled);
+  }
+  if (!c.llm) {
+    return {
+      source: 'none',
+      instruction,
+      steps: [],
+      needs: ['model_plan'],
+      refused: {
+        code: 'cannot_plan',
+        message_ar: 'مش عارف أحول الطلب ده لخطوات من غير الموديل. اكتبه بطريقة تانية أو حدد الملف.'
+      }
+    };
+  }
+  const proposed = await c.llm(instruction);
+  const sane = sanitizePlan(proposed && proposed.steps, c);
+  return Object.assign({ source: 'model', instruction }, sane);
+}
+
+module.exports = { plan, planFromRules, sanitizePlan, findApp, findFileName, splitRecipient, norm, stripPoliteness };

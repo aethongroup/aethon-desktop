@@ -1,0 +1,54 @@
+# Verification only. Separate from the build workflow on purpose: a red
+# verification must never block a build, and a green build must never be
+# mistaken for a verified one.
+name: windows-verify
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'ps/**'
+      - 'verify/**'
+      - '.github/workflows/windows-verify.yml'
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Unit tests (no Windows APIs)
+        shell: pwsh
+        run: node --test "test/**/*.test.js"
+
+      - name: Windows primitive check
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/windows-check.ps1 -OutDir artifacts
+
+      - name: Upload results and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-verify-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Summarise
+        if: always()
+        shell: pwsh
+        run: |
+          $f = 'artifacts/results.json'
+          if (-not (Test-Path $f)) { Write-Host 'no results.json'; exit 0 }
+          $r = Get-Content $f -Raw | ConvertFrom-Json
+          "passed=$($r.passed) failed=$($r.failed) could_not_run=$($r.could_not_run) green=$($r.green)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          foreach ($row in $r.results) {
+            "- $($row.check): $($row.status)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          }

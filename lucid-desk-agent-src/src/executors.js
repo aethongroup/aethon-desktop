@@ -1,0 +1,194 @@
+'use strict';
+// One function per step kind. Every one returns either a sentence in Arabic
+// saying what it actually did, or a sentence saying which step failed and why.
+const fs = require('fs');
+const fsp = require('fs/promises');
+const path = require('path');
+const { spawn } = require('child_process');
+const files = require('./files');
+const send = require('./send');
+
+function ok(summary_ar, data) { return { ok: true, summary_ar, data: data || null }; }
+function fail(summary_ar, reason, detail) { return { ok: false, summary_ar, reason: reason || 'failed', detail: detail || null }; }
+
+async function run(step, deps, ctx) {
+  const c = ctx || {};
+  const signal = c.signal;
+  const progress = c.progress || (() => {});
+
+  switch (step.kind) {
+    case 'screenshot': {
+      const cap = await deps.win.screen.capture({ signal });
+      if (!cap.ok) return fail('مش عارف أشوف الشاشة دلوقتي.', cap.reason, cap.detail);
+      let understood = { ok: false, reason: 'no_vision' };
+      if (deps.vision) understood = await deps.win.screen.understand(cap.path, step.goal || '', deps.vision);
+      let ocr = null;
+      if (!understood.ok) ocr = await deps.win.screen.ocr(cap.path, 'ar');
+      const text = understood.ok ? understood.text_ar : (ocr && ocr.ok ? (ocr.lines || []).map((l) => l.text).join(' ') : '');
+      return ok('قرأت الشاشة' + (text ? ' - ' + text.slice(0, 160) : ''), {
+        path: cap.path,
+        elements: understood.ok ? understood.elements : [],
+        ocr_reason: ocr && !ocr.ok ? ocr.reason : undefined
+      });
+    }
+
+    case 'read_file': {
+      const p = resolvePath(step.path, deps.workspace);
+      try {
+        const r = await files.readText(p, step.maxBytes || 200000);
+        const lines = r.text.split(/\r?\n/).length;
+        return ok('قرأت ' + path.basename(p) + ' (' + lines + ' سطر' + (r.truncated ? '، أول جزء' : '') + ')', { path: p, text: r.text.slice(0, 4000), truncated: r.truncated });
+      } catch (e) { return fail('مش لاقي الملف ' + path.basename(p) + '.', 'not_found', String(e.message)); }
+    }
+
+    case 'list_dir': {
+      const p = resolvePath(step.path, deps.workspace);
+      try {
+        const items = await files.listDir(p);
+        return ok('لقيت ' + items.length + ' عنصر في ' + path.basename(p), { path: p, items: items.slice(0, 200) });
+      } catch (e) { return fail('مش عارف أقرا المجلد.', 'not_found', String(e.message)); }
+    }
+
+    case 'open_app': {
+      const r = await deps.win.apps.launch(step.app, { signal });
+      if (!r.ok) return fail('مش لاقي البرنامج ده على الجهاز.', r.reason, r.detail);
+      return ok('فتحت ' + (step.detail_ar || step.app).replace(/^فتح\s*/, ''), r);
+    }
+
+    case 'open_path': {
+      const p = resolvePath(step.path, deps.workspace);
+      const r = await deps.win.apps.open(p, { signal });
+      if (!r.ok) return fail('مش لاقي الملف ' + path.basename(p) + '.', r.reason, r.detail);
+      return ok('فتحت ' + path.basename(p), r);
+    }
+
+    case 'click': {
+      if (step.element && (step.element.automationId || step.element.name)) {
+        const r = await deps.win.uia.invoke({ automationId: step.element.automationId, name: step.element.name }, { handle: step.handle, signal });
+        if (r.ok) return ok('ضغطت ' + (step.element.name || step.element.automationId), r);
+      }
+      if (typeof step.x === 'number' && typeof step.y === 'number') {
+        const r = await deps.win.input.click(step.x, step.y, { signal });
+        if (r.ok) return ok('ضغطت في (' + step.x + ', ' + step.y + ')', r);
+        return fail('الضغط ما اشتغلش.', r.reason, r.detail);
+      }
+      return fail('مش عارف أضغط على إيه بالظبط.', 'no_target');
+    }
+
+    case 'type': {
+      // live check: never type into a password box, whatever the plan said
+      const focus = await deps.win.uia.focused();
+      if (focus.ok && focus.isPassword) {
+        return fail('الخانة اللي قدامنا خانة باسورد، ومش بكتب فيها.', 'password_field');
+      }
+      let text = step.text;
+      if (step.from === 'clipboard') {
+        const clip = await deps.win.clipboard.get();
+        if (!clip.ok) return fail('مش عارف أقرا الحافظة.', clip.reason);
+        text = clip.text;
+      }
+      if (!text) return fail('مفيش كلام أكتبه.', 'empty_text');
+      const r = await deps.win.input.type(text, { signal });
+      if (!r.ok) return fail('الكتابة ما وصلتش.', r.reason, r.detail);
+      return ok('كتبت ' + r.chars + ' حرف', { chars: r.chars });
+    }
+
+    case 'key': {
+      const r = await deps.win.input.key(step.key, { signal });
+      if (!r.ok) return fail('المفتاح ما اشتغلش.', r.reason, r.detail);
+      return ok('دست ' + step.key, r);
+    }
+
+    case 'clipboard_read': {
+      const r = await deps.win.clipboard.get();
+      if (!r.ok) return fail('مش عارف أقرا الحافظة.', r.reason);
+      return ok('الحافظة فيها ' + (r.text ? r.text.length + ' حرف' : 'حاجة فاضية'), { text: r.text });
+    }
+
+    case 'clipboard_write': {
+      if (step.from === 'selection') {
+        const copy = await deps.win.input.key('ctrl+c', { signal });
+        if (!copy.ok) return fail('مش عارف أنسخ المحدد.', copy.reason);
+        await new Promise((r) => setTimeout(r, 150));
+      }
+      const r = await deps.win.clipboard.set(step.text || '');
+      if (!r.ok) return fail('مش عارف أكتب في الحافظة.', r.reason);
+      return ok('نسخت', r);
+    }
+
+    case 'write_file': {
+      const p = resolvePath(step.path, deps.workspace);
+      try {
+        await fsp.mkdir(path.dirname(p), { recursive: true });
+        await fsp.writeFile(p, step.text || '', 'utf8');
+        return ok('كتبت ' + path.basename(p), { path: p });
+      } catch (e) { return fail('مش عارف أكتب الملف.', 'write_failed', String(e.message)); }
+    }
+
+    case 'delete_files': {
+      const prepared = step.prepared || {};
+      if (!prepared.files || !prepared.files.length) return ok('مفيش ملفات تستاهل المسح.', { deleted: 0 });
+      const r = await files.deleteFiles(prepared.files, (p) => progress({ percent: p.percent, done: p.done, total: p.total }));
+      return ok('مسحت ' + r.deleted + ' ملف وفضيت ' + (r.freed / (1024 * 1024)).toFixed(1) + ' ميجا', r);
+    }
+
+    case 'convert': {
+      const p = resolvePath(step.path, deps.workspace);
+      if (!deps.convert) return fail('مفيش أداة تحويل على الجهاز ده.', 'no_converter');
+      const r = await deps.convert({ path: p, to: step.to, signal });
+      if (!r.ok) {
+        if (r.reason === 'no_converter') return fail('محتاج وورد أو ليبر أوفيس عشان أحوّل، ومفيش واحد منهم على الجهاز.', 'no_converter', r.detail);
+        return fail('التحويل ما نجحش.', r.reason, r.detail);
+      }
+      return ok('حوّلت ' + path.basename(p) + ' → ' + path.basename(r.out || ''), r);
+    }
+
+    case 'send_message': {
+      const d = step.prepared && step.prepared.draft;
+      if (!d) return fail('مفيش مسودة جاهزة.', 'no_draft');
+      const ch = send.CHANNELS[d.channel];
+      if (!ch) return fail('طريقة الإرسال دي مش موجودة.', 'no_channel');
+      if (!ch.available(deps)) return fail('طريقة الإرسال دي مش متظبطة على الجهاز.', 'channel_unavailable');
+      const r = await ch.prepare(d, deps);
+      return ok('اتبعتت لـ' + ((d.contact && d.contact.name) || '؟'), r);
+    }
+
+    case 'run_command': {
+      return runCommand(step, deps, { signal });
+    }
+
+    default:
+      return fail('خطوة مش معروفة: ' + step.kind, 'unknown_step');
+  }
+}
+
+function resolvePath(p, workspace) {
+  if (!p) return p;
+  const isAbs = path.isAbsolute(p) || /^[a-z]:[\\/]/i.test(p);
+  if (isAbs) return p;
+  return path.join(workspace || process.cwd(), p);
+}
+
+function runCommand(step, deps, ctx) {
+  return new Promise((resolve) => {
+    const isWin = process.platform === 'win32';
+    const shell = isWin ? 'cmd.exe' : '/bin/sh';
+    const args = isWin ? ['/d', '/s', '/c', step.command] : ['-c', step.command];
+    let child;
+    try { child = spawn(shell, args, { windowsHide: true }); }
+    catch (e) { resolve(fail('مش عارف أشغّل الأمر.', 'spawn_failed', String(e.message))); return; }
+    let out = '';
+    const timer = setTimeout(() => { try { child.kill(); } catch {} resolve(fail('الأمر خد وقت طويل ووقف.', 'timeout')); }, step.timeoutMs || 60000);
+    if (ctx.signal) ctx.signal.addEventListener('abort', () => { try { child.kill(); } catch {} clearTimeout(timer); resolve(fail('وقفت الأمر.', 'aborted')); });
+    child.stdout.on('data', (d) => { out += d.toString('utf8'); });
+    child.stderr.on('data', (d) => { out += d.toString('utf8'); });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      const tail = out.trim().split(/\r?\n/).slice(-8).join('\n').slice(0, 1500);
+      if (code === 0) resolve(ok('الأمر خلص', { code, output: tail }));
+      else resolve(fail('الأمر رجع بكود ' + code, 'nonzero_exit', { code, output: tail }));
+    });
+  });
+}
+
+module.exports = { run, resolvePath };

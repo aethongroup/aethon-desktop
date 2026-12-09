@@ -1,0 +1,189 @@
+# LUCID desktop agent - Windows primitive check.
+#
+#   powershell -NoProfile -ExecutionPolicy Bypass -File verify/windows-check.ps1 -OutDir artifacts
+#
+# One JSON line per check, a screenshot at every named point, and results.json.
+# Each check reports pass, fail, or could_not_run with the reason. Any check that
+# is not a pass makes the script exit 1, so a job cannot go green on a check it
+# skipped. It only touches a temp folder it creates and a Notepad it opens.
+param(
+  [string]$OutDir = 'artifacts',
+  [string]$OutFile = ''
+)
+
+$ErrorActionPreference = 'Continue'
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$psDir = Join-Path (Split-Path -Parent $here) 'ps'
+$OutDir = [System.IO.Path]::GetFullPath($OutDir)
+$shotsDir = Join-Path $OutDir 'shots'
+New-Item -ItemType Directory -Path $shotsDir -Force | Out-Null
+$work = Join-Path $env:TEMP ('lucid-check-' + [guid]::NewGuid().ToString('substring(0,8)'))
+New-Item -ItemType Directory -Path $work -Force | Out-Null
+
+$results = New-Object System.Collections.ArrayList
+
+function Shot($name) {
+  $out = Join-Path $shotsDir ($name + '.png')
+  try {
+    $r = & (Join-Path $psDir 'capture.ps1') -Out $out | ConvertFrom-Json
+    if ($r.ok -and (Test-Path $out)) { return $out }
+  } catch { }
+  return $null
+}
+
+# A check that could not run because of the environment is not a pass and not a
+# silent failure: it is recorded with the reason the machine gave.
+function EnvironmentLimited($errorText) {
+  if (-not $errorText) { return $false }
+  return ($errorText -match 'handle is invalid|Access is denied|could not be completed|not supported on this platform|The RPC server is unavailable|no interactive')
+}
+
+function Check($name, $body) {
+  $sw = [System.Diagnostics.Stopwatch]::StartNew()
+  $detail = $null
+  $status = 'fail'
+  try {
+    $detail = & $body
+    if ($detail -is [hashtable] -and $detail.ContainsKey('status')) { $status = $detail.status }
+    elseif ($detail -is [hashtable] -and $detail.ok) { $status = 'pass' }
+    elseif ($detail -is [hashtable] -and $detail.reason -and (EnvironmentLimited ([string]$detail.error + ' ' + [string]$detail.reason))) { $status = 'could_not_run' }
+  } catch {
+    $detail = @{ error = $_.Exception.Message }
+    if (EnvironmentLimited $_.Exception.Message) { $status = 'could_not_run'; $detail.reason = 'environment' }
+  }
+  $row = [ordered]@{ check = $name; status = $status; ms = $sw.ElapsedMilliseconds; detail = $detail }
+  [void]$results.Add($row)
+  Write-Output (($row | ConvertTo-Json -Depth 6 -Compress))
+}
+
+Check 'system' {
+  $os = Get-CimInstance Win32_OperatingSystem
+  $sess = (Get-Process -Id $PID).SessionId
+  @{ status = 'pass'; caption = $os.Caption; version = $os.Version; build = $os.BuildNumber; ps = $PSVersionTable.PSVersion.ToString(); user = $env:USERNAME; session_id = $sess; user_interactive = [bool][Environment]::UserInteractive; runner = $env:GITHUB_ACTIONS }
+}
+
+Check 'capture' {
+  $shot = Shot '01-desktop'
+  if (-not $shot) { return @{ ok = $false; reason = 'capture_failed'; error = 'capture.ps1 did not produce a file' } }
+  $len = (Get-Item $shot).Length
+  $dim = & (Join-Path $psDir 'capture.ps1') -Out (Join-Path $work 'probe.png') | ConvertFrom-Json
+  @{ ok = ($len -gt 1000); shot = $shot; bytes = $len; width = $dim.width; height = $dim.height; dpi = $dim.dpi }
+}
+
+Check 'launch-and-foreground' {
+  $app = & (Join-Path $psDir 'apps.ps1') -Mode 'launch' -Name 'notepad' | ConvertFrom-Json
+  Start-Sleep -Milliseconds 1200
+  $fg = & (Join-Path $psDir 'apps.ps1') -Mode 'foreground' | ConvertFrom-Json
+  $shot = Shot '02-notepad'
+  $title = [string]$fg.title
+  @{ ok = [bool]($fg.ok -and $title.Length -gt 0); launch = $app; foreground = $fg; shot = $shot }
+}
+
+Check 'uia-dump' {
+  $fg = & (Join-Path $psDir 'apps.ps1') -Mode 'foreground' | ConvertFrom-Json
+  $dump = & (Join-Path $psDir 'uia.ps1') -Mode 'dump' -Handle $fg.handle -Max 120 | ConvertFrom-Json
+  $count = 0
+  $sample = @()
+  if ($dump.elements) {
+    $count = @($dump.elements).Count
+    $sample = @($dump.elements | Where-Object { $_.name } | Select-Object -First 8 | ForEach-Object { $_.name })
+  }
+  $shot = Shot '03-uia'
+  @{ ok = [bool]($dump.ok -and $count -gt 0); count = $count; window = $dump.window.name; sample = $sample; shot = $shot }
+}
+
+Check 'type-arabic-and-read-back' {
+  # Types an Arabic sentence with SendInput unicode, then copies it back out of
+  # the app and reads the clipboard. Proves typing and the clipboard together.
+  $phrase = 'لوسيد جاهز 123'
+  $textFile = Join-Path $work 'phrase.txt'
+  [System.IO.File]::WriteAllText($textFile, $phrase, [System.Text.Encoding]::UTF8)
+  $typed = & (Join-Path $psDir 'input.ps1') -Mode 'type' -TextFile $textFile | ConvertFrom-Json
+  Start-Sleep -Milliseconds 400
+  $shot = Shot '04-arabic-typed'
+  [void](& (Join-Path $psDir 'input.ps1') -Mode 'key' -Key 'ctrl+a')
+  Start-Sleep -Milliseconds 150
+  [void](& (Join-Path $psDir 'input.ps1') -Mode 'key' -Key 'ctrl+c')
+  Start-Sleep -Milliseconds 400
+  $clip = & (Join-Path $psDir 'clipboard.ps1') -Mode 'get' | ConvertFrom-Json
+  $got = ([string]$clip.text).Trim()
+  @{ ok = ($got -eq $phrase); typed_chars = $typed.chars; expected = $phrase; got = $got; shot = $shot }
+}
+
+Check 'ocr' {
+  $target = Join-Path $shotsDir '04-arabic-typed.png'
+  if (-not (Test-Path $target)) { $target = Join-Path $shotsDir '01-desktop.png' }
+  if (-not (Test-Path $target)) { return @{ ok = $false; reason = 'no_screenshot' } }
+  $r = & (Join-Path $psDir 'ocr.ps1') -Path $target -Lang 'ar' | ConvertFrom-Json
+  if ($r.ok) {
+    $text = (@($r.lines | ForEach-Object { $_.text }) -join ' ').Trim()
+    $sample = ''
+    if ($text.Length -gt 0) { $sample = $text.Substring(0, [Math]::Min(160, $text.Length)) }
+    @{ ok = $true; lang = $r.lang; lines = @($r.lines).Count; sample = $sample }
+  } else {
+    @{ status = 'could_not_run'; reason = ('ocr_' + [string]$r.reason); requested = $r.requested; available = $r.available; note = 'Arabic OCR pack is a Windows optional feature and is often absent' }
+  }
+}
+
+Check 'converters' {
+  $word = $false
+  try { $w = New-Object -ComObject Word.Application; $word = $true; $w.Quit() } catch { }
+  $soffice = @("$env:ProgramFiles\LibreOffice\program\soffice.exe", "${env:ProgramFiles(x86)}\LibreOffice\program\soffice.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+  if (-not $word -and -not $soffice) {
+    return @{ status = 'could_not_run'; reason = 'no_converter_installed'; word = $false; libreoffice = $false; note = 'docx to PDF needs Word or LibreOffice on the machine' }
+  }
+  @{ ok = $true; word = $word; libreoffice = [bool]$soffice }
+}
+
+Check 'file-scan-and-delete' {
+  $dir = Join-Path $work 'dl'
+  New-Item -ItemType Directory -Path $dir -Force | Out-Null
+  $old = (Get-Date).AddDays(-60)
+  for ($i = 0; $i -lt 3; $i++) {
+    $p = Join-Path $dir ("old$i.bin")
+    [System.IO.File]::WriteAllBytes($p, (New-Object byte[] 2048))
+    (Get-Item $p).LastWriteTime = $old
+  }
+  $found = @(Get-ChildItem $dir -File | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-30) })
+  $size = 0
+  if ($found.Count -gt 0) { $size = ($found | Measure-Object Length -Sum).Sum }
+  $found | Remove-Item -Force
+  $left = @(Get-ChildItem $dir -File).Count
+  @{ ok = ($found.Count -eq 3 -and $left -eq 0); count = $found.Count; bytes = $size; left = $left }
+}
+
+Check 'pipe-and-task' {
+  $node = Get-Command node -ErrorAction SilentlyContinue
+  if (-not $node) { return @{ status = 'could_not_run'; reason = 'node_missing' } }
+  $runner = Join-Path $here 'pipe-check.js'
+  if (-not (Test-Path $runner)) { return @{ status = 'could_not_run'; reason = 'runner_missing' } }
+  $raw = & node $runner 2>&1 | Out-String
+  $parsed = $null
+  try { $parsed = $raw | ConvertFrom-Json } catch { }
+  if (-not $parsed) { return @{ ok = $false; reason = 'bad_runner_output'; raw = $raw.Substring(0, [Math]::Min(600, $raw.Length)) } }
+  if (-not $parsed.ok) { return @{ ok = $false; reason = $parsed.reason; raw = $parsed } }
+  @{ ok = $true; pipe = $parsed.pipe; caps = $parsed.handshake_caps; planned = $parsed.planned; steps = $parsed.steps_done; result = $parsed.result; ms = $parsed.ms }
+}
+
+try { Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch { }
+try { Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue } catch { }
+
+$passed = @($results | Where-Object { $_.status -eq 'pass' }).Count
+$failed = @($results | Where-Object { $_.status -eq 'fail' }).Count
+$skipped = @($results | Where-Object { $_.status -eq 'could_not_run' }).Count
+$summary = [ordered]@{
+  machine = $env:COMPUTERNAME
+  commit = $env:GITHUB_SHA
+  when = (Get-Date).ToString('s')
+  passed = $passed
+  failed = $failed
+  could_not_run = $skipped
+  green = ($failed -eq 0 -and $skipped -eq 0)
+  results = $results
+}
+$json = $summary | ConvertTo-Json -Depth 6
+$target = $OutFile
+if (-not $target) { $target = Join-Path $OutDir 'results.json' }
+[System.IO.File]::WriteAllText($target, $json, [System.Text.Encoding]::UTF8)
+Write-Output $json
+if (-not $summary.green) { exit 1 }
