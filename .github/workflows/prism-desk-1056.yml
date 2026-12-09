@@ -27,7 +27,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -53,15 +52,7 @@ jobs:
           _got_work_main_js="$(md5sum work/main.js | cut -d' ' -f1 || true)"
           [ -n "${_got_work_main_js}" ] || { echo "FAIL: nothing was compared: work/main.js gave no hash (it was missing or unreadable)"; exit 1; }
           test "$_got_work_main_js" = "5ffb122093874a0dec6148c2055f119f" || { echo "FAIL: payload main.js is not the verified one"; exit 1; }
-          # No version tag carries this commit, so the reference is the commit itself: 89b2f64c's
-          # prism/desk-src/main.js is this payload's file byte for byte (md5 5ffb122093874a0dec6148c2055f119f,
-          # 12,899 bytes), which is why it is the reference and not a neighbour. The sha and the md5
-          # compared are printed every run. Comparing to HEAD differed forever and could never pass.
-          REF_SHA=89b2f64c2903a82ffb0a072bd881969628640f2a
-          git cat-file -e "$REF_SHA^{commit}" || { echo "FAIL: $REF_SHA is not in this clone, so this gate has no reference to compare against"; exit 1; }
-          git show "$REF_SHA:prism/desk-src/main.js" > repo-main-ref.js || { echo "FAIL: $REF_SHA carries no prism/desk-src/main.js"; exit 1; }
-          echo "reference: commit $REF_SHA (no version tag carries it), repo main.js $(md5sum repo-main-ref.js | cut -d' ' -f1), $(stat -c%s repo-main-ref.js) bytes"
-          node tools/release/mainjs-guard.mjs --product prism --payload-main work/main.js --repo-main repo-main-ref.js || { echo "FAIL: the packaged main.js is not $REF_SHA's repo main.js, or it cannot update itself"; exit 1; }
+          node tools/release/mainjs-guard.mjs --product prism --payload-main work/main.js --repo-main prism/desk-src/main.js || { echo "FAIL: the packaged main.js is not the repo main.js, or it cannot update itself"; exit 1; }
           test "$(ls work/app/i18n/*.json | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 json packs"; exit 1; }
           test "$(ls work/app/i18n/*.js | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 js packs"; exit 1; }
           # main.js sets webPreferences.preload to ./preload.js. The 1.0.56 payload shipped without
@@ -386,7 +377,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -411,15 +401,7 @@ jobs:
           _got_work_main_js="$(md5sum work/main.js | cut -d' ' -f1 || true)"
           [ -n "${_got_work_main_js}" ] || { echo "FAIL: nothing was compared: work/main.js gave no hash (it was missing or unreadable)"; exit 1; }
           test "$_got_work_main_js" = "5ffb122093874a0dec6148c2055f119f" || { echo "FAIL: payload main.js is not the verified one"; exit 1; }
-          # No version tag carries this commit, so the reference is the commit itself: 89b2f64c's
-          # prism/desk-src/main.js is this payload's file byte for byte (md5 5ffb122093874a0dec6148c2055f119f,
-          # 12,899 bytes), which is why it is the reference and not a neighbour. The sha and the md5
-          # compared are printed every run. Comparing to HEAD differed forever and could never pass.
-          REF_SHA=89b2f64c2903a82ffb0a072bd881969628640f2a
-          git cat-file -e "$REF_SHA^{commit}" || { echo "FAIL: $REF_SHA is not in this clone, so this gate has no reference to compare against"; exit 1; }
-          git show "$REF_SHA:prism/desk-src/main.js" > repo-main-ref.js || { echo "FAIL: $REF_SHA carries no prism/desk-src/main.js"; exit 1; }
-          echo "reference: commit $REF_SHA (no version tag carries it), repo main.js $(md5sum repo-main-ref.js | cut -d' ' -f1), $(stat -c%s repo-main-ref.js) bytes"
-          node tools/release/mainjs-guard.mjs --product prism --payload-main work/main.js --repo-main repo-main-ref.js || { echo "FAIL: the packaged main.js is not $REF_SHA's repo main.js, or it cannot update itself"; exit 1; }
+          node tools/release/mainjs-guard.mjs --product prism --payload-main work/main.js --repo-main prism/desk-src/main.js || { echo "FAIL: the packaged main.js is not the repo main.js, or it cannot update itself"; exit 1; }
           test "$(ls work/app/i18n/*.json | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 json packs"; exit 1; }
           test "$(ls work/app/i18n/*.js | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 js packs"; exit 1; }
           mkdir -p out
@@ -450,7 +432,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
