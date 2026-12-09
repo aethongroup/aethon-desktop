@@ -86,10 +86,23 @@ else:
                         (d.get('chevronFirst') or {}).get('opacity'),
                         d['chevronSettled'].get('state'), d.get('chevronWaitMs'),
                         d['chevronSettled'].get('opacity')))
+    # The groups this grid holds, by name: the count alone answers "is there a fifth" and not
+    # "which one", which is the question a layout diff has to answer.
+    heads = d.get('catHeads') or []
+    counts = d.get('catCounts') or {}
+    if heads or counts:
+        notes.append('groups: %d heading(s) %s; tiles per group %s'
+                     % (len(heads),
+                        ', '.join(heads) if heads else '(none in the DOM)',
+                        ', '.join('%s=%s' % (k, counts[k]) for k in sorted(counts))))
+    else:
+        notes.append('groups: the probe reported neither group headings nor tile categories, so '
+                     'which groups this grid holds was not measured')
     if d.get('scrollable'):
         if d.get('chevron') != 'visible':
-            bad.append('the grid scrolls (%s px of %s) but the chevron is %s'
-                       % (d.get('gridScrollH'), d.get('gridClientH'), d.get('chevron')))
+            bad.append('the grid scrolls (%s px of %s) but the chevron is %s; groups: %s'
+                       % (d.get('gridScrollH'), d.get('gridClientH'), d.get('chevron'),
+                          ', '.join(heads) if heads else 'not measured'))
         if not d.get('lastTileReachable'):
             bad.append('the grid scrolls but its last tile cannot be brought into view')
     elif d.get('chevron') == 'visible':

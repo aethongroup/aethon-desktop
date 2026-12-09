@@ -135,6 +135,14 @@ JS = {
             "var r=e.getBoundingClientRect();return r.width>=24&&r.height>=24;});"
             "var scrollable=grid.scrollHeight>grid.clientHeight+1;"
             "out.tiles=tiles.length;out.scrollable=scrollable;"
+            # Which groups the grid holds, by name and by tile count. A count alone ("24 tiles in
+            # 5 groups") says a group exists and not which one, and a layout diff that cannot name
+            # the extra group cannot say whether it came from the page or from the probe.
+            "var hs=grid.querySelectorAll('.hgcat');out.catHeadN=hs.length;"
+            "out.catHeads=[].map.call(hs,function(e){return (e.getAttribute('data-g')||'?')+':'+"
+            "((e.textContent||'').replace(/\\s+/g,' ').trim().slice(0,20))});"
+            "var cg={};for(var ti=0;ti<tiles.length;ti++){var cc=tiles[ti].getAttribute('data-g')||'?';"
+            "cg[cc]=(cg[cc]||0)+1;}out.catCounts=cg;"
             "out.gridTop=Math.round(clip.top);out.gridBottom=Math.round(clip.bottom);"
             "out.gridClientH=grid.clientHeight;out.gridScrollH=grid.scrollHeight;"
             "out.scrollTopAtTop=Math.round(grid.scrollTop);"
