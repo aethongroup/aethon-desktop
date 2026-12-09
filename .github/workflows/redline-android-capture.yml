@@ -1,0 +1,175 @@
+name: REDLINE Android build and capture
+
+# REDLINE's Android build and its screenshots, built here because this repository is public.
+#
+# Why it lives in this repository and not in the one that holds the source. GitHub bills Actions minutes to
+# the repository that owns the workflow, and on 2026-12-09 the account's private minutes ran out: every job
+# in every private repository was refused with "recent account payments have failed or your spending limit
+# needs to be increased", which reads as a broken workflow rather than a billing wall. REDLINE dispatched
+# three Android captures at 17:33 on 054fd50 and all three were refused with steps=0. A workflow that lives
+# in a public repository and checks the private one out with a stored read token runs on the public minutes,
+# and the source stays private. cross-repo-checkout-probe.yml proved that on 2026-12-09, and this file uses
+# the same pattern, the same token and the same rule that the checkout has to be proved before it is used.
+#
+# What it produces: the frames the app draws, as a workflow artifact, because REDLINE's tabbed screen cannot
+# be judged without a picture of it. Nothing here signs anything: the build is assembleDebug, which uses the
+# Android plugin's own debug key, and no release keystore is read, copied or created.
+
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: 'owner/name of the private repository that holds REDLINE'
+        required: true
+        default: 'aethongroup/overdrive'
+      token_secret:
+        description: 'Name of the stored secret used to read that repository'
+        required: true
+        default: 'FORGE_ORG_READ_TOKEN'
+      ref:
+        description: 'Branch or commit in that repository to build'
+        required: true
+        default: 'main'
+      capture:
+        description: 'Which capture script to run inside the emulator'
+        type: choice
+        options: ['run', 'safearea', 'startseq', 'locale', 'web-openmark']
+        default: 'run'
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - name: This repository, for the guard and the tooling
+        uses: actions/checkout@v4
+        with:
+          path: here
+
+      - name: REDLINE's source, read with the stored token
+        id: source
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.repository }}
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets[inputs.token_secret] }}
+          path: redline
+
+      # The same rule the probe learned the hard way: a checkout that fails still leaves a .git directory
+      # behind with no commits in it, so the test is whether HEAD resolves, not whether the directory
+      # exists. A run that cannot read the source says so in one line and stops; it does not spend twenty
+      # minutes failing inside Gradle.
+      - name: Prove the source arrived, and name the commit it is
+        shell: bash
+        run: |
+          set -e
+          echo "the stored secret ${{ inputs.token_secret }} against ${{ inputs.repository }}@${{ inputs.ref }}: ${{ steps.source.outcome }}"
+          if [ ! -d redline/.git ] || ! git -C redline rev-parse --verify -q HEAD >/dev/null 2>&1; then
+            echo "FAIL: nothing was checked out of ${{ inputs.repository }}@${{ inputs.ref }}, so there is no source to build."
+            echo "      The token ${{ inputs.token_secret }} needs read access to that repository, or the ref does not exist."
+            exit 1
+          fi
+          git -C redline log -1 --format='source commit %H %ci %s'
+          for f in android/settings.gradle.kts android/app/build.gradle.kts android/e2e/${{ inputs.capture }}.sh; do
+            if [ ! -f "redline/$f" ]; then
+              echo "FAIL: $f is not in the checked-out source, so this build would fail later for a reason that is here."
+              echo "      Files at the top level: $(ls -1 redline | tr '\n' ' ')"
+              exit 1
+            fi
+          done
+          echo "PASS: the source is here and it carries the Android tree and the ${{ inputs.capture }} capture script"
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+
+      # The runner image leaves too little free disk for the emulator's own userdata partition ("Not enough
+      # space to create userdata partition", seen on the safe-area run of 8 Dec), so the toolchains this job
+      # does not use go first. Copied from REDLINE's own safe-area workflow, which hit it.
+      - name: Free disk space
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /opt/hostedtoolcache/CodeQL \
+                      /usr/local/share/boost /usr/local/lib/node_modules /opt/microsoft
+          sudo apt-get clean
+          df -h / | tail -1
+
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+
+      - name: Android SDK
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.9 }
+
+      - name: Build the debug APK
+        working-directory: redline/android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Name the APK this run built
+        shell: bash
+        run: |
+          set -e
+          APK=redline/android/app/build/outputs/apk/debug/app-debug.apk
+          if [ ! -f "$APK" ]; then
+            echo "FAIL: assembleDebug succeeded but left no APK at $APK"
+            find redline/android/app/build -name '*.apk' -printf '%p %s bytes\n' 2>/dev/null | head
+            exit 1
+          fi
+          echo "APK: $APK $(stat -c %s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
+          echo "     (a debug build, signed by the Android plugin's own debug key: no release keystore is read)"
+
+      # The capture scripts are REDLINE's own, unchanged, and they refuse to photograph anything that is not
+      # the app: run.sh asserts the front window is the package before every frame. This step only gives
+      # them the emulator and the working directory they expect.
+      - name: Run the app in the emulator and take the frames
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          cores: 4
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096
+          script: cd redline && bash android/e2e/${{ inputs.capture }}.sh
+
+      # A frame is the whole point of this workflow, so its absence is a failure with a name, not an empty
+      # artifact that someone has to open to discover.
+      - name: Say what was captured
+        if: always()
+        shell: bash
+        run: |
+          echo "--- frames"
+          if [ -d redline/out ]; then
+            n=0
+            for f in redline/out/*.png; do
+              [ -f "$f" ] || continue
+              n=$((n+1))
+              echo "  $(basename "$f") $(stat -c %s "$f") bytes"
+            done
+            echo "$n frame(s) in redline/out"
+            if [ "$n" -eq 0 ]; then
+              echo "FAIL: the capture produced no PNG, so there is nothing to judge. The script's own output above names why."
+              exit 1
+            fi
+          else
+            echo "FAIL: no redline/out directory, so the capture script did not get as far as taking a frame"
+            exit 1
+          fi
+
+      - name: Keep the frames where a person can open them
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: redline-android-${{ inputs.capture }}-frames
+          path: redline/out
+          if-no-files-found: warn
