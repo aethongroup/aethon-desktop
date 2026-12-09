@@ -34,6 +34,12 @@ jobs:
           set -uo pipefail
           TAG="probe-token-${{ github.run_id }}"
           echo "repository: ${{ github.repository }}"
+          # Record the repository's own default at the moment of the attempt. On 2026-12-09 two runs
+          # were refused at 16:55 and 16:58 and two succeeded at 17:02 and 17:05 with the same event,
+          # branch and declared permission, so a recurrence has to say whether the setting moved
+          # underneath it or whether GitHub refused a token it had granted minutes earlier.
+          echo -n "the repository's default_workflow_permissions right now: "
+          gh api "repos/${{ github.repository }}/actions/permissions/workflow" --jq '.default_workflow_permissions' || echo "(could not read the setting)"
           echo "attempting: POST /repos/${{ github.repository }}/releases  tag_name=$TAG draft=true target=${{ github.sha }}"
           out=$(gh api -X POST "repos/${{ github.repository }}/releases" \
                   -f tag_name="$TAG" \
