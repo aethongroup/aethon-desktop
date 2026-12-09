@@ -137,10 +137,18 @@ def classify(path):
 
 ts = {}
 focus = {}
+# The device clock the strip's own stamps are relative to, when the capture loop wrote it down.
+# ts.txt's numbers are milliseconds since the loop started; the app's log is elapsedRealtime
+# milliseconds since boot. Adding the two turns a frame into a moment the app's own lines can be
+# compared with, which is what the cover's fade window is written in.
+u0ms = None
 tspath = os.path.join(sys.argv[1], 'ts.txt')
 if os.path.exists(tspath):
     for line in open(tspath):
         bits = line.split()
+        if bits[:2] == ['#', 'U0MS'] and len(bits) > 2 and bits[2].isdigit():
+            u0ms = int(bits[2])
+            continue
         # Two fields is the older stamp (time after the capture). Three is the current one:
         # number, uptime before the screencap, uptime after it. The frame is dated from the
         # first reading, which is when the pixels were read, not when the slow write finished.
@@ -216,6 +224,42 @@ for k, path, kind, colours, dom, box in rows:
 marks = [(k, path, box, ts.get(k)) for k, path, kind, colours, dom, box in rows
          if kind == 'mark']
 pages = [k for k, path, kind, colours, dom, box in rows if kind == 'page']
+
+# The cover's own fade window, in the app's clock, and the frames that fall inside it.
+# A frame taken while the cover is mid-fade is not a misplaced mark. The mark is at partial
+# opacity over the page behind it, so its ink box is smaller and its centre moves: run
+# 48310741995 failed f05 for "the launch mark is off centre" when f05 was the cover fading, and
+# the check was right about the pixels and wrong about what they were. The window comes from the
+# app's own two log lines, so the frame is classified from the app's account of itself rather
+# than from a guess about what a faded mark should look like.
+FADE_A = os.environ.get('COVER_FADE_START_MS', '').strip()
+FADE_B = os.environ.get('COVER_GONE_MS', '').strip()
+FADE_A = int(FADE_A) if FADE_A.isdigit() else None
+FADE_B = int(FADE_B) if FADE_B.isdigit() else None
+fade_frames = []
+if FADE_A and FADE_B and FADE_B > FADE_A:
+    if u0ms is None:
+        print('NOT MEASURED: the app logged its cover fade window (%d..%d) but the capture loop did '
+              'not write the device clock into ts.txt, so no frame can be placed inside it'
+              % (FADE_A, FADE_B))
+    else:
+        for k, path, box, when in marks:
+            t = ts.get(k)
+            if t is not None and FADE_A <= u0ms + t <= FADE_B:
+                fade_frames.append((k, path, box, when))
+        if fade_frames:
+            print('COVER FADE FRAMES: %d of %d mark frame(s) were photographed inside the app\'s own '
+                  'fade window (%d..%d on the device clock, %d ms): %s'
+                  % (len(fade_frames), len(marks), FADE_A, FADE_B, FADE_B - FADE_A,
+                     ', '.join(os.path.basename(p) for _, p, _, _ in fade_frames)))
+            # Judged as the cover fading, so not judged as a launch surface: the centre, size and
+            # hand-over rules below are about the surface at full opacity, and only about that.
+            fade_ids = set(f[0] for f in fade_frames)
+            if len(fade_ids) < len(marks):
+                marks = [m for m in marks if m[0] not in fade_ids]
+            else:
+                print('NOT MEASURED: every mark frame in this strip falls inside the cover\'s fade '
+                      'window, so the strip has no frame of the launch surface at full opacity')
 
 # 2. Evidence we never obtained is not a failure of the app, it is NOT MEASURED.
 # PRISM's visual check timed a layer that never presented a frame, compared two
@@ -503,6 +547,35 @@ if marks and rows and rows[-1][2] == 'fill':
 if marks and len(sys.argv) > 2:
     subprocess.run(['cp', marks[0][1], sys.argv[2]])
     print('first launch frame: %s -> %s' % (os.path.basename(marks[0][1]), sys.argv[2]))
+
+# 6. The fade, judged on what this instrument can actually see. The cover fades over 180 ms by
+# design. A strip that samples every 330 ms cannot photograph a fade at all, and calling that a
+# pass is the failure this gate exists to catch - a value that renders is not a value that is
+# right. So the strip says which of the two it has: frames inside the window against the rate it
+# achieved. Two or more is a fade this instrument saw. One or none, on an instrument that could
+# have put two inside, is a fade that did not draw, and that is a real defect on a real phone.
+# One or none on an instrument that could not have put two inside is NOT A PASS, and exits 3.
+if FADE_A and FADE_B and FADE_B > FADE_A:
+    stamps = sorted(t for t in ts.values() if t is not None)
+    gaps = sorted(b - a for a, b in zip(stamps, stamps[1:]) if b > a)
+    cadence = gaps[len(gaps) // 2] if gaps else 0
+    window = FADE_B - FADE_A
+    could = int(window / cadence) if cadence > 0 else 0
+    n = len(fade_frames)
+    if n >= 2:
+        print('COVER FADE: photographed, %d frame(s) inside a %d ms window at a %.0f ms cadence'
+              % (n, window, cadence))
+    elif cadence > 0 and window >= 2 * cadence:
+        bad.append('FAIL: the cover faded over %d ms and the strip samples every %.0f ms, so %d '
+                   'frame(s) of the fade were drawn where at least 2 could have been: the fade is '
+                   'not drawing intermediate frames' % (window, cadence, n))
+    else:
+        note = ('NOT A PASS: the cover fade is not measurable on this instrument - the app\'s own '
+                'window was %d ms and the strip samples every %.0f ms, so at most %d frame(s) can '
+                'fall inside it and %d did. That is a statement about this instrument, not about the '
+                'app, and it is not a pass' % (window, cadence, could, n))
+        print(note, file=sys.stderr)
+        not_measured.append(note)
 
 if bad:
     for line in bad:

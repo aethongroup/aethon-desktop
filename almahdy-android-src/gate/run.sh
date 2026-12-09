@@ -589,6 +589,16 @@ echo "strip: second capture window ends at ${STRIP2_T1:-UNREADABLE}"
 SECOND_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/null || true)
 echo "strip: second launch sampled at ${SECOND_RATE:-UNREADABLE} ms/frame"
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-second-log.txt 2>/dev/null || true
+# The cover's fade window on this launch, from the app's own two lines. The strip is judged
+# against it so a frame taken while the cover was fading is read as the cover fading and not as a
+# mark that moved (run 48310741995 failed f05 for exactly that).
+COVER_FADE2=$(sed -n 's/.*cover fade starts .*at=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1 || true)
+COVER_GONE2=$(sed -n 's/.*cover gone .*at=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1 || true)
+if [ -n "${COVER_FADE2:-}" ] && [ -n "${COVER_GONE2:-}" ]; then
+  echo "cover window for the second strip: $COVER_FADE2 .. $COVER_GONE2 on the device clock, $((COVER_GONE2 - COVER_FADE2)) ms"
+else
+  echo "cover window for the second strip: UNREADABLE (fade ${COVER_FADE2:-none}, gone ${COVER_GONE2:-none})"
+fi
 echo "--- second launch timing"
 grep -E "firstframe ms=|pagepaint ms=" /tmp/almahdy-second-log.txt 2>/dev/null | tail -3 || true
 FIRSTFRAME2_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1)
@@ -596,10 +606,11 @@ SECOND_VERDICT=0
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
 FIRSTFRAME_MS=${FIRSTFRAME2_MS:-} \
 FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
+COVER_FADE_START_MS=${COVER_FADE2:-} COVER_GONE_MS=${COVER_GONE2:-} \
   python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-16-second-launch.png || SECOND_VERDICT=$?
 case "$SECOND_VERDICT" in
   0) echo "PASS: the second launch's strip judged the launch surface and the splash-to-app-mark comparison" ;;
-  3) echo "strip: NOT MEASURED on the second launch as well - frames.py could not settle the launch surface (exit 3), so the splash-to-app-mark comparison was not made on this run either" ;;
+  3) echo "strip: NOT MEASURED on the second launch (frames.py exit 3) - either the launch surface could not be settled, or the cover's fade is finer than this instrument can sample; what could not be settled is printed above, and nothing here is a pass" ;;
   *) fail "the second launch's strip failed the launch rules above; that is the launch a person gets every time after the first" ;;
 esac
 sleep 4
