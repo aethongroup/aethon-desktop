@@ -19,10 +19,10 @@
   }
   var T = {
     ar: { dl: 'تنزيل للاستماع بلا إنترنت', dlRest: 'تنزيل الباقي', rm: 'حذف التنزيل', cancel: 'إلغاء', offline: 'متاحة بلا إنترنت',
-      partial: 'جزء منها محفوظ', verses: 'آية', of: 'من', fail: 'توقف التنزيل: تعذّر الاتصال. ما نزل يبقى محفوظًا.', hint: 'التلاوة بصوت ',
+      partial: 'جزء منها محفوظ', verses: 'آية', of: 'من', fail: 'توقف التنزيل عند الآية', failEnd: '. ما نزل يبقى محفوظًا، ويمكنك المتابعة.', hint: 'التلاوة بصوت ',
       noCache: 'هذا المتصفح لا يحفظ الصوت على الجهاز.', noQ: 'تعذّر تحميل بيانات السورة.' },
     en: { dl: 'Download for offline listening', dlRest: 'Download the rest', rm: 'Remove download', cancel: 'Cancel', offline: 'Available offline',
-      partial: 'Partly saved', verses: 'verses', of: 'of', fail: 'Download stopped: no connection. What was saved is kept.', hint: 'Recitation by ',
+      partial: 'Partly saved', verses: 'verses', of: 'of', fail: 'Download stopped at verse', failEnd: '. What was saved is kept, and you can carry on.', hint: 'Recitation by ',
       noCache: 'This browser cannot keep audio on the device.', noQ: 'Could not load this surah\'s data.' }
   };
 
@@ -107,23 +107,33 @@
         var todo = [];
         return Promise.all(items.map(function (it) { return c.match(url(d, it[0], it[1])).then(function (h) { if (!(h && h.status === 200)) todo.push(it); }); })).then(function () {
           paint(el, st, true);
-          var failed = false, next = 0;
-          function worker() {
-            if (job.cancel || failed || next >= todo.length) return Promise.resolve();
-            var it = todo[next++], u = url(d, it[0], it[1]);
+          var failed = false, stoppedAt = 0, next = 0;
+          function attempt(u, n) {
             return fetch(u, { mode: 'cors' }).then(function (res) {
               if (!res.ok) throw new Error('http ' + res.status);
               return res.clone().arrayBuffer().then(function (buf) {
                 return c.put(new Request(u), res).then(function () { st.have++; st.bytes += buf.byteLength; paint(el, st, true); });
               });
-            }).catch(function () { failed = true; }).then(worker);
+            }).catch(function (e) {
+              /* a phone drops one file out of a hundred. Try it again before giving up on the surah. */
+              if (n >= 3) throw e;
+              return new Promise(function (r) { setTimeout(r, 400 * n); }).then(function () { return attempt(u, n + 1); });
+            });
           }
-          return Promise.all([worker(), worker(), worker()]).then(function () { return failed; });
+          function worker() {
+            if (job.cancel || failed || next >= todo.length) return Promise.resolve();
+            var it = todo[next++], u = url(d, it[0], it[1]);
+            return attempt(u, 1).catch(function () { if (!failed) { failed = true; stoppedAt = it[1]; } }).then(worker);
+          }
+          return Promise.all([worker(), worker(), worker()]).then(function () { return failed ? stoppedAt : 0; });
         });
       });
-    }).then(function (failed) {
+    }).then(function (stoppedAt) {
       delete jobs[key];
-      return scan(items, d).then(function (st) { paint(el, st, false, failed ? T[lang()].fail : null); });
+      return scan(items, d).then(function (st) {
+        var note = stoppedAt ? (T[lang()].fail + ' ' + num(stoppedAt) + ' ' + T[lang()].of + ' ' + num(st.total) + T[lang()].failEnd) : null;
+        paint(el, st, false, note);
+      });
     }).catch(function () { delete jobs[key]; refresh(el); });
   }
 
