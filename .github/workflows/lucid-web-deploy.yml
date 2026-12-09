@@ -65,6 +65,16 @@ jobs:
           npx --yes wrangler@4 pages deploy lucid-web --project-name=lucid-aethon --branch=main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
           grep -qE 'Deployment complete|Success' /tmp/deploy.txt || { echo 'FAIL: wrangler did not report a completed deployment'; exit 1; }
 
+      - name: The API still answers as an API (no Functions bundle means the shell page answers /api/*)
+        run: |
+          set -e
+          # Known-bad case first: the shell page must FAIL this check, or the check proves nothing.
+          if bash tools/release/assert-pages-api.sh https://lucid-aethon.pages.dev / >/tmp/api-bad.txt 2>&1; then
+            cat /tmp/api-bad.txt; echo 'FAIL: the API check passed on the shell page, so it cannot be trusted'; exit 1
+          fi
+          echo 'the check refuses the shell page, as it must'
+          bash tools/release/assert-pages-api.sh https://lucid-aethon.pages.dev api/health --expect-json
+
       - name: Prove it against the change itself
         env:
           EXPECT_ABSENT: ${{ inputs.expect_absent }}
