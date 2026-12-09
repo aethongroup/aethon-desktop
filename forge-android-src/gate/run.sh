@@ -131,8 +131,12 @@ PY
 )
 echo "--- frame: ${COLOURS} distinct colour(s) sampled from the raw screenshot"
 rm -f ev/forge-1-launch.raw
-if [ "${COLOURS:--1}" -lt 0 ] 2>/dev/null; then
-  verdict "GATE: NOT RUN - the screenshot could not be read back, so whether the page painted was never measured."
+if [ -z "$COLOURS" ]; then
+  verdict "GATE: NOT RUN - the screenshot reading came back empty, so whether the page painted was never measured."
+  exit 78
+fi
+if [ "$COLOURS" -lt 0 ] 2>/dev/null; then
+  verdict "GATE: NOT RUN - the screenshot could not be read back ($COLOURS), so whether the page painted was never measured."
   exit 78
 fi
 if [ -z "$TEXTS" ]; then
