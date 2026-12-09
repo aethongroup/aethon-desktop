@@ -39,6 +39,8 @@ def tree_id(webdir):
             # CORTEX names its cache 'cortex-vXXXXXXX'; the stamp writes that name, so hashing it as
             # written would make the id depend on itself.
             data = re.sub(rb"const CACHE = 'cortex-v[0-9a-z]*'", b"const CACHE = 'cortex-vID'", data)
+        if rel == "manifest-files.json":
+            data = re.sub(rb'"build":\s*"[^"]*"', b'"build": "vID"', data)
         if rel == "index.html":
             data = re.sub(rb'(<meta name="(?:build|lucid-build)" content=")[^"]*(")', rb"\1vID\2", data)
             # Only this origin's own assets: a ?v= on another origin names that file's version, and
