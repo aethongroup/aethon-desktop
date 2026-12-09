@@ -15,10 +15,16 @@ fi
 
 echo "--- driving the app"
 printf '%s\n' "$DRIVE" > /tmp/drive.sh
-bash /tmp/drive.sh || echo "drive: a step returned non-zero; the capture still happens"
+RC=0
+bash /tmp/drive.sh || RC=$?
+# The capture below still happens, and then the step fails on the drive's own exit code: a run
+# dispatched to answer a question about the app cannot be green when the script that asks it died
+# half way. Run 48427808771 was green with only three of its five captures taken.
+echo "--- drive exit code: $RC"
 
 sleep 3
 adb exec-out screencap -p > ev/screen2.png 2>/dev/null || true
 echo "--- second capture: ev/screen2.png"
 adb shell wm size | tr -d '\r' | sed 's/^/--- screen after drive: /'
 adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -2 || true
+exit $RC
