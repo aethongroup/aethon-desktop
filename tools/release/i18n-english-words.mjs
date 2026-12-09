@@ -26,8 +26,15 @@ const args = process.argv.slice(2);
 const flag = (k) => args.includes('--' + k);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const WEB = opt('web', 'lucid-web');
-const DIR = join(WEB, 'i18n');
-const BASELINE = opt('baseline', 'tools/release/i18n-english-words.baseline.json');
+const DIR = opt('dir', join(WEB, 'i18n'));
+/* One baseline per pack directory, named after it, so a product's known strings cannot hide another
+   product's new ones. The LUCID baseline keeps its historical path when no --dir is given. */
+const BASELINE = opt('baseline', DIR === join(WEB, 'i18n')
+  ? 'tools/release/i18n-english-words.baseline.json'
+  : join('tools', 'release', 'baselines', 'i18n-english-words',
+      DIR.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.json'));
+/* Not locale packs: release metadata that happens to sit beside them. */
+const META = new Set(['notice', 'complete', 'unreferenced', 'index', 'MANIFEST', 'en', 'en-US']);
 
 /* The word set and the Unicode boundary live in one file, shared with the PRISM copy of this
    gate: two copies of the list is how the same boundary bug had to be fixed twice in one night. */
@@ -35,6 +42,7 @@ const RE = englishWordRx();
 
 function loadPack(file, dir = DIR) {
   const src = readFileSync(join(dir, file), 'utf8');
+  if (file.endsWith('.json')) return JSON.parse(src);
   const m = src.match(/=\s*(\{[\s\S]*\})\s*;?\s*$/);
   if (!m) throw new Error(file + ': not a keyed object literal');
   return new Function('return (' + m[1] + ');')();
@@ -42,9 +50,9 @@ function loadPack(file, dir = DIR) {
 
 function scanPacks(dir = DIR) {
   const hits = [];
-  for (const f of readdirSync(dir).filter(f => f.endsWith('.js'))) {
-    const code = f.replace(/\.js$/, '');
-    if (code === 'en' || code === 'en-US') continue; /* the source itself is English on purpose */
+  for (const f of readdirSync(dir).filter(f => f.endsWith('.js') || f.endsWith('.json'))) {
+    const code = f.replace(/\.(js|json)$/, '');
+    if (META.has(code)) continue; /* the source itself is English on purpose, and metadata is not a pack */
     let pack;
     try { pack = loadPack(f, dir); } catch (e) { continue; }
     for (const [key, val] of Object.entries(pack)) {
@@ -109,6 +117,8 @@ if (flag('selftest')) {
   mkdirSync(tmp, { recursive: true });
   const sample = {
     'New chat': 'Read-only browser of device storage with your files',   /* must be flagged */
+    'Keep': 'Read-only: Squads kënnen an v0 keng Daten änneren',          /* hyphenated term kept: must NOT be flagged */
+    'Term': 'stateless a read-only: et ännert ni d\'Erënnerung',          /* same, mid-sentence */
     'Town': 'Los Andželas',            /* Lithuanian: "and" sits inside a word, must not be flagged */
     'Day': 'pandërtuara',              /* Albanian: same shape */
     'Everything': 'yonke into',        /* Xhosa/Zulu: "into" is a real word, must not be flagged */

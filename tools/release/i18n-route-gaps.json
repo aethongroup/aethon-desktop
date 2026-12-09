@@ -1,0 +1,125 @@
+{
+ "note": "Strings that were half in the pack's language and half in English. A route gap is a string the machine route could not finish: the value is now the whole English sentence, which reads as untranslated and true, instead of half a sentence, which reads as broken. Hand-written entries are whole sentences written by hand and still want a native read. This list is the work owed; it is not closed by falling back.",
+ "at": "2026-12-09",
+ "route_gaps": [
+  {
+   "product": "PRISM",
+   "dir": "prism/desk-src/app/i18n",
+   "language": "kn",
+   "key": "Open your browser or device settings, allow it for PRISM, then come back here.",
+   "was": "English sentence followed by unrelated Kannada filler",
+   "now": "whole English sentence",
+   "why": "the route returned filler, not a translation of this sentence"
+  }
+ ],
+ "hand_written": [
+  {
+   "product": "CORTEX",
+   "dir": "cortex/desk-src/app/i18n",
+   "language": "co",
+   "key": "CORTEX is an integrated digital environment: ... CREATOR and MARKET.",
+   "was": "CREATOR and MARKET",
+   "now": "CREATOR è MARKET",
+   "note": "one English conjunction left inside a translated sentence"
+  },
+  {
+   "product": "CORTEX",
+   "dir": "cortex/desk-src/app/i18n",
+   "language": "ga",
+   "key": "CORTEX is an integrated digital environment: ... CREATOR and MARKET.",
+   "was": "CREATOR and MARKET",
+   "now": "CREATOR agus MARKET",
+   "note": "same"
+  },
+  {
+   "product": "CORTEX",
+   "dir": "cortex/desk-src/app/i18n",
+   "language": "mi",
+   "key": "CORTEX is an integrated digital environment: ... CREATOR and MARKET.",
+   "was": "CREATOR and MARKET",
+   "now": "CREATOR me MARKET",
+   "note": "same"
+  },
+  {
+   "product": "CORTEX",
+   "dir": "cortex/desk-src/app/i18n",
+   "language": "pa",
+   "key": "CORTEX is an integrated digital environment: ... CREATOR and MARKET.",
+   "was": "CREATOR and MARKET",
+   "now": "CREATOR ਅਤੇ MARKET",
+   "note": "same"
+  },
+  {
+   "product": "CORTEX",
+   "dir": "cortex/desk-src/app/i18n",
+   "language": "haw",
+   "key": "CORTEX runtime diagnostics and maintenance",
+   "was": "CORTEX runtime diagnostics and mālama",
+   "now": "CORTEX runtime diagnostics a me mālama",
+   "note": "short label, whole sentence written by hand"
+  },
+  {
+   "product": "PRISM",
+   "dir": "prism/desk-src/app/i18n",
+   "language": "sk",
+   "key": "That audio is {d} minutes long. Auto captions handle up to {m} minutes, so nothing was sent.",
+   "was": "English head, Slovak tail",
+   "now": "Toto zvuk má {d} minút. Automatické titulky zvládnu až {m} minút, takže sa nič neodoslalo.",
+   "note": ""
+  },
+  {
+   "product": "PRISM",
+   "dir": "prism/desk-src/app/i18n",
+   "language": "sk",
+   "key": "PRISM could not reach the caption service. Check your connection and try again. Your captions were not changed.",
+   "was": "English head and tail, Slovak middle",
+   "now": "PRISM sa nepodarilo spojiť so službou titulkov. Skontrolujte pripojenie a skúste to znova. Vaše titulky sa nezmenili.",
+   "note": ""
+  },
+  {
+   "product": "PRISM",
+   "dir": "prism/desk-src/app/i18n",
+   "language": "sk",
+   "key": "Cancelled. Your captions were not changed.",
+   "was": "Zrušené. Your captions were not changed.",
+   "now": "Zrušené. Vaše titulky sa nezmenili.",
+   "note": ""
+  },
+  {
+   "product": "EON",
+   "dir": "eon-android-src/android/app/src/main/assets/public/i18n",
+   "language": "fil",
+   "key": "Read-only: squads cannot modify data or take external actions in v0.",
+   "was": "Read-only: ... external actions ...",
+   "now": "Basahin lamang: ... mga panlabas na aksyon ...",
+   "note": ""
+  },
+  {
+   "product": "EON",
+   "dir": "eon-android-src/android/app/src/main/assets/public/i18n",
+   "language": "ig",
+   "key": "Only Ed25519 identities are supported for cross-server signing. ...",
+   "was": "gafere the ọnọdụ a",
+   "now": "gafere ọnọdụ a",
+   "note": "one English article left inside an Igbo sentence"
+  },
+  {
+   "product": "EON",
+   "dir": "eon-android-src/android/app/src/main/assets/public/i18n",
+   "language": "mt",
+   "key": "Full federation remains partial: ...",
+   "was": "din the paġna wkoll",
+   "now": "din il-paġna wkoll",
+   "note": "one English article left inside a Maltese sentence"
+  },
+  {
+   "product": "EON",
+   "dir": "eon-android-src/android/app/src/main/assets/public/i18n",
+   "language": "lb",
+   "key": "Read-only: squads cannot modify data or take external actions in v0.",
+   "was": "Read-only: Squads ...",
+   "now": "Nëmme liesen: Squads ...",
+   "note": "English label kept at the head of a translated sentence"
+  }
+ ]
+}

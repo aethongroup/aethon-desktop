@@ -21,5 +21,11 @@ export const WORDS = ['the', 'and', 'with', 'your', 'onto', 'that', 'from', 'thi
 
 /* Fresh instance per call: a shared /g regex carries lastIndex between callers, and a gate that
  * silently skips every other string is the failure class this file exists to prevent. */
+/* Hyphen and apostrophe are word characters here on purpose: "read-only", "stateless a read-only"
+ * and "don't" are one token, and a gate that splits them fires on every pack that keeps the
+ * technical term "read-only" - a false positive that teaches readers to ignore the gate. A real
+ * English sentence keeps its function words standing between spaces, not inside a compound. */
+export const WORD_JOINERS = "\\-'\u2019";
 export const englishWordRx = () =>
-  new RegExp('(?<![\\p{L}\\p{N}\\p{M}])(' + WORDS.join('|') + ')(?![\\p{L}\\p{N}\\p{M}])', 'giu');
+  new RegExp('(?<![\\p{L}\\p{N}\\p{M}' + WORD_JOINERS + '])(' + WORDS.join('|')
+    + ')(?![\\p{L}\\p{N}\\p{M}' + WORD_JOINERS + '])', 'giu');

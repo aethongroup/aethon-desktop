@@ -1,0 +1,43 @@
+name: i18n half-strings gate
+
+# A pack can carry every key and still show half a sentence in one language and half in another:
+# the machine route translated the head and left the tail in English. Key counts cannot see that and
+# neither can a human reading the English. This gate reads the little words that no language on our
+# list shares, and it runs over every product's pack directory on every push that touches packs.
+#
+# Two controls keep it honest: a selftest with a planted English sentence (it must go red) and a
+# hyphen case (a kept technical term like "read-only" must stay green).
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '**/i18n/**'
+      - 'tools/release/i18n-english-words.mjs'
+      - 'tools/release/i18n-english-words-common.mjs'
+      - 'tools/release/i18n-english-words.baseline.json'
+      - 'tools/release/baselines/i18n-english-words/**'
+      - '.github/workflows/i18n-half-strings.yml'
+
+jobs:
+  half-strings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        dir:
+          - cortex/desk-src/app/i18n
+          - prism/desk-src/app/i18n
+          - lucid-web/i18n
+          - eon-android-src/www/i18n
+          - eon-android-src/android/app/src/main/assets/public/i18n
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The scan must still catch a planted English sentence, and must not fire on a kept hyphenated term
+        run: node tools/release/i18n-english-words.mjs --selftest
+      - name: No pack in ${{ matrix.dir }} holds a half-translated sentence
+        run: node tools/release/i18n-english-words.mjs --dir "${{ matrix.dir }}"
