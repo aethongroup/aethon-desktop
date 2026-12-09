@@ -54,7 +54,7 @@
       "category": "public.app-category.productivity"
     },
     "dmg": {
-      "artifactName": "IDENT-macOS-${arch}.${ext}"
+      "artifactName": "IDENT-macOS-${arch}-${version}.${ext}"
     },
     "linux": {
       "target": [
