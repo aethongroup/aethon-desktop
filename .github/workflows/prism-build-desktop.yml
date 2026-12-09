@@ -65,6 +65,21 @@ jobs:
           WEB=$(dirname "$(find /tmp/pl -path '*/index.html' -not -path '*/node_modules/*' | head -1)")
           test -f "$WEB/sw.js" || { echo "FAIL: payload has no sw.js"; exit 1; }
           for f in index.html sw.js; do test -f "$WEB/$f" || { echo "FAIL: payload has no $f"; exit 1; }; done
+          # The payload is a snapshot of the site taken when someone made it, and nothing in this repo
+          # generates payloads, so it cannot be trusted to be current. The page is fetched live here,
+          # once per build, and those bytes are what the package wraps. The page's own build stamp and
+          # the sha256 of the exact bytes wrapped are printed and written into the package as
+          # app/BUILD-STAMP.json, so "is this app current?" is two printed values compared rather than a
+          # version number read as evidence. sw.js stays the payload's: it carries the cache version the
+          # updater path expects, and the page is what a person sees.
+          SITE=https://prism-axd.pages.dev
+          curl -fsS --retry 4 --retry-all-errors "$SITE/" -o "$WEB/index.html"
+          STAMP=$(sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' "$WEB/index.html" | head -1)
+          test -n "$STAMP" || { echo "FAIL: the fetched page carries no <meta name=\"build\"> stamp, so the package cannot say which site build it holds"; exit 1; }
+          PAGE_SHA=$(sha256sum "$WEB/index.html" | cut -d' ' -f1)
+          PAGE_BYTES=$(stat -c%s "$WEB/index.html")
+          echo "fetch: $SITE -> $PAGE_BYTES byte index.html, shell stamp $STAMP, sha256 $PAGE_SHA"
+          printf '{"site":"%s","stamp":"%s","index_sha256":"%s","index_bytes":%s,"fetched_at":"%s"}\n' "$SITE" "$STAMP" "$PAGE_SHA" "$PAGE_BYTES" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$WEB/BUILD-STAMP.json"
           BUILD=$(grep -oE 'CACHE="prism-static-[^"]+"' "$WEB/sw.js" | cut -d'"' -f2)
           test -n "$BUILD" || { echo "FAIL: payload sw.js carries no cache version"; exit 1; }
           # Sign-in is the shared account script from the API host, mounted on the page's own account host.
