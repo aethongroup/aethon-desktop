@@ -74,16 +74,19 @@ jobs:
           test -n "$found" || { echo "FAIL: the artifact holds no APK matching ${{ inputs.apk_glob }}"; exit 1; }
           cp "$found" ./app-under-test.apk
           sha256sum app-under-test.apk
-          PKG=$(python3 - <<'PY'
-          import zipfile,re,sys
-          z=zipfile.ZipFile('app-under-test.apk')
-          m=z.read('AndroidManifest.xml').decode('utf-16-le',errors='ignore')
-          ids=[i for i in re.findall(r'[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){2,}', m) if not i.startswith('android.')]
-          print(ids[0] if ids else '')
-          PY
-          )
-          test -n "$PKG" || { echo "FAIL: the app manifest gave no package id"; exit 1; }
-          echo "package: $PKG"
+          # aapt2 reads the package attribute; the regex that used to be here read the first dotted
+          # string in the binary manifest, which was not the package, and the gate then reported an
+          # installed APK as not installed (run 48276510158).
+          AAPT=$(ls -1 "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
+          PKG=''
+          if [ -n "$AAPT" ] && [ -x "$AAPT" ]; then
+            echo "reading the package with $AAPT"
+            PKG=$("$AAPT" dump badging app-under-test.apk 2>/dev/null | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -1)
+          fi
+          if [ -z "$PKG" ]; then
+            echo "NOTE: no aapt2 on this runner, so the package id is read from the device after install"
+          fi
+          echo "package: ${PKG:-to be read from the device}"
           echo "$PKG" > apk-package.txt
           # The emulator step runs in its own shell, so a variable set here does not reach it. Run
           # 48275807628 died at "APK: launch-ratio-ci.sh needs APK" with the APK sitting right there.

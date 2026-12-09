@@ -56,12 +56,29 @@ sha256sum "$APK" "$REFAPK" | sed 's/^/  /'
 UPTIME_START=$(adb shell cat /proc/uptime 2>/dev/null | tr -d '\r' | awk '{print int($1)}')
 echo "=== device uptime when the gate started: ${UPTIME_START:-unknown} s (host-speed indicator, not boot duration)"
 
+# Third-party packages before either install, so the app's real id can be read from the device if the
+# id we were handed is wrong. It was: run 48276510158 installed the APK, adb said Success, and the gate
+# then failed with "com.aethon.omniverse is not installed", because that id came from a regex over the
+# binary manifest. The device's own list is the only word for what got installed.
+pkgs() { adb shell pm list packages -3 2>/dev/null | tr -d '\r' | sed 's/^package://' | sort; }
+BEFORE=$(pkgs)
 adb install -r -g "$REFAPK" 2>&1 | tail -1
 adb install -r -g "$APK" 2>&1 | tail -1
-for p in "$REFPKG" "$PKG"; do
-  adb shell pm list packages 2>/dev/null | tr -d '\r' | grep -qx "package:$p" \
-    || { echo "FAIL: $p is not installed, so nothing below measures it"; exit 1; }
-done
+AFTER=$(pkgs)
+NEW=$(comm -13 <(printf '%s\n' "$BEFORE") <(printf '%s\n' "$AFTER") | grep -vx "$REFPKG" | head -1)
+if ! printf '%s\n' "$AFTER" | grep -qx "$PKG"; then
+  if [ -n "${NEW:-}" ]; then
+    echo "NOTE: PKG was '$PKG', which the device does not have. The only package this install added"
+    echo "      besides the reference is '$NEW', so that is the app under test."
+    PKG="$NEW"
+  else
+    echo "FAIL: $PKG is not installed and the install added no package besides the reference, so"
+    echo "      nothing below measures the app."
+    exit 1
+  fi
+fi
+printf '%s\n' "$AFTER" | grep -qx "$REFPKG" || { echo "FAIL: the reference $REFPKG is not installed"; exit 1; }
+echo "app under test on the device: $PKG"
 
 # One cold start of each, thrown away: the first launch after install pays dexopt and the first WebView
 # process start, and that cost belongs to neither side's median.
