@@ -99,10 +99,25 @@ fi
 # The room screen after the name carries no Voice control: run 48429522400 listed every node on it
 # and the voice path lives behind one of the tabs. So each tab is opened in turn and searched for
 # anything that would ask for the microphone - by name, not by a coordinate.
+# The room's tab bar sits at [0,2294][273,2400] on a 2400-high screen, so its centre is inside the
+# system gesture area and a tap there goes to the launcher - which is what run 48430423259 recorded:
+# every tab "opened" onto the home screen. Taps on the bar are placed 10px below its top edge now,
+# which is above the inset and still inside the button.
+tap_tab() {
+  local want="$1" where="$2" b xy
+  dump "$where"
+  b=$(python3 /tmp/node.py "$where" "$want")
+  if [ -z "$b" ]; then echo "    (no $want tab)"; return 1; fi
+  set -- $b
+  xy="$(( ($1 + $3) / 2 )) $(( $2 + 10 ))"
+  echo "    tapping \"$want\" at ${xy% *},${xy#* } (10px below its top edge, clear of the gesture area)"
+  adb shell input tap ${xy% *} ${xy#* }
+}
+
 echo "--- looking for the microphone behind the room's tabs"
 FOUND=""
 for tab in Chat Class Explain; do
-  if ! tap_node "$tab" "ev/ah2-ui-tab-$tab.xml"; then echo "    (no $tab tab)"; continue; fi
+  if ! tap_tab "$tab" "ev/ah2-ui-tab-$tab.xml"; then continue; fi
   sleep 5
   adb exec-out screencap -p > "ev/ah2-5-tab-$tab.png" 2>/dev/null || true
   say_screen "ev/ah2-ui-tab-$tab-screen.xml"
