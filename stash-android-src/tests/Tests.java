@@ -149,6 +149,20 @@ public class Tests {
         ok("sheet-where-other", "STASH".equals(SheetLogic.where("/data/x/STASH")), "fallback=" + SheetLogic.where("/data/x/STASH"));
         ok("sheet-queued-not-finished", !SheetLogic.finished(SheetLogic.RUNNING) && !SheetLogic.finished(SheetLogic.WAITING), "running is not finished");
 
+        // "done" is only shown when the file is really there
+        java.io.File tf = java.io.File.createTempFile("stash-landed", ".mp4");
+        java.io.FileOutputStream foLanded = new java.io.FileOutputStream(tf);
+        foLanded.write(new byte[]{1, 2, 3, 4, 5});
+        foLanded.close();
+        ok("landed-real-file", SheetLogic.landed(tf.getAbsolutePath()), "a file with bytes is landed");
+        ok("landed-bytes", SheetLogic.landedBytes(tf.getAbsolutePath()) == 5, "bytes=" + SheetLogic.landedBytes(tf.getAbsolutePath()));
+        ok("landed-missing", !SheetLogic.landed(tf.getAbsolutePath() + ".nope"), "a path with no file is not landed");
+        ok("landed-empty", !SheetLogic.landed(""), "an empty path is not landed");
+        java.io.File empty = java.io.File.createTempFile("stash-empty", ".mp4");
+        ok("landed-zero", !SheetLogic.landed(empty.getAbsolutePath()), "a zero-byte file is not a finished download");
+        tf.delete();
+        empty.delete();
+
         // the queue survives a restart with the merge instructions intact
         Store.Task t0 = new Store.Task();
         t0.id = "x"; t0.merge = true; t0.videoFormat = "vf"; t0.audioFormat = "af";

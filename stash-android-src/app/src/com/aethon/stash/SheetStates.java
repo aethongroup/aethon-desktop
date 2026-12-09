@@ -113,11 +113,35 @@ public final class SheetStates {
                 }
             });
             card.addView(stop);
+        } else if (st == SheetLogic.DONE && !SheetLogic.landed(t.path)) {
+            // The task says done, the file is not there. Say that, rather than Done over nothing.
+            card.addView(UI.text(a, L10n.t("queue.failed"), 24, Theme.danger(), true));
+            card.addView(UI.spacer(a, 6));
+            String why = t.line != null && t.line.length() > 0 ? t.line
+                    : (t.error != null && t.error.length() > 0 ? t.error : L10n.t("err_generic"));
+            TextView miss = UI.text(a, FormatSheet.shortErr(why), 12, Theme.dim(), false);
+            miss.setMaxLines(4);
+            card.addView(miss);
+            card.addView(UI.spacer(a, 14));
+            TextView again = UI.button(a, L10n.t("queue.retry"), true);
+            again.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    t.state = Store.QUEUED;
+                    t.pct = 0;
+                    t.error = "";
+                    t.line = "";
+                    Store.save();
+                    DownloadService.start(a, t.id);
+                    h.postDelayed(loop[0], 50);
+                }
+            });
+            card.addView(again);
         } else if (st == SheetLogic.DONE) {
             card.addView(UI.text(a, SheetLogic.where(t.dir), 24, Theme.text(), true));
             card.addView(UI.spacer(a, 6));
             String sub = t.base == null ? "" : t.base;
-            if (t.total > 0) sub = sub + " · " + Fmt.bytes(t.total);
+            long real = SheetLogic.landedBytes(t.path);
+            if (real > 0) sub = sub + " · " + Fmt.bytes(real);
             card.addView(UI.text(a, sub, 11, Theme.dim(), false));
             card.addView(UI.spacer(a, 14));
             LinearLayout acts = UI.row(a);

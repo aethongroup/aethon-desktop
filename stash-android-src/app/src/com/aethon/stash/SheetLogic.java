@@ -25,6 +25,24 @@ public final class SheetLogic {
         return p + "%";
     }
 
+    /**
+     * True only when the file the app is about to call done is actually on disk and not empty.
+     *
+     * The task says DONE when the engine's process exited; that is not the same as a file existing.
+     * A screen that says Done over a file that is not there is worse than one that says nothing.
+     */
+    public static boolean landed(String path) {
+        if (path == null || path.length() == 0) return false;
+        java.io.File f = new java.io.File(path);
+        return f.isFile() && f.length() > 0;
+    }
+
+    /** The size of the finished file, read from the file rather than from the engine's report. */
+    public static long landedBytes(String path) {
+        if (!landed(path)) return 0;
+        return new java.io.File(path).length();
+    }
+
     /** Where the file went, as a person would look for it: Download/STASH, not a full path. */
     public static String where(String dir) {
         if (dir == null) return "";
