@@ -325,13 +325,15 @@ jobs:
         uses: ./.github/actions/android-emu
         with:
           script: bash forge-android-src/gate/run.sh
-          extra-emulator-options: -memory 4096
-          # 4096 MB, not the action's 3072: on 9 Dec the emulator was killed twice, 22 and 46 seconds
-          # after the app launched, and it left no crash record - the crash detector's database held
-          # only its own settings file. A process that vanishes without a crash and dies while a
-          # WebView parses 98 packs is the host killing it, not the app crashing. One variable, so if
-          # this run survives the launch, memory is the answer; if it dies at the same second again,
-          # memory is not the answer and the next question is the image.
+          # Memory stays at the action's 3072, deliberately. Run 48265397456 was meant to test 4096
+          # and instead composed "-memory 3072 ... -memory 4096", so it tested a launch line nobody
+          # chose; the emulator still survived the launch ("device state after the launch: 'device'")
+          # and then vanished 32 seconds later, printing nothing after "Boot completed" and leaving a
+          # crash database with only its own settings file. That is the shape of a process killed from
+          # outside. So the next run changes no emulator setting at all: it measures the host's memory,
+          # the emulator's footprint and the kernel's own verdict, because if the host killed it the
+          # answer is less memory, not more. Change the number through `memory:` and never by appending
+          # a second -memory flag.
 
       - name: Say the gate verdict in words
         if: always()
@@ -346,6 +348,17 @@ jobs:
           fi
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "evidence in this run: $(ls ev 2>/dev/null | tr '\n' ' ')" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f ev/host-memory.txt ]; then
+            {
+              echo ""
+              echo "<details><summary>host memory and the kernel's verdict</summary>"
+              echo ""
+              echo '```'
+              cat ev/host-memory.txt
+              echo '```'
+              echo "</details>"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           # The emulator's own crash database is the difference between a diagnosis and a guess, so it
           # goes in the summary a person reads, not only into an artifact they have to know to open.
           # On 9 Dec it held one file, settings.dat, and no crash record, while the emulator vanished

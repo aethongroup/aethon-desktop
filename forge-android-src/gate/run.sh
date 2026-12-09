@@ -30,9 +30,44 @@ verdict() {
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"; fi
 }
 
+
+# Who killed the emulator is a fact about the host, not about the app. On 9 Dec the emulator vanished
+# 32 seconds after the launch, printed nothing at all after "Boot completed in 47408 ms", and left a
+# crash database holding one 40-byte settings file and no crash record: the shape of a process killed
+# from outside, not one that crashed. The kernel knows which it was, and a guest heap inside a host is
+# a sum the kernel adds up, so the sum is recorded next to every reading. A reading that cannot be
+# taken says so; it never prints a number it did not read.
+hostmem() {
+  local why=$1 pids k
+  {
+    printf '\n=== %s ===\n' "$why"
+    date -u +%Y-%m-%dT%H:%M:%SZ
+    if [ -r /proc/meminfo ]; then
+      awk '/^(MemTotal|MemFree|MemAvailable|SwapTotal|SwapFree|Committed_AS|CommitLimit):/ {printf "%-14s %s %s\n", $1, $2, $3}' /proc/meminfo
+    else
+      echo "/proc/meminfo: not readable here, so the host's memory was not measured"
+    fi
+    echo "cpus: $(nproc 2>/dev/null || echo unknown)"
+    pids=$(pgrep -f 'qemu-system|emulator.*-avd' 2>/dev/null | tr '\n' ' ' || true)
+    echo "emulator pids: ${pids:-none running}"
+    for p in $pids; do ps -o pid=,rss=,vsz=,etime=,comm= -p "$p" 2>/dev/null || true; done
+    # "no out-of-memory line" and "the kernel log could not be read" are different answers, and a
+    # check that prints the first when the second is true reports OK on what it never inspected.
+    raw=$( { dmesg 2>/dev/null || sudo -n dmesg 2>/dev/null || journalctl -k -n 5000 2>/dev/null; } || true )
+    if [ -z "$raw" ]; then
+      echo "kernel oom: NOT READ - dmesg and journalctl -k both returned nothing (dmesg_restrict or no permission), so the kernel's verdict on this death is unknown"
+    else
+      k=$(printf '%s\n' "$raw" | grep -iE 'out of memory|oom-kill|killed process' | tail -5 || true)
+      echo "kernel oom: ${k:-no out-of-memory line in the kernel log (read $(( $(printf '%s\n' "$raw" | wc -l) )) lines)}"
+    fi
+  } >> ev/host-memory.txt 2>&1
+  echo "host memory at $why: $(awk '/^MemAvailable:/ {a=$2} /^MemTotal:/ {t=$2} END {if (t) printf "%d MB available of %d MB", a/1024, t/1024; else print "not readable"}' /proc/meminfo 2>/dev/null || echo "not readable")"
+}
+
 mkdir -p ev
 PKG=dev.aethongroup.forge
 FAILED=0
+hostmem "before the install"
 
 APK=$(ls FORGE-Android-*-release.apk 2>/dev/null | head -1)
 if [ -z "$APK" ]; then echo "FAIL: no FORGE APK in $(pwd)"; exit 1; fi
@@ -55,9 +90,11 @@ if [ -z "$STATE" ]; then
   exit 78
 fi
 if [ "$STATE" != "device" ]; then
-  verdict "GATE: NOT RUN - the emulator stopped answering adb ('$STATE') after the app was launched, so nothing about the running app was measured. Not a pass and not a product failure: ev/emu-crash* and the emulator's own log say why it died."
+  hostmem "after the emulator stopped answering adb"
+  verdict "GATE: NOT RUN - the emulator stopped answering adb ('$STATE') after the app was launched, so nothing about the running app was measured. Not a pass and not a product failure: ev/emu-crash*, ev/host-memory.txt and the emulator's own log say why it died."
   exit 78
 fi
+hostmem "after the launch, device still answering"
 
 adb shell wm size
 adb shell wm density
@@ -78,7 +115,8 @@ for i in $(seq 1 15); do
   PROBE=$(adb logcat -d -s FORGE:I | grep -o 'probe insets[^"]*' | tail -1)
   if [ -n "$PROBE" ]; then break; fi
   if ! timeout 15 "$ADB_BIN" get-state 2>/dev/null | grep -qx device; then
-    verdict "GATE: NOT RUN - the emulator stopped answering adb while the page was still loading, so the safe-area probe was never read. Not a product failure."
+    hostmem "the device stopped answering while the page was loading"
+    verdict "GATE: NOT RUN - the emulator stopped answering adb while the page was still loading, so the safe-area probe was never read. Not a product failure. ev/host-memory.txt records the host's memory and the kernel's verdict at this moment."
     exit 78
   fi
   adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true

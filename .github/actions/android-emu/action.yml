@@ -15,8 +15,18 @@ inputs:
     description: Give the emulator an audio device, so microphone capture can be proven. Off by default.
     required: false
     default: 'false'
+  memory:
+    description: >
+      Guest RAM in MB, and the only place -memory is written on the launch line. It is an input
+      because on 9 Dec a caller passed -memory 4096 through extra-emulator-options and the composed
+      line read "-memory 3072 ... -memory 4096": the flag appeared twice, which one the emulator
+      honours is not something the caller could assert, and the run that was meant to test 4 GB may
+      have tested neither. One input, one flag, and the number in the caller's file is the number the
+      guest gets.
+    required: false
+    default: '3072'
   extra-emulator-options:
-    description: Extra emulator flags, appended to the launch line (e.g. -camera-back virtualscene -virtualscene-poster table=/path/paper.jpg)
+    description: Extra emulator flags, appended to the launch line (e.g. -camera-back virtualscene -virtualscene-poster table=/path/paper.jpg). Not for -memory or -gpu, which have their own inputs, because a second copy of a flag is a flag whose value nobody knows.
     required: false
     default: ''
   emulator-package:
@@ -148,7 +158,7 @@ runs:
         cores: 4
         disable-animations: true
         emulator-boot-timeout: 240
-        emulator-options: -no-window -gpu ${{ inputs.gpu }} -no-snapshot ${{ inputs.audio != 'true' && '-noaudio' || '' }} -memory 3072 -no-boot-anim -no-metrics ${{ inputs.extra-emulator-options }}
+        emulator-options: -no-window -gpu ${{ inputs.gpu }} -no-snapshot ${{ inputs.audio != 'true' && '-noaudio' || '' }} -memory ${{ inputs.memory }} -no-boot-anim -no-metrics ${{ inputs.extra-emulator-options }}
         # The shared device setup runs before every gate script: the immersive-mode confirmation is a
         # system window that holds focus over the top of the screen, and a tap aimed at the page lands
         # on it instead (PRISM lost a file picker, a menu and a new-window link to it in one run).
