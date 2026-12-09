@@ -27,3 +27,21 @@ file-exists check; it is only visible by comparing key counts and digests agains
   and locale md5, so a served value can be traced to the bytes that shipped it.
 - A build that cannot fetch the manifest fails; it does not fall back to whatever is in the repo.
 - A locale whose key count differs from the manifest is a failure, not a warning.
+
+## There is no English pack, and that is why a key count is not a translation check
+
+Neither the shipped FORGE pack set (96 packs, 295 keys each) nor CORTEX's i18n directory carries an
+English pack under any name - no en, no en-US, no en-GB. English is the key text itself, inline in
+the app, and a key that is missing from a locale falls back to that text. So the absence of an
+English file is by design, not a gap to be filled.
+
+The consequence matters to anyone measuring translation: in these packs, key presence cannot tell a
+translated string from a fallback, because a pack that carries every key may still carry the English
+text in some of them. Only comparing values - which is what the identical-to-English check does -
+answers that question. A key-count census over a desktop payload is a completeness check on the key
+set, and calling it a translation check reports a number that looks like progress and is not.
+
+One more thing this file already half says, made explicit on 9 Dec: a copy of the packs inside a
+product tree is a second key space, and a census over it measures a surface nobody ships. That is why
+`forge-desk-src/app/i18n` was deleted and why `workflow-hygiene.yml`'s `no-stray-packs` job fails if
+it comes back.

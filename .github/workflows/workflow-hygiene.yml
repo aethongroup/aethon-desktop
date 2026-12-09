@@ -22,6 +22,7 @@ on:
       - 'tools/ci/lint-checkout.py'
       - 'tools/ci/defaulted-inputs-exceptions.json'
       - 'tools/release/**'
+      - 'forge-desk-src/app/i18n/**'
   # Every pull request, with no paths filter on purpose: one list is one list. A second copy of the
   # paths above would drift from the first, and a pull request that adds a nested composite action
   # is exactly the case that has to be covered whether or not somebody remembered to extend a filter.
@@ -152,3 +153,26 @@ jobs:
         run: python3 tools/ci/lint-checkout.py --self-test
       - name: No job runs a repository file before checking the repository out
         run: python3 tools/ci/lint-checkout.py
+
+  no-stray-packs:
+    # forge-desk-src/app/i18n held 96 packs at 160 keys that nothing shipped: every FORGE packaging
+    # job deletes that directory and copies in the packs release (96 packs at 295 keys). A second key
+    # space in the tree is not harmless dead weight - a census over it reports a translation gap that
+    # does not exist, which is exactly what it did on 9 Dec. The directory is deleted; this keeps it
+    # deleted, and it runs on every push that touches the path as well as nightly.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The FORGE desktop tree carries no translations of its own
+        shell: bash
+        run: |
+          set -e
+          n=$(git ls-files 'forge-desk-src/app/i18n' | wc -l)
+          if [ "$n" -ne 0 ]; then
+            echo "FAIL: forge-desk-src/app/i18n holds $n tracked files."
+            git ls-files 'forge-desk-src/app/i18n' | head -5
+            echo "The shipped packs come from the packs release (96 packs, 295 keys each). A copy in the tree is a second key space that nothing ships and that a census will misread as a translation gap."
+            exit 1
+          fi
+          echo "OK: no packs in the tree; the shipped set comes only from the packs release"
