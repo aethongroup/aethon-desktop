@@ -498,6 +498,22 @@ else
   grep -o 'text="[^"]*"' /tmp/perm2.xml 2>/dev/null | sort -u | head -30 || true
   fail "the camera and the microphone were not both granted: a dialog was answered and the system still reports no grant for one of them"
 fi
+# The permission controller's window can stay in front after both dialogs are answered: run 48344368870
+# still had it focused 20 s later, which refused both strips and then failed the camera step with "the
+# window in front is not a camera app", on a run whose proof had passed and whose grants dumpsys had
+# already recorded. The grants are the fact; the window is a side effect. Finish its process once the
+# grants are held, and say what the screen became.
+if adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -q 'GrantPermissionsActivity'; then
+  echo "permission controller: its window is still in front after the grants were recorded; finishing the process"
+  adb shell am force-stop com.google.android.permissioncontroller >/dev/null 2>&1 || true
+  i=0
+  while [ "$i" -lt 20 ]; do
+    if ! adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -q 'GrantPermissionsActivity'; then break; fi
+    i=$((i + 1))
+    sleep 0.5
+  done
+  echo "permission controller: window gone after $i wait(s) of 500 ms; focus is now $(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus' | sed 's/^ *//')"
+fi
 sleep 4
 
 # --- the cold-start verdict, on the launch he gets every morning
@@ -554,9 +570,9 @@ echo "fade marker: armed at /sdcard/Android/data/$PKG/files/fade-enabled"
 # cannot be photographed at all (run 48341011207: the first frame began 195 ms after the fade line,
 # past its end). The app reads this only when the marker is armed, so the shipping fade stays 180 ms,
 # and the blend below is judged at the duration the app logs, not at the number asked for here.
-FADE_MEASURE_MS=${FADE_MEASURE_MS:-1200}
+FADE_MEASURE_MS=${FADE_MEASURE_MS:-3000}
 adb shell "echo $FADE_MEASURE_MS > /sdcard/Android/data/$PKG/files/fade-ms.txt" >/dev/null 2>&1 || true
-echo "fade: the shipping fade is 180 ms; this run asked the app for ${FADE_MEASURE_MS} ms so that a screencap can begin inside the fade"
+echo "fade: the shipping fade is 180 ms; this run asked the app for ${FADE_MEASURE_MS} ms so that three or four screencaps can begin inside it (a capture here costs 400 to 1000 ms)"
 adb push "$(dirname "$0")/fadeburst.sh" /sdcard/fadeburst.sh >/dev/null 2>&1 || true
 # Bounded from the outside as well as from inside the script: run 48302628976 hung here for
 # twenty-two minutes and had to be cancelled, which costs a run and teaches nothing.

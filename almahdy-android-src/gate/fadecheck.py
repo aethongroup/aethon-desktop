@@ -79,6 +79,25 @@ def rmse(a, b):
     return float(m.group(1)) * 255.0
 
 
+def patch_mean(path, geom):
+    """Mean colour of a small patch of a frame, as three 0-255 floats, or None."""
+    r = subprocess.run(['magick', path, '-crop', geom, '+repage',
+                        '-format', '%[fx:mean.r*255] %[fx:mean.g*255] %[fx:mean.b*255]', 'info:'],
+                       capture_output=True, text=True)
+    parts = (r.stdout or '').split()
+    if len(parts) != 3:
+        return None
+    try:
+        return tuple(float(x) for x in parts)
+    except ValueError:
+        return None
+
+
+def dist(a, b):
+    """Straight-line distance between two RGB triples, on the 0-255 scale."""
+    return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
+
+
 def fill_image(path, out):
     """A flat image in the cover's fill, the same size as the frame."""
     r = subprocess.run(['magick', 'identify', '-format', '%wx%h', path],
@@ -175,93 +194,88 @@ def main():
         print('FADE_BLEND=none')
         return 2
 
-    i, ub, _ua = inside[0]
-    at = ub - start
-    print('FADE_BLEND_AT_MS=%d' % at)
-    print('frame f%02d began its capture %d ms into the %d ms fade window'
-          % (i, at, win_end - start))
-
-    # The page, from the same burst: the first frame that began after the app logged the cover gone.
+    # The bare page, from the same burst: the frames that began after the app logged the cover gone.
     after = [(j, u) for j, u, _ in frames if u > win_end]
     if not after:
-        print('NOT MEASURED: no frame of this burst was taken after the cover was gone, so there is '
-              'no bare page from the same launch to compare the fade against')
-        print('FADE_BLEND=none')
-        return 2
-    pj, pub = after[0]
-    fpath = os.path.join(d, 'f%02d.png' % i)
-    ppath = os.path.join(d, 'f%02d.png' % pj)
-    if not (os.path.exists(fpath) and os.path.exists(ppath)):
-        print('NOT MEASURED: the burst frames f%02d.png and f%02d.png are not both on disk, so the '
-              'pixels were not compared' % (i, pj))
+        print('NOT MEASURED: no frame of this burst was taken after the cover was gone, so there is no '
+              'bare page from the same launch to measure against')
         print('FADE_BLEND=none')
         return 2
 
-    # The instrument's noise floor, measured on this run: two frames that are both bare page.
-    if len(after) < 2:
-        print('NOT MEASURED: this burst has only %d frame after the cover was gone, and two are '
-              'needed to measure the instrument\'s own noise floor - the comparison would rest on a '
-              'threshold nobody calibrated' % len(after))
+    # The patch judge. One corner of the screen is one colour on the cover and another on the page,
+    # and it is the same 40x40 pixels in every frame of the burst, so the page's own moving content
+    # cannot reach the number. Each frame then has a single coordinate: how far its patch has travelled
+    # from the cover's colour towards the page's - 0 at the cover, 1 at the page. A fade is a run of
+    # values in between; a cut is 0 and then 1 with nothing between them.
+    #
+    # This replaces comparing a whole frame against a flat fill, which measured how much the mark
+    # stands out from the fill and could not tell a full cover from one at eighty percent: run
+    # 48344368870 read 19.89 from the fill at 128 ms into a 1200 ms fade, and that is what the full
+    # cover reads too. It also replaces the two-threshold noise floor taken from two moving page
+    # frames, which came to 81 of 255 in that run and swamped every blend it was meant to detect.
+    patch = os.environ.get('FADE_PATCH', '40x40+8+8')
+    cover_rgb = (244.0, 239.0, 232.0)  # the app's own light fill, #f4efe8, which the theme test checks
+    page_means = []
+    for j, _u in after:
+        m = patch_mean(os.path.join(d, 'f%02d.png' % j), patch)
+        if m:
+            page_means.append(m)
+    if not page_means:
+        print('NOT MEASURED: the patch %s could not be read from any frame taken after the cover was '
+              'gone, so there is no page colour to measure against' % patch)
         print('FADE_BLEND=none')
         return 2
-    qj, qub = after[1]
-    qpath = os.path.join(d, 'f%02d.png' % qj)
-    floor = rmse(ppath, qpath) if os.path.exists(qpath) else None
-    if floor is None:
-        print('NOT MEASURED: the noise floor could not be measured from f%02d and f%02d'
-              % (pj, qj))
+    page_rgb = page_means[0]
+    span = dist(page_rgb, cover_rgb)
+    noise = max([dist(a, b) for a in page_means for b in page_means] or [0.0])
+    print('patch %s: cover rgb(%.0f,%.0f,%.0f), page rgb(%.0f,%.0f,%.0f), %.1f apart on this run; two '
+          'bare-page frames differ by %.1f'
+          % (patch, cover_rgb[0], cover_rgb[1], cover_rgb[2], page_rgb[0], page_rgb[1], page_rgb[2],
+             span, noise))
+    if span < 20.0:
+        print('NOT MEASURED: the cover and the page are only %.1f apart on this patch, which is inside '
+              'the noise, so a fade cannot be seen there' % span)
         print('FADE_BLEND=none')
         return 2
-    page_thr = floor + PAGE_MARGIN
-    full_thr = floor + FULL_MARGIN
-    print('noise floor: two bare-page frames (f%02d, f%02d) differ by RMSE %.2f of 255, so this run '
-          'calls the page at %.2f and the full cover at %.2f'
-          % (pj, qj, floor, page_thr, full_thr))
-    print('FADE_NOISE_FLOOR=%.2f' % floor)
-    print('FADE_PAGE_THR=%.2f' % page_thr)
-    print('FADE_FULL_THR=%.2f' % full_thr)
-
-    d_page = rmse(fpath, ppath)
-    fpath_fill = fill_image(fpath, os.path.join(d, 'fill-%02d.png' % i))
-    d_fill = rmse(fpath, fpath_fill) if fpath_fill else None
-    print('blend: f%02d against the bare page (f%02d) differs by RMSE %.2f of 255; against the '
-          'cover\'s flat fill by %s'
-          % (i, pj, d_page if d_page is not None else -1.0,
-             ('%.2f' % d_fill) if d_fill is not None else 'unreadable'))
-    if d_page is None:
-        print('NOT MEASURED: the two frames could not be compared (ImageMagick returned no metric)')
+    seen = []
+    for k, ub, _ua in inside:
+        m = patch_mean(os.path.join(d, 'f%02d.png' % k), patch)
+        if m:
+            seen.append((k, ub - start, dist(m, cover_rgb) / span, m))
+    if not seen:
+        print('NOT MEASURED: the patch could not be read from any frame inside the fade window')
         print('FADE_BLEND=none')
         return 2
-    print('FADE_BLEND_RMSE_PAGE=%.2f' % d_page)
-    if d_fill is not None:
-        print('FADE_BLEND_RMSE_FILL=%.2f' % d_fill)
-
-    if d_page <= page_thr:
-        print('FAIL: f%02d was taken %d ms into the app\'s own fade window and it is the bare page '
-              '(%d ms from the frame it is compared with, RMSE %.2f): the cover was gone before the '
-              'fade window closed, which is a cut' % (i, at, pub - ub, d_page))
+    for k, at, frac, m in seen:
+        print('  f%02d began its capture +%d ms into the window, patch rgb(%.0f,%.0f,%.0f): %.2f of the '
+              'way from the cover to the page' % (k, at, m[0], m[1], m[2], frac))
+    low = noise / span + 0.05
+    high = 1.0 - noise / span - 0.05
+    at_page = [s for s in seen if s[2] >= high]
+    if at_page:
+        k, at, frac, _m = at_page[0]
+        print('FAIL: f%02d was taken %d ms into the app\'s own %d ms fade window and its patch is the '
+              'page (%.2f of the way from the cover): the cover was gone before the window closed, '
+              'which is a cut' % (k, at, win_end - start, frac))
         print('FADE_BLEND=page')
         return 1
-    if d_fill is not None and d_fill <= full_thr:
-        print('NOT MEASURED: f%02d was taken %d ms into the fade window and it is the cover at full '
-              'opacity (RMSE %.2f from the flat fill): the window moved under the stamp, or the fade '
-              'had not begun. That is not a pass.'
-              % (i, at, d_fill))
-        print('FADE_BLEND=full')
-        return 2
-
-    # The fade ended somewhere between the last frame that still showed the cover blended and the
-    # first that showed the bare page. That gap bounds the fade from above at this cadence; it is not
-    # the fade's duration, and with a 320 ms screencap it can only ever be a bound.
-    bound = pub - ub
-    print('FADE_BLEND_WINDOW_MS=%d' % bound)
-    print('PASS: f%02d was taken %d ms into the fade and it is the page blended with the cover '
-          '(RMSE %.2f from the bare page, %.2f from the flat fill): the cover was drawn part way '
-          'over the page, which a cut cannot produce. The fade ended inside the %d ms before f%02d '
-          'showed the bare page, so that bounds it from above at this cadence'
-          % (i, at, d_page, d_fill if d_fill is not None else -1.0, bound, pj))
-    print('FADE_BLEND=blend')
-    return 0
+    mid = [s for s in seen if low <= s[2] <= high]
+    if mid:
+        k, at, frac, _m = mid[0]
+        print('FADE_BLEND_AT_MS=%d' % at)
+        print('PASS: f%02d was taken %d ms into the app\'s own %d ms fade window and its patch is '
+              '%.2f of the way from the cover to the page - the cover is drawn part way over the page, '
+              'which a cut cannot produce. This is a blend at the duration the app logged, not at the '
+              'shipping one.'
+              % (k, at, win_end - start, frac))
+        print('FADE_BLEND=blend')
+        return 0
+    k, at, frac, _m = seen[-1]
+    print('NOT MEASURED: every frame inside the %d ms window is still the cover - the last, f%02d at '
+          '+%d ms, is %.2f of the way to the page - so the fade had not begun, or had not advanced, '
+          'when those frames were taken. That is not a pass.' % (win_end - start, k, at, frac))
+    print('FADE_BLEND=full')
+    return 2
 
 
 if __name__ == '__main__':
