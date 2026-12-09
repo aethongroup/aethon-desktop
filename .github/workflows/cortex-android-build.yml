@@ -120,7 +120,10 @@ jobs:
             esac
           }
           PKG=$(stamp_of < "$IDX" || true)
-          LIVE=$(curl -fsS --retry 3 "${SITE%/}/" | stamp_of || true)
+          # The page is fetched from the site root, which is what a browser gets. A raw tree and a local
+          # directory server answer a directory with 404, so fall back to the file name; the stamp is the
+          # same file either way, and a variant build has to be able to measure its own drift.
+          LIVE=$( (curl -fsS --retry 3 "${SITE%/}/" || curl -fsS --retry 3 "${SITE%/}/index.html") | stamp_of || true)
           echo "--- packaged web build: ${PKG:-none} | live web build: ${LIVE:-unknown}"
           test -n "$PKG" || { echo "FAIL: the pulled page carries no build stamp, so drift cannot be measured at all"; exit 1; }
           test -n "$LIVE" || { echo "FAIL: the live site reported no build stamp, so the packaged one cannot be compared to it"; exit 1; }

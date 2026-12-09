@@ -40,7 +40,10 @@ PYB
 fi
 sums() { find public -type f | sort | xargs sha256sum; }
 first=$(sums) || { echo "stamp-twice: FAIL - cannot read public/"; exit 1; }
-id1=$(node build.mjs 2>&1 | sed -n 's/^build id: //p' | head -1)
+build_out=$(node build.mjs 2>&1); build_rc=$?
+id1=$(printf '%s\n' "$build_out" | sed -n 's/^build id: //p' | head -1)
+# A build that failed printed why, and swallowing it here would make the next reader guess. Print it.
+if [ "$build_rc" != 0 ] || [ -z "$id1" ]; then echo "stamp-twice: the build said:"; printf '%s\n' "$build_out" | tail -6; fi
 second=$(sums) || { echo "stamp-twice: FAIL - cannot read public/"; exit 1; }
 id2=$(node build.mjs 2>&1 | sed -n 's/^build id: //p' | head -1)
 third=$(sums) || { echo "stamp-twice: FAIL - cannot read public/"; exit 1; }
