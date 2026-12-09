@@ -44,6 +44,11 @@ on:
         required: false
         default: '0'
         type: string
+      emu_audio:
+        description: "'true' gives the emulator an audio device (the run's own setting since 35b7336), 'false' starts it with -noaudio as every run did before that commit"
+        required: true
+        default: 'true'
+        type: string
       upgrade_proof:
         description: '1 installs the previous release first and then this build over it; 0 installs this build clean (a control run)'
         required: true
@@ -325,7 +330,7 @@ jobs:
           UPGRADE_PROOF: ${{ inputs.upgrade_proof }}
         with:
           script: ALMAHDY_FAST=${{ inputs.fast }} bash almahdy-android-src/gate/run.sh
-          audio: 'true'
+          audio: ${{ inputs.emu_audio }}
           # Deliberately the emulator's own synthetic camera scene: any image
           # at all must end in a card, so the gate does not dress the shot up.
 
