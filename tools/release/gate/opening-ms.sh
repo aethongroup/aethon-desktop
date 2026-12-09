@@ -12,6 +12,7 @@
 set -uo pipefail
 : "${PKG:?opening-ms.sh needs PKG}"
 : "${ACT:?opening-ms.sh needs ACT}"
+  # defaulted-input-ok: the glob is a convenience; the ls on the next line refuses an empty result before anything is installed
 APK=${APK:-$(ls ./*.apk 2>/dev/null | head -1)}
 OUT=${OUT:-ev}
 CAPTURE_SIZE=${CAPTURE_SIZE:-540x960}

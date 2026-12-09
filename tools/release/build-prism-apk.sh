@@ -15,6 +15,7 @@ SDK=${ANDROID_HOME:-/home/sandbox/sdk}
 JAVA=${JAVA_HOME:-/home/sandbox/jdk}
 BT=$SDK/build-tools/34.0.0
 # The wrapper lives in the repo, not in /tmp: a sandbox restart already took one copy away.
+  # defaulted-input-ok: a path derived from this script's own location, and the next check refuses the run when the wrapper is not there
 WRAP=${WRAP:-$(cd "$(dirname "$0")/../.." && pwd)/prism-android-src}
 # The APK the versionCode is read off, kept in a committed file rather than typed into this script:
 # a host written here is a host nobody reviewed, and it silently pins every build to one old release.

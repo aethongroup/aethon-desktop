@@ -37,6 +37,7 @@ started=$(date +%s)
 while :; do
   pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
   frames=$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | grep -oE 'Total frames rendered: [0-9]+' | grep -oE '[0-9]+' | head -1)
+  # defaulted-input-ok: zero is the fail-closed reading: the next test needs more than zero drawn frames and refuses the run otherwise
   frames=${frames:-0}
   focus=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1 | tr -d '\r')
   if [ -n "$pid" ] && [ "$frames" -gt 0 ] 2>/dev/null; then

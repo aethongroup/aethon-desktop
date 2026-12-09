@@ -19,7 +19,11 @@
 set -uo pipefail
 : "${PKG:?migration.sh needs PKG}"
 : "${ACT:?migration.sh needs ACT}"
-KEYS=${KEYS:-aethon.mig=aethon-mig-1;aethon.mig2=aethon-mig-2}
+# A default is right here (the two keys this migration knows), but a caller that blanks KEYS would make
+# the carry loop below run zero times and pass having carried nothing. Blank is refused, not restored.
+# defaulted-input-ok: the default is the two keys this migration knows, and the guard on the next line refuses a blank one rather than restoring it
+KEYS=${KEYS-aethon.mig=aethon-mig-1;aethon.mig2=aethon-mig-2}
+[ -n "$KEYS" ] || { echo "FAIL: KEYS was given but is empty, so the migration would carry nothing and still pass"; exit 1; }
 TIMEOUT=${TIMEOUT:-90}
 FAILS=0
 fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
@@ -28,6 +32,7 @@ pass() { echo "PASS: $1"; }
 note() { echo "  $*"; }
 mkdir -p ev
 
+  # defaulted-input-ok: the glob is a convenience; the guard on the next line stops the run when it finds nothing
 APK=${APK:-$(ls ./*.apk 2>/dev/null | head -1)}
 [ -n "${APK:-}" ] || { echo "FAIL: no APK in the workspace"; exit 1; }
 echo "=== the file"
@@ -76,6 +81,7 @@ fi
 
 GOT_VCODE=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -1)
 if [ -z "${VCODE:-}" ]; then
+  # defaulted-input-ok: empty means the device could not be read, and the comparison then fails against the expected code rather than passing
   unmeasured "no VCODE was given, so the installed versionCode cannot be checked (device says ${GOT_VCODE:-nothing})"
 elif [ "${GOT_VCODE:-}" = "$VCODE" ]; then
   pass "the installed app carries versionCode $VCODE"

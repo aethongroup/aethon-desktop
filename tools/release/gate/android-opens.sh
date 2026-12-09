@@ -9,7 +9,9 @@
 # Fails loudly with the logcat excerpt when the process dies, so the reason is in the run, not in an
 # artifact someone has to think to download.
 set -uo pipefail
+# defaulted-input-ok: the package name is fixed for this gate; a wrong one finds no process and every read after it fails
 PKG="${PKG:-dev.aethongroup.prism}"
+# defaulted-input-ok: empty is a supported mode here - the gate then tests the app already on the device - and a non-empty one is checked for existence before it is installed
 APK="${APK:-}"
 OUT="${OUT:-/tmp/android-opens}"
 ADB="${ADB:-adb}"
@@ -26,7 +28,9 @@ die_with_log() {
   # exception's own words say what to fix. 1.0.97-1.0.100 read "Path should end with a slash '/'".
   EXC=$(grep -a -m1 -E 'FATAL EXCEPTION|AndroidRuntime: java\.|AndroidRuntime: [A-Za-z.]*Exception' "$OUT/logcat-fail.txt" | sed 's/.*AndroidRuntime: //')
   CAUSE=$(grep -a -m1 'Caused by:' "$OUT/logcat-fail.txt" | sed 's/.*Caused by: //')
+  # defaulted-input-ok: parsed out of the log, and empty is a finding the next line reports in its own words: no exception line means no app-level throw
   [ -n "${EXC:-}" ] && echo "  CAUSE: $EXC"
+  # defaulted-input-ok: parsed out of the same log; empty means the exception chain had no cause line, which the check reports rather than guesses
   [ -n "${CAUSE:-}" ] && [ "${CAUSE:-}" != "${EXC:-}" ] && echo "  CAUSE (root): $CAUSE"
   if [ -z "${EXC:-}${CAUSE:-}" ]; then echo "  CAUSE: the log carries no exception line, so this was not an app-level throw"; fi
   if ! grep -aq 'FATAL EXCEPTION' "$OUT/logcat-fail.txt"; then

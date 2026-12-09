@@ -89,9 +89,11 @@ unzip -p "$APK" assets/index.html > "$W/idx.html"
 # (run 48039990749). There is no <h1> on that page at all, so the brand is judged by the rendered text
 # above, which now requires IDENT to be present as well as Sentrix to be absent.
 TITLE=$(grep -o "<title>[^<]*</title>" "$W/idx.html" | head -1)
+# defaulted-input-ok: the case below refuses anything that does not read IDENT, so an unreadable title fails the gate
 echo "  window title: ${TITLE:-none}"
 case "$TITLE" in
   *IDENT*) : ;;
+  # defaulted-input-ok: the case below refuses anything that does not read IDENT, so an unreadable title fails the gate
   *) echo "FAIL: the window title does not read IDENT (${TITLE:-no title})"; exit 1 ;;
 esac
 case "$TITLE" in

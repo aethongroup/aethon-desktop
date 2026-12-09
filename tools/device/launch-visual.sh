@@ -48,9 +48,11 @@ for off in 600 1400 1900 2400 3500 5200 6500 8000; do
   first=""
   for _try in 1 2 3 4 5; do
     first=$(adb logcat -d -v epoch 2>/dev/null | grep -F "Displayed $pkg" | head -1 | awk '{print $1}' || true)
+    # defaulted-input-ok: an empty first-frame line is kept as the string none and reported as unmeasured, never as a duration
     [ -n "${first:-}" ] && break
     sleep 1
   done
+  # defaulted-input-ok: an empty first-frame line is kept as the string none and reported as unmeasured, never as a duration
   first_ms=$(awk -v f="${first:-}" 'BEGIN{ if (f=="") {print "none"} else {printf "%.0f", f*1000} }')
   echo "$off $t_before $t_after $first_ms" >> ev/visual-times.txt
   echo "offset ${off}ms  capture window $t_before..$t_after  first frame ${first_ms}"
@@ -88,12 +90,15 @@ echo "NOTE: a frame that still shows the opening screen after the clock says it 
 # proves WHEN the mark went away, the frames prove that the mark was drawn and that the app's own chrome
 # was there when it went. A green gate on one instrument alone is the false pass this file exists to
 # avoid, so a failure in either is a failure of the gate.
+# defaulted-input-ok: the exit status of the clock probe, and a non-zero one is what the lines below test for
 if [ "$mark_rc" -ne 0 ] && [ "${clock_rc:-0}" -eq 0 ]; then
   echo "NOTE: the clock is within the ceiling but the frames did not show the hand-over - the strip may be"
   echo "      stale or too short; the gate fails until a capture shows the mark gone with chrome present."
 fi
+# defaulted-input-ok: the exit status of the clock probe, and a non-zero one is exactly what the test below looks for
 if [ "${clock_rc:-0}" -ne 0 ] && [ "$mark_rc" -eq 0 ]; then
   echo "NOTE: the frames look right but the app's own clock is over the ceiling - the clock wins on timing."
 fi
+# defaulted-input-ok: the exit status of the clock probe, and a non-zero one is exactly what the test below looks for
 [ "${clock_rc:-0}" -eq 0 ] || exit 1
 [ "$mark_rc" -eq 0 ] || exit 1

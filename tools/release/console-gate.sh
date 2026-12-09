@@ -30,6 +30,7 @@ adb logcat -c >/dev/null 2>&1 || true
 # call console.log inside the page's own JS context, so the line this gate needs is one this launch
 # produced rather than one the page happened to print. A page that logs nothing on its own (EON,
 # LUCID and Al-Mahdi all left an empty buffer on 2026-12-07) cannot prove anything by waiting.
+  # defaulted-input-ok: derived from PKG on the line above, and a wrong activity fails the launch it is passed to
 ACT=${ACT:-$PKG/.MainActivity}
 START=$(adb shell am start -W -n "$ACT" --ez aethon_console_probe true 2>&1 | tr -d '\r' | tr '\n' ' ')
 echo "--- launch: $START"

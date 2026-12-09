@@ -13,6 +13,7 @@
 set -uo pipefail
 : "${PKG:?opening.sh needs PKG}"
 : "${ACT:?opening.sh needs ACT}"
+  # defaulted-input-ok: empty means no fill colour, which is a supported mode: the fill checks below only run when it is set
 FILL=${FILL:-}
 FRAMES=${FRAMES:-30}
 CAPTURE_SIZE=${CAPTURE_SIZE:-540x960}
@@ -24,6 +25,7 @@ unmeasured() { echo "NOT MEASURED: $1"; FAILS=$((FAILS+1)); }
 note() { echo "  $*"; }
 mkdir -p ev
 
+  # defaulted-input-ok: the glob is a convenience; the guard on the next line stops the run when it finds nothing
 APK=${APK:-$(ls ./*.apk 2>/dev/null | head -1)}
 [ -n "${APK:-}" ] || { echo "FAIL: no APK in the workspace"; exit 1; }
 echo "=== the file"
@@ -88,6 +90,7 @@ rm -rf /tmp/open
 adb pull /sdcard/open /tmp/open >/dev/null 2>&1 || true
 GOT=$(ls /tmp/open/f*.png 2>/dev/null | wc -l | tr -d ' ')
 echo "  frames: $GOT of $FRAMES asked for"
+# defaulted-input-ok: a count of frames found; zero is the fail-closed reading and the check below refuses fewer than four
 if [ "${GOT:-0}" -lt 4 ]; then
   unmeasured "only $GOT frames came back, so the opening was not photographed"
 fi
@@ -100,6 +103,7 @@ adb logcat -d > ev/logcat.txt 2>/dev/null || true
 grep -E "firstframe|pagepaint|page shown|splash|opening" ev/logcat.txt 2>/dev/null | head -10 | sed 's/^/  /' || true
 
 echo "=== every frame, measured against the app's own fill"
+# defaulted-input-ok: a count of frames found; zero is the fail-closed reading and the check refuses fewer than four
 if [ -n "$FILL" ] && [ "${GOT:-0}" -ge 4 ]; then
   ( cd . && python3 "$HERE/opening-frames.py" "$FILL" ev/f*.png ) | tee ev/opening-frames.txt | sed 's/^/  /'
 else
