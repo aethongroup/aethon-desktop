@@ -233,6 +233,13 @@ platform is not affected, because its path has no rule and falls through to the 
 bump on an existing path is.
 
 `dl-route-watch.yml` compares the live routes against the feed and runs on release, so a stale rule
-turns that alarm red instead of passing quietly. A red alarm is not an update path: the fix is to
-dispatch `dl-worker-deploy.yml` from `feed-on-release.yml`, so a release refreshes the rules from the
-same feed within a minute.
+turns that alarm red instead of passing quietly. A red alarm is not an update path.
+
+Fixed on 2026-12-09 in b3e8946: `feed-on-release.yml` now dispatches `dl-worker-deploy.yml` next to
+the feed refresh, so a release regenerates the rules from the same feed within a minute. Proved
+without cutting a release, because that workflow has `workflow_dispatch`: a hand run (48336116693)
+started both the feed refresh (48336152777) and the router deploy (48336157122), where before it
+started only the first. The deploy that ran under it produced a new Worker version
+(29d8af84-697e-4a5f-af18-02cd2509a2c9, deployed 15:22:58Z) whose regenerated rules named the newest
+published release on the path that has one, and the 60 live /latest URLs were identical before and
+after.
