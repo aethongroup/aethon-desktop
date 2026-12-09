@@ -62,7 +62,14 @@ jobs:
           # i18n/ directory at all, so 1.0.18 shipped a page that offers 98 languages with no packs
           # behind them. 1.0.16 of the set carries the 98 locale packs the site serves, en.json and
           # ar.json among them, plus the 97 app packs under apps/ that hold the template names.
-          gh release download packs-forge-1.0.16 --repo ${{ github.repository }} --pattern 'packs.tar.gz' --pattern 'packs.tar.gz.sha256' --pattern 'manifest.json' --dir /tmp/pk --clobber
+          # The runner shares GitHub's anonymous rate limit, and run 48252269333 died on a 403 from it
+          # while fetching this asset, so the download is retried instead of failing the release.
+          ok=0
+          for a in 1 2 3 4 5; do
+            if gh release download packs-forge-1.0.16 --repo ${{ github.repository }} --pattern 'packs.tar.gz' --pattern 'packs.tar.gz.sha256' --pattern 'manifest.json' --dir /tmp/pk --clobber; then ok=1; break; fi
+            echo "pack set download attempt $a failed; retrying in 15s"; sleep 15
+          done
+          test "$ok" = "1" || { echo "FAIL: the pack set could not be downloaded from its release"; exit 1; }
           (cd /tmp/pk && sha256sum -c packs.tar.gz.sha256)
           rm -rf /tmp/pkx && mkdir -p /tmp/pkx && tar xzf /tmp/pk/packs.tar.gz -C /tmp/pkx
           rm -rf work/app/i18n && mkdir -p work/app/i18n && cp -a /tmp/pkx/. work/app/i18n/

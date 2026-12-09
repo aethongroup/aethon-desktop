@@ -72,7 +72,6 @@ jobs:
             D=$(mktemp -d); dpkg-deb -x "$DEB" "$D"; ROOTS="$ROOTS $D"
           done
           python3 - $ROOTS <<'PY'
-          python3 - "$@" <<'PY'
           import json, os, sys
           best = None
           for root in sys.argv[1:]:
