@@ -58,6 +58,15 @@ panel_front() { # retries until mCurrentFocus is LUCID, at most ~5s
     # it: an am start that says why it did nothing is the only way to stop guessing at this.
     _out=$(a shell am start -n "$PANEL" --ez aethon_control_panel true 2>&1 | tr -d '\r' | tr '\n' ' ')
     note "am start attempt $_i: $_out"
+    # am start is the shell's route, not his. The question that matters is whether a person can get the
+    # panel back while a task is running, because if the OS refuses that too, Stop does not exist at the
+    # moment it is needed. The launcher icon is the route he would actually use.
+    if [ "$_i" -eq 0 ]; then
+      _lm=$(a shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1 2>&1 | tr -d '\r' | tr '\n' ' ')
+      note "launcher route: $_lm"
+      sleep 1
+      note "after the launcher route: $(front)"
+    fi
     sleep 0.5
     if front | grep -q 'com.aethon.lucid'; then return 0; fi
     _i=$((_i+1))
