@@ -201,6 +201,70 @@ async function geminiTts(env, text, lang, askVoice) {
   }
   return null;
 }
+/* ---- streaming the voice ----
+   The one-shot call returns the whole sentence before the first byte, which is why first audio sat at
+   two seconds: not the model being slow to start, but nothing being sent until it had finished. Three
+   samples of first byte and total differed by 20 ms, which is the signature of a finished artefact.
+   This asks the same model for the same audio as a stream and forwards each decoded chunk as it
+   arrives, so the first sound is the model's first chunk instead of its last. The route is opt-in
+   (?stream=1) so the app keeps exactly the path it has today until the player that consumes this ships
+   as its own change. */
+function sseAudioStream(resp) {
+  const dec = new TextDecoder();
+  const reader = resp.body.getReader();
+  let buf = '';
+  return new ReadableStream({
+    async pull(controller) {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) { controller.close(); return; }
+        buf += dec.decode(value, { stream: true });
+        let nl;
+        let sent = 0;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === '[DONE]') continue;
+          let j;
+          try { j = JSON.parse(payload); } catch (e) { continue; }
+          const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+          for (const part of parts) {
+            const inl = part.inlineData;
+            if (!inl || !inl.data) continue;
+            const bytes = b64ToBytes(inl.data);
+            if (bytes && bytes.length) { controller.enqueue(bytes); sent += bytes.length; }
+          }
+        }
+        /* One read per pull, so the consumer drains what arrived instead of the stream buffering a
+           whole sentence to hand it over at once. */
+        if (sent) return;
+      }
+    },
+    cancel() { try { reader.cancel(); } catch (e) {} }
+  });
+}
+async function geminiTtsStream(env, text, lang, askVoice) {
+  const key = geminiKey(env);
+  if (!key || !text) return null;
+  const voice = (askVoice && GEMINI_VOICES.includes(askVoice) ? askVoice : '') || (env && env.TTS_VOICE) || 'Kore';
+  const body = JSON.stringify({
+    contents: [{ role: 'user', parts: [{ text: String(text).slice(0, 1200) }] }],
+    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } }
+  });
+  for (const model of GEMINI_TTS_MODELS) {
+    if (!ttsRoom(model)) continue;
+    try {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':streamGenerateContent?alt=sse&key=' + encodeURIComponent(key), { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+      if (r.status === 429) { ttsSpend(model); ttsSpend(model); ttsSpend(model); continue; }
+      if (!r.ok || !r.body) continue;
+      ttsSpend(model);
+      return { stream: sseAudioStream(r), ct: 'audio/L16;rate=24000', src: 'gemini stream ' + model };
+    } catch (e) {}
+  }
+  return null;
+}
 /* ---- speech to text ----
    Workers AI shares one 10,000-neuron daily allowance with chat, vision and TTS, so whisper runs out
    most evenings and every call goes silent. Gemini transcribes the same webm directly, on a quota
@@ -632,6 +696,15 @@ async function handleTts(url, env, ctx) {
   const tt0 = Date.now();
   /* ?voice= is for the audition sheet only; it never changes what the app asks for. */
   const asked = String(url.searchParams.get('voice') || '').trim();
+  /* ?stream=1 is the new path and the default is untouched, so a player that cannot consume a stream
+     yet keeps the answer it has always had. */
+  if (url.searchParams.get('stream') === '1') {
+    const gs = await geminiTtsStream(env, text, lang, asked);
+    if (gs) {
+      usage(env, ctx, 'tts', 'gemini stream', 1, Date.now() - tt0);
+      return new Response(gs.stream, { headers: { ...audioHdr(gs.ct, gs.src), 'x-accel-buffering': 'no' } });
+    }
+  }
   const g = await geminiTts(env, text, lang, asked);
   usage(env, ctx, 'tts', 'gemini ' + (g ? g.src : ''), g ? 1 : 0, Date.now() - tt0);
   if (g) { ttsSeen.last[lang] = g.src; ttsSeen.at = new Date().toISOString(); return new Response(g.bytes, { headers: audioHdr(g.ct, g.src) }); }
