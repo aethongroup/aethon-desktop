@@ -1,0 +1,40 @@
+name: Almahdy first-launch stall probe
+# A measurement, not a gate. It installs a published Almahdy APK on the CI emulator and prints how long the
+# app's main thread waits when the first-launch permission dialog pauses it, plus what the thread is blocked
+# on. It lives apart from almahdy-android.yml because a probe inside the gate changed the gate's verdicts.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: published Almahdy version whose release APK is measured
+        required: true
+        default: '1.0.21'
+        type: string
+      runs:
+        description: how many first launches to measure
+        required: true
+        default: '6'
+        type: string
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the published APK
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -e
+          curl -fsSL --max-time 180 -o "$GITHUB_WORKSPACE/probe.apk" "https://github.com/${GITHUB_REPOSITORY}/releases/download/almahdy-android-v${VERSION}/Almahdy-Android-${VERSION}-release.apk"
+          echo "fetched $VERSION: $(stat -c%s "$GITHUB_WORKSPACE/probe.apk") bytes, sha256 $(sha256sum "$GITHUB_WORKSPACE/probe.apk" | cut -d' ' -f1)"
+      - name: Measure the first launch on an emulator
+        timeout-minutes: 20
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ github.workspace }}/probe.apk
+          RUNS: ${{ inputs.runs }}
+        with:
+          script: bash almahdy-android-src/gate/stall-probe.sh
