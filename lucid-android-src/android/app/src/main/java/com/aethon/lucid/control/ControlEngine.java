@@ -189,13 +189,31 @@ public final class ControlEngine {
                     "Phone control is off. Turn it on in Settings first.", null));
             return;
         }
-        Log.i(TAG, "the accessibility service went away mid-task; waiting up to " + SERVICE_GRACE_MS + "ms for it to come back");
+        waitForServiceOrStop("the phone's accessibility service was unbound by the system");
+    }
+
+    /* The system asking the service to drop its feedback is not the end of the task: the connection is
+       normally still live and the task is still driving the screen. Ending it here was the same shape
+       as ending it on the first unbind - a connection event read as a verdict on the task. If the
+       service really has gone, the same bounded wait applies. */
+    public void onInterrupted() {
+        if (!isRunning()) return;
+        if (LucidControlService.isOn()) {
+            Log.i(TAG, "the system interrupted the service; the task carried on");
+            return;
+        }
+        waitForServiceOrStop("the system interrupted the service and it did not come back");
+    }
+
+    /** Waits, bounded, for a connection that went away, and ends the task only if it stays away. */
+    private void waitForServiceOrStop(final String why) {
+        Log.i(TAG, "the connection went away mid-task; waiting up to " + SERVICE_GRACE_MS + "ms for it to come back");
         publish(new State(true, state.step, TOTAL_STEPS, "Waiting for phone control to come back...", null));
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override public void run() {
                 if (ended) return;
                 if (LucidControlService.isOn()) return;   /* it came back; the task is still running */
-                stop("the phone's accessibility service was unbound by the system");
+                stop(why);
             }
         }, SERVICE_GRACE_MS);
     }

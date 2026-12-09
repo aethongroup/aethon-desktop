@@ -149,7 +149,8 @@ public class LucidControlService extends AccessibilityService {
 
     @Override
     public void onInterrupt() {
-        ControlEngine.get(this).stop("the system interrupted the service");
+        /* Not the end of the task. The engine decides, and only ends it if the service really is gone. */
+        ControlEngine.get(this).onInterrupted();
     }
 
     @Override
