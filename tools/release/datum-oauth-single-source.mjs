@@ -37,6 +37,10 @@ const TEMPLATE_PATH = path.join(HERE, 'datum-auth-page.html');
 const SURFACES = [
   { name: 'lucid',      dir: 'lucid-web',            origin: 'https://lucid-aethon.pages.dev', callback: { via: 'redirects', file: '_redirects', target: 'index.html' } },
   { name: 'eon',        dir: 'eon-android-src/www',  origin: 'https://aethon-eon.pages.dev',   callback: { via: 'file', file: 'auth/index.html' }, page: 'own' },
+  /* The recovered tree that aethon-eon.pages.dev actually serves: it loads the handler and the shared
+     account control, so it is a surface whether or not anyone registered it. Unregistered, R1/R2/R3/R5
+     never read it and --fix never restamps it - the exact hole R7 exists to catch, and it was open. */
+  { name: 'eon-web',   dir: 'eon-web',                origin: 'https://aethon-eon.pages.dev',  callback: { via: 'file', file: 'auth/index.html' }, page: 'own' },
   { name: 'cortex-web', dir: 'cortex/site-src/public', origin: 'https://cortex-datum.pages.dev', callback: { via: 'file', file: 'auth.html' }, page: 'template' },
   /* The source tree ships nothing itself, but it can regenerate what does: a start leg living here
      is the same second handler one build later. A source surface is held to the handler rules and
@@ -248,6 +252,7 @@ function stampTemplate(pin) {
    is the rule the CORTEX source tree failed: it carried a second start leg in a directory nobody
    had registered, and the check passed a tree it had not looked at. */
 const REGISTRY_EXEMPT = new Set(['tools', '.github', 'node_modules', 'dist', 'build', '.git']);
+const TEST_PATHS = [/(^|\/)tests?\//];
 
 function checkRegistry(root, surfaces) {
   const fail = [];
@@ -255,6 +260,10 @@ function checkRegistry(root, surfaces) {
   for (const file of walk(root)) {
     const rel = path.relative(root, file);
     if (REGISTRY_EXEMPT.has(rel.split(path.sep)[0])) continue;
+    /* A test that asserts the markup the shared control draws is not a surface and cannot be one: it
+       has no route and nobody signs in through it. It is still walked by R8, so a bare handler load in
+       a test is caught; what it is exempt from is being told to register a directory it does not own. */
+    if (TEST_PATHS.some(re => re.test(rel))) continue;
     const text = fs.readFileSync(file, 'utf8');
     if (!/datum-account\.js|datumhq\.pages\.dev\/datum-oauth/.test(text)) continue;
     if (!dirs.some(d => rel.startsWith(d))) {
