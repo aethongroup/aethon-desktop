@@ -51,6 +51,15 @@
   FileWrite $9 "L ('identity: whoami /user '+((whoami /user 2>&1) -join ' '))$\r$\n"
   FileWrite $9 "$$bits='32'; if([Environment]::Is64BitProcess){ $$bits='64' }; L ('identity: process bitness '+$$bits)$\r$\n"
   FileWrite $9 "$$roots=@('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall')$\r$\n"
+  ; The count alone cannot say why a reader saw nothing: the same query can be answered from two
+  ; registry views, and a filter can reject an entry that is right there. So every root is printed
+  ; with how many subkeys it returned and every DisplayName in brackets, by a reader that names its
+  ; own bitness. On 9 Dec this hook logged "old entries found: 0" while the 64-bit harness had just
+  ; installed the old build and read one entry from HKCU, and nothing in the log could say which of
+  ; those explanations it was.
+  FileWrite $9 "L ('powershell: '+(Get-Host).Version+' 64bit-process '+[Environment]::Is64BitProcess+' user '+(whoami))$\r$\n"
+  FileWrite $9 "foreach($$r in $$roots){ $$k=@(Get-ChildItem $$r -ErrorAction SilentlyContinue); L ('root '+$$r+' : '+$$k.Count+' subkey(s)')$\r$\n"
+  FileWrite $9 "  foreach($$s in $$k){ $$p=Get-ItemProperty $$s.PSPath -ErrorAction SilentlyContinue; L ('  '+$$s.PSChildName+' DisplayName=['+$$p.DisplayName+']') } }$\r$\n"
   FileWrite $9 "Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue$\r$\n"
   FileWrite $9 "L 'sentrix processes stopped'$\r$\n"
   FileWrite $9 "$$self=(Get-Process -Id (Get-CimInstance Win32_Process -Filter ('ProcessId='+$$PID)).ParentProcessId -ErrorAction SilentlyContinue).Path$\r$\n"
