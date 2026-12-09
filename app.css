@@ -774,3 +774,158 @@ html[data-fs] .ayah-text{font-size:calc(clamp(1.42rem, 6.4vw, 1.72rem) * var(--q
              inset 0 1px 0 rgba(255,255,255,.35),
              0 10px 20px -14px rgba(0,0,0,.9);
 }
+
+/* ---------- v109: a real raised button, deeper than the flat gradient (09:58) ---------- */
+.btn-primary,.play-all{
+  background:linear-gradient(180deg,
+    color-mix(in srgb,var(--accent) 68%,#fff 32%) 0%,
+    color-mix(in srgb,var(--accent) 94%,#fff 6%) 24%,
+    var(--accent) 54%,
+    color-mix(in srgb,var(--accent) 76%,#000 24%) 100%);
+  border:1px solid color-mix(in srgb,var(--accent) 58%,#000 42%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.78),
+    inset 0 2px 4px rgba(255,255,255,.26),
+    inset 0 -2px 0 rgba(0,0,0,.26),
+    inset 0 -4px 7px rgba(0,0,0,.16),
+    0 3px 0 color-mix(in srgb,var(--accent) 52%,#000 48%),
+    0 6px 9px -3px rgba(0,0,0,.34),
+    0 16px 26px -12px rgba(0,0,0,.55);
+}
+.btn-primary:active,.play-all:active{
+  background:linear-gradient(180deg,
+    color-mix(in srgb,var(--accent) 78%,#000 22%) 0%,
+    var(--accent) 58%,
+    color-mix(in srgb,var(--accent) 86%,#fff 14%) 100%);
+  box-shadow:
+    inset 0 -1px 0 rgba(255,255,255,.5),
+    inset 0 3px 7px rgba(0,0,0,.34),
+    0 1px 2px rgba(0,0,0,.22);
+  transform:translateY(3px);
+}
+.play-btn{
+  background:radial-gradient(120% 130% at 50% 2%,
+    color-mix(in srgb,var(--accent) 66%,#fff 34%) 0%,
+    var(--accent) 52%,
+    color-mix(in srgb,var(--accent) 74%,#000 26%) 100%);
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 4.5px color-mix(in srgb,var(--accent) 62%,#fff 38%),
+    0 0 0 6px color-mix(in srgb,var(--accent) 66%,#000 34%),
+    inset 0 1px 0 rgba(255,255,255,.72),
+    inset 0 -3px 6px rgba(0,0,0,.28),
+    0 4px 0 color-mix(in srgb,var(--accent) 50%,#000 50%),
+    0 12px 20px -10px rgba(0,0,0,.7);
+}
+.player .play-btn:active,.play-btn:active{transform:translateY(2px) scale(.97)}
+
+/* ---------- v110: depth on EVERY button, one shared treatment (09:59) ----------
+   Each button sets --btn-c (its own surface colour); the depth is the same
+   recipe everywhere: light top, dark bottom, bright top edge, dark bottom inner
+   edge, a bevel border and a solid lip under it. Gold is the variant with the
+   strongest highlight. */
+.btn-primary,.play-all,.btn-secondary,.mini-btn,.icon-btn,.chip,.q-fav,.rec-item,.js-sharelink,.back,.set-card,.q-row,.story-card,.h-card,.tab{
+  --btn-c: var(--card);
+  background-image:linear-gradient(180deg,
+    color-mix(in srgb,var(--btn-c) 92%,#fff 8%) 0%,
+    var(--btn-c) 55%,
+    color-mix(in srgb,var(--btn-c) 86%,#000 14%) 100%);
+  border:1px solid color-mix(in srgb,var(--btn-c) 52%,#000 48%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.12),
+    inset 0 -2px 0 rgba(0,0,0,.20),
+    inset 0 -4px 6px rgba(0,0,0,.10),
+    0 2px 0 color-mix(in srgb,var(--btn-c) 60%,#000 40%),
+    0 6px 12px -8px rgba(0,0,0,.55);
+}
+.btn-primary,.play-all{
+  --btn-c: var(--accent);
+  border-color:color-mix(in srgb,var(--accent) 58%,#000 42%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.78),
+    inset 0 2px 4px rgba(255,255,255,.26),
+    inset 0 -2px 0 rgba(0,0,0,.26),
+    inset 0 -4px 7px rgba(0,0,0,.16),
+    0 3px 0 color-mix(in srgb,var(--accent) 52%,#000 48%),
+    0 6px 9px -3px rgba(0,0,0,.34),
+    0 16px 26px -12px rgba(0,0,0,.55);
+}
+.btn-secondary,.mini-btn,.icon-btn,.q-fav,.js-sharelink,.back,.chip,.tab{
+  --btn-c: var(--card-2);
+}
+/* pressed: the face sinks, the lip disappears, the highlight flips to the bottom */
+.btn-primary:active,.play-all:active,.btn-secondary:active,.mini-btn:active,.icon-btn:active,.chip:active,.q-fav:active,.rec-item:active,.js-sharelink:active,.back:active,.set-card:active,.q-row:active,.story-card:active,.h-card:active,.tab:active{
+  background-image:linear-gradient(180deg,
+    color-mix(in srgb,var(--btn-c) 84%,#000 16%) 0%,
+    var(--btn-c) 58%,
+    color-mix(in srgb,var(--btn-c) 88%,#fff 12%) 100%);
+  box-shadow:
+    inset 0 -1px 0 rgba(255,255,255,.35),
+    inset 0 3px 7px rgba(0,0,0,.30),
+    0 1px 2px rgba(0,0,0,.20);
+  transform:translateY(2px);
+}
+
+/* ---------- v110b: the shared button component, final selector set ----------
+   Tier 1 "raised" (gold) / Tier 2 "raised" (neutral) / Tier 3 "quiet" (rows and
+   text buttons: same light-top/dark-bottom rule, no lip, no drop shadow). */
+.btn-primary,.play-all,.play-btn,.btn-secondary,.mini-btn,.icon-btn,.btn-icon,.chip,.h-chip,.ref-chip,.set-card,.story-card,.tab,.upd-btn,.rec-btn,.js-sharelink,.rm-day{
+  --btn-c: var(--card);
+  background-image:linear-gradient(180deg,
+    color-mix(in srgb,var(--btn-c) 94%,#fff 6%) 0%,
+    var(--btn-c) 55%,
+    color-mix(in srgb,var(--btn-c) 86%,#000 14%) 100%);
+  border:1px solid color-mix(in srgb,var(--btn-c) 52%,#000 48%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.14),
+    inset 0 -2px 0 rgba(0,0,0,.22),
+    inset 0 -4px 6px rgba(0,0,0,.10),
+    0 2px 0 color-mix(in srgb,var(--btn-c) 62%,#000 38%),
+    0 6px 12px -8px rgba(0,0,0,.55);
+}
+.btn-secondary,.mini-btn,.icon-btn,.btn-icon,.chip,.h-chip,.ref-chip,.tab,.rec-btn,.rm-day{--btn-c:var(--card-2)}
+.set-card,.story-card{--btn-c:var(--card)}
+/* gold variant: the strongest highlight, the same recipe */
+.btn-primary,.play-all,.play-btn,.upd-btn,.h-chip.is-on,.rm-day.is-on{
+  --btn-c:var(--accent);
+  border-color:color-mix(in srgb,var(--accent) 58%,#000 42%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.78),
+    inset 0 2px 4px rgba(255,255,255,.26),
+    inset 0 -2px 0 rgba(0,0,0,.26),
+    inset 0 -4px 7px rgba(0,0,0,.16),
+    0 3px 0 color-mix(in srgb,var(--accent) 52%,#000 48%),
+    0 6px 9px -3px rgba(0,0,0,.34),
+    0 16px 26px -12px rgba(0,0,0,.55);
+}
+.h-chip.is-on,.rm-day.is-on{background-image:linear-gradient(180deg,color-mix(in srgb,var(--accent) 92%,#fff 8%),var(--accent) 55%,color-mix(in srgb,var(--accent) 86%,#000 14%));color:var(--accent-ink)}
+.ad-tabs .mini-btn.is-on{
+  --btn-c:var(--card-2);color:var(--accent);
+  background-image:linear-gradient(180deg,color-mix(in srgb,var(--accent) 24%,var(--card) 76%),color-mix(in srgb,var(--accent) 10%,var(--card) 90%));
+  border-color:color-mix(in srgb,var(--accent) 55%,#000 20%);
+}
+/* tier 3: quiet depth for list rows and text buttons - no lip, no drop shadow */
+.q-row,.rec-item,.btn-text,.back{
+  --btn-c:var(--card);
+  background-image:linear-gradient(180deg,color-mix(in srgb,var(--btn-c) 96%,#fff 4%),var(--btn-c) 60%,color-mix(in srgb,var(--btn-c) 90%,#000 10%));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),inset 0 -1px 0 rgba(0,0,0,.16);
+}
+.q-fav,.js-share{
+  --btn-c:var(--card-2);
+  background-image:linear-gradient(180deg,color-mix(in srgb,var(--btn-c) 94%,#fff 6%),var(--btn-c) 60%,color-mix(in srgb,var(--btn-c) 88%,#000 12%));
+  border:1px solid color-mix(in srgb,var(--btn-c) 60%,#000 40%);
+  border-radius:9px;padding:2px 6px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -2px 0 rgba(0,0,0,.22),0 1px 0 color-mix(in srgb,var(--btn-c) 62%,#000 38%);
+}
+/* pressed: the face sinks, the lip goes, the highlight flips to the bottom */
+.btn-primary:active,.play-all:active,.play-btn:active,.btn-secondary:active,.mini-btn:active,.icon-btn:active,.btn-icon:active,.chip:active,.h-chip:active,.ref-chip:active,.set-card:active,.story-card:active,.tab:active,.upd-btn:active,.rec-btn:active,.js-sharelink:active,.rm-day:active,.q-row:active,.rec-item:active,.btn-text:active,.back:active,.q-fav:active{
+  background-image:linear-gradient(180deg,
+    color-mix(in srgb,var(--btn-c) 84%,#000 16%) 0%,
+    var(--btn-c) 58%,
+    color-mix(in srgb,var(--btn-c) 88%,#fff 12%) 100%);
+  box-shadow:
+    inset 0 -1px 0 rgba(255,255,255,.35),
+    inset 0 3px 7px rgba(0,0,0,.30),
+    0 1px 2px rgba(0,0,0,.20);
+  transform:translateY(2px);
+}
