@@ -43,7 +43,7 @@ jobs:
           # never existed, which is the right shape of failure - it refused to report on a tree it did not
           # recognise - but the wrong file.
           test -f eon/VERSION.json || { echo "FAIL: the checkout has no VERSION.json, so it is not the eon tree"; exit 1; }
-          test -f eon/web/index.html || { echo "FAIL: the checkout has no web/index.html, so it is not the eon tree"; exit 1; }
+          test -d eon/web || { echo "FAIL: the checkout has no web directory, so it is not the eon tree"; exit 1; }
           test -f eon/tools/parity-check.mjs || { echo "FAIL: the checkout has no tools/parity-check.mjs, so parity cannot be checked"; exit 1; }
           echo "checked out aethongroup/eon at $(git -C eon rev-parse HEAD)"
 
