@@ -75,6 +75,7 @@ public class DownloadService extends Service {
             if (!Engine.ready()) throw new Exception(L10n.t("err_engine") + " " + Engine.error());
             Engine.Tick tick = new Engine.Tick() {
                 public void onTick(float pct, long eta, String line) {
+                    if (line != null && line.length() > 0) t.line = line;
                     if (pct >= 0) t.pct = pct;
                     long tot = Progress.totalBytes(line);
                     if (tot > 0) t.total = tot;
@@ -108,8 +109,13 @@ public class DownloadService extends Service {
             t.state = Store.DONE;
         } catch (Throwable e) {
             Log.e("STASH", "task failed", e);
-            t.state = Store.FAILED;
-            t.error = e.getMessage() == null ? e.toString() : e.getMessage();
+            if (t.state == Store.STOPPED) {
+                // The person cancelled it, so the engine's exception is the cancellation arriving.
+                t.error = "";
+            } else {
+                t.state = Store.FAILED;
+                t.error = e.getMessage() == null ? e.toString() : e.getMessage();
+            }
         }
         running.remove(t.id);
         Store.save();

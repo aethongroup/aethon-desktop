@@ -268,13 +268,50 @@ PY
     adb shell input tap "$1" "$2"; sleep 3
     shot 05-format-tapped
     note "tapped the format row: $FMT"
-    for i in 1 2 3 4 5 6; do sleep 10; shot "05-wait-$i"; ui "05-wait-$i"; pswatch "05-wait-$i"; done
+    # The sheet must stop being a format list and become that download. A percentage on screen is the
+    # proof it did, and a percentage reads the same in every locale, so this check needs no words.
+    # Bounded poll rather than one dump: the engine unpacks its own python before it can report a
+    # byte, so "no percentage in the first three seconds" would measure the unpack and not the sheet.
+    # Five samples of five seconds is still a sheet that never changed when it fails.
+    PCT=''
+    for i in 1 2 3 4 5; do
+      ui "05-state-$i"
+      PCT=$(grep -o 'text="[0-9][0-9]\?[0-9]\?%"' "ev/ui-05-state-$i.xml" 2>/dev/null | head -1 | sed 's/text="//;s/"$//')
+      if [ -n "$PCT" ]; then break; fi
+      sleep 5
+    done
+    if [ -n "$PCT" ]; then
+      note "STATE 1 of 3: the sheet shows the download's own progress ($PCT) after the tap, so it stopped being the format list"
+    else
+      fail "the format row was tapped and no percentage was on screen in 25 s: the sheet is still the format list, so the app gave the person no sign that a download had started"
+    fi
+    # 120 s, not 60: a 1080p row downloads two streams and joins them, and 60 was measuring the
+    # single-file path 1.0.5 no longer takes.
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 10; shot "05-wait-$i"; ui "05-wait-$i"; pswatch "05-wait-$i"; done
     CHILDREN=$(awk '{s+=$2} END {print s+0}' ev/ps-counts.txt 2>/dev/null); CHILDREN=${CHILDREN:-0}
     note "engine child processes seen while waiting: $CHILDREN (ev/ps-counts.txt)"
     if [ "$CHILDREN" -eq 0 ]; then
       note "VERDICT: no engine child process existed at any of the samples while the sheet was waiting - not a child of the app's pid, and nothing named probe-*, download-*, python or ytdlp - so the engine was never spawned or was reaped before it could answer. This is not the engine being slow, and ev/ps-all-*.txt carries the whole process list each sample was read from"
     else
       note "VERDICT: an engine child process existed while the sheet was waiting, so the engine was alive and is where the time went; the lines above name it"
+    fi
+    # What the sheet says once the wait is over. This proves the finished state renders; it does not
+    # prove the file is there. The listing at the end of this run is that check, and it is kept
+    # separate on purpose: two instruments that agree because one wrote the other measure nothing.
+    ui 06-after-wait
+    WHERE=$(grep -o 'text="[^"]*Download/STASH[^"]*"' ev/ui-06-after-wait.xml 2>/dev/null | head -1 | sed 's/text="//;s/"$//')
+    STILL=$(grep -o 'text="[0-9][0-9]\?[0-9]\?%"' ev/ui-06-after-wait.xml 2>/dev/null | head -1 | sed 's/text="//;s/"$//')
+    if [ -n "$WHERE" ]; then
+      note "STATE 2 of 3: the sheet says where the file went: $WHERE (the finished state renders; whether the file is there is the listing below)"
+      if grep -qi 'text="open"' ev/ui-06-after-wait.xml && grep -qi 'text="share"' ev/ui-06-after-wait.xml; then
+        note "STATE 3 of 3: the sheet offers Open and Share on the finished download"
+      else
+        unmeasured "the sheet reports the folder but Open and Share were not found by their English labels, so the device was not in English and that part was not measured"
+      fi
+    elif [ -n "$STILL" ]; then
+      fail "the sheet still shows $STILL after the wait and never said where the file went, so the person is left watching a percentage that has stopped"
+    else
+      unmeasured "the sheet showed neither a percentage nor the destination after the wait, so its final state was not measured"
     fi
   fi
 fi

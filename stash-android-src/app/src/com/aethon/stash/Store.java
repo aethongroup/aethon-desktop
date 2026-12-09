@@ -24,6 +24,7 @@ public final class Store {
         public boolean audio = false;
         public boolean merge = false;
         public String videoFormat = "";
+        public String line = "";
         public String audioFormat = "";
         public String dir = "";
         public String base = "";
@@ -43,6 +44,7 @@ public final class Store {
                 o.put("total", total); o.put("pct", (double) pct); o.put("state", state);
                 o.put("error", error); o.put("created", created); o.put("audio", audio);
                 o.put("merge", merge); o.put("videoFormat", videoFormat); o.put("audioFormat", audioFormat);
+                o.put("line", line);
             } catch (Exception e) { }
             return o;
         }
@@ -56,7 +58,7 @@ public final class Store {
             t.pct = (float) o.optDouble("pct", 0); t.state = o.optInt("state", QUEUED);
             t.error = o.optString("error"); t.created = o.optLong("created"); t.audio = o.optBoolean("audio", false);
             t.merge = o.optBoolean("merge", false); t.videoFormat = o.optString("videoFormat");
-            t.audioFormat = o.optString("audioFormat");
+            t.audioFormat = o.optString("audioFormat"); t.line = o.optString("line");
             return t;
         }
     }

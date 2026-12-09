@@ -127,6 +127,28 @@ public class Tests {
         ok("remux-refuses-mkv", !Remux.supported("mkv"), "mkv");
         ok("merge-ext", "mp4".equals(Engine.extOf(new java.io.File("/x/a.mp4"))), "ext of a.mp4");
 
+        // the download sheet's states, which are what the person sees while a file lands
+        Store.Task st0 = new Store.Task();
+        st0.state = Store.QUEUED;
+        ok("sheet-waiting", SheetLogic.of(st0) == SheetLogic.WAITING, "queued -> waiting");
+        st0.state = Store.RUNNING; st0.pct = 41.6f;
+        ok("sheet-running", SheetLogic.of(st0) == SheetLogic.RUNNING, "running");
+        ok("sheet-pct", "42%".equals(SheetLogic.pctText(st0)), "pct=" + SheetLogic.pctText(st0));
+        st0.pct = 140f;
+        ok("sheet-pct-clamped", "100%".equals(SheetLogic.pctText(st0)), "clamped=" + SheetLogic.pctText(st0));
+        st0.pct = -3f;
+        ok("sheet-pct-floor", "0%".equals(SheetLogic.pctText(st0)), "floor=" + SheetLogic.pctText(st0));
+        st0.state = Store.DONE;
+        ok("sheet-done", SheetLogic.of(st0) == SheetLogic.DONE && SheetLogic.finished(SheetLogic.DONE), "done");
+        st0.state = Store.FAILED;
+        ok("sheet-failed", SheetLogic.of(st0) == SheetLogic.FAILED && SheetLogic.finished(SheetLogic.FAILED), "failed");
+        st0.state = Store.STOPPED;
+        ok("sheet-stopped", SheetLogic.of(st0) == SheetLogic.STOPPED && SheetLogic.finished(SheetLogic.STOPPED), "stopped");
+        ok("sheet-where", "Download/STASH".equals(SheetLogic.where("/storage/emulated/0/Download/STASH")),
+            "where=" + SheetLogic.where("/storage/emulated/0/Download/STASH"));
+        ok("sheet-where-other", "STASH".equals(SheetLogic.where("/data/x/STASH")), "fallback=" + SheetLogic.where("/data/x/STASH"));
+        ok("sheet-queued-not-finished", !SheetLogic.finished(SheetLogic.RUNNING) && !SheetLogic.finished(SheetLogic.WAITING), "running is not finished");
+
         // the queue survives a restart with the merge instructions intact
         Store.Task t0 = new Store.Task();
         t0.id = "x"; t0.merge = true; t0.videoFormat = "vf"; t0.audioFormat = "af";

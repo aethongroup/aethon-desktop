@@ -159,7 +159,7 @@ public class FormatSheet {
                                 listWrap.addView(UI.text(a, L10n.t("sheet.video"), 12, Theme.dim(), true));
                                 listWrap.addView(UI.spacer(a, 4));
                             }
-                            listWrap.addView(row(a, o, fTitle, url, site, d, done));
+                            listWrap.addView(row(a, card, o, fTitle, url, site, d, done));
                             listWrap.addView(UI.spacer(a, 8));
                         }
                     }
@@ -183,8 +183,8 @@ public class FormatSheet {
         return e;
     }
 
-    static View row(final MainActivity a, final Plan.Option o, final String title, final String url,
-                    final String site, final Dialog d, final Done done) {
+    static View row(final MainActivity a, final LinearLayout card, final Plan.Option o, final String title,
+                    final String url, final String site, final Dialog d, final Done done) {
         LinearLayout r = UI.row(a);
         r.setBackground(Theme.glass(16, 0.9f));
         r.setPadding(UI.dp(14), UI.dp(12), UI.dp(14), UI.dp(12));
@@ -200,9 +200,10 @@ public class FormatSheet {
         r.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 Store.Task t = queue(a, url, site, title, o);
-                d.dismiss();
                 if (done != null) done.onQueued(t);
-                a.toast(L10n.t("toast_queued"));
+                // The sheet becomes this download instead of closing: a file that lands with no
+                // word from the app leaves a person tapping the same row again.
+                SheetStates.detail(a, card, t, d, done);
             }
         });
         return r;
