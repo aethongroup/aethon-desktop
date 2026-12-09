@@ -110,14 +110,22 @@ jobs:
           import hashlib, json, os, sys
           www, man = sys.argv[1], sys.argv[2]
           m = json.load(open(man, encoding='utf-8'))
+          # The same one rule the packaged-name check below uses: a manifest path ending .gz is carried
+          # in the package as <path>.bin, the name AAPT leaves alone with the bytes still gzip. This
+          # check compared raw manifest paths, so on run 48250293330 it read the eight as missing while
+          # they were present under the name the mirror gave them - a second copy of the rule is what
+          # the .gz fix exists to avoid, and here the copy was missing rather than stale.
+          def packaged(path):
+              return path + '.bin' if path.endswith('.gz') else path
           missing, wrong = [], []
           for e in m['files']:
-              path = os.path.join(www, e['path'])
+              name = packaged(e['path'])
+              path = os.path.join(www, name)
               if not os.path.isfile(path):
-                  missing.append(e['path']); continue
+                  missing.append(name); continue
               b = open(path, 'rb').read()
               if len(b) != e['bytes'] or hashlib.sha256(b).hexdigest() != e['sha256']:
-                  wrong.append(e['path'])
+                  wrong.append(name)
           have = len(m['files']) - len(missing)
           print("manifest files in the package: %d of %d" % (have, len(m['files'])))
           if missing:
