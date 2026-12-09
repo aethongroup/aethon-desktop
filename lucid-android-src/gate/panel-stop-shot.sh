@@ -74,27 +74,6 @@ panel_front() { # retries until mCurrentFocus is LUCID, at most ~5s
   return 1
 }
 
-note "installing $(basename "$APK")"
-a install -r -g "$APK" >/dev/null 2>&1 || { echo "FAIL: the APK did not install"; exit 1; }
-a shell settings put secure enabled_accessibility_services "$SVC" >/dev/null 2>&1
-a shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
-a shell appops set "$PKG" android:access_restricted_settings allow >/dev/null 2>&1
-sleep 3
-note "image: $(a shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') / $(a shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r' | cut -c1-70)"
-
-set_locale
-write_ui_lang
-
-# The user runs this on a phone, and the panel has only ever been photographed on the emulator's own
-# width (about 412dp). WIDTH_DP sets the screen to that many dp wide before the panel is opened, so a
-# frame can say which width it shows instead of implying it covers every phone. 1080px at 480dpi is
-# 360dp, which is the width the step list has to survive.
-if [ -n "${WIDTH_DP:-}" ]; then
-  a shell wm size "$((WIDTH_DP*3))x$((WIDTH_DP*3*16/9))" >/dev/null 2>&1
-  a shell wm density 480 >/dev/null 2>&1
-  sleep 3
-fi
-
 # The panel is native, so its language comes from the app's own choice or the phone's locale. LOCALE
 # sets the phone's locale and restarts the framework so Java sees it, and UI_LANG writes the app's
 # stored choice the way the web layer's bridge would - that is "he set LUCID to Arabic on an English
@@ -126,6 +105,27 @@ write_ui_lang() {
   a shell "chmod 660 /data/data/$PKG/shared_prefs/lucid_control.xml" >/dev/null 2>&1
   note "stored interface language: $(a shell cat /data/data/$PKG/shared_prefs/lucid_control.xml 2>/dev/null | tr -d '\r\n' | sed 's/.*ui_lang.>//;s/<.*//')"
 }
+
+note "installing $(basename "$APK")"
+a install -r -g "$APK" >/dev/null 2>&1 || { echo "FAIL: the APK did not install"; exit 1; }
+a shell settings put secure enabled_accessibility_services "$SVC" >/dev/null 2>&1
+a shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
+a shell appops set "$PKG" android:access_restricted_settings allow >/dev/null 2>&1
+sleep 3
+note "image: $(a shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') / $(a shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r' | cut -c1-70)"
+
+set_locale
+write_ui_lang
+
+# The user runs this on a phone, and the panel has only ever been photographed on the emulator's own
+# width (about 412dp). WIDTH_DP sets the screen to that many dp wide before the panel is opened, so a
+# frame can say which width it shows instead of implying it covers every phone. 1080px at 480dpi is
+# 360dp, which is the width the step list has to survive.
+if [ -n "${WIDTH_DP:-}" ]; then
+  a shell wm size "$((WIDTH_DP*3))x$((WIDTH_DP*3*16/9))" >/dev/null 2>&1
+  a shell wm density 480 >/dev/null 2>&1
+  sleep 3
+fi
 
 screen_dp() { # "WxHdp", read from the device rather than from the number asked for
   local px dn
@@ -272,13 +272,20 @@ PYEOF
 )
   note "bottom edge: $BOTTOM_EDGE"
   if [ -n "${LOCALE:-}${UI_LANG:-}" ]; then
+    # Not "any Arabic in the dump": the setup block has carried two Arabic instruction lines since
+    # 1.9.83, so an English panel already had more than twenty Arabic characters in it and a looser
+    # check called that Arabic. These are the words that only the store can produce.
     PANEL_ARABIC=$(python3 - "$OUT/panel-bottom.xml" <<'PYEOF'
 import sys, re, xml.etree.ElementTree as ET
 try: t = ET.parse(sys.argv[1])
-except Exception: print("unmeasured"); raise SystemExit
+except Exception: print("unmeasured: the dump could not be parsed"); raise SystemExit
 txt = " ".join((n.get("text") or "") for n in t.iter("node"))
-ar = len(re.findall(r"[\u0600-\u06FF]", txt))
-print("yes" if ar >= 20 else "no (%d Arabic character(s) in the dump)" % ar)
+need = ["التحكم بالهاتف", "ابدأ المهمة", "إيقاف"]
+have = [w for w in need if w in txt]
+if len(have) == len(need): print("yes: title, start button and Stop are all in Arabic")
+else: print("no: %d of %d Arabic panel words found (%s); English panel words: %s"
+            % (len(have), len(need), ", ".join(have) or "none",
+               ", ".join(w for w in ("Phone control", "Start the task", "Stop") if w in txt) or "none"))
 PYEOF
 )
     note "the panel is speaking Arabic: $PANEL_ARABIC"
