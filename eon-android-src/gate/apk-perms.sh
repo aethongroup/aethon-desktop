@@ -60,7 +60,13 @@ ALLOWED=$(printf '%s\n%s\n' $EXPECTED $MERGED | sed '/^$/d' | sort -u)
 # A permission in the app's own package namespace cannot be granted to anything else, so it is never a
 # dialog and never a capability: AndroidX Core generates com.aethon.eon.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
 # for its own registerReceiver bookkeeping. Allowed as a class, by the package name, not one by one.
-PRIVATE_NS=${PRIVATE_NS:-com.aethon.eon.}
+# Set-but-blank is not the default: blank turns the namespace filter into "drop everything", which
+# would let a real foreign permission through as if it were ours. Required, and it says so.
+PRIVATE_NS=${PRIVATE_NS-com.aethon.eon.}
+if [ -z "$PRIVATE_NS" ]; then
+  echo "FAIL: PRIVATE_NS was given but is empty, so the namespace filter would drop every permission - nothing was compared"
+  exit 2
+fi
 EXTRA=$(comm -23 <(printf '%s\n' "$ACTUAL") <(printf '%s\n' "$ALLOWED") | grep -v "^${PRIVATE_NS}" || true)
 MISSING=$(comm -13 <(printf '%s\n' "$ACTUAL") <(printf '%s\n' "$ALLOWED"))
 # DUMP and the two notification-plugin permissions are merges: missing ones are not the app's fault,

@@ -78,5 +78,13 @@ else
   printf 'FAIL %-46s rc=%s (want 2, with its own words)\n' "an empty expected list is refused" "$rc"; fail=1
 fi
 
-[ "$fail" = 0 ] && echo "apk-perms: all eight cases behave - the shipped six are refused, and every empty read - no dump, no declared permissions, no expected list - is its own failure"
+# A blank namespace filter would drop every permission and report a clean sheet.
+out=$(PRIVATE_NS="" AAPT="$WORK/two.aapt" bash "$CHECK" "$WORK/fake.apk" 2>&1); rc=$?
+if [ "$rc" = 2 ] && printf '%s' "$out" | grep -q "namespace filter would drop"; then
+  printf 'ok   %-46s rc=%s\n' "a blank namespace filter is refused" "$rc"
+else
+  printf 'FAIL %-46s rc=%s (want 2, with its own words)\n' "a blank namespace filter is refused" "$rc"; fail=1
+fi
+
+[ "$fail" = 0 ] && echo "apk-perms: all nine cases behave - the shipped six are refused, and every empty read - no dump, no declared permissions, no expected list, no namespace - is its own failure"
 exit "$fail"

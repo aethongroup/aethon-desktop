@@ -18,6 +18,12 @@ cd "$ROOT"
 PKG=com.aethon.eon
 ACT="$PKG/.MainActivity"
 APK=${APK:-$(ls "$ROOT"/EON-Android-*.apk 2>/dev/null | head -1)}
+# No APK is its own failure. Without this the run reaches "adb install" and reports that the APK did
+# not install, which reads as a broken build when in fact nothing was given to it.
+if [ -z "$APK" ] || [ ! -f "$APK" ]; then
+  echo "FAIL: no APK to gate (got '${APK:-}') - pass APK=/path/to/EON-Android-*.apk or leave one in the repo root"
+  exit 2
+fi
 EV=ev
 mkdir -p "$EV"
 echo "--- gate: $APK"
