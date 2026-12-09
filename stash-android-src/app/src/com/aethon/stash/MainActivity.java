@@ -37,12 +37,21 @@ public class MainActivity extends Activity {
     private final String[] navKeys = {"nav.home", "nav.queue", "nav.library", "nav.status", "nav.settings"};
     private final int[] navIcons = {R.drawable.ic_link, R.drawable.ic_download, R.drawable.ic_folder, R.drawable.ic_status, R.drawable.ic_sliders};
 
+    @Override protected void onDestroy() {
+        // Closing the app must not leave its sheet on screen for the next launch.
+        if (isFinishing()) FormatSheet.clearStale();
+        super.onDestroy();
+    }
+
     @Override protected void attachBaseContext(Context base) {
         super.attachBaseContext(L10n.wrap(base));
     }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        // A sheet belongs to the screen that opened it. A fresh start drops anything left behind;
+        // a rotation (b != null) keeps the sheet the person was already using.
+        if (b == null) FormatSheet.clearStale();
         cur = this;
         Theme.init(this);
         L10n.init(this);
