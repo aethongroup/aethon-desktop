@@ -249,8 +249,11 @@ if [ "$PAINTED" -eq 0 ]; then
 else
   adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1 || true
   before=$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/^Total frames rendered: //p' | head -1)
-  adb shell input tap 540 1200 >/dev/null 2>&1
+  # The clock starts BEFORE the tap is sent. Taken after it, a frame drawn while adb was still
+  # returning counted as before the clock started: run 48279415708 printed "first frame -814 ms after
+  # the tap", which is not a measurement, and a negative number cannot trip a 3000 ms budget.
   t0=$(date +%s%3N)
+  adb shell input tap 540 1200 >/dev/null 2>&1
   after=$before
   while [ $(( $(date +%s%3N) - t0 )) -lt "$TAP_BUDGET_MS" ]; do
     after=$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/^Total frames rendered: //p' | head -1)
@@ -264,6 +267,9 @@ else
     fail "the app did not answer a tap within ${TAP_BUDGET_MS} ms of painting"
   else
     echo "  tap: first frame ${TAP_MS} ms after the tap (frames ${before} -> ${after})"
+    # A negative time is not a fast tap, it is a broken clock, and it must never be read as a pass:
+    # it is below any budget. This assertion exists because that is exactly what run 48279415708 did.
+    [ "$TAP_MS" -ge 0 ] || fail "the tap time came out ${TAP_MS} ms, which cannot happen - the clock order is wrong, so this number is not a measurement"
     [ "$TAP_MS" -le "$TAP_BUDGET_MS" ] || fail "the app took ${TAP_MS} ms to answer a tap, over the ${TAP_BUDGET_MS} ms budget"
   fi
 fi
