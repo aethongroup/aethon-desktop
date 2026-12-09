@@ -23,7 +23,7 @@ import shutil
 import sys
 
 # files the site serves that the desktop manifest deliberately leaves out
-EXTRA = ['_headers', 'build.json']
+EXTRA = ['_headers', 'build.json', 'nur-files.json']
 SKIP_DIRS = {'.wrangler', '.upload', 'node_modules', '.git'}
 
 

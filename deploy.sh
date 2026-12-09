@@ -39,6 +39,20 @@ echo "-- desktop manifest + build.json"
 python3 desktop_manifest.py . /tmp/nur-files.json
 python3 desktop_manifest.py --build-json /tmp/nur-files.json build.json "$STAMP" "$BUILD" "$BRANCH"
 
+# The site publishes its own manifest, so a package can read the deployment it is packaging instead
+# of a file someone remembered to update. Written after the manifest and build.json, so it describes
+# exactly the files in this cut; it is not itself in the manifest, and its digest covers the app files.
+python3 - <<'PYJSON'
+import io, json
+man = json.load(io.open('/tmp/nur-files.json', encoding='utf-8'))
+b = json.load(io.open('build.json', encoding='utf-8'))
+out = dict(files=man['files'], count=man['count'], bytes=man['bytes'],
+           build=dict(stamp=b.get('stamp'), build=b.get('build'), branch=b.get('branch'),
+                      count=b.get('files'), bytes=b.get('bytes'), digest=b.get('digest')))
+io.open('nur-files.json', 'w', encoding='utf-8').write(json.dumps(out, ensure_ascii=False, separators=(',', ':')))
+print('published nur-files.json: %s files, %s bytes, digest %s' % (out['count'], out['bytes'], str(out['build']['digest'])[:16]))
+PYJSON
+
 # The whole directory used to be uploaded, so the site published deploy.sh, stamp.py,
 # the gates and the patch scripts. Only the allowlist is uploaded now: the cut
 # manifest plus _headers (Cloudflare consumes it, so it must be uploaded and is never
