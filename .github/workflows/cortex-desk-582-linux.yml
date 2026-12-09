@@ -45,9 +45,9 @@ jobs:
         run: |
           set -e
           W=cortex/desk-src/app
-          curl -fsS --retry 3 https://omniverse-6av.pages.dev/app.js -o "$W/app.js"
-          curl -fsS --retry 3 https://omniverse-6av.pages.dev/ -o "$W/index.html"
-          curl -fsS --retry 3 https://omniverse-6av.pages.dev/aethon-splash.js -o "$W/aethon-splash.js"
+          curl -fsS --retry 3 https://cortex-datum.pages.dev/app.js -o "$W/app.js"
+          curl -fsS --retry 3 https://cortex-datum.pages.dev/ -o "$W/index.html"
+          curl -fsS --retry 3 https://cortex-datum.pages.dev/aethon-splash.js -o "$W/aethon-splash.js"
           V=$(grep -o 'app.js?v=[0-9]*' "$W/index.html" | head -1)
           H=$(md5sum "$W/app.js" | cut -d' ' -f1)
           T=$(date -u +%FT%TZ)
@@ -68,7 +68,9 @@ jobs:
           set -e
           cp -r cortex/desk-src work
           (cd work && npm install)
-          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version=process.env.VERSION;require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          # The payload's package.json is the only copy of what ships, so the build must not write a
+          # version over it. It reads the version the payload carries and refuses a disagreement.
+          node -e "const v=require('./work/package.json').version;if(v!==process.env.VERSION){console.error('FAIL: the payload package.json carries '+v+', not '+process.env.VERSION);process.exit(1)}console.log('payload version '+v)"
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'CORTEX',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\\s+/g,' '))"
           for a in 1 2 3; do (cd work && npx --yes electron-builder@25.1.8 --linux AppImage deb --x64 --publish never) && break; echo "retry $a"; sleep 15; done
           ls -l work/dist
@@ -122,11 +124,16 @@ jobs:
           WANT=$(grep '^web=' web-taken.txt | cut -d= -f2); WANTH=$(grep '^app_md5=' web-taken.txt | cut -d= -f2)
           echo "this build took: $WANT md5 $WANTH"
           grep -q "$WANT" "$R/app/index.html" || { echo "FAIL: the packaged index.html is not the web this build took ($WANT)"; exit 1; }
-          test "$(md5sum "$R/app/app.js" | cut -d' ' -f1)" = "$WANTH" || { echo "FAIL: the packaged app.js is not the app.js the site served at build time"; exit 1; }
+          GOTAPP=$(md5sum "$R/app/app.js" | cut -d' ' -f1 || true)
+          [ -n "$GOTAPP" ] || { echo "FAIL: nothing was compared: the packaged app.js gave no hash"; exit 1; }
+          [ -n "$WANTH" ] || { echo "FAIL: nothing was compared: web-taken.txt carries no app_md5"; exit 1; }
+          test "$GOTAPP" = "$WANTH" || { echo "FAIL: the packaged app.js is not the app.js the site served at build time"; exit 1; }
           grep -q 'by DATUM' "$R/app/app.js" || { echo "FAIL: the packaged app.js has no DATUM byline"; exit 1; }
           grep -q 'MutationObserver' "$R/app/index.html" || { echo "FAIL: the packaged index.html has no pre-paint theme script"; exit 1; }
           grep -qi 'BY DATUM' "$R/titlebar.html" || { echo "FAIL: the title bar does not say BY DATUM"; exit 1; }
-          test "$(grep -ci 'AETHON' "$R/titlebar.html" || true)" = "0" || { echo "FAIL: the title bar still says AETHON"; exit 1; }
+          AETH=$(grep -ci 'AETHON' "$R/titlebar.html" || true)
+          [ -n "$AETH" ] || { echo "FAIL: nothing was compared: the title bar gave no count, so 'no AETHON' was never checked"; exit 1; }
+          [ "$AETH" = "0" ] || { echo "FAIL: the title bar still says AETHON ($AETH line(s))"; exit 1; }
           test -f "$R/titlebar.html" && test -f "$R/preload.js" && test -f "$R/tb-preload.js" || { echo "FAIL: the window's own files are missing from the package"; exit 1; }
           node tools/release/requires-guard.mjs --main "$R/main.js" --root "$R" || { echo "FAIL: the packaged main.js loads a file that is not in the package"; exit 1; }
           python3 -c "import sys;d=open('$R/app/index.html',encoding='utf-8').read();sys.exit(0 if d.count('sha256-')>=2 else 1)" || { echo "FAIL: the packaged index.html lost its integrity attributes"; exit 1; }
