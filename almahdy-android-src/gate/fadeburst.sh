@@ -41,12 +41,16 @@ echo "fadeburst: watching the log buffer from $(nowms) ms of /proc/uptime, $N fr
 i=0
 SEEN=""
 while :; do
-  SEEN=$(logcat -d -s ALMAHDY:I -t 400 2>/dev/null)
+  # A short window: the look has to cost less than the fade it is looking for. Run 48321967672's
+  # first frame began 167 ms after the fade line, which is late enough that a 180 ms fade is already
+  # at 7 percent - the frame shows the page. Every millisecond here is a millisecond of the fade the
+  # photograph misses.
+  SEEN=$(logcat -d -s ALMAHDY:I -t 40 2>/dev/null)
   case "$SEEN" in *"cover fade starts"*) break ;; esac
   i=$((i + 1))
   NOW=$(nowms)
   [ $((NOW - T0)) -lt 8000 ] || break
-  sleep 0.02
+  sleep 0.01
 done
 NOW=$(nowms)
 printf '%s\n' "$SEEN" > $D/log.txt
