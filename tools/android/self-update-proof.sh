@@ -44,6 +44,7 @@ ACTIVITY=${ACTIVITY:-}
 LOGCAT_TAG=${LOGCAT_TAG:-}
 # defaulted-input-ok: the default runs the file-survives-the-update check; only PERSISTENCE=false skips it, so an absent value cannot turn the check off
 PERSISTENCE=${PERSISTENCE:-true}
+# defaulted-input-ok: this default is the first product's expectation, not a safe value. A new product must set its own PERSIST_EXPECT and must not inherit this one: AlHayat legitimately logs kept=0 on a fresh install, so a caller that inherits readable=true kept=1 fails the persistence check for a reason that has nothing to do with the product, or passes for a product whose storage is actually broken. The default stays because every existing caller was written against it, and the rule that looks for this shape does not see a value expanded into a word list, which is exactly why the reason is written down here.
 PERSIST_EXPECT=${PERSIST_EXPECT:-readable=true kept=1}
 
 EV=${EV:-ev}
