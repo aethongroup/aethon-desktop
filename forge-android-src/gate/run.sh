@@ -56,14 +56,23 @@ if [ -z "$TEXTS" ]; then
   echo "FAIL: the page rendered nothing readable; the web view is blank"
   FAILED=1
 else
-  echo "PASS: the page rendered on screen"
+  echo "PASS: the page rendered on screen: $(printf '%s\n' "$TEXTS" | wc -l) distinct text node(s), first: $(printf '%s\n' "$TEXTS" | head -1)"
 fi
 
-if adb logcat -d -b crash | grep -q "$PKG"; then
-  echo "FAIL: the app crashed during the run"
+# "no crash in the crash buffer" is an absence, and an absence proves nothing if the buffer was
+# never read: a failed logcat read greps clean and used to print PASS. The read's exit code and
+# the number of lines it returned are printed either way, so a silent read shows up as a failure.
+CRASHLOG=$(adb logcat -d -b crash 2>/dev/null)
+CRASH_RC=$?
+CRASH_LINES=$(printf '%s\n' "$CRASHLOG" | grep -c . || true)
+if [ "$CRASH_RC" -ne 0 ]; then
+  echo "FAIL: the crash buffer could not be read (logcat exited $CRASH_RC), so 'no crash' was never measured"
+  FAILED=1
+elif printf '%s' "$CRASHLOG" | grep -q "$PKG"; then
+  echo "FAIL: the app crashed during the run: $(printf '%s\n' "$CRASHLOG" | grep -m1 "$PKG")"
   FAILED=1
 else
-  echo "PASS: no crash in the crash buffer"
+  echo "PASS: no crash in the crash buffer ($CRASH_LINES line(s) read, none naming $PKG)"
 fi
 
 # The window is immersive, so the bars overlap the page: env() is the only thing
