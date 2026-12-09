@@ -56,74 +56,109 @@ writeFileSync(shimPath, shim);
 const R = await import(pathToFileURL(shimPath).href);
 rmSync(shimPath, { force: true });
 
-// ---- publish time is not version order ------------------------------------------------------------
-// The feed picks, for each product and platform, the release that was PUBLISHED last. That rule is
-// right for "what did we ship most recently" and says nothing about which version is newest, and on
-// 9 Dec 2026 the two disagreed: eon-desktop-v1.11.9 was published three hours after
-// eon-desktop-v1.12.11, so windows, linux and linux-deb were served 1.11.9 while mac - which has no
-// 1.11.9 asset - stayed on 1.12.11. Nothing was mislabelled; every check agreed on a version that was
-// behind, because agreement is not ordering.
+// ---- publish time is not version order: the monotonic publish guard --------------------------------
+// The feed picks, for each product and platform, the release that was PUBLISHED last. That rule answers
+// "what did we ship most recently" and says nothing about which version is newest, and on 9 Dec 2026
+// the two disagreed: eon-desktop-v1.11.9 was published three hours after eon-desktop-v1.12.11, so
+// windows, linux and linux-deb were served 1.11.9 while mac - which has no 1.11.9 asset - stayed on
+// 1.12.11. Nothing was mislabelled. Every check agreed on a version that was behind, because agreement
+// is not ordering.
 //
-// So the pick is checked against the highest version already published for that same platform, read
-// from the release list itself rather than from any plan: a feed that would serve a lower version than
-// one it can already see fails to build instead of deploying.
-function cmpVersion(a, b) {
-  const pa = String(a).split(/[.+-]/).map((x) => parseInt(x, 10) || 0);
-  const pb = String(b).split(/[.+-]/).map((x) => parseInt(x, 10) || 0);
+// Two rules, both about not letting a row move backwards:
+//   A. Never move a row backwards. If the incoming version is lower than the one the previous feed
+//      served, keep the previous numbers and record `regression` naming the release that was skipped.
+//   B. No asset replacement under an existing tag. If the tag is the same but the size or the sha256
+//      changed, that is a hard failure: every recorded hash pointing at that tag is now a lie.
+//
+// Comparison is numeric, segment by segment, never as strings: 1.9.97 is newer than 1.9.96, and
+// 1.11.9 is older than 1.12.11. A version with no numeric segment (a content hash like 92be51a) is
+// "not comparable" - it is recorded as unparsed rather than guessed at, because a hash has no order.
+const NOW = new Date().toISOString();
+
+function compareVersions(a, b) {
+  const segs = (v) => String(v === undefined || v === null ? '' : v).trim().split('.');
+  const pa = segs(a);
+  const pb = segs(b);
+  const numeric = (x) => /^\d+$/.test(x);
+  if (!pa.every(numeric) || !pb.every(numeric)) return 'unparsed';
   for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const d = (pa[i] || 0) - (pb[i] || 0);
+    const d = (parseInt(pa[i] || '0', 10) || 0) - (parseInt(pb[i] || '0', 10) || 0);
     if (d) return d < 0 ? -1 : 1;
   }
   return 0;
 }
 
-// rels are newest-published-first, which is the order the feed resolves in.
-//
-// Only real version numbers are compared. The web line's tags are content ids (lucid-web-v6985474),
-// and a hash has no order: "is this newer" can only be answered by the commit or by "the id moved".
-// Comparing them numerically would invent an ordering and then fail a healthy feed for it.
-const VERSION_SHAPE = /^\d+(\.\d+)+$/;
-
-function versionOrderViolation(rels, prefixes, os, label) {
-  const carries = (rel) => {
-    const prefix = prefixes.find((pre) => R.familyMatch(rel.tag_name, pre));
-    if (!prefix) return null;
-    if (!R.bestAsset((rel.assets || []).map((a) => a.name), os)) return null;
-    const version = versionOf(rel.tag_name, prefix);
-    return VERSION_SHAPE.test(version) ? { prefix, version } : null;
-  };
-  const picked = rels.map((r) => ({ rel: r, c: carries(r) })).find((x) => x.c);
-  if (!picked) return null;
-  for (const other of rels) {
-    if (other === picked.rel) continue;
-    const c = carries(other);
-    if (!c) continue;
-    if (cmpVersion(c.version, picked.c.version) > 0) {
-      return {
-        label,
-        served: { tag: picked.rel.tag_name, version: picked.c.version, published: picked.rel.published_at },
-        higher: { tag: other.tag_name, version: c.version, published: other.published_at }
-      };
+// Applies both rules to the resolved map in place and reports what it did, so the same code can be
+// exercised by --self-test without a network or a release list.
+function applyPrevious(resolvedMap, previousFeed) {
+  const report = { compared: 0, kept: 0, unparsed: 0, replaced: [] };
+  const products = (previousFeed && previousFeed.products) || {};
+  for (const product of Object.keys(resolvedMap)) {
+    const prevPlatforms = ((products[product] || {}).platforms) || {};
+    for (const os of Object.keys(resolvedMap[product])) {
+      const r = resolvedMap[product][os];
+      const prev = prevPlatforms[os];
+      if (!r || !r.ok || !prev || !prev.version) continue;
+      report.compared++;
+      const sameTag = prev.tag && r.tag && prev.tag === r.tag;
+      const sizeChanged = sameTag && typeof prev.size === 'number' && typeof r.size === 'number' && prev.size !== r.size;
+      const hashChanged = sameTag && prev.sha256 && r.sha256 && prev.sha256 !== r.sha256;
+      if (sizeChanged || hashChanged) {
+        report.replaced.push({
+          product, os, tag: r.tag,
+          was: { size: prev.size, sha256: prev.sha256 },
+          now: { size: r.size, sha256: r.sha256 }
+        });
+        continue;
+      }
+      const c = compareVersions(r.version, prev.version);
+      if (c === 'unparsed') { r.compare = 'unparsed'; report.unparsed++; continue; }
+      if (c < 0) {
+        const lower = { version: r.version, tag: r.tag, published: r.published };
+        // The row now describes the release the previous feed served, so its file, size, hash and
+        // notes come with it; `regression` names what the release list offered and was not taken.
+        Object.assign(r, {
+          version: prev.version, tag: prev.tag, file: prev.file, url: prev.url,
+          size: prev.size, published: prev.published, sha256: prev.sha256,
+          notes: prev.notes === undefined ? r.notes : prev.notes,
+          regression: Object.assign(lower, { detected: NOW })
+        });
+        report.kept++;
+      }
     }
   }
-  return null;
+  return report;
 }
 
 if (process.argv.includes('--self-test')) {
-  // Two planted cases, one that must trip and one that must not: the real shape of 9 Dec, and the same
-  // two releases published in the order that matches their versions.
-  const prefixes = R.prefixesFor(R.PRODUCTS.eon, 'windows');
-  const lower = { tag_name: 'eon-desktop-v1.11.9', published_at: '2026-12-09T12:21:16Z', assets: [{ name: 'EON-1.11.9-x64.exe' }] };
-  const higher = { tag_name: 'eon-desktop-v1.12.11', published_at: '2026-12-09T09:07:35Z', assets: [{ name: 'EON-1.12.11-x64.exe' }] };
-  const tripped = versionOrderViolation([lower, higher], prefixes, 'windows', 'eon/windows');
-  const quiet = versionOrderViolation([higher, lower], prefixes, 'windows', 'eon/windows');
-  const ok = tripped && !quiet && tripped.served.version === '1.11.9' && tripped.higher.version === '1.12.11';
-  if (ok) {
-    console.log('self-test: a lower version published later trips the check (1.11.9 over 1.12.11), and the same two releases in version order do not');
-    process.exit(0);
+  // Three planted cases, each one of the rules or of the "cannot be compared" answer.
+  const failures = [];
+  // 1. the EON incident replayed: the release list offers 1.11.9, the previous feed served 1.12.11.
+  const r1 = { eon: { windows: { ok: true, product: 'eon', os: 'windows', version: '1.11.9', tag: 'eon-desktop-v1.11.9', file: 'EON-1.11.9-x64.exe', url: 'u1', size: 11, published: '2026-12-09T12:21:16Z', sha256: 'a' } } };
+  const p1 = { products: { eon: { platforms: { windows: { version: '1.12.11', tag: 'eon-desktop-v1.12.11', file: 'EON-1.12.11-x64.exe', url: 'u2', size: 12, published: '2026-12-09T09:07:35Z', sha256: 'b' } } } } };
+  const rep1 = applyPrevious(r1, p1);
+  const row1 = r1.eon.windows;
+  if (!(rep1.kept === 1 && row1.version === '1.12.11' && row1.tag === 'eon-desktop-v1.12.11' && row1.regression && row1.regression.version === '1.11.9')) {
+    failures.push('the lower version did not keep the higher row: ' + JSON.stringify({ rep: rep1, row: row1 }));
   }
-  console.error('self-test FAIL: planted case did not behave. tripped=' + JSON.stringify(tripped) + ' quiet=' + JSON.stringify(quiet));
-  process.exit(1);
+  // 2. the same tag with different bytes is a hard failure, not a silent replacement.
+  const r2 = { eon: { windows: { ok: true, product: 'eon', os: 'windows', version: '1.12.11', tag: 'eon-desktop-v1.12.11', file: 'EON-1.12.11-x64.exe', url: 'u1', size: 120, published: '2026-12-09T12:21:16Z', sha256: 'ccc' } } };
+  const p2 = { products: { eon: { platforms: { windows: { version: '1.12.11', tag: 'eon-desktop-v1.12.11', file: 'EON-1.12.11-x64.exe', url: 'u2', size: 68, published: '2026-12-09T09:07:35Z', sha256: 'ddd' } } } } };
+  const rep2 = applyPrevious(r2, p2);
+  if (rep2.replaced.length !== 1) failures.push('a changed asset under the same tag was not reported: ' + JSON.stringify(rep2));
+  // 3. a hash tag is not comparable and the row is left alone.
+  const r3 = { prism: { web: { ok: true, product: 'prism', os: 'web', version: '92be51a', tag: 'prism-web-v92be51a', file: 'prism-v92be51a-web.zip', url: 'u1', size: 5, published: '2026-12-09T12:00:00Z', sha256: 'e' } } };
+  const p3 = { products: { prism: { platforms: { web: { version: '569e413', tag: 'prism-web-v569e413', file: 'prism-v569e413-web.zip', url: 'u2', size: 6, published: '2026-12-09T09:00:00Z', sha256: 'f' } } } } };
+  const rep3 = applyPrevious(r3, p3);
+  if (!(rep3.unparsed === 1 && rep3.kept === 0 && r3.prism.web.version === '92be51a' && r3.prism.web.compare === 'unparsed')) {
+    failures.push('a hash tag was not left alone as unparsed: ' + JSON.stringify({ rep: rep3, row: r3.prism.web }));
+  }
+  if (failures.length) {
+    for (const f of failures) console.error('self-test FAIL: ' + f);
+    process.exit(1);
+  }
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed');
+  process.exit(0);
 }
 
 const REPO_DEFAULT = 'aethongroup/aethon-desktop';
@@ -256,15 +291,6 @@ function resolveOne(product, os) {
     const asset = rel.assets.find((a) => a.name === best);
     const url = R.routerUrl(PUBLIC_BASE, p.repo || REPO_DEFAULT, rel.tag_name, best);
     const digest = asset.digest && /^sha256:/i.test(asset.digest) ? String(asset.digest).slice(7).toLowerCase() : null;
-    const violation = versionOrderViolation(rels, prefixes, os, `${product}/${os}`);
-    if (violation) {
-      throw new Error(
-        `${violation.label} would serve ${violation.served.version} from ${violation.served.tag} because it was published ` +
-        `${violation.served.published}, while ${violation.higher.version} from ${violation.higher.tag} was published ` +
-        `${violation.higher.published} and is a higher version for the same platform. Publish time is not version ` +
-        `order. Withdraw the lower-numbered release (draft it: the feed skips drafts and the assets are kept), ` +
-        `or cut a version above ${violation.higher.version}.`);
-    }
     return {
       ok: true,
       product, os, tag: rel.tag_name, prefix,
@@ -292,6 +318,50 @@ const resolved = {};
 for (const product of Object.keys(PRODUCTS)) {
   resolved[product] = {};
   for (const os of PAGE_PLATFORMS) resolved[product][os] = resolveOne(product, os);
+}
+
+// ---- the previous feed, so a row can never move backwards -----------------------------------------
+// Read from the deployed feed by default: the question "would this publish go backwards" is only
+// answerable against what is published now, not against a plan file or a remembered version.
+const PREVIOUS = String(arg('previous', process.env.DATUM_PREVIOUS_FEED || 'https://datum-dl.pages.dev/versions.json'));
+const NO_PREVIOUS = process.argv.includes('--no-previous');
+
+async function loadPrevious() {
+  if (NO_PREVIOUS) return null;
+  try {
+    if (/^https?:/i.test(PREVIOUS)) {
+      const res = await fetch(PREVIOUS, { headers: { 'cache-control': 'no-cache' } });
+      if (!res.ok) { console.log(`previous feed: ${PREVIOUS} answered ${res.status}, so no row was compared`); return null; }
+      return await res.json();
+    }
+    return JSON.parse(readFileSync(PREVIOUS, 'utf8'));
+  } catch (e) {
+    console.log(`previous feed: could not be read (${(e && e.message) || e}), so no row was compared`);
+    return null;
+  }
+}
+
+const previousFeed = await loadPrevious();
+const orderReport = previousFeed ? applyPrevious(resolved, previousFeed) : null;
+if (orderReport && orderReport.kept) {
+  for (const product of Object.keys(resolved)) {
+    for (const os of Object.keys(resolved[product])) {
+      const r = resolved[product][os];
+      if (r && r.regression) {
+        console.log(`${product}/${os}: kept ${r.version} (${r.tag}); the release list offered ${r.regression.version} (${r.regression.tag}), published ${r.regression.published}, which is lower`);
+      }
+    }
+  }
+}
+if (orderReport && orderReport.replaced.length) {
+  // Rule B is fatal before anything is written: a tag whose bytes changed invalidates every hash that
+  // points at it, and a feed that publishes it would hand out a file nobody verified.
+  console.error('FAIL: an asset changed under a tag that already exists, so every recorded hash pointing at it is now wrong:');
+  for (const x of orderReport.replaced) {
+    console.error(`  ${x.product}/${x.os} ${x.tag}: was ${x.was.size} bytes / ${x.was.sha256}, now ${x.now.size} bytes / ${x.now.sha256}`);
+  }
+  console.error('  a new name needs a new tag; publish it under one rather than replacing the bytes underneath the old one.');
+  process.exit(1);
 }
 
 // ---- the web line --------------------------------------------------------------------------
@@ -484,6 +554,10 @@ for (const product of Object.keys(PRODUCTS)) {
     resolved[product][os] = r;
     if (r.ok) {
       platforms[os] = { version: r.version, tag: r.tag, file: r.file, url: r.url, size: r.size, published: r.published, sha256: r.sha256, notes: r.notes };
+      // Without this line the guard records a regression that never reaches version/<product>.json or
+      // versions.json, which is a guard that reports nothing to anyone.
+      if (r.regression) platforms[os].regression = r.regression;
+      if (r.compare) platforms[os].compare = r.compare;
       if (os === 'web') {
         platforms[os].build = r.build === undefined ? null : r.build;
         platforms[os].versionSource = r.versionSource || null;
@@ -704,6 +778,11 @@ for (const product of visible) {
   }
 }
 console.log(summary.join('\n'));
+if (orderReport) {
+  console.log(`\nprevious feed ${PREVIOUS}: ${orderReport.compared} row(s) compared, ${orderReport.kept} kept at a higher version, ${orderReport.unparsed} not comparable, ${orderReport.replaced.length} replaced-asset failure(s)`);
+} else {
+  console.log(`\nprevious feed: not read${NO_PREVIOUS ? ' (--no-previous)' : ''}, so no row was compared against what is published`);
+}
 console.log(`\n${resolvedCount} platform(s) resolved, ${missing} declared-but-unpublished, ${shaFiles} checksum(s) published, ${Object.keys(PRODUCTS).length} products`);
 
 if (CHECK_LINKS) {
