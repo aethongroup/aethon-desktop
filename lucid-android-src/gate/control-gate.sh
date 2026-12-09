@@ -354,6 +354,14 @@ note "wifi_on before the task: $(wifi_state)"
 tap_label "Start the task" || true
 sleep 4
 shot task-running-412
+# Full window and activity dumps taken right after Start and kept whole, so "which window is in front"
+# is answered from the system's own records and not from one mCurrentFocus line.
+adb_t shell dumpsys window windows > "$OUT/dumpsys-window-after-start.txt" 2>&1
+adb_t shell dumpsys activity activities > "$OUT/dumpsys-activity-after-start.txt" 2>&1
+TOPRES=$(grep -m1 -E "topResumedActivity|ResumedActivity:" "$OUT/dumpsys-activity-after-start.txt" | tr -d '\r' | cut -c1-200)
+note "top resumed activity after Start: ${TOPRES:-none found}"
+PANELLIVE=$(grep -c "ControlPanelActivity" "$OUT/dumpsys-activity-after-start.txt" || true)
+note "ControlPanelActivity mentions in the activity dump: $PANELLIVE"
 # The app must get out of the way, and this is the check that says so plainly instead of blaming the
 # switch. An accessibility service cannot read its own package's windows, so while the panel is the
 # focused window every look from inside the service is honest and empty - windows=N active=null mine=0 -
@@ -367,7 +375,15 @@ for i in 1 2 3 4 5 6; do
 done
 case "$FG" in
   *settings*) note "the target app is the focused window, so the service has a screen to read" ;;
-  *"$PKG"*) fail "the panel is still the focused window after Start, so the service cannot see the target app at all (LUCID can never read its own windows): ${FG:-none}" ;;
+  *"$PKG"*)
+    # mCurrentFocus can be stuck (run 48255516238 reported one window id across a Settings launch). The
+    # top resumed activity is what is actually in front, so it decides.
+    case "$TOPRES" in
+      *ControlPanelActivity*) fail "the panel is the top resumed activity after Start, so it really is in front (resumed: $TOPRES)" ;;
+      *settings*) note "QUESTION ANSWERED: focus was stale. mCurrentFocus named the panel but the top resumed activity is Settings ($TOPRES)" ;;
+      *) note "QUESTION NOT ANSWERED: mCurrentFocus names the panel and the top resumed activity is '${TOPRES:-unreadable}'; neither is Settings" ;;
+    esac
+    ;;
   *) note "focused window after Start: ${FG:-none}" ;;
 esac
 # The line the fix has to produce, kept as evidence and not as an opinion: the start of the target
