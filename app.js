@@ -4,6 +4,12 @@
   try { var _t = document.documentElement.dataset.theme || localStorage.getItem('mk-theme'); var _m = document.querySelector('.splash-mark'); if (_m && _t === 'dark') _m.src = 'icons/icon-192-dark.png'; } catch (e) {}
   'use strict';
 
+  /* the build this page is actually running. The meta tag is what every packaging check
+     reads; until now nothing exposed it to the page, so a probe asking for BUILD got "none"
+     in every build, online or packaged. One definition, at startup, from that one source. */
+  var BUILD = (document.querySelector('meta[name="build"]') || {}).content || 'none';
+  window.BUILD = BUILD;
+
   var state = { data: null, lang: 'ar', story: null, queue: [], idx: -1, playing: false, audioRemote: false, qtrans: false, qtab: 'surah', favs: [], kh: null };
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -1431,7 +1437,9 @@
       '<span class="hb-go">›</span></button>' +
       '<p class="foot" style="padding:12px 2px 0">' + (ar
         ? 'اللغة من زر «EN» في الأعلى. ما تختاره هنا يُحفظ على هذا الجهاز في الحال.'
-        : 'The language lives on the EN button at the top. What you pick here is saved on this device at once.') + '</p>';
+        : 'The language lives on the EN button at the top. What you pick here is saved on this device at once.') + '</p>' +
+      '<p class="foot" id="buildLine" style="padding:8px 2px 0;opacity:.7">' +
+      (ar ? 'النسخة ' : 'Version ') + BUILD + '</p>';
     $('#main').innerHTML = html;
     document.title = (ar ? 'الإعدادات' : 'Settings') + ' — نور';
   }
