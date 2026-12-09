@@ -137,6 +137,16 @@ adb shell pm clear com.aethon.orion 2>&1 | sed 's/^/  pm clear: /' || true
 adb shell pm grant com.aethon.orion android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 adb shell appops set com.aethon.orion REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
 
+# The device has to have bars to measure before anything is asked to reserve them. Without a cutout
+# the honest top inset is zero, and a zero proves nothing either way; without gesture navigation the
+# bottom is the same. Both are set before the first launch, so the app's own insets line reflects
+# them, and the count is printed so a device with no cutout cannot pass silently.
+for ov in com.android.internal.display.cutout.emulation.tall com.android.internal.systemui.navbar.gestural; do
+  adb shell cmd overlay enable "$ov" >/dev/null 2>&1 || echo "NOTE: could not enable $ov"
+done
+sleep 2
+echo "--- bars on this device: $(adb shell cmd overlay list 2>/dev/null | grep -c '\[x\].*cutout.emulation') cutout overlay(s), navigation mode $(adb shell settings get secure navigation_mode 2>/dev/null | tr -d '\r')"
+
 adb shell am start -W -n com.aethon.orion/.MainActivity | tail -5
 # How long the launcher takes to appear on a clean install, sampled without touching the
 # grid: one reading at each of 1, 2, 4 and 8 seconds after the start.
@@ -487,6 +497,62 @@ if [ "$SAFE_RC" = "3" ]; then
   exit 1
 fi
 
+# --- the wrapper's insets, as the page sees them -----------------------------------------------
+# Ported out of orion-android-src/gate/insets.sh when that gate was retired: it was the one check
+# that the host bridge is reachable at all, and it caught a reading of host=none that a count of the
+# literal string "host=" had passed.
+echo "--- the safe area's own numbers"
+FOCUS=$(adb shell dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus' || true)
+echo "  focus: ${FOCUS:-no mCurrentFocus line}"
+case "$FOCUS" in
+  *com.aethon.orion*) echo "  PASS: the app is the focused window, so what follows is about the app" ;;
+  *) echo "  FAIL: the app is not the focused window, so nothing measured from here is evidence about it"; exit 1 ;;
+esac
+LINE=$(adb logcat -d 2>/dev/null | grep -o '\[insets\].*' | tail -1 || true)
+echo "  the page's insets line: ${LINE:-none}"
+[ -n "$LINE" ] || { echo "  FAIL: the page printed no [insets] line, so the wrapper's insets were not measured"; exit 1; }
+HOST=$(printf '%s' "$LINE" | sed -n 's/.*host=\([^ ]*\).*/\1/p')
+case "$HOST" in
+  none|error|'') echo "  FAIL: window.ORION_HOST.insets() is not reachable from the page, so the wrapper's insets are unverified"; exit 1 ;;
+esac
+# The value arrives double-encoded: the page's own JSON.stringify is escaped again when it is built
+# into the log line, so "bottom":84 reaches here as \"bottom\":84 inside outer quotes.
+INSETS=$(python3 - "$LINE" <<'PYINS'
+import json, re, sys
+line = sys.argv[1]
+m = re.search(r"host=(\S+)", line)
+val = m.group(1) if m else ""
+d = {}
+for _ in range(3):
+    try:
+        d = json.loads(val)
+    except Exception:
+        break
+    if isinstance(d, dict):
+        break
+    if isinstance(d, str):
+        val = d
+        d = {}
+    else:
+        d = {}
+        break
+print(json.dumps(d) if isinstance(d, dict) else '{}')
+PYINS
+)
+echo "  host insets: $INSETS"
+HB=$(printf '%s' "$INSETS" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("bottom",""))' 2>/dev/null || true)
+HT=$(printf '%s' "$INSETS" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("top",""))' 2>/dev/null || true)
+if [ -n "$HB" ] && [ "$HB" -gt 0 ] 2>/dev/null; then
+  echo "  PASS: the wrapper reports a real bottom inset of $HB px on a device with a gesture bar"
+else
+  echo "  FAIL: the wrapper's host bottom is ${HB:-missing}, on a device with a gesture bar"; exit 1
+fi
+if [ -n "$HT" ] && [ "$HT" -gt 0 ] 2>/dev/null; then
+  echo "  PASS: the wrapper reports a real top inset of $HT px under the cutout"
+else
+  echo "  NOTE: the host top is ${HT:-missing}; no cutout reached the window"
+fi
+
 # --- the four bridges 0.5.0 adds ---------------------------------------------------------------
 # Until 0.5.0 the page asked for four things and got nothing: camera and microphone, a link that
 # wants its own window, a download, and a notification. Each one is asked here from the page's own
@@ -679,6 +745,15 @@ for SIZE in 844x390 800x360; do
   echo "  $SIZE: ${L:-no layout line}"
   if [ -z "$L" ]; then echo "FAIL: the app reported no layout at $SIZE"; exit 1; fi
   W=$(lf "$L" w); SW=$(lf "$L" sw); H=$(lf "$L" h)
+  # The capture has to be the app. A leg once passed with a portrait screenshot in it, and a
+  # capture of the launcher or of a dialog is not evidence about the app: this is the one assertion
+  # the retired insets gate made at the capture itself that run.sh did not.
+  FOCUS=$(adb shell dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus' || true)
+  case "$FOCUS" in
+    *com.aethon.orion*) echo "  focus at the capture: $FOCUS" ;;
+    *) echo "  FAIL: at $SIZE the app is not the focused window, so this capture is not about the app"
+       echo "  ${FOCUS:-no mCurrentFocus line}"; exit 1 ;;
+  esac
   adb shell screencap -p "/sdcard/orion-$SIZE.png" >/dev/null 2>&1 || true
   adb pull "/sdcard/orion-$SIZE.png" "ev/orion-landscape-$SIZE.png" >/dev/null 2>&1 || true
   D=$((W - PW))
@@ -718,6 +793,12 @@ if [ "$W" -le "$H" ]; then
   echo "FAIL: held upright the app is ${W}x${H}, a portrait column; the requirement is a landscape desktop layout"
   exit 1
 fi
+FOCUS=$(adb shell dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus' || true)
+case "$FOCUS" in
+  *com.aethon.orion*) echo "  focus at the capture: $FOCUS" ;;
+  *) echo "  FAIL: held upright the app is not the focused window, so this capture is not about the app"
+     echo "  ${FOCUS:-no mCurrentFocus line}"; exit 1 ;;
+esac
 adb shell screencap -p /sdcard/orion-turned.png >/dev/null 2>&1 || true
 adb pull /sdcard/orion-turned.png ev/orion-held-upright-landscape.png >/dev/null 2>&1 || true
 echo "PASS: the phone was held upright and the app stayed landscape at ${W}x${H}"
