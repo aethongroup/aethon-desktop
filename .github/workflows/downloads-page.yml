@@ -260,5 +260,7 @@ jobs:
               if not plats:
                   print(f"{p}: no release published")
                   continue
-              print(f"{p}: {b['version']} on {', '.join(sorted(plats))}")
+              # One line per product, and every version on it names its platform: a product has no
+              # single version, and a summary that printed one would be the same defect the feed just lost.
+              print(f"{p}: " + ", ".join(f"{os} {v['version']}" for os, v in sorted(plats.items())))
           PY
