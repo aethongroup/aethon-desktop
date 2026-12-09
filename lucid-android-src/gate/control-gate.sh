@@ -21,6 +21,7 @@ OUT="${OUT:-/tmp/lucid-control}"
 ADB="${ADB:-adb}"
 T0=$(date +%s)
 FAILS=0
+WIFI_OUTCOME=unknown
 mkdir -p "$OUT"
 elapsed() { echo "+$(( $(date +%s) - T0 ))s"; }
 adb_t() { timeout "${ADB_TIMEOUT:-90}" "$ADB" "$@"; }
@@ -80,6 +81,30 @@ shot() {
 }
 
 wifi_state() { adb_t shell settings get global wifi_on 2>/dev/null | tr -d '\r'; }
+
+# The app's own ending line for the last task: "task ended <kind>: <sentence>".
+ending_line() { adb_t logcat -d 2>/dev/null | grep -o "LUCID-Control: task ended [a-z]*: .*" | tail -1 | sed 's/^LUCID-Control: //'; }
+
+# Which ending happened? Two facts must not share a word: the app pressed the switch and the state did
+# not move, and the app ended by handing the tap to the person. Only the first is a defect, so the gate
+# reads the app's own sentence instead of inferring from wifi_on alone.
+#   TURNED_ON      the Wi-Fi reads on after the task
+#   FALLBACK       the app's own sentence hands the tap to the person (by design in the build that has it)
+#   APP_FAILED     the app ended with its own failure sentence
+#   PRESSED_NOOP   the app ended done and the Wi-Fi stayed off - it tried and nothing changed
+#   UNKNOWN        no ending line, so the gate cannot say what the task did
+wifi_outcome() { # ending_line wifi_on
+  local line="${1:-}" on="${2:-}"
+  case "$line" in
+    *"Tap the switch"*|*"tap the Wi-Fi switch"*|*"still open"*|*"Waiting for you"*) echo FALLBACK; return ;;
+    *"task ended failed:"*|*"Could not find the Wi-Fi switch"*|*"would not take a press"*) echo APP_FAILED; return ;;
+  esac
+  if [ "$on" = "1" ]; then echo TURNED_ON; return; fi
+  case "$line" in
+    *"task ended done:"*) echo PRESSED_NOOP; return ;;
+  esac
+  echo UNKNOWN
+}
 
 wait_wifi() { # want timeout_s
   local want="$1" end=$(( $(date +%s) + $2 )) got
@@ -417,9 +442,20 @@ adb_t shell dumpsys notification 2>/dev/null | grep -qi "Stop" \
   && note "the notification carries a Stop action" \
   || fail "the notification has no Stop action, so stop is not reachable from another app"
 if wait_wifi 1 40; then
-  note "wifi_on after the task: $(wifi_state) - the task turned it on"
+  WIFI_OUTCOME=TURNED_ON
+  note "wifi_on after the task: $(wifi_state) - the app pressed the switch and the Wi-Fi came on (its ending: $(ending_line))"
 else
-  fail "Wi-Fi never came on: the task did not do the thing it says it does (wifi_on=$(wifi_state))"
+  WIFI_OUTCOME=$(wifi_outcome "$(ending_line)" "$(wifi_state)")
+  case "$WIFI_OUTCOME" in
+    FALLBACK)
+      note "the app ended by handing the tap to the person, not by pressing the switch: $(ending_line). This is its own outcome, not a Wi-Fi failure - but it is also not the app turning the Wi-Fi on, and the RESULT line says wifi=fallback so nobody reads this run as a press that worked." ;;
+    APP_FAILED)
+      fail "the app ended with its own failure sentence and the Wi-Fi stayed off: $(ending_line) (wifi_on=$(wifi_state))" ;;
+    PRESSED_NOOP)
+      fail "the app ended done and the Wi-Fi stayed off: it pressed the switch (or tried to) and the state did not change (ending: $(ending_line), wifi_on=$(wifi_state))" ;;
+    *)
+      fail "no ending line from the app and the Wi-Fi stayed off, so this run cannot say what the task did (wifi_on=$(wifi_state))" ;;
+  esac
 fi
 sleep 2
 shot task-done-412
@@ -584,9 +620,13 @@ adb_t shell svc wifi disable >/dev/null 2>&1
 wait_wifi 0 20 || note "wifi did not read as off before the 360 run"
 tap_label "Start the task" || true
 if wait_wifi 1 40; then
-  note "at 360 the task turned the Wi-Fi on as well"
+  note "at 360 the app pressed the switch and the Wi-Fi came on as well"
 else
-  fail "at 360 the task did not turn the Wi-Fi on (wifi_on=$(wifi_state))"
+  W360=$(wifi_outcome "$(ending_line)" "$(wifi_state)")
+  case "$W360" in
+    FALLBACK) note "at 360 the app handed the tap to the person instead of pressing the switch: $(ending_line)" ;;
+    *) fail "at 360 the app did not turn the Wi-Fi on ($W360, ending: $(ending_line), wifi_on=$(wifi_state))" ;;
+  esac
 fi
 shot task-done-360
 
@@ -616,7 +656,7 @@ fi
 # Whether Stop was pressed is a fact the summary needs: a green run where the task finished before the
 # gate could press it has not tested stopping, and must not be summarised as if it had.
 if [ -n "${GITHUB_ENV:-}" ]; then echo "GATE_STOP=$STOP_PRESSED" >> "$GITHUB_ENV"; fi
-IDENT="sdk=${SDK:-unknown} fingerprint=${FP:-unknown} apk_sha256=${APKSHA:-unknown} stop=${STOP_PRESSED}"
+IDENT="sdk=${SDK:-unknown} fingerprint=${FP:-unknown} apk_sha256=${APKSHA:-unknown} stop=${STOP_PRESSED} wifi=${WIFI_OUTCOME:-unknown}"
 # The service being bound is not the same as the service being able to look. On 9 December, on API 34, it
 # was bound for every check and the app's own log said "task ended unreadable: Could not read the screen":
 # a newly added window had no accessibility root at all. Every check that needed a screen then failed, and
