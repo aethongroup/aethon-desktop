@@ -5,18 +5,27 @@
 ; The old data folder is carried over, not dropped: %APPDATA%\Sentrix\data holds the flows
 ; database (sentrix.db) and sentrix.json, and the rest is the Chromium profile behind the saved
 ; language and window state. It is copied to %APPDATA%\IDENT first, and the old folder is only
-; removed when that copy succeeded.
+; removed when the file count proves the copy landed.
 ;
 ; The old uninstaller is run from a copy in %TEMP%, so it is not deleting the directory it is
-; executing out of, and it is bounded: an uninstaller that stops to ask something must not hang
-; the install. What it left behind is written to the hook log before anything is cleaned up.
+; executing out of. It is bounded: 120s for the uninstaller and 180s for robocopy, each killed as
+; a process tree if it overruns, so an uninstaller that stops to ask something cannot hang the
+; install. Anything it leaves in the uninstall keys is removed directly, once, with the reason
+; logged, instead of being retried by running the uninstaller again.
+;
+; Every stage writes a whole line with a timestamp before it starts and after it ends, to
+; %TEMP%\ident-migrate.log, and the hook folds that log into %TEMP%\ident-hook.log when the
+; script returns. A run that stops partway therefore says which stage it was in: the previous
+; hook wrote its log in a way that left two half lines and no stage, which is why the 2.2.24
+; failure could not be placed.
 ;
 ; The work is done by a script written to %TEMP% and run once, rather than by NSIS instructions
 ; in this hook: the installer's own registers and stack belong to electron-builder's template.
 
 !macro customInit
-  ; $0 and $9 are shared scratch registers: keep both across anything the hook calls
   Push $0
+  Push $1
+  Push $8
   Push $9
   FileOpen $9 "$TEMP\ident-hook.log" w
   FileWrite $9 "hook start$\r$\n"
@@ -24,27 +33,98 @@
 
   FileOpen $9 "$TEMP\ident-migrate.ps1" w
   FileWrite $9 "$$ErrorActionPreference='SilentlyContinue'$\r$\n"
-  FileWrite $9 "Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force$\r$\n"
+  FileWrite $9 "$$log=$$env:TEMP+'\ident-migrate.log'$\r$\n"
+  FileWrite $9 "$$sw=[Diagnostics.Stopwatch]::StartNew()$\r$\n"
+  FileWrite $9 "function L([string]$$m){ Add-Content -LiteralPath $$log -Value ('['+$$sw.Elapsed.TotalSeconds.ToString('0.0')+'s] '+$$m) -Encoding UTF8 }$\r$\n"
+  FileWrite $9 "L 'migrate start'$\r$\n"
   FileWrite $9 "$$roots=@('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall')$\r$\n"
+  FileWrite $9 "Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue$\r$\n"
+  FileWrite $9 "L 'sentrix processes stopped'$\r$\n"
   FileWrite $9 "$$self=(Get-Process -Id (Get-CimInstance Win32_Process -Filter ('ProcessId='+$$PID)).ParentProcessId -ErrorAction SilentlyContinue).Path$\r$\n"
-  FileWrite $9 "foreach($$r in $$roots){ Get-ChildItem $$r -ErrorAction SilentlyContinue | ForEach-Object { $$p=Get-ItemProperty $$_.PSPath -ErrorAction SilentlyContinue; if($$p -and $$p.DisplayName -like 'Sentrix*'){ $$u=''; if($$p.UninstallString){ $$u=($$p.UninstallString).Trim([char]34) }; if($$u -and $$self -and ($$u -ieq $$self)){ Write-Output ('skip: this installer, '+$$u) } elseif($$u){ $$exe=$$u; if($$u -match '^(.+?[.]exe)'){ $$exe=$$Matches[1] }; $$tmp=$$env:TEMP+'\sentrix-old-uninstall.exe'; try{ Copy-Item -LiteralPath $$exe -Destination $$tmp -Force -ErrorAction Stop }catch{ $$tmp=$$exe }; Write-Output ('uninstaller: '+$$tmp); Write-Output ('uninstaller start '+$$tmp); $$pr=Start-Process -FilePath $$tmp -ArgumentList '/S' -PassThru -ErrorAction SilentlyContinue; if($$pr){ if(-not $$pr.WaitForExit(60000)){ Write-Output 'uninstaller did not finish in 60s, killing it'; try{ $$pr.Kill() }catch{} } else { Write-Output ('uninstaller exit '+$$pr.ExitCode) } } }; Remove-Item $$_.PSPath -Recurse -Force -ErrorAction SilentlyContinue } } }$\r$\n"
-  FileWrite $9 "$$e2=@(); foreach($$r in $$roots){ $$e2+=@(Get-ChildItem $$r -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $$_.PSPath -ErrorAction SilentlyContinue } | Where-Object { $$_ -and $$_.DisplayName -like 'Sentrix*' }) }; Write-Output ('entries left after uninstaller: '+$$e2.Count)$\r$\n"
+  FileWrite $9 "L ('this installer: '+$$self)$\r$\n"
+  FileWrite $9 "$$found=@()$\r$\n"
+  FileWrite $9 "foreach($$r in $$roots){ Get-ChildItem $$r -ErrorAction SilentlyContinue | ForEach-Object { $$p=Get-ItemProperty $$_.PSPath -ErrorAction SilentlyContinue; if($$p -and $$p.DisplayName -like 'Sentrix*'){ $$found+=[pscustomobject]@{Key=$$_.PSPath;Name=$$p.DisplayName;Un=$$p.UninstallString} } } }$\r$\n"
+  FileWrite $9 "L ('old entries found: '+$$found.Count)$\r$\n"
+  FileWrite $9 "foreach($$e in $$found){ L ('entry: '+$$e.Name+' | '+$$e.Un) }$\r$\n"
+  FileWrite $9 "if($$found.Count -gt 0){$\r$\n"
+  FileWrite $9 "  $$e=$$found[0]$\r$\n"
+  FileWrite $9 "  $$u=''$\r$\n"
+  FileWrite $9 "  if($$e.Un){ $$u=($$e.Un).Trim([char]34) }$\r$\n"
+  FileWrite $9 "  if($$u -match '^(.+?[.]exe)'){ $$u=$$Matches[1] }$\r$\n"
+  FileWrite $9 "  if($$u -and $$self -and ($$u -ieq $$self)){ L ('skip: this installer, '+$$u) }$\r$\n"
+  FileWrite $9 "  elseif($$u){$\r$\n"
+  FileWrite $9 "    $$tmp=$$env:TEMP+'\sentrix-old-uninstall.exe'$\r$\n"
+  FileWrite $9 "    Copy-Item -LiteralPath $$u -Destination $$tmp -Force -ErrorAction SilentlyContinue$\r$\n"
+  FileWrite $9 "    if(-not (Test-Path $$tmp)){ $$tmp=$$u }$\r$\n"
+  FileWrite $9 "    L ('uninstaller: '+$$tmp)$\r$\n"
+  FileWrite $9 "    $$out=$$env:TEMP+'\sentrix-old-uninstall.out'$\r$\n"
+  FileWrite $9 "    $$pr=Start-Process -FilePath $$tmp -ArgumentList '/S' -PassThru -RedirectStandardOutput $$out -RedirectStandardError ($$out+'.err') -ErrorAction SilentlyContinue$\r$\n"
+  FileWrite $9 "    if($$pr){$\r$\n"
+  FileWrite $9 "      L ('uninstaller started pid '+$$pr.Id)$\r$\n"
+  FileWrite $9 "      if($$pr.WaitForExit(120000)){ L ('uninstaller exit '+$$pr.ExitCode) }$\r$\n"
+  FileWrite $9 "      else{$\r$\n"
+  FileWrite $9 "        L 'uninstaller still running at 120s, killing the tree'$\r$\n"
+  FileWrite $9 "        & taskkill /T /F /PID $$pr.Id 2>&1 | ForEach-Object { L ('taskkill: '+$$_) }$\r$\n"
+  FileWrite $9 "        L ('uninstaller killed, exit '+$$pr.ExitCode)$\r$\n"
+  FileWrite $9 "      }$\r$\n"
+  FileWrite $9 "      L ('uninstaller output tail: '+((Get-Content -LiteralPath $$out -Tail 5 -ErrorAction SilentlyContinue) -join ' / '))$\r$\n"
+  FileWrite $9 "    } else { L 'uninstaller did not start' }$\r$\n"
+  FileWrite $9 "  } else { L 'entry has no UninstallString, nothing to run' }$\r$\n"
+  FileWrite $9 "} else { L 'no old entry, nothing to uninstall' }$\r$\n"
+  FileWrite $9 "$$left=@()$\r$\n"
+  FileWrite $9 "foreach($$r in $$roots){ Get-ChildItem $$r -ErrorAction SilentlyContinue | ForEach-Object { $$p=Get-ItemProperty $$_.PSPath -ErrorAction SilentlyContinue; if($$p -and $$p.DisplayName -like 'Sentrix*'){ $$left+=$$_.PSPath } } }$\r$\n"
+  FileWrite $9 "L ('entries left after uninstaller: '+$$left.Count)$\r$\n"
+  FileWrite $9 "foreach($$k in $$left){ L ('removing stale key directly: '+$$k); Remove-Item -LiteralPath $$k -Recurse -Force -ErrorAction SilentlyContinue }$\r$\n"
+  FileWrite $9 "$$left2=@()$\r$\n"
+  FileWrite $9 "foreach($$r in $$roots){ Get-ChildItem $$r -ErrorAction SilentlyContinue | ForEach-Object { $$p=Get-ItemProperty $$_.PSPath -ErrorAction SilentlyContinue; if($$p -and $$p.DisplayName -like 'Sentrix*'){ $$left2+=$$_.PSPath } } }$\r$\n"
+  FileWrite $9 "L ('entries left after direct removal: '+$$left2.Count)$\r$\n"
   FileWrite $9 "$$old=$$env:APPDATA+'\Sentrix'; $$new=$$env:APPDATA+'\IDENT'$\r$\n"
-  FileWrite $9 "if(Test-Path $$old){ New-Item -ItemType Directory -Force $$new | Out-Null; Write-Output ('copy start '+$$old+' -> '+$$new)$\r$\n"
-  FileWrite $9 "robocopy $$old $$new /E /XO /NFL /NDL /NJH /NJS /R:1 /W:1 | Out-Null; if($$LASTEXITCODE -lt 8){ Remove-Item $$old -Recurse -Force -ErrorAction SilentlyContinue; Write-Output 'data copied to IDENT, old folder removed' } else { Write-Output ('copy failed, old folder kept, robocopy '+$$LASTEXITCODE) } }$\r$\n"
+  FileWrite $9 "if(Test-Path $$old){$\r$\n"
+  FileWrite $9 "  New-Item -ItemType Directory -Force $$new | Out-Null$\r$\n"
+  FileWrite $9 "  L ('copy start '+$$old+' -> '+$$new)$\r$\n"
+  FileWrite $9 "  $$rc=Start-Process -FilePath 'robocopy' -ArgumentList @($$old,$$new,'/E','/XO','/NFL','/NDL','/NJH','/NJS','/R:1','/W:1') -PassThru -WindowStyle Hidden -ErrorAction SilentlyContinue$\r$\n"
+  FileWrite $9 "  if($$rc){$\r$\n"
+  FileWrite $9 "    if($$rc.WaitForExit(180000)){ L ('robocopy exit '+$$rc.ExitCode) }$\r$\n"
+  FileWrite $9 "    else{ L 'robocopy still running at 180s, killing it'; & taskkill /T /F /PID $$rc.Id 2>&1 | ForEach-Object { L ('taskkill: '+$$_) }; L 'robocopy killed' }$\r$\n"
+  FileWrite $9 "  } else { L 'robocopy did not start' }$\r$\n"
+  FileWrite $9 "  $$oldN=@(Get-ChildItem $$old -Recurse -File -ErrorAction SilentlyContinue).Count$\r$\n"
+  FileWrite $9 "  $$newN=@(Get-ChildItem $$new -Recurse -File -ErrorAction SilentlyContinue).Count$\r$\n"
+  FileWrite $9 "  L ('files: old '+$$oldN+', new '+$$newN)$\r$\n"
+  FileWrite $9 "  if($$newN -gt 0 -and $$newN -ge $$oldN){ L 'copy verified, removing old folder'; Remove-Item $$old -Recurse -Force -ErrorAction SilentlyContinue }$\r$\n"
+  FileWrite $9 "  else { L 'copy not verified, old folder kept' }$\r$\n"
+  FileWrite $9 "} else { L 'no old data folder' }$\r$\n"
   FileWrite $9 "Remove-Item ($$env:LOCALAPPDATA+'\Programs\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
+  FileWrite $9 "L 'old program folder removed'$\r$\n"
   FileWrite $9 "Remove-Item ($$env:LOCALAPPDATA+'\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
+  FileWrite $9 "L ('migrate done in '+$$sw.Elapsed.TotalSeconds.ToString('0.0')+'s')$\r$\n"
   FileClose $9
 
   FileOpen $9 "$TEMP\ident-hook.log" a
-  FileWrite $9 "script written, running it$\r$\n"
+  FileWrite $9 "script written to $TEMP\ident-migrate.ps1, running it$\r$\n"
   FileClose $9
-  nsExec::ExecToLog 'cmd /c powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$TEMP\ident-migrate.ps1" >> "$TEMP\ident-ps.log" 2>&1'
+  nsExec::ExecToLog 'cmd /c powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "$TEMP\ident-migrate.ps1" >> "$TEMP\ident-ps.log" 2>&1 < NUL'
   Pop $0
-  Pop $9
-  Pop $0
+
   FileOpen $9 "$TEMP\ident-hook.log" a
-  FileWrite $9 "script returned$\r$\n"
+  FileWrite $9 "script returned code $0$\r$\n"
+  ; Fold the migration log in, line by line, so the evidence the gate collects carries the stage
+  ; the script reached without anyone having to find %TEMP%\ident-migrate.log on the host.
+  ClearErrors
+  FileOpen $8 "$TEMP\ident-migrate.log" r
+  ident_migrate_copy:
+    ClearErrors
+    FileRead $8 $1
+    IfErrors ident_migrate_done
+    FileWrite $9 $1
+    Goto ident_migrate_copy
+  ident_migrate_done:
+  FileClose $8
+  FileWrite $9 "hook end$\r$\n"
   FileClose $9
+
   Delete "$TEMP\ident-migrate.ps1"
+  Pop $9
+  Pop $8
+  Pop $1
+  Pop $0
 !macroend
