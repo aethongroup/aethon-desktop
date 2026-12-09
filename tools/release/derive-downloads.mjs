@@ -410,9 +410,12 @@ for (const product of Object.keys(PRODUCTS)) {
         platforms[os].versionSource = r.versionSource || null;
         if (r.versionNote) platforms[os].versionNote = r.versionNote;
       }
-    } else if (os === 'web' && webLineFor(product)) {
-      platforms.web = webLineFor(product);
     }
+    /* No web release means no web row. The generator used to write one pointing at the product's
+       marketing page, which is a URL that is not a download wearing a download's clothes: the feed
+       said "here is the web build" and handed a browser a page. The page still explains the gap in
+       words (webLineFor feeds that text); the JSON simply has no web platform, and the feed check
+       now fails any row whose URL does not end in the file it names. */
   }
   // No product-level version, on purpose. "The version of LUCID" is not a thing that exists: the
   // desktop, Android and web lines move independently, and a single number here answered whichever
