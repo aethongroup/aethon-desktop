@@ -94,16 +94,16 @@ jobs:
           import json,sys,os
           d=json.load(open(sys.argv[1]))
           assert 'product' in d and 'generated' in d, 'missing keys in ' + sys.argv[1]
-          for os,v in (d.get('platforms') or {}).items():
+          for plat,v in (d.get('platforms') or {}).items():
               url=v.get('url','')
-              assert url.startswith('https://aethon-dl.aethongroup.workers.dev/gh/'), 'bad url for ' + os
+              assert url.startswith('https://aethon-dl.aethongroup.workers.dev/gh/'), 'bad url for ' + plat
               f=v.get('file')
-              assert f, 'no file for ' + os
+              assert f, 'no file for ' + plat
               # A row must name a file that comes down. A URL ending in a page, or one whose last
               # segment is not the file it names, is a download link that is not a download: that is
               # how a product with no web build came to publish a link to its own marketing page.
-              assert url.endswith('/' + f), 'url for %s does not end in its file: %s' % (os, url)
-              assert os.path.splitext(f)[1] or f.endswith('.tar.gz'), 'file for %s names no file: %s' % (os, f)
+              assert url.endswith('/' + f), 'url for %s does not end in its file: %s' % (plat, url)
+              assert os.path.splitext(f)[1] or f.endswith('.tar.gz'), 'file for %s names no file: %s' % (plat, f)
           PY
             N=$((N+1))
           done
