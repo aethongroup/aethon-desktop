@@ -57,12 +57,20 @@ const pkg = readFileSync(join(template, 'package.json.tmpl'), 'utf8')
 JSON.parse(pkg); // refuse to write a package.json that is not JSON
 writeFileSync(join(out, 'package.json'), pkg);
 
+// site here is the same provenance value. main.js reads product, background and serveScheme and nothing
+// else; the page it shows comes from ./renderer inside the package, so an unreachable address cannot
+// change what the app displays.
 writeFileSync(join(out, 'app-config.json'), JSON.stringify({ product, site, background, serveScheme: arg('serve-scheme', false) || '' }, null, 2));
 
 cpSync(renderer, join(out, 'renderer'), { recursive: true });
+// site is provenance, not a dependency: it records the address the shell was fetched from, so a package
+// found in a year can be traced to the deploy that produced it. Nothing in the shell reads it to fetch
+// anything - the window loads the copy inside the package - and this field must never become the thing
+// that decides what the app shows. version.json and app-config.json are the two places it appears.
 writeFileSync(join(out, 'renderer', 'version.json'), JSON.stringify({
   product,
   version,
+  site,
   commit: process.env.GITHUB_SHA || '',
   built_at: new Date().toISOString()
 }, null, 1));
