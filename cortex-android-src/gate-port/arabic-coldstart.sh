@@ -1,4 +1,13 @@
 #!/usr/bin/env bash
+#
+# THE TIMINGS FROM THIS PROBE ARE NOT PRODUCT MEASUREMENTS. Same APK, same emulator image, same probe,
+# an hour apart: 3.3-5.0 s in one run and 13.47 s in the next, with the Arabic strip never reaching the
+# header inside 8.46 s. The runner has no GPU, the emulator substitutes renderer modes without saying so
+# ("Selected GPU option 'angle_indirect' is not valid, switching to 'auto' mode"), and screenrecord only
+# writes a frame when the surface updates - so twelve static seconds is either the app not painting or
+# the emulator not getting CPU, and the artifact cannot tell you which. Quote these numbers nowhere.
+# The startup numbers that matter come from the app itself: About > Speed, recorded per cold start on
+# the device in someone's hand (src/startup.js).
 # The first painted frame, in Arabic, inside the wrapper.
 #
 # The web proof (Chrome's own screencast) shows the page paints Arabic first. This asks the same question
