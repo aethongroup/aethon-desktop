@@ -1,4 +1,9 @@
-"""Check the EON web tree against its manifest, and the live host against the same manifest.
+"""Check the recovered EON web tree against its manifest, and the live host against the same manifest.
+
+The deploy itself lives in aethongroup/eon (.github/workflows/site-deploy.yml, tools/site-gate.py):
+that repository owns web/, so it owns the deploy. What is kept here is the recovered tree and this
+reader, because they are the diff that proves the new deploy path publishes the same 24 files the live
+origin served on 9 Dec 2026, byte for byte.
 
 Two jobs, one reader:
   --tree   every file in eon-web/ has the byte length and sha256 the manifest records, and every file
