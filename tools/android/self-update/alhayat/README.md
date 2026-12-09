@@ -27,7 +27,14 @@ which avoids inventing a component name:
       -f feed_json=tools/android/self-update/alhayat/version.json \
       -f expect_vcode=3 -f expect_vname=1.2 \
       -f logcat_tag=AlHayatFileCheck \
-      -f offer_path='Room|غرفة>menu>App update|تحديث التطبيق'
+      -f offer_path='Room|غرفة>menu>App update|تحديث التطبيق' \
+      -f persist_log_expect='kept=0'
+
+The app's own persistence line says `kept=0` on a fresh install, because it has nothing to keep, and
+that is the assertion for these fixtures: an unreadable data directory logs a different line. Without
+`persist_log_expect` the proof looks for the first product's `readable=true kept=1` and fails here for a
+reason that is about the expectation, not the app. Run 48314463654 failed this check with the line
+`I AlHayatFileCheck: kept=0` in the log.
 
 ## The route to the offer, because this app does not put it on the first screen
 

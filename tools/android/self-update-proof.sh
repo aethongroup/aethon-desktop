@@ -23,6 +23,8 @@
 #   EXPECT_VNAME     the versionName it must carry (optional)
 #   ACTIVITY         launch component (optional; monkey launches the app otherwise)
 #   LOGCAT_TAG       logcat tag to read the persistence line from (optional)
+#   PERSIST_EXPECT   substrings that line must contain, space separated (optional; default below). The
+#                    app's own words, so data: AlHayat logs "kept=0" on a fresh install.
 #   PERSISTENCE      "false" to skip the file-survives-the-update check (default: run it)
 #   OFFER_PATH       the route to the offer, as label sets separated by '>', tapped in order, for a
 #                    product that keeps the offer behind its own menu rather than on the screen the
@@ -41,6 +43,7 @@ EXPECT_VNAME=${EXPECT_VNAME:-}
 ACTIVITY=${ACTIVITY:-}
 LOGCAT_TAG=${LOGCAT_TAG:-}
 PERSISTENCE=${PERSISTENCE:-true}
+PERSIST_EXPECT=${PERSIST_EXPECT:-readable=true kept=1}
 
 EV=${EV:-ev}
 mkdir -p "$EV"
@@ -191,7 +194,11 @@ PY
 }
 
 installed_vcode() {
-  adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionCode | tr -dc '0-9\n' | head -1
+  # The number, not every number on the line. dumpsys prints "versionCode=3 minSdk=21 targetSdk=33", and
+  # stripping everything but digits turned that into 32133 - a value that is present, plausible and wrong.
+  # Run 48314463654 reported "versionCode 32133, expected 3" for an app that had in fact updated to the
+  # right build, so the check could not go green for any package whose dumpsys line carries more numbers.
+  adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -o 'versionCode=[0-9]\+' | sed 's/versionCode=//'
 }
 installed_vname() {
   adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionName | sed 's/.*versionName=//' | tr -d '\r' | head -1
@@ -348,11 +355,19 @@ if [ -n "$PUSHED_SHA" ]; then
 fi
 if [ -n "$LOGCAT_TAG" ]; then
   LINE=$(adb logcat -d -s "$LOGCAT_TAG" 2>/dev/null | tail -5 | tr '\n' ' ')
-  case "$LINE" in
-    *readable=true*kept=1*) pass "persistence-grant" "$LINE" ;;
-    "") couldnot "persistence-grant" "the app logged nothing under tag $LOGCAT_TAG" ;;
-    *) fail "persistence-grant" "$LINE" ;;
-  esac
+  # What the app is expected to have logged is the product's own words, so it is data like the offer
+  # labels. PERSIST_EXPECT carries the substrings that must all appear, space separated. The default is
+  # the line the first product wrote. AlHayat logs "kept=0" on a fresh install because it has nothing to
+  # keep, and that is the assertion for these fixtures: an unreadable data directory logs a different
+  # line, so "kept=0" is a statement that the check ran and its storage answered, not that nothing was
+  # checked.
+  MISSING=""
+  for want in $PERSIST_EXPECT; do
+    case "$LINE" in *"$want"*) ;; *) MISSING="$MISSING $want" ;; esac
+  done
+  if [ -z "$LINE" ]; then couldnot "persistence-grant" "the app logged nothing under tag $LOGCAT_TAG"
+  elif [ -z "$MISSING" ]; then pass "persistence-grant" "$LINE"
+  else fail "persistence-grant" "$LINE (missing:$MISSING)"; fi
 fi
 
 adb logcat -d > "$EV/logcat.txt" 2>/dev/null || true
