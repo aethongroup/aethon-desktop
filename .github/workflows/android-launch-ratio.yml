@@ -4,6 +4,25 @@ name: Android cold start, judged against this emulator (launch ratio)
 # recorded the ANR. This mode measures the same launch against a reference app that renders nothing, on
 # the same emulator in the same session, and passes on the ratio. See tools/release/gate/launch-ratio.sh
 # for the numbers and for the list of things a ratio cannot see.
+#
+# FOUR DISPATCHES DIED BEFORE THIS GATE MEASURED ANYTHING. Each was a runner mechanic, not the gate, and
+# each cost a full emulator run to find out. They are kept here so the next failure is recognised:
+#   1. Runs 48275120171 / 48275142231 - the emulator runner hands each LINE of a `script:` block to
+#      /usr/bin/sh -c separately. A multi-line if/fi died with "Syntax error: end of file unexpected
+#      (expecting fi)", and a variable set on one line was gone on the next. Hence launch-ratio-ci.sh:
+#      one file, one line in the workflow.
+#   2. Runs 48275807628 / 48275828308 - every step is its own shell, so a variable set in one step does
+#      not reach the emulator step. The gate failed with "needs APK" while the APK sat on disk. APK and
+#      PKG now travel through GITHUB_ENV.
+#   3. Run 48276510158 - the package id was read with a regex over the binary manifest, which returned a
+#      string that was not the package; adb installed the APK, said Success, and the gate then reported
+#      "com.aethon.omniverse is not installed". aapt2 reads it now, and the gate falls back to the
+#      device's own pm list diff after install.
+#   4. Run 48276530826 - the known-bad variant was installed under com.aethon.refgate.slow while the gate
+#      launched com.aethon.refgate, so the reference was measured twice and S/R=0.80 read as a pass.
+#      build-refapp.sh took the SHORTEST id match. The gate now refuses to measure unless the two
+#      package ids differ, each file matches the hash this run expects, and a build told to stall
+#      reports its own STALL_MS.
 on:
   workflow_dispatch:
     inputs:
@@ -92,6 +111,7 @@ jobs:
           # 48275807628 died at "APK: launch-ratio-ci.sh needs APK" with the APK sitting right there.
           echo "APK=$PWD/app-under-test.apk" >> "$GITHUB_ENV"
           echo "PKG=$PKG" >> "$GITHUB_ENV"
+          echo "APP_SHA256=$(sha256sum app-under-test.apk | cut -d' ' -f1)" >> "$GITHUB_ENV"
       - name: Build the reference app
         run: |
           set -e
@@ -101,6 +121,7 @@ jobs:
           cp "$REFAPK" ./refgate.apk
           echo "REFAPK=$PWD/refgate.apk" >> "$GITHUB_ENV"
           echo "REFPKG=$REFPKG" >> "$GITHUB_ENV"
+          echo "REF_SHA256=$(sha256sum refgate.apk | cut -d' ' -f1)" >> "$GITHUB_ENV"
           echo "reference: $REFPKG"
           sha256sum refgate.apk
       - name: A known-bad build, when the point is to prove the gate can fail
@@ -113,6 +134,11 @@ jobs:
           cp "$SLOWAPK" ./app-under-test.apk
           echo "$SLOWPKG" > apk-package.txt
           echo "PKG=$SLOWPKG" >> "$GITHUB_ENV"
+          # The app under test is now a different file, so the hash the gate checks against changes
+          # with it. The gate also asserts the build reports STALL_MS=4000 before launch 1.
+          echo "APP_SHA256=$(sha256sum app-under-test.apk | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          echo "EXPECT_STALL_MS=4000" >> "$GITHUB_ENV"
+          echo "the app under test is the 4 s stalled reference: $SLOWPKG (expected, not assumed)"
           echo "app under test is the 4 s stalled reference: $SLOWPKG"
           sha256sum app-under-test.apk
       - name: The gate, on the emulator

@@ -31,6 +31,9 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         // Only a build made with -PrefStall=<ms> sleeps here: that build exists to prove the gate can
         // fail, and it is installed as com.aethon.refgate.slow so it never stands in for the real one.
+        // Logged on every build, zero included: the gate reads this line and asserts the number it
+        // expects before it measures anything. A stall that only exists in a comment is not a stall.
+        Log.i(TAG, "refstall ms=" + BuildConfig.STALL_MS);
         if (BuildConfig.STALL_MS > 0) {
             SystemClock.sleep(BuildConfig.STALL_MS);
         }

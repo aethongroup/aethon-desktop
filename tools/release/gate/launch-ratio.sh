@@ -51,6 +51,34 @@ echo "=== the two files"
 ls -l "$APK" "$REFAPK" | sed 's/^/  /'
 sha256sum "$APK" "$REFAPK" | sed 's/^/  /'
 
+# PRE-FLIGHT, before anything is installed. Two facts have to hold or nothing below means anything:
+# the two sides are different packages, and each file is the one we meant to measure.
+#
+# This block exists because of run 48276530826. Its slow build was installed as com.aethon.refgate.slow
+# while the gate launched com.aethon.refgate, so the reference was measured twice, the ratio came out
+# 0.80, and it read as a pass. A number from that run is not evidence of anything. Aborting here is
+# the point: do not measure and then interpret, check first.
+APP_SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+REF_SHA=$(sha256sum "$REFAPK" | cut -d' ' -f1)
+PREFLIGHT=0
+if [ "$PKG" = "$REFPKG" ]; then
+  echo "FAIL: the app under test and the reference are both '$PKG'. One install would replace the"
+  echo "      other and the gate would compare an app with itself. Nothing was measured."
+  PREFLIGHT=1
+fi
+if [ -n "${APP_SHA256:-}" ] && [ "$APP_SHA256" != "$APP_SHA" ]; then
+  echo "FAIL: the app under test is $APP_SHA, not the $APP_SHA256 this run was told to measure."
+  echo "      Nothing was measured: a hash that does not match means the file is not the build."
+  PREFLIGHT=1
+fi
+if [ -n "${REF_SHA256:-}" ] && [ "$REF_SHA256" != "$REF_SHA" ]; then
+  echo "FAIL: the reference is $REF_SHA, not the $REF_SHA256 this run was told to measure. Nothing was measured."
+  PREFLIGHT=1
+fi
+[ "$PREFLIGHT" -eq 0 ] || exit 1
+echo "pre-flight: two different packages ($REFPKG vs $PKG), and each file is the one expected"
+echo "            app ${APP_SHA256:-$APP_SHA}  reference ${REF_SHA256:-$REF_SHA}"
+
 # The device's own uptime when the gate starts. This is a host-speed indicator, not the boot duration:
 # the emulator's boot time is logged by the action that starts it, not by the device.
 UPTIME_START=$(adb shell cat /proc/uptime 2>/dev/null | tr -d '\r' | awk '{print int($1)}')
@@ -90,6 +118,24 @@ for t in "$REFPKG" "$PKG"; do
   sleep 5
   adb shell am force-stop "$t" >/dev/null 2>&1
 done
+
+# The stall is a checked fact, not an assumption about bytes. A build made with -PrefStall=<ms> logs
+# refstall ms=<ms> on every launch, and when this run was told to expect one, the number has to be
+# there and has to match before launch 1 is measured.
+if [ -n "${EXPECT_STALL_MS:-}" ]; then
+  STALL_SEEN=$(adb logcat -d 2>/dev/null | grep -o 'refstall ms=[0-9]*' | tail -1 | sed 's/[^0-9]//g')
+  if [ -z "$STALL_SEEN" ]; then
+    echo "FAIL: this run expects a build that stalls ${EXPECT_STALL_MS} ms, and the app under test"
+    echo "      logged no refstall line at all. Nothing was measured."
+    exit 1
+  fi
+  if [ "$STALL_SEEN" != "$EXPECT_STALL_MS" ]; then
+    echo "FAIL: this run expects a stall of ${EXPECT_STALL_MS} ms and the app under test reports"
+    echo "      ${STALL_SEEN} ms. Nothing was measured: the known-bad build is not the bad one."
+    exit 1
+  fi
+  echo "pre-flight: the app under test reports STALL_MS=${STALL_SEEN}, as this run expects"
+fi
 
 # One measured launch. Prints: total_ms wait_ms probe_ms anr_lines crash_lines
 measure() {
