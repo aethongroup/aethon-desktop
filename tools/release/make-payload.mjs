@@ -40,6 +40,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkAssetRefs } from './asset-refs.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const args = {};
@@ -118,6 +119,23 @@ for (const ref of [...pageRefs].sort()) {
   if (!fs.existsSync(path.join(WEB, ref))) fail(`the page loads ${ref} and the web build does not have it`);
 }
 console.log(`page files: ${pageRefs.size} named by index.html, all present`);
+
+// 1b. No file in the build may name a file it does not carry, and no reference that wants a file
+//     may land on a page.
+//
+//     The check above only reads index.html, and only the extensions it lists. That leaves the rest
+//     of the tree unread: a script loaded from viewer.html, a url() in a stylesheet, an import in a
+//     module. On a host that answers unknown paths with the shell, a miss comes back as index.html
+//     with a 200 - /aethon-auth.js arrived as HTML, parsed as JavaScript and threw, while every
+//     deploy log and status code said the site was fine. This is the build-side half of that fix:
+//     the payload refuses to be written if any reference in it resolves to nothing, or to a page
+//     where a script, stylesheet, image or font was asked for.
+const refs = checkAssetRefs(WEB, { quiet: true });
+if (refs.problems.length) {
+  for (const p of refs.problems) console.error(`FAIL ${p.file} asks for ${p.ref} (${p.kind}): ${p.why}`);
+  fail(`${refs.problems.length} reference(s) in the web build resolve to nothing or to an HTML page`);
+}
+console.log(`asset refs: ${refs.checked} checked, every one resolves to a file the build carries`);
 const sw = fs.readFileSync(path.join(WEB, CFG.web.build.file), 'utf8');
 const m = sw.match(new RegExp(CFG.web.build.regex));
 if (!m) fail(`the web build ${CFG.web.build.file} carries no build id (${CFG.web.build.regex})`);
