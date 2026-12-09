@@ -95,13 +95,27 @@ ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
   n=$(grep -o 'text="' "ev/ui-$label.xml" 2>/dev/null | wc -l)
   sha=$(sha256sum "ev/ui-$label.xml" 2>/dev/null | cut -d' ' -f1 || true)
   note "ui dump ev/ui-$label.xml from $dev: $(stat -c%s "ev/ui-$label.xml" 2>/dev/null || echo 0) bytes, $n text nodes"
-  UI_DUMP_TRUSTED=0
+  UI_DUMP_TRUSTED=0; UI_DUMP_ERROR=""
   if ! printf '%s' "$out" | grep -qi 'dumped to'; then
-    note "  the dump did not happen: uiautomator said [${out:-nothing}], so ev/ui-$label.xml is not evidence of this screen"
+    UI_DUMP_ERROR="$out"
+    # Say what happened when there is no text to quote, rather than inventing a word for the message.
+    [ -n "$UI_DUMP_ERROR" ] || UI_DUMP_ERROR="uiautomator printed no error text"
+    note "  the dump did not happen: uiautomator said [$UI_DUMP_ERROR], so ev/ui-$label.xml is not evidence of this screen"
+  elif [ -z "$sha" ]; then
+    # uiautomator said it dumped and there is still no file to hash: that is not a capture either.
+    UI_DUMP_ERROR="uiautomator said it dumped, but ev/ui-$label.xml could not be hashed"
+    note "  the dump did not happen: $UI_DUMP_ERROR"
   else
     UI_DUMP_TRUSTED=1
   fi
-  if [ -n "$sha" ]; then UI_LAST_SHA=$sha; UI_LAST_LABEL=$label; LAST_DUMP_SHA=$sha; LAST_DUMP_FILE="ev/ui-$label.xml"; fi
+  if [ "$UI_DUMP_TRUSTED" = "1" ]; then
+    UI_LAST_SHA=$sha; UI_LAST_LABEL=$label; LAST_DUMP_SHA=$sha; LAST_DUMP_FILE="ev/ui-$label.xml"
+  else
+    # A capture that did not happen must not leave the previous capture's hash in place: that is how
+    # this harness came to compare a stale hash with itself on 9 Dec and print it as a byte-identical
+    # pair, which reads as a finding about the screen when nothing was measured at all.
+    UI_LAST_SHA=""; UI_LAST_LABEL=""
+  fi
   return 0
   grep -o 'text="[^"]*"' "ev/ui-$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -25 | sed 's/^/    /'
 }
@@ -109,16 +123,19 @@ ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
 ui_changed() { # $1 = label; an action before this capture was supposed to change the screen
   local label="$1" before_sha="$UI_LAST_SHA" before_label="$UI_LAST_LABEL"
   ui "$label"
-  if [ -n "$before_sha" ] && [ "$UI_LAST_SHA" = "$before_sha" ]; then
-    # Who owns an unchanged screen depends on whether the dump was real. Two dumps that both said they
-    # dumped and came back identical mean the screen stayed the same, which is a finding about the app;
-    # an identical dump that was never taken is a finding about this harness. They are not the same
-    # failure and neither may be reported as the other.
-    if [ "$UI_DUMP_TRUSTED" = "1" ]; then
-      fail "the screen did not change: the capture for $label is byte-identical to the capture for ${before_label:-the one before it} ($(printf '%s' "$before_sha" | cut -c1-12)) and both dumps reported that they dumped, so the screen was the same after an action that was supposed to change it"
-    else
-      fail "the capture for $label is byte-identical to the capture for ${before_label:-the one before it} ($(printf '%s' "$before_sha" | cut -c1-12)) and the dump did not report a dump, so the harness cannot say what the screen was: one of those two captures is not the screen it claims"
-    fi
+  # Two captures can only be compared when both of them happened. When this one did not, the reason is
+  # uiautomator's own error and the answer is NOT MEASURED - never a comparison against a hash that was
+  # never taken. A dump that did not happen is not evidence about the screen in either direction.
+  if [ "$UI_DUMP_TRUSTED" != "1" ]; then
+    unmeasured "the dump for $label did not happen (uiautomator said [$UI_DUMP_ERROR]), so whether the screen changed was not measured"
+    return 0
+  fi
+  if [ -z "$before_sha" ]; then
+    unmeasured "no trusted dump was taken before $label, so whether the screen changed was not measured"
+    return 0
+  fi
+  if [ "$UI_LAST_SHA" = "$before_sha" ]; then
+    fail "the screen did not change: the capture for $label is byte-identical to the capture for ${before_label:-the one before it} ($(printf '%s' "$before_sha" | cut -c1-12)) and both dumps reported that they dumped, so the screen was the same after an action that was supposed to change it"
   fi
   return 0
 }
@@ -569,17 +586,22 @@ PY
     # and the next step waits for that line instead of a fixed sleep.
     # The whole buffer is kept in a file first, so the counts below are counts of something that
     # exists rather than of a pipeline whose failure would read as zero lines.
-    sheetlog() { adb logcat -d -s STASH:V > ev/sheet-log.txt 2>/dev/null || true; grep -oE 'sheet (open|back|cancelled outside)' ev/sheet-log.txt || true; }
+    # "sheet closed" is the dialog reporting itself dismissed, which is the line that says the sheet
+    # went away rather than that a key arrived, so it is read first.
+    sheetlog() { adb logcat -d -s STASH:V > ev/sheet-log.txt 2>/dev/null || true; grep -oE 'sheet (open|back|cancelled outside|closed)' ev/sheet-log.txt || true; }
     OPEN_BEFORE=$(sheetlog | grep -c 'sheet open')
     BACK_BEFORE=$(sheetlog | grep -c 'sheet back')
     OUT_BEFORE=$(sheetlog | grep -c 'sheet cancelled outside')
-    note "sheet log before back: $OPEN_BEFORE open, $BACK_BEFORE back, $OUT_BEFORE cancelled outside"
+    CLOSED_BEFORE=$(sheetlog | grep -c 'sheet closed')
+    note "sheet log before back: $OPEN_BEFORE open, $BACK_BEFORE back, $OUT_BEFORE cancelled outside, $CLOSED_BEFORE closed"
     adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
     BACKED=''
     for i in 1 2 3 4 5 6; do
       sleep 2
+      CLOSED_NOW=$(sheetlog | grep -c 'sheet closed')
       BACK_NOW=$(sheetlog | grep -c 'sheet back')
       OUT_NOW=$(sheetlog | grep -c 'sheet cancelled outside')
+      if [ "$CLOSED_NOW" -gt "$CLOSED_BEFORE" ]; then BACKED=closed; break; fi
       if [ "$BACK_NOW" -gt "$BACK_BEFORE" ]; then BACKED=back; break; fi
       if [ "$OUT_NOW" -gt "$OUT_BEFORE" ]; then BACKED=outside; break; fi
     done
@@ -642,7 +664,14 @@ PY
       fi
     fi
     if [ -z "$FIELD2" ]; then
-      unmeasured "the sheet did not close by back, by a tap outside it, or by a close control, so a second download was never started and the two-file requirement was not measured. The sheet ignoring back is a finding about the app, and the STASH agent owns that sheet."
+      if [ -n "$BACKED" ]; then
+        # The app's own log is the authority on whether the sheet closed, not a dump that was never
+        # taken: on 9 Dec the log said the sheet closed and this line still printed "the sheet did not
+        # close by back", which accused the app of a trap it does not have.
+        unmeasured "the app's own log says the sheet closed ($BACKED), so the sheet is not what stopped this; but no dump was taken after it (uiautomator said [$UI_DUMP_ERROR]), so the URL field could not be located and a second download was never started: the two-file requirement was not measured"
+      else
+        unmeasured "the sheet did not close by back, by a tap outside it, or by a close control, so a second download was never started and the two-file requirement was not measured. The sheet ignoring back is a finding about the app, and the STASH agent owns that sheet."
+      fi
     else
       B2=$(printf '%s' "$FIELD2" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
       set -- $B2
