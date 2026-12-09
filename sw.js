@@ -1,4 +1,4 @@
-const VERSION = 'mk-v57';
+const VERSION = 'mk-v58';
 const AUD = 'mk-audio-v4';
 
 /* Offline test switch. The cloud browser has no airplane mode, so the only honest way to prove
@@ -41,6 +41,7 @@ const SHELL = [
   'data/qsearch.js',
   'data/qsearch-en.js',
   'data/reciters.js',
+  'data/refdebt.js',
   'data/hadith.js',
   'data/quran.js',
   'manifest.webmanifest',

@@ -1668,6 +1668,18 @@
     if (now) now.textContent = ar ? num(sc) + ' · ' + num(sh) : sc + ' · ' + sh;
   }
 
+  /* Prophet-reference debt, written into data/refdebt.js by check_prophet_refs.js on every
+     deploy: the number a reader sees here is the number the gate measured, never a typed one. */
+  function refDebtLine(ar) {
+    var d = (window.NUR_REFDEBT || {}).debt;
+    if (typeof d !== 'number') return '';
+    var txt = d === 0
+      ? (ar ? 'مراجع الأنبياء: لا شيء متأخر' : 'Prophet references: none outstanding')
+      : (ar ? 'مراجع الأنبياء: ' + num(d) + ' آية لم تُدرج بعد'
+            : 'Prophet references: ' + d + (d === 1 ? ' verse' : ' verses') + ' still to be added');
+    return '<p class="foot" id="refLine" style="padding:8px 2px 0;opacity:.7">' + txt + '</p>';
+  }
+
   function renderSettings() {
     var ar = state.lang === 'ar';
     var th = ls('mk-theme') || 'auto';
@@ -1703,7 +1715,8 @@
         : 'The language lives on the EN button at the top. What you pick here is saved on this device at once.') + '</p>' +
       '<p class="foot" style="padding:8px 2px 0">' + creditHTML() + ' · ' + reciterName() + '</p>' +
       '<p class="foot" id="buildLine" style="padding:8px 2px 0;opacity:.7">' +
-      (ar ? 'النسخة ' : 'Version ') + BUILD + '</p>';
+      (ar ? 'النسخة ' : 'Version ') + BUILD + '</p>' +
+      refDebtLine(ar);
     $('#main').innerHTML = html;
     if (window.NUR_OFF) {
       var val = document.getElementById('offSumVal'), clr = document.getElementById('offClear');

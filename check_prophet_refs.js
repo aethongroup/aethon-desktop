@@ -22,8 +22,8 @@ const byId = {};
 idx.stories.forEach(s => { byId[s.id] = s; });
 
 const KNOWN_GAPS = {
-  // sixteen ayahs name Yaqub and no story range contains one of them (measured 09 Dec)
-  Yaqub: ['2:132','2:133','12:6','12:38']
+  // empty on 09 Dec: Yaqub's four (2:132, 2:133, 12:6, 12:38) are in his story now.
+  // A line goes here only when a verse is measured missing and the fix is still owed.
 };
 
 let fail = 0, covered = 0, known = 0;
@@ -52,4 +52,10 @@ const mentionCount = Object.keys(refs).reduce(function (n, k) { return n + (refs
 console.log('prophet references: ' + Object.keys(refs).length + ' indexed, ' + covered + ' covered, ' +
   known + ' known gaps, ' + fail + ' new faults, ' + mentionCount + ' list verses recorded');
 console.log('prophet reference debt: ' + known + ' narrative ayah(s) missing from a story');
+// The app states the same number to a reader (settings, under the version line), so a cut
+// cannot claim one debt in its notes and carry another. Written here, at the gate, not typed.
+fs.writeFileSync(path.join(SITE, 'data/refdebt.js'), 'window.NUR_REFDEBT=' + JSON.stringify({
+  debt: known, indexed: Object.keys(refs).length, covered: covered, mentions: mentionCount,
+  measured: new Date().toISOString().slice(0, 10)
+}) + ';\n');
 if (fail) process.exit(1);
