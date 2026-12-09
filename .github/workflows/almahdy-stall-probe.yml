@@ -20,6 +20,11 @@ on:
         required: true
         default: '3'
         type: string
+      gpu:
+        description: emulator -gpu mode, the same input the release workflow gives the shared action
+        required: true
+        default: 'swiftshader_indirect'
+        type: string
 
 jobs:
   probe:
@@ -44,3 +49,4 @@ jobs:
           DUMPS: ${{ inputs.dumps }}
         with:
           script: bash almahdy-android-src/gate/stall-probe.sh
+          gpu: ${{ inputs.gpu }}
