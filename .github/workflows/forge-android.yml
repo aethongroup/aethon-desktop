@@ -346,6 +346,17 @@ jobs:
           fi
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "evidence in this run: $(ls ev 2>/dev/null | tr '\n' ' ')" >> "$GITHUB_STEP_SUMMARY"
+          # The emulator's own crash database is the difference between a diagnosis and a guess, so it
+          # goes in the summary a person reads, not only into an artifact they have to know to open.
+          # On 9 Dec it held one file, settings.dat, and no crash record, while the emulator vanished
+          # twice within a minute of the app launching: a process killed, not one that crashed. That
+          # is why this job asks for 4 GB, and the reason has to survive here.
+          if compgen -G "/tmp/android-runner/emu-crash*" >/dev/null; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "emulator crash database: $(du -sh /tmp/android-runner/emu-crash* 2>/dev/null | tr '\n' ' ')" >> "$GITHUB_STEP_SUMMARY"
+            echo "files in it: $(find /tmp/android-runner/emu-crash* -type f 2>/dev/null | tr '\n' ' ')" >> "$GITHUB_STEP_SUMMARY"
+            echo "settings only, no crash record = the emulator was killed, not crashed. That is why the gate step asks for 4 GB of RAM." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Upload the evidence
         if: always()
