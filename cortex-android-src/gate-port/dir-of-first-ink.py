@@ -39,6 +39,13 @@ def first_ink(p, skip_top=SKIP_TOP):
     return None
 
 
+def variety(p):
+    """How many distinguishable tones the frame holds. A blank strip has one, whatever it is."""
+    im = Image.open(p).convert('L').resize((64, 128))
+    tones = {v // 8 for v in im.getdata()}
+    return len(tones)
+
+
 def digest(p):
     with open(p, 'rb') as f:
         return hashlib.sha256(f.read()).hexdigest()
@@ -73,9 +80,14 @@ def main():
         print('FAIL: none of the %d frames in %s carried ink below the status bar' % (len(files), d))
         return 1
     f, y, cx, w, h, skipped = hit
+    # A blank strip can still produce a first-ink frame and a plausible centroid (main, 09:49).
+    tones = variety(f)
+    if tones < 2:
+        print('FAIL: %s is one tone (blank screen), so its ink is not the app' % os.path.basename(f))
+        return 1
     side = 'rtl' if cx < w / 2 else 'ltr'
-    print('%s: first ink at y=%d, x-centroid %.1f of %d -> %s (%d frames, %d row(s) passed over: %s)' % (
-        os.path.basename(f), y, cx, w, side, len(files), len(skipped),
+    print('%s: first ink at y=%d, x-centroid %.1f of %d -> %s (%d frames, %d tones, %d row(s) passed over: %s)' % (
+        os.path.basename(f), y, cx, w, side, len(files), tones, len(skipped),
         ', '.join('%s y=%d' % (why, yy) for yy, why in skipped) or 'none'))
     rc = 0
     if other:
