@@ -56,6 +56,47 @@ import java.util.List;
 public class MainActivity extends Activity {
 
     static final String TAG = "NUR";
+    /**
+     * aapt strips a ".gz" extension from an asset and stores the decompressed bytes under the
+     * stem, so the package cannot carry the eight hadith packs under their real names. It carries
+     * them as data/hd/x.json.gz.bin, which aapt leaves alone, name and gzip bytes together, and
+     * this answers a request for the real name from that file. The mapping itself is GzBinRule:
+     * one rule, no list to drift. A path the rule does not cover goes to the normal asset handler
+     * untouched, so a file that is really on disk under its own name still wins.
+     */
+    private static final class GzBinHandler implements androidx.webkit.WebViewAssetLoader.PathHandler {
+        private final android.content.res.AssetManager assets;
+        private final androidx.webkit.WebViewAssetLoader.PathHandler inner;
+
+        GzBinHandler(android.content.res.AssetManager assets,
+                     androidx.webkit.WebViewAssetLoader.PathHandler inner) {
+            this.assets = assets;
+            this.inner = inner;
+        }
+
+        @Override
+        public android.webkit.WebResourceResponse handle(String path) {
+            String serve = GzBinRule.assetToServe(path, assetExists(path));
+            if (serve != null) {
+                try {
+                    return new android.webkit.WebResourceResponse("application/gzip", null, assets.open(serve));
+                } catch (java.io.IOException e) {
+                    Log.w(TAG, "gzbin-miss " + path + " -> " + serve + " " + e.getMessage());
+                }
+            }
+            return inner.handle(path);
+        }
+
+        /** Is this exact path in the package, as named? The rule only applies when it is not. */
+        private boolean assetExists(String path) {
+            try (java.io.InputStream probe = assets.open(path)) {
+                return true;
+            } catch (java.io.IOException e) {
+                return false;
+            }
+        }
+    }
+
     private androidx.webkit.WebViewAssetLoader assetLoader;
     /* The site is packaged in the APK and served from the app's own origin, not loaded from the
        network. A Capacitor-style https origin rather than file://, because the page registers a
@@ -260,7 +301,8 @@ public class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " Nur/" + BuildConfig.VERSION_NAME);
 
         assetLoader = new androidx.webkit.WebViewAssetLoader.Builder()
-                .addPathHandler("/assets/", new androidx.webkit.WebViewAssetLoader.AssetsPathHandler(this))
+                .addPathHandler("/assets/", new GzBinHandler(getAssets(),
+                        new androidx.webkit.WebViewAssetLoader.AssetsPathHandler(this)))
                 .build();
         readBundleStamp();
         web.addJavascriptInterface(new Probe(), "NurProbe");
