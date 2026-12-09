@@ -1,6 +1,171 @@
 /* Full hadith corpus: 36,390 narrations, seven collections, loaded on demand.
    Arabic only. Every grade line prints every grader with the name attached; no summary verdict.
    Sahihayn carry no per-hadith grade: their standing is stated once, as the book's, not as ours. */
+/* --- gzip inflate fallback, for WebViews with no DecompressionStream (Chrome < 80) --- */
+var MK_INFLATE = (function () {
+  var LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258],
+    LE = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0],
+    DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577],
+    DE = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13],
+    CLORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+
+  function Tree(n) { this.count = new Uint16Array(16); this.sym = new Uint16Array(n); }
+
+  function build(t, lens, off, n) {
+    var i, len, left, o = new Uint16Array(16);
+    for (i = 0; i < 16; i++) t.count[i] = 0;
+    for (i = 0; i < n; i++) t.count[lens[off + i]]++;
+    left = 1;
+    for (len = 1; len <= 15; len++) { left <<= 1; left -= t.count[len]; if (left < 0) throw new Error('bad code lengths'); }
+    o[1] = 0;
+    for (len = 1; len < 15; len++) o[len + 1] = o[len] + t.count[len];
+    for (i = 0; i < n; i++) { len = lens[off + i]; if (len) t.sym[o[len]++] = i; }
+  }
+
+  function bits(st, need) {
+    var val = st.b;
+    while (st.c < need) {
+      if (st.p >= st.d.length) throw new Error('unexpected end of stream');
+      val |= st.d[st.p++] << st.c;
+      st.c += 8;
+    }
+    st.b = val >>> need;
+    st.c -= need;
+    return val & ((1 << need) - 1);
+  }
+
+  function decode(st, t) {
+    var code = 0, first = 0, index = 0, len, count;
+    for (len = 1; len <= 15; len++) {
+      code |= bits(st, 1);
+      count = t.count[len];
+      if (code - count < first) return t.sym[index + (code - first)];
+      index += count; first += count; first <<= 1; code <<= 1;
+    }
+    throw new Error('bad symbol');
+  }
+
+  function Out(size) { this.a = new Uint8Array(size > 1024 ? size : 1024); this.n = 0; }
+  Out.prototype.need = function (k) {
+    if (this.n + k <= this.a.length) return;
+    var cap = this.a.length;
+    while (cap < this.n + k) cap <<= 1;
+    var b = new Uint8Array(cap); b.set(this.a.subarray(0, this.n)); this.a = b;
+  };
+  Out.prototype.push = function (v) { this.need(1); this.a[this.n++] = v; };
+  Out.prototype.copy = function (dist, len) {
+    var from = this.n - dist;
+    if (from < 0) throw new Error('distance too far');
+    this.need(len);
+    for (var i = 0; i < len; i++) this.a[this.n++] = this.a[from + i];
+  };
+  Out.prototype.bytes = function () { return this.a.subarray(0, this.n); };
+
+  function codes(st, out, lencode, distcode) {
+    var sym, len, dist;
+    for (;;) {
+      sym = decode(st, lencode);
+      if (sym < 256) out.push(sym);
+      else if (sym === 256) return;
+      else {
+        sym -= 257;
+        if (sym >= 29) throw new Error('bad length code');
+        len = LB[sym] + bits(st, LE[sym]);
+        sym = decode(st, distcode);
+        if (sym >= 30) throw new Error('bad distance code');
+        dist = DB[sym] + bits(st, DE[sym]);
+        out.copy(dist, len);
+      }
+    }
+  }
+
+  function stored(st, out) {
+    var n;
+    st.b = 0; st.c = 0;
+    if (st.p + 4 > st.d.length) throw new Error('unexpected end of stream');
+    n = st.d[st.p] | (st.d[st.p + 1] << 8);
+    st.p += 4;
+    if (st.p + n > st.d.length) throw new Error('unexpected end of stream');
+    out.need(n);
+    for (var i = 0; i < n; i++) out.a[out.n++] = st.d[st.p++];
+  }
+
+  function dynamic(st, out) {
+    var nlen = bits(st, 5) + 257, ndist = bits(st, 5) + 1, ncode = bits(st, 4) + 4,
+      cl = new Uint8Array(19), lens = new Uint8Array(nlen + ndist), i, sym, len, index = 0, lencode;
+    for (i = 0; i < ncode; i++) cl[CLORDER[i]] = bits(st, 3);
+    lencode = new Tree(19);
+    build(lencode, cl, 0, 19);
+    while (index < nlen + ndist) {
+      sym = decode(st, lencode);
+      if (sym < 16) { lens[index++] = sym; continue; }
+      len = 0;
+      if (sym === 16) { if (index === 0) throw new Error('repeat with no first'); len = lens[index - 1]; sym = 3 + bits(st, 2); }
+      else if (sym === 17) sym = 3 + bits(st, 3);
+      else sym = 11 + bits(st, 7);
+      while (sym--) { if (index >= nlen + ndist) throw new Error('too many lengths'); lens[index++] = len; }
+    }
+    var lit = new Tree(nlen), dist = new Tree(ndist);
+    build(lit, lens, 0, nlen);
+    build(dist, lens, nlen, ndist);
+    codes(st, out, lit, dist);
+  }
+
+  var FIXL = new Tree(288), FIXD = new Tree(30), fixDone = false;
+  function fixed() {
+    if (fixDone) return;
+    var i, l = new Uint8Array(288);
+    for (i = 0; i < 144; i++) l[i] = 8;
+    for (i = 144; i < 256; i++) l[i] = 9;
+    for (i = 256; i < 280; i++) l[i] = 7;
+    for (i = 280; i < 288; i++) l[i] = 8;
+    build(FIXL, l, 0, 288);
+    for (i = 0; i < 30; i++) l[i] = 5;
+    build(FIXD, l, 0, 30);
+    fixDone = true;
+  }
+
+  function raw(d) {
+    var st = { d: d, p: 0, b: 0, c: 0 }, out = new Out(d.length * 4), last, type;
+    do {
+      last = bits(st, 1);
+      type = bits(st, 2);
+      if (type === 0) stored(st, out);
+      else if (type === 1) { fixed(); codes(st, out, FIXL, FIXD); }
+      else if (type === 2) dynamic(st, out);
+      else throw new Error('bad block type');
+    } while (!last);
+    return out.bytes();
+  }
+
+  function gunzip(d) {
+    if (d.length < 18) throw new Error('too short for gzip');
+    if (d[0] !== 0x1f || d[1] !== 0x8b) throw new Error('not a gzip file');
+    if (d[2] !== 8) throw new Error('not deflate');
+    var flg = d[3], p = 10;
+    if (flg & 4) { if (p + 2 > d.length) throw new Error('bad header'); p += 2 + (d[p] | (d[p + 1] << 8)); }
+    if (flg & 8) { while (p < d.length && d[p] !== 0) p++; p++; }
+    if (flg & 16) { while (p < d.length && d[p] !== 0) p++; p++; }
+    if (flg & 2) p += 2;
+    if (p >= d.length) throw new Error('bad header');
+    return raw(d.subarray(p));
+  }
+
+  function utf8(bytes) {
+    if (typeof TextDecoder === 'function') return new TextDecoder('utf-8').decode(bytes);
+    var s = '', i = 0, c, c2, c3;
+    while (i < bytes.length) {
+      c = bytes[i++];
+      if (c < 128) s += String.fromCharCode(c);
+      else if (c > 191 && c < 224) { c2 = bytes[i++]; s += String.fromCharCode(((c & 31) << 6) | (c2 & 63)); }
+      else { c2 = bytes[i++]; c3 = bytes[i++]; s += String.fromCharCode(((c & 15) << 12) | ((c2 & 63) << 6) | (c3 & 63)); }
+    }
+    return s;
+  }
+
+  return { gunzip: gunzip, utf8: utf8 };
+})();
+
 (function () {
   var ITEMS = [], SEEN = {}, IDX = [], page = 0, PAGE = 30, curCol = 'all', q = '', pendingQ = '';
   var TOTAL = 0, READY = false, BYTES_TOTAL = 0, BYTES_DONE = 0, W = null, IDX_MS = 0, LABEL = '', PAINTED = false;
@@ -190,6 +355,30 @@
     indexBodies(fresh);
     return fresh.length;
   }
+  /* gzip decode: native where the WebView has it, the built-in inflater otherwise.
+     A browser with neither gets its own message, not the network one. */
+  function canDecompress() {
+    if (typeof DecompressionStream === 'function' && typeof Response === 'function' && typeof ReadableStream === 'function') return true;
+    return !!(window.MK_INFLATE && typeof window.MK_INFLATE.gunzip === 'function');
+  }
+  function inflateText(buf) {
+    var bytes = new Uint8Array(buf);
+    function local() {
+      return new Promise(function (res, rej) {
+        try { res(window.MK_INFLATE.utf8(window.MK_INFLATE.gunzip(bytes))); }
+        catch (e) { e.mk = 'inflate'; rej(e); }
+      });
+    }
+    if (typeof DecompressionStream === 'function' && typeof Response === 'function') {
+      try {
+        var b = new Response(buf).body;
+        if (b && b.pipeThrough) {
+          return new Response(b.pipeThrough(new DecompressionStream('gzip'))).text().catch(function () { return local(); });
+        }
+      } catch (e) { }
+    }
+    return local();
+  }
   function fetchPack(url, base, expected) {
     return fetch(url).then(function (r) {
       var total = +(r.headers.get('content-length') || 0) || expected || 0;
@@ -212,12 +401,16 @@
         })();
       });
     }).then(function (buf) {
-      var ds = new DecompressionStream('gzip');
-      return new Response(new Response(buf).body.pipeThrough(ds)).text();
+      return inflateText(buf);
     }).then(function (txt) { return JSON.parse(txt).items; });
   }
   function load() {
     if (ITEMS.length) { paint(); return; }
+    if (!canDecompress()) {
+      var mm = document.getElementById('main');
+      if (mm) mm.innerHTML = '<p class="h-intro" style="padding:30px 0">هذا المتصفح لا يستطيع فكّ ضغط بيانات الأحاديث. حدّث المتصفح أو تطبيق النظام ثم أعد المحاولة.</p>';
+      return;
+    }
     shell('جارٍ تحميل الأحاديث…', null, '');
     fetch('data/hd/manifest.json').then(function (r) { return r.json(); }).then(function (man) {
       TOTAL = man.total;
@@ -236,7 +429,9 @@
     }).catch(function (err) {
       try { console.error('NUR load failed', (err && (err.stack || err.message)) || err); } catch (e) { }
       var m = document.getElementById('main');
-      if (m) m.innerHTML = '<p class="h-intro" style="padding:30px 0">تعذّر تحميل الأحاديث. تحقّق من الاتصال ثم أعد المحاولة.</p>';
+      if (m) m.innerHTML = '<p class="h-intro" style="padding:30px 0">' + ((err && err.mk === 'inflate')
+        ? 'تعذّر قراءة بيانات الأحاديث من ملفاتها. أعد المحاولة، وإن تكرر فحدّث المتصفح.'
+        : 'تعذّر تحميل الأحاديث. تحقّق من الاتصال ثم أعد المحاولة.') + '</p>';
     });
   }
   function fetchPart(p) {

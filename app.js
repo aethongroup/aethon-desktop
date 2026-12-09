@@ -1504,7 +1504,7 @@
         '<div style="height:6px;border-radius:99px;background:var(--line-2);overflow:hidden;margin:6px 0 8px">' +
         '<div style="height:100%;width:6%;background:var(--accent)"></div></div>' +
         '<div class="foot" style="font-size:12.5px">العدد الكامل ٣٦٬٣٩٠ حديثًا من سبعة كتب.</div>';
-      var _hs = document.createElement('script'); _hs.src = 'hadith-all.js?v=5';
+      var _hs = document.createElement('script'); _hs.src = 'hadith-all.js?v=6';
       _hs.onload = function () { if (window.NUR_HADITH_ALL) window.NUR_HADITH_ALL.load(); };
       _hs.onerror = function () { $('#main').innerHTML = '<p class="h-intro" style="padding:30px 0">تعذّر تحميل الأحاديث.</p>'; };
       document.head.appendChild(_hs); }
