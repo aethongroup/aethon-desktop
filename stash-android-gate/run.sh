@@ -191,8 +191,15 @@ PY
     # A concrete format first. "Video" and "Audio" are section headings on that sheet, and the first
     # run with this tap chose "Video" - the heading, not the row - and the sheet just sat there. The
     # rows are the extensions; the headings are not tappable actions.
+    # A 1080p row first when the sheet offers one: 1.0.5 downloads two streams and joins them, and the
+    # proof this gate exists for is that the joined file reports 1920x1080. A row that is not 1080p
+    # cannot answer that question.
     FMT=$(grep -o 'text="[^"]*"' ev/ui-04-sheet.xml | sed 's/text="//;s/"$//' \
-          | grep -iE '^(mp4|webm|mkv|m4a|mp3|opus)$' | head -1)
+          | grep -iE '1080' | head -1)
+    if [ -z "$FMT" ]; then
+      FMT=$(grep -o 'text="[^"]*"' ev/ui-04-sheet.xml | sed 's/text="//;s/"$//' \
+            | grep -iE '^(mp4|webm|mkv|m4a|mp3|opus)$' | head -1)
+    fi
     if [ -z "$FMT" ]; then
       FMT=$(grep -o 'text="[^"]*"' ev/ui-04-sheet.xml | sed 's/text="//;s/"$//' \
             | grep -iE '^(best|highest|original)$' | head -1)
@@ -219,6 +226,26 @@ PY
     note "tapped the format row: $FMT"
     for i in 1 2 3 4 5 6; do sleep 10; shot "05-wait-$i"; ui "05-wait-$i"; done
   fi
+fi
+
+echo "=== did the join happen"
+# 1.0.5 remuxes two streams with MediaExtractor/MediaMuxer instead of ffmpeg, so a file on disk is no
+# longer the proof: the app reads the finished file back with MediaMetadataRetriever and logs
+# "merged ok" with the resolution and duration it found. That line is the measurement. A muxer that
+# refuses the codec pair logs "mux failed" with its exception, and that is reported verbatim.
+adb logcat -d -s STASH:V > ev/logcat-final.txt 2>/dev/null || true
+MERGE=$(grep -m1 'merged ok' ev/logcat-final.txt | sed 's/.*STASH *: //' || true)
+MUXFAIL=$(grep -m1 'mux failed' ev/logcat-final.txt | sed 's/.*STASH *: //' || true)
+if [ -n "$MUXFAIL" ]; then
+  fail "the app's muxer refused the codec pair: $MUXFAIL"
+elif [ -n "$MERGE" ]; then
+  note "merge proof: $MERGE"
+  case "$MERGE" in
+    *1920x1080*) note "the joined file reports 1920x1080" ;;
+    *) fail "the merge line does not report 1920x1080, so the joined file is not the one asked for: $MERGE" ;;
+  esac
+else
+  unmeasured "the app logged no 'merged ok' line, so whether the two streams were joined was not measured"
 fi
 
 echo "=== did anything land"
