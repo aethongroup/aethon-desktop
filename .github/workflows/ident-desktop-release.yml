@@ -48,6 +48,11 @@ on:
         type: choice
         options: ['false', 'true']
         default: 'false'
+      flake_only:
+        description: 'With flake_probe: skip the other install experiments, so the count is not read alongside failures that could have caused it. No effect unless flake_probe is true.'
+        type: choice
+        options: ['false', 'true']
+        default: 'false'
 permissions:
   contents: write
 jobs:
@@ -183,6 +188,7 @@ jobs:
       # the first install in the job so there is no earlier registration to hide behind, and it asserts
       # the file and the uninstall entry inside the exact folder, not the exit code.
       - name: A folder with a space and a folder with an Arabic letter
+        if: inputs.flake_only != 'true'
         shell: pwsh
         run: |
           $bad = 0
@@ -350,6 +356,7 @@ jobs:
           throw "FLAKE COUNT - $fails of 20 plain-path installs failed, exit codes: $($codes -join ','). Same payload, same machine, same driver as the install step; this is the rate to compare a fix against."
 
       - name: Probe the payload directly, without the styled host
+        if: inputs.flake_only != 'true'
         # NOT THE INSTALL PATH, and not interchangeable with the step above. Measured on 9 Dec in run
         # 48306266796: the payload driven directly with /D= unquoted failed 3 of 3, and with /currentuser
         # or /allusers (also unquoted) 3 of 3, while the shipped host - which quotes /D= - failed 1 of 3.
@@ -377,6 +384,7 @@ jobs:
           $e2 = @(Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like "IDENT*" })
           Write-Host "entries after cleanup: $($e2.Count)"
       - name: Run the setup three times
+        if: inputs.flake_only != 'true'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence | Out-Null
@@ -427,7 +435,7 @@ jobs:
         # A run that stops at an earlier step still has to say whether Windows recorded a fault:
         # on 2026-12-09 both odd-path runs failed before this step and the fault was only visible
         # in the reporting step below. Always runs, so the verdict is printed either way.
-        if: always()
+        if: always() && inputs.flake_only != 'true'
         # This used to be the reporting step and nothing else: it read the Application Error log,
         # printed every fault, and passed. On 2026-12-09 a run printed three 0xc0000005 faults in the
         # NSIS System.dll plugin and finished green, which is worse than having no step at all, because
@@ -457,7 +465,7 @@ jobs:
         # An unqualified probe on a broken payload is worse than silence, though: it would produce a
         # verdict about the rename that is really a verdict about the space in a path. So the step
         # always runs and its first line says which question it is answering.
-        if: always()
+        if: always() && inputs.flake_only != 'true'
         shell: pwsh
         timeout-minutes: 8
         run: |
