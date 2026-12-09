@@ -75,7 +75,7 @@ tap_label() { # dumpname label
 DONE=0; STOPPED=0; FAILED=0; NOTASK=0
 : > "$OUT/tasks.log"
 for mode in quiet forward; do
-  for n in 1 2 3; do
+  for n in 1 2 3 4 5; do
     a shell svc wifi disable >/dev/null 2>&1
     sleep 2
     open_panel
