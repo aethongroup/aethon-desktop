@@ -86,8 +86,7 @@ jobs:
       # The build workflow leaves its release as a draft so nothing can reach the download link before
       # this gate has run. Passing the gate is what makes it the file a person downloads.
       - name: Publish the release, now that the gate has passed
-        if: inputs.publish == 'true'
-        if: success()
+        if: success() && inputs.publish == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
