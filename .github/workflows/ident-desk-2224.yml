@@ -163,9 +163,31 @@ jobs:
           Write-Host "old-build fixture: $oldRel/$oldAsset $oldLen bytes"
           if ($oldLen -ne $oldWant) { throw "the old-build fixture is not the release asset: $oldRel/$oldAsset is $oldLen bytes, expected $oldWant" }
           $dir = "$env:RUNNER_TEMP\upd"
+          # Any terminating error in this step saves the evidence before it ends the step. The job log
+          # is not readable without a token that has admin on the repo, so a failure that can only be
+          # explained by reading it is an instrument that cannot show what it measured. Everything
+          # below lands in evidence\ident-rename, which the job already uploads on always().
+          trap { try { Save-Evidence $dir } catch {}; Write-Host "step failed: $_"; exit 1 }
           $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
           function Entries([string]$pat) { Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like $pat } }
+          function Save-Evidence([string]$d) {
+            $ev = "$env:GITHUB_WORKSPACE\evidence\ident-rename"
+            New-Item -ItemType Directory -Force $ev | Out-Null
+            foreach ($f in "ident-hook.log","ident-migrate.log","ident-ps.log","sentrix-old-uninstall.out","sentrix-old-uninstall.out.err") {
+              $src = "$env:TEMP\$f"
+              if (Test-Path $src) { Copy-Item $src "$ev\$f" -Force }
+              else { Set-Content -Path "$ev\$f.missing" -Value "not present when the evidence was taken ($((Get-Date).ToString('o'))): $src" }
+            }
+            Get-Process -ErrorAction SilentlyContinue | Select-Object ProcessName,Id,StartTime,Path | Sort-Object ProcessName | Format-Table -AutoSize | Out-String -Width 240 | Set-Content "$ev\processes.txt"
+            & tasklist /v 2>&1 | Set-Content "$ev\tasklist.txt"
+            Get-ChildItem $d -Recurse -ErrorAction SilentlyContinue | Select-Object FullName,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Width 240 | Set-Content "$ev\target-dir.txt"
+            Get-ChildItem "$env:APPDATA" -Directory -ErrorAction SilentlyContinue | Select-Object Name,LastWriteTime | Format-Table -AutoSize | Out-String | Set-Content "$ev\appdata-folders.txt"
+            Get-ChildItem $env:TEMP -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "install|ident|sentrix" } | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String | Set-Content "$ev\temp-installers.txt"
+            "evidence taken at $((Get-Date).ToString('o')) for target dir $d" | Set-Content "$ev\taken.txt"
+            Write-Host "evidence saved to $ev"
+          }
           function Show-Hook([string]$d) {
+            Save-Evidence $d
             foreach ($f in "$env:TEMP\ident-hook.log","$env:TEMP\ident-ps.log") { if (Test-Path $f) { Write-Host "--- $f"; Get-Content $f -Raw | Write-Host } else { Write-Host "--- $f missing" } }
             Write-Host "--- processes"
             Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match "IDENT|Sentrix|Uninstall|powershell|cmd" } | ForEach-Object { Write-Host ("{0} {1} started {2}" -f $_.ProcessName,$_.Id,$_.StartTime) }
