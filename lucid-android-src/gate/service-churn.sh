@@ -72,7 +72,7 @@ tap_label() { # dumpname label
 # is brought forward while the task is running. That is what a person does when they open the app to
 # see how the task is going, and it is the one thing every run that showed unbinds did and this one
 # did not.
-DONE=0; STOPPED=0; FAILED=0; UNREADABLE=0; NOTASK=0
+DONE=0; STOPPED=0; FAILED=0; UNREADABLE=0; INTERRUPTED=0; NOTASK=0
 : > "$OUT/tasks.log"
 for mode in quiet forward; do
   for n in 1 2 3 4 5; do
@@ -103,6 +103,7 @@ for mode in quiet forward; do
       "task ended stopped"*) STOPPED=$((STOPPED+1)); VERDICT=stopped ;;
       "task ended failed"*) FAILED=$((FAILED+1)); VERDICT=failed ;;
       "task ended unreadable"*) UNREADABLE=$((UNREADABLE+1)); VERDICT=unreadable ;;
+      "task ended interrupted"*) INTERRUPTED=$((INTERRUPTED+1)); VERDICT=interrupted ;;
       *) VERDICT=none; NOTASK=$((NOTASK+1)) ;;
     esac
     note "task $mode $n: $VERDICT after ${WAITED}s, wifi_on=$W, unbinds during=$U_DURING | $LINE"
@@ -125,7 +126,8 @@ note "whole run: $(wc -l < "$OUT/full-control.log") control line(s), $(wc -l < "
   echo "CHURN: forward tasks with an unbind during: $(grep '^task forward' "$OUT/tasks.log" | grep -c 'unbinds=[1-9]' || true)"
   echo "CHURN: quiet tasks unreadable: $(grep -c '^task quiet .*: unreadable' "$OUT/tasks.log" || true) of $(grep -c '^task quiet' "$OUT/tasks.log" || true)"
   echo "CHURN: forward tasks unreadable: $(grep -c '^task forward .*: unreadable' "$OUT/tasks.log" || true) of $(grep -c '^task forward' "$OUT/tasks.log" || true)"
-  echo "CHURN: tasks done in total: $DONE / stopped: $STOPPED / failed: $FAILED / unreadable: $UNREADABLE / never started: $NOTASK"
+  echo "CHURN: tasks interrupted by the system: $INTERRUPTED"
+  echo "CHURN: tasks done in total: $DONE / stopped: $STOPPED / failed: $FAILED / unreadable: $UNREADABLE / interrupted: $INTERRUPTED / never started: $NOTASK"
   echo "CHURN: image $(a shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') / $(a shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r' | cut -c1-90)"
   echo "CHURN: apk sha256 ${APK_SHA256:-not given}"
 } | tee "$OUT/churn-verdict.txt"
