@@ -471,12 +471,20 @@ def t(l):
     return int(m[1])*3600+int(m[2])*60+int(m[3])+int(m[4])/1000 if m else None
 st=[t(l) for l in L if 'LUCID-Control' in l and 'step 1/4' in l]
 en=[t(l) for l in L if 'LUCID-Control' in l and 'task ended' in l]
-if not st or not en:
-    print("NO_WINDOW: the log has no step 1/4 or no task ended line"); sys.exit()
-a,b=st[0],[e for e in en if e>=st[0]][0] if [e for e in en if e>=st[0]] else en[-1]
+# A task that is still running when this is read has a window too: it starts at step 1/4 and it has not
+# closed yet. Run 48277543254 failed here as NOT MEASURED because the panel task now waits for the tap,
+# so there was no "task ended" line yet - the check was asking for an ending that had not happened.
+if not st:
+    print("NO_WINDOW: the log has no step 1/4 line, so no task ran"); sys.exit()
+ends=[e for e in en if e>=st[0]]
+if ends:
+    a,b=st[0],ends[0]; running=""
+else:
+    a=st[0]; b=max([x for x in (t(l) for l in L) if x is not None] or [st[0]])
+    running=" (task still running at the end of the log; window is step 1/4 to the last line)"
 ua=[(t(l),l) for l in L if 'UiAutomation' in l and t(l) is not None]
 inside=[x for x in ua if a-1<=x[0]<=b+1]
-print("WINDOW %.3f..%.3f total_uiautomation_lines=%d inside=%d"%(a,b,len(ua),len(inside)))
+print("WINDOW %.3f..%.3f total_uiautomation_lines=%d inside=%d%s"%(a,b,len(ua),len(inside),running))
 for x in inside[:8]: print(x[1][:200])
 PYEOF
 note "UiAutomation overlap check: $(head -1 "$OUT/uiautomation-overlap.txt")"
