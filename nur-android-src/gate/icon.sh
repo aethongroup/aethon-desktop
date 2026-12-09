@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Build the launcher icon and the opening mark from the site's own icon.
+# Build the launcher icon and the opening mark from the site's own artwork.
 #
-#   icon.sh <icon.png> <res-dir> [dp] [canvas-dp]
+#   icon.sh <icon.png> <res-dir> [dp] [canvas-dp] [mark-light.svg] [mark-dark.svg]
 #
 # Nur's mark is two tones by design: the lamp is drawn in the site's green with a gold flame.
 # Al-Mahdi's builder insists on one solid tone because that mark had been recoloured into a
@@ -9,9 +9,17 @@
 # one about the plate: the opening mark must have nothing behind it. It is checked here - a
 # transparent corner and no colour outside the mark's own palette - and the launcher tile is
 # allowed its own background, because a home-screen icon may carry one.
+#
+# Since v161 the opening mark is the site's own mark.svg, not the launcher tile: the arch on the
+# shop's fill. The tile is still what the launcher shows. The mark is rendered from the site's file
+# at each density into a static bitmap rather than shipped as a vector, because the system inflates
+# the starting window in its own process and a layer-list of bitmaps has nothing to load - the same
+# reason the mark was a bitmap when it was cut from the tile.
 set -euo pipefail
 MAGICK=$(command -v magick || command -v convert) || { echo "FAIL: no ImageMagick"; exit 1; }
 src=${1:?icon}; res=${2:?res dir}; dp=${3:-83}; canvas_dp=${4:-288}
+mark_light=${5:-}
+mark_dark=${6:-}
 tmp=$(mktemp -d)
 
 # No recolouring happens here: the mark is trimmed and resized, never repainted, so its own two
@@ -31,6 +39,14 @@ dims() { local got; got=$("$MAGICK" identify -format '%wx%h' "$1"); [ "$got" = "
 "$MAGICK" "$src" -trim +repage "$tmp/ink.png"
 echo "mark ink: $("$MAGICK" identify -format '%wx%h' "$tmp/ink.png") from $("$MAGICK" identify -format '%wx%h' "$src")"
 
+# The opening mark, when the site ships one: rendered whole, not trimmed, so the padding the
+# designer drew around the arch is kept and the mark sits at the size the site uses.
+if [ -n "$mark_light" ]; then
+  [ -f "$mark_light" ] || { echo "FAIL: no mark at $mark_light"; exit 1; }
+  echo "opening mark comes from the site's own $mark_light"
+  [ -z "$mark_dark" ] || [ -f "$mark_dark" ] || { echo "FAIL: no night mark at $mark_dark"; exit 1; }
+fi
+
 for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   d=${pair%%:*}; s=${pair##*:}
   lapx=$(awk -v s="$s" 'BEGIN{printf "%d", 48*s}')
@@ -49,12 +65,24 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   dims "$p" "ic_launcher_round $d" "$lapx" "$lapx"
 
   p="$res/drawable-$d/splash_mark.png"
-  "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${inkpx}x${inkpx}" "PNG32:$p"
+  p2="$res/drawable-$d/splash_icon.png"
+  if [ -n "$mark_light" ]; then
+    mkdir -p "$res/drawable-night-$d"
+    "$MAGICK" -background none -density 600 "$mark_light" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${inkpx}x${inkpx}" "PNG32:$p"
+    "$MAGICK" -background none -density 600 "$mark_light" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${cvpx}x${cvpx}" "PNG32:$p2"
+    if [ -n "$mark_dark" ]; then
+      "$MAGICK" -background none -density 600 "$mark_dark" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${inkpx}x${inkpx}" "PNG32:$res/drawable-night-$d/splash_mark.png"
+      "$MAGICK" -background none -density 600 "$mark_dark" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${cvpx}x${cvpx}" "PNG32:$res/drawable-night-$d/splash_icon.png"
+      dims "$res/drawable-night-$d/splash_mark.png" "night splash_mark $d" "$inkpx" "$inkpx"
+      corner_clear "$res/drawable-night-$d/splash_mark.png" "night splash_mark $d"
+      has_ink "$res/drawable-night-$d/splash_mark.png" "night splash_mark $d"
+    fi
+  else
+    "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${inkpx}x${inkpx}" "PNG32:$p"
+    "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${cvpx}x${cvpx}" "PNG32:$p2"
+  fi
   dims "$p" "splash_mark $d" "$inkpx" "$inkpx"; corner_clear "$p" "splash_mark $d"; has_ink "$p" "splash_mark $d"
-
-  p="$res/drawable-$d/splash_icon.png"
-  "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${cvpx}x${cvpx}" "PNG32:$p"
-  dims "$p" "splash_icon $d" "$cvpx" "$cvpx"; corner_clear "$p" "splash_icon $d"; has_ink "$p" "splash_icon $d"
+  dims "$p2" "splash_icon $d" "$cvpx" "$cvpx"; corner_clear "$p2" "splash_icon $d"; has_ink "$p2" "splash_icon $d"
   echo "  $d: launcher ${lapx}px, mark ${inkpx}px of ink, canvas ${cvpx}px"
 done
 echo "PASS: launcher icon and opening mark built from the site's icon, no plate behind the opening mark, every density"

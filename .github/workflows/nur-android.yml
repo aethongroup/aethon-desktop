@@ -101,13 +101,22 @@ jobs:
           test -n "$STAMP" || { echo "FAIL: the manifest names no build stamp, so the package cannot be checked against it"; exit 1; }
           python3 tools/release/check-www-refs.py nur-android-src/app/src/main/assets/www \
             --manifest nur-desktop/nur-files.json --expect-stamp "$STAMP"
-      - name: Build the icon and the opening mark from the site's own icon
+      - name: Build the icon and the opening mark from the site's own artwork
         shell: bash
         run: |
           set -e
+          WWW=nur-android-src/app/src/main/assets/www
+          # Since v161 the opening mark is the site's own mark.svg (and its night twin), not the
+          # launcher tile: the tile still makes the launcher icon, the arch makes the splash. Both
+          # files are in the manifest, so the mirror has already put them in the package - and this
+          # refuses to guess if it did not.
+          for f in "$WWW/icons/mark.svg" "$WWW/icons/mark-dark.svg"; do
+            test -f "$f" || { echo "FAIL: the packaged tree has no $f, so the opening mark cannot be the site's own"; exit 1; }
+          done
           bash nur-android-src/gate/icon.sh \
-            nur-android-src/app/src/main/assets/www/icons/icon-512.png \
-            nur-android-src/app/src/main/res 83 288
+            "$WWW/icons/icon-512.png" \
+            nur-android-src/app/src/main/res 83 288 \
+            "$WWW/icons/mark.svg" "$WWW/icons/mark-dark.svg"
           # The launcher icon is the designer's own adaptive pair, not the site's flat 512: a
           # transparent foreground the launcher masks and a solid cream background under it, so the
           # home screen shows the arches on cream in any mask shape instead of a white box.
