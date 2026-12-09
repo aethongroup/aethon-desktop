@@ -1,0 +1,2 @@
+4
+# run 48281842070, 2026-12-09: app launches 2704/1927/1929 ms, two of the three logged anr-lines=2

@@ -199,14 +199,14 @@ median_of() {
   fi
 }
 
-REF=(); APP=(); REF_P=(); APP_P=()
+REF=(); APP=(); REF_P=(); APP_P=(); APP_ANR=()
 for i in $(seq 1 "$RUNS"); do
   for tag in ref app; do
     if [ "$tag" = ref ]; then pkg="$REFPKG"; else pkg="$PKG"; fi
     read -r total wait probe anr crash < <(measure "$pkg" "$tag" "$i")
     printf 'launch %s/%s %-3s TotalTime=%s ms WaitTime=%s ms probe=%s ms anr-lines=%s crashes=%s\n' \
       "$i" "$RUNS" "$tag" "${total}" "${wait}" "${probe}" "${anr}" "${crash}"
-    if [ "$tag" = ref ]; then REF+=("$total"); REF_P+=("$probe"); else APP+=("$total"); APP_P+=("$probe"); fi
+    if [ "$tag" = ref ]; then REF+=("$total"); REF_P+=("$probe"); else APP+=("$total"); APP_P+=("$probe"); APP_ANR+=("$anr"); fi
   done
 done
 
@@ -214,6 +214,24 @@ for v in "${REF[@]}" "${APP[@]}"; do
   case "$v" in ''|*[!0-9]*) fail "a launch produced no TotalTime (got '$v'), so the ratio cannot be computed";; esac
 done
 [ "$FAILS" -eq 0 ] || { echo "FAIL: the numbers above are incomplete; no verdict is given"; exit 1; }
+
+# An ANR line is counted, not failed: the emulator throws them at random and a gate that fails on one
+# would be red half the time for nothing. But a number that is only printed drifts without anyone
+# noticing, so it is also compared against the last accepted count, and a run above it fails. The
+# baseline is a file in the repo on purpose: raising it is a decision someone makes and commits, with
+# the run it came from, not something the next green run does for itself.
+ANR_TOTAL=0
+for v in "${APP_ANR[@]}"; do case "$v" in ''|*[!0-9]*) continue;; esac; ANR_TOTAL=$(( ANR_TOTAL + v )); done
+ANR_BASE_FILE=${ANR_BASE_FILE:-$(dirname "$0")/anr-baseline.txt}
+ANR_BASE=$(head -1 "$ANR_BASE_FILE" 2>/dev/null | tr -dc '0-9')
+echo "  anr lines across the app launches: $ANR_TOTAL (accepted baseline: ${ANR_BASE:-none})"
+if [ -z "$ANR_BASE" ]; then
+  fail "there is no ANR baseline at $ANR_BASE_FILE. A count with nothing to compare against is not a check: write the accepted number and the run it came from, then run again."
+fi
+if [ "$ANR_TOTAL" -gt "$ANR_BASE" ]; then
+  fail "the app threw $ANR_TOTAL ANR line(s) across ${RUNS} launches, above the accepted baseline of $ANR_BASE ($ANR_BASE_FILE). Either this build is worse at launching, or the baseline is being raised on purpose - say which, and if it is the baseline, change the file with the run id in the comment."
+fi
+echo "ANR_COUNT=$ANR_TOTAL"
 
 R=$(median_of "${REF[@]}")
 S=$(median_of "${APP[@]}")
