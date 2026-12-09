@@ -16,7 +16,12 @@
  */
 import puppeteer from 'puppeteer';
 
-const URL_ARG = process.argv[2] || 'https://prism-axd.pages.dev/';
+/* Default to a local copy, not the deployed site. Every page load against the deployed site runs the
+   Pages Function once per asset, and this gate loads the page twenty times (10 languages x 2 widths)
+   on an allowance shared with real users. Serve prism/desk-src/app statically and point this at it:
+   a layout pass never touches /api, so a static server is the whole requirement. Pass a URL to look
+   somewhere else. */
+const URL_ARG = process.argv[2] || 'http://127.0.0.1:8788/';
 const LANGS = ['de', 'ru', 'hu', 'pl', 'fi', 'cs', 'tr', 'ar', 'he', 'fr'];
 const WIDTHS = [320, 360];
 const HEIGHT = 844;

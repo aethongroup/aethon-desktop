@@ -16,5 +16,14 @@ jobs:
           node-version: '22'
       - name: Chromium for the measurement
         run: npm i --silent puppeteer
+      # The gate used to load the deployed site twenty times per run (10 languages x 2 widths), and each
+      # load there runs the Pages Function once per asset. It measures layout, never /api, so a static
+      # server over the directory that gets deployed is enough and costs the account nothing.
+      - name: Serve PRISM's built page locally
+        run: |
+          set -e
+          python3 -m http.server 8788 --directory prism/desk-src/app > /tmp/prism-static.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:8788/ && break; sleep 1; done
+          curl -sf -o /dev/null http://127.0.0.1:8788/ || { echo 'FAIL: the static server never answered'; cat /tmp/prism-static.log; exit 1; }
       - name: Measure every long language at 320 and 360 px
-        run: node tools/release/layout-widths.mjs "https://prism-axd.pages.dev/?w=$GITHUB_RUN_ID"
+        run: node tools/release/layout-widths.mjs "http://127.0.0.1:8788/?w=$GITHUB_RUN_ID"
