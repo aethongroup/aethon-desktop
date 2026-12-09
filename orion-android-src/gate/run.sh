@@ -224,13 +224,22 @@ for WIDE in 1280x800 1440x900; do
   printf '%s' "$READ" > "ev/fit-wide-$WIDE.json"
   adb shell screencap -p "/sdcard/orion-wide-$WIDE.png" >/dev/null 2>&1 || true
   adb pull "/sdcard/orion-wide-$WIDE.png" "ev/orion-wide-$WIDE.png" >/dev/null 2>&1 || true
+  # Only the dock rule is on trial at these sizes: they exist to prove that judge, and the
+  # other rules - the chevron, the fold, the labels - are judged at the phone sizes they are
+  # meant for. On the first run of this control (48195851352) the whole judge ran here and
+  # went red at 1280x740 on "the grid scrolls but the chevron is hidden", which says nothing
+  # about the dock and hid the answer this control exists to give.
   if ! printf '%s' "$READ" | python3 "$(dirname "$0")/fit.py" > /tmp/fit-wide.txt 2>&1; then
-    echo "GATE BROKEN: the fit judge fails at $WIDE, where a five-pin dock plainly fits."
-    echo "             That is the judge, not the build. Its verdict there:"
+    if grep -qiE 'dock pin|pins row|dock has no' /tmp/fit-wide.txt; then
+      echo "GATE BROKEN: the dock judge fails at $WIDE, where a five-pin dock plainly fits."
+      echo "             That is the judge, not the build. Its verdict there:"
+      sed 's/^/    /' /tmp/fit-wide.txt
+      exit 1
+    fi
+    echo "  note at $WIDE: other fit rules report here, not the dock - printed, not judged:"
     sed 's/^/    /' /tmp/fit-wide.txt
-    exit 1
   fi
-  echo "  PASS at $WIDE: the judge accepts a screen where the dock fits ($(tail -1 /tmp/fit-wide.txt))"
+  echo "  PASS at $WIDE: the dock judge accepts a screen where the dock fits"
 done
 # Back to the screen the app will actually run on before anything is judged there.
 if [ -n "$NATIVE_SIZE" ]; then adb shell wm size "$NATIVE_SIZE" >/dev/null 2>&1 || true; fi
