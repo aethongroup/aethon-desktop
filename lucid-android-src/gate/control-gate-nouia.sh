@@ -76,29 +76,33 @@ open_panel() {
 }
 
 start_task() { # returns 0 when the app's log says a task began
-  adb_t shell input swipe 540 1400 540 700 300 >/dev/null 2>&1
+  local attempt xy y
+  adb_t shell input swipe 540 1400 540 800 300 >/dev/null 2>&1
   sleep 1
-  local y
-  for y in 1753 1690 1810 1600 1400; do
-    # A candidate that lands on one of the panel's other buttons takes the panel out of front, and the
-    # next tap would then land in whatever it opened. Put the panel back before each try.
-    case "$(focus)" in *"$PKG"*) ;; *) adb_t shell input keyevent 4 >/dev/null 2>&1; sleep 1; open_panel
-      adb_t shell input swipe 540 1400 540 700 300 >/dev/null 2>&1; sleep 1 ;; esac
+  for attempt in 1 2 3 4; do
+    case "$(focus)" in *"$PKG"*) ;; *) adb_t shell input keyevent 4 >/dev/null 2>&1; sleep 1; open_panel ;; esac
+    # The button is found by its colour on a raw screencap. No uiautomator, and no guessed height:
+    # the panel's status line moves the button up and down, and a guess has already cost three passes.
+    adb_t exec-out screencap > "$OUT/panel-$attempt.raw" 2>/dev/null
+    xy=$(python3 lucid-android-src/gate/panel-find-button.py "$OUT/panel-$attempt.raw" 2>/dev/null | awk '{print $1" "$2}')
+    if [ -n "${xy:-}" ]; then
+      note "the Start button is at $xy, found by its colour (attempt $attempt of 4)"
+      adb_t shell input tap $xy >/dev/null 2>&1
+      sleep 2
+      if task_started; then note "the app began its task"; return 0; fi
+      note "no task began after tapping $xy"
+    else
+      note "no violet button on screen (attempt $attempt of 4); scrolling and reading again"
+    fi
+    adb_t shell input swipe 540 1400 540 800 300 >/dev/null 2>&1
+    sleep 1
+  done
+  # Last resort, kept only so a colour match that fails cannot hide a working panel: the heights the
+  # 1.9.82 run's own dumps put the button at, in the states it was seen in.
+  for y in 1753 1810 1690 1600 1400; do
     adb_t shell input tap 540 "$y" >/dev/null 2>&1
     sleep 2
     if task_started; then note "Start tapped at 540 $y and the app began its task"; return 0; fi
-    note "no task began after a tap at 540 $y"
-  done
-  # One more swipe, then the same candidates: the panel's content is taller than the screen and the
-  # button sits at different heights depending on which state line it is showing.
-  adb_t shell input swipe 540 1400 540 700 300 >/dev/null 2>&1
-  sleep 1
-  for y in 1753 1810 1690 1400; do
-    case "$(focus)" in *"$PKG"*) ;; *) adb_t shell input keyevent 4 >/dev/null 2>&1; sleep 1; open_panel
-      adb_t shell input swipe 540 1400 540 700 300 >/dev/null 2>&1; sleep 1 ;; esac
-    adb_t shell input tap 540 "$y" >/dev/null 2>&1
-    sleep 2
-    if task_started; then note "Start tapped at 540 $y after a second swipe and the app began its task"; return 0; fi
   done
   return 1
 }
