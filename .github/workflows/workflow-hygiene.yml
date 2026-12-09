@@ -207,35 +207,12 @@ jobs:
       - name: Every workflow file is one GitHub will run
         run: python3 tools/ci/lint-workflow-shape.py
 
-  python-parses:
-    # A merge that leaves conflict markers in a file is still valid text, so nothing complained when
-    # tools/site-gate.py reached main on 9 Dec with three markers in it: the file could not parse and
-    # every workflow that calls the gate would have failed on it. Compiling every tracked Python file
-    # is the cheapest check that catches this at the push.
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: No merge marker reached the repo
-        run: |
-          if git grep -n -E '^(<<<<<<< |>>>>>>> )' -- '*.py' '*.js' '*.mjs' '*.yml' '*.yaml' '*.md'; then
-            echo "merge markers are in a tracked file"; exit 1
-          fi
-      - name: Every tracked Python file parses
-        # The repo tracks a few .pyc files, so compile with the cache redirected: a check that writes
-        # into the tree dirties the working copy of whoever runs it.
-        env:
-          PYTHONPYCACHEPREFIX: /tmp/pycache
-        run: |
-          git ls-files -z '*.py' | xargs -0 -n1 python3 -m py_compile
-
-  site-gate-selftest:
-    # The gate's empty values are claims, and a claim is only worth making if the gate can go red when
-    # it is false. This runs the gate against local servers: nine planted cases must fail, one known
-    # gap is labelled rather than hidden.
+  tree-check:
+    # Two commits reached main on 9 Dec with unresolved conflict markers in a Python file - one from a
+    # merge, one from a "resolution" that kept both sides and the markers. A file with markers is valid
+    # text, so nothing complained until a workflow called it and died on a SyntaxError. This runs the
+    # same script a push runs (tools/ci/tree-check.sh), so the guard that protects a push and the guard
+    # that protects main cannot drift apart.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -243,5 +220,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: The gate still reds every claim it makes
-        run: python3 tools/site-gate-selftest.py
+      - name: No conflict markers, every tracked Python file parses, the site gate self-test is green
+        run: sh tools/ci/tree-check.sh
