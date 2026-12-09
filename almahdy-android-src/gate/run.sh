@@ -530,7 +530,9 @@ echo "--- which deployment of the store this run is testing"
 # The store stamps its own build into the page (const BUILD='T131'), and
 # /version.json carries it too, so the run says which deployment it loaded
 # instead of the report having to guess from deploy times.
-SITE_URL="${SITE:-https://almahdy-store.pages.dev}"
+# The host this gate measures is named by the caller, never assumed: a gate that fell
+# back to the live store would report on production while claiming to check the app.
+SITE_URL="${SITE:?this gate needs SITE - the host whose /version.json is read. It has no default on purpose.}"
 echo "site: $SITE_URL"
 curl -sS --max-time 20 "$SITE_URL/version.json" 2>/dev/null | head -c 400 || true
 echo
