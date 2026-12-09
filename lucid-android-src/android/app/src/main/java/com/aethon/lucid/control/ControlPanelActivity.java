@@ -240,7 +240,15 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
                 ControlStrings.t("panel.step.3"), ControlStrings.t("panel.step.4")};
         for (int i = 0; i < stepRows.length; i++) {
             TextView row = new TextView(this);
-            row.setText((i + 1) + ".  " + steps[i]);
+            /* The number belongs on the side the language starts from. In an Arabic paragraph a Latin
+               digit and a full stop are a left-to-right run, and the frame from run 48232398145 shows
+               what that looks like: the numbers sat at the far left of each row, at the end of the
+               line, while the Arabic started at the right. Arabic-Indic digits are Arabic numbers, so
+               they stay with the text, and the explicit direction keeps the row from guessing. */
+            row.setText(ControlStrings.rtl()
+                    ? ControlStrings.arabicDigits(i + 1) + ".  " + steps[i]
+                    : (i + 1) + ".  " + steps[i]);
+            if (ControlStrings.rtl()) row.setTextDirection(View.TEXT_DIRECTION_RTL);
             row.setTextColor(MUTED);
             row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             row.setPadding(dp(12), dp(10), dp(12), dp(10));

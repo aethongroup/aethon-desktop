@@ -95,6 +95,10 @@ set_locale() {
 
 write_ui_lang() {
   [ -n "${UI_LANG:-}" ] || return 0
+  # root first: without it the shell cannot stat the app's data directory, the uid comes back empty,
+  # and the write is skipped while the run still reports a pass (run 48232408652).
+  a root >/dev/null 2>&1
+  sleep 2
   uid=$(a shell stat -c %u "/data/data/$PKG" 2>/dev/null | tr -d '\r')
   case "$uid" in ''|*[!0-9]*) note "the app's uid was unreadable, so the stored language was not written"; return 0;; esac
   printf "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <string name=\"ui_lang\">%s</string>\n</map>\n" "$UI_LANG" > /tmp/lucid_control.xml

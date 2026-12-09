@@ -112,6 +112,17 @@ public final class ControlStrings {
         return en != null ? en : key;
     }
 
+    /** 1 to ١, 2 to ٢: the digits the language writes with. */
+    public static String arabicDigits(int n) {
+        String d = String.valueOf(n);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < d.length(); i++) {
+            char c = d.charAt(i);
+            b.append(c >= '0' && c <= '9' ? (char) ('\u0660' + (c - '0')) : c);
+        }
+        return b.toString();
+    }
+
     /** A line that only exists in one of the two languages: empty means show nothing. */
     public static String hint(String key) {
         String v = t(key);
