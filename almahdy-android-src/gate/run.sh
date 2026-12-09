@@ -502,6 +502,13 @@ echo "--- the cover fade, from the app's own line"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell rm -rf /sdcard/frames-fade >/dev/null 2>&1 || true
+# Arm the app's fade marker for this run and nothing else: the app writes the line only when this
+# file exists, so a phone in the yard never grows one. The marker is cleared first so the burst
+# cannot read a launch that has already happened.
+adb shell mkdir -p /sdcard/Android/data/$PKG/files >/dev/null 2>&1 || true
+adb shell rm -f /sdcard/Android/data/$PKG/files/fade-marker.txt >/dev/null 2>&1 || true
+adb shell touch /sdcard/Android/data/$PKG/files/fade-enabled >/dev/null 2>&1 || true
+echo "fade marker: armed at /sdcard/Android/data/$PKG/files/fade-enabled"
 adb push "$(dirname "$0")/fadeburst.sh" /sdcard/fadeburst.sh >/dev/null 2>&1 || true
 # Bounded from the outside as well as from inside the script: run 48302628976 hung here for
 # twenty-two minutes and had to be cancelled, which costs a run and teaches nothing.
@@ -520,6 +527,8 @@ echo
 wait $FB 2>/dev/null || true
 cat /tmp/fadeburst.txt 2>/dev/null || true
 adb pull /sdcard/frames-fade /tmp/frames-fade-pull >/dev/null 2>&1 || true
+echo "fade marker: the app wrote $(adb shell cat /sdcard/Android/data/$PKG/files/fade-marker.txt 2>/dev/null | tr '\n' ' ' | tr -d '\r')"
+adb shell rm -f /sdcard/Android/data/$PKG/files/fade-enabled >/dev/null 2>&1 || true
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-fade-log.txt 2>/dev/null || true
 FADE_VERDICT=0
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \

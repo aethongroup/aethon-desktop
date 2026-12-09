@@ -35,18 +35,19 @@ mkdir -p $D
 : > $D/ts.txt
 : > $D/log.txt
 nowms() { awk '{printf "%d", $1 * 1000}' /proc/uptime; }
+M=/sdcard/Android/data/com.aethon.almahdy/files/fade-marker.txt
 touch $D/ready
 T0=$(nowms)
-echo "fadeburst: watching the log buffer from $(nowms) ms of /proc/uptime, $N frame(s) wanted"
+echo "fadeburst: watching the app's fade marker from $(nowms) ms of /proc/uptime, $N frame(s) wanted"
 i=0
 SEEN=""
+# The marker, not the log buffer. Spawning logcat to catch a 180 ms fade costs 100 to 190 ms on a
+# loaded emulator, and run 48325767078's first frame began 196 ms after the fade line - past the end
+# of the animation it was meant to photograph. A shell read of a file spawns nothing: the loop below
+# opens the file, reads it and sleeps, so a look costs the sleep and nothing else.
 while :; do
-  # A short window: the look has to cost less than the fade it is looking for. Run 48321967672's
-  # first frame began 167 ms after the fade line, which is late enough that a 180 ms fade is already
-  # at 7 percent - the frame shows the page. Every millisecond here is a millisecond of the fade the
-  # photograph misses.
-  SEEN=$(logcat -d -s ALMAHDY:I -t 40 2>/dev/null)
-  case "$SEEN" in *"cover fade starts"*) break ;; esac
+  while read -r ln; do SEEN="$ln"; done < $M 2>/dev/null
+  case "$SEEN" in *"fade start at="*) break ;; esac
   i=$((i + 1))
   NOW=$(nowms)
   [ $((NOW - T0)) -lt 8000 ] || break
@@ -54,14 +55,14 @@ while :; do
 done
 NOW=$(nowms)
 printf '%s\n' "$SEEN" > $D/log.txt
-if ! printf '%s\n' "$SEEN" | grep -q "cover fade starts"; then
-  echo "fadeburst: no fade start in the buffer after $((NOW - T0)) ms of watching and $i look(s); nothing was photographed"
-  echo "fadeburst: the last ALMAHDY lines it saw were:"
-  printf '%s\n' "$SEEN" | tail -5
+if ! printf '%s\n' "$SEEN" | grep -q "fade start at="; then
+  echo "fadeburst: no fade marker after $((NOW - T0)) ms of watching and $i look(s); nothing was photographed"
+  echo "fadeburst: the marker held: ${SEEN:-<empty>}"
+  echo "fadeburst: the app writes it only when /sdcard/Android/data/com.aethon.almahdy/files/fade-enabled exists"
   exit 0
 fi
-echo "fadeburst: fade start seen after $((NOW - T0)) ms of watching, $i look(s) in"
-printf '%s\n' "$SEEN" | grep "cover fade starts" | tail -1
+echo "fadeburst: fade marker seen after $((NOW - T0)) ms of watching, $i look(s) in"
+printf '%s\n' "$SEEN"
 n=0
 while [ "$n" -lt "$N" ]; do
   n=$((n + 1))

@@ -94,6 +94,8 @@ public class MainActivity extends Activity {
     private View cover;
     /** One removal, whoever gets there first: the ramp, the timed post, or the backstop. */
     private boolean coverRemoved;
+    private boolean fadeMarkerChecked;
+    private boolean fadeMarkerArmed;
     private boolean firstRunAsked;
 
     /** Gate hook: reports back from the page's own JavaScript, for the emulator proof. */
@@ -898,6 +900,57 @@ public class MainActivity extends Activity {
         }, 1000);
     }
 
+    /**
+     * One line for the gate's camera, and nothing else. The burst that photographs the fade watches
+     * this file, because spawning logcat to catch a 180 ms fade costs 100 to 190 ms on a loaded
+     * emulator and the frame lands past the end of the animation (run 48325767078: 196 ms).
+     *
+     * It is off unless the harness has put a file called fade-enabled in the app's own external
+     * files directory. A phone in the yard never has one, so the marker never grows there, and the
+     * published APK is the same one the gate measures. The line carries a clock value and the fact
+     * that a fade started: no data, no paths, nothing that would matter to a reader.
+     */
+    private void noteFadeStartForInstrument(final long atMs) {
+        if (!fadeMarkerChecked) {
+            fadeMarkerChecked = true;
+            try {
+                java.io.File dir = getExternalFilesDir(null);
+                java.io.File flag = dir == null ? null : new java.io.File(dir, "fade-enabled");
+                if (flag != null && flag.exists()) {
+                    fadeMarkerArmed = true;
+                    // Truncated once per launch, so a phone left for a week cannot grow a file
+                    // nobody looks at.
+                    java.io.File marker = new java.io.File(dir, "fade-marker.txt");
+                    java.io.FileOutputStream cut = new java.io.FileOutputStream(marker, false);
+                    cut.close();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        if (!fadeMarkerArmed) {
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    java.io.File dir = getExternalFilesDir(null);
+                    if (dir == null) {
+                        return;
+                    }
+                    java.io.FileOutputStream out =
+                            new java.io.FileOutputStream(new java.io.File(dir, "fade-marker.txt"), true);
+                    try {
+                        out.write(("fade start at=" + atMs + "\n").getBytes("UTF-8"));
+                    } finally {
+                        out.close();
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }).start();
+    }
+
     /** Take the cover off once, whoever asks first, and say when it went. */
     private void removeCover(final View c) {
         if (coverRemoved) {
@@ -940,9 +993,11 @@ public class MainActivity extends Activity {
         // end action runs, which is a main-thread post: run 48325767078 removed it 1071 ms after a
         // 180 ms animation ended. A frame taken in that gap is the page with no cover over it, and a
         // judge that treated the removal as the end of the fade would call a finished fade a cut.
+        final long fadeAt = SystemClock.elapsedRealtime();
         Log.i(TAG, "cover fade starts ms=" + (SystemClock.uptimeMillis() - createdMs)
                 + " duration=" + COVER_FADE_MS
-                + " clock=elapsedRealtime at=" + SystemClock.elapsedRealtime());
+                + " clock=elapsedRealtime at=" + fadeAt);
+        noteFadeStartForInstrument(fadeAt);
         // The fade belongs to the compositor, not to this thread.
         // A ramp posted frame by frame from here draws only when this thread delivers a frame, and at
         // launch this thread is loading the page. Run 48314334372 asked for the fade on the same
