@@ -1,0 +1,92 @@
+name: EON checks, run from the public repo
+# aethongroup/eon is private, and private-repo Actions minutes are blocked on this account, so every
+# job in that repo is created and then never gets a runner: the run record exists, the log blob is never
+# written, and on 9 Dec its last four runs failed at 17:20-17:21 with nothing to read. EON therefore had
+# no checks for six hours and nobody could tell a broken tree from a missing runner.
+#
+# A public repo's runners work, and checking a private repo out from inside one is ordinary. So the two
+# checks EON was relying on run here instead: the same tools/ci/tree-check.sh this repo already uses, and
+# EON's own parity script, both against a checkout of aethongroup/eon at main.
+#
+# Two rules, because a check that cannot run is worse than no check when it reports success:
+#   - if the checkout fails, this job fails with the reason. It never proceeds on an empty tree, and it
+#     never treats "no files" as "no problems".
+#   - the parity row names the commit it checked, so a stale checkout cannot look like a clean one.
+on:
+  schedule:
+    # A daily reading is the point: EON's own push-triggered checks cannot run, so this is the only thing
+    # that will notice the app falling behind the site.
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  eon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out aethongroup/eon with the CI token
+        env:
+          EON_READ_TOKEN: ${{ secrets.EON_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$EON_READ_TOKEN" || { echo "FAIL: EON_READ_TOKEN is not set, so aethongroup/eon cannot be read and nothing below would be a check"; exit 1; }
+          rm -rf eon
+          if ! git clone --depth 1 --branch main "https://x-access-token:$EON_READ_TOKEN@github.com/aethongroup/eon.git" eon; then
+            echo "FAIL: the checkout of aethongroup/eon failed, so this run checked nothing. The job fails rather than reporting on an empty tree."
+            exit 1
+          fi
+          test -f eon/package.json || { echo "FAIL: the checkout has no package.json, so it is not the eon tree"; exit 1; }
+          test -f eon/tools/parity-check.mjs || { echo "FAIL: the checkout has no tools/parity-check.mjs, so parity cannot be checked"; exit 1; }
+          echo "checked out aethongroup/eon at $(git -C eon rev-parse HEAD)"
+
+      - name: Name the commit this row checked
+        run: |
+          set -euo pipefail
+          SHA=$(git -C eon rev-parse HEAD)
+          SUBJECT=$(git -C eon log -1 --pretty=%s)
+          WHEN=$(git -C eon log -1 --pretty=%cI)
+          echo "EON_CHECK_COMMIT=$SHA" >> "$GITHUB_ENV"
+          echo "eon commit $SHA ($SUBJECT, committed $WHEN)"
+          {
+            echo "### EON checks"
+            echo ""
+            echo "| field | value |"
+            echo "|---|---|"
+            echo "| commit | \`$SHA\` |"
+            echo "| subject | $SUBJECT |"
+            echo "| committed | $WHEN |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v4
+        with:
+          path: shared
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Tree check on the eon tree
+        run: sh shared/tools/ci/tree-check.sh "$GITHUB_WORKSPACE/eon"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: The app carries what the site carries
+        # The row is one line and it names the commit, so a reading can never be attached to the wrong
+        # tree. The script's own output stays above it; the exit status is the script's, not this echo's.
+        run: |
+          set -uo pipefail
+          cd eon
+          node tools/parity-check.mjs --apk-url https://datum-dl.pages.dev/latest/eon/android
+          rc=$?
+          if [ "$rc" = 0 ]; then
+            echo "EON parity row: commit=$EON_CHECK_COMMIT result=IN PARITY"
+          else
+            echo "EON parity row: commit=$EON_CHECK_COMMIT result=BEHIND (exit $rc)"
+          fi
+          { echo "| parity | $([ "$rc" = 0 ] && echo 'in parity' || echo 'behind') |"; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
