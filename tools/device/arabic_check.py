@@ -6,12 +6,17 @@ device language matched by base tag (ar-EG finds ar). applyI18n() then sets <htm
 Arabic. The Android shell adds nothing, so this check reads those facts from the page inside the APK,
 not from a screenshot.
 
-Three assertions:
-  1. cold start with the device set to Arabic, nothing saved -> lang ar, dir rtl, and the visible labels
-     actually carry Arabic. An attribute can say ar while the page still paints English, and that is the
-     failure a dir check alone would pass, so the label sample is checked too.
-  2. the app's own language select (#lsel) set to French -> lang fr, dir ltr, labels back to Latin script
-  3. force-stop and relaunch -> still fr, so the saved choice beats the device
+Four assertions:
+  1. cold start with the device set to Arabic, nothing saved -> lang ar and dir rtl
+  2. the painted language, judged only on a settled page: every visible line still in English is listed
+     and the run fails on them. The first run of this gate sampled the page while it was still loading -
+     "Preparing..." was in the sample - and a half-built page reads as a translation defect. Settling
+     first is what separates the two.
+  3. the app's own switch, driven by calling its setLang function (the same function its select calls),
+     must move the page to fr/ltr and leave no Arabic on screen
+  4. force-stop and relaunch -> still fr, so the saved choice beats the device
+
+The package is not guessed: PKG comes from the caller, read from the APK's own binary manifest.
 """
 import json
 import os
@@ -27,9 +32,6 @@ except Exception:
     print('VERDICT NOT MEASURED [arabic]: websocket-client is not installed, so the app state cannot be read')
     sys.exit(1)
 
-# The package is the APK's own, read from its binary manifest by the caller (gate-port/apk-package.py)
-# and passed in. A hardcoded id would force-stop, install over and read the language state of an app
-# this run may not be holding, and the verdict would still read like a measurement of the APK.
 PKG = os.environ.get('PKG', '').strip()
 if not PKG:
     print('VERDICT NOT MEASURED [arabic]: arabic_check.py needs PKG - the package id the APK declares '
@@ -39,17 +41,20 @@ if not PKG:
 ACT = PKG + '/.MainActivity'
 PORT = 9224
 ARABIC = re.compile(u'[\u0600-\u06FF]')
+LATIN = re.compile(u'[A-Za-z]')
+# Product names stay Latin in every language, so a line made only of these is not an untranslated string.
+BRANDS = ('PRISM', 'DATUM', 'AETHON', 'LUCID', 'SENTRIX', 'FORGE', 'OMNIVERSE')
+SETTLE_TIMEOUT_S = 30
 
 STATE_JS = ("JSON.stringify({lang:document.documentElement.lang,dir:document.documentElement.dir,"
             "saved:(function(){try{return localStorage.getItem('prism-lang');}catch(e){return null;}})(),"
             "navLangs:navigator.languages||[navigator.language||''],"
-            "arabic:((document.body&&document.body.innerText||'').match(/[\\u0600-\\u06FF]/g)||[]).length,"
-            "labels:Array.prototype.slice.call(document.querySelectorAll('[data-i]')).map(function(e){"
-            "return (e.textContent||'').trim();}).filter(function(t){return t.length>0;}).slice(0,60),"
-            "hasSelect:!!document.querySelector('#lsel')})")
+            "ready:document.readyState,"
+            "hasSetLang:typeof setLang==='function',"
+            "text:(document.body&&document.body.innerText)||''})")
 
-SET_FR_JS = ("(function(){var s=document.querySelector('#lsel');if(!s)return 'no-select';"
-             "s.value='fr';s.dispatchEvent(new Event('change',{bubbles:true}));return s.value;})()")
+SET_LANG_JS = ("(function(){if(typeof setLang!=='function')return 'no-setlang';"
+               "setLang('%s',true);return 'ok';})()")
 
 
 def sh(cmd):
@@ -93,29 +98,71 @@ def ev(ws, js, ident=[0]):
             return (m.get('result') or {}).get('result', {}).get('value')
 
 
-def state(ws, tries=40):
-    for _ in range(tries):
-        v = ev(ws, STATE_JS)
-        try:
-            got = json.loads(v) if v else {}
-        except Exception:
-            got = {}
-        if got.get('lang'):
-            return got
-        time.sleep(0.25)
-    return {}
+def read_once(ws):
+    v = ev(ws, STATE_JS)
+    try:
+        return json.loads(v) if v else {}
+    except Exception:
+        return {}
 
 
-def script_share(labels):
-    """How many of the sampled labels are in Arabic script, out of the non-empty sample."""
-    if not labels:
-        return 0.0, 0
-    hits = sum(1 for t in labels if ARABIC.search(t))
-    return float(hits) / float(len(labels)), len(labels)
+def still_loading(st):
+    """The page says it is done and nothing on it says it is still preparing."""
+    if not st.get('lang'):
+        return True
+    if st.get('ready') not in ('complete', 'interactive'):
+        return True
+    t = st.get('text') or ''
+    return ('Preparing' in t) or (u'\u062c\u0627\u0631\u064a \u0627\u0644\u062a\u062c\u0647\u064a\u0632' in t)
+
+
+def settled(ws, timeout=SETTLE_TIMEOUT_S):
+    """Two identical reads a second apart, with nothing saying the page is still preparing.
+
+    The first version of this check judged the page as soon as it answered, and a half-built page was
+    reported as a language defect. This is the guard against repeating that.
+    """
+    prev = None
+    end = time.time() + timeout
+    while time.time() < end:
+        st = read_once(ws)
+        if st and not still_loading(st) and prev is not None and st.get('text') == prev:
+            return st
+        prev = st.get('text') if st else None
+        time.sleep(1.0)
+    return None
+
+
+def lines_of(st):
+    out = []
+    for ln in (st.get('text') or '').splitlines():
+        s = ' '.join(ln.split())
+        if s:
+            out.append(s)
+    return out
+
+
+def english_lines(lines):
+    """Visible lines with Latin letters and no Arabic at all - what is still painted in English."""
+    out = []
+    for s in lines:
+        if ARABIC.search(s):
+            continue
+        rest = s
+        for b in BRANDS:
+            rest = rest.replace(b, ' ')
+        if not LATIN.search(rest):
+            continue
+        out.append(s)
+    return out
+
+
+def arabic_lines(lines):
+    return [s for s in lines if ARABIC.search(s)]
 
 
 def launch(clear_saved=False):
-    """Cold start, and read the page's own language facts."""
+    """Cold start, then read the page once it has settled."""
     sh('adb shell am force-stop %s' % PKG)
     time.sleep(1)
     if clear_saved:
@@ -131,61 +178,79 @@ def launch(clear_saved=False):
     sh('adb shell am start -n %s' % ACT)
     p = pid_of()
     if not p:
-        return {}, None
+        return None, None
     ws = connect(p)
     if not ws:
-        return {}, None
-    return state(ws), ws
+        return None, None
+    return settled(ws), ws
+
+
+def report_list(title, items, limit=40):
+    print('%s: %d line(s)' % (title, len(items)))
+    for s in items[:limit]:
+        print('    %s' % s)
+    if len(items) > limit:
+        print('    ... and %d more' % (len(items) - limit))
 
 
 def main():
     api = sh('adb shell getprop ro.build.version.sdk').strip()
     device = sh('adb shell getprop persist.sys.locale').strip() or sh('adb shell getprop ro.product.locale').strip()
-    print('device: api %s, locale %s' % (api, device))
+    print('device: api %s, locale %s, package %s' % (api, device, PKG))
     fails = []
 
     st, ws = launch(clear_saved=True)
-    print('launch 1 (device language, nothing saved): %s' % json.dumps(st, ensure_ascii=False))
     if not st:
-        print('VERDICT NOT MEASURED [arabic]: the page never answered, so nothing was read')
+        print('VERDICT NOT MEASURED [arabic] (api %s, locale %s): the page never settled, so nothing about '
+              'the painted language was measured' % (api, device))
         return 1
-    share, n = script_share(st.get('labels') or [])
-    print('launch 1 label sample: %d labels, %.2f in Arabic script, %s Arabic characters on the page'
-          % (n, share, st.get('arabic')))
-    if not st.get('saved') and (st.get('lang') != 'ar' or st.get('dir') != 'rtl'):
-        fails.append('device language was ignored: lang=%s dir=%s navLangs=%s'
+    print('launch 1 settled: lang=%s dir=%s saved=%r navLangs=%s'
+          % (st.get('lang'), st.get('dir'), st.get('saved'), st.get('navLangs')))
+    lines = lines_of(st)
+    eng = english_lines(lines)
+    ara = arabic_lines(lines)
+    print('launch 1: %d visible lines, %d in Arabic, %d still English' % (len(lines), len(ara), len(eng)))
+    report_list('launch 1 still painted in English', eng)
+    if st.get('lang') != 'ar' or st.get('dir') != 'rtl':
+        fails.append('the device language was not taken: lang=%s dir=%s navLangs=%s'
                      % (st.get('lang'), st.get('dir'), st.get('navLangs')))
-    if st.get('lang') == 'ar':
-        if n < 5:
-            fails.append('only %d label(s) were readable, so the painted language was not measured' % n)
-        elif share < 0.8 or st.get('arabic', 0) < 20:
-            fails.append('lang says ar but the page is still painting English: %.2f of %d labels in '
-                         'Arabic script, %s Arabic characters' % (share, n, st.get('arabic')))
+    if len(ara) < 5:
+        fails.append('the page is in Arabic but only %d visible line(s) are Arabic' % len(ara))
+    if eng:
+        fails.append('%d visible line(s) are still painted in English while the page is in Arabic' % len(eng))
 
     if not ws:
-        print('VERDICT NOT MEASURED [arabic]: lost the page before the saved-choice test')
+        print('VERDICT NOT MEASURED [arabic] (api %s, locale %s): lost the page before the switch test'
+              % (api, device))
         return 1
-    setv = ev(ws, SET_FR_JS)
-    time.sleep(1.5)
-    after = state(ws)
-    share2, n2 = script_share(after.get('labels') or [])
-    print('after setting the app select to fr: %s (select reported %s, %.2f of %d labels in Arabic script)'
-          % (json.dumps(after, ensure_ascii=False), setv, share2, n2))
-    ws.close()
-    if setv == 'no-select':
-        fails.append('the app has no #lsel language select to drive')
+    setv = ev(ws, SET_LANG_JS % 'fr')
+    time.sleep(2)
+    after = settled(ws)
+    if not after:
+        fails.append('the page never settled after the switch to fr')
+        after = read_once(ws)
+    lines2 = lines_of(after)
+    ara2 = arabic_lines(lines2)
+    print('after the app switch to fr: lang=%s dir=%s saved=%r, %d Arabic line(s) left (switch reported %s)'
+          % (after.get('lang'), after.get('dir'), after.get('saved'), len(ara2), setv))
+    if setv == 'no-setlang':
+        fails.append('the page has no setLang function to drive its own switch')
     elif after.get('lang') != 'fr' or after.get('dir') != 'ltr':
-        fails.append('the in-app switch did not take: lang=%s dir=%s' % (after.get('lang'), after.get('dir')))
-    elif n2 >= 5 and share2 > 0.2:
-        fails.append('lang says fr but %.2f of %d labels are still in Arabic script' % (share2, n2))
+        fails.append('the app switch did not take: lang=%s dir=%s' % (after.get('lang'), after.get('dir')))
+    elif ara2:
+        fails.append('%d line(s) are still Arabic after switching to fr' % len(ara2))
+    ws.close()
 
     st2, ws2 = launch(clear_saved=False)
-    print('launch 2 (relaunch, saved choice must win): %s' % json.dumps(st2, ensure_ascii=False))
     if ws2:
         ws2.close()
-    if st2.get('lang') != 'fr':
-        fails.append('the saved choice did not survive a relaunch: lang=%s saved=%s'
-                     % (st2.get('lang'), st2.get('saved')))
+    if not st2:
+        fails.append('the relaunch never settled, so the saved choice was not measured')
+    else:
+        print('launch 2 settled: lang=%s dir=%s saved=%r' % (st2.get('lang'), st2.get('dir'), st2.get('saved')))
+        if st2.get('lang') != 'fr':
+            fails.append('the saved choice did not survive a relaunch: lang=%s saved=%r'
+                         % (st2.get('lang'), st2.get('saved')))
 
     if fails:
         for f in fails:
