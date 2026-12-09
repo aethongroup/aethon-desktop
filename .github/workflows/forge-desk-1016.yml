@@ -39,11 +39,11 @@ jobs:
           set -e
           mkdir -p work
           cp -r forge-desk-src/. work/
-          gh release download packs-forge-1.0.15 --repo ${{ github.repository }} --pattern 'packs.tar.gz' --pattern 'packs.tar.gz.sha256' --pattern 'manifest.json' --dir /tmp/pk --clobber
+          gh release download packs-forge-1.0.16 --repo ${{ github.repository }} --pattern 'packs.tar.gz' --pattern 'packs.tar.gz.sha256' --pattern 'manifest.json' --dir /tmp/pk --clobber
           (cd /tmp/pk && sha256sum -c packs.tar.gz.sha256)
           rm -rf /tmp/pkx && mkdir -p /tmp/pkx && tar xzf /tmp/pk/packs.tar.gz -C /tmp/pkx
           rm -rf work/app/i18n && mkdir -p work/app/i18n && cp -a /tmp/pkx/. work/app/i18n/
-          test "$(ls work/app/i18n/*.json | wc -l)" = "96" || { echo "FAIL: the pack set does not carry 96 json packs"; exit 1; }
+          test "$(ls work/app/i18n/*.json | wc -l)" = "98" || { echo "FAIL: the pack set does not carry 98 json packs"; exit 1; }
           # FORGE ships json packs only - no .js copies in the web or in the packaged app - so the
           # manifest decides what must be present; the assert below fails if a locale is missing.
           node tools/packs/packs.mjs --manifest /tmp/pk/manifest.json --dir work/app/i18n
@@ -463,7 +463,7 @@ jobs:
           node tools/release/requires-guard.mjs --main "$RES/app/main.js" --root "$RES/app" || { echo "FAIL: the packaged main.js loads a file that is not in the package"; exit 1; }
           echo "packaged packs read from: $PACKDIR"
           node tools/packs/packs.mjs --manifest /tmp/pk/manifest.json --dir "$PACKDIR"
-          echo "packaged packs match packs-forge-1.0.15, locale by locale"
+          echo "packaged packs match packs-forge-1.0.16, locale by locale"
       - name: All 98 languages in the installed app
         shell: pwsh
         run: |
@@ -538,11 +538,11 @@ jobs:
           set -e
           mkdir -p work out
           cp -r forge-desk-src/. work/
-          gh release download packs-forge-1.0.15 --repo ${{ github.repository }} --pattern 'packs.tar.gz' --pattern 'packs.tar.gz.sha256' --pattern 'manifest.json' --dir /tmp/pk --clobber
+          gh release download packs-forge-1.0.16 --repo ${{ github.repository }} --pattern 'packs.tar.gz' --pattern 'packs.tar.gz.sha256' --pattern 'manifest.json' --dir /tmp/pk --clobber
           (cd /tmp/pk && sha256sum -c packs.tar.gz.sha256)
           rm -rf /tmp/pkx && mkdir -p /tmp/pkx && tar xzf /tmp/pk/packs.tar.gz -C /tmp/pkx
           rm -rf work/app/i18n && mkdir -p work/app/i18n && cp -a /tmp/pkx/. work/app/i18n/
-          test "$(ls work/app/i18n/*.json | wc -l)" = "96" || { echo "FAIL: the pack set does not carry 96 json packs"; exit 1; }
+          test "$(ls work/app/i18n/*.json | wc -l)" = "98" || { echo "FAIL: the pack set does not carry 98 json packs"; exit 1; }
           # FORGE ships json packs only - no .js copies in the web or in the packaged app - so the
           # manifest decides what must be present; the assert below fails if a locale is missing.
           node tools/packs/packs.mjs --manifest /tmp/pk/manifest.json --dir work/app/i18n
@@ -617,7 +617,7 @@ jobs:
           set -e
           # This job has the published artifacts, not a build tree, and FORGE packages with asar
           # off. Take the packs from the AppImage that is about to ship.
-          gh release download packs-forge-1.0.15 --repo ${{ github.repository }} --pattern 'manifest.json' --dir /tmp/pk --clobber
+          gh release download packs-forge-1.0.16 --repo ${{ github.repository }} --pattern 'manifest.json' --dir /tmp/pk --clobber
           APPDIR=$(ls lin/*.AppImage | head -1)
           test -n "$APPDIR" || { echo "FAIL: no AppImage in this job's artifacts"; exit 1; }
           chmod +x "$APPDIR"
@@ -626,7 +626,7 @@ jobs:
           test -n "$PACKDIR" || { echo "FAIL: no app/i18n inside $APPDIR"; find /tmp/sq -maxdepth 3 -type d | head -20; exit 1; }
           echo "packaged packs read from: $PACKDIR"
           node tools/packs/packs.mjs --manifest /tmp/pk/manifest.json --dir "$PACKDIR"
-          echo "packaged packs match packs-forge-1.0.15, locale by locale"
+          echo "packaged packs match packs-forge-1.0.16, locale by locale"
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

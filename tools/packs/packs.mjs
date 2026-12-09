@@ -64,6 +64,31 @@ function makePack() {
   }
   manifest.locale_count = files.length;
   manifest.key_counts = [...counts].sort((a, b) => a - b);
+  // The template names a project gallery shows are their own packs, one file per locale under
+  // apps/. They are part of the same set: a build that ships the locale files and not these has
+  // a translated shell with an English gallery, which is what 1.0.15 shipped.
+  const appsDir = path.join(dir, 'apps');
+  let appFiles = [];
+  if (fs.existsSync(appsDir) && fs.statSync(appsDir).isDirectory()) {
+    appFiles = locales(appsDir);
+    manifest.apps = {};
+    const appCounts = new Set();
+    for (const f of appFiles) {
+      const loc = f.replace(/\.json$/, '');
+      const buf = fs.readFileSync(path.join(appsDir, f));
+      let keys;
+      try {
+        keys = Object.keys(JSON.parse(buf.toString('utf8'))).length;
+      } catch (e) {
+        console.error(`FAIL: apps/${f} is not valid json: ${e.message}`);
+        process.exit(1);
+      }
+      appCounts.add(keys);
+      manifest.apps[loc] = { md5: md5(buf), keys };
+    }
+    manifest.apps_count = appFiles.length;
+    manifest.apps_key_counts = [...appCounts].sort((a, b) => a - b);
+  }
   // One archive with the locale files at the root, built from a staging copy so the input dir
   // is never mutated and the archive carries nothing but the packs.
   const stage = fs.mkdtempSync('/tmp/packstage-');
@@ -72,6 +97,10 @@ function makePack() {
     const jsFile = path.join(dir, f.replace(/\.json$/, '.js'));
     if (fs.existsSync(jsFile)) fs.copyFileSync(jsFile, path.join(stage, f.replace(/\.json$/, '.js')));
   }
+  if (appFiles.length) {
+    fs.mkdirSync(path.join(stage, 'apps'), { recursive: true });
+    for (const f of appFiles) fs.copyFileSync(path.join(appsDir, f), path.join(stage, 'apps', f));
+  }
   const tar = path.join(out, 'packs.tar.gz');
   execFileSync('tar', ['czf', tar, '-C', stage, '.'], { stdio: 'inherit' });
   const tarBuf = fs.readFileSync(tar);
@@ -79,6 +108,7 @@ function makePack() {
   manifest.tarball_sha256 = crypto.createHash('sha256').update(tarBuf).digest('hex');
   fs.writeFileSync(path.join(out, 'manifest.json'), `${JSON.stringify(manifest, null, 1)}\n`);
   console.log(`pack set ${product} ${version}: ${files.length} locales, key counts ${manifest.key_counts.join('/')}`);
+  if (manifest.apps_count) console.log(`  plus ${manifest.apps_count} app packs under apps/, key counts ${manifest.apps_key_counts.join('/')}`);
   console.log(`tarball sha256 ${manifest.tarball_sha256}`);
 }
 
@@ -118,6 +148,32 @@ function verifyPack() {
   }
   const extra = [...present].filter((l) => !(l in manifest.locales));
   if (extra.length) problems.push(`locales in the package but not in the manifest: ${extra.join(', ')}`);
+  if (manifest.apps) {
+    const appsDir = path.join(dir, 'apps');
+    const appPresent = new Set(
+      fs.existsSync(appsDir) && fs.statSync(appsDir).isDirectory()
+        ? locales(appsDir).map((f) => f.replace(/\.json$/, ''))
+        : [],
+    );
+    for (const [loc, want] of Object.entries(manifest.apps)) {
+      if (!appPresent.has(loc)) {
+        problems.push(`apps/${loc}: missing from the package`);
+        continue;
+      }
+      const buf = fs.readFileSync(path.join(appsDir, `${loc}.json`));
+      const got = md5(buf);
+      if (got !== want.md5) problems.push(`apps/${loc}: md5 ${got} != manifest ${want.md5}`);
+      let keys = 0;
+      try {
+        keys = Object.keys(JSON.parse(buf.toString('utf8'))).length;
+      } catch (e) {
+        problems.push(`apps/${loc}: not valid json`);
+      }
+      if (keys !== want.keys) problems.push(`apps/${loc}: ${keys} keys != manifest ${want.keys}`);
+    }
+    const appExtra = [...appPresent].filter((l) => !(l in manifest.apps));
+    if (appExtra.length) problems.push(`app packs in the package but not in the manifest: ${appExtra.join(', ')}`);
+  }
   if (problems.length) {
     console.error(`FAIL: packaged packs do not match ${manifest.product} ${manifest.version}`);
     for (const p of problems) console.error(`  ${p}`);

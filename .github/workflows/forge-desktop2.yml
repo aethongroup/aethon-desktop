@@ -18,7 +18,7 @@ permissions:
 env:
   # One number for both legs and the release title, so a release cannot be named after a build
   # that packaged a different version. Sits above the macOS 1.0.16 already published.
-  VER: 1.0.18
+  VER: 1.0.19
   SITE: https://aethonforge.pages.dev
 jobs:
   installers:
@@ -58,6 +58,18 @@ jobs:
           # package as app/BUILD-STAMP.json, so "is this app current?" is two printed values compared.
           curl -fsS --retry 4 --retry-all-errors "$SITE/" -o work/app/index.html
           curl -fsS --retry 4 --retry-all-errors "$SITE/sw.js" -o work/app/sw.js
+          # The pack set is fetched, not inherited from the repo copy: forge-desk-src/app carries no
+          # i18n/ directory at all, so 1.0.18 shipped a page that offers 98 languages with no packs
+          # behind them. 1.0.16 of the set carries the 98 locale packs the site serves, en.json and
+          # ar.json among them, plus the 97 app packs under apps/ that hold the template names.
+          gh release download packs-forge-1.0.16 --repo ${{ github.repository }} --pattern 'packs.tar.gz' --pattern 'packs.tar.gz.sha256' --pattern 'manifest.json' --dir /tmp/pk --clobber
+          (cd /tmp/pk && sha256sum -c packs.tar.gz.sha256)
+          rm -rf /tmp/pkx && mkdir -p /tmp/pkx && tar xzf /tmp/pk/packs.tar.gz -C /tmp/pkx
+          rm -rf work/app/i18n && mkdir -p work/app/i18n && cp -a /tmp/pkx/. work/app/i18n/
+          test "$(ls work/app/i18n/*.json | wc -l)" = "98" || { echo "FAIL: the pack set does not carry 98 json packs"; exit 1; }
+          test -d work/app/i18n/apps || { echo "FAIL: the pack set carries no apps/ packs, so the template names have no translation"; exit 1; }
+          node tools/packs/packs.mjs --manifest /tmp/pk/manifest.json --dir work/app/i18n
+          echo "packs in the app: $(ls work/app/i18n/*.json | wc -l) locales, $(ls work/app/i18n/apps/*.json | wc -l) app packs"
           SHELL_STAMP=$(sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' work/app/index.html | head -1)
           test -n "$SHELL_STAMP" || { echo "FAIL: the fetched page carries no build stamp, so the package cannot say which site build it holds"; exit 1; }
           SHELL_SHA=$(sha256sum work/app/index.html | cut -d' ' -f1)
@@ -107,6 +119,54 @@ jobs:
                    test -n "$(ls out/*.deb 2>/dev/null)" || { echo "NO .deb WAS BUILT"; exit 1; } ;;
           esac
           echo "artifacts for ${{ matrix.name }}: $(ls out | tr '\n' ' ')"
+      - name: Count the packs inside the built app, and compare Arabic with English
+        shell: bash
+        run: |
+          set -e
+          # Judged from the built app, not from /tmp/pkx: a pack set that is short produces an app that
+          # is short a language, and nothing in the build would say a word about it.
+          ROOTS="work/dist"
+          ASAR=$(find work/dist -name app.asar -maxdepth 4 2>/dev/null | head -1)
+          if [ -n "$ASAR" ]; then
+            rm -rf /tmp/asarx && mkdir -p /tmp/asarx
+            npx --yes @electron/asar extract "$ASAR" /tmp/asarx >/dev/null
+            ROOTS="$ROOTS /tmp/asarx"
+          fi
+          python3 - $ROOTS <<'PY'
+          import json, os, sys
+          best = None
+          for root in sys.argv[1:]:
+              if not os.path.isdir(root):
+                  continue
+              for dirpath, dirnames, filenames in os.walk(root):
+                  if os.path.basename(dirpath) != 'i18n':
+                      continue
+                  packs = sorted(f for f in filenames if f.endswith('.json'))
+                  if packs and (best is None or len(packs) > len(best[1])):
+                      best = (dirpath, packs)
+          if best is None:
+              print('FAIL: no i18n directory holding json packs anywhere in the built app')
+              sys.exit(1)
+          d, packs = best
+          apps = os.path.join(d, 'apps')
+          appn = len([f for f in os.listdir(apps) if f.endswith('.json')]) if os.path.isdir(apps) else 0
+          print('packs read from: %s' % d)
+          print('locales inside the app: %d   app packs: %d' % (len(packs), appn))
+          gone = [c for c in ('en.json', 'ar.json') if c not in packs]
+          if gone:
+              print('FAIL: the app carries no %s; that language has no pack to load' % ', no '.join(gone))
+              sys.exit(1)
+          if appn == 0:
+              print('FAIL: the app carries no apps/ packs, so the template names stay English in every language')
+              sys.exit(1)
+          en = json.load(open(os.path.join(d, 'en.json'), encoding='utf-8'))
+          ar = json.load(open(os.path.join(d, 'ar.json'), encoding='utf-8'))
+          print('en keys: %d   ar keys: %d' % (len(en), len(ar)))
+          if len(ar) != len(en):
+              print('FAIL: the Arabic pack inside the app carries %d keys against the English pack\'s %d' % (len(ar), len(en)))
+              sys.exit(1)
+          print('PASS: %d locales and %d app packs inside the app, Arabic and English the same size (%d keys)' % (len(packs), appn, len(en)))
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: forge2-${{ matrix.name }}
