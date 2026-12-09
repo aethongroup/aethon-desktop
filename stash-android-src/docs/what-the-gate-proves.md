@@ -34,3 +34,15 @@ a silent direct MP4 and a track whose extractor reports audio codecs.
 Green means: engine, probe, rows, storage, sheet states and the conversion path work on this build.
 It does not mean "the downloader works" for any site in particular. Release notes must not claim
 that a site works on the strength of a green gate.
+
+## Two commits whose messages do not describe their change
+
+The editor wrote these two messages, not the person making the change. The contents are right and
+the messages are not, and they cannot be amended without rewriting commits that came after them,
+so the correction lives here instead.
+
+- `87ffc24` is the engine's ffmpeg path: the executable is the one the library unpacks into the
+  app's own native library directory, not a binary the package never carries. It also kills a probe
+  left running when the sheet asks again.
+- `14580c9` is the plan's rows: they are built from the format ids the probe itself returned, so a
+  tap asks for a format that exists instead of one the app assumed.
