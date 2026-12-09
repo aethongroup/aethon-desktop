@@ -31,9 +31,8 @@ on:
         required: true
         default: 'main'
       capture:
-        description: 'Which capture script to run inside the emulator'
-        type: choice
-        options: ['run', 'safearea', 'startseq', 'locale', 'web-openmark', 'dashboard']
+        description: 'Which capture to run: any basename in android/e2e. The tree is the list; this file does not keep one.'
+        required: true
         default: 'run'
 
 permissions:
@@ -65,6 +64,8 @@ jobs:
       # minutes failing inside Gradle.
       - name: Prove the source arrived, and name the commit it is
         shell: bash
+        env:
+          CAPTURE: ${{ inputs.capture }}
         run: |
           set -e
           echo "the stored secret ${{ inputs.token_secret }} against ${{ inputs.repository }}@${{ inputs.ref }}: ${{ steps.source.outcome }}"
@@ -74,14 +75,24 @@ jobs:
             exit 1
           fi
           git -C redline log -1 --format='source commit %H %ci %s'
-          for f in android/settings.gradle.kts android/app/build.gradle.kts android/e2e/${{ inputs.capture }}.sh; do
+          # The list of captures is the tree, not a hand-kept enumeration in this file. A choice list here has to be
+          # edited every time somebody adds a capture, so it is always one entry behind, and the list - not the
+          # scripts that exist - becomes the thing that gets tested. A name is accepted when android/e2e/<name>.sh
+          # is in the checked-out source; anything else is refused here, before the emulator starts.
+          case "$CAPTURE" in
+            ''|*[!a-z0-9_-]*)
+              echo "FAIL: '$CAPTURE' is not a plain capture name (lowercase letters, digits, - and _ only)."
+              exit 1 ;;
+          esac
+          echo "capture scripts in the source: $(cd redline/android/e2e && ls -1 *.sh 2>/dev/null | sed 's/\.sh$//' | tr '\n' ' ')"
+          for f in android/settings.gradle.kts android/app/build.gradle.kts "android/e2e/$CAPTURE.sh"; do
             if [ ! -f "redline/$f" ]; then
               echo "FAIL: $f is not in the checked-out source, so this build would fail later for a reason that is here."
-              echo "      Files at the top level: $(ls -1 redline | tr '\n' ' ')"
+              echo "      Capture scripts that do exist: $(cd redline/android/e2e && ls -1 *.sh 2>/dev/null | tr '\n' ' ')"
               exit 1
             fi
           done
-          echo "PASS: the source is here and it carries the Android tree and the ${{ inputs.capture }} capture script"
+          echo "PASS: the source is here and it carries the Android tree and the $CAPTURE capture script"
 
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
