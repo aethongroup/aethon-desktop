@@ -81,7 +81,10 @@ for n in 1 2 3; do
   STARTED_AT=$(date +%s)
   # The Start tap sent the panel to the back, so bring it forward before reading it. This is the step
   # run 48210208144 does not do: it reads the screen the tap left behind, which is Settings.
-  open_panel
+  # No settle here: on this image the accessibility service unbinds within about five seconds of the
+  # tap and the task ends, so the panel is only readable in flight for a couple of seconds. Bring it
+  # forward and read at once.
+  a shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
   dump "running-$n"
   shot "panel-running-$n"
   note "running: $(front)"
