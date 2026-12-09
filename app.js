@@ -736,12 +736,12 @@
     }).join('');
 
     var html = '<div class="list-head"><h2>' + (state.lang === 'ar' ? 'الحديث الشريف' : 'Hadith') + '</h2>' +
-      '<span>' + num(shown.length) + '</span></div>' +
+      '<span>' + num(shown.length) + (state.lang === 'ar' ? ' \u0645\u062e\u062a\u0627\u0631\u0629' : ' selected') + '</span></div>' +
       '<p class="h-intro">' + (state.lang === 'ar'
         ? 'أحاديث من الصحيحين والسنن، كل حديث بنصه ومرجعه ورقمه وحكمه كما ورد في المصدر.'
         : 'Hadith from the two Sahih collections and the Sunan, each with its text, reference, number and grading as given by the source.') + '</p>' +
       '<div class="h-chips">' + chips + '</div>' +
-      '<p style="margin:0 0 10px"><a class="btn btn-primary" style="min-height:38px;padding:0 14px;font-size:13.5px" href="#/hadith/all">كل الأحاديث · ٣٦٬٣٩٠</a></p><div class="h-list">';
+      '<p style="margin:0 0 10px"><a class="btn btn-primary" style="min-height:38px;padding:0 14px;font-size:13.5px" href="#/hadith/all">' + (state.lang === 'ar' ? 'كل الأحاديث · ٣٦٬٣٩٠' : 'All hadith · 36,390') + '</a></p><div class="h-list">';
 
     shown.forEach(function (x) {
       html += '<article class="h-card">' +
@@ -780,7 +780,9 @@
       '<div class="hero-stats">' +
       (function () {
         var nStory = stories.filter(function (s) { return s.kind !== 'scene'; }).length;
-        var nScene = stories.length - nStory;
+        /* every story carries its own scenes in the index, so the number is the whole count,
+           not the handful of index entries that are scenes on their own (that read as "7 scenes") */
+        var nScene = stories.reduce(function (n, s) { return n + (s.scenes ? s.scenes.length : 0); }, 0);
         var word = function (n, one, two, few, many) {
           if (state.lang !== 'ar') return n === 1 ? one.en : few.en;
           if (n === 1) return one.ar; if (n === 2) return two.ar;
