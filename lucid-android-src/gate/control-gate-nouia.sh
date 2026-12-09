@@ -42,6 +42,16 @@ wait_wifi() { # want timeout_s
 shot() { adb_t exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; note "shot $1.png ($(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes)"; }
 focus() { adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r'; }
 task_started() { adb_t logcat -d 2>/dev/null | grep -qE 'LUCID-Control: step 1/'; }
+# The task has a 2.5s settle, up to 9s of searching and 2.5s of checking, so a read taken when the
+# search begins is not the outcome. Wait for the app's own ending line, and give up after 30s.
+task_ended() {
+  local end=$(( $(date +%s) + 30 ))
+  while [ "$(date +%s)" -lt "$end" ]; do
+    if adb_t logcat -d 2>/dev/null | grep -qE 'LUCID-Control: task ended'; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
 
 # The system's view, sampled while the app works. Two cheap calls, timestamped, so the bound state can
 # be lined up against the app's own lines by the second.
@@ -121,6 +131,7 @@ SAMPLER=$!
 if start_task; then A_STARTED=yes; fi
 note "focused while pass A runs: $(focus)"
 shot nouia-a-running
+task_ended && note "the app finished its task" || note "the app never wrote its ending line within 30s"
 wait $SAMPLER 2>/dev/null || true
 shot nouia-a-after
 A_WIFI=$(wifi_state)
@@ -132,53 +143,46 @@ sed -n '1,5p' "$OUT/nouia-a-sampler.txt" 2>/dev/null
 echo "  ..."
 tail -5 "$OUT/nouia-a-sampler.txt" 2>/dev/null
 
-echo "== pass B: the same, with one uiautomator dump before the tap"
-adb_t shell am force-stop "$PKG" >/dev/null 2>&1
+echo "== pass C: after the failure, leave Settings and ask for the same screen again"
+# Pass A answered the harness question: the root was null with nothing but adb input in the run. What is
+# left is whether a window added *later* is readable at all. If a re-opened screen reads, the app can
+# recover from this itself and the fix is in the app. If it does not, this emulator cannot serve a
+# newly added window to an accessibility service, and the frame has to come from a real phone.
+adb_t shell input keyevent 4 >/dev/null 2>&1
 sleep 2
-adb_t shell settings put secure enabled_accessibility_services "$SVC" >/dev/null 2>&1
-adb_t shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
-sleep 4
 adb_t shell svc wifi disable >/dev/null 2>&1
-wait_wifi 0 20 || note "Wi-Fi would not go off before pass B"
-note "wifi_on before pass B: $(wifi_state)"
+wait_wifi 0 20 || note "Wi-Fi would not go off before pass C"
+note "wifi_on before pass C: $(wifi_state)"
 adb_t logcat -c >/dev/null 2>&1
 open_panel
-adb_t shell uiautomator dump /sdcard/b.xml >/dev/null 2>&1
-adb_t shell cat /sdcard/b.xml > "$OUT/nouia-b-before-tap.xml" 2>/dev/null
-note "the dump before the tap saw: $(python3 - "$OUT/nouia-b-before-tap.xml" <<'PY'
-import sys, xml.etree.ElementTree as ET
-try: t = ET.parse(sys.argv[1])
-except Exception: print("nothing"); raise SystemExit(0)
-txt = [ (n.get("text") or "").strip() for n in t.iter("node") ]
-txt = [ x for x in txt if x ]
-print(" | ".join(txt[:6])[:180])
-PY
-)"
-B_STARTED=no
-( sample 22 "$OUT/nouia-b-sampler.txt" ) &
+C_STARTED=no
+( sample 34 "$OUT/nouia-c-sampler.txt" ) &
 SAMPLER=$!
-if start_task; then B_STARTED=yes; fi
-note "focused while pass B runs: $(focus)"
-shot nouia-b-running
+if start_task; then C_STARTED=yes; fi
+note "focused while pass C runs: $(focus)"
+shot nouia-c-running
+task_ended && note "the app finished its task" || note "the app never wrote its ending line within 30s"
 wait $SAMPLER 2>/dev/null || true
-shot nouia-b-after
-B_WIFI=$(wifi_state)
-note "wifi_on after pass B: $B_WIFI"
-adb_t logcat -d > "$OUT/nouia-b-logcat.txt" 2>/dev/null
-grep -E 'LUCID-Control' "$OUT/nouia-b-logcat.txt" 2>/dev/null | cut -c1-220 | tail -30
-adb_t shell dumpsys accessibility > "$OUT/a11y-after-b.txt" 2>/dev/null
-adb_t shell dumpsys window > "$OUT/windows-after-b.txt" 2>/dev/null
+shot nouia-c-after
+C_WIFI=$(wifi_state)
+note "wifi_on after pass C: $C_WIFI"
+adb_t logcat -d > "$OUT/nouia-c-logcat.txt" 2>/dev/null
+grep -E 'LUCID-Control' "$OUT/nouia-c-logcat.txt" 2>/dev/null | cut -c1-220 | tail -40
+note "the system's view during pass C, first and last three samples:"
+sed -n '1,3p' "$OUT/nouia-c-sampler.txt" 2>/dev/null
+echo "  ..."
+tail -3 "$OUT/nouia-c-sampler.txt" 2>/dev/null
 
 echo "== what this run measured"
 note "pass A (no uiautomator): task started=$A_STARTED wifi_on=$A_WIFI"
-note "pass B (one uiautomator dump before the tap): task started=$B_STARTED wifi_on=$B_WIFI"
-if [ "$A_STARTED" = "no" ] || [ "$B_STARTED" = "no" ]; then
-  echo "RESULT: a pass never started the task, so the tap missed and that pass measured nothing - this run settles nothing about the app"
-elif [ "$A_WIFI" = "1" ] && [ "$B_WIFI" != "1" ]; then
-  echo "RESULT: the dump is the cause - the app found and pressed the switch with no uiautomator in the run, and could not after one dump"
-elif [ "$A_WIFI" = "1" ] && [ "$B_WIFI" = "1" ]; then
-  echo "RESULT: the app turned Wi-Fi on in both passes - the dump is not the cause of anything"
+note "pass C (Settings left and asked for again, no uiautomator): task started=$C_STARTED wifi_on=$C_WIFI"
+if [ "$A_STARTED" = "no" ]; then
+  echo "RESULT: pass A never started the task, so this run settles nothing about the app"
+elif [ "$A_WIFI" = "1" ]; then
+  echo "RESULT: the app turned Wi-Fi on with no uiautomator in the run at all - the harness was the cause after all"
+elif [ "$C_STARTED" = "yes" ] && [ "$C_WIFI" = "1" ]; then
+  echo "RESULT: the first screen's window was unreadable and a re-opened one was readable - the app can recover by re-opening the screen, and that is the fix"
 else
-  echo "RESULT: the app ran its task with no uiautomator in the run and still did not turn Wi-Fi on, so the harness is not the explanation - read the two logcats and the samplers"
+  echo "RESULT: neither the first window nor a re-opened one was readable with no uiautomator in the run - this emulator does not serve a newly added window to an accessibility service, and the frame has to come from a real device"
 fi
 exit 0
