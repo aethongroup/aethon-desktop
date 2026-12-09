@@ -177,10 +177,10 @@ Check 'browser-opens-and-reads' {
   if (-not $open.ok) {
     return @{ status = 'could_not_run'; reason = 'no_browser'; error = [string]$open.reason; foreground = $open.foreground }
   }
-  # Which window is in front is asserted BEFORE anything is read. Run 48430686946 took the
-  # tree from the runner's own agent window - titled with its path - and reported
-  # page_text_not_in_the_tree about a page nobody had looked at. A row that says the browser
-  # never came to the front is a different fact, and it names the window that was there.
+  # Which window is in front is asserted BEFORE anything is read. Run 48430686946 took the tree from the
+  # runner's own agent window - titled with its path - and reported page_text_not_in_the_tree about a page
+  # nobody had looked at. A row that says the browser never came to the front is a different fact, and it
+  # names the window that was there.
   if (-not $open.in_front) {
     return @{
       status = 'fail'; reason = 'browser_never_came_to_front'
@@ -188,19 +188,48 @@ Check 'browser-opens-and-reads' {
       browser = $open.browser; foreground = $open.foreground; waited_ms = $open.waited_ms
     }
   }
-  Start-Sleep -Seconds 2
-  $dump = & (Join-Path $psDir 'uia.ps1') -Mode 'dump' -Handle ([int64]$open.handle) -Max 400 | ConvertFrom-Json
-  if (-not $dump.ok) {
-    return @{ status = 'could_not_run'; reason = 'no_accessibility_tree'; error = [string]$dump.reason; window = [string]$open.title; in_front = $true; browser_process = [string]$open.process }
+  # Read the browser's own window, and say what each attempt actually read. Run 48431089421 came back
+  # in_front true, process msedge, and zero named elements with an empty title - which looks identical to
+  # a page that has not painted. It is not identical if the handle is a child window: Edge's top-level
+  # window has Chrome_WidgetWin_0 and its own descendants, and a dump on one of those is a real window with
+  # a real title field and no content. So every attempt records the handle, its class, its title and the
+  # count, and the row keeps all of them: differing counts between handles is the wrong-window fault, and
+  # identical zeroes are one fact.
+  $attempts = @()
+  $names = @()
+  for ($a = 1; $a -le 3; $a++) {
+    if ($a -gt 1) { Start-Sleep -Milliseconds 900 }
+    $h = [int64]$open.handle
+    $cls = [string]$open.class
+    $ttl = [string]$open.title
+    $d = & (Join-Path $psDir 'uia.ps1') -Mode 'dump' -Handle $h -Max 400 | ConvertFrom-Json
+    $got = @()
+    if ($d.ok -and $d.elements) { $got = @($d.elements | ForEach-Object { [string]$_.name } | Where-Object { $_ }) }
+    $attempts += [ordered]@{
+      attempt = $a; handle = $h; class = $cls; title = $ttl
+      elements = $got.Count; ok = [bool]$d.ok
+      error = $(if ($d.ok) { '' } else { [string]$d.reason })
+    }
+    if ($got.Count -gt 0) { $names = $got; break }
   }
-  $names = @($dump.elements | ForEach-Object { [string]$_.name } | Where-Object { $_ })
+  if ($names.Count -eq 0) {
+    return @{
+      status = 'fail'; reason = 'page_text_not_in_the_tree'
+      window = [string]$open.title; in_front = $true; browser_process = [string]$open.process
+      window_class = [string]$open.class; elements = 0; tree_empty = $true; attempts = $attempts
+    }
+  }
   $hit = @($names | Where-Object { $_ -match 'Example Domain|Example' })
   if ($hit.Count -eq 0) {
-    # The browser is in front and its own tree does not carry the page: that is the page,
-    # not the window, and the row says so with both facts on it.
-    return @{ status = 'fail'; reason = 'page_text_not_in_the_tree'; window = [string]$open.title; in_front = $true; browser_process = [string]$open.process; elements = $names.Count; sample = @($names | Select-Object -First 12) }
+    # The browser is in front, its own tree was read, and the page text is not in it.
+    return @{
+      status = 'fail'; reason = 'page_text_not_in_the_tree'
+      window = [string]$open.title; in_front = $true; browser_process = [string]$open.process
+      window_class = [string]$open.class; elements = $names.Count
+      sample = @($names | Select-Object -First 12); attempts = $attempts
+    }
   }
-  @{ ok = $true; window = [string]$open.title; process = [string]$open.process; in_front = $true; elements = $names.Count; matched = @($hit | Select-Object -First 3) }
+  @{ ok = $true; window = [string]$open.title; process = [string]$open.process; in_front = $true; window_class = [string]$open.class; elements = $names.Count; attempts = $attempts; matched = @($hit | Select-Object -First 3) }
 }
 
 $passed = @($results | Where-Object { $_.status -eq 'pass' }).Count

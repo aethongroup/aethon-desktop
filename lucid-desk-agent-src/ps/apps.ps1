@@ -11,6 +11,8 @@ public class LucidWin {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, StringBuilder text, int count);
+  public static string Class(IntPtr h) { StringBuilder sb = new StringBuilder(256); GetClassName(h, sb, 256); return sb.ToString(); }
   public static string Title(IntPtr h) { StringBuilder sb = new StringBuilder(512); GetWindowText(h, sb, 512); return sb.ToString(); }
 }
 "@
@@ -53,6 +55,7 @@ public class LucidWin {
             pid = [int]$p.Id
             process = [string]$p.ProcessName
             title = [LucidWin]::Title($p.MainWindowHandle)
+            class = [LucidWin]::Class($p.MainWindowHandle)
           }
           break
         }
@@ -62,7 +65,7 @@ public class LucidWin {
       [void][LucidWin]::GetWindowThreadProcessId($h, [ref]$fpid)
       $fname = ''
       try { $fname = (Get-Process -Id $fpid -ErrorAction Stop).ProcessName } catch { }
-      $fg = @{ handle = [int64]$h; pid = [int]$fpid; process = $fname; title = [LucidWin]::Title($h) }
+      $fg = @{ handle = [int64]$h; pid = [int]$fpid; process = $fname; title = [LucidWin]::Title($h); class = [LucidWin]::Class($h) }
       if ($browser -and ($fg.handle -eq $browser.handle)) { break }
       # Ask for the front rather than waiting for it: a runner opens a browser behind whatever
       # is already focused. Bounded - asked for a few times, then the answer is recorded as it is.
@@ -77,6 +80,7 @@ public class LucidWin {
       handle = [int64]$top.handle
       title = [string]$top.title
       process = [string]$top.process
+      class = [string]$top.class
       browser = $browser
       foreground = $fg
       in_front = $inFront
