@@ -14,13 +14,13 @@
   },
   {
    "path": "app.css",
-   "bytes": 77554,
-   "sha256": "e833f9e61fe2c9901c5ae29212abe5e9431b20c855eb6dee8bbd4cb877b5e57e"
+   "bytes": 77786,
+   "sha256": "b6b45cc9661f89fa3e1879a899fd7f27977df5ee806fca25456014e72402dd38"
   },
   {
    "path": "app.js",
-   "bytes": 106664,
-   "sha256": "1f227c7ffbceeb511d5aaffd31e9c9cb7350492cb4810ed5404174b2e78cd5db"
+   "bytes": 107789,
+   "sha256": "6e14eac59660599a40685713a7bf310dd91669e186a1d2883b7caaa957b79484"
   },
   {
    "path": "data/adhkar.js",
@@ -1434,8 +1434,8 @@
   },
   {
    "path": "index.html",
-   "bytes": 69484,
-   "sha256": "499fbdff05102cac8586d7b4278d789769afbc375abddbd215ab3057a147dadb"
+   "bytes": 69537,
+   "sha256": "ba2bfcdf0782f9b7672ca7c31641ec72d48501396b29f20f3ffc7978c14cd51b"
   },
   {
    "path": "lang/fr.json",
@@ -1469,8 +1469,8 @@
   },
   {
    "path": "offline.js",
-   "bytes": 14011,
-   "sha256": "a2dd0f60434345044966d14c8f16679da7af4a9e3afd42063ef0cff12b0066fe"
+   "bytes": 14469,
+   "sha256": "4d862d49f2eb3d400ab62d06f8d7775e4513917498f6ef996c4a7259233b823f"
   },
   {
    "path": "prayer-ui.js",
@@ -1499,12 +1499,13 @@
   },
   {
    "path": "sw.js",
-   "bytes": 6401,
-   "sha256": "cf97e6b536f9cd409de3b29eb2fe5d68efea90899ba3918c7670c2bae4c2a199"
+   "bytes": 6757,
+   "sha256": "9914fd22f5f1245ae997d094e135dcb7bd1efbdae686a65165c14f25c50e302f"
   }
  ],
  "count": 300,
- "bytes": 17148186,
- "note": "generated from the built bundle by desktop_manifest.py; the fetcher refuses any file whose length or sha256 differs",
- "normalisation": "index.html: the value of <meta name=\"build\" content=\"...\"> is replaced by the literal BUILD before the byte length and sha256 are taken, because deploy.sh rewrites the stamp into that line at cut time. Every other byte of every file, index.html included, is hashed as served. To check a package, apply the same replacement to the served index.html and compare; do not skip the file."
+ "bytes": 17150410,
+ "note": "generated from the built bundle by desktop_manifest.py; fetch from deployment_url, which serves exactly these bytes, and refuse any file whose length or sha256 differs",
+ "normalisation": "index.html: the value of <meta name=\"build\" content=\"...\"> is replaced by the literal BUILD before the byte length and sha256 are taken, because deploy.sh rewrites the stamp into that line at cut time. Every other byte of every file, index.html included, is hashed as served. To check a package, apply the same replacement to the served index.html and compare; do not skip the file.",
+ "deployment_url": "https://227fc235.nur-bpc.pages.dev"
 }
