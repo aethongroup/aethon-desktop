@@ -4,3 +4,6 @@ prism/desk-src/dist/
 dist/
 *.log
 __pycache__/
+
+# mirror-live.mjs writes this stamp into the directory it runs from; it is not part of any tree
+web-taken.txt

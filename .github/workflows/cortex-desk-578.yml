@@ -24,20 +24,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Web payload is the live v5.79 build (no stale or trailing web)
+      - name: The payload is the live site build, identified by the build id the site serves
         shell: bash
         run: |
           set -e
           W=cortex/desk-src/app
-          live=$(curl -fsS --retry 3 https://omniverse-6av.pages.dev/app.js | md5sum | cut -d' ' -f1)
-          here=$(md5sum $W/app.js | cut -d' ' -f1)
-          echo "live app.js md5 $live, packaged $here"
-          test "$live" = "$here"
-          grep -q 'app.js?v=579' $W/index.html
-          grep -q 'MutationObserver' $W/index.html
-          test "$(grep -o "sha256-" $W/index.html | wc -l)" -ge 2
-          grep -q 'by DATUM' $W/app.js
-          echo "web payload OK"
+          # This step used to curl omniverse-6av.pages.dev, which no longer resolves (NXDOMAIN, confirmed
+          # against a public resolver), and to assert the shape of the page: an `app.js?v=579` cache token
+          # and at least two `sha256-` integrity hashes. The live page carries neither any more, so all
+          # three said nothing about whether the app a person installs is the site we shipped, and under
+          # `set -e` with `curl -fsS` the first one died on DNS before it compared a byte. What is asserted
+          # now is the one thing that identifies the payload: the site build it carries. The file-by-file
+          # comparison is the next step, and it is the actual assertion.
+          live=$(curl -fsS --retry 3 https://cortex-datum.pages.dev/manifest-files.json | sed -n 's/.*"build"[[:space:]]*:[[:space:]]*"\([0-9]*\)".*/\1/p' | head -1)
+          test -n "$live" || { echo "FAIL: the site published no build id, so this build cannot state which site it carries"; exit 1; }
+          here=$(sed -n 's/.*"build"[[:space:]]*:[[:space:]]*"\([0-9]*\)".*/\1/p' "$W/version.json" | head -1)
+          test -n "$here" || { echo "FAIL: $W/version.json names no site build, so the tree does not say what it is"; exit 1; }
+          echo "site build $live, packaged tree build $here"
+          test "$live" = "$here" || { echo "FAIL: the tree carries site build $here and the site serves $live"; exit 1; }
+          echo "web payload OK: the tree is site build $live"
       - name: The vendored tree still equals the live site, byte for byte
         shell: bash
         run: |
