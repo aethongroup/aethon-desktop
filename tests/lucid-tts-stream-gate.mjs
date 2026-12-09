@@ -63,8 +63,33 @@ for (const stream of [false, true]) {
   }
 }
 
-const one = rows.filter((r) => !r.stream);
-const str = rows.filter((r) => r.stream);
+/* Which model served a sample. The header is "gemini <model>" on the one-shot path and
+   "gemini stream <model>" on the streamed one, so the model is the last word either way. */
+const modelOf = (r) => String(r.model || '').trim().split(/\s+/).pop() || '';
+
+/* The comparison is only about streaming, so both sides have to have been served by the same model.
+   The first three-sample run had every streamed sample on the preview model because the chain was
+   already there, which happened to be fair; the next run could put one-shot on the fast model and
+   streamed on the slow one and report a large gain that is entirely the model. Samples are therefore
+   grouped by serving model, and only a model that served both paths is compared. If no model served
+   both, the gate fails rather than reporting a number that means something else. */
+const byModel = new Map();
+for (const r of rows) {
+  const m = modelOf(r) || '(unnamed)';
+  if (!byModel.has(m)) byModel.set(m, { one: [], str: [] });
+  byModel.get(m)[r.stream ? 'str' : 'one'].push(r);
+}
+const comparable = [...byModel.entries()].filter(([, g]) => g.one.length && g.str.length)
+  .sort((a, b) => (b[1].one.length + b[1].str.length) - (a[1].one.length + a[1].str.length));
+console.log('models seen: ' + [...byModel.entries()].map(([m, g]) => m + ' (one-shot ' + g.one.length + ', streamed ' + g.str.length + ')').join(', '));
+if (!comparable.length) {
+  console.error('FAIL: no model served both paths, so a comparison would be measuring the model rather than the streaming');
+  process.exit(1);
+}
+const [servedBy, group] = comparable[0];
+console.log('comparing on ' + servedBy + ' only: one-shot ' + group.one.length + ' sample(s), streamed ' + group.str.length + ' sample(s)');
+const one = group.one;
+const str = group.str;
 const summary = (label, set) => {
   const firsts = set.map((r) => r.first);
   console.log('%s: median first byte %d ms, max %d ms, min %d ms', label, Math.round(median(firsts)), Math.max(...firsts), Math.min(...firsts));
@@ -73,6 +98,10 @@ const summary = (label, set) => {
 
 const bad = [];
 if (!one.length || !str.length) bad.push('one of the two paths produced no samples');
+const modelSets = { one: new Set(one.map(modelOf)), str: new Set(str.map(modelOf)) };
+if (modelSets.one.size !== 1 || modelSets.str.size !== 1 || [...modelSets.one][0] !== [...modelSets.str][0]) {
+  bad.push('the two sides disagree on the serving model (' + [...modelSets.one].join('/') + ' against ' + [...modelSets.str].join('/') + ')');
+}
 const o = summary('one-shot', one);
 const s = summary('stream  ', str);
 
@@ -89,5 +118,5 @@ if (bad.length) {
   console.error('FAIL: ' + bad.join('; '));
   process.exit(1);
 }
-console.log('PASS: streamed first byte %d ms median against %d ms one-shot, worst case %d ms against %d ms, every sample named its model',
-  Math.round(s.med), Math.round(o.med), s.max, o.max);
+console.log('PASS on %s: streamed first byte %d ms median against %d ms one-shot, worst case %d ms against %d ms, same model both sides',
+  servedBy, Math.round(s.med), Math.round(o.med), s.max, o.max);
