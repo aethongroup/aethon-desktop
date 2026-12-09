@@ -164,15 +164,23 @@ async function geminiVision(env, data, mime, prompt) {
 /* gemini-2.5-flash-preview-tts was the fourth bucket and it is gone: the same 404 class as
    2.5-flash. Three buckets is nine replies a minute, which is still a conversation. */
 const GEMINI_TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview'];
+/* The prebuilt Gemini voices, by name, as the API spells them. This list is the whole surface of the
+   `voice` parameter: a request may name one of these or it gets the default. A voice that the model of
+   the day does not know simply falls through to the next model, exactly as a failed call does. */
+const GEMINI_VOICES = ['Kore', 'Puck', 'Charon', 'Fenrir', 'Aoede', 'Leda', 'Orus', 'Zephyr',
+  'Enceladus', 'Algieba', 'Achird', 'Sulafat', 'Callirrhoe', 'Iapetus', 'Umbriel', 'Despina'];
 const ttsBucket = {};
 const ttsRoom = (model) => { const now = Date.now(); const a = (ttsBucket[model] || []).filter(t => now - t < 61000); ttsBucket[model] = a; return a.length < 3; };
 const ttsSpend = (model) => { (ttsBucket[model] = ttsBucket[model] || []).push(Date.now()); };
-async function geminiTts(env, text, lang) {
+async function geminiTts(env, text, lang, askVoice) {
   const key = geminiKey(env);
   if (!key || !text) return null;
   /* One product, one voice: the same voice in every language, so Lucid does not turn into a
-     different person when he switches from Arabic to English. TTS_VOICE overrides without a deploy. */
-  const voice = (env && env.TTS_VOICE) || 'Kore';
+     different person when he switches from Arabic to English. TTS_VOICE overrides without a deploy.
+     `askVoice` exists for one reason: auditioning the prebuilt voices so the person who has to listen
+     can pick one by number. It is only ever a name from GEMINI_VOICES below, so no free-form string
+     reaches the API, and when it is absent nothing about the default changes. */
+  const voice = (askVoice && GEMINI_VOICES.includes(askVoice) ? askVoice : '') || (env && env.TTS_VOICE) || 'Kore';
   const body = JSON.stringify({
     contents: [{ role: 'user', parts: [{ text: String(text).slice(0, 1200) }] }],
     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } }
@@ -622,7 +630,9 @@ async function handleTts(url, env, ctx) {
      Workers AI (aura covers English and Spanish only) nor translate_tts (which reads MSA even when
      the words are Egyptian, and caps at 200 characters) can do. */
   const tt0 = Date.now();
-  const g = await geminiTts(env, text, lang);
+  /* ?voice= is for the audition sheet only; it never changes what the app asks for. */
+  const asked = String(url.searchParams.get('voice') || '').trim();
+  const g = await geminiTts(env, text, lang, asked);
   usage(env, ctx, 'tts', 'gemini ' + (g ? g.src : ''), g ? 1 : 0, Date.now() - tt0);
   if (g) { ttsSeen.last[lang] = g.src; ttsSeen.at = new Date().toISOString(); return new Response(g.bytes, { headers: audioHdr(g.ct, g.src) }); }
   /* Workers AI first: the text stays inside the account. aura covers English and Spanish only;
