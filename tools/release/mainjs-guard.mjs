@@ -148,7 +148,9 @@ if (REPO) {
   if (repo) {
     const same = md5(payload) === md5(repo);
     const sameContent = md5(norm(payload)) === md5(norm(repo));
-    if (!same && !sameContent) fail('the packaged main.js is not the repo main.js (payload ' + md5(payload) + ', repo ' + md5(repo) + ')');
+    if (!same && !sameContent) fail('the packaged main.js is not the repo main.js - content, not line endings:'
+      + ' payload ' + md5(payload) + ' raw / ' + md5(norm(payload)) + ' normalised, ' + payload.length + ' bytes;'
+      + ' repo ' + md5(repo) + ' raw / ' + md5(norm(repo)) + ' normalised, ' + repo.length + ' bytes');
     else if (!same) ok('packaged main.js matches the repo copy apart from line endings (payload ' + md5(payload) + ' raw, ' + md5(norm(payload)) + ' normalised; repo ' + md5(repo) + ' raw)');
     else ok('packaged main.js is byte-identical to the repo copy (' + md5(payload) + ')');
   }
