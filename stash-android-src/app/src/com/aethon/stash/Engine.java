@@ -368,10 +368,27 @@ public final class Engine {
         Function3<Float, Long, String, Unit> cb = new Function3<Float, Long, String, Unit>() {
             public Unit invoke(Float pct, Long eta, String line) {
                 Log.d(TAG, "line: " + line);
+                if (line != null && line.length() > 0) lastLine = line;
                 if (tick != null) tick.onTick(pct == null ? -1f : pct.floatValue(), eta == null ? -1L : eta.longValue(), line);
                 return Unit.INSTANCE;
             }
         };
+        // A download that goes quiet is the same defect as a probe that hangs: say so while it is
+        // happening, so a log taken later can tell "still working" from "stopped and nobody knew".
+        final java.util.concurrent.atomic.AtomicBoolean live = new java.util.concurrent.atomic.AtomicBoolean(true);
+        Thread quiet = new Thread(new Runnable() {
+            public void run() {
+                int secs = 0;
+                while (live.get()) {
+                    try { Thread.sleep(60000); } catch (InterruptedException e) { return; }
+                    if (!live.get()) return;
+                    secs += 60;
+                    Log.d(TAG, "download still running after " + secs + "s, last line: " + lastLine);
+                }
+            }
+        });
+        quiet.setDaemon(true);
+        quiet.start();
         Log.d(TAG, "download start fmt=" + t.format + " url=" + t.url);
         try {
             YoutubeDL.getInstance().execute(r, t.id, cb);
@@ -379,6 +396,8 @@ public final class Engine {
         } catch (Throwable t2) {
             Log.e(TAG, "download failed", t2);
             throw t2;
+        } finally {
+            live.set(false);
         }
     }
 
