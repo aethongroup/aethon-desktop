@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# Not a gate. One photograph of the control panel while a task is genuinely running, and one number
+# the gate has never measured: how long a task takes to reach its own "task ended" line.
+#
+# Why the photograph: the panel sends itself to the back the moment a task starts (a panel in front
+# makes the service blind, and it would cover the app it is working on at 360 wide), so no gate
+# screenshot has ever caught the panel in its running state. Run 48210208144 then judged "the panel
+# offered no Stop control" while its own dumps were of com.android.settings - the gate opens the
+# panel, taps Start, and then reads whatever the Start tap left on screen, which is Settings. The
+# fix for that is the gate's ordering, not the app's layout; this script does the read in the order
+# the gate should: tap Start, then bring the panel forward, then read and photograph it.
+#
+# Why the timing: that same run reported a task that never logged "task ended" and read wifi_on 0,
+# and that was called a hang. The gate judged 23 seconds after the tap and then stopped watching, so
+# nothing had waited. This waits, and prints the elapsed seconds and the app's own last line, so
+# "hangs" becomes a number instead of an impression.
+#
+# It publishes nothing and exits 0 whatever it found. The evidence is the point.
+set -u
+PKG=com.aethon.lucid
+SVC="$PKG/com.aethon.lucid.control.LucidControlService"
+PANEL="$PKG/.MainActivity"
+APK="${APK:?set APK to the apk path}"
+OUT="${OUT:-/tmp/lucid-stop-shot}"
+ADB="${ADB:-adb}"
+WAIT_END="${WAIT_END:-60}"
+mkdir -p "$OUT"
+a() { timeout "${ADB_TIMEOUT:-120}" "$ADB" "$@"; }
+note() { echo "  $*"; }
+shot() { a exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; note "shot $1.png ($(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes)"; }
+dump() { a shell uiautomator dump /sdcard/d.xml >/dev/null 2>&1; a shell cat /sdcard/d.xml > "$OUT/$1.xml" 2>/dev/null; }
+text() { sed -e 's/<[^>]*>/ /g' "$OUT/$1.xml" 2>/dev/null; }
+pkgs() { grep -o 'package="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sort -u | tr '\n' ' '; }
+front() { a shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r'; }
+ended_count() { a logcat -d 2>/dev/null | grep -c 'LUCID-Control: task ended' || true; }
+step_count() { a logcat -d 2>/dev/null | grep -c 'LUCID-Control: step 1/4' || true; }
+open_panel() { a shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1; sleep 2; }
+
+note "installing $(basename "$APK")"
+a install -r -g "$APK" >/dev/null 2>&1 || { echo "FAIL: the APK did not install"; exit 1; }
+a shell settings put secure enabled_accessibility_services "$SVC" >/dev/null 2>&1
+a shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
+a shell appops set "$PKG" android:access_restricted_settings allow >/dev/null 2>&1
+sleep 3
+note "image: $(a shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') / $(a shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r' | cut -c1-70)"
+
+tap_label() { # dumpname label
+  local name="$1" label="$2" xy i
+  for i in 0 1 2 3 4; do
+    dump "$name"
+    xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/$name.xml" "$label" 2>/dev/null)
+    if [ -n "${xy:-}" ]; then a shell input tap $xy; note "tapped '$label' at $xy (scroll $i)"; return 0; fi
+    a shell input swipe 540 1500 540 700 250 >/dev/null 2>&1
+    sleep 1
+  done
+  note "'$label' was never on screen"
+  return 1
+}
+
+RUNNING_STATE=no; STOP_OFFERED=unknown; PRESSED=no; ELAPSED=unknown; LASTLINE=unknown
+
+for n in 1 2 3; do
+  a logcat -c >/dev/null 2>&1
+  a shell svc wifi disable >/dev/null 2>&1
+  sleep 3
+  open_panel
+  dump "before-$n"
+  note "before: $(front)"
+  tap_label "before-$n" "Start the task" || continue
+  STARTED_AT=$(date +%s)
+  # The Start tap sent the panel to the back, so bring it forward before reading it. This is the step
+  # run 48210208144 does not do: it reads the screen the tap left behind, which is Settings.
+  open_panel
+  dump "running-$n"
+  shot "panel-running-$n"
+  note "running: $(front)"
+  note "packages in the running dump: $(pkgs "running-$n")"
+  if [ "$(ended_count)" -gt 0 ]; then
+    note "the app's log already has 'task ended' - the task finished before the panel could be read (attempt $n)"
+    continue
+  fi
+  RUNNING_STATE=yes
+  if text "running-$n" | grep -q 'Stop'; then
+    STOP_OFFERED=yes; note "the panel offers Stop while the task runs"
+    if tap_label "stop-tap" "Stop"; then
+      PRESSED=yes; note "pressed Stop from the panel"
+    fi
+  else
+    STOP_OFFERED=no; note "the panel does not offer Stop while the task runs"
+  fi
+  break
+done
+
+# The number nobody has: how long from the Start tap to the app's own "task ended", or that it never
+# came inside the window. Read from the app's log, not from a guess about how long a task should take.
+if [ "${STARTED_AT:-}" != "" ]; then
+  END_AT=""
+  for i in $(seq 1 "$WAIT_END"); do
+    if [ "$(ended_count)" -gt 0 ]; then END_AT=$(date +%s); break; fi
+    sleep 1
+  done
+  if [ -n "$END_AT" ]; then
+    ELAPSED=$(( END_AT - STARTED_AT ))
+    LASTLINE=$(a logcat -d 2>/dev/null | grep 'LUCID-Control: task ended' | tail -1 | sed 's/.*LUCID-Control: //' | cut -c1-140)
+    note "task ended ${ELAPSED}s after the Start tap: $LASTLINE"
+  else
+    ELAPSED="never within ${WAIT_END}s"
+    note "no 'task ended' within ${WAIT_END}s of the Start tap - that is the definition of a task that hangs"
+    a logcat -d 2>/dev/null | grep 'LUCID-Control' | tail -8 | cut -c1-160 | tee "$OUT/last-log.txt"
+  fi
+  sleep 2
+  open_panel
+  dump stopped; shot panel-stopped
+  note "after: the panel says $(text stopped | tr -s ' ' | cut -c1-200)"
+fi
+
+{
+  echo "SHOT: panel read while a task was running: $RUNNING_STATE"
+  echo "SHOT: the panel offered Stop in that state: $STOP_OFFERED"
+  echo "SHOT: Stop was pressed from the panel: $PRESSED"
+  echo "SHOT: seconds from the Start tap to the app's own 'task ended': $ELAPSED"
+  echo "SHOT: the app's own last line: $LASTLINE"
+  echo "SHOT: wifi_on at the end: $(a shell settings get global wifi_on 2>/dev/null | tr -d '\r')"
+  echo "SHOT: steps started in this run: $(step_count)"
+  echo "SHOT: image $(a shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') / $(a shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r' | cut -c1-90)"
+  echo "SHOT: apk sha256 ${APK_SHA256:-not given}"
+} | tee "$OUT/shot-verdict.txt"
+exit 0
