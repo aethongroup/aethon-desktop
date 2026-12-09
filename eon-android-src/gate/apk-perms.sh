@@ -14,8 +14,16 @@
 set -u
 APK=${1:-${APK:-}}
 AAPT=${AAPT:-}
-EXPECTED=${EXPECTED:-"android.permission.INTERNET android.permission.POST_NOTIFICATIONS"}
+# A set-but-blank EXPECTED has to reach the guard below, so this is a default, not a fallback.
+EXPECTED=${EXPECTED-"android.permission.INTERNET android.permission.POST_NOTIFICATIONS"}
 MERGED=${MERGED:-"android.permission.DUMP android.permission.RECEIVE_BOOT_COMPLETED android.permission.WAKE_LOCK"}
+
+# A comparison with nothing expected is not a comparison. Without this, a caller that blanks EXPECTED
+# gets a green on any APK at all - the same vacuous pass as an empty dump, one level up.
+if [ -z "$(printf '%s' "$EXPECTED" | tr -d ' ')" ]; then
+  echo "FAIL: no expected permissions were given, so nothing was compared"
+  exit 2
+fi
 
 if [ -z "$APK" ] || [ ! -f "$APK" ]; then
   echo "FAIL: no APK to read (got '$APK') - nothing was compared"
@@ -48,7 +56,6 @@ if [ -z "$ACTUAL" ]; then
   exit 2
 fi
 
-/* */
 ALLOWED=$(printf '%s\n%s\n' $EXPECTED $MERGED | sed '/^$/d' | sort -u)
 # A permission in the app's own package namespace cannot be granted to anything else, so it is never a
 # dialog and never a capability: AndroidX Core generates com.aethon.eon.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION

@@ -49,17 +49,34 @@ uses-permission: name='com.somebody.else.READ_THEIR_DATA'"
 
 mk empty "Package 'com.aethon.eon' (abc):"
 
+mk none "Package 'com.aethon.eon' (abc):
+install permissions:"
+
 fail=0
-t() { # name expected-rc dump
+t() { # name expected-rc dump [phrase the output must contain]
   out=$(AAPT="$WORK/$3.aapt" bash "$CHECK" "$WORK/fake.apk" 2>&1); rc=$?
-  if [ "$rc" = "$2" ]; then printf 'ok   %-42s rc=%s\n' "$1" "$rc"
-  else printf 'FAIL %-42s rc=%s (want %s)\n     %s\n' "$1" "$rc" "$2" "$(printf '%s' "$out" | grep -E 'FAIL|PASS' | head -2 | tr '\n' ' ')"; fail=1; fi
+  if [ "$rc" != "$2" ]; then
+    printf 'FAIL %-46s rc=%s (want %s)\n     %s\n' "$1" "$rc" "$2" "$(printf '%s' "$out" | grep -E 'FAIL|PASS' | head -2 | tr '\n' ' ')"; fail=1; return
+  fi
+  if [ -n "${4:-}" ] && ! printf '%s' "$out" | grep -q "$4"; then
+    printf 'FAIL %-46s right rc, wrong reason: wanted "%s"\n     %s\n' "$1" "$4" "$(printf '%s' "$out" | grep -E 'FAIL|PASS' | head -2 | tr '\n' ' ')"; fail=1; return
+  fi
+  printf 'ok   %-46s rc=%s\n' "$1" "$rc"
 }
 t "two permissions plus library merges pass" 0 two
 t "the six 1.12.8 shipped are refused"        1 six
 t "a permission EON needs cannot go missing"  1 lostnotif
 t "a permission in the app's own namespace passes" 0 namespace
 t "a foreign namespace permission is refused" 1 foreign
-t "an empty dump is not a pass"               2 empty
-[ "$fail" = 0 ] && echo "apk-perms: all six cases behave - the shipped six are refused, an empty read is its own failure"
+t "an empty dump is not a pass"               2 empty "nothing was compared"
+t "an APK that declares nothing fails"        2 none "nothing was compared"
+# Nothing expected is not a pass either: the same vacuity one level up.
+out=$(EXPECTED="" AAPT="$WORK/two.aapt" bash "$CHECK" "$WORK/fake.apk" 2>&1); rc=$?
+if [ "$rc" = 2 ] && printf '%s' "$out" | grep -q "no expected permissions"; then
+  printf 'ok   %-46s rc=%s\n' "an empty expected list is refused" "$rc"
+else
+  printf 'FAIL %-46s rc=%s (want 2, with its own words)\n' "an empty expected list is refused" "$rc"; fail=1
+fi
+
+[ "$fail" = 0 ] && echo "apk-perms: all eight cases behave - the shipped six are refused, and every empty read - no dump, no declared permissions, no expected list - is its own failure"
 exit "$fail"
