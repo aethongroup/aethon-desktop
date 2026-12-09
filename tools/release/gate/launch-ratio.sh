@@ -26,14 +26,13 @@
 #   * it does not replace the strip check. That one failed for the right reason twice, on near-black
 #     frames after the app's own first frame, and a ratio cannot see a wrong frame at all.
 #
-# env: APK, PKG, REFAPK, REFPKG (required), ACT (default .MainActivity), RUNS (default 3),
+# env: APK, PKG, REFAPK, REFPKG (required), RUNS (default 3), APP_SHA256/REF_SHA256/EXPECT_STALL_MS
 #      OUT (default ev/ratio), TAP_BUDGET_MS (default 3000)
 set -uo pipefail
 : "${APK:?launch-ratio.sh needs APK - the app under test}"
 : "${PKG:?launch-ratio.sh needs PKG - the package the app declares}"
 : "${REFAPK:?launch-ratio.sh needs REFAPK - the reference APK built from tools/release/gate/refapp}"
 : "${REFPKG:?launch-ratio.sh needs REFPKG - usually com.aethon.refgate}"
-ACT=${ACT:-.MainActivity}
 RUNS=${RUNS:-3}
 OUT=${OUT:-ev/ratio}
 TAP_BUDGET_MS=${TAP_BUDGET_MS:-3000}
@@ -108,13 +107,28 @@ fi
 printf '%s\n' "$AFTER" | grep -qx "$REFPKG" || { echo "FAIL: the reference $REFPKG is not installed"; exit 1; }
 echo "app under test on the device: $PKG"
 
+# The component to start, resolved from the device, per package. "$PKG/.MainActivity" is only correct
+# when the package id and the class namespace are the same string, and for the known-bad reference they
+# are not: its id is com.aethon.refgate.slow while its activity class is com.aethon.refgate.MainActivity.
+# `am start -n com.aethon.refgate.slow/.MainActivity` therefore started nothing, the app under test
+# logged no refstall line, and the gate read the reference's own 0 and reported "the known-bad build is
+# not the bad one" (runs 48277836906 and 48278631138). The device knows the component; ask it.
+component() {
+  adb shell cmd package resolve-activity --brief "$1" 2>/dev/null | tr -d '\r' | tail -1
+}
+REFCOMP=$(component "$REFPKG"); APPCOMP=$(component "$PKG")
+case "$REFCOMP" in */*) : ;; *) echo "FAIL: the device resolved no launcher component for $REFPKG (got '$REFCOMP'), so the reference cannot be started"; exit 1;; esac
+case "$APPCOMP" in */*) : ;; *) echo "FAIL: the device resolved no launcher component for $PKG (got '$APPCOMP'), so the app under test cannot be started"; exit 1;; esac
+echo "components: reference $REFCOMP, app $APPCOMP"
+comp_of() { if [ "$1" = "$REFPKG" ]; then printf '%s' "$REFCOMP"; else printf '%s' "$APPCOMP"; fi; }
+
 # One cold start of each, thrown away: the first launch after install pays dexopt and the first WebView
 # process start, and that cost belongs to neither side's median.
 echo "=== warm-up (discarded): one launch of each"
 for t in "$REFPKG" "$PKG"; do
   adb shell am force-stop "$t" >/dev/null 2>&1
   adb shell pm clear "$t" >/dev/null 2>&1
-  adb shell am start -W -n "$t/$ACT" >/dev/null 2>&1
+  adb shell am start -W -n "$(comp_of "$t")" >/dev/null 2>&1
   sleep 5
   adb shell am force-stop "$t" >/dev/null 2>&1
 done
@@ -145,7 +159,7 @@ measure() {
   sleep 10
   adb logcat -c >/dev/null 2>&1 || true
   local out total wait
-  out=$(adb shell am start -W -n "$pkg/$ACT" 2>&1 | tr -d '\r')
+  out=$(adb shell am start -W -n "$(comp_of "$pkg")" 2>&1 | tr -d '\r')
   total=$(printf '%s\n' "$out" | sed -n 's/^TotalTime: //p' | head -1)
   wait=$(printf '%s\n' "$out" | sed -n 's/^WaitTime: //p' | head -1)
   # Long enough to cover the page's own first paint on this emulator with margin; the probe lines are
@@ -221,7 +235,7 @@ echo "=== the tap"
 adb shell am force-stop "$PKG" >/dev/null 2>&1
 adb shell pm clear "$PKG" >/dev/null 2>&1
 sleep 10
-adb shell am start -W -n "$PKG/$ACT" >/dev/null 2>&1
+adb shell am start -W -n "$APPCOMP" >/dev/null 2>&1
 PAINTED=0
 for _ in $(seq 1 60); do
   if adb logcat -d 2>/dev/null | grep -qE "Displayed ${PKG}/" ; then PAINTED=1; break; fi

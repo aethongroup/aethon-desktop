@@ -12,7 +12,7 @@ REF="$HERE/refapp"
 STALL=${REF_STALL_MS:-0}
 cd "$REF"
 chmod +x ./gradlew
-ARGS=(--no-daemon -q :app:assembleDebug)
+ARGS=(--no-daemon :app:assembleDebug)  # no -q: -q swallows the "refapp build: refStall=" line
 [ "$STALL" = 0 ] || ARGS+=("-PrefStall=$STALL")
 ./gradlew "${ARGS[@]}"
 APK="$REF/app/build/outputs/apk/debug/app-debug.apk"
