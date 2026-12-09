@@ -234,7 +234,10 @@ jobs:
           SERVER=$(python3 tools/release/build-id.py lucid --server-of lucid-web)
           echo "[web-release] pair: build $BUILD server $SERVER"
           node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --zip "/tmp/lucid-$BUILD-web.zip" --publish-only
-          echo "PUBLISHED_TAG=lucid-web-${BUILD}-s${SERVER}" >> "$GITHUB_ENV"
+          # SERVER is computed in this step, and the verification step reads it: run 48359594480 failed
+          # there on an unbound $SERVER under set -u, which is a step that never ran a single check.
+          echo "SERVER=$SERVER" >> "$GITHUB_ENV"
+          echo "PUBLISHED_TAG=lucid-web-v${BUILD#v}-s${SERVER}" >> "$GITHUB_ENV"
 
       - name: Ask the feed to regenerate, because this publish cannot trigger it
         # The static feed is what /dl/<product>/<os> and version/<product>/<os>.json serve, and it only
