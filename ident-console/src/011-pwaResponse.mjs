@@ -132,6 +132,31 @@ __name2222222(detectOs, "detectOs");
 __name22222222(detectOs, "detectOs");
 __name222222222(detectOs, "detectOs");
 __name2222222222(detectOs, "detectOs");
+/* One source of truth for what IDENT ships: the install hub's own feed. The page prints the
+   numbers the hub prints and its buttons hand out the files the hub hands out, so the two surfaces
+   cannot disagree. The GitHub lookup below stays as the fallback for the minutes the hub is
+   unreachable, because a page with no version beats a page with the wrong one but a dead button
+   beats neither. */
+async function hubPlatforms() {
+  try {
+    const r = await fetch("https://datum-dl.pages.dev/versions", { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8e3) });
+    if (!r.ok)
+      return null;
+    const j = await r.json();
+    const p = j && j.products && j.products.ident;
+    return p && p.platforms ? p.platforms : null;
+  } catch (e) {
+    return null;
+  }
+}
+__name(hubPlatforms, "hubPlatforms");
+function hubVersion(entry) {
+  const v = entry && String(entry.version || String(entry.tag || "").replace(/^.*-v/, ""));
+  return /^\d+\.\d+\.\d+$/.test(v) ? v : null;
+}
+__name(hubVersion, "hubVersion");
+const HUB_PLATFORM = { windows: "windows", linux: "linux", "linux-deb": "linux-deb", "mac-arm64": "mac", "mac-x64": "mac-intel", android: "android" };
+
 async function dlResponse(path, request, env) {
   const q = new URL(request.url).search || "";
   if (path !== "/dl" && !path.startsWith("/dl/") && path !== "/sentrix.apk")
@@ -139,6 +164,9 @@ async function dlResponse(path, request, env) {
   const fallback = new Response(null, { status: 302, headers: { location: "/get" } });
   if (path === "/dl/versions") {
     try {
+      const hub = await hubPlatforms();
+      if (hub)
+        return new Response(JSON.stringify({ desk: hubVersion(hub.windows), mac: hubVersion(hub.mac), android: hubVersion(hub.android) }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });
       const r = await latestReleases(env);
       const v = /* @__PURE__ */ __name222222222((x) => x ? String(x.tag).replace(/^.*-v/, "") : null, "v");
       const _rv = await routerVersion();
@@ -153,6 +181,10 @@ async function dlResponse(path, request, env) {
   if (!os || os === "ios" || os === "mac")
     return fallback;
   try {
+    const hub = await hubPlatforms();
+    const hubPlat = HUB_PLATFORM[os];
+    if (hub && hubPlat && hub[hubPlat])
+      return new Response(null, { status: 302, headers: { location: "https://datum-dl.pages.dev/latest/ident/" + hubPlat + q, "cache-control": "public, max-age=300" } });
     const rel = await latestReleases(env);
     let asset = null, release = null;
     if (os === "android") {
