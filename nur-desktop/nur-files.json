@@ -14,8 +14,8 @@
   },
   {
    "path": "app.css",
-   "bytes": 55423,
-   "sha256": "9f2e22b46004e17b4ec2a58a61c3bbf02d3a9f6c6fd99b0bf1211f3896a8e0ac"
+   "bytes": 56020,
+   "sha256": "451f66ed3c0be9554f1ebc0695891b86ee632ba7acffd59a5deefa70bbf7fd15"
   },
   {
    "path": "app.js",
@@ -5190,7 +5190,7 @@
   {
    "path": "index.html",
    "bytes": 68600,
-   "sha256": "d2a657ea880fe9e193d47c9fa6e684f3b23a6d785f81e863188446d34d57bbbb"
+   "sha256": "62cc04bf56a4216b001d5cb7d9c77a0ae7251844de778737f7945847c8064ff0"
   },
   {
    "path": "look.html",
@@ -5244,6 +5244,6 @@
   }
  ],
  "count": 1048,
- "bytes": 63801476,
+ "bytes": 63802073,
  "note": "generated from the built bundle by make-manifest.py; the fetcher refuses any file whose length or sha256 differs"
 }
