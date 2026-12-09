@@ -1,4 +1,4 @@
-name: EON Android 1.12.1 gate
+name: "[retired] EON Android 1.12.1 gate"
 on:
   workflow_dispatch:
 permissions:

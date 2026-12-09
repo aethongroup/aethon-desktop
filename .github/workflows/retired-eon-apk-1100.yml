@@ -1,4 +1,4 @@
-name: EON Android 1.11.0 tested release
+name: "[retired] EON Android 1.10.0 tested release"
 concurrency:
   # GitHub keeps only one pending run per concurrency group, so a shared group would silently
   # drop a queued release when a second push lands. A per-run group means nothing cancels and
@@ -17,11 +17,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: gate-eon-android-1110
+          ref: gate-eon-android-1100
       - name: APKs and helpers
         run: |
-          ls -l eon1110/EON-Android-1.11.0-gate.apk eon1110/EON-Android-1.11.0.apk
-          curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/eon-android-v1.10.0/EON-Android-1.10.0.apk' -o old.apk
+          ls -l eon1100/EON-Android-1.10.0-gate.apk eon1100/EON-Android-1.10.0.apk
+          curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/eon-android-v1.9.0/EON-Android-1.9.0.apk' -o old.apk
           pip install websocket-client
           cat > ui.py <<'PYEOF'
           import subprocess,sys,time,re,xml.etree.ElementTree as ET
@@ -114,12 +114,12 @@ jobs:
             cat ev/ro-debuggable.txt
             adb shell dumpsys package com.aethon.eon | grep -E 'versionName|firstInstallTime' > ev/before.txt
             cat ev/before.txt
-            adb install -r eon1110/EON-Android-1.11.0-gate.apk > ev/update.txt 2>&1
+            adb install -r eon1100/EON-Android-1.10.0-gate.apk > ev/update.txt 2>&1
             cat ev/update.txt
             grep -q Success ev/update.txt
             adb shell dumpsys package com.aethon.eon | grep -E 'versionName|firstInstallTime|lastUpdateTime' > ev/after.txt
             cat ev/after.txt
-            grep -q 'versionName=1.11.0' ev/after.txt
+            grep -q 'versionName=1.10.0' ev/after.txt
             grep firstInstallTime ev/before.txt | awk -F= '{print $2}' > ev/f0.txt; grep -q "firstInstallTime=$(cat ev/f0.txt)" ev/after.txt
             adb shell pm list packages | grep -c 'com.aethon.eon' > ev/pkgcount.txt
             [ -n "$(cat ev/pkgcount.txt 2>/dev/null)" ] || { echo "FAIL: nothing was compared: ev/pkgcount.txt was never read (missing or empty)"; exit 1; }
@@ -144,9 +144,9 @@ jobs:
             cat ev/home.json
             grep -q '"title":"EON"' ev/home.json
             grep -q '"bridge":"object"' ev/home.json
-            python3 cdp.py "(async()=>{const t=await (await fetch('eon.js')).text();return t.includes('0.42')?'V042-OK':'V042-MISSING'})()" > ev/v041.json
+            python3 cdp.py "(async()=>{const t=await (await fetch('eon.js')).text();return t.includes('0.41')?'V041-OK':'V041-MISSING'})()" > ev/v041.json
             cat ev/v041.json
-            grep -q V042-OK ev/v041.json
+            grep -q V041-OK ev/v041.json
             python3 -c "import json;d=json.load(open('ev/home.json'));assert d['langs']>=90,d['langs'];print('language list:',d['langs'])"
             python3 cdp.py "(async()=>{localStorage.setItem('eon_lang','ar');location.reload();return 'SWITCH-AR'})()" > ev/ar0.json
             sleep 6
@@ -166,7 +166,7 @@ jobs:
             python3 cdp.py "(async()=>{localStorage.setItem('eon_lang','en');location.reload();return 'SWITCH-EN'})()" > ev/en0.json
             sleep 6
             sleep 4
-            cp eon1110/langloop.py .
+            cp eon1100/langloop.py .
             python3 langloop.py > ev/langloop.log 2>&1 || true
             tail -25 ev/langloop.log
             grep -q 'FAILED 0' ev/langloop.log
@@ -177,9 +177,6 @@ jobs:
             python3 cdp.py "eonAndroid.request('camera');'CAM-ASKED'" > ev/cam0.json
             sleep 2
             adb exec-out screencap -p > ev/2-cam-os-prompt.png
-            python3 ui.py tap "Got it" || true
-            sleep 1
-            adb exec-out screencap -p > ev/2b-cam-prompt-after-fullscreen-hint.png
             python3 ui.py tap "While using the app"
             sleep 3
             python3 cdp.py "eonAndroid.status()" > ev/cam.json
@@ -221,12 +218,12 @@ jobs:
             adb exec-out screencap -p > ev/6-entity-created.png
             adb logcat -d | grep -E 'com.aethon.eon|FATAL EXCEPTION' | tail -150 > ev/logcat.txt
             ! grep -q 'FATAL EXCEPTION' ev/logcat.txt
-            adb install -r eon1110/EON-Android-1.11.0.apk > ev/publish-update.txt 2>&1
+            adb install -r eon1100/EON-Android-1.10.0.apk > ev/publish-update.txt 2>&1
             cat ev/publish-update.txt
             grep -q Success ev/publish-update.txt
             adb shell dumpsys package com.aethon.eon | grep -E 'versionName|firstInstallTime' > ev/final.txt
             cat ev/final.txt
-            grep -q 'versionName=1.11.0' ev/final.txt
+            grep -q 'versionName=1.10.0' ev/final.txt
             grep -q "firstInstallTime=$(cat ev/f0.txt)" ev/final.txt
             adb shell am force-stop com.aethon.eon
             for i in 1 2 3 4; do adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 18; adb shell ps -A | tr -d '\r' | grep -q " com.aethon.eon\$" && break; echo "relaunch attempt \$i"; done
@@ -234,16 +231,6 @@ jobs:
             python3 ui.py has "GateKeeper" > ev/persist.txt 2>&1
             cat ev/persist.txt
             adb exec-out screencap -p > ev/7-publish-build-entity-kept.png
-            sleep 3
-            adb shell dumpsys window > ev/dumpsys-window.txt 2>&1 || true
-            grep -iE 'statusBars|ITYPE_STATUS_BAR|navigationBars|ITYPE_NAVIGATION_BAR' ev/dumpsys-window.txt | head -20 > ev/insets.txt || true
-            cat ev/insets.txt
-            adb shell wm size > ev/wmsize.txt; cat ev/wmsize.txt
-            adb exec-out screencap -p > ev/8-fullscreen.png
-            python3 cdp.py "JSON.stringify({ota:(typeof eonOta),status:(typeof eonOta!=='undefined'?eonOta.status():null),manifest:(document.querySelector('link[rel=manifest]')||{}).href})" > ev/ota.json || true
-            cat ev/ota.json
-            grep -q '"ota":"object"' ev/ota.json
-            grep -q 'bundled' ev/ota.json
             adb shell cat /proc/net/unix > ev/unix-sockets.txt
             grep webview ev/unix-sockets.txt > ev/webview-sockets.txt || true
             cat ev/webview-sockets.txt
@@ -254,17 +241,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: eon-apk-1110-evidence
+          name: eon-apk-1100-evidence
           path: ev
           compression-level: 0
       - name: Draft release (published after evidence review)
         if: success()
         run: |
-          cd eon1110
-          sha256sum EON-Android-1.11.0.apk > EON-Android-1.11.0.apk.sha256
+          cd eon1100
+          sha256sum EON-Android-1.10.0.apk > EON-Android-1.10.0.apk.sha256
           R="--repo aethongroup/aethon-desktop"
-          if ! gh release view eon-android-v1.11.0 $R > /dev/null 2>&1; then gh release create eon-android-v1.11.0 $R --draft --title "EON 1.11.0 for Android" --notes "EON 1.11.0 for Android, rebuilt from EON web v0.42, with in-app updates and automatic full screen. Installs as an update over your current EON; your entities and settings are kept. Free. Tested on an Android emulator (API 34): update-over-old with install identity and data kept, offline launch with the offline state handled, real OS camera and microphone permission prompts (granted, denied, re-asked through the real dialogs), entity creation through the real UI kept through an update to the publish build, v0.42 content verified inside the app, and a per-language check of the interface languages. Not tested on a physical phone.";
+          if ! gh release view eon-android-v1.10.0 $R > /dev/null 2>&1; then gh release create eon-android-v1.10.0 $R --draft --title "EON 1.10.0 for Android" --notes "EON 1.10.0 for Android, rebuilt from EON web v0.41. Installs as an update over your current EON; your entities and settings are kept. Free. Tested on an Android emulator (API 34): update-over-old with install identity and data kept, offline launch with the offline state handled, real OS camera and microphone permission prompts (granted, denied, re-asked through the real dialogs), entity creation through the real UI kept through an update to the publish build, v0.41 content verified inside the app, and a per-language check of the interface languages. Not tested on a physical phone.";
           fi
-          gh release upload eon-android-v1.11.0 $R EON-Android-1.11.0.apk EON-Android-1.11.0.apk.sha256
+          gh release upload eon-android-v1.10.0 $R EON-Android-1.10.0.apk EON-Android-1.10.0.apk.sha256
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
