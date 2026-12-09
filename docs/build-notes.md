@@ -333,3 +333,29 @@ main` must equal `git rev-parse HEAD`, or the remote must contain a string the c
 that fails has to stop the loop, not fall through to the next command.
 
 Rule: a push proves a transfer, not a change. Check the remote holds the commit you meant to send.
+
+Same rule wearing different clothes: a single run proves a run, not a measurement. My 1311 ms against
+896 ms for LUCID's glow was one cold run each; four runs per variant put the real difference at 50 to
+100 ms, inside the spread of the runs. If a number is going to decide whether work happens, it needs
+repeats and the spread printed next to it.
+
+## The studio shell is not the product page
+
+Symptom: FORGE's `.blob` rule with `filter:blur(70px)` looked like dead CSS. Loading aethonforge.pages.dev
+and counting `.blob` returned 0, and hiding the rule moved the first composite by about 1%, which reads
+as vestigial styling nobody sees.
+
+What it was, on 2026-12-09: aethonforge.pages.dev is the studio, not a generated site. At load it shows
+the studio's own hero and its preview iframes are empty, so there is no generated page on the page for a
+blob to be in. The rule is live. `SYS={dark:"aurora",light:"editorial",bold:"brutal",warm:"soft",ocean:"luxe"}`,
+the form default is `style:"dark"`, and the hero template emits `<i class='blob b1'></i><i class='blob b2'></i>`
+whenever the system is aurora or soft, which is the default and warm. A generated default-style site has
+both blobs at 423 px and 389 px, `blur(70px)`, opacity .5, animated `fl`; hiding those two elements
+changes 37.9% of a 412x915 hero, max channel delta 131. It is the most visible thing on the page.
+
+How to check a template: build the thing the user gets and measure that. `build(form)` returns the site
+model and `pageHtml(site,0,true)` the page; the studio around it contains none of the sections under
+test.
+
+Rule: measure the artifact the user receives, not the tool that makes it. A studio shell answering for
+its own output makes dead code and live code look identical.
