@@ -71,6 +71,8 @@ check() { # gate want(0|1) label dump
     echo "FAIL $gate: $label -> exit $rc, expected $want"; FAILS=$((FAILS+1)); return
   fi
   if [ "$want" -eq 0 ]; then
+    # defaulted-input-ok: this harness assigns HARNESS_FAILS=0 itself at the top of every check, before the
+    # gate function runs, so the fallback can never supply a value the check relies on.
     if [ "$gate" = control ] && { [ "${#MEASURED[@]}" -ne 1 ] || [ "${HARNESS_FAILS:-0}" -ne 0 ]; }; then
       echo "FAIL $gate: $label went green but counted ${#MEASURED[@]} measured and ${HARNESS_FAILS:-0} harness faults"; FAILS=$((FAILS+1)); return
     fi
@@ -85,6 +87,8 @@ check() { # gate want(0|1) label dump
     *"bound services"*) ;;
     *) echo "FAIL $gate: $label went red without printing the bound-services shape: $out"; FAILS=$((FAILS+1)); return ;;
   esac
+  # defaulted-input-ok: same counter, assigned by this harness before the check ran; the gate function
+  # increments it in place, so a missing value here would mean the harness never started the check.
   if [ "$gate" = control ] && [ "${HARNESS_FAILS:-0}" -ne 1 ]; then
     echo "FAIL control: $label went red but counted ${HARNESS_FAILS:-0} harness faults, expected 1"; FAILS=$((FAILS+1)); return
   fi

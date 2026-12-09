@@ -667,6 +667,11 @@ fi
 # Whether Stop was pressed is a fact the summary needs: a green run where the task finished before the
 # gate could press it has not tested stopping, and must not be summarised as if it had.
 if [ -n "${GITHUB_ENV:-}" ]; then echo "GATE_STOP=$STOP_PRESSED" >> "$GITHUB_ENV"; fi
+# WIFI_OUTCOME is initialised to "unknown" at the top of this script and only ever reassigned from a
+# measured wifi state; "unknown" is not one of the case labels below (TURNED_ON, FALLBACK, APP_FAILED,
+# PRESSED_NOOP), so it falls to the branch that fails the run. This fallback repeats that initial value
+# in the run's identity line and cannot make a comparison pass.
+# defaulted-input-ok: 'unknown' cannot satisfy any of the compared outcomes; see the lines above
 IDENT="sdk=${SDK:-unknown} fingerprint=${FP:-unknown} apk_sha256=${APKSHA:-unknown} stop=${STOP_PRESSED} wifi=${WIFI_OUTCOME:-unknown}"
 # The service being bound is not the same as the service being able to look. On 9 December, on API 34, it
 # was bound for every check and the app's own log said "task ended unreadable: Could not read the screen":
