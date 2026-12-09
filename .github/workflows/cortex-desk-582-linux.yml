@@ -24,9 +24,6 @@ on:
         default: ''
 permissions:
   contents: write
-env:
-  VERSION: 5.82.0
-  TAG: cortex-desktop-v5.82.0
 jobs:
   linux:
     runs-on: ubuntu-latest
@@ -68,6 +65,14 @@ jobs:
           set -e
           cp -r cortex/desk-src work
           (cd work && npm install)
+          # The version and the tag come from the payload, not from a constant in this file. A pipeline
+          # pinned to a number goes stale the moment the product moves, and then it either fails or,
+          # worse, ships a build that calls itself something it is not.
+          PV=$(node -p "require('./work/package.json').version")
+          [ -n "$PV" ] || { echo "FAIL: nothing was read: the payload package.json gave no version"; exit 1; }
+          echo "VERSION=$PV" >> "$GITHUB_ENV"
+          echo "TAG=cortex-desktop-v$PV" >> "$GITHUB_ENV"
+          echo "building CORTEX $PV as cortex-desktop-v$PV"
           # The payload's package.json is the only copy of what ships, so the build must not write a
           # version over it. It reads the version the payload carries and refuses a disagreement.
           node -e "const v=require('./work/package.json').version;if(v!==process.env.VERSION){console.error('FAIL: the payload package.json carries '+v+', not '+process.env.VERSION);process.exit(1)}console.log('payload version '+v)"
