@@ -216,14 +216,21 @@ Check 'ocr' {
   $target = Join-Path $shotsDir '04-arabic-typed.png'
   if (-not (Test-Path $target)) { $target = Join-Path $shotsDir '01-desktop.png' }
   if (-not (Test-Path $target)) { return @{ status = 'could_not_run'; reason = 'no_screenshot_to_read'; note = 'capture did not produce an image to OCR' } }
-  $r = & (Join-Path $psDir 'ocr.ps1') -Path $target -Lang 'ar' | ConvertFrom-Json
+  # Through powershell.exe, not the host: this row measures the path LUCID
+  # itself takes (src/win/ps.js spawns powershell.exe), and the WinRT projection
+  # the OCR engine needs is the 5.1 one. Run under pwsh this row reported
+  # ocr_failed without saying why, which is a masked failure, not a machine gap.
+  $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $psDir 'ocr.ps1') -Path $target -Lang 'ar' | ConvertFrom-Json
   if ($r.ok) {
     $text = (@($r.lines | ForEach-Object { $_.text }) -join ' ').Trim()
     $sample = ''
     if ($text.Length -gt 0) { $sample = $text.Substring(0, [Math]::Min(160, $text.Length)) }
     @{ ok = $true; lang = $r.lang; lines = @($r.lines).Count; sample = $sample }
   } else {
-    @{ status = 'could_not_run'; reason = ('ocr_' + [string]$r.reason); requested = $r.requested; available = $r.available; note = 'Arabic OCR pack is a Windows optional feature and is often absent' }
+    # The engine's own error goes on the row. A row that says ocr_failed and
+    # nothing else sends the reader back to a log, which is the thing this whole
+    # page exists to end.
+    @{ status = 'could_not_run'; reason = ('ocr_' + [string]$r.reason); requested = $r.requested; available = $r.available; error = [string]$r.error; note = 'Arabic OCR pack is a Windows optional feature and is often absent' }
   }
 }
 

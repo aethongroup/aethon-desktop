@@ -66,15 +66,9 @@ jobs:
       # Measured even when the unit tests are red: the tests and the primitives are
       # separate evidence, and a red test must not hide what the machine could say
       # about capture, input, UIA and the clipboard. The job still fails on either.
-      - name: Windows primitive check
-        if: always()
-        shell: pwsh
-        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/windows-check.ps1 -OutDir artifacts
-
-      # The four capabilities - browser, sheet_write, pdf_notes, deck_write - run
-      # through the real executors and asserted on the files they produce. Exit 2
-      # means a capability could not be measured here, and that is a red job on
-      # purpose: an unmeasured capability is not a working one.
+      # The OCR language pack is installed BEFORE the primitive check, because
+      # the primitive check has an ocr row of its own: the pack has to be there
+      # before anything measures it.
       # Windows OCR is an optional capability, and the Arabic pack turns the
       # pdf-notes row from could_not_run into a real measurement. Best effort and
       # bounded: if it does not install, the row says so and nothing else changes.
@@ -101,6 +95,15 @@ jobs:
           Write-Output ($md -join "`n")
           if ($env:GITHUB_STEP_SUMMARY) { Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ($md -join "`n") -Encoding utf8 }
 
+      - name: Windows primitive check
+        if: always()
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/windows-check.ps1 -OutDir artifacts
+
+      # The four capabilities - browser, sheet_write, pdf_notes, deck_write - run
+      # through the real executors and asserted on the files they produce. Exit 2
+      # means a capability could not be measured here, and that is a red job on
+      # purpose: an unmeasured capability is not a working one.
       # The rows this machine can actually measure. This step owns the colour: a
       # fail or a could_not_run in it is red, exactly as before. The rows that
       # need Word, Excel or PowerPoint are the next step, and they stay on the
