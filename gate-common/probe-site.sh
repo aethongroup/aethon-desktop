@@ -32,17 +32,20 @@ for i in $(seq 1 "$ATTEMPTS"); do
   out=$(curl -sS --max-time 30 -o "$body" -w '%{http_code} %{time_total} %{size_download}' "$URL" 2>"$err")
   rc=$?
   code=$(echo "$out" | cut -d' ' -f1)
+  # No HTTP response means curl printed 000; that is the "the runner never got an answer" marker this
+  # script reports, so it is set once here rather than defaulted inside every comparison below.
+  [ -z "$code" ] && code=000
   secs=$(echo "$out" | cut -d' ' -f2)
   bytes=$(echo "$out" | cut -d' ' -f3)
   msg=$(tr '\n' ' ' < "$err" | cut -c1-200)
   stamp=$(grep -o '<meta name="build" content="[^"]*"' "$body" 2>/dev/null | head -1 | sed 's/.*content="//;s/"$//')
   printf 'attempt %s/%s: curl exit %s, HTTP %s, %ss, %s bytes%s%s\n' \
-    "$i" "$ATTEMPTS" "$rc" "${code:-none}" "${secs:-0}" "${bytes:-0}" \
+    "$i" "$ATTEMPTS" "$rc" "$code" "${secs:-0}" "${bytes:-0}" \
     "${stamp:+ , stamp $stamp}" "${msg:+ , error: $msg}"
-  if [ "$rc" -eq 0 ] && [ "${code:-0}" -ge 200 ] 2>/dev/null && [ "${code:-0}" -lt 300 ] 2>/dev/null; then
+  if [ "$rc" -eq 0 ] && [ "$code" -ge 200 ] 2>/dev/null && [ "$code" -lt 300 ] 2>/dev/null; then
     got_2xx=$((got_2xx+1))
     [ -z "$first_ok_at" ] && first_ok_at="$i"
-  elif [ "${code:-000}" != "000" ] && [ -n "${code:-}" ]; then
+  elif [ "$code" != "000" ]; then
     got_status=$((got_status+1))
     codes+=("$code")
   else

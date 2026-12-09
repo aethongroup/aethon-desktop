@@ -20,6 +20,9 @@ adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 # part of its cold start. Run 48330830393 measured 4499 ms against a 3122 ms baseline on that launch.
 # GRANTED=1 puts the two grants back before the launch, which keeps the start cold (no data, no
 # process) and takes the dialog out of it. The dialogs themselves are proven by their own step.
+# defaulted-input-ok: 0 is the trial condition this measurement is for - a launch with no runtime grants,
+# which is the one launch that raises the permission dialogs. Setting 1 is the deliberate variant the
+# comment above describes, so the fallback cannot quietly turn a measurement into the other one.
 GRANTED=${GRANTED:-0}
 if [ "$GRANTED" = "1" ]; then
   for P in android.permission.CAMERA android.permission.RECORD_AUDIO; do
