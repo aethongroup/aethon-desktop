@@ -123,9 +123,23 @@ public final class ControlStrings {
         return b.toString();
     }
 
-    /** A line that only exists in one of the two languages: empty means show nothing. */
+    /**
+     * A line that only exists in one of the two languages: empty means show nothing.
+     *
+     * The Arabic column is read directly here, not through t(): t() falls back to English when the
+     * Arabic is empty, which is right for a missing translation and wrong for a line that is meant to
+     * be absent. The 1.9.88 frame shows the result of getting that wrong - the setup instruction
+     * printed twice in the Arabic panel, once from its own key and once from the hint that was
+     * supposed to be blank.
+     */
     public static String hint(String key) {
-        String v = t(key);
+        String v;
+        if (arabic) {
+            String ar = AR.get(key);
+            v = ar != null ? ar : t(key);
+        } else {
+            v = t(key);
+        }
         return v.length() == 0 ? "" : "\n   " + v;
     }
 
