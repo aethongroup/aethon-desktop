@@ -66,6 +66,12 @@
     out.sort(function (x, y) { return x.due < y.due ? -1 : x.due > y.due ? 1 : 0; });
     return out;
   }
+  function laterList() {
+    var db = load(), t = today(), out = [];
+    for (var id in db.items) if (db.items.hasOwnProperty(id) && db.items[id].due > t) out.push(db.items[id]);
+    out.sort(function (x, y) { return x.k - y.k || x.a - y.a; });
+    return out;
+  }
   function total() {
     var db = load(), n = 0;
     for (var id in db.items) if (db.items.hasOwnProperty(id)) n++;
@@ -161,10 +167,12 @@
     var html = '<div class="q-head"><h2>' + (L ? 'التحفيظ والمراجعة' : 'Memorisation and review') + '</h2>' +
       '<p>' + (L ? num(due.length) + ' آية مستحقة اليوم · ' + num(all) + ' في قائمتك'
                   : num(due.length) + ' due today · ' + num(all) + ' on your list') + '</p></div>';
+    var later = laterList();
     if (!due.length) {
-      html += '<p class="hifz-empty">' + (L
-        ? 'لا شيء مستحق اليوم. افتح سورة، اضغط «حفظ»، ثم أضف الآيات التي تريد مراجعتها.'
-        : 'Nothing due today. Open a surah, tap “Memorise”, then add the verses you want to review.') + '</p>';
+      html += '<p class="hifz-empty">' + (all
+        ? (L ? 'لا شيء مستحق اليوم. قائمتك محفوظة وتظهر أدناه.' : 'Nothing due today. Your list is saved and shown below.')
+        : (L ? 'لا شيء مستحق اليوم. افتح سورة، اضغط «حفظ»، ثم أضف الآيات التي تريد مراجعتها.'
+             : 'Nothing due today. Open a surah, tap “Memorise”, then add the verses you want to review.')) + '</p>';
     } else {
       html += '<ul class="hifz-list">';
       due.forEach(function (it) {
@@ -173,6 +181,19 @@
           '<span class="hi-txt"><b>' + name + '</b> · ' + (L ? 'آية ' : 'verse ') + num(it.a) + '</span>' +
           '<button class="hifz-btn hz-open" type="button">' + (L ? 'راجعها' : 'Review') + '</button>' +
           '<button class="hifz-btn hz-done" type="button">' + (L ? 'راجعتها' : 'Reviewed') + '</button>' +
+          '</li>';
+      });
+      html += '</ul>';
+    }
+    if (later.length) {
+      var tmr = addDays(1);
+      html += '<h3 class="hifz-sub">' + (L ? 'في قائمتك' : 'On your list') + '</h3><ul class="hifz-list hifz-later">';
+      later.forEach(function (it) {
+        var when = it.due === tmr ? (L ? 'غدًا' : 'tomorrow') : num(it.due);
+        html += '<li class="hifz-item" data-k="' + it.k + '" data-a="' + it.a + '">' +
+          '<span class="hi-txt"><b>' + surahName(it.k) + '</b> · ' + (L ? 'آية ' : 'verse ') + num(it.a) +
+          ' <span class="hi-when">' + (L ? 'المراجعة: ' : 'next: ') + when + '</span></span>' +
+          '<button class="hifz-btn hz-open" type="button">' + (L ? 'افتحها' : 'Open') + '</button>' +
           '</li>';
       });
       html += '</ul>';

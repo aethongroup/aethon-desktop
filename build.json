@@ -1,15 +1,15 @@
 {
  "product": "Nur",
  "slug": "nur",
- "stamp": "nur-web-v127",
- "build": "152a1d2a77a6c85c",
+ "stamp": "nur-web-v128",
+ "build": "67b0708d7c7336a2",
  "branch": "merged",
- "deployed_at": "2026-12-09T09:51:36Z",
+ "deployed_at": "2026-12-09T09:55:20Z",
  "files": 293,
- "bytes": 17001330,
- "digest": "5f29ac93d97190aa335fe3a87c7f51cdcbf5646296c868d17e84f8918a431817",
+ "bytes": 17002757,
+ "digest": "6efde82e843f842d65679748cf8885d7a72da7318c89d09f07e6e3394fe34f9c",
  "digest_recipe": "sha256 over each file as 'path\\0bytes\\0sha256\\n', sorted by path, UTF-8",
  "manifest_path": "nur-desktop/nur-files.json",
- "deployment_url": "https://d0b2595f.nur-bpc.pages.dev",
+ "deployment_url": "https://16eae394.nur-bpc.pages.dev",
  "deployment_url_note": "immutable address of this build; build.json is not part of the desktop manifest, so this address and the branch alias serve identical app files"
 }

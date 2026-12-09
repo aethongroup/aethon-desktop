@@ -1,4 +1,4 @@
-const VERSION = 'mk-v42';
+const VERSION = 'mk-v43';
 const AUD = 'mk-audio-v4';
 const SHELL = [
   './',
