@@ -160,6 +160,12 @@ jobs:
           # site still says what it served, and this only refuses to ship when what it served is not what
           # the caller was told to build. Empty is the default, so no existing caller changes, and the
           # check above remains the only thing that decides what this package carries.
+          # expected_shell is an opaque string and is compared for equality, never parsed. A stamp is a
+          # name, not a number: ORION's live stamp went from orion-web-vNNN to orion-web-va9582c73e597 -
+          # same prefix, a commit hash where the number was - and every comparison that read a number out
+          # of it broke. A parser here would have matched the "forge-v" prefix of a hash-shaped stamp and
+          # compared "forge-v" with "forge-v", passing while measuring nothing. Equality has one failure
+          # mode: it fails, loudly, on a mismatch. That is the only one worth having.
           if [ -n "${EXPECTED_SHELL:-}" ] && [ "$SHELL_BUILD" != "$EXPECTED_SHELL" ]; then
             echo "FAIL: this build was told to package shell $EXPECTED_SHELL, and $SITE is serving $SHELL_BUILD. The site has moved past the shell this dispatch named, so this package would carry a page the caller did not ask for."
             exit 1
