@@ -17,15 +17,41 @@ shot() { # $1 = name
   [ "$sz" -gt 0 ] && sha256sum "ev/$1.png" >> ev/shots.sha256
   [ "$sz" -gt 1000 ] || fail "the screencap for $1 came back empty ($sz bytes), so there is no photograph of that screen"
 }
-pswatch() { # $1 = label -> ev/ps-$1.txt and a count in ev/ps-counts.txt
-  # The engine is a forked child of the app (libpython.so). A stall with no child at all is a
-  # different failure from a child that exists and says nothing, and the two look identical in a
-  # screenshot. One ps line turns the silence into a fact.
-  adb shell ps -A 2>/dev/null | grep -i libpython > "ev/ps-$1.txt" 2>/dev/null || true
-  local n; n=$(grep -c . "ev/ps-$1.txt" 2>/dev/null || true); n=${n:-0}
-  note "engine child processes at $1: $n"
-  if [ "$n" -gt 0 ]; then sed 's/^/    /' "ev/ps-$1.txt"; fi
+pswatch() { # $1 = label -> ev/ps-all-$1.txt (everything), ev/ps-$1.txt (matches), ev/ps-counts.txt
+  # The engine runs as a child process of the app, and the app names its children itself: the run on
+  # 9 Dec logged "(process probe-1796790623803)". An earlier version of this grepped for "libpython",
+  # a name nothing on the device ever has, and read its own empty result as "the engine was never
+  # spawned" - a confident zero from a pattern nobody had checked against the thing being measured.
+  # So: keep the whole process list, match the app's own pid and the names it is known to use, and
+  # print what matched. When nothing matches, print the whole list, because a zero you cannot inspect
+  # is the same as no measurement.
+  local pid; pid=$(adb shell pidof com.aethon.stash 2>/dev/null | tr -d '\r' | awk '{print $1}')
+  adb shell ps -A 2>/dev/null | tr -d '\r' > "ev/ps-all-$1.txt" || true
+  : > "ev/ps-$1.txt"
+  if [ -n "$pid" ]; then
+    awk -v p="$pid" '($2==p)||($3==p)' "ev/ps-all-$1.txt" >> "ev/ps-$1.txt" || true
+  fi
+  grep -iE 'probe-|download-|python|ytdlp' "ev/ps-all-$1.txt" >> "ev/ps-$1.txt" || true
+  sort -u "ev/ps-$1.txt" -o "ev/ps-$1.txt" 2>/dev/null || true
+  local n; n=$(grep -c . "ev/ps-$1.txt" 2>/dev/null); n=${n:-0}
+  note "engine child processes at $1: $n (app pid ${pid:-none}; matched its children by pid and names probe-*, download-*, python, ytdlp)"
+  if [ "$n" -gt 0 ]; then
+    sed 's/^/    /' "ev/ps-$1.txt"
+  else
+    note "nothing matched, so here is the whole process list it was read from (ev/ps-all-$1.txt, $(grep -c . "ev/ps-all-$1.txt" 2>/dev/null || echo 0) line(s)):"
+    sed 's/^/    /' "ev/ps-all-$1.txt" 2>/dev/null || true
+  fi
   echo "$1 $n" >> ev/ps-counts.txt
+}
+
+listing() { # $1 = label -> ev/download-$1.txt, echoes the device's own exit status
+  # One listing shape, used before the tap and after the wait, so "a file landed" means a file that
+  # was not there before. The device's exit status is kept: a listing that failed is not an empty
+  # directory, and this run must be able to tell those apart.
+  { adb shell 'find /sdcard/Download -type f 2>&1; echo "device-exit=$?"'; } > "ev/download-$1.txt" 2>&1
+  local code; code=$(sed -n 's/^device-exit=//p' "ev/download-$1.txt" | tail -1)
+  note "listing ev/download-$1.txt: $(grep -c . "ev/download-$1.txt" 2>/dev/null || echo 0) line(s), device exit ${code:-none}"
+  echo "${code:-none}"
 }
 ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
@@ -203,6 +229,9 @@ PY
     # tap, then said "the download never started" - the app's failure in the app's voice, when the
     # harness was the thing that stopped. So: tap the row, and say so when there is no row.
     ui 04-sheet
+    # What is on the device before the tap that asks for a file. The check at the end diffs this
+    # against a listing taken afterwards, so a landed file is a file that was not there before.
+    BEFORE_CODE=$(listing before | tail -1)
     # A concrete format first. "Video" and "Audio" are section headings on that sheet, and the first
     # run with this tap chose "Video" - the heading, not the row - and the sheet just sat there. The
     # rows are the extensions; the headings are not tappable actions.
@@ -243,9 +272,9 @@ PY
     CHILDREN=$(awk '{s+=$2} END {print s+0}' ev/ps-counts.txt 2>/dev/null); CHILDREN=${CHILDREN:-0}
     note "engine child processes seen while waiting: $CHILDREN (ev/ps-counts.txt)"
     if [ "$CHILDREN" -eq 0 ]; then
-      note "VERDICT: no libpython child existed at any point while the sheet was waiting, so the engine was never spawned or was reaped before it could answer - this is not the engine being slow"
+      note "VERDICT: no engine child process existed at any of the samples while the sheet was waiting - not a child of the app's pid, and nothing named probe-*, download-*, python or ytdlp - so the engine was never spawned or was reaped before it could answer. This is not the engine being slow, and ev/ps-all-*.txt carries the whole process list each sample was read from"
     else
-      note "VERDICT: a libpython child existed while the sheet was waiting, so the engine was alive and is where the time went"
+      note "VERDICT: an engine child process existed while the sheet was waiting, so the engine was alive and is where the time went; the lines above name it"
     fi
   fi
 fi
@@ -271,7 +300,23 @@ else
 fi
 
 echo "=== did anything land"
-adb shell 'find /sdcard -type f \( -name "*.mp4" -o -name "*.mkv" -o -name "*.webm" -o -name "*.m4a" -o -name "*.mp3" \) -newermt "-10 minutes" 2>/dev/null' > ev/landed-files.txt 2>/dev/null || true
+# This used to ask the device for files newer than ten minutes with stderr thrown away twice - once
+# inside the device shell and once outside it - so a find that did not understand -newermt, or that
+# failed for any reason at all, produced an empty file, and empty was read as "nothing landed". A
+# failed listing is not evidence of absence, which is the one direction an instrument must never lie.
+AFTER_CODE=$(listing after | tail -1)
+clean_list() { grep -v '^device-exit=' "$1" 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u; }
+LISTFAIL=''
+[ "${BEFORE_CODE:-none}" = "0" ] || LISTFAIL="the before-listing exited ${BEFORE_CODE:-none}"
+[ "${AFTER_CODE:-none}" = "0" ] || LISTFAIL="${LISTFAIL:+$LISTFAIL; }the after-listing exited ${AFTER_CODE:-none}"
+if [ -n "$LISTFAIL" ]; then
+  unmeasured "the listing of /sdcard/Download did not run cleanly on the device ($LISTFAIL), so whether anything landed was not measured. The device said: $(grep -v '^device-exit=' ev/download-after.txt 2>/dev/null | head -3 | tr '\n' ' ')"
+  : > ev/landed-files.txt
+else
+  diff <(clean_list ev/download-before.txt) <(clean_list ev/download-after.txt) | sed -n 's/^> //p' > ev/landed-new.txt || true
+  grep -iE '\.(mp4|mkv|webm|m4a|mp3)$' ev/landed-new.txt > ev/landed-files.txt || true
+  note "listing: $(clean_list ev/download-before.txt | grep -c .) file(s) before, $(clean_list ev/download-after.txt | grep -c .) after, $(grep -c . ev/landed-files.txt) new media file(s)"
+fi
 sed 's/^/  /' ev/landed-files.txt
 # grep -c prints 0 AND exits 1 when nothing matches, so "|| echo 0" turned N into "0\n0" and the
 # integer test below blew up with "[: 0 0: integer expected" - and the sentence after it blamed the
@@ -281,8 +326,10 @@ N=$(grep -c . ev/landed-files.txt 2>/dev/null); N=${N:-0}
 # A count that is not a count must stop the run by name, not let bash's test decide: on 9 Dec a
 # malformed N produced "[: 0 0: integer expected" and the sentence that followed blamed the app.
 case "$N" in ''|*[!0-9]*) fail "the landed-file count was '$N', which is not a number, so this run cannot say whether anything was written";; esac
-if [ "$N" -eq 0 ]; then
-  unmeasured "no media file appeared under /sdcard in the last ten minutes, so no download landed and none was proven"
+if [ -n "$LISTFAIL" ]; then
+  :   # already reported above, and reported as a listing that did not run rather than as an absence
+elif [ "$N" -eq 0 ]; then
+  unmeasured "the listing shows no new media file under /sdcard/Download, so nothing landed; the app's own log and the screen are the other evidence in this run"
 else
   F=$(head -1 ev/landed-files.txt | tr -d '\r')
   # A line that is only a carriage return counts as a line to grep and as nothing to head, and the
