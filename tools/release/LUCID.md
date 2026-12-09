@@ -82,6 +82,24 @@ fullscreen layout) and `lucid-control-gate.yml` (phone control on an API 34 emul
 | 1.9.66 | the service keeps the root of the last other-app event | built and gated with 1.9.67 | - |
 | 1.9.67 | the same diagnostics printed on the panel, for a phone with no logcat | "no eventRoot" - not one accessibility event from another app arrived on the emulator image; windows=2 active=null other=1 mine=0 walked=24 checkables=0 | everything about the press, because the emulator never handed the app another app's window. Emulator iteration stopped here; the device build went to the user to test on ColorOS. |
 
+| 1.9.82 | the search retries an unsettled service, dumps the windows it was handed, and keeps the last other-app event source | the same APK, same sha256, on an **API 33** emulator: "the Wi-Fi switch was found: android.widget.Switch#android:id/switch_widget", step 3 pressed it, "task ended done: Wi-Fi is on.", gate line "wifi_on after the task: 1 - the task turned it on" | any real phone, any OEM accessibility stack, and the **API 34** image, where the same build cannot read the screen at all (below) |
+
+### The API 34 image cannot serve a newly added window
+
+Every API 34 run of 1.9.82 failed the same way, and it is the image, not the app:
+
+    window 1 id=16 display=0 type=1 layer=0 bounds=0 0 1080 1920 focused=true active=true root=null
+    window 0 id=9  display=0 type=3 layer=1 bounds=0 0 1080   63 root=com.android.systemui
+
+The Settings window is in the service's own list, the framework calls it focused and active, and its root
+is null on every re-read. The one tree that reads is the status bar, which existed before the service
+connected. That happens with **no uiautomator in the run at all** (a tap found by colour, not by a dump),
+so the harness is not the cause, and it happens again for a window created after leaving Settings and
+asking for the screen a second time (id 25, root=null), so a re-opened window is no better.
+
+"wait for adding window timeout" is **not** the discriminator: the API 33 run that worked logs it too.
+The image is. Two runs of the same file, one image reads the screen and one does not.
+
 The pattern worth remembering: five releases in a row failed the same gate for five different reasons,
 and each reason came out of the log, not out of the diff. A gate that reports "Wi-Fi is still off" without
 the app's own last line cannot tell a search that missed from a press that did not take.
