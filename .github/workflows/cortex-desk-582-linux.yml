@@ -1,0 +1,227 @@
+name: CORTEX desktop 5.82.0 DATUM release (Linux)
+# CORTEX has shipped Windows only. The Linux targets exist in package.json but no release has ever
+# carried an AppImage or a deb under the cortex-desktop-v prefix, so /latest/cortex/linux answered
+# 404 not_available. This workflow builds the real Linux packages from main, drives the app's own UI
+# over CDP, and publishes only after the published bytes are re-downloaded and hashed.
+#
+# The Windows 5.81.0 workflow's smoke test says "UI flows are gated in the linux-ui job on the same
+# shared code", but that job lives in cortex-desk-511/512 and does not run as part of the 5.81.0
+# release, so 5.81.0 shipped with no UI-flow gate at all. The UI flow gate runs here, in the release
+# workflow itself, so the sentence is true for this release.
+concurrency:
+  # GitHub keeps only one pending run per concurrency group, so a shared group would silently drop a
+  # queued release when a second push lands. A per-run group means nothing cancels and nothing is
+  # superseded; a cancelled release must be visible as cancelled, not as a gap.
+  group: release-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_app_md5:
+        description: 'Optional: md5 of the CORTEX app.js this build must ship. Empty records whatever the live web is at build time.'
+        required: false
+        default: ''
+permissions:
+  contents: write
+env:
+  VERSION: 5.82.0
+  TAG: cortex-desktop-v5.82.0
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Take the live CORTEX web at build time and record what was taken
+        shell: bash
+        env:
+          EXPECT: ${{ inputs.expected_app_md5 }}
+        run: |
+          set -e
+          W=cortex/desk-src/app
+          curl -fsS --retry 3 https://cortex-datum.pages.dev/app.js -o "$W/app.js"
+          curl -fsS --retry 3 https://cortex-datum.pages.dev/ -o "$W/index.html"
+          curl -fsS --retry 3 https://cortex-datum.pages.dev/aethon-splash.js -o "$W/aethon-splash.js"
+          V=$(grep -o 'app.js?v=[0-9]*' "$W/index.html" | head -1)
+          H=$(md5sum "$W/app.js" | cut -d' ' -f1)
+          T=$(date -u +%FT%TZ)
+          echo "took $V app.js md5 $H at $T"
+          printf 'web=%s\napp_md5=%s\ntaken_at=%s\n' "$V" "$H" "$T" > web-taken.txt
+          cat web-taken.txt
+          test -s "$W/app.js" || { echo "FAIL: the live CORTEX web served an empty app.js"; exit 1; }
+          grep -q 'by DATUM' "$W/app.js" || { echo "FAIL: the live CORTEX app.js does not carry the DATUM byline"; exit 1; }
+          test "$(grep -o 'sha256-' "$W/index.html" | wc -l)" -ge 2 || { echo "FAIL: the live index.html carries no integrity attributes"; exit 1; }
+          grep -q 'MutationObserver' "$W/index.html" || { echo "FAIL: the live index.html has no pre-paint theme script"; exit 1; }
+          if [ -n "$EXPECT" ]; then
+            if [ "$H" != "$EXPECT" ]; then echo "FAIL: packaged web $H does not match the declared $EXPECT"; exit 1; fi
+            echo "packaged web matches the declared hash"
+          fi
+      - name: Build the Linux packages
+        shell: bash
+        run: |
+          set -e
+          cp -r cortex/desk-src work
+          (cd work && npm install)
+          # The payload's package.json is the only copy of what ships, so the build must not write a
+          # version over it. It reads the version the payload carries and refuses a disagreement.
+          node -e "const v=require('./work/package.json').version;if(v!==process.env.VERSION){console.error('FAIL: the payload package.json carries '+v+', not '+process.env.VERSION);process.exit(1)}console.log('payload version '+v)"
+          node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'CORTEX',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\\s+/g,' '))"
+          for a in 1 2 3; do (cd work && npx --yes electron-builder@25.1.8 --linux AppImage deb --x64 --publish never) && break; echo "retry $a"; sleep 15; done
+          ls -l work/dist
+          ls work/dist/*.AppImage >/dev/null || { echo 'FAIL: no AppImage was built'; exit 1; }
+          ls work/dist/*.deb >/dev/null || { echo 'FAIL: the deb was not built'; exit 1; }
+      - name: Drive the app's real UI over CDP (Linux, software rendering)
+        shell: bash
+        run: |
+          set -e
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils xdotool wmctrl openbox libfuse2 imagemagick >/dev/null 2>&1 || true
+          command -v identify >/dev/null || { echo 'FAIL: imagemagick did not install, so the frame cannot be sampled'; exit 1; }
+          Xvfb :99 -screen 0 1280x800x24 > /tmp/xvfb.log 2>&1 &
+          export DISPLAY=:99
+          for i in $(seq 1 20); do xdpyinfo > /dev/null 2>&1 && break; sleep 1; done
+          openbox > /tmp/openbox.log 2>&1 &
+          for i in $(seq 1 20); do wmctrl -l > /dev/null 2>&1 && break; sleep 1; done
+          npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
+          mkdir -p ev
+          APP=$(ls work/dist/*.AppImage | head -1); chmod +x "$APP"
+          export AETHON_NOGPU=1
+          ("$APP" --appimage-extract-and-run --remote-debugging-port=9334 --no-sandbox > ev/app.out 2>&1 &)
+          EVIDENCE_DIR=ev node tools/release/cortex-linux-uitest.js
+          code=$?
+          if [ "$code" = 0 ]; then
+            # Structure can be right while the frame is empty. Sample the screenshot: a flat fill has
+            # almost no spread, a real desktop has icons, a taskbar and a clock.
+            SD=$(identify -format '%[fx:standard_deviation]' ev/01-start.png 2>/dev/null || echo '')
+            echo "start-screen standard deviation: ${SD:-<not measured>}"
+            if [ -z "$SD" ]; then echo "FAIL: the start screenshot could not be measured, so the frame was not sampled"; code=1;
+            else awk -v s="$SD" 'BEGIN{ if (s+0 < 0.03) { print "FAIL: the start screen is a flat fill (standard deviation " s "), so the window painted nothing"; exit 1 } }' || code=1
+            fi
+          fi
+          echo "--- app output (tail)"; tail -30 ev/app.out || true
+          echo "--- the app's own first-frame line"
+          FF=$(grep -h 'first-frame' ~/.config/CORTEX/gpu-rescue.log ~/.config/OMNIVERSE/gpu-rescue.log 2>/dev/null || true)
+          echo "${FF:-no first-frame line was written}"
+          exit $code
+      - name: The packaged tree carries the version and the web this build took
+        shell: bash
+        run: |
+          set -e
+          R=work/dist/linux-unpacked/resources/app
+          test -f "$R/main.js" || { echo "FAIL: the packaged app has no main.js"; exit 1; }
+          APPV=$(node -p "require('./$R/package.json').version")
+          echo "packaged version: $APPV"
+          test "$APPV" = "$VERSION" || { echo "FAIL: the packaged app is $APPV, not $VERSION"; exit 1; }
+          test -f "$R/app/version.json" || { echo "FAIL: the packaged web has no version.json, so nothing states what this build is"; exit 1; }
+          VJ=$(cat "$R/app/version.json"); echo "version.json: $VJ"
+          echo "$VJ" | grep -q '"product": "CORTEX"' || { echo "FAIL: version.json does not name CORTEX: $VJ"; exit 1; }
+          echo "$VJ" | grep -q "\"version\": \"$APPV\"" || { echo "FAIL: version.json disagrees with package.json ($APPV): $VJ"; exit 1; }
+          WANT=$(grep '^web=' web-taken.txt | cut -d= -f2); WANTH=$(grep '^app_md5=' web-taken.txt | cut -d= -f2)
+          echo "this build took: $WANT md5 $WANTH"
+          grep -q "$WANT" "$R/app/index.html" || { echo "FAIL: the packaged index.html is not the web this build took ($WANT)"; exit 1; }
+          GOTAPP=$(md5sum "$R/app/app.js" | cut -d' ' -f1 || true)
+          [ -n "$GOTAPP" ] || { echo "FAIL: nothing was compared: the packaged app.js gave no hash"; exit 1; }
+          [ -n "$WANTH" ] || { echo "FAIL: nothing was compared: web-taken.txt carries no app_md5"; exit 1; }
+          test "$GOTAPP" = "$WANTH" || { echo "FAIL: the packaged app.js is not the app.js the site served at build time"; exit 1; }
+          grep -q 'by DATUM' "$R/app/app.js" || { echo "FAIL: the packaged app.js has no DATUM byline"; exit 1; }
+          grep -q 'MutationObserver' "$R/app/index.html" || { echo "FAIL: the packaged index.html has no pre-paint theme script"; exit 1; }
+          grep -qi 'BY DATUM' "$R/titlebar.html" || { echo "FAIL: the title bar does not say BY DATUM"; exit 1; }
+          AETH=$(grep -ci 'AETHON' "$R/titlebar.html" || true)
+          [ -n "$AETH" ] || { echo "FAIL: nothing was compared: the title bar gave no count, so 'no AETHON' was never checked"; exit 1; }
+          [ "$AETH" = "0" ] || { echo "FAIL: the title bar still says AETHON ($AETH line(s))"; exit 1; }
+          test -f "$R/titlebar.html" && test -f "$R/preload.js" && test -f "$R/tb-preload.js" || { echo "FAIL: the window's own files are missing from the package"; exit 1; }
+          node tools/release/requires-guard.mjs --main "$R/main.js" --root "$R" || { echo "FAIL: the packaged main.js loads a file that is not in the package"; exit 1; }
+          python3 -c "import sys;d=open('$R/app/index.html',encoding='utf-8').read();sys.exit(0 if d.count('sha256-')>=2 else 1)" || { echo "FAIL: the packaged index.html lost its integrity attributes"; exit 1; }
+      - name: Checksums, the tag/version stamp, and the draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cd work/dist
+          A=$(ls *.AppImage | head -1); D=$(ls *.deb | head -1)
+          # Visible file names say CORTEX. The package's internal name (omniverse-desktop) is an
+          # identifier and stays as it is: the updater and the old installs key off it.
+          cp "$A" "../../CORTEX-Linux-$VERSION-x86_64.AppImage"
+          cp "$D" "../../CORTEX-Linux-$VERSION-amd64.deb"
+          cd ../..
+          (cd . && sha256sum "CORTEX-Linux-$VERSION-x86_64.AppImage" > "CORTEX-Linux-$VERSION-x86_64.AppImage.sha256" && sha256sum "CORTEX-Linux-$VERSION-amd64.deb" > "CORTEX-Linux-$VERSION-amd64.deb.sha256")
+          cat ./*.sha256
+          ls -l ./*.AppImage ./*.deb
+          node tools/release/version-stamp.mjs --tag "$TAG" --pkg work/package.json --also work/app/version.json --intended "$VERSION" || { echo "FAIL: the tag publishes a version the packaged app does not carry"; exit 1; }
+          # A draft is invisible to the route by construction, so a failed or cancelled run leaves
+          # nothing servable and there is no cleanup step to remember. Publishing is a later step.
+          if gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
+            echo "release $TAG already exists; uploading this platform's assets to it"
+          else
+            gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "CORTEX Desktop $VERSION for Linux" --notes "CORTEX $VERSION for Linux (AppImage and deb), by DATUM. Unsigned packages: your desktop may ask you to allow running them. Tested on a CI runner that renders in software, not on a machine with a graphics card."
+            echo "created $TAG as a draft: nothing is servable until a run that passed every check publishes it"
+          fi
+          gh release upload "$TAG" "CORTEX-Linux-$VERSION-x86_64.AppImage" "CORTEX-Linux-$VERSION-amd64.deb" "CORTEX-Linux-$VERSION-x86_64.AppImage.sha256" "CORTEX-Linux-$VERSION-amd64.deb.sha256" --repo aethongroup/aethon-desktop --clobber
+          gh release view "$TAG" --repo aethongroup/aethon-desktop --json assets --jq '.assets[].name'
+      - name: The published bytes are the bytes that were gated
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          trap 'rc=$?; if [ $rc -ne 0 ]; then echo "FAIL: the published bytes do not match; returning the release to draft so nothing unverified is servable"; gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=true || true; fi; exit $rc' EXIT
+          EXP="index.html=$(md5sum work/dist/linux-unpacked/resources/app/app/index.html | cut -d' ' -f1),app.js=$(md5sum work/dist/linux-unpacked/resources/app/app/app.js | cut -d' ' -f1)"
+          echo "expecting from the packaged tree: $EXP"
+          node tools/release/verify-published.mjs --product cortex --tag "$TAG" \
+            --expect "$EXP" \
+            --grep 'app.js=by DATUM' \
+            --only '(AppImage|\.deb)$'
+      - name: Publish the draft, now that the bytes are checked
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=false
+          echo "$TAG is published"
+      - name: Every Linux route hands out the build that was just published
+        shell: bash
+        run: |
+          set -e
+          H=https://datum-dl.aethongroup.workers.dev
+          # datum-dl caches its release list for 600s, so a fresh release is not on the route the
+          # second it is published. Poll rather than call the first 404 a failure - and rather than
+          # declare success on the version alone, HEAD the URL each route hands out.
+          OK=0
+          for i in $(seq 1 40); do
+            V=$(curl -fsS "$H/version/cortex/linux" 2>/dev/null || true)
+            echo "check $i: /version/cortex/linux -> ${V:-<no answer>}"
+            if echo "$V" | grep -q "\"version\":\"$VERSION\""; then OK=1; break; fi
+            sleep 30
+          done
+          [ "$OK" = 1 ] || { echo "FAIL: /version/cortex/linux never reported $VERSION"; exit 1; }
+          for R in /latest/cortex/linux /latest/cortex/linux-deb; do
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' "$H$R")
+            URL=$(curl -s -o /dev/null -w '%{redirect_url}' "$H$R")
+            echo "$R -> $CODE $URL"
+            test "$CODE" = "302" || { echo "FAIL: $R answered $CODE"; exit 1; }
+            echo "$URL" | grep -q "$TAG" || { echo "FAIL: $R points at a release that is not $TAG: $URL"; exit 1; }
+            # Read the status and the length off the final header block. No escaped slashes: an
+            # awk regex written with \\/ through YAML reached awk as a syntax error and the step
+            # reported a route failure that was its own quoting.
+            HB=$(curl -sIL "$URL" | tr -d '\r' | awk 'tolower($1) ~ /^http/ {c=$2} tolower($1)=="content-length:" {l=$2} END{print c" "l}')
+            echo "HEAD $URL -> $HB"
+            echo "$HB" | grep -q '^200 ' || { echo "FAIL: the URL $R hands out does not answer 200"; exit 1; }
+            BYTES=$(echo "$HB" | awk '{print $2}')
+            test "${BYTES:-0}" -gt 1000000 || { echo "FAIL: $R hands out $BYTES bytes, which is not a real package"; exit 1; }
+          done
+          echo "every Linux route resolves to $TAG and a file that exists"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cortex-linux-582
+          path: |
+            ev
+            web-taken.txt
+          compression-level: 0
