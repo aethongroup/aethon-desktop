@@ -4,6 +4,11 @@ name: LUCID control - is the harness suppressing the service
 # the tap. Nothing is published here, and a red run means the experiment could not be run, not that the
 # app failed: the app's own outcome is in the log and the screenshots.
 on:
+  # A workflow that exists only on a branch cannot be dispatched by name, so this one also runs on a
+  # push to its own branch. The version it installs is fixed below for that reason.
+  push:
+    branches:
+      - diag/nouia-1.9.82
   workflow_dispatch:
     inputs:
       tag:
@@ -23,7 +28,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: lucid-control-nouia-${{ inputs.tag }}
+  group: lucid-control-nouia-${{ inputs.tag || 'lucid-android-v1.9.82' }}
   cancel-in-progress: false
 
 jobs:
@@ -40,13 +45,13 @@ jobs:
         run: |
           set -e
           mkdir -p "$RUNNER_TEMP/dl"
-          gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" \
-            --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/dl"
-          GOT=$(sha256sum "$RUNNER_TEMP/dl/${{ inputs.asset }}" | cut -d' ' -f1)
-          echo "downloaded ${{ inputs.asset }} from ${{ inputs.tag }}: $(stat -c%s "$RUNNER_TEMP/dl/${{ inputs.asset }}") bytes, sha256 $GOT"
-          test "$GOT" = "${{ inputs.sha256 }}" || {
-            echo "FAIL: the asset is $GOT, not the ${{ inputs.sha256 }} this run was told to test"; exit 1; }
-          cp "$RUNNER_TEMP/dl/${{ inputs.asset }}" "$GITHUB_WORKSPACE/release.apk"
+          gh release download "${{ inputs.tag || 'lucid-android-v1.9.82' }}" --repo "${{ github.repository }}" \
+            --pattern "${{ inputs.asset || 'LUCID-1.9.82-release.apk' }}" --dir "$RUNNER_TEMP/dl"
+          GOT=$(sha256sum "$RUNNER_TEMP/dl/${{ inputs.asset || 'LUCID-1.9.82-release.apk' }}" | cut -d' ' -f1)
+          echo "downloaded ${{ inputs.asset || 'LUCID-1.9.82-release.apk' }} from ${{ inputs.tag || 'lucid-android-v1.9.82' }}: $(stat -c%s "$RUNNER_TEMP/dl/${{ inputs.asset || 'LUCID-1.9.82-release.apk' }}") bytes, sha256 $GOT"
+          test "$GOT" = "${{ inputs.sha256 || '6abee444155c87521cc45ff9a6f1dd9e10ad710bed95c710c298adc5906b61bd' }}" || {
+            echo "FAIL: the asset is $GOT, not the ${{ inputs.sha256 || '6abee444155c87521cc45ff9a6f1dd9e10ad710bed95c710c298adc5906b61bd' }} this run was told to test"; exit 1; }
+          cp "$RUNNER_TEMP/dl/${{ inputs.asset || 'LUCID-1.9.82-release.apk' }}" "$GITHUB_WORKSPACE/release.apk"
 
       - name: Drive the task twice, with and without a uiautomator dump
         uses: ./.github/actions/android-emu
@@ -60,7 +65,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: lucid-nouia-evidence-${{ inputs.tag }}
+          name: lucid-nouia-evidence-${{ inputs.tag || 'lucid-android-v1.9.82' }}
           path: |
             nouia-evidence
             nouia-evidence/**/*.png
