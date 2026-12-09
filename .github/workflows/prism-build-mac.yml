@@ -85,6 +85,14 @@ jobs:
         run: |
           set -euo pipefail
           tar xzf dl/prism-desktop-*.tar.gz -C work
+          # The payload carries a crawled shell and the code as it stood when the payload was made. The
+          # code is the repo's, so take it from the checkout at the commit this build runs on: a payload
+          # that predates a main.js change would otherwise ship that older main.js, and the readback
+          # below would call it correct because it compares against the payload's own manifest.
+          for f in main.js preload.js app/ota.js app/sw.js; do
+            mkdir -p "work/$(dirname "$f")"
+            cp "$GITHUB_WORKSPACE/prism/desk-src/$f" "work/$f"
+          done
           cd work
           npm install --no-audit --no-fund --loglevel=error
           npm pkg set version="$VERSION"
@@ -251,18 +259,37 @@ jobs:
           algo = hashlib.sha256 if man.get('desktop_files') else hashlib.md5
           if not want_map:
               sys.exit('the payload manifest lists no per-file hashes, so the readback cannot prove anything')
-          pairs = {'main.js': 'ext/main.js', 'preload.js': 'ext/preload.js', 'app/ota.js': 'ext/app/ota.js', 'app/index.html': 'ext/app/index.html', 'app/sw.js': 'ext/app/sw.js'}
+          # Each file is compared to the thing that owns it. The code files are the repo's, taken from the
+          # checkout at this build's commit; the shell (app/index.html) is the payload's, because it comes
+          # from the crawl. A manifest hashes what the payload carries, which is not the same claim as
+          # "this dmg carries the code in this commit", and only the second one is what we ship.
+          repo = os.path.join(os.environ['GITHUB_WORKSPACE'], 'prism', 'desk-src')
+          sha = os.environ.get('GITHUB_SHA', '')
+          code = {'main.js': 'ext/main.js', 'preload.js': 'ext/preload.js', 'app/ota.js': 'ext/app/ota.js', 'app/sw.js': 'ext/app/sw.js'}
           bad = []
-          for name, path in pairs.items():
+          for name, path in code.items():
+              want_path = os.path.join(repo, name)
               if not os.path.isfile(path):
                   bad.append(name + ' missing from the asar')
                   continue
-              got = algo(open(path, 'rb').read()).hexdigest()
-              print('%-16s %s' % (name, got))
-              if name not in want_map:
-                  bad.append(name + ' is not named in the payload manifest')
-              elif got != want_map[name]:
-                  bad.append(name + ' differs from the payload')
+              if not os.path.isfile(want_path):
+                  bad.append(name + ' is not in the repo checkout at this commit (' + want_path + ')')
+                  continue
+              got = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+              want = hashlib.sha256(open(want_path, 'rb').read()).hexdigest()
+              print('%-14s repo %s  dmg %s  %s' % (name, want, got, 'match' if got == want else 'DIFFERS'))
+              if got != want:
+                  bad.append(name + ' is not the repo file at ' + sha[:8] + ': dmg ' + got + ', repo ' + want)
+          shell = 'ext/app/index.html'
+          if not os.path.isfile(shell):
+              bad.append('app/index.html missing from the asar')
+          elif 'app/index.html' not in want_map:
+              bad.append('app/index.html is not named in the payload manifest')
+          else:
+              got = algo(open(shell, 'rb').read()).hexdigest()
+              print('%-14s payload %s  dmg %s  %s' % ('app/index.html', want_map['app/index.html'], got, 'match' if got == want_map['app/index.html'] else 'DIFFERS'))
+              if got != want_map['app/index.html']:
+                  bad.append('app/index.html differs from the payload: dmg ' + got + ', payload ' + want_map['app/index.html'])
           pkg = json.load(open('ext/package.json'))
           print('version in the published dmg:', pkg.get('version'))
           if pkg.get('version') != os.environ['VERSION']:
