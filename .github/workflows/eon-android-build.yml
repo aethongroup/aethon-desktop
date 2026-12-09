@@ -526,7 +526,14 @@ jobs:
           # No such file or directory" - so the floor never rose and the feed rebuild below was skipped.
           # The same shape as the sidecar bug a step earlier, one line further down.
           FLOOR="$GITHUB_WORKSPACE/tools/published-versioncode.txt"
-          echo "$VCODE" > "$FLOOR"
+          # Raise the floor from the APK that was just published, not from the number this run was told to
+          # stamp. A floor written from an input is a claim about the release; a floor read out of the
+          # published APK is the release. On 2026-12-09 the write went to a path that did not exist and the
+          # floor is only right because a person typed 11209 afterwards - this removes that step.
+          PUBLISHED_VCODE=$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" /tmp/released.txt | head -1)
+          [ -n "$PUBLISHED_VCODE" ] || { echo "FAIL: the published APK's versionCode could not be read from its badging, so there is nothing to raise the floor to"; exit 1; }
+          [ "$PUBLISHED_VCODE" = "$VCODE" ] || { echo "FAIL: the published APK carries versionCode $PUBLISHED_VCODE, not the $VCODE this run stamped"; exit 1; }
+          echo "$PUBLISHED_VCODE" > "$FLOOR"
           git -C "$GITHUB_WORKSPACE" config user.name "aethon-ci"
           git -C "$GITHUB_WORKSPACE" config user.email "ci@aethon.invalid"
           git -C "$GITHUB_WORKSPACE" add tools/published-versioncode.txt
