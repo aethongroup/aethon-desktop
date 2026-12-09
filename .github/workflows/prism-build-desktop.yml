@@ -400,7 +400,20 @@ jobs:
           # route answered 404 with "no tag with these prefixes exists" while the zip sat inside the payload
           # release. A platform's download must not depend on someone remembering a second release.
           BUILD="${{ needs.prepare.outputs.build }}"
-          TAG="prism-web-${BUILD}"
+          # The tag has to start with the prefix the router matches, prism-web-v, and the build name does
+          # not: prism-web-prism-static-v271 sat in a release the resolver could not see, and /latest/prism/web
+          # stayed on prism-web-v270 for fourteen hours with the right zip already uploaded. So the tag is
+          # built from the number the build name ends in, and the prefix is asserted rather than assumed.
+          N="${BUILD##*v}"
+          case "$N" in
+            ''|*[!0-9]*) echo "FAIL: the build name '$BUILD' does not end in a number, so there is no prism-web-v<N> tag to make"; exit 1 ;;
+          esac
+          TAG="prism-web-v${N}"
+          case "$TAG" in
+            prism-web-v*) : ;;
+            *) echo "FAIL: the tag '$TAG' does not start with prism-web-v, which is the only shape the router resolves"; exit 1 ;;
+          esac
+          echo "web payload tag: $TAG (build $BUILD)"
           rm -rf /tmp/webzip && mkdir -p /tmp/webzip
           gh release download "${{ inputs.payload_tag }}" --repo ${{ github.repository }} --pattern '*-web.zip' --dir /tmp/webzip
           ZIP=$(ls /tmp/webzip/*-web.zip 2>/dev/null | head -1)
