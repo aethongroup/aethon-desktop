@@ -68,7 +68,7 @@ jobs:
           APK_SHA256: ${{ inputs.sha256 }}
         with:
           api-level: ${{ inputs.api_level }}
-          script: "set +e; timeout 1500 bash lucid-android-src/gate/control-gate.sh; rc=$?; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit $rc"
+          script: "set +e; timeout 1500 bash lucid-android-src/gate/control-gate.sh; rc=$?; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; echo '== the panel mid-task, in its own script and the same pass'; timeout 900 bash lucid-android-src/gate/panel-midtask-gate.sh; rc2=$?; echo \"MIDTASK_EXIT=$rc2\" >> \"$GITHUB_ENV\"; if [ $rc -ne 0 ] || [ $rc2 -ne 0 ]; then exit 1; fi; exit 0"
 
       - name: What this run is evidence of
         if: always()
