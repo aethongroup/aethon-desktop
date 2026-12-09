@@ -37,8 +37,29 @@ function reader(sock) {
       if (waiters.length) waiters.shift()(msg); else queue.push(msg);
     }
   });
-  return () => (queue.length ? Promise.resolve(queue.shift()) : new Promise((r) => waiters.push(r)));
+  // A bounded read: a message that never arrives must fail the test with its own
+  // name, not hang the runner until the job times out.
+  return (ms) => {
+    if (queue.length) return Promise.resolve(queue.shift());
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('no message within ' + (ms || 5000) + 'ms')), ms || 5000);
+      waiters.push((msg) => { clearTimeout(timer); resolve(msg); });
+    });
+  };
 }
+
+test('a server starts no global keyboard hook unless it is asked to', async () => {
+  // The hook is a child process that never exits. A server that always started
+  // one kept the test process alive on Windows until the whole job timed out.
+  const pipePath = socketPath();
+  const server = await startServer({ pipePath, win: fakeWin(), workspace: os.tmpdir(), contactsFile: null });
+  try {
+    assert.strictEqual(server.hotkeys.running, false);
+    assert.strictEqual(server.hotkeys.reason, 'not_requested');
+  } finally {
+    await server.bridge.close();
+  }
+});
 
 test('the shell gets a handshake, then plans and events over one pipe', async () => {
   const pipePath = socketPath();

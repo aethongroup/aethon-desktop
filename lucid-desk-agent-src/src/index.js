@@ -158,7 +158,15 @@ function startServer(config) {
   });
   agent = createAgent(Object.assign({}, c, { emit: (e) => bridge.broadcast(e) }));
   return bridge.listen(pipePath).then(() => {
-    const hotkeys = startHotkeys({ agent, broadcast: (e) => bridge.broadcast(e), stopChord: c.stopChord, summonChord: c.summonChord });
+    // The global hook is a long-lived child process. It is started only when the
+    // caller asks for it: a server that always started one kept every test
+    // process alive on Windows until the job timed out, because the hook never
+    // exits and the runner waits for it. The CLI below asks for it; a test does
+    // not.
+    let hotkeys = { ok: true, running: false, reason: 'not_requested' };
+    if (c.hotkeys) {
+      hotkeys = startHotkeys({ agent, broadcast: (e) => bridge.broadcast(e), stopChord: c.stopChord, summonChord: c.summonChord });
+    }
     return { bridge, agent, pipePath, hotkeys };
   });
 }
@@ -166,6 +174,7 @@ function startServer(config) {
 if (require.main === module) {
   const pipePath = process.env.LUCID_AGENT_PIPE || DEFAULT_PIPE;
   startServer({
+    hotkeys: true,
     pipePath,
     workspace: process.env.LUCID_WORKSPACE || process.cwd(),
     contactsFile: process.env.LUCID_CONTACTS || null,
