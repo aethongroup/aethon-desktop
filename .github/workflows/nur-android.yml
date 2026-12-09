@@ -56,20 +56,39 @@ jobs:
       # every path the manifest names from the deployment and hashes it, so a runner that cannot reach
       # the site cannot package at all. The one thing a copy in the tree cannot do is describe the
       # deployment it is sitting inside, which is why the desktop build keeps one as its own pin.
-      - name: The manifest comes from the site being packaged
+      - name: The manifest comes from the deployment, pinned by its immutable address
         shell: bash
         env:
           S: ${{ env.SITE }}
         run: |
           set -euo pipefail
           M=nur-desktop/nur-files.json
-          if ! curl -fsSL "$S/nur-files.json" -o /tmp/site-manifest.json; then
-            echo "FAIL: $S publishes no nur-files.json, so this deployment cannot say which files it holds"
+          # The alias moves under a running build. On 09/12 v160, v161 and v162 all landed inside
+          # one cut: the run read the alias, packaged v160, and then failed its own pin check because
+          # the alias had already moved on - and the run before it died the same way. An alias is an
+          # entry point, not a build input. So the alias is read once, here, for the immutable
+          # address it names, and the package is cut from that address. The pin is derived from the
+          # deployment in this step; nothing committed is read as the pin, so nothing in the tree
+          # can go stale and invalidate a cut that was already correct.
+          LIVE=$(curl -fsSL --max-time 60 "$S/build.json") || { echo "FAIL: $S/build.json could not be read, so there is no deployment here to pin to"; exit 1; }
+          echo "the site's own build.json: $LIVE"
+          PACK=$(printf '%s' "$LIVE" | jq -r '.deployment_url // empty')
+          case "$PACK" in
+            https://*.pages.dev) : ;;
+            *) echo "FAIL: $S/build.json names no immutable deployment address (deployment_url='${PACK}'), so a build from here could only package a moving alias"; exit 1 ;;
+          esac
+          echo "entry point $S is $(printf '%s' "$LIVE" | jq -r '.stamp') at $PACK; packaging $PACK"
+          {
+            echo "PACK_SITE=$PACK"
+            echo "ENTRY_SITE=$S"
+          } >> "$GITHUB_ENV"
+          if ! curl -fsSL "$PACK/nur-files.json" -o /tmp/site-manifest.json; then
+            echo "FAIL: $PACK publishes no nur-files.json, so this deployment cannot say which files it holds"
             echo "      a package pinned to a copy in the tree instead would be pinned to a manifest nobody verified"
             exit 1
           fi
-          bash tools/release/nur-manifest-from-deploy.sh "$S" --sample 40
-          echo "manifest from the deployment ($S/nur-files.json): $(jq -r '.build.stamp // "no build block"' "$M"), $(jq -r '.count // 0' "$M") files, $(jq -r '.bytes // 0' "$M") bytes, digest $(jq -r '.build.digest // "none"' "$M")"
+          bash tools/release/nur-manifest-from-deploy.sh "$PACK" --sample 40
+          echo "manifest from the deployment ($PACK/nur-files.json): $(jq -r '.build.stamp // "no build block"' "$M"), $(jq -r '.count // 0' "$M") files, $(jq -r '.bytes // 0' "$M") bytes, digest $(jq -r '.build.digest // "none"' "$M")"
 
       - uses: actions/setup-java@v4
         with:
@@ -81,7 +100,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          bash nur-android-src/gate/mirror.sh "$SITE" nur-android-src/app/src/main/assets/www \
+          bash nur-android-src/gate/mirror.sh "${PACK_SITE:?the deployment address was never pinned}" nur-android-src/app/src/main/assets/www \
             nur-desktop/nur-files.json "$GITHUB_WORKSPACE/bundled-audio.txt"
           echo "audio files in the bundle: $(find nur-android-src/app/src/main/assets/www/audio -name '*.mp3' 2>/dev/null | wc -l)"
       # Every other check here compares the package to a manifest, and a manifest describes whatever
@@ -142,7 +161,7 @@ jobs:
           test -n "$MSTAMP" || { echo "FAIL: $M carries no build.stamp, so there is nothing to pin this bundle to"; exit 1; }
           echo "packaged page says $STAMP; the pinned manifest says $MSTAMP at $MDEP"
           test "$STAMP" = "$MSTAMP" || { echo "FAIL: the page in this bundle says $STAMP and the manifest pins $MSTAMP"; exit 1; }
-          test "$SITE" = "$MDEP" || { echo "FAIL: this run packaged $SITE and the manifest pins $MDEP"; exit 1; }
+          test "$PACK_SITE" = "$MDEP" || { echo "FAIL: this run packaged $PACK_SITE and the manifest pins $MDEP"; exit 1; }
           # The stamp describes the package that was built, not the cut it was meant to be. 1.0.2
           # carried a stamp that said 289 files and 16,045,787 bytes while the package held twelve
           # files: the numbers came from the input, so they agreed with the manifest and said
@@ -185,20 +204,23 @@ jobs:
               sys.exit(1)
           PYCHECK
           cat > "$WWW/build-stamp.json" <<JSON
-          {"stamp":"$STAMP","build":"$(jq -r '.build.build' "$M")","files":$FILES,"bytes":$BYTES,"digest":"$DIGEST","manifest_files":$(jq -r '.build.files' "$M"),"manifest_digest":"$(jq -r '.build.digest' "$M")","deployment":"$MDEP","apk_version":"$VERSION","version_code":"$VCODE"}
+          {"stamp":"$STAMP","build":"$(jq -r '.build.build' "$M")","files":$FILES,"bytes":$BYTES,"digest":"$DIGEST","manifest_files":$(jq -r '.build.files' "$M"),"manifest_digest":"$(jq -r '.build.digest' "$M")","deployment":"$MDEP","entry":"$ENTRY_SITE","apk_version":"$VERSION","version_code":"$VCODE"}
           JSON
           echo "the package now carries:"; cat "$WWW/build-stamp.json"
 
-      - name: Check the pin against the site's own build.json
+      - name: Check the pin against the deployment it names
         shell: bash
         run: |
           set -e
           M=nur-desktop/nur-files.json
           # A pin that the build pins against is a copy checking a copy: nothing in that loop notices
           # when the copy goes stale. So the pin is checked at both ends - the packaged page against
-          # the pin, above, and the pin's own build block against the site's build.json here. The
-          # immutable per-deployment address is the authority, not a number written in the repo.
-          LIVE=$(curl -fsS --max-time 60 "$SITE/build.json") || { echo "FAIL: $SITE/build.json could not be read, so the pin was never checked against the site it claims to describe"; exit 1; }
+          # the pin, above, and the pin's own build block against build.json here. That build.json is
+          # read from the immutable address the pin was derived from, so this check asks the one
+          # deployment that cannot change whether it still describes what was packaged. Reading it
+          # from the alias is what turned a correct v160 cut into a red run when v161 landed mid-build.
+          LIVE=$(curl -fsS --max-time 60 "$PACK_SITE/build.json") || { echo "FAIL: $PACK_SITE/build.json could not be read, so the pin was never checked against the deployment it names"; exit 1; }
+          echo "checked against $PACK_SITE (reached from $ENTRY_SITE)"
           echo "the site's own build.json: $LIVE"
           python3 - "$M" "$LIVE" <<'PYPIN'
           import json, sys
@@ -303,7 +325,7 @@ jobs:
             V=$(jq -r --arg f "$F" '.[$f] // empty' /tmp/apk-stamp.json)
             test -n "$V" || { echo "FAIL: the stamp file in the APK carries no $F, so what it says about it cannot be compared"; exit 1; }
             case "$F" in
-              deployment)  WANT="$SITE" ;;
+              deployment)  WANT="$PACK_SITE" ;;
               apk_version) WANT="$VERSION" ;;
               *)           WANT="$VCODE" ;;
             esac
@@ -311,7 +333,7 @@ jobs:
             test "$V" = "$WANT" || { echo "FAIL: the stamp file records $F $V, this run was dispatched with $WANT"; exit 1; }
           done
           unzip -p "$APK" assets/www/index.html | grep -q "<meta name=\"build\" content=\"$S\">" || { echo "FAIL: the page inside the APK does not carry the stamp $S"; exit 1; }
-          echo "PASS: the APK says it is $S from $SITE, versionName $VERSION versionCode $VCODE, and the page inside it agrees"
+          echo "PASS: the APK says it is $S from $PACK_SITE, versionName $VERSION versionCode $VCODE, and the page inside it agrees"
           test "${N:-0}" -gt 0 || echo "NOT MEASURED: this bundle carries no recitation, so the audio proof cannot run"
       - name: Where the eight .gz names change, stage by stage
         shell: bash

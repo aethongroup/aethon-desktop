@@ -12,13 +12,13 @@
   },
   {
    "path": "app.css",
-   "bytes": 78301,
-   "sha256": "87cef907f47ab8d80350b1a074eb11ff154a4aad37543491d5067cc85b9a3d13"
+   "bytes": 79820,
+   "sha256": "bc0b3c0ed89ee9692fa3c03b1570136cf281ae4bd54e9d9470b77ceb26eeaf99"
   },
   {
    "path": "app.js",
-   "bytes": 110879,
-   "sha256": "2da986bb35ce13037776e1a0888c8b509ae88de916345b4baa4a7d5a2a5f0e66"
+   "bytes": 110889,
+   "sha256": "471ba6f10508311b5877f4a1de0c5a1be128b38b2d5f0d4ea6ee62454d0c578e"
   },
   {
    "path": "data/adhkar.js",
@@ -1431,9 +1431,19 @@
    "sha256": "f742daeb4ac196c3c72fad956a4895afcf1f6148232019a0be5160dd6a7f164b"
   },
   {
+   "path": "icons/mark-dark.svg",
+   "bytes": 464,
+   "sha256": "0ab8c50fdb143cbb8d451820bdb691c1dd418692569c0d2f71933a26f1157cba"
+  },
+  {
+   "path": "icons/mark.svg",
+   "bytes": 464,
+   "sha256": "69f532e3ff5526141fa5d827b4b9f44be1dc208f795ee07b20f2935d86be3af4"
+  },
+  {
    "path": "index.html",
-   "bytes": 69544,
-   "sha256": "bd0a21216265f7bf29ec5caa1c06f461f1df8f03ece6f0845eee462e97b04cde"
+   "bytes": 69537,
+   "sha256": "9f4da741366b5b92ecca9bc55a0780f7445f408cadd3856154539e11a60dd4c1"
   },
   {
    "path": "lang/fr.json",
@@ -1453,7 +1463,7 @@
   {
    "path": "manifest.webmanifest",
    "bytes": 949,
-   "sha256": "55a703679b49269e18cecb1f9742f6f047caaab89242a8b2e986017b5be0e50e"
+   "sha256": "eae6c65bcc894a0a1cda9dd08843f64a1c255f27fca65aba0bb8c6db821c3f04"
   },
   {
    "path": "mushaf-ui.js",
@@ -1497,17 +1507,17 @@
   },
   {
    "path": "sw.js",
-   "bytes": 6757,
-   "sha256": "a9d437d202b2f68b2546c70fbdc4a72ae43598bab59e428af832e7c26c54451d"
+   "bytes": 6899,
+   "sha256": "b26085508bd7c2ae814a1791f102998c7dcc3b5604a7bc0466f151b48d3f81a4"
   }
  ],
- "count": 300,
- "bytes": 17179658,
+ "count": 302,
+ "bytes": 17182250,
  "build": {
-  "stamp": "nur-web-v160",
-  "files": 300,
-  "bytes": 17179658,
-  "digest": "fb8c1f2cd35b3dca"
+  "stamp": "nur-web-v162",
+  "files": 302,
+  "bytes": 17182250,
+  "digest": "65d1ce7151f119d8"
  },
- "deployment_url": "https://nur-bpc.pages.dev"
+ "deployment_url": "https://65cb92ac.nur-bpc.pages.dev"
 }
