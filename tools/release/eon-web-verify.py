@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -22,6 +23,7 @@ MANIFEST = 'eon-web-manifest.json'  # outside TREE: the deploy directory is publ
 SITE = 'https://aethon-eon.pages.dev'
 STALE = '/datum-oauth.v1.js'
 CANON = 'datumhq.pages.dev/datum-oauth.v1.js'
+HANDLER = '/api/auth/oauth/datum/token'
 
 
 class Follow308(urllib.request.HTTPRedirectHandler):
@@ -80,9 +82,27 @@ def check_site(manifest):
             bad.append(('/auth/', 'does not load the canonical handler (%s)' % CANON))
     except Exception as exc:
         bad.append(('/auth/', 'did not answer: %s' % exc))
+    # The path must not answer with the handler. It is not enough to check the status: the host falls
+    # back to the app page for a path it does not have, so a removed file answers 200 with index.html
+    # (25,391 bytes on 9 Dec) and a status-only check calls that "still served". Compare the bytes.
+    page = hashlib.sha256(open(os.path.join(TREE, 'index.html'), 'rb').read()).hexdigest()
+    # A cache-buster, because the edge keeps answering a removed file from its own copy: on 9 Dec the
+    # no-buster read returned the 6,917-byte handler with cf-cache-status HIT, age 44,167s and
+    # s-maxage=604800, while the same path with ?cb= returned the app page. Without this the gate
+    # reports the cache, not the deployment - the same trap the Nur leak check hit the same day.
     try:
-        _status, body = get(SITE + STALE)
-        bad.append((STALE, 'answered %d bytes; the stale handler is still served' % len(body)))
+        _status, body = get(SITE + STALE + '?cb=gate-%d' % int(time.time()))
+        digest = hashlib.sha256(body).hexdigest()
+        text = body.decode('utf-8', 'replace')
+        if digest == page:
+            print('note: %s answers 200 with the app page, not the handler - the file is gone and the '
+                  'host falls back to index.html' % STALE)
+        elif HANDLER in text:
+            bad.append((STALE, 'answers %d bytes containing the handler (%s); the stale handler is '
+                                'still served' % (len(body), HANDLER)))
+        else:
+            bad.append((STALE, 'answers %d bytes that are neither the app page nor the handler; check '
+                                'what is at that path' % len(body)))
     except urllib.error.HTTPError as exc:
         if exc.code != 404:
             bad.append((STALE, 'answered %s, not 404' % exc.code))
@@ -103,7 +123,8 @@ def main(argv):
         return 1
     print('PASS: all %d files of %s match the manifest (%d bytes)%s' % (
         manifest['count'], what, manifest['bytes'],
-        '' if mode == '--tree' else ', /auth/ loads the canonical handler, and %s answers 404' % STALE))
+        '' if mode == '--tree' else ', /auth/ loads the canonical handler, and %s does not serve the '
+        'handler' % STALE))
     return 0
 
 
