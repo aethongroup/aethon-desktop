@@ -331,6 +331,15 @@ jobs:
         uses: ./.github/actions/android-emu
         with:
           script: bash forge-android-src/gate/run.sh
+          # angle_indirect, not the action's default swiftshader_indirect. On 9 Dec the emulator died
+          # while the page was loading on BOTH images - ubuntu-26.04 (run 48266922473) and ubuntu-24.04
+          # (48268349805) - at the same point: after the app launched, after adb answered 'device', and
+          # with the host at 10.8 GB of 15.7 GB available and no out-of-memory line in 1,309 kernel
+          # lines. The emulator's last output was its boot line, and it left no crash record. What
+          # happens at that exact moment is the WebView asking for its first hardware-accelerated
+          # surface, and the software GL stack runs inside the emulator process - so a GL fault there
+          # takes qemu down silently, which is the shape of every one of these deaths. One variable.
+          gpu: angle_indirect
           # Memory stays at the action's 3072, deliberately. Run 48265397456 was meant to test 4096
           # and instead composed "-memory 3072 ... -memory 4096", so it tested a launch line nobody
           # chose; the emulator still survived the launch ("device state after the launch: 'device'")
