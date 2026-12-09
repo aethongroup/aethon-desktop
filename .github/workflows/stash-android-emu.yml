@@ -139,3 +139,5 @@ jobs:
           name: stash-emulator-evidence
           path: ev
           compression-level: 0
+
+          retention-days: 14

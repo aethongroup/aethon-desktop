@@ -76,3 +76,5 @@ jobs:
           path: |
             ${{ github.workspace }}/ev/anr/
           if-no-files-found: warn
+
+          retention-days: 7

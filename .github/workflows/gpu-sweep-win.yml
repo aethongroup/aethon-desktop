@@ -115,3 +115,5 @@ jobs:
             gpu-${{ matrix.app }}-stdout.txt
             installed-path.txt
           if-no-files-found: warn
+
+          retention-days: 7

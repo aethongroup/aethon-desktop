@@ -108,3 +108,5 @@ jobs:
           name: lucid-glass-bench
           path: ev/
           if-no-files-found: warn
+
+          retention-days: 7

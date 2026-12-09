@@ -118,3 +118,5 @@ jobs:
         with:
           name: prism-149-gate
           path: ev
+
+          retention-days: 7

@@ -78,3 +78,5 @@ jobs:
           name: lucid-panel-360
           path: panel360/*.png
           if-no-files-found: warn
+
+          retention-days: 7

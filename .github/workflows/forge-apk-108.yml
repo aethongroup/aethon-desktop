@@ -170,3 +170,5 @@ jobs:
         with:
           name: forge-108-gate
           path: ev
+
+          retention-days: 7

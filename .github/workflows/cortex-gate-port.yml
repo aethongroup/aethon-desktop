@@ -108,3 +108,5 @@ jobs:
             ev/
             /tmp/cortex-*.txt
           if-no-files-found: warn
+
+          retention-days: 14

@@ -233,6 +233,7 @@ jobs:
           name: eon-apk-160-evidence
           path: ev
           compression-level: 0
+          retention-days: 14
       - name: Draft release (published after evidence review)
         if: success()
         run: |

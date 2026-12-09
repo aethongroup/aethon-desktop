@@ -177,3 +177,5 @@ jobs:
             appimage.sha256
             deb.txt
           if-no-files-found: error
+
+          retention-days: 7

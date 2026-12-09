@@ -238,6 +238,7 @@ jobs:
             PRISM-Setup.exe
             evidence
           compression-level: 0
+          retention-days: 7
       - name: Publish evidence branch
         if: always()
         shell: bash
@@ -278,6 +279,7 @@ jobs:
           name: linux-PRISM-141
           path: out/*
           compression-level: 0
+          retention-days: 7
   linux-ui:
     needs: linux
     runs-on: ubuntu-latest
@@ -437,6 +439,7 @@ jobs:
           name: linux-ui-evidence-prism-141
           path: evidence-linux
           compression-level: 0
+          retention-days: 14
       - name: Add evidence to the evidence branch
         if: always()
         run: |

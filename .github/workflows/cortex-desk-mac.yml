@@ -97,3 +97,5 @@ jobs:
             work/dist/*.dmg
             work/mac.sha256
           if-no-files-found: error
+
+          retention-days: 7

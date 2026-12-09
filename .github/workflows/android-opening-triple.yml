@@ -116,3 +116,5 @@ jobs:
             ev/ui-ready.xml
             ev/home.png
           if-no-files-found: warn
+
+          retention-days: 14

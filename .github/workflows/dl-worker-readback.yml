@@ -89,3 +89,5 @@ jobs:
           name: aethon-dl-live-script
           path: /tmp/live.js
           if-no-files-found: warn
+
+          retention-days: 7

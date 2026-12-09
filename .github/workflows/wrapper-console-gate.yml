@@ -108,3 +108,5 @@ jobs:
           name: console-evidence
           path: ev/
           if-no-files-found: warn
+
+          retention-days: 14

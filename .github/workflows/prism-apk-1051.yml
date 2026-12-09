@@ -208,3 +208,5 @@ jobs:
           path: |
             ev
             pa1051
+
+          retention-days: 7

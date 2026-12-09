@@ -179,6 +179,7 @@ jobs:
             CORTEX-Setup.exe
             evidence
           compression-level: 0
+          retention-days: 7
       - name: Publish evidence branch
         if: always()
         shell: bash
@@ -217,6 +218,7 @@ jobs:
           name: linux-CORTEX
           path: out/*
           compression-level: 0
+          retention-days: 7
   linux-ui:
     needs: linux
     runs-on: ubuntu-latest
@@ -372,6 +374,7 @@ jobs:
           name: linux-ui-evidence-cortex
           path: evidence-linux
           compression-level: 0
+          retention-days: 14
       - name: Add evidence to the evidence branch
         if: always()
         run: |

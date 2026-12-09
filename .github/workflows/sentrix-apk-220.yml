@@ -125,3 +125,5 @@ jobs:
         with:
           name: sentrix-220-gate
           path: ev
+
+          retention-days: 7

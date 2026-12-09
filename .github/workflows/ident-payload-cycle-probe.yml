@@ -113,3 +113,5 @@ jobs:
           name: payload-cycle-probe
           path: evidence
           if-no-files-found: warn
+
+          retention-days: 7

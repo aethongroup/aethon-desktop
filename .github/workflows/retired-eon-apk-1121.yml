@@ -120,3 +120,5 @@ jobs:
             ev
             eo1121/webver.txt
             eo1121/check.sha256
+
+          retention-days: 7

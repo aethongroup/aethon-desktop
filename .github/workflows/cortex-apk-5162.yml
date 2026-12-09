@@ -178,3 +178,5 @@ jobs:
             ev
             cx5162/welcome.txt
             cx5162/check.sha256
+
+          retention-days: 7

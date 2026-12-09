@@ -60,3 +60,5 @@ jobs:
         with:
           name: prism-click-check
           path: click.txt
+
+          retention-days: 7

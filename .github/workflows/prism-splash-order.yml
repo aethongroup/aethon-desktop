@@ -48,3 +48,5 @@ jobs:
           path: |
             frames-phone/
             frames-desktop/
+
+          retention-days: 7

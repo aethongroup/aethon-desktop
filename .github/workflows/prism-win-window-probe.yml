@@ -147,3 +147,5 @@ jobs:
           path: |
             probe.txt
             exe-version.txt
+
+          retention-days: 7

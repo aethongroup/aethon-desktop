@@ -70,6 +70,7 @@ jobs:
           path: |
             evidence
             LUCID-Android.apk
+          retention-days: 7
       - name: Preserve visual evidence for review
         if: always()
         run: |

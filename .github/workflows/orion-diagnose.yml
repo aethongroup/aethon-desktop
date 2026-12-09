@@ -70,3 +70,5 @@ jobs:
           name: orion-probe
           path: ev/
           if-no-files-found: warn
+
+          retention-days: 7

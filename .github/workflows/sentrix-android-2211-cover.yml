@@ -81,3 +81,5 @@ jobs:
         with:
           name: sentrix-2211-cover-evidence
           path: ev/
+
+          retention-days: 14

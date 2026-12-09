@@ -107,3 +107,5 @@ jobs:
             ev/
             PRISM-Android.apk.sha256
           if-no-files-found: warn
+
+          retention-days: 14

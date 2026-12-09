@@ -112,6 +112,7 @@ jobs:
           name: prism-arabic-gate
           path: arabic.txt
 
+          retention-days: 7
       - name: The keys the phone painted are asked, and none of them is still English
         # The device gate and the pack checker used to measure different surfaces: the gate read what the
         # page painted, the checker read the inline dictionary, and hi's "Studio" sat outside that

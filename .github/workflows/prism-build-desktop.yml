@@ -322,6 +322,7 @@ jobs:
           path: |
             out/*
 
+          retention-days: 7
   publish:
     needs: [prepare, build]
     if: ${{ inputs.publish == 'true' }}

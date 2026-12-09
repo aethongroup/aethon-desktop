@@ -159,3 +159,5 @@ jobs:
             work/dist/*.exe
             ev
           compression-level: 0
+
+          retention-days: 7

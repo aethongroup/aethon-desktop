@@ -199,3 +199,5 @@ jobs:
             ${{ env.APK_PATH }}
             /tmp/apk.sha256
           if-no-files-found: error
+
+          retention-days: 7

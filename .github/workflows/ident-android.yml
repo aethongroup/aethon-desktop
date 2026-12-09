@@ -205,3 +205,5 @@ jobs:
         with:
           name: ident-android-${{ inputs.vn_store }}-and-${{ inputs.vn_full }}
           path: apk/*.apk
+
+          retention-days: 7

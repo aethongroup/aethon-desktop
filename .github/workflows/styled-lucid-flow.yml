@@ -236,6 +236,7 @@ jobs:
         with:
           name: lucid-flow
           path: ev
+          retention-days: 7
       - name: Preserve visual evidence
         if: always()
         run: |

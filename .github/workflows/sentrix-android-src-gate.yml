@@ -284,6 +284,7 @@ jobs:
           name: sentrix-apk
           path: apk
           compression-level: 0
+          retention-days: 7
       - name: Save evidence
         if: always()
         run: |

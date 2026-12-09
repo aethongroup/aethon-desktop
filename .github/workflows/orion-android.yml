@@ -561,6 +561,7 @@ jobs:
           compression-level: 0
           if-no-files-found: warn
 
+          retention-days: 7
   updater:
     # Proves the in-app updater on a real Android runtime: install the older
     # published build, let the app find this run's newer release by itself, and
@@ -640,3 +641,5 @@ jobs:
           path: ev/
           compression-level: 0
           if-no-files-found: warn
+
+          retention-days: 14

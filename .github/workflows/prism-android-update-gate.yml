@@ -107,6 +107,7 @@ jobs:
           name: prism-update-gate
           path: update.txt
 
+          retention-days: 7
       # The update gate is the only thing that proves the sentence below, so the gate is the only thing
       # that writes it. A release note claiming "the update keeps your data and your language", published
       # by the build, would be a claim made before anything measured it. This step runs only after the

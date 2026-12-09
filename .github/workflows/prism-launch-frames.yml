@@ -87,6 +87,7 @@ jobs:
           name: prism-launch-frames
           path: ev/
 
+          retention-days: 7
   # The same APK on the device that takes the pre-12 path, where the theme's windowBackground is the
   # <drawable class="..."> the system inflates before the activity exists.
   legacy:
@@ -125,3 +126,5 @@ jobs:
         with:
           name: prism-launch-legacy
           path: ev/
+
+          retention-days: 7

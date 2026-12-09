@@ -73,3 +73,5 @@ jobs:
             ${{ github.workspace }}/ev/
             /tmp/capture-*.txt
           if-no-files-found: warn
+
+          retention-days: 7

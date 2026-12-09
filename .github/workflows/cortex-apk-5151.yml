@@ -112,3 +112,5 @@ jobs:
         with:
           name: cortex-5151-gate
           path: ev
+
+          retention-days: 7

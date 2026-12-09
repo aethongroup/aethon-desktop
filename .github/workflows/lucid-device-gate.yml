@@ -93,3 +93,5 @@ jobs:
           name: ${{ inputs.tag }}-device-evidence
           path: device-evidence/
           if-no-files-found: warn
+
+          retention-days: 14

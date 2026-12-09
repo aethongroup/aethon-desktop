@@ -102,6 +102,7 @@ jobs:
           name: android-icons-evidence
           path: ev
           compression-level: 0
+          retention-days: 14
       - name: Draft releases
         if: success()
         run: |

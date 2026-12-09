@@ -82,3 +82,5 @@ jobs:
           name: ${{ inputs.tag }}-signin-evidence
           path: ${{ github.workspace }}/signin-evidence
           if-no-files-found: warn
+
+          retention-days: 14

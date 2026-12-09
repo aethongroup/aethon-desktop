@@ -76,6 +76,7 @@ jobs:
             gate-linux.txt
             gate-dots-linux.png
           if-no-files-found: warn
+          retention-days: 7
       - name: Publish Linux
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -145,6 +146,7 @@ jobs:
             gate-win.txt
             gate-dots-win.png
           if-no-files-found: warn
+          retention-days: 7
       - name: Publish Windows
         shell: bash
         env:

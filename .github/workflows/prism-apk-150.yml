@@ -118,3 +118,5 @@ jobs:
             pr150/index.md5
             pr150/sw.txt
             pr150/check.sha256
+
+          retention-days: 7

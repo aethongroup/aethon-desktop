@@ -168,3 +168,5 @@ jobs:
             ev
             cx5161/welcome.txt
             cx5161/check.sha256
+
+          retention-days: 7

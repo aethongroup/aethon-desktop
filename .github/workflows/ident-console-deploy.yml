@@ -207,3 +207,5 @@ jobs:
             work/build.sha256
             work/settings-before.json
           if-no-files-found: warn
+
+          retention-days: 7

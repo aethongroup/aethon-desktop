@@ -375,6 +375,7 @@ jobs:
           path: opens-ev/
           if-no-files-found: warn
 
+          retention-days: 14
       - name: Publish, then read the published file back
         if: ${{ inputs.publish == 'true' }}
         shell: bash
@@ -420,3 +421,5 @@ jobs:
           path: |
             PRISM-Android-*.apk
             PRISM-Android-*.apk.sha256
+
+          retention-days: 7

@@ -81,3 +81,5 @@ jobs:
           name: web-parity-${{ inputs.pkg }}-evidence
           path: ev/
           if-no-files-found: warn
+
+          retention-days: 14

@@ -411,6 +411,7 @@ jobs:
             ${{ matrix.p }}-Setup.exe
             evidence
           compression-level: 0
+          retention-days: 7
   linux:
     strategy:
       fail-fast: false
@@ -466,11 +467,13 @@ jobs:
           name: sentrix-dots-evidence
           path: evidence-dots
           compression-level: 0
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ matrix.p }}
           path: out/*
           compression-level: 0
+          retention-days: 7
   publish:
     needs: [build, linux]
     runs-on: ubuntu-latest

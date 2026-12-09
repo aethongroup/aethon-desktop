@@ -60,6 +60,7 @@ jobs:
           name: out
           path: out/*
           compression-level: 0
+          retention-days: 7
   winicon:
     needs: build
     runs-on: windows-latest
@@ -86,6 +87,7 @@ jobs:
           name: win
           path: out/*-Windows.zip
           compression-level: 0
+          retention-days: 7
   installers:
     strategy:
       fail-fast: false
@@ -122,6 +124,7 @@ jobs:
           name: inst-${{ matrix.name }}
           path: out/*
           compression-level: 0
+          retention-days: 7
   publish:
     needs: [winicon, installers]
     runs-on: ubuntu-latest

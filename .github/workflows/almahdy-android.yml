@@ -391,6 +391,7 @@ jobs:
           compression-level: 0
           if-no-files-found: warn
 
+          retention-days: 7
   # Android 11 has no system splash: the starting window is the theme's
   # windowBackground, inflated by the system before onCreate. That is the only
   # place the SplashMarkDrawable is what the person actually sees, so it gets
@@ -457,6 +458,7 @@ jobs:
           path: ev/
           if-no-files-found: warn
 
+          retention-days: 7
   publish:
     needs: [android, opening-pre12]
     runs-on: ubuntu-latest

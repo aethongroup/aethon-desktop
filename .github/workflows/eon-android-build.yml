@@ -459,6 +459,7 @@ jobs:
             ev/
           if-no-files-found: warn
 
+          retention-days: 7
       - name: Publish
         if: ${{ inputs.publish == 'true' }}
         env:

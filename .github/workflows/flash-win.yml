@@ -102,3 +102,5 @@ jobs:
             first-launch-${{ matrix.app }}.txt
             installed-path.txt
           if-no-files-found: warn
+
+          retention-days: 7

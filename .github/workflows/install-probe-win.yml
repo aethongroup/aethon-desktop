@@ -82,3 +82,5 @@ jobs:
           name: install-probe-${{ matrix.app }}
           path: install-${{ matrix.app }}.txt
           if-no-files-found: warn
+
+          retention-days: 7

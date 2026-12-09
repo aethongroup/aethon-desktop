@@ -127,3 +127,5 @@ jobs:
           name: migration-gate-${{ inputs.pkg }}-evidence
           path: ev/
           if-no-files-found: warn
+
+          retention-days: 14

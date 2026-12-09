@@ -56,3 +56,5 @@ jobs:
         with:
           name: ico-test-${{ matrix.variant }}
           path: result.txt
+
+          retention-days: 7

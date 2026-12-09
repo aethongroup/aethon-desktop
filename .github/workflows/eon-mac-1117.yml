@@ -80,6 +80,7 @@ jobs:
             gate-dots-mac.png
             gate-mac-screen.png
           if-no-files-found: warn
+          retention-days: 7
       - name: Publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

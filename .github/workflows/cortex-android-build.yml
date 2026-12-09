@@ -433,3 +433,5 @@ jobs:
           path: |
             CORTEX-*Android-*.apk
           if-no-files-found: warn
+
+          retention-days: 7
