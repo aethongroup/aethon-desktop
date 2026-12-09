@@ -44,7 +44,7 @@ on:
         options: ['false', 'true']
         default: 'false'
       flake_probe:
-        description: 'Experiment: the same plain-path install twenty times, to turn the intermittent payload fault into a rate. Adds about 20 installs to the run.'
+        description: 'Experiment: the same plain-path install repeatedly, to measure how often the payload faults and whether every failure is the same fault. Adds flake_attempts installs to the run.'
         type: choice
         options: ['false', 'true']
         default: 'false'
@@ -53,18 +53,21 @@ on:
         type: choice
         options: ['false', 'true']
         default: 'false'
+      direct_probe_attempts:
+        description: 'Experiment: how many times to drive the payload directly, with the host''s own /S /D="<dir>" argument, to separate a payload that faults on its own from a host that makes it fault. 0 skips the step. Measurement only.'
+        default: '0'
       nsis_binary:
         description: 'Experiment: which NSIS builds the payload. pinned keeps electron-builders 3.0.4.1, which is the release path. 3.0.5.0 is a measurement only and is refused when publish is true.'
         type: choice
         options: ['pinned', '3.0.5.0']
         default: 'pinned'
       defender_exempt:
-        description: 'Experiment: exclude the temp directory from Defender real-time scanning for the flake count, to test whether scanning the extracted plugin is what makes it intermittent. Measurement only.'
+        description: 'Experiment: exclude the temp directory from Defender real-time scanning for the crash count, to test whether scanning the extracted plugin is what makes it fault. Measurement only.'
         type: choice
         options: ['false', 'true']
         default: 'false'
       flake_attempts:
-        description: 'How many plain-path installs the flake count makes. 20 gives an interval too wide to compare a fix against; 50 is the baseline.'
+        description: 'How many plain-path installs the crash count makes. 20 gives an interval too wide to compare a fix against; 50 is the baseline: 15 of 50 faulted, one signature.'
         required: false
         default: '20'
         type: string
@@ -321,11 +324,11 @@ jobs:
           # afterwards. Agreed with Main on 2026-12-09, before this run was dispatched:
           #   the space is the trigger only if the spaced ASCII path fails 3 of 3 and the unspaced
           #   ASCII path at the same depth and length fails 0 of 3. Anything else - 1 of 3, 2 of 3,
-          #   or a failure on the unspaced path - means the flake is the story and the space is a
+          #   or a failure on the unspaced path - means the crash rate is the story and the space is a
           #   coincidence, and the fix changes.
-          $criterion = "the space is the trigger ONLY IF the spaced path fails 3 of 3 AND the unspaced path fails 0 of 3; anything else means the flake is the story"
+          $criterion = "the space is the trigger ONLY IF the spaced path fails 3 of 3 AND the unspaced path fails 0 of 3; anything else means the crash rate is the story"
           Write-Host "CRITERION (fixed before the first attempt): $criterion"
-          Write-Host "Why this and not the Arabic shapes: arabic-no-space installed cleanly in runs 48302372106 and 48303065186, so the Arabic question is answered. Mixing it back in gives the flake another place to hide."
+          Write-Host "Why this and not the Arabic shapes: arabic-no-space installed cleanly in runs 48302372106 and 48303065186, so the Arabic question is answered. Mixing it back in gives the crash another place to hide."
 
           # Same depth, same segment length, ASCII only: one segment is 'a b', the other 'axb'.
           $spaced = "$env:RUNNER_TEMP\a b\inst"
@@ -380,7 +383,7 @@ jobs:
           if ($spacedFails -eq 3 -and $plainFails -eq 0) {
             Write-Host "VERDICT: the criterion is met, so a space in the install path is the trigger"
           } else {
-            Write-Host "VERDICT: the criterion is NOT met, so a space is not established as the trigger and the flake is the story; the fix changes"
+            Write-Host "VERDICT: the criterion is NOT met, so a space is not established as the trigger and the crash rate is the story; the fix changes"
           }
 
           # Two more questions, both on the spaced path only, because the point now is where the
@@ -400,7 +403,7 @@ jobs:
           }
           Write-Host "MEASURED the payload on the spaced path: /currentuser $cuFails of 3 failed, /allusers $auFails of 3 failed (allusers without elevation falls back to the current user, so read its exit codes)"
           throw "EXPERIMENT RESULT - host: spaced $spacedFails/3 failed, plain $plainFails/3 failed; payload on the spaced path: /D= quoted $qFails/3, unquoted $uqFails/3, /currentuser $cuFails/3, /allusers $auFails/3. CRITERION: $criterion"
-      - name: "The flake count: the same plain-path install, twenty times"
+      - name: "The crash count: the same plain-path install, repeated, and whether every failure is the same fault"
         if: always() && inputs.flake_probe == 'true'
         shell: pwsh
         run: |
@@ -434,7 +437,7 @@ jobs:
           # quick look.
           $n = [int]'${{ inputs.flake_attempts }}'
           if ($n -lt 1) { throw "flake_attempts must be at least 1, got '${{ inputs.flake_attempts }}'" }
-          Write-Host "FLAKE ATTEMPTS: $n"
+          Write-Host "CRASH ATTEMPTS: $n"
           $fails = 0
           $codes = @()
           for ($i = 1; $i -le $n; $i++) {
@@ -460,7 +463,7 @@ jobs:
             if (Test-Path $un) { $u = Start-Process -FilePath $un -ArgumentList "/S" -PassThru; $null = $u.WaitForExit(120000) }
             Start-Sleep -Seconds 2
           }
-          Write-Host "FLAKE COUNT: $fails of $n plain-path installs failed. Exit codes: $($codes -join ',')"
+          Write-Host "CRASH COUNT: $fails of $n plain-path installs faulted. Exit codes: $($codes -join ',')"
           # How many faults that is, against how many failed attempts, in the same step that produced the
           # attempts. Without this the count and the fault log are two numbers from two places and nobody
           # can tell whether one fault produced one failure or ten did.
@@ -474,9 +477,9 @@ jobs:
             $app = ([regex]::Match($m, 'Faulting application name: ([^,]+),')).Groups[1].Value
             "$app|$mod|$off|$ex"
           }) | Group-Object | Sort-Object Count -Descending
-          Write-Host "FLAKE FAULTS: $($uniq.Count) distinct application error events ($($ev.Count) read) against $fails failed attempts of $n."
+          Write-Host "CRASH FAULTS: $($uniq.Count) distinct application error events ($($ev.Count) read) against $fails faulted attempts of $n. One signature is one fault; more than one is a family."
           foreach ($g in $sig) { Write-Host "  $($g.Count) fault(s) with the same signature: $($g.Name)" }
-          throw "FLAKE COUNT - $fails of $n plain-path installs failed, exit codes: $($codes -join ','). $($uniq.Count) distinct application error events were recorded ($($ev.Count) read) against those $fails failures. Same payload, same machine, same driver as the install step; this is the rate to compare a fix against."
+          throw "CRASH COUNT - $fails of $n plain-path installs faulted, exit codes: $($codes -join ','). $($uniq.Count) distinct application error events were recorded ($($ev.Count) read) against those $fails failures. Same payload, same machine, same driver as the install step. This is a crash rate with a known fault, not a flake: a flake is retried, a crash is diagnosed, so this number is the baseline a fix is compared against."
 
       - name: Probe the payload directly, without the styled host
         if: inputs.flake_only != 'true'
@@ -506,6 +509,65 @@ jobs:
           Start-Sleep 3
           $e2 = @(Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like "IDENT*" })
           Write-Host "entries after cleanup: $($e2.Count)"
+      - name: Drive the payload directly, the way the host does, and count how many fault
+        if: always() && inputs.direct_probe_attempts != '0'
+        # Why this exists. The 50-install baseline faulted 15 times and every failure was the same
+        # event: payload.exe, System.dll, offset 0x00001581, access violation 0xc0000005. That says the
+        # payload faults. It does not say whether the styled host is part of the cause, and those two
+        # answers have different fixes. The step above drives the payload by hand with an UNQUOTED /D=,
+        # which the payload's own parser stops at the first space on: 3 of 3 failed that way in
+        # 48306266796, so its verdict is about driving by hand and cannot be read as the product's.
+        # This drives the payload with the host's own argument string, /S /D="<dir>", in a loop, and
+        # counts the way the baseline counted: attempts, failures, and the signatures behind them.
+        # Measurement only. It prints a verdict and never fails the build.
+        shell: pwsh
+        run: |
+          $n = [int]'${{ inputs.direct_probe_attempts }}'
+          if ($n -lt 1) { throw "direct_probe_attempts must be at least 1, got '${{ inputs.direct_probe_attempts }}'" }
+          $payload = "$PWD\work\dist\IDENT-Payload.exe"
+          if (-not (Test-Path $payload)) { throw "no payload at $payload, so this step measured nothing" }
+          # The criterion, printed before the first attempt, so the reading cannot be chosen afterwards:
+          #   the payload alone accounts for the fault  IF it faults at least once in $n attempts with
+          #   the baseline's signature payload.exe|System.dll|0x00001581|0xc0000005;
+          #   the styled host is implicated IF it faults 0 of $n.
+          Write-Host "DIRECT ATTEMPTS: $n, driving the payload with /S /D=`"<dir>`", the host's own argument shape"
+          Write-Host "CRITERION: the payload alone accounts for the fault if it faults at least 1 of $n with the baseline signature; the host is implicated if 0 of $n."
+          $d = "$env:RUNNER_TEMP\direct-count\inst"
+          $fails = 0
+          $codes = @()
+          for ($i = 1; $i -le $n; $i++) {
+            Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 2
+            Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory -Force $d | Out-Null
+            $p = Start-Process -FilePath $payload -ArgumentList '/S', "/D=`"$d`"" -PassThru
+            if (-not $p.WaitForExit(180000)) { $p.Kill(); $fails++; $codes += "timeout"; Write-Host "attempt $i TIMED OUT"; continue }
+            $ok = Test-Path (Join-Path $d "IDENT.exe")
+            $codes += "$($p.ExitCode)"
+            if (-not $ok) { $fails++ }
+            Write-Host "attempt $i exit=$($p.ExitCode) exe=$ok"
+            $un = Join-Path $d "Uninstall IDENT.exe"
+            if (Test-Path $un) { $u = Start-Process -FilePath $un -ArgumentList "/S" -PassThru; $null = $u.WaitForExit(120000) }
+            Start-Sleep -Seconds 2
+          }
+          Write-Host "DIRECT CRASH COUNT: $fails of $n payload-driven installs faulted. Exit codes: $($codes -join ',')"
+          $ev = @(Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 200 -ErrorAction SilentlyContinue)
+          $uniq = @($ev | Sort-Object RecordId -Unique)
+          $sig = @($uniq | ForEach-Object {
+            $m = $_.Message
+            $ex = ([regex]::Match($m, 'Exception code: (0x[0-9a-fA-F]+)')).Groups[1].Value
+            $mod = ([regex]::Match($m, 'Faulting module name: ([^,]+),')).Groups[1].Value
+            $off = ([regex]::Match($m, 'Fault offset: (0x[0-9a-fA-F]+)')).Groups[1].Value
+            $app = ([regex]::Match($m, 'Faulting application name: ([^,]+),')).Groups[1].Value
+            "$app|$mod|$off|$ex"
+          }) | Group-Object | Sort-Object Count -Descending
+          Write-Host "DIRECT CRASH FAULTS: $($uniq.Count) distinct application error events ($($ev.Count) read) against $fails faulted attempts of $n."
+          foreach ($g in $sig) { Write-Host "  $($g.Count) fault(s) with the same signature: $($g.Name)" }
+          if ($fails -eq 0) {
+            Write-Host "VERDICT: the payload did not fault in $n attempts driven as the host drives it, so the payload alone does not account for the fault and the styled host is implicated."
+          } else {
+            Write-Host "VERDICT: the payload faulted $fails of $n attempts driven as the host drives it, so it faults without the styled host and the host is not required for the fault."
+          }
       - name: Run the setup three times
         if: inputs.flake_only != 'true'
         shell: pwsh
@@ -568,7 +630,7 @@ jobs:
         run: |
           $ev = @(Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 200 -ErrorAction SilentlyContinue)
           # De-duplicated by RecordId, and the cap is 200 rather than 10. At 10 this step and the
-          # reporting step below both printed the same ten events while the flake count had sixteen
+          # reporting step below both printed the same ten events while the crash count had sixteen
           # failed attempts, so the evidence accounted for ten faults against sixteen failures and read
           # as if it were the whole story. A number that is present, plausible and smaller than the
           # truth is the failure mode this step exists to avoid.
