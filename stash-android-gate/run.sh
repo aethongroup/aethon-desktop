@@ -188,8 +188,15 @@ PY
     # tap, then said "the download never started" - the app's failure in the app's voice, when the
     # harness was the thing that stopped. So: tap the row, and say so when there is no row.
     ui 04-sheet
+    # A concrete format first. "Video" and "Audio" are section headings on that sheet, and the first
+    # run with this tap chose "Video" - the heading, not the row - and the sheet just sat there. The
+    # rows are the extensions; the headings are not tappable actions.
     FMT=$(grep -o 'text="[^"]*"' ev/ui-04-sheet.xml | sed 's/text="//;s/"$//' \
-          | grep -iE '^(mp4|webm|mkv|best|video|m4a|mp3|audio)$' | head -1)
+          | grep -iE '^(mp4|webm|mkv|m4a|mp3|opus)$' | head -1)
+    if [ -z "$FMT" ]; then
+      FMT=$(grep -o 'text="[^"]*"' ev/ui-04-sheet.xml | sed 's/text="//;s/"$//' \
+            | grep -iE '^(best|highest|original)$' | head -1)
+    fi
     if [ -z "$FMT" ]; then
       fail "the gate tapped \"$BTN\", the engine was asked to probe, and no format row (MP4, Best, M4A) appeared on the sheet within five seconds: this run stopped at the sheet and never asked for a file"
     fi
