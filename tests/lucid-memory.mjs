@@ -11,10 +11,18 @@
  * refused - each with a code the interface can translate rather than a blank list.
  *
  * Usage:
- *   node tests/lucid-memory.mjs                          against https://lucid-aethon.pages.dev
  *   LUCID_BASE=http://127.0.0.1:8788 node tests/lucid-memory.mjs    against a local worker
+ *   LUCID_BASE=https://lucid-aethon.pages.dev node tests/lucid-memory.mjs   against production, named
+ *
+ * The base has no default on purpose. A default here would mean a run with the variable unset
+ * measured production while reporting on whatever the caller believed it was testing.
  */
-const BASE = process.env.LUCID_BASE || 'https://lucid-aethon.pages.dev';
+const BASE = process.env.LUCID_BASE;
+if (!BASE) {
+  console.error('lucid-memory: LUCID_BASE is not set. Name the base to test, e.g. '
+    + 'LUCID_BASE=http://127.0.0.1:8788 node tests/lucid-memory.mjs');
+  process.exit(2);
+}
 const key = () => Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, '0')).join('');
 const K1 = key(), K2 = key();
 let pass = 0, fail = 0;
