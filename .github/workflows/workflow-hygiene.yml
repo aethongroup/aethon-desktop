@@ -177,3 +177,32 @@ jobs:
         run: python3 tools/ci/lint-config-reads.py --self-test
       - name: No checker reads a config file through an existence check
         run: python3 tools/ci/lint-config-reads.py
+
+  workflow-shape:
+    # The worst failure mode found so far, because it cannot describe itself. On 9 Dec a retention
+    # edit wrote `retention-days` at the top level of three workflow files instead of inside the
+    # upload step. GitHub rejects a workflow whose top level carries a key it does not know, and it
+    # rejects the whole file: every push after that created a run that failed with zero jobs, zero
+    # logs and no annotation. The two FORGE APK gates were dead behind it and read as unrelated
+    # noise, which is how a fleet learns to walk past red.
+    #
+    # The check is the allowlist and nothing else: a top-level key outside name, on, permissions,
+    # env, defaults, concurrency, jobs and run-name is a hard failure. An upload step missing its
+    # retention-days is printed as a warning, because that wastes storage rather than breaking
+    # anything, and a lint that fails on everything is a lint somebody switches off.
+    #
+    # Full history on purpose: the proof step reads the three real files from the commit that broke
+    # them, so the lint keeps catching the case it was written for rather than a fixture that drifts
+    # away from it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The check still catches a planted case
+        run: python3 tools/ci/lint-workflow-shape.py --self-test
+      - name: The three real files are still caught at the commit that broke them
+        run: python3 tools/ci/lint-workflow-shape.py --prove
+      - name: Every workflow file is one GitHub will run
+        run: python3 tools/ci/lint-workflow-shape.py
