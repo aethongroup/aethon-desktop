@@ -53,9 +53,25 @@ if (new Set([...found.map(f => f.split('=')[1])]).size !== 1) { console.error(`F
 
 /* /version.json: a drift check that fetches a URL has to get JSON, not the app's HTML. Before this
    the path fell through to the single-page fallback and answered 200 with 55KB of index.html, so a
-   check saw a hit and read nothing. Written from the same build string as the two stamps. */
-const versionJson = JSON.stringify({ product: 'lucid', build, web: build }, null, 2) + '\n';
+   check saw a hit and read nothing. Written from the same build string as the two stamps.
+   The product version comes from the package beside the app tree (lucid-desk-src/package.json), the
+   file the desktop and Android builds are held to, so every platform reports one number and nobody
+   types it here. The download feed reads this field for its web row: a tree that publishes only a
+   build id leaves that row null, and a null row says nothing about what is being served. */
+const pkgPath = path.join(dir, '..', 'lucid-desk-src', 'package.json');
+let productVersion = '';
+try { productVersion = JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version || ''; } catch (e) { /* reported below */ }
+if (!/^\d+\.\d+\.\d+$/.test(productVersion)) {
+  console.error(`FAIL [lucid-stamp]: ${pkgPath} carries no x.y.z version (read ${JSON.stringify(productVersion)}), so /version.json would publish none`);
+  process.exit(1);
+}
+const versionJson = JSON.stringify({ product: 'lucid', version: productVersion, build, web: build }, null, 2) + '\n';
 fs.writeFileSync(path.join(dir, 'version.json'), versionJson);
+const versionReread = JSON.parse(fs.readFileSync(path.join(dir, 'version.json'), 'utf8'));
+if (versionReread.build !== build || versionReread.version !== productVersion) {
+  console.error(`FAIL [lucid-stamp]: version.json reads ${JSON.stringify(versionReread)}, expected build ${build} and version ${productVersion}`);
+  process.exit(1);
+}
 
 if (out) {
   fs.mkdirSync(out, { recursive: true });
@@ -65,4 +81,4 @@ if (out) {
 } else {
   fs.writeFileSync(htmlPath, stamped);
 }
-console.log(`stamped ${build}: ${found.join(' ')}, ${bumped} asset reference(s) cache-busted to v${num}`);
+console.log(`stamped ${build}: ${found.join(' ')}, ${bumped} asset reference(s) cache-busted to v${num}, version.json carries ${productVersion}`);

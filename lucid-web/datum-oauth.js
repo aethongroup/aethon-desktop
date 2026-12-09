@@ -88,7 +88,14 @@
         if (!USERINFO) return { ok: true, email: j.email || '' };
         return fetch(USERINFO, { headers: { authorization: 'Bearer ' + tok } })
           .then(function (r) { return r.ok ? r.json() : {}; })
-          .then(function (u) { return { ok: true, email: (u && (u.email || (u.user && u.user.email))) || j.email || '' }; });
+          .then(function (u) {
+            var em = (u && (u.email || (u.user && u.user.email))) || j.email || '';
+            /* The token response carries no email, so the session is written twice: once with the token
+               alone, then again with the identity userinfo returns. A stored blank that looks like an
+               identity is a blank the next reader trusts. */
+            if (em) { try { localStorage.setItem('aethon_auth_v1', JSON.stringify({ token: tok, email: em })); } catch (e) {} }
+            return { ok: true, email: em };
+          });
       })
       .catch(function (e) { return { ok: false, error: String(e.message || e) }; });
   }
@@ -119,7 +126,17 @@
           localStorage.setItem('aethon_auth_v1', JSON.stringify({ token: tok, email: j.email || '' }));
           localStorage.setItem('aethon_token', tok);
         } catch (e) {}
-        return { ok: true, email: j.email || '' };
+        /* Same second write as finish(): the code exchange names no email, so the identity comes from
+           userinfo and goes back into the stored session. Without it the desktop's stored session is a
+           token with a blank where the email belongs. */
+        if (!USERINFO) return { ok: true, email: j.email || '' };
+        return fetch(USERINFO, { headers: { authorization: 'Bearer ' + tok } })
+          .then(function (r) { return r.ok ? r.json() : {}; })
+          .then(function (u) {
+            var em = (u && (u.email || (u.user && u.user.email))) || j.email || '';
+            if (em) { try { localStorage.setItem('aethon_auth_v1', JSON.stringify({ token: tok, email: em })); } catch (e) {} }
+            return { ok: true, email: em };
+          });
       })
       .catch(function (e) { return { ok: false, error: String(e.message || e) }; });
   }

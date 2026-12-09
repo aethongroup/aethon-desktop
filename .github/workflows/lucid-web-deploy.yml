@@ -41,6 +41,17 @@ jobs:
       - name: The stamp comes from the service worker, never from a hand
         run: node tools/release/lucid-stamp.mjs --dir lucid-web
 
+      - name: version.json carries the product version, not only a build id
+        # The download feed reads this field for its web row, and a version.json without it published a
+        # null row: the site could only answer "which build" and never "which version". The number comes
+        # from the desk package, the file the desktop and Android builds are held to.
+        run: |
+          set -e
+          PV=$(python3 -c "import json;print(json.load(open('lucid-desk-src/package.json'))['version'])")
+          V=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
+          test "$V" = "$PV" || { echo "FAIL: version.json says '$V', the desk package says '$PV'"; exit 1; }
+          echo "version.json carries $V"
+
       - name: What this deploy is supposed to change
         env:
           EXPECT_ABSENT: ${{ inputs.expect_absent }}
@@ -137,4 +148,7 @@ jobs:
           echo "tree vs live, every file but index.html: $same identical, $diff mismatched, $gone not served, $skipped skipped by name ($SKIP)"
           LIVEB=$(python3 -c "import json;print(json.load(open('/tmp/live-version.json'))['build'])")
           if [ "$LIVEB" = "$BUILD" ]; then echo "live version.json names $LIVEB"; else echo "FAIL: live version.json says $LIVEB, this deploy is $BUILD"; fail=1; fi
+          LIVEV=$(python3 -c "import json;print(json.load(open('/tmp/live-version.json')).get('version') or '')")
+          TREEV=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
+          if [ "$LIVEV" = "$TREEV" ] && [ -n "$LIVEV" ]; then echo "live version.json carries product version $LIVEV"; else echo "FAIL: live version.json says version '$LIVEV', the tree says '$TREEV'"; fail=1; fi
           exit $fail

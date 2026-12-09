@@ -1,5 +1,6 @@
 {
   "product": "lucid",
-  "build": "v865",
-  "web": "v865"
+  "version": "1.9.95",
+  "build": "v866",
+  "web": "v866"
 }
