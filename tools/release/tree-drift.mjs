@@ -10,14 +10,27 @@
  * Both sides are read the same way, so a page that answers 200 with its own HTML cannot pass as a hit -
  * the regex finds no build in it and that is a failure, not a match.
  *
+ * For a product whose id is content-addressed, the tree's id is DERIVED from its bytes rather than read
+ * out of the file. Reading the field the deploy writes is checking the deploy's own homework: PRISM's
+ * committed sw.js said v92be51a while its tree derived v75cc730 under the same definition, so the site
+ * was behind its tree and this check was green about it. LUCID is the same shape the other way round -
+ * its tree keeps the word "unstamped" and derives exactly the id its live site serves.
+ *
+ * The definition matters, and it travels as a number. 0e8a4b68 changed the derivation on 2026-12-09
+ * (definition 2 leaves out _-prefixed files, which a live site can never serve back), so an id stored
+ * before that and a fresh derivation are not comparable while both still look like ids. Rather than
+ * trust a recorded number the site may not have, this asks both definitions: if the live id is what the
+ * tree derives today the site is the tree, if it is what definition 1 derives the site is the tree as
+ * it was stamped and the next deploy moves the id, and if it is neither the tree has moved since the
+ * deploy - which is drift, and the detail names all three values.
+ *
  *   node tools/release/tree-drift.mjs                 # every product in products.json
  *   node tools/release/tree-drift.mjs --product lucid
  *
  * --verdict-json PATH writes one machine-readable row per product so a calling workflow can tell a
- * drifted product from a check that could not run. Those are different findings and they must not
- * share a word: drift is a fact about a build, broken is a fact about this check. The exit code is
- * unchanged (1 when anything is not clean) so a caller that ignores the file still sees today's
- * behaviour.
+ * drifted product from a check that could not run. Those are different findings and they must not share
+ * a word: drift is a fact about a build, broken is a fact about this check. The exit code is unchanged
+ * (1 when anything is not clean) so a caller that ignores the file still sees today's behaviour.
  */
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -33,6 +46,12 @@ const findings = [];
 let bad = 0;
 const record = (name, status, detail) => findings.push({ product: name, status, detail });
 
+const derive = (name, dir, definition) => {
+  const a = ['tools/release/build-id.py', name, '--from-tree', dir];
+  if (definition) a.push('--def', String(definition));
+  return execFileSync('python3', a, { encoding: 'utf8' }).trim();
+};
+
 for (const [name, p] of Object.entries(products)) {
   if (!p || typeof p !== 'object') continue;
   if (only && name !== only) continue;
@@ -46,23 +65,25 @@ for (const [name, p] of Object.entries(products)) {
     const src = fs.readFileSync(`${dir}/${file}`, 'utf8');
     const m = src.match(new RegExp(rx));
     treeBuild = m ? m[1] : '';
-    /* A content-addressed product keeps a placeholder in its source tree and the deploy writes the real
-     * id into it, so the committed field is not an id at all. Reading it as one is a red that accuses the
-     * site of being behind when the bytes are identical: LUCID's tree said "unstamped" while the live site
-     * served vf1764be, and the derivation of that same tree is vf1764be. So when the field does not hold a
-     * build id, derive the tree's id from its own bytes with the product's own derivation - the one the
-     * deploy uses - rather than comparing a placeholder. Not a per-product exception: the rule is "derive
-     * when the tree does not name an id", and it applies to whichever product stops naming one. */
-    if (build.content_addressed && !/^v[0-9a-f]{7}$/.test(treeBuild)) {
-      const derived = execFileSync('python3', ['tools/release/build-id.py', name, '--from-tree', dir], { encoding: 'utf8' }).trim();
-      if (/^v[0-9a-f]{7}$/.test(derived)) {
-        rows.push(`${name}: the tree names no id (${JSON.stringify(treeBuild)}); its own bytes derive ${derived}`);
-        treeBuild = derived;
-      }
-    }
   } catch (e) {
     rows.push(`${name}: TREE UNREADABLE ${dir}/${file} (${e.message})`); bad++;
     record(name, 'broken', `the tree file ${dir}/${file} could not be read: ${e.message}`); continue;
+  }
+
+  // The id the tree's own bytes derive, under today's definition and under the first one.
+  let derivedNow = '', derivedFirst = '';
+  if (build.content_addressed) {
+    try {
+      derivedNow = derive(name, dir, null);
+      derivedFirst = derive(name, dir, 1);
+    } catch (e) {
+      rows.push(`${name}: TREE UNDERIVABLE ${dir} (${e.message})`); bad++;
+      record(name, 'broken', `the tree's own id could not be derived from ${dir}: ${e.message}`); continue;
+    }
+    if (!/^v[0-9a-f]{7}$/.test(derivedNow)) {
+      rows.push(`${name}: NO DERIVED ID ${dir} (${JSON.stringify(derivedNow)})`); bad++;
+      record(name, 'broken', `the derivation of ${dir} returned ${JSON.stringify(derivedNow)}, which is not an id`); continue;
+    }
   }
 
   let liveBuild = '';
@@ -78,12 +99,34 @@ for (const [name, p] of Object.entries(products)) {
     record(name, 'broken', `the live site could not be reached at ${site}/${file}: ${e.message}`); continue;
   }
 
-  if (!treeBuild || !liveBuild) {
-    rows.push(`${name}: NO BUILD ID (tree=${JSON.stringify(treeBuild)} live=${JSON.stringify(liveBuild)}) read from ${file}`);
+  if (!liveBuild) {
+    rows.push(`${name}: NO BUILD ID on the live side (${site}/${file})`);
     bad++;
-    record(name, 'unmeasurable', !treeBuild && !liveBuild
-      ? `neither the tree nor the live site names a build in ${file}`
-      : !treeBuild ? `the tree is unstamped: ${dir}/${file} names no build` : `the live site names no build in ${site}/${file}`);
+    record(name, 'unmeasurable', `the live site names no build in ${site}/${file}`);
+    continue;
+  }
+
+  if (build.content_addressed) {
+    if (liveBuild === derivedNow) {
+      rows.push(`${name}: live ${liveBuild} is what the tree derives (${dir}; the committed field says ${JSON.stringify(treeBuild)})`);
+      record(name, 'clean', `live ${liveBuild} is what the tree's own bytes derive`);
+      continue;
+    }
+    if (liveBuild === derivedFirst) {
+      rows.push(`${name}: live ${liveBuild} matches the tree under definition 1; today's definition derives ${derivedNow}`);
+      record(name, 'clean', `live ${liveBuild} matches the tree, stamped under id definition 1; the next deploy moves it to ${derivedNow}`);
+      continue;
+    }
+    rows.push(`${name}: DRIFT - the tree derives ${derivedNow} (definition 1: ${derivedFirst}), the live site is ${liveBuild} (${site})`);
+    bad++;
+    record(name, 'drift', `the tree derives ${derivedNow} (definition 1: ${derivedFirst}), the live site is ${liveBuild}`);
+    continue;
+  }
+
+  if (!treeBuild) {
+    rows.push(`${name}: NO BUILD ID in the tree (${dir}/${file})`);
+    bad++;
+    record(name, 'unmeasurable', `the tree names no build in ${dir}/${file} and its id is not content-addressed`);
     continue;
   }
   if (treeBuild !== liveBuild) {
@@ -104,5 +147,6 @@ if (verdictPath) {
   fs.writeFileSync(verdictPath, JSON.stringify({ products: findings, counts }, null, 2) + '\n');
   console.log(`\nverdict written to ${verdictPath}: ${JSON.stringify(counts)}`);
 }
+
 if (bad) { console.log(`\nRED: ${bad} product(s) do not have a live site that matches the committed tree`); process.exit(1); }
 console.log('\nok: every product with a web tree serves the build its own tree names');

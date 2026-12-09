@@ -111,12 +111,18 @@ if (!/^[0-9a-f]{40}$/.test(buildCommit)) {
  * build-id.py rather than hashing here, so there is one implementation and not two. */
 const server = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), 'prism', '--server-of', out], { encoding: 'utf8' }).trim();
 if (!/^(v[0-9a-f]{7}|none)$/.test(server)) { console.error(`FAIL [stamp-build]: the server id ${JSON.stringify(server)} is neither a content id nor "none"`); process.exit(1); }
-const version = { product: 'prism', build, version: productVersion, commit: buildCommit, server };
+/* The definition the id came from, written beside it. A derivation is only comparable with another id
+ * produced by the same definition, and 0e8a4b68 changed it on 2026-12-09 - so an id with no definition
+ * recorded cannot be checked against a fresh derivation. The number comes from build-id.py, not from a
+ * copy here: one definition, in one file. */
+const idDef = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), 'prism', '--current-def'], { encoding: 'utf8' }).trim();
+if (!/^[0-9]+$/.test(idDef)) { console.error(`FAIL [stamp-build]: build-id.py reported the id definition as ${JSON.stringify(idDef)}, which is not a number`); process.exit(1); }
+const version = { product: 'prism', build, version: productVersion, commit: buildCommit, server, id_def: Number(idDef) };
 const versionPath = path.join(out, 'version.json');
 fs.writeFileSync(versionPath, JSON.stringify(version, null, 2) + '\n');
 const reread = JSON.parse(fs.readFileSync(versionPath, 'utf8'));
-if (reread.build !== build || reread.product !== 'prism' || reread.version !== productVersion || reread.commit !== buildCommit || reread.server !== server) {
+if (reread.build !== build || reread.product !== 'prism' || reread.version !== productVersion || reread.commit !== buildCommit || reread.server !== server || reread.id_def !== Number(idDef)) {
   console.error(`FAIL [stamp-build]: version.json reads ${JSON.stringify(reread)}, expected build ${build}`);
   process.exit(1);
 }
-console.log(`wrote ${versionPath} with build ${build}, server ${server}, version ${productVersion}`);
+console.log(`wrote ${versionPath} with build ${build}, server ${server}, version ${productVersion}, id definition ${idDef}`);

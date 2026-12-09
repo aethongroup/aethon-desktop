@@ -136,5 +136,5 @@
     },
     "site": "https://cortex-datum.pages.dev"
   },
-  "_note_build": "web.build.content_addressed says the product's id is derived from the bytes of its tree (build-id.py --from-tree). Only LUCID is, since 1.9.97; PRISM and CORTEX carry an id typed into sw.js, so tests/build-id-fleet.mjs reports them without failing the run. Flipping the flag is the migration: from then on the fleet check enforces it."
+  "_note_build": "web.build.content_addressed says the product's id is derived from the bytes of its tree (build-id.py --from-tree), so a check may derive it rather than read the field the deploy wrote. LUCID has been since 1.9.97 and PRISM since 6be918f3. CORTEX's own build (cortex/site-src/build.mjs) derives its id too, but the flag is not set here, so tree-drift reads CORTEX's stamp instead of deriving it - correct today, where the two agree at va3e5016, and the same false-green risk the flag exists to remove. Flipping it is the migration: from then on the fleet check enforces it. Definition 2 of the derivation (build-id.py ID_DEF, 0e8a4b68) leaves out _-prefixed files, and ids written under definition 1 are not comparable with a fresh derivation - which is why tree-drift asks both and the stamp records id_def."
 }

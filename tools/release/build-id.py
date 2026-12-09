@@ -18,7 +18,16 @@ exist while the deploy runs - which is why the id is the bytes and not the histo
 """
 import hashlib, json, os, re, sys, urllib.request
 
-def tree_id(webdir):
+# The definition of the id, as a number, because a derivation is only comparable with another id produced
+# by the same one. Definition 2 leaves out _-prefixed files (Pages never serves _headers, so a tree pulled
+# back from a live site cannot contain it and the round trip could never pass). Definition 1 counted them.
+# 0e8a4b68 changed it on 2026-12-09, which silently made every id stored before that - in a tree, on a live
+# site, in a release body - incomparable with a fresh derivation, while both still looked like ids. So the
+# number travels with the id: the stamp records it, and a comparison across two of them is not a drift.
+ID_DEF = 2
+
+
+def tree_id(webdir, definition=None):
     """The id of the bytes in a web tree: a hash of every file, with the id-bearing fields blanked."""
     files = []
     for base, dirs, names in os.walk(webdir):
@@ -32,7 +41,7 @@ def tree_id(webdir):
             # and it could not: the built tree gave v4cb922e and the same tree pulled from the site
             # gave va3e5016, and the only difference was _headers. The manifest already excludes
             # these files for the same reason.
-            if os.path.basename(rel).startswith("_"):
+            if (definition or ID_DEF) >= 2 and os.path.basename(rel).startswith("_"):
                 continue
             # The i18n packs are generated at build time from their .json neighbours, so they are derived
             # too: counting them would make the id depend on whether a build had run in this copy yet.
@@ -108,6 +117,12 @@ def server_id(webdir):
 if len(sys.argv) == 4 and sys.argv[2] == "--from-tree":
     print(tree_id(sys.argv[3]))
     sys.exit(0)
+if len(sys.argv) == 6 and sys.argv[2] == "--from-tree" and sys.argv[4] == "--def":
+    print(tree_id(sys.argv[3], int(sys.argv[5])))
+    sys.exit(0)
+if len(sys.argv) == 3 and sys.argv[2] == "--current-def":
+    print(ID_DEF)
+    sys.exit(0)
 if len(sys.argv) == 4 and sys.argv[2] == "--server-of":
     print(server_id(sys.argv[3]))
     sys.exit(0)
@@ -128,7 +143,7 @@ if len(sys.argv) == 4 and sys.argv[2] == "--from-commit":
     print("v" + commit[:7])
     sys.exit(0)
 if len(sys.argv) != 3:
-    sys.exit("usage: build-id.py <product> <url-or-path> | <product> --from-tree <webdir> | <product> --server-of <webdir> | <product> --pair-of <webdir>")
+    sys.exit("usage: build-id.py <product> <url-or-path> | <product> --from-tree <webdir> [--def N] | <product> --server-of <webdir> | <product> --pair-of <webdir> | <product> --current-def")
 product, src = sys.argv[1], sys.argv[2]
 here = os.path.dirname(os.path.abspath(__file__))
 products = json.load(open(os.path.join(here, "products.json"), encoding="utf-8"))
