@@ -31,6 +31,18 @@ inputs:
       version is printed on the success line, so the log still says which build measured the app.
     required: false
     default: 'emulator'
+  api-level:
+    description: >
+      The Android API level the gate runs on. This was hardcoded to 34 for every accessibility gate until
+      9 Dec, when LUCID's control gate logged "wait for adding window timeout" seven times in one session
+      and the only window tree the service could read was the status bar, which existed before the service
+      connected. A window manager that cannot hand a newly added window to a service makes every
+      accessibility gate on that image meaningless, in both directions: reds that look like product faults
+      and greens that come from a surface that was already there. The default keeps every existing caller
+      exactly where it was; the input exists so one gate can be run on another image as a controlled
+      experiment, one variable at a time.
+    required: false
+    default: '34'
 runs:
   using: composite
   steps:
@@ -120,7 +132,7 @@ runs:
     - name: Install, launch and drive the app on an emulator
       uses: reactivecircus/android-emulator-runner@v2
       with:
-        api-level: 34
+        api-level: ${{ inputs['api-level'] }}
         target: google_apis
         arch: x86_64
         profile: pixel_2

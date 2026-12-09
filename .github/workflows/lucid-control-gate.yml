@@ -19,6 +19,16 @@ on:
         description: The sha256 that asset must have, so this gate cannot test a different file
         required: true
         type: string
+      api_level:
+        description: 'Android API level to run the gate on. 34 is the image every accessibility gate has used; 33 runs the same APK and the same script on a different image as an experiment.'
+        required: false
+        default: '34'
+        type: string
+      publish:
+        description: 'Publish the release when the gate passes. Leave false for an experimental run: an image nobody has validated must not be what makes a package public.'
+        required: false
+        default: 'false'
+        type: string
 
 permissions:
   contents: write
@@ -56,6 +66,7 @@ jobs:
           APK: ${{ github.workspace }}/release.apk
           OUT: ${{ github.workspace }}/control-evidence
         with:
+          api-level: ${{ inputs.api_level }}
           script: "set +e; timeout 1500 bash lucid-android-src/gate/control-gate.sh; rc=$?; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit $rc"
 
       - name: What this run is evidence of
@@ -75,6 +86,7 @@ jobs:
       # The build workflow leaves its release as a draft so nothing can reach the download link before
       # this gate has run. Passing the gate is what makes it the file a person downloads.
       - name: Publish the release, now that the gate has passed
+        if: inputs.publish == 'true'
         if: success()
         shell: bash
         env:
