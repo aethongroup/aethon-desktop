@@ -1498,6 +1498,15 @@
     bar.addEventListener('pointerup', function () { dragging = false; });
   })();
 
+  /* the player's own labels are Arabic in index.html; a screen reader in English must not read them */
+  function playerLang() {
+    var ar = state.lang !== 'en';
+    var set = function (id, txt) { var el = document.getElementById(id); if (el) el.setAttribute('aria-label', txt); };
+    set('prevBtn', ar ? '\u0627\u0644\u0622\u064a\u0629 \u0627\u0644\u0633\u0627\u0628\u0642\u0629' : 'Previous verse');
+    set('nextBtn', ar ? '\u0627\u0644\u0622\u064a\u0629 \u0627\u0644\u062a\u0627\u0644\u064a\u0629' : 'Next verse');
+    set('bar', ar ? '\u0645\u0648\u0636\u0639 \u0627\u0644\u062a\u0634\u063a\u064a\u0644' : 'Playback position');
+  }
+
   function setLang(l) {
     state.lang = l;
     if (window.MK_HIFZ) window.MK_HIFZ.setLang(l);
@@ -1505,6 +1514,7 @@
     document.documentElement.lang = l;
     document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
     $('#langBtn').textContent = T[l].langBtn;
+    playerLang();
     var rd = document.getElementById('recDlg'); if (rd) rd.remove(); /* rebuilt in the new language on next open */
     /* re-render the screen we are on, in the new language. route() resolves the
        story through ensureStory: the index entry carries no scenes, so handing it
@@ -1748,6 +1758,7 @@
   /* ---------- boot ---------- */
   state.lang = (document.documentElement.lang === 'en') ? 'en' : 'ar';
   $('#langBtn').textContent = T[state.lang].langBtn;
+  playerLang();
 
   function dismissSplash() {
     var el = document.getElementById('splash');
