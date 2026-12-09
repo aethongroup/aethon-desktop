@@ -1,10 +1,10 @@
 // CORTEX service worker — v5.27 cloud sync foundation and offline/cache hardening.
 // Cache keys intentionally ignore query strings so versioned HTML URLs
 // (for example /app.js?v=527) still resolve to the pre-cached /app.js offline.
-const CACHE = 'cortex-202612070619';
+const CACHE = 'cortex-20261209011112';
 const SHELL = [
   '/', '/index.html', '/app.css', '/app.js', '/aethon-splash.js',
-  '/aethon-auth.js', '/icon-splash.png', '/manifest.webmanifest',
+  '/icon-splash.png', '/manifest.webmanifest',
   '/icon.svg', '/icon-192.png', '/icon-512.png',
   '/apple-touch-icon.png', '/favicon-32.png'
 ];
@@ -77,12 +77,16 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || request.headers.has('range')) return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return; // external APIs/media remain network-only
+  // Live state is never cached. An OAuth callback is a navigation to /api/..., and a cached answer there means
+  // the function never runs and the person lands signed out with no error anywhere. This sits after the origin
+  // check so it covers both branches below, and before them so nothing reaches the cache at all.
+  if (url.pathname === '/api' || url.pathname.indexOf('/api/') === 0) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(request, true));
     return;
   }
-  if (/\/(app\.js|app\.css|manifest\.webmanifest|aethon-auth\.js|aethon-splash\.js)$/.test(url.pathname)) {
+  if (/\/(app\.js|app\.css|manifest\.webmanifest|aethon-splash\.js)$/.test(url.pathname)) {
     event.respondWith(networkFirst(request));
     return;
   }
