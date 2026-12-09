@@ -24,6 +24,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: gate-sentrix-desk-224
+      - name: Name the commit this run builds the payload from
+        shell: bash
+        # The branch moved under the last run: the checkout took it at 04:43 and two commits landed on
+        # it at 04:48, so which hook ran could not be answered from the log afterwards. The ref stays the
+        # branch, because the point is to build the latest, but the run now says which commit that was.
+        run: |
+          echo "payload source: gate-sentrix-desk-224 at $(git rev-parse HEAD)"
+          git log -1 --format='%H %ci %s'
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -277,6 +285,103 @@ jobs:
                 Write-Host ("  setup:   pid={0} session={1}" -f $sp.Id,$sp.SessionId)
                 Write-Host ("  same session as the harness: {0}" -f ($sp.SessionId -eq $me.SessionId))
               } else { Write-Host "  setup:   the process is gone by the time this printed" }
+              # Everything below reads the setup while it is still hung, because the questions that separate
+              # a prompt from a deadlock from a slow extraction are only answerable in that state. Each capture
+              # is wrapped, so one that throws cannot cost the report the others.
+              Write-Host "--- is the setup working or waiting:"
+              try {
+                $sp2 = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+                if (-not $sp2) { Write-Host "  the setup exited between the timeout and this reading" }
+                else {
+                  Write-Host ("  responding={0} threads={1} handles={2} workingSet={3} bytes" -f $sp2.Responding, $sp2.Threads.Count, $sp2.HandleCount, $sp2.WorkingSet64)
+                  $c1 = $sp2.TotalProcessorTime.TotalSeconds
+                  Start-Sleep -Seconds 5
+                  $sp3 = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+                  $c2 = if ($sp3) { $sp3.TotalProcessorTime.TotalSeconds } else { $c1 }
+                  $verdict = if ($c2 -gt $c1 + 0.05) { "it used the processor between the two readings, so it is working, not waiting" } else { "flat between the two readings, which is what a prompt waiting for a click and a deadlock on a lock both look like - this reading alone decides neither" }
+                  Write-Host ("  cpu seconds {0:N2} then {1:N2} over 5 s: {2}" -f $c1, $c2, $verdict)
+                }
+              } catch { Write-Host "--- the processor reading failed: $($_.Exception.Message)" }
+              Write-Host "--- the setup's own window, control by control (control id | class | enabled | visible | text):"
+              try {
+                if (-not ("Win2" -as [type])) {
+                  $cs = @(
+                    'using System;',
+                    'using System.Text;',
+                    'using System.Runtime.InteropServices;',
+                    'public class Win2 {',
+                    '  public delegate bool EnumProc(IntPtr h, IntPtr l);',
+                    '  [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr p, EnumProc cb, IntPtr l);',
+                    '  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);',
+                    '  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);',
+                    '  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);',
+                    '  [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);',
+                    '  [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr h);',
+                    '  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }',
+                    '  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);',
+                    '  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);',
+                    '}'
+                  ) -join "`n"
+                  Set-Content -Path "$env:TEMP\win2.cs" -Value $cs -Encoding utf8
+                  Add-Type -Path "$env:TEMP\win2.cs"
+                }
+                $sp4 = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+                $mw = if ($sp4) { $sp4.MainWindowHandle } else { [IntPtr]::Zero }
+                if ($mw -eq [IntPtr]::Zero) {
+                  Write-Host "  no main window handle for pid $($p.Id), so there was no window of its own to walk"
+                } else {
+                  Write-Host ("  main window handle {0}, title '{1}'" -f $mw, $sp4.MainWindowTitle)
+                  $script:ctree = 0
+                  [Win2]::EnumChildWindows($mw, { param($h,$l)
+                    $t = New-Object System.Text.StringBuilder 512; [void][Win2]::GetWindowText($h,$t,512)
+                    $c = New-Object System.Text.StringBuilder 256; [void][Win2]::GetClassName($h,$c,256)
+                    $script:ctree++
+                    Write-Host ("    [{0}] {1} | enabled={2} visible={3} | '{4}'" -f [Win2]::GetDlgCtrlID($h), $c.ToString(), [Win2]::IsWindowEnabled($h), [Win2]::IsWindowVisible($h), $t.ToString())
+                    return $true }, [IntPtr]::Zero) | Out-Null
+                  if ($script:ctree -eq 0) { Write-Host "  the window carries no child controls at all, which is itself the reading: there is nothing inside it to click" }
+                }
+                Write-Host "--- a picture of that window alone, not of the desktop:"
+                if ($mw -ne [IntPtr]::Zero) {
+                  Add-Type -AssemblyName System.Drawing
+                  $r = [Win2+RECT]::new()
+                  [void][Win2]::GetWindowRect($mw, [ref]$r)
+                  $w = $r.Right - $r.Left; $hh = $r.Bottom - $r.Top
+                  Write-Host ("  window is {0}x{1} at ({2},{3})" -f $w, $hh, $r.Left, $r.Top)
+                  if ($w -gt 0 -and $hh -gt 0) {
+                    $bmp = New-Object System.Drawing.Bitmap $w, $hh
+                    $g = [System.Drawing.Graphics]::FromImage($bmp)
+                    $hdc = $g.GetHdc()
+                    $ok = [Win2]::PrintWindow($mw, $hdc, 2)
+                    $g.ReleaseHdc($hdc); $g.Dispose()
+                    $shot = "evidence\update\hung-window.png"
+                    $bmp.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+                    Write-Host ("  PrintWindow returned {0}; saved {1} ({2} bytes)" -f $ok, $shot, (Get-Item $shot).Length)
+                  }
+                }
+              } catch { Write-Host "--- the window walk or its capture failed: $($_.Exception.Message)" }
+              Write-Host "--- can anything else open the old files (an exclusive open names a locked file; it cannot name the process holding it, because this runner has no handle tool):"
+              try {
+                foreach ($root in @($dir, "$env:APPDATA\Sentrix", "$env:LOCALAPPDATA\Programs\Sentrix")) {
+                  if (-not (Test-Path $root)) { Write-Host "  ${root}: not present at this second"; continue }
+                  $files = @(Get-ChildItem $root -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 40)
+                  Write-Host ("  {0}: {1} file(s) sampled" -f $root, $files.Count)
+                  foreach ($f in $files) {
+                    try { $st = [System.IO.File]::Open($f.FullName, 'Open', 'ReadWrite', 'None'); $st.Close() }
+                    catch { Write-Host ("    locked: {0} ({1})" -f $f.FullName, $_.Exception.GetType().Name) }
+                  }
+                }
+              } catch { Write-Host "--- the lock probe failed: $($_.Exception.Message)" }
+              Write-Host "--- the registry question the hook asked, read again from the harness at this same second:"
+              try {
+                foreach ($r2 in @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall')) {
+                  $e2 = @(Get-ChildItem $r2 -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue } | Where-Object { $_ -and ($_.DisplayName -like 'Sentrix*' -or $_.DisplayName -like 'IDENT*') })
+                  Write-Host ("  {0}: {1} entry(ies)" -f $r2, $e2.Count)
+                  $e2 | ForEach-Object { Write-Host ("    {0} | {1}" -f $_.DisplayName, $_.UninstallString) }
+                }
+                $od = "$env:APPDATA\Sentrix"
+                Write-Host ("  old data folder from the harness: {0}" -f $(if (Test-Path $od) { "present at $od" } else { "absent at $od" }))
+                Write-Host ("  harness identity: {0} | {1}" -f (whoami), ((whoami /groups | Select-String "Mandatory Label") -join " ").Trim())
+              } catch { Write-Host "--- the registry re-read failed: $($_.Exception.Message)" }
                             $p.Kill(); Show-Hook $dir; throw "new setup timed out after 600 s"
             }
             Start-Sleep -Seconds 3
@@ -631,6 +736,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: gate-sentrix-desk-224
+      - name: Name the commit this run builds the payload from
+        shell: bash
+        # The branch moved under the last run: the checkout took it at 04:43 and two commits landed on
+        # it at 04:48, so which hook ran could not be answered from the log afterwards. The ref stays the
+        # branch, because the point is to build the latest, but the run now says which commit that was.
+        run: |
+          echo "payload source: gate-sentrix-desk-224 at $(git rev-parse HEAD)"
+          git log -1 --format='%H %ci %s'
       - uses: actions/setup-node@v4
         with:
           node-version: 22
