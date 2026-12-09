@@ -37,9 +37,14 @@ stamp_of() (
   set -euo pipefail
   local file abs dir asar out
   file="$1"
+  [ -f "$file" ] || { echo "no such file to read a stamp out of: $file" >&2; return 1; }
   abs=$(cd "$(dirname "$file")" && pwd)/$(basename "$file")
-  dir=$(mktemp -d)
-  trap 'rm -rf "$dir"' EXIT
+  # The trap used to be armed before dir was assigned, and under set -u a failure on the line above it made
+  # the trap itself die with "dir: unbound variable" - which is what a macOS leg printed tonight, in place of
+  # the reason its dmg could not be read. The trap is armed only once there is something to remove.
+  dir=$(mktemp -d "${TMPDIR:-/tmp}/stamp.XXXXXX") || { echo "could not make a scratch directory under ${TMPDIR:-/tmp}" >&2; return 1; }
+  trap 'rm -rf "${dir:-}"' EXIT
+  echo "reading a stamp out of $file (scratch $dir)" >&2
   case "$file" in
     *.deb)
       ( cd "$dir" && ar x "$abs" && tar xf data.tar.* ) >/dev/null 2>&1 || {
@@ -72,7 +77,11 @@ stamp_of() (
   esac
 
   asar=$(find "$dir" -name app.asar -type f | head -1)
-  [ -n "$asar" ] || { echo "no app.asar inside $file" >&2; return 1; }
+  # Each stage says where it got to, so a failure names the stage instead of the file. The macOS leg failed
+  # with only the trap's own error and no line from here, and that cost a run to not learn anything.
+  echo "unpacked $file into $dir: $(find "$dir" -maxdepth 1 -mindepth 1 | wc -l | tr -d ' ') top-level entries" >&2
+  [ -n "$asar" ] || { echo "no app.asar inside $file, after unpacking into $dir" >&2; return 1; }
+  echo "app.asar at $asar" >&2
   if [ -n "${2:-}" ]; then
     hits=$(grep -oa "$2" "$asar" | wc -l | tr -d ' ')
     echo "sitehits=$hits"

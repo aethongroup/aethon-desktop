@@ -349,8 +349,13 @@ jobs:
           } > latest.yml
           # Read it back out of the file rather than trusting the variables that wrote it.
           grep -q "^version: $VERSION$" latest.yml || { echo "FAIL: latest.yml does not carry version $VERSION"; cat latest.yml; exit 1; }
-          grep -q "    url: $EXE$" latest.yml || { echo "FAIL: latest.yml does not name $EXE"; cat latest.yml; exit 1; }
-          grep -q "    size: $SIZE$" latest.yml || { echo "FAIL: latest.yml does not carry the installer's $SIZE bytes"; cat latest.yml; exit 1; }
+          # electron-builder writes the file entry as a list item, "  - url: NAME", and the check above asked
+          # for four spaces and no marker, so it could not match any latest.yml that was ever written. It ran
+          # for the first time tonight and refused a correct file. The dot in the name is escaped so the match
+          # is the name and not any name, and the anchor keeps it from matching a longer file name.
+          EXE_RE=$(printf '%s' "$EXE" | sed 's/[.]/\\./g')
+          grep -qE -- "- url: $EXE_RE\$" latest.yml || { echo "FAIL: latest.yml does not name $EXE"; cat latest.yml; exit 1; }
+          grep -qE -- "^[[:space:]]+size: $SIZE\$" latest.yml || { echo "FAIL: latest.yml does not carry the installer's $SIZE bytes"; cat latest.yml; exit 1; }
           test "$(grep -c "sha512: $B64" latest.yml)" -eq 2 || { echo "FAIL: the file digest and the top-level digest in latest.yml are not the same value"; cat latest.yml; exit 1; }
           echo "latest.yml: version $VERSION, $EXE, $SIZE bytes, sha512 $B64"
       - name: Publish the Windows installer
