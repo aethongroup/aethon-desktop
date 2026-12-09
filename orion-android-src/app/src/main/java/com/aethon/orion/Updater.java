@@ -104,7 +104,20 @@ final class Updater {
                     @Override
                     public void run() {
                         if (act.isFinishing()) return;
-                        if (failed || found == null) {
+                        if (!failed && found == null) {
+                            // The list answered and carries no entry for this platform. That is not a
+                            // check that failed - there is simply nothing to install yet - and saying
+                            // "update check failed" here turned "we have never published one" into a
+                            // broken update path on the very first release.
+                            Log.i(TAG, "manual check: up to date at " + BuildConfig.VERSION_NAME
+                                    + " - the release list carries no orion android entry");
+                            stateName = "none";
+                            stateError = "";
+                            stateAt = System.currentTimeMillis();
+                            note(R.string.update_none_listed, null);
+                            applyNote(act);
+                            Toast.makeText(act, R.string.update_none_listed, Toast.LENGTH_LONG).show();
+                        } else if (failed) {
                             Log.i(TAG, "manual check: could not reach the release list");
                             stateName = "error";
                             stateError = why == null ? "no release published yet" : why;
@@ -206,7 +219,9 @@ final class Updater {
                 }
                 checking = false;
                 if (rel == null) {
-                    if (noteRes == 0) note(R.string.update_none_found, null);
+                    // The quiet path says the same thing the visible one does: the list was read and
+                    // carries no entry for this platform, which is not a failure to reach it.
+                    if (noteRes == 0) note(R.string.update_none_listed, null);
                     if ("idle".equals(stateName) || "checking".equals(stateName)) stateName = "none";
                     applyNote(act);
                     return;
