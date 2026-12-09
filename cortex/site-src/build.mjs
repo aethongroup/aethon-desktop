@@ -70,8 +70,7 @@ const stamp = (() => {
     console.error('build id: FAIL - this tree is not its commit (' + git('rev-parse', '--short', 'HEAD') + '), so it cannot carry that commit\'s id: ' + dirty.slice(0, 6).join(', ') + (dirty.length > 6 ? ' and ' + (dirty.length - 6) + ' more' : ''));
     process.exit(1);
   }
-  const sha = git('rev-parse', 'HEAD');
-  const id = execFileSync('python3', [new URL('../../tools/release/build-id.py', import.meta.url).pathname, 'cortex', '--from-commit', sha], { encoding: 'utf8' }).trim();
+  const id = execFileSync('python3', [new URL('../../tools/release/build-id.py', import.meta.url).pathname, 'cortex', '--from-tree', 'public'], { encoding: 'utf8' }).trim();
   if (!/^v[0-9a-z]+$/.test(id)) { console.error('build id: FAIL - build-id.py printed ' + JSON.stringify(id)); process.exit(1); }
   return id;
 })();
