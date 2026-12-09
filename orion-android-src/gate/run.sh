@@ -222,6 +222,13 @@ for WIDE in 1280x800 1440x900; do
     sleep 2
   done
   printf '%s' "$READ" > "ev/fit-wide-$WIDE.json"
+  # The page's own viewport and inset lines at this size, beside the probe's reading of them. The
+  # 1280x740 disagreement was 216 px of content with the same UA and the same nominal size, so what
+  # has to be on the record is what the page was told its viewport is, not only what was asked for.
+  echo "  at $WIDE, the page's own lines:"
+  adb logcat -d 2>/dev/null | grep -o '\[insets\].*' | tail -2 | sed 's/^/    /' || true
+  adb logcat -d 2>/dev/null | grep 'insets status=' | tail -2 | sed 's/^/    /' || true
+  echo "    (the probe's own reading is in ev/fit-wide-$WIDE.json and in the lines below)"
   adb shell screencap -p "/sdcard/orion-wide-$WIDE.png" >/dev/null 2>&1 || true
   adb pull "/sdcard/orion-wide-$WIDE.png" "ev/orion-wide-$WIDE.png" >/dev/null 2>&1 || true
   # Only the dock rule is on trial at these sizes: they exist to prove that judge, and the

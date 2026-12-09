@@ -136,6 +136,15 @@ JS = {
             # nothing. The id is recorded so the output names the element it measured.
             "var grid=document.getElementById('homegrid');"
             "var out={vw:vw,vh:vh,pageBuild:_pageBuild,pageUrl:_pageUrl,gridFound:!!grid,gridId:(grid?grid.id:''),dpr:(window.devicePixelRatio||1),lang:(document.documentElement.lang||''),ua:(navigator.userAgent||'').slice(0,160)};"
+            # The page's own viewport, read from inside the app, beside the wrapper's: the two
+            # harnesses disagreed at 1280x740 with the same UA and the same nominal size (554 px of
+            # scroll against 770), so the variable is the CSS viewport the app hands the page and
+            # not the UA. These are the numbers that settle it: innerWidth/innerHeight, the layout
+            # viewport, the visual viewport with its scale, the pixel ratio, and the wrapper's own
+            # inset reading as the page sees it.
+            "out.cssVw=document.documentElement.clientWidth;out.cssVh=document.documentElement.clientHeight;"
+            "out.visualViewport=(window.visualViewport?{w:Math.round(visualViewport.width),h:Math.round(visualViewport.height),scale:visualViewport.scale}:null);"
+            "out.hostInsets=(function(){try{return JSON.parse(window.ORION_HOST.insets())}catch(e){return 'unreachable: '+e}})();"
             "if(!grid){out.note='no #homegrid on this screen';}"
             "else{grid.scrollTop=0;await frame();var clip=grid.getBoundingClientRect();"
             "var tiles=[].slice.call(grid.querySelectorAll('button,.lapp')).filter(function(e){"

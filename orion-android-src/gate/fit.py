@@ -53,6 +53,8 @@ print('measured: grid #%s, clientHeight %s, scrollHeight %s' % (d.get('gridId') 
 print('measured: #gmore %s (display %s, opacity %s, rect %s, in screen %s)'
       % (d.get('chevron'), _chev.get('display'), _chev.get('opacity'), _chev.get('rect'), d.get('chevronInScreen')))
 print('measured: ua %s' % (d.get('ua') or '?'))
+print('measured: layout viewport %sx%s, visual viewport %s, host insets %s'
+      % (d.get('cssVw'), d.get('cssVh'), d.get('visualViewport'), d.get('hostInsets')))
 
 if not d.get('gridFound'):
     bad.append('no #homegrid on the screen, so no launcher grid was measured')
