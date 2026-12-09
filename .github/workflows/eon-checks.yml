@@ -38,7 +38,12 @@ jobs:
             echo "FAIL: the checkout of aethongroup/eon failed, so this run checked nothing. The job fails rather than reporting on an empty tree."
             exit 1
           fi
-          test -f eon/package.json || { echo "FAIL: the checkout has no package.json, so it is not the eon tree"; exit 1; }
+          # eon has no package.json at its root (VERSION.json, web/, desktop/, android/, tools/), so the
+          # sanity check names files that are actually there: run 48433632528 failed here on a file that
+          # never existed, which is the right shape of failure - it refused to report on a tree it did not
+          # recognise - but the wrong file.
+          test -f eon/VERSION.json || { echo "FAIL: the checkout has no VERSION.json, so it is not the eon tree"; exit 1; }
+          test -f eon/web/index.html || { echo "FAIL: the checkout has no web/index.html, so it is not the eon tree"; exit 1; }
           test -f eon/tools/parity-check.mjs || { echo "FAIL: the checkout has no tools/parity-check.mjs, so parity cannot be checked"; exit 1; }
           echo "checked out aethongroup/eon at $(git -C eon rev-parse HEAD)"
 
