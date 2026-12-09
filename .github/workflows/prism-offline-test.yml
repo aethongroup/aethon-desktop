@@ -26,6 +26,4 @@ jobs:
           script: bash prism-offline/gate.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: prism-offline-test, path: evidence }
-
-retention-days: 7
+        with: { name: prism-offline-test, path: evidence, retention-days: 14}

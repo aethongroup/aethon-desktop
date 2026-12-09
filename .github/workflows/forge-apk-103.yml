@@ -32,7 +32,7 @@ jobs:
           script: bash forge-gate/gate.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: forge-apk-103-evidence, path: ev }
+        with: { name: forge-apk-103-evidence, path: ev, retention-days: 14}
       - name: Draft release on gate pass
         if: success()
         env: { GH_TOKEN: "${{ github.token }}" }
