@@ -10,11 +10,6 @@ on:
         required: true
         default: '0.5.2'
         type: string
-      expected_shell:
-        description: Optional. The shell build the page must carry (v326). Empty prints it.
-        required: false
-        default: ''
-        type: string
 
 permissions:
   contents: write
@@ -32,4 +27,8 @@ jobs:
       icon: orion-mark/orion-mark-1024.png
       fetcher: orion-android-src/gate/fetch-web.py
       background: '#04050A'
-      expected_shell: ${{ inputs.expected_shell }}
+      # A literal, not an input: the shared guard only runs when this has a value, so an empty one
+      # certifies nothing. orion-web-v330 is what the published 0.5.2 packages carry - read out of run
+      # 48199450806's own log on all three platforms, not out of the tree, which has moved since. When a
+      # deploy moves the stamp, the build fails and someone updates this line on purpose.
+      expected_shell: orion-web-v330
