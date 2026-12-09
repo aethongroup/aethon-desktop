@@ -259,16 +259,55 @@ check_fit "the native phone screen" ev/fit-native.json
 # cannot bring it back, and the judge has to go red. Then the style comes off and the real
 # checks run on the real page.
 echo "--- the fit judge goes red on a chevron that is really hidden"
+# This control used to run at whatever size the app was last left at, 732x380, where the grid
+# does not scroll at all (232 px of content in a 232 px box). The judge was right to pass
+# there, and the control called that a broken judge. A planted control has to plant its
+# premise too: run at a size where the grid really scrolls, refuse to report unless the probe
+# says it scrolls, and only then hide the chevron and require the judge to go red.
+CTRL_SIZE=1280x740
+adb shell wm size "$CTRL_SIZE" >/dev/null 2>&1
+adb shell wm density 160 >/dev/null 2>&1
+adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
+L=$(wait_layout)
+if [ -z "$L" ]; then
+  echo "GATE BROKEN: the app reported no layout at $CTRL_SIZE, so the chevron control cannot run"
+  exit 1
+fi
 python3 "$G/bridges.py" hide-chevron >/dev/null 2>&1 || true
-CTRL=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
+CTRL=""
+for i in $(seq 1 10); do
+  CTRL=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
+  case "$CTRL" in *'"gridFound":true'*) break ;; esac
+  sleep 2
+done
+printf '%s' "$CTRL" > ev/fit-ctrl-chevron.json
+case "$CTRL" in
+  *'"scrollable":true'*) : ;;
+  *)
+    echo "GATE BROKEN: at $CTRL_SIZE the grid is not scrollable, so hiding the chevron proves"
+    echo "             nothing and this control is not reported as a pass. The probe said:"
+    printf '%s' "$CTRL" | head -c 300 | sed 's/^/    /'
+    echo
+    python3 "$G/bridges.py" show-chevron >/dev/null 2>&1 || true
+    exit 1 ;;
+esac
 CTRL_VERDICT=$(printf '%s' "$CTRL" | python3 "$G/fit.py" 2>&1 || true)
 printf '%s\n' "$CTRL_VERDICT" | sed 's/^/  /'
 python3 "$G/bridges.py" show-chevron >/dev/null 2>&1 || true
+# Back to the phone screen, and restart the app on it: changing wm size under a running
+# activity leaves it laid out for the old screen.
+if [ -n "$NATIVE_SIZE" ]; then adb shell wm size "$NATIVE_SIZE" >/dev/null 2>&1 || true; fi
+if [ -n "$NATIVE_DENSITY" ]; then adb shell wm density "$NATIVE_DENSITY" >/dev/null 2>&1 || true; fi
+adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
+adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
+wait_layout >/dev/null 2>&1 || true
 case "$CTRL_VERDICT" in
   *"the chevron is hidden"*)
-    echo "PASS: the fit judge goes red on a chevron that is really hidden" ;;
+    echo "PASS: the fit judge goes red on a chevron that is really hidden, on a grid the probe measured as scrollable at $CTRL_SIZE" ;;
   *)
-    echo "FAIL: with the chevron hidden on a scrollable grid the fit judge did not say so: ${CTRL_VERDICT:-the probe did not answer}"
+    echo "FAIL: with the chevron hidden on a grid the probe measured as scrollable, the fit judge did not say so: ${CTRL_VERDICT:-the probe did not answer}"
     exit 1 ;;
 esac
 

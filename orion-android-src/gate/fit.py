@@ -180,8 +180,11 @@ if bad:
     print('FAIL: at %s %s' % (where, ' | '.join(bad)))
     sys.exit(1)
 
-print('PASS: at %s the %s holds %s tiles in %s px (%s px of content), %s, the chevron is '
-      'visible, no icon or label is cut at the edge, no label is clipped top or bottom, no '
-      'card covers a tile, and the version chip is clear'
+# The chevron state is read, not assumed: this line used to say "the chevron is visible"
+# whatever the probe returned, which is the same defect the judge exists to catch - a check
+# whose output claims a reading it never took.
+print('PASS: at %s the %s holds %s tiles in %s px (%s px of content), %s, the chevron reads %s, '
+      'no icon or label is cut at the edge, no label is clipped top or bottom, no card covers a '
+      'tile, and the version chip is clear'
       % (where, d.get('gridId'), d.get('tiles'), d.get('gridClientH'), d.get('gridScrollH'),
-         'scrollable' if d.get('scrollable') else 'not scrollable'))
+         'scrollable' if d.get('scrollable') else 'not scrollable', d.get('chevron')))
