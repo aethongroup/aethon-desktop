@@ -233,16 +233,23 @@ public final class Plan {
         return null;
     }
 
-    /** Whether the source carries any audio at all, separate or inside one file. */
-    static boolean hasAudio(List<VideoFormat> formats) {
+    /** How many of the source's formats carry audio at all, separate or inside one file. */
+    public static int audioFormatCount(List<VideoFormat> formats) {
+        if (formats == null) return 0;
+        int n = 0;
         for (int k = 0; k < formats.size(); k++) {
             VideoFormat f = formats.get(k);
             if (f == null) continue;
-            if (isAudioOnly(f)) return true;
+            if (isAudioOnly(f)) { n++; continue; }
             String a = f.getAcodec();
-            if (a != null && !"none".equals(a)) return true;
+            if (a != null && !"none".equals(a)) n++;
         }
-        return false;
+        return n;
+    }
+
+    /** Whether the source carries any audio at all, separate or inside one file. */
+    static boolean hasAudio(List<VideoFormat> formats) {
+        return audioFormatCount(formats) > 0;
     }
 
     static boolean isVideo(VideoFormat f) {
