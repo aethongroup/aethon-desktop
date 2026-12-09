@@ -15,7 +15,7 @@
   {
    "path": "app.css",
    "bytes": 57159,
-   "sha256": "2f45b0704306c186e5843e8356579c1fc9e3311fafc087ce1663817f13bfad70"
+   "sha256": "ce53915dc5394cceebd565f6bd9ac217dafe74648cae75b9b91334c8fda2c42c"
   },
   {
    "path": "app.js",
@@ -1349,43 +1349,43 @@
   },
   {
    "path": "icons/apple-touch-icon-180.png",
-   "bytes": 8891,
-   "sha256": "d31e3320e043e85dfc62cfb23b306521e3a75288746ed5ac677d77fbb7d3bf5a"
+   "bytes": 9310,
+   "sha256": "6ea4c2c2f8788918e15285a4469f9215e39e9963c27ba1e5cccc860f8cfde3e2"
   },
   {
    "path": "icons/favicon-32.png",
-   "bytes": 1114,
-   "sha256": "7ca33d1608f3a47ff03e7c1b9b9dacc19f3aab6f70026745e0795684a6a49614"
+   "bytes": 1194,
+   "sha256": "b325876645890a32e6d9047a787ea3aaf33b41d7cc8a007f96fef856b93ff8e8"
   },
   {
    "path": "icons/favicon-dark.svg",
    "bytes": 519,
-   "sha256": "f87c0820c7aeb7e6a7b3cd08f679d6d099dca73adfc699276f1623e525f43973"
+   "sha256": "fd362759509f8947314a056144ad5ba00b2f2333a73bfacf44f77eee53d08fea"
   },
   {
    "path": "icons/favicon.svg",
    "bytes": 519,
-   "sha256": "bbd7476617034152b777e8d5f24534a3cd3f69a1160462e5e326996400a6037b"
+   "sha256": "3263e4f6d82ddbb69bad799b4791ec4bfac623774e4d25c7e9bf666bd7156a4e"
   },
   {
    "path": "icons/icon-1024.png",
-   "bytes": 49794,
-   "sha256": "5feec3bfc1af89ad1927287329c33e6a1d7d7a71e6029d8537d5ccc950f99e72"
+   "bytes": 53932,
+   "sha256": "b695f904b8a7b2df2ae694dbcd1fb4c23452662f190bc23354223f78ac900239"
   },
   {
    "path": "icons/icon-192-dark.png",
-   "bytes": 6004,
-   "sha256": "70418bca4ce27cca3ba4bfc748e69f3185ee1b329eb0714e6c5b57eecec1d1e2"
+   "bytes": 9500,
+   "sha256": "997256f7fda652cbf51dc133f1b05d861509e2f4df39a47b8696061982f7cded"
   },
   {
    "path": "icons/icon-192.png",
-   "bytes": 9361,
-   "sha256": "08afa91fbfed1f41df45b6e3c35a424583f8ac83213983ecaae4449ac3f73a51"
+   "bytes": 10202,
+   "sha256": "c8e2881e5c4273174c2bb04920f72865ba43d2aadcb0d0e377716c4ad79e7d79"
   },
   {
    "path": "icons/icon-512.png",
-   "bytes": 23655,
-   "sha256": "ca7663617752b6adbc4c712ab0be5c7f221a2e90df7a68fc8e51eca7b1600f3d"
+   "bytes": 26030,
+   "sha256": "b39a172a5636ba920cdabd125126bf98ed568d5fc05c1e952fbdbdd98c7010d1"
   },
   {
    "path": "icons/icon-maskable-512.png",
@@ -1395,7 +1395,7 @@
   {
    "path": "index.html",
    "bytes": 68631,
-   "sha256": "1bc352a1aa2a35a5c1c75522bdd95a27bab407cd9234ef9ad182683444024bc9"
+   "sha256": "944a96d377bea79e91ad3afde3f1ba16fb5fde74ef1b096e5fc79e79f98256db"
   },
   {
    "path": "look.html",
@@ -1449,6 +1449,6 @@
   }
  ],
  "count": 289,
- "bytes": 14643629,
+ "bytes": 14654978,
  "note": "generated from the built bundle by desktop_manifest.py; the fetcher refuses any file whose length or sha256 differs"
 }
