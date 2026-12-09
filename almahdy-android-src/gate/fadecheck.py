@@ -88,13 +88,15 @@ def fill_image(path, out):
     return out if r.returncode == 0 else None
 
 
-# A frame this close to the bare page is the page: no cover over it at all. Tight on purpose - a
-# cover at 7 percent still moves every pixel by about four levels, and calling that "the page" would
-# turn the last tenth of a real fade into a cut.
-PAGE_RMSE = float(os.environ.get('FADE_PAGE_RMSE', '2.0'))
-# A frame this close to a flat fill is the cover at full opacity (the mark in the middle is the only
-# thing that moves it off the fill).
-FULL_RMSE = float(os.environ.get('FADE_FULL_RMSE', '12.0'))
+# The thresholds are measured, not chosen. Two frames that are both known to be the bare page - the
+# first taken after the app logged the cover gone and a later one from the same burst - give the
+# instrument's own noise floor for this run, on this emulator, at this cadence. Everything else is
+# that floor plus a margin. A fixed number would be a guess about the capture pipeline: it holds for
+# a lossless PNG and quietly turns a real page into "not the page" the day anything in the chain
+# resizes, converts colour or compresses. A judge that measures its own noise cannot be defeated that
+# way, and it prints the floor it used so a drift is visible instead of being absorbed.
+PAGE_MARGIN = 2.0    # levels of 255 above the measured noise floor that still counts as the page
+FULL_MARGIN = 10.0   # levels above the floor that counts as the cover at full opacity
 
 
 def read_frames(d):
@@ -177,6 +179,30 @@ def main():
         print('FADE_BLEND=none')
         return 2
 
+    # The instrument's noise floor, measured on this run: two frames that are both bare page.
+    if len(after) < 2:
+        print('NOT MEASURED: this burst has only %d frame after the cover was gone, and two are '
+              'needed to measure the instrument\'s own noise floor - the comparison would rest on a '
+              'threshold nobody calibrated' % len(after))
+        print('FADE_BLEND=none')
+        return 2
+    qj, qub = after[1]
+    qpath = os.path.join(d, 'f%02d.png' % qj)
+    floor = rmse(ppath, qpath) if os.path.exists(qpath) else None
+    if floor is None:
+        print('NOT MEASURED: the noise floor could not be measured from f%02d and f%02d'
+              % (pj, qj))
+        print('FADE_BLEND=none')
+        return 2
+    page_thr = floor + PAGE_MARGIN
+    full_thr = floor + FULL_MARGIN
+    print('noise floor: two bare-page frames (f%02d, f%02d) differ by RMSE %.2f of 255, so this run '
+          'calls the page at %.2f and the full cover at %.2f'
+          % (pj, qj, floor, page_thr, full_thr))
+    print('FADE_NOISE_FLOOR=%.2f' % floor)
+    print('FADE_PAGE_THR=%.2f' % page_thr)
+    print('FADE_FULL_THR=%.2f' % full_thr)
+
     d_page = rmse(fpath, ppath)
     fpath_fill = fill_image(fpath, os.path.join(d, 'fill-%02d.png' % i))
     d_fill = rmse(fpath, fpath_fill) if fpath_fill else None
@@ -192,13 +218,13 @@ def main():
     if d_fill is not None:
         print('FADE_BLEND_RMSE_FILL=%.2f' % d_fill)
 
-    if d_page <= PAGE_RMSE:
+    if d_page <= page_thr:
         print('FAIL: f%02d was taken %d ms into the app\'s own fade window and it is the bare page '
               '(%d ms from the frame it is compared with, RMSE %.2f): the cover was gone before the '
               'fade window closed, which is a cut' % (i, at, pub - ub, d_page))
         print('FADE_BLEND=page')
         return 1
-    if d_fill is not None and d_fill <= FULL_RMSE:
+    if d_fill is not None and d_fill <= full_thr:
         print('NOT MEASURED: f%02d was taken %d ms into the fade window and it is the cover at full '
               'opacity (RMSE %.2f from the flat fill): the window moved under the stamp, or the fade '
               'had not begun. That is not a pass.'
