@@ -53,6 +53,9 @@ public class LucidControlService extends AccessibilityService {
         LucidControlService s = instance;
         if (s == null) return false;
         if (android.os.Build.VERSION.SDK_INT < 24) return false;
+        /* Said as his action, because it is: the unbind that follows this call is caused by this line,
+           not by the system taking the service away, and the two must not read the same in the log. */
+        ControlEngine.get(s).stop("you turned phone control off");
         try {
             s.disableSelf();
             Log.i(TAG, "service disabled itself on request");
