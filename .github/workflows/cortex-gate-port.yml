@@ -57,6 +57,17 @@ jobs:
           cp "$found" .
           sha256sum CORTEX-*Android-*.apk
 
+      - name: The package the APK declares
+        run: |
+          set -e
+          # The gate is told the package its artifact declares, read from the binary manifest, rather than
+          # defaulting to a guess: a wrong id still runs, and every install, launch, grant and comparison
+          # below would then be about an app nobody built while the result read like a measurement.
+          PKG=$(python3 cortex-android-src/gate-port/apk-package.py "$(ls CORTEX-Android-*.apk | head -1)")
+          test -n "$PKG" || { echo "FAIL: the package id could not be read from the APK's manifest, so nothing below can say which app it measured"; exit 1; }
+          echo "the APK declares $PKG"
+          echo "PKG=$PKG" >> "$GITHUB_ENV"
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'

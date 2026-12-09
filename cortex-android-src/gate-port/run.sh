@@ -28,8 +28,13 @@ set -euo pipefail
 mkdir -p ev
 
 APK=$(ls CORTEX-Android-*.apk | head -1)
-PKG=com.aethon.omniverse
+# The package is the APK's own, read from its binary manifest by gate-port/apk-package.py and passed in.
+# A hardcoded id is a default with the evidence removed: the install, the launch, the grants and every
+# comparison below would be about a package that may not be the one under test, and the run would still
+# read like a measurement of the app.
+PKG=${PKG:?run.sh needs PKG - the package the APK declares, e.g. from gate-port/apk-package.py}
 ACT=$PKG/.MainActivity
+export PKG ACT
 
 in_front() {
   adb shell dumpsys window > /tmp/cortex-window.txt 2>/dev/null || true
@@ -456,7 +461,7 @@ if [ "${LAUNCH_SAME_AS_PAGE:-0}" = 1 ]; then
   if [ $rc -eq 3 ]; then
     for attempt in 1 2; do
       echo "--- launch surface, attempt $attempt: recording the launch at 360x640 (the loop missed it)"
-      adb shell am force-stop "${PKG:-${ACT%%/*}}" >/dev/null 2>&1 || true
+      adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
       sleep 2
       CAPTURE_MODE=video CAPTURE_SIZE=360x640 CAPTURE_SECONDS=8 FRAMES=40 \
         ACT="$ACT" AM_EXTRA="--ez aethon_console_probe true" \

@@ -14,7 +14,7 @@
 set -uo pipefail
 mkdir -p ev
 APK=$(ls CORTEX-*Android-*.apk 2>/dev/null | head -1)
-PKG=${PKG:-com.aethon.omniverse}
+PKG=${PKG:?cortex-checks.sh needs PKG - the package the APK declares, e.g. from gate-port/apk-package.py}
 ACT=${ACT:-$PKG/.MainActivity}
 FAILS=0; UNMEASURED=0
 fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }

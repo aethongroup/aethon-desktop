@@ -15,6 +15,13 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
+# The package is the APK's own, passed in by the caller (gate-port/apk-package.py). A guessed id would
+# read the microphone dialog of an app this run did not measure and call it this app's.
+PKG = os.environ.get("PKG", "")
+if not PKG:
+    print("FAIL: mic-proof.py needs PKG - the package the APK declares (gate-port/apk-package.py)", file=sys.stderr)
+    sys.exit(2)
+
 OVERLAY = ["Got it", "OK", "تمام", "فهمت", "حسنا"]
 ALLOW = [
     "While using the app",
@@ -60,7 +67,7 @@ def shot(path):
 
 
 def diag(label):
-    pid = adb("shell", "pidof", os.environ.get("PKG", "com.aethon.omniverse")).strip()
+    pid = adb("shell", "pidof", PKG).strip()
     print("%s: app pid=%s" % (label, pid if pid else "GONE"))
     adb("shell", "dumpsys", "activity", "activities")
     top = adb("shell", "dumpsys", "activity", "activities")

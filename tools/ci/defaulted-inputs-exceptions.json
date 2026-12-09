@@ -88,11 +88,6 @@
   },
   {
    "file": "cortex-android-src/gate-port/cortex-checks.sh",
-   "var": "PKG",
-   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-  },
-  {
-   "file": "cortex-android-src/gate-port/cortex-checks.sh",
    "var": "TOP",
    "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
   },
@@ -112,11 +107,6 @@
    "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
   },
   {
-   "file": "cortex-android-src/gate-port/cutout.sh",
-   "var": "PKG",
-   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-  },
-  {
    "file": "cortex-android-src/gate-port/opening.sh",
    "var": "ACT",
    "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
@@ -129,11 +119,6 @@
   {
    "file": "cortex-android-src/gate-port/opening.sh",
    "var": "D",
-   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-  },
-  {
-   "file": "cortex-android-src/gate-port/opening.sh",
-   "var": "PKG",
    "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
   },
   {
@@ -164,11 +149,6 @@
   {
    "file": "cortex-android-src/gate-port/run.sh",
    "var": "PID",
-   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-  },
-  {
-   "file": "cortex-android-src/gate-port/run.sh",
-   "var": "PKG",
    "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
   },
   {

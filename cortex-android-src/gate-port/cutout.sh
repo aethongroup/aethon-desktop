@@ -9,7 +9,7 @@ set -u
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
 # The ported gate kept the Al-Mahdi package here, so this measured the wrong app.
-PKG=${PKG:-com.aethon.omniverse}
+PKG=${PKG:?cutout.sh needs PKG - the package the APK declares, e.g. from gate-port/apk-package.py}
 APK=${APK:-$(ls "$ROOT"/Almahdy-Android-*.apk 2>/dev/null | head -1)}
 EV=ev
 mkdir -p "$EV"
