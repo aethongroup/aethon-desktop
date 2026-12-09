@@ -265,12 +265,10 @@ jobs:
             | python3 -c "import json,sys;print(json.load(sys.stdin).get('deployed_at','unknown'))" 2>/dev/null) \
             || DEPLOYED_AT=unknown
           echo "fetch timing: packed $SHELL_BUILD at $FETCH_AT; that deployment's build.json says deployed_at ${DEPLOYED_AT:-unknown}"
-          if [ -n "$FETCHED_FROM" ] && [ "$FETCHED_FROM" != "$SITE" ]; then
-            echo "note: this job assembles with $SITE, not the $FETCHED_FROM it fetched from"
-          fi
+          echo "package records its origin as ${FETCHED_FROM:-$SITE}"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME"
+            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME"
       - name: Build the Windows installer
         shell: bash
         run: |
@@ -348,12 +346,10 @@ jobs:
             | python3 -c "import json,sys;print(json.load(sys.stdin).get('deployed_at','unknown'))" 2>/dev/null) \
             || DEPLOYED_AT=unknown
           echo "fetch timing: packed $SHELL_BUILD at $FETCH_AT; that deployment's build.json says deployed_at ${DEPLOYED_AT:-unknown}"
-          if [ -n "$FETCHED_FROM" ] && [ "$FETCHED_FROM" != "$SITE" ]; then
-            echo "note: this job assembles with $SITE, not the $FETCHED_FROM it fetched from"
-          fi
+          echo "package records its origin as ${FETCHED_FROM:-$SITE}"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME"
+            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME"
       - name: Build the macOS images
         run: |
           set -e
