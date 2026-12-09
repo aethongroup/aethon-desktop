@@ -71,6 +71,7 @@ on:
       icon: { required: true, type: string }
       fetcher: { required: true, type: string }
       background: { required: false, type: string, default: '#05070f' }
+      serve_scheme: { required: false, type: string, default: '' }
       expected_shell: { required: false, type: string, default: '' }
 
 permissions:
