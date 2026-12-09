@@ -58,6 +58,9 @@ def screencap(path):
     return os.path.getsize(path)
 
 
+FRONT_LINE = ['']      # the raw line the last focused_package() parsed, for the failure message
+
+
 def focused_package():
     """The package whose window is in front, or '' when the device will not say.
 
@@ -69,6 +72,7 @@ def focused_package():
                 'adb shell dumpsys activity activities 2>/dev/null | grep -m1 mResumedActivity'):
         out = A.sh(cmd) or ''
         if out.strip():
+            FRONT_LINE[0] = out.strip()[:200]
             print('  front: %s' % out.strip()[:160])
             m = re.search(r'([A-Za-z][A-Za-z0-9_.]+)/[A-Za-z0-9_.$]+', out)
             if m:
@@ -127,8 +131,9 @@ def main():
         front = focused_package()
         if want and front != want:
             print('%s: FAIL the app is not what is on the glass (%s, expected %r); a frame of another '
-                  'app is not a frame of this one'
-                  % (mode, 'the device named no foreground window' if not front else 'front=%r' % front, want))
+                  'window is not a frame of this app. The device named: %s'
+                  % (mode, 'the device named no foreground window' if not front else 'front=%r' % front,
+                     want, FRONT_LINE[0] or 'nothing'))
             return 1
         path = os.path.join(OUT, '%s-%s.png' % (LANG or 'xx', mode))
         size = screencap(path)
