@@ -2,14 +2,14 @@
   "product": "Nur",
   "slug": "nur",
   "count": 290,
-  "bytes": 16059294,
-  "deployment_url": "https://60c4b9db.nur-bpc.pages.dev",
+  "bytes": 16062189,
+  "deployment_url": "https://28b050d2.nur-bpc.pages.dev",
   "note": "generated from the built bundle by desktop_manifest.py; fetch from deployment_url, which serves exactly these bytes, and refuse any file whose length or sha256 differs",
   "build": {
-    "stamp": "nur-web-v96",
+    "stamp": "nur-web-v97",
     "files": 290,
-    "bytes": 16059294,
-    "digest": "a92d8f5449bf12f5dfa8267e1e2b6dd1a88eabbdfdf05378c1bc845dd6246fc7"
+    "bytes": 16062189,
+    "digest": "817a173a7992a28bf64acf05c8153afc34850c79f9b04612be9c8c7641535d8a"
   },
   "files": [
     {
@@ -24,13 +24,13 @@
     },
     {
       "path": "app.css",
-      "bytes": 59825,
-      "sha256": "568a2695178ba6dae6916c93a6bc47828db717504bef8d55e40650b2c556fe63"
+      "bytes": 60287,
+      "sha256": "01bd0af4d29f6dea839cc64e9d76dfc17b13315809f5ecfb785e3dce4b3465bb"
     },
     {
       "path": "app.js",
-      "bytes": 87645,
-      "sha256": "52b1b452b0adf27229096ba5bce96610eb956a5199422b97ff379d37675966f5"
+      "bytes": 90078,
+      "sha256": "a036b19e9edb2281ab65ba91942416b2855786dfb33dae61b435c7fcdcab0a2d"
     },
     {
       "path": "data/adhkar.js",
@@ -1410,7 +1410,7 @@
     {
       "path": "index.html",
       "bytes": 69251,
-      "sha256": "22cbecdacc05f62ba39d84ac28d4d35c8d8b24f6241254e17efd88460c4dd9d2"
+      "sha256": "5a865b049d10000f4622cf511f5ae74639ded34612376c67a15d28616bf1e279"
     },
     {
       "path": "look.html",
@@ -1460,7 +1460,7 @@
     {
       "path": "sw.js",
       "bytes": 3157,
-      "sha256": "89e6dda40c3c46f0bab9a864f4c72a8e179caf0ead5e497d232fd8870f0ac083"
+      "sha256": "cd3e65fa55d72d91057efd67d0d137f14c32abd2a935369f71536f16dc11c148"
     }
   ]
 }
