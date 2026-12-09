@@ -162,13 +162,13 @@
   });
 
   /* ---------- share a link to a story, a surah, a verse ---------- */
-  function flash(msg) {
+  function flash(msg, ms) {
     var d = document.getElementById('nurFlash');
     if (!d) { d = document.createElement('div'); d.id = 'nurFlash'; d.className = 'nur-flash'; d.setAttribute('role', 'status'); document.body.appendChild(d); }
     d.textContent = msg;
     d.classList.add('is-on');
     clearTimeout(flash._t);
-    flash._t = setTimeout(function () { d.classList.remove('is-on'); }, 1900);
+    flash._t = setTimeout(function () { d.classList.remove('is-on'); }, ms || 1900);
   }
   function legacyCopy(txt, done) {
     var ta = document.createElement('textarea');
@@ -1197,8 +1197,24 @@
   /* ---------- audio ---------- */
   var audio = document.getElementById('audio');
 
+  /* one line under the verse title for a playback problem; empty means no problem */
+  function playerMsg(txt) {
+    var pl = document.getElementById('player');
+    if (!pl) return;
+    var el = document.getElementById('pMsg');
+    if (!el) {
+      el = document.createElement('p');
+      el.id = 'pMsg'; el.className = 'p-msg';
+      var sub = document.getElementById('pSub');
+      if (sub && sub.parentNode) sub.parentNode.insertBefore(el, sub.nextSibling); else pl.appendChild(el);
+    }
+    el.textContent = txt || '';
+    el.hidden = !txt;
+  }
+
   function select(i, autoplay) {
     if (!state.queue.length) return;
+    playerMsg('');
     i = Math.max(0, Math.min(i, state.queue.length - 1));
     state.idx = i;
     var a = state.queue[i];
@@ -1243,7 +1259,7 @@
     $('#bar').setAttribute('aria-valuenow', String(Math.round(pct)));
   }
 
-  audio.addEventListener('playing', function () { errRetry = null; var b = $('#playBtn'); if (b) b.classList.remove('is-loading'); });
+  audio.addEventListener('playing', function () { errRetry = null; playerMsg(''); var b = $('#playBtn'); if (b) b.classList.remove('is-loading'); });
   audio.addEventListener('play', function () { setPlaying(true); });
   audio.addEventListener('pause', function () { setPlaying(false); });
   audio.addEventListener('timeupdate', function () {
@@ -1266,7 +1282,13 @@
       var was = state.playing;
       audio.load();
       if (was) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); }
+      return;
     }
+    /* silent failure is the worst state on a phone: say what happened and what to do.
+       The line stays under the verse title until playback works or another verse is chosen. */
+    if (src) playerMsg(state.lang === 'ar'
+      ? '\u062a\u0639\u0630\u0651\u0631 \u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u062a\u0644\u0627\u0648\u0629. \u062a\u062d\u0642\u0651\u0642 \u0645\u0646 \u0627\u0644\u0627\u062a\u0635\u0627\u0644\u060c \u0623\u0648 \u0646\u0632\u0651\u0644 \u0627\u0644\u0633\u0648\u0631\u0629 \u0644\u0644\u0627\u0633\u062a\u0645\u0627\u0639 \u0628\u0644\u0627 \u0625\u0646\u062a\u0631\u0646\u062a.'
+      : 'Could not play the recitation. Check your connection, or download this surah for offline listening.');
   });
 
   /* ---------- events ---------- */
@@ -1467,6 +1489,8 @@
       var dl = document.getElementById('recDlg'); if (dl) dl.close();
       var nm = document.querySelector('.rec-name'); if (nm) nm.textContent = reciterName();
       if (state.story && state.queue.length) select(state.idx, state.playing);
+      /* saved audio belongs to a reciter, so the download card must re-check after a switch */
+      if (window.NUR_OFF) window.NUR_OFF.refresh();
       return;
     }
     if (e.target.closest('#langBtn')) { setLang(state.lang === 'ar' ? 'en' : 'ar'); return; }

@@ -1028,3 +1028,5 @@ html[data-theme="dark"] .mp-frame{--gold-ink:#8a6220}
 .off-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .off-note{font-size:.8rem;opacity:.75;margin-top:6px}
 @media (prefers-reduced-motion: reduce){.off-bar i{transition:none}}
+
+.p-msg{font-size:.74rem;color:var(--muted);margin:2px 0 0;max-width:30ch;line-height:1.35}
