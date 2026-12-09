@@ -746,6 +746,10 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
+      # The last step in this job runs tools/release/feed-diff.mjs, and a job's workspace starts empty: with
+      # no checkout the file is not there and the shell says "No such file or directory". The step is gated on
+      # a publishing run with a passing updater proof, which is why it had never run before the check found it.
+      - uses: actions/checkout@v4
       - name: A publishing run must have measured the updater proof
         shell: bash
         env:

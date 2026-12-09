@@ -163,7 +163,12 @@ function checkExternalRoot(dir, pin) {
 export function checkTree(root, surfaces, pin, templatePath) {
   const fail = [];
   const canon = pinUrl(pin);
-  const template = fs.existsSync(templatePath) ? fs.readFileSync(templatePath) : null;
+  // Read it, or say which file could not be read. A null here used to mean "no template", and the only rule
+  // that noticed was R6, which runs for surfaces whose page is the template - so a missing template passed
+  // the moment the surface list did not name one, and the copies it is supposed to hold were never compared.
+  let template = null;
+  try { template = fs.readFileSync(templatePath); }
+  catch (e) { fail.push(`R6 the page template ${path.relative(root, templatePath)} could not be read (${e.code || e.message}), so no copy of it was measured`); }
 
   for (const s of surfaces) {
     const dir = path.join(root, s.dir);

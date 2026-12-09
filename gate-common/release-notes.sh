@@ -43,7 +43,7 @@ stamp_of() (
   # the trap itself die with "dir: unbound variable" - which is what a macOS leg printed tonight, in place of
   # the reason its dmg could not be read. The trap is armed only once there is something to remove.
   dir=$(mktemp -d "${TMPDIR:-/tmp}/stamp.XXXXXX") || { echo "could not make a scratch directory under ${TMPDIR:-/tmp}" >&2; return 1; }
-  trap 'rm -rf "${dir:-}"' EXIT
+  trap 'rm -rf "$dir"' EXIT
   echo "reading a stamp out of $file (scratch $dir)" >&2
   case "$file" in
     *.deb)
