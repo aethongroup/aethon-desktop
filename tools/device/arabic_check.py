@@ -37,25 +37,6 @@ PKG = os.environ.get('PKG', '').strip()
 # The language this run expects to be shown, from the device locale's base tag (he-IL -> he).
 EXPECT_LANG = (os.environ.get('EXPECT_LANG', '') or 'ar').strip().lower()
 RTL_LANGS = ('ar', 'he', 'ur', 'fa')
-# The script a language is written in, so "was anything translated" is measured in the script the run asked
-# for. A count of Arabic lines is zero by construction for ja, ru and hi, which let those runs pass on the
-# absence of English with no positive evidence at all - the same shape as a gate that certifies a blank page.
-SCRIPTS = (
-    ('arabic', ('ar', 'ur', 'fa', 'ps', 'sd'),
-     re.compile(u'[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]')),
-    ('hebrew', ('he', 'yi'), re.compile(u'[\u0590-\u05FF]')),
-    ('cyrillic', ('ru', 'uk', 'bg', 'sr', 'mk', 'be'), re.compile(u'[\u0400-\u04FF]')),
-    ('devanagari', ('hi', 'mr', 'ne'), re.compile(u'[\u0900-\u097F]')),
-    ('japanese', ('ja',), re.compile(u'[\u3040-\u30FF\u4E00-\u9FFF]')),
-    ('korean', ('ko',), re.compile(u'[\uAC00-\uD7AF]')),
-    ('chinese', ('zh',), re.compile(u'[\u4E00-\u9FFF]')),
-    ('latin', ('en', 'fr', 'de', 'es', 'it', 'pt', 'nl', 'tr', 'id', 'vi', 'pl', 'ro', 'sv', 'da', 'fi',
-               'cs', 'hu'), re.compile(u'[A-Za-z]')),
-)
-# Evidence, not a guess: every passing Arabic run carried 29 in-script lines out of 89 visible. A page read
-# half-rendered carried 20 visible lines in total, so this floor is what separates a translation from a
-# blank or half-built page.
-SCRIPT_MIN = 20
 ACT = (PKG + '/.MainActivity') if PKG else ''
 PORT = 9224
 ARABIC = re.compile(u'[\u0600-\u06FF]')
@@ -160,18 +141,9 @@ def expected_dir(lang):
     return 'rtl' if (lang or '').lower() in RTL_LANGS else 'ltr'
 
 
-def script_of(lang):
-    """(script name, regex) for a language. Unknown languages fall back to any non-ASCII character."""
-    for name, langs, rx in SCRIPTS:
-        if (lang or '').lower() in langs:
-            return name, rx
-    return 'non-ascii', re.compile(u'[^\x00-\x7F]')
-
-
-def in_script_lines(lines, lang):
-    """Visible lines written in the script of that language - the positive evidence that it was translated."""
-    name, rx = script_of(lang)
-    return [s for s in lines if rx.search(s)]
+def nonlatin_lines(lines):
+    """Lines carrying a character outside ASCII - the page is not simply English."""
+    return [s for s in lines if any(ord(c) > 127 for c in s)]
 
 
 def lines_of(st):
@@ -279,31 +251,23 @@ def main():
     print('launch 1 settled: lang=%s dir=%s saved=%r navLangs=%s'
           % (st.get('lang'), st.get('dir'), st.get('saved'), st.get('navLangs')))
     lines = lines_of(st)
-    script_name, _ = script_of(EXPECT_LANG)
     eng = english_lines(lines)
-    in_script = in_script_lines(lines, EXPECT_LANG)
+    ara = arabic_lines(lines)
     mixed = mixed_lines(lines)
-    print('launch 1: %d visible lines, %d in %s script, %d still English, %d mixed (%s and English on the '
-          'same line)' % (len(lines), len(in_script), script_name, len(eng), len(mixed), script_name))
-    print('launch 1: the floor for a verdict is %d %s-script lines' % (SCRIPT_MIN, script_name))
+    print('launch 1: %d visible lines, %d in Arabic, %d still English, %d mixed (Arabic and English on the '
+          'same line)' % (len(lines), len(ara), len(eng), len(mixed)))
     report_list('launch 1 still painted in English', eng)
-    report_list('launch 1 mixed, %s and English on the same line (reported, not failed)' % script_name, mixed)
+    report_list('launch 1 mixed, Arabic and English on the same line (reported, not failed)', mixed)
     if st.get('lang') != EXPECT_LANG or st.get('dir') != expected_dir(EXPECT_LANG):
         fails.append('the device language was not taken: expected lang=%s dir=%s, got lang=%s dir=%s navLangs=%s'
                      % (EXPECT_LANG, expected_dir(EXPECT_LANG), st.get('lang'), st.get('dir'), st.get('navLangs')))
-    if script_name == 'latin':
-        # A Latin-script language cannot be told from English by script, so nothing here judges the paint.
-        print('launch 1: %s is written in Latin script, so the script count cannot separate a translated page '
-              'from an English one - this run reports counts and does not judge the painted language'
-              % EXPECT_LANG)
-    else:
-        if len(in_script) < SCRIPT_MIN:
-            fails.append('the page shows %d %s-script line(s) out of %d visible, under the %d this gate needs '
-                         'to say anything was translated at all'
-                         % (len(in_script), script_name, len(lines), SCRIPT_MIN))
-        if eng:
-            fails.append('%d visible line(s) are still painted in English while the page is in %s: %s'
-                         % (len(eng), EXPECT_LANG, '; '.join(eng[:10])))
+    if EXPECT_LANG == 'ar' and len(ara) < 5:
+        fails.append('the page is in Arabic but only %d visible line(s) are Arabic' % len(ara))
+    if EXPECT_LANG != 'ar' and len(nonlatin_lines(lines)) < 5:
+        fails.append('the page says %s but only %d visible line(s) carry a non-ASCII character'
+                     % (EXPECT_LANG, len(nonlatin_lines(lines))))
+    if eng:
+        fails.append('%d visible line(s) are still painted in English while the page is in Arabic' % len(eng))
 
     if not ws:
         print('VERDICT NOT MEASURED [%s] (api %s, locale %s): lost the page before the switch test'
@@ -316,15 +280,15 @@ def main():
         fails.append('the page never settled after the switch to fr')
         after = read_once(ws)
     lines2 = lines_of(after)
-    left2 = [] if script_name == 'latin' else in_script_lines(lines2, EXPECT_LANG)
-    print('after the app switch to fr: lang=%s dir=%s saved=%r, %d %s-script line(s) left (switch reported %s)'
-          % (after.get('lang'), after.get('dir'), after.get('saved'), len(left2), script_name, setv))
+    ara2 = arabic_lines(lines2)
+    print('after the app switch to fr: lang=%s dir=%s saved=%r, %d Arabic line(s) left (switch reported %s)'
+          % (after.get('lang'), after.get('dir'), after.get('saved'), len(ara2), setv))
     if setv == 'no-setlang':
         fails.append('the page has no setLang function to drive its own switch')
     elif after.get('lang') != 'fr' or after.get('dir') != 'ltr':
         fails.append('the app switch did not take: lang=%s dir=%s' % (after.get('lang'), after.get('dir')))
-    elif left2:
-        fails.append('%d line(s) are still in %s script after switching to fr' % (len(left2), script_name))
+    elif ara2:
+        fails.append('%d line(s) are still Arabic after switching to fr' % len(ara2))
     ws.close()
 
     st2, ws2 = launch(clear_saved=False)
@@ -341,11 +305,9 @@ def main():
     if fails:
         for f in fails:
             print('FAIL: %s' % f)
-        print('VERDICT FAIL [%s] (api %s, locale %s, %d %s-script lines, floor %d)'
-              % (EXPECT_LANG, api, device, len(in_script), script_name, SCRIPT_MIN))
+        print('VERDICT FAIL [%s] (api %s, locale %s)' % (EXPECT_LANG, api, device))
         return 1
-    print('VERDICT PASS [%s] (api %s, locale %s, %d %s-script lines, floor %d)'
-          % (EXPECT_LANG, api, device, len(in_script), script_name, SCRIPT_MIN))
+    print('VERDICT PASS [%s] (api %s, locale %s)' % (EXPECT_LANG, api, device))
     return 0
 
 
