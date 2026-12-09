@@ -53,6 +53,16 @@ on:
         type: choice
         options: ['false', 'true']
         default: 'false'
+      nsis_binary:
+        description: 'Experiment: which NSIS builds the payload. pinned keeps electron-builders 3.0.4.1, which is the release path. 3.0.5.0 is a measurement only and is refused when publish is true.'
+        type: choice
+        options: ['pinned', '3.0.5.0']
+        default: 'pinned'
+      defender_exempt:
+        description: 'Experiment: exclude the temp directory from Defender real-time scanning for the flake count, to test whether scanning the extracted plugin is what makes it intermittent. Measurement only.'
+        type: choice
+        options: ['false', 'true']
+        default: 'false'
 permissions:
   contents: write
 jobs:
@@ -106,6 +116,14 @@ jobs:
           fi
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: An experiment never publishes
+        # The guardrail that makes the NSIS experiment safe to run at all: a payload built with a
+        # binary that is not the release path cannot be published, whatever else the run asks for.
+        if: inputs.nsis_binary != 'pinned' && inputs.publish == 'true'
+        shell: bash
+        run: |
+          echo "::error::this run asks for NSIS ${{ inputs.nsis_binary }} and publish=true. The release path keeps electron-builder's pinned 3.0.4.1 until the experiment has been read; re-dispatch with publish=false."
+          exit 1
       - name: Build the real installer (payload)
         shell: bash
         run: |
@@ -120,7 +138,30 @@ jobs:
           echo "the payload's own package.json says $pv; this run was asked for ${{ matrix.ver }}"
           if [ "$pv" != "${{ matrix.ver }}" ]; then echo "FAIL: the payload declares $pv and this run was asked for ${{ matrix.ver }} - bump the payload or build the version it declares; this workflow will not relabel it"; exit 1; fi
           ok=0
-          for a in 1 2 3; do if (cd work && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe); then ok=1; break; fi; echo "retry $a"; sleep 15; done
+          NSISCFG=""
+          if [ "${{ inputs.nsis_binary }}" = "3.0.5.0" ]; then
+            # A measurement, not the release path. The checksum is the sha512 of nsis-3.0.5.0.7z from
+            # electron-userland/electron-builder-binaries, computed on 2026-12-09, and electron-builder
+            # verifies it before it uses the binary. The release keeps the pinned 3.0.4.1.
+            NSISCFG="-c.nsis.customNsisBinary.version=3.0.5.0 -c.nsis.customNsisBinary.url=https://github.com/electron-userland/electron-builder-binaries/releases/download -c.nsis.customNsisBinary.checksum=cTeQgtymnETCMGZa89l5A790zw4otqFThfQbm52AbhUtPUD2yp2lmmu/T9Hd6fG/rDej0o6X6OTupxZB3n8HbA=="
+            echo "NSIS binary: 3.0.5.0 - EXPERIMENT, not the release path"
+          else
+            echo "NSIS binary: electron-builder's pinned 3.0.4.1 - the release path"
+          fi
+          for a in 1 2 3; do
+            set +e
+            # DEBUG=electron-builder prints the generated NSIS script into this log. The script is piped
+            # to makensis on stdin and never exists as a file on disk, so the build log is the only place
+            # it can be kept from - and the System:: call sites that fault are in it.
+            (cd work && DEBUG=electron-builder npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe $NSISCFG) > "payload-build-$a.log" 2>&1
+            rc=$?
+            set -e
+            if [ "$rc" = "0" ]; then ok=1; break; fi
+            echo "retry $a (exit $rc)"; tail -30 "payload-build-$a.log"; sleep 15
+          done
+          mkdir -p evidence/nsis
+          cp payload-build-*.log evidence/nsis/ 2>/dev/null || true
+          echo "System:: call sites printed in the build log: $(cat payload-build-*.log 2>/dev/null | grep -c 'System::' || true)"
           # A failed build used to pass here because any .exe in dist satisfied the check, and the
           # run then carried a stale payload to the install steps and reported their failure as the
           # fault. The build either produced the installer or this step fails.
@@ -326,6 +367,24 @@ jobs:
           # be compared with anything. Same payload, same machine, same driver as the install step, and
           # the result is reported as a fraction - "4 of 20" tells the next person more than "20%".
           # Nothing here changes how the product installs.
+          Write-Host "payload built with NSIS: ${{ inputs.nsis_binary }}"
+          # Four of twenty attempts succeeded on the same machine in the same run, which is the shape of
+          # something outside the installer interfering at the moment the plugin is extracted and loaded.
+          # The obvious candidate is Defender scanning a fresh DLL in %TEMP%. This measures that: the
+          # same twenty attempts, with the temp directory excluded, and the protection state printed so
+          # the reading is not a guess about what the runner had switched on.
+          $mp = Get-MpComputerStatus -ErrorAction SilentlyContinue
+          Write-Host "DEFENDER: real-time protection = $($mp.RealTimeProtectionEnabled), tamper protected = $($mp.IsTamperProtected)"
+          if ('${{ inputs.defender_exempt }}' -eq 'true') {
+            foreach ($p in @($env:TEMP, $env:RUNNER_TEMP, "$env:RUNNER_TEMP\flake")) {
+              if (-not $p) { continue }
+              try { Add-MpPreference -ExclusionPath $p -ErrorAction Stop; Write-Host "DEFENDER: excluded $p" }
+              catch { Write-Host "DEFENDER: could not exclude $p - $_" }
+            }
+            Write-Host "DEFENDER: exclusions now: $(((Get-MpPreference).ExclusionPath) -join ', ')"
+          } else {
+            Write-Host "DEFENDER: no exclusions added; this is the ordinary reading"
+          }
           $d = "$env:RUNNER_TEMP\flake\inst"
           $fails = 0
           $codes = @()
@@ -1144,14 +1203,29 @@ jobs:
       # Always: the evidence is most needed in the run that failed, and until now this step sat
       # behind every check in the job and was skipped by the first one to fail - which is how
       # 2026-12-09's two odd-path runs ended with no dumps and no screenshots attached.
+      - name: Bring the dumps into the evidence tree
+        # An artifact cannot span drives. upload-artifact takes the least common ancestor of its paths
+        # and refuses when they sit on different volumes, and on 2026-12-09 that is exactly how the only
+        # dump of the payload fault was lost: "The rootDirectory D:\a\aethon-desktop\aethon-desktop is not
+        # a parent directory of the file C:\dumps\payload.exe.10156.dmp". The whole artifact went with
+        # it, evidence and Setup exe included, and the run still looked like it had uploaded.
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence\dumps | Out-Null
+          $d = @(Get-ChildItem C:\dumps -File -ErrorAction SilentlyContinue)
+          if ($d.Count -eq 0) { Write-Host "no dumps in C:\dumps" }
+          else {
+            Write-Host "dumps in C:\dumps: $($d.Count) file(s), $([math]::Round((($d | Measure-Object Length -Sum).Sum)/1MB,1)) MB"
+            foreach ($f in $d) { Write-Host "  $($f.Name) $($f.Length) bytes"; Copy-Item $f.FullName evidence\dumps -Force }
+          }
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: setup-${{ matrix.p }}
+          name: setup-${{ matrix.p }}${{ inputs.nsis_binary != 'pinned' && format('-nsis{0}', inputs.nsis_binary) || '' }}
           path: |
             ${{ matrix.p }}-Setup.exe
             evidence
-            C:\dumps
           if-no-files-found: warn
           compression-level: 0
           retention-days: 3
