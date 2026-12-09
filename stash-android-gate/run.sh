@@ -17,6 +17,16 @@ shot() { # $1 = name
   [ "$sz" -gt 0 ] && sha256sum "ev/$1.png" >> ev/shots.sha256
   [ "$sz" -gt 1000 ] || fail "the screencap for $1 came back empty ($sz bytes), so there is no photograph of that screen"
 }
+pswatch() { # $1 = label -> ev/ps-$1.txt and a count in ev/ps-counts.txt
+  # The engine is a forked child of the app (libpython.so). A stall with no child at all is a
+  # different failure from a child that exists and says nothing, and the two look identical in a
+  # screenshot. One ps line turns the silence into a fact.
+  adb shell ps -A 2>/dev/null | grep -i libpython > "ev/ps-$1.txt" 2>/dev/null || true
+  local n; n=$(grep -c . "ev/ps-$1.txt" 2>/dev/null || true); n=${n:-0}
+  note "engine child processes at $1: $n"
+  if [ "$n" -gt 0 ]; then sed 's/^/    /' "ev/ps-$1.txt"; fi
+  echo "$1 $n" >> ev/ps-counts.txt
+}
 ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml "ev/ui-$1.xml" >/dev/null 2>&1 || true
@@ -177,6 +187,7 @@ PY
     # A tap is not a download. The only line that proves the app was asked for a format is the engine's
     # own probe, which the sheet's thread writes after it initialises; without it the sheet never
     # opened and nothing landing says nothing about the app.
+    pswatch after-tap
     adb logcat -d -s STASH:V > ev/logcat-after-tap.txt 2>/dev/null || true
     if ! grep -q 'probe ' ev/logcat-after-tap.txt; then
       sleep 10
@@ -228,7 +239,14 @@ PY
     adb shell input tap "$1" "$2"; sleep 3
     shot 05-format-tapped
     note "tapped the format row: $FMT"
-    for i in 1 2 3 4 5 6; do sleep 10; shot "05-wait-$i"; ui "05-wait-$i"; done
+    for i in 1 2 3 4 5 6; do sleep 10; shot "05-wait-$i"; ui "05-wait-$i"; pswatch "05-wait-$i"; done
+    CHILDREN=$(awk '{s+=$2} END {print s+0}' ev/ps-counts.txt 2>/dev/null); CHILDREN=${CHILDREN:-0}
+    note "engine child processes seen while waiting: $CHILDREN (ev/ps-counts.txt)"
+    if [ "$CHILDREN" -eq 0 ]; then
+      note "VERDICT: no libpython child existed at any point while the sheet was waiting, so the engine was never spawned or was reaped before it could answer - this is not the engine being slow"
+    else
+      note "VERDICT: a libpython child existed while the sheet was waiting, so the engine was alive and is where the time went"
+    fi
   fi
 fi
 
