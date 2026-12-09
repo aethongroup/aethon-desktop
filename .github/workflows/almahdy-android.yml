@@ -314,6 +314,9 @@ jobs:
           # The gate has no default host: it measures what the caller names. The store is named
           # here, at the call site, so a run of this workflow cannot drift onto another host.
           SITE: ${{ inputs.site || 'https://almahdy-store.pages.dev' }}
+          # The published build the upgrade path installs first. It is the version the phone in his
+          # hand is expected to carry, and the gate refuses to guess it.
+          PREV_VER: '1.0.21'
         with:
           script: ALMAHDY_FAST=${{ inputs.fast }} bash almahdy-android-src/gate/run.sh
           audio: 'true'
