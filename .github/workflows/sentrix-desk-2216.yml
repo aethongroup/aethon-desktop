@@ -244,7 +244,40 @@ jobs:
               Get-ChildItem $PWD -Filter '*Payload*' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("  {0} {1}" -f $_.Name, $_.Length) }
               Write-Host "--- written into $dir since the setup started:"
               Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $t0 } | Select-Object -First 20 | ForEach-Object { Write-Host ("  {0} {1}" -f $_.FullName.Replace($dir, ''), $_.Length) }
-              $p.Kill(); Show-Hook $dir; throw "new setup timed out after 600 s"
+              # A UAC prompt lives on the secure desktop: a normal window enumeration from inside the session
+              # cannot see it, so "alive, titled, wrote nothing for ten minutes" is also exactly what an installer
+              # waiting for consent looks like. Name the windows this session can see, and say where consent.exe and
+              # the two tokens sit. The process filter above already lists anything named consent, so read both: a
+              # filter that matched nothing and an enumeration that found nothing are two readings of the same second.
+              try {
+                if (-not ("Win.Api" -as [type])) { Add-Type -Namespace Win -Name Api -MemberDefinition 'public delegate bool EnumWindowsProc(IntPtr h, IntPtr l); [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc cb, IntPtr l); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);' }
+                Write-Host "--- top-level windows this session can see (pid, visible, class, title):"
+                $script:wseen = 0
+                [Win.Api]::EnumWindows({ param($h,$l)
+                  $t = New-Object System.Text.StringBuilder 512; [void][Win.Api]::GetWindowText($h,$t,512)
+                  $c = New-Object System.Text.StringBuilder 256; [void][Win.Api]::GetClassName($h,$c,256)
+                  $wpid = [uint32]0; [void][Win.Api]::GetWindowThreadProcessId($h,[ref]$wpid)
+                  $vis = [Win.Api]::IsWindowVisible($h)
+                  if ($t.Length -gt 0 -or $c.ToString() -eq '#32770') {
+                    $script:wseen++
+                    Write-Host ("  pid={0} visible={1} class={2} title={3}" -f $wpid,$vis,$c.ToString(),$t.ToString())
+                  }
+                  return $true }, [IntPtr]::Zero) | Out-Null
+                if ($script:wseen -eq 0) { Write-Host "  none: no top-level window with a title, and no dialog box, was enumerable from this session" }
+              } catch { Write-Host "--- the window enumeration itself failed: $($_.Exception.Message)" }
+              Write-Host "--- consent.exe:"
+              $consent = @(Get-Process consent -ErrorAction SilentlyContinue)
+              if ($consent.Count -eq 0) { Write-Host "  not running at this second" } else { $consent | ForEach-Object { Write-Host ("  pid={0} session={1} started={2}" -f $_.Id,$_.SessionId,$_.StartTime) } }
+              Write-Host "--- integrity and session:"
+              $me = Get-Process -Id $PID
+              $mylabel = ((whoami /groups | Select-String "Mandatory Label") -join " ").Trim()
+              Write-Host ("  harness: pid={0} session={1} {2}" -f $me.Id,$me.SessionId,$mylabel)
+              $sp = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+              if ($sp) {
+                Write-Host ("  setup:   pid={0} session={1}" -f $sp.Id,$sp.SessionId)
+                Write-Host ("  same session as the harness: {0}" -f ($sp.SessionId -eq $me.SessionId))
+              } else { Write-Host "  setup:   the process is gone by the time this printed" }
+                            $p.Kill(); Show-Hook $dir; throw "new setup timed out after 600 s"
             }
             Start-Sleep -Seconds 3
           }
