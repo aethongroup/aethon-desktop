@@ -154,7 +154,14 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force evidence\update | Out-Null
           $old = "$PWD\Sentrix-old-Setup.exe"
-          Invoke-WebRequest -Uri "https://github.com/aethongroup/aethon-desktop/releases/download/sentrix-v2.2.13/Sentrix-Setup.exe" -OutFile $old
+          # sentrix-v2.2.13 carries IDENT-Setup-2.2.13.exe, not Sentrix-Setup.exe, so this URL was a 404.
+          # The last build that still carried the old name is sentrix-v2.2.12. The size is pinned so a
+          # truncated or re-uploaded fixture fails here with both numbers, not later inside the install.
+          $oldRel = "sentrix-v2.2.12"; $oldAsset = "Sentrix-Setup.exe"; $oldWant = 96862720
+          Invoke-WebRequest -Uri "https://github.com/aethongroup/aethon-desktop/releases/download/$oldRel/$oldAsset" -OutFile $old
+          $oldLen = (Get-Item $old).Length
+          Write-Host "old-build fixture: $oldRel/$oldAsset $oldLen bytes"
+          if ($oldLen -ne $oldWant) { throw "the old-build fixture is not the release asset: $oldRel/$oldAsset is $oldLen bytes, expected $oldWant" }
           $dir = "$env:RUNNER_TEMP\upd"
           $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
           function Entries([string]$pat) { Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like $pat } }
