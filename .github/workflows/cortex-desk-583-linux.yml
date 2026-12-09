@@ -53,7 +53,7 @@ jobs:
           cat web-taken.txt
           test -s "$W/app.js" || { echo "FAIL: the live CORTEX web served an empty app.js"; exit 1; }
           grep -q 'by DATUM' "$W/app.js" || { echo "FAIL: the live CORTEX app.js does not carry the DATUM byline"; exit 1; }
-          test "$(grep -o 'sha256-' "$W/index.html" | wc -l)" -ge 2 || { echo "FAIL: the live index.html carries no integrity attributes"; exit 1; }
+          node tools/release/check-inline-csp.mjs "$W/index.html" || { echo "FAIL: the live index.html inline scripts are not covered by CSP hashes"; exit 1; }
           grep -q 'MutationObserver' "$W/index.html" || { echo "FAIL: the live index.html has no pre-paint theme script"; exit 1; }
           if [ -n "$EXPECT" ]; then
             if [ "$H" != "$EXPECT" ]; then echo "FAIL: packaged web $H does not match the declared $EXPECT"; exit 1; fi
@@ -141,7 +141,7 @@ jobs:
           [ "$AETH" = "0" ] || { echo "FAIL: the title bar still says AETHON ($AETH line(s))"; exit 1; }
           test -f "$R/titlebar.html" && test -f "$R/preload.js" && test -f "$R/tb-preload.js" || { echo "FAIL: the window's own files are missing from the package"; exit 1; }
           node tools/release/requires-guard.mjs --main "$R/main.js" --root "$R" || { echo "FAIL: the packaged main.js loads a file that is not in the package"; exit 1; }
-          python3 -c "import sys;d=open('$R/app/index.html',encoding='utf-8').read();sys.exit(0 if d.count('sha256-')>=2 else 1)" || { echo "FAIL: the packaged index.html lost its integrity attributes"; exit 1; }
+          node tools/release/check-inline-csp.mjs "$R/app/index.html" || { echo "FAIL: the packaged index.html inline scripts are not covered by CSP hashes"; exit 1; }
       - name: Checksums, the tag/version stamp, and the draft
         shell: bash
         env:
