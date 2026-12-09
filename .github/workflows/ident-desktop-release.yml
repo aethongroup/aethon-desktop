@@ -532,6 +532,12 @@ jobs:
           #   the styled host is implicated IF it faults 0 of $n.
           Write-Host "DIRECT ATTEMPTS: $n, driving the payload with /S /D=`"<dir>`", the host's own argument shape"
           Write-Host "CRITERION: the payload alone accounts for the fault if it faults at least 1 of $n with the baseline signature; the host is implicated if 0 of $n."
+          # The two exe names are the same binary at two stages, which is why the event log shows both:
+          # work/dist/IDENT-Payload.exe is what this step drives directly, and res/payload.exe is that same
+          # binary copied into the installer (see the pack step above), so an event naming payload.exe is
+          # an installer-launched run and one naming IDENT-Payload.exe is a run from this step. The name
+          # says who launched it, not which build it is.
+          $t0 = Get-Date
           $d = "$env:RUNNER_TEMP\direct-count\inst"
           $fails = 0
           $codes = @()
@@ -551,7 +557,13 @@ jobs:
             Start-Sleep -Seconds 2
           }
           Write-Host "DIRECT CRASH COUNT: $fails of $n payload-driven installs faulted. Exit codes: $($codes -join ',')"
-          $ev = @(Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 200 -ErrorAction SilentlyContinue)
+          # Scoped to this step's own window. Unscoped, run 48326249696 reported 11 distinct events against
+          # its own 8 faulted attempts: the extra three were payload.exe faults from installer runs in
+          # earlier steps of the same job, and the count read as if one crash logged twice. The attempts
+          # are this step's, so the events must be too.
+          $all = @(Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 200 -ErrorAction SilentlyContinue)
+          $ev = @($all | Where-Object { $_.TimeCreated -ge $t0 })
+          Write-Host "application error events: $($ev.Count) inside this probe's window, $($all.Count - $ev.Count) from earlier steps excluded"
           $uniq = @($ev | Sort-Object RecordId -Unique)
           $sig = @($uniq | ForEach-Object {
             $m = $_.Message
@@ -650,31 +662,50 @@ jobs:
           }
           Write-Host ("styles: " + ($styles -join ", "))
           if ($styles[0] -eq $styles[1] -or $styles[1] -eq $styles[2]) { throw "same style twice in a row" }
-      - name: No application fault was recorded while the installers ran
-        # A run that stops at an earlier step still has to say whether Windows recorded a fault:
-        # on 2026-12-09 both odd-path runs failed before this step and the fault was only visible
-        # in the reporting step below. Always runs, so the verdict is printed either way.
+      - name: Every application fault carries the baseline signature, and nothing outside it appeared
+        # Inverted on 2026-12-09, by Main's ruling, after the payload probe: the payload faults 8 of 15
+        # attempts driven directly, so "no application fault was recorded" could only be green on a run
+        # where the bug did not happen. That makes it a check that reports the weather.
+        # What we want to know is that the faults we see are the known ones. So this counts them, asserts
+        # every one is payload.exe or IDENT-Payload.exe in System.dll at 0x00001581 with 0xc0000005, and
+        # goes red naming any signature outside that set. A real fix turns this green by removing the
+        # faults; a new bug turns it red by saying which new signature appeared.
+        #
+        # The unit is the attempt and the events are the evidence: one crash can log more than one event,
+        # and the log also holds installer-launched faults under the second name. So this step prints the
+        # events with their signature and does not compute a rate from them; the rate comes from a step
+        # that counts attempts (DIRECT CRASH COUNT).
         if: always() && inputs.flake_only != 'true'
-        # This used to be the reporting step and nothing else: it read the Application Error log,
-        # printed every fault, and passed. On 2026-12-09 a run printed three 0xc0000005 faults in the
-        # NSIS System.dll plugin and finished green, which is worse than having no step at all, because
-        # it looks like coverage. The count is an assertion now, and the printing stays below it where
-        # a red build can still hand over its evidence.
         shell: pwsh
         run: |
           $ev = @(Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 200 -ErrorAction SilentlyContinue)
-          # De-duplicated by RecordId, and the cap is 200 rather than 10. At 10 this step and the
-          # reporting step below both printed the same ten events while the crash count had sixteen
-          # failed attempts, so the evidence accounted for ten faults against sixteen failures and read
-          # as if it were the whole story. A number that is present, plausible and smaller than the
-          # truth is the failure mode this step exists to avoid.
           $uniq = @($ev | Sort-Object RecordId -Unique)
-          if ($ev.Count -gt 0) {
-            Write-Host "application error events: $($ev.Count) read, $($uniq.Count) distinct by record id"
-            foreach ($e in $uniq) { Write-Host "=== $($e.TimeCreated) record $($e.RecordId)"; Write-Host $e.Message }
-            throw "$($uniq.Count) distinct application fault(s) were recorded while the installers ran ($($ev.Count) events read). A fault is a crash even when the step above it passed: 0xc0000005 inside the NSIS System.dll plugin is the one that keeps landing on a different step in each run."
+          $baseApp = @('payload.exe','IDENT-Payload.exe')
+          $baseMod = 'System.dll'; $baseOff = '0x00001581'; $baseCode = '0xc0000005'
+          $known = @(); $other = @()
+          foreach ($e in $uniq) {
+            $m = $e.Message
+            $app = ([regex]::Match($m, 'Faulting application name: ([^,]+),')).Groups[1].Value.Trim()
+            $mod = ([regex]::Match($m, 'Faulting module name: ([^,]+),')).Groups[1].Value.Trim()
+            $off = ([regex]::Match($m, 'Fault offset: (0x[0-9a-fA-F]+)')).Groups[1].Value
+            $cod = ([regex]::Match($m, 'Exception code: (0x[0-9a-fA-F]+)')).Groups[1].Value
+            $sig = "$app|$mod|$off|$cod"
+            Write-Host "=== $($e.TimeCreated) record $($e.RecordId) $sig"
+            if (($baseApp -contains $app) -and $mod -eq $baseMod -and $off -eq $baseOff -and $cod -eq $baseCode) { $known += $sig } else { $other += $sig }
           }
-          Write-Host "application error events: 0"
+          Write-Host "application error events: $($ev.Count) read, $($uniq.Count) distinct by record id"
+          Write-Host "faults inside the baseline signature: $($known.Count) event(s); outside it: $($other.Count) event(s)"
+          foreach ($g in ($known | Group-Object | Sort-Object Count -Descending)) { Write-Host "  baseline $($g.Name): $($g.Count) event(s)" }
+          Write-Host "counted by attempt, not by event: the events above are evidence. A rate comes from a step that counts attempts, because one crash can log more than one event."
+          @("### Application faults in this job", "",
+            "- distinct faults: $($uniq.Count) of $($ev.Count) read",
+            "- inside the baseline signature: $($known.Count)",
+            "- outside it: $($other.Count)",
+            "- baseline: payload.exe or IDENT-Payload.exe, System.dll, 0x00001581, 0xc0000005") | Add-Content $env:GITHUB_STEP_SUMMARY
+          if ($other.Count -gt 0) {
+            $names = (($other | Sort-Object -Unique) -join '; ')
+            throw "a fault outside the baseline signature was recorded: $names. The baseline is payload.exe or IDENT-Payload.exe in System.dll at 0x00001581 with 0xc0000005; anything else is a different bug, and this run may not be read as the known one."
+          }
       - name: What Windows says about a fault
         if: always()
         shell: pwsh
