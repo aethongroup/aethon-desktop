@@ -127,16 +127,32 @@ const SCRIPTS = {
   my: /[\u1000-\u109F\uAA60-\uAA7F]/, km: /[\u1780-\u17FF]/,
   ja: /[\u3040-\u30FF\u4E00-\u9FFF]/, zh: /[\u4E00-\u9FFF]/, ko: /[\uAC00-\uD7AF\u1100-\u11FF]/,
 };
-function scriptOk(locale, out) {
+/* Letters of a script that is not the target's. Every script check above only asks whether the answer
+   holds at least ONE letter of the right script, so "ਟੈਕסט" (Gurmukhi with Hebrew inside) and a Khmer
+   sentence with Thai in it both pass. A pack value must hold no letter from any other script. A script
+   the English source itself contains is ignored, so a language name written in its own script is fine. */
+const OTHER_SCRIPTS = [/\p{Script=Arabic}/u, /\p{Script=Hebrew}/u, /\p{Script=Cyrillic}/u, /\p{Script=Greek}/u, /\p{Script=Armenian}/u, /\p{Script=Georgian}/u, /\p{Script=Ethiopic}/u, /\p{Script=Devanagari}/u, /\p{Script=Bengali}/u, /\p{Script=Gurmukhi}/u, /\p{Script=Gujarati}/u, /\p{Script=Tamil}/u, /\p{Script=Telugu}/u, /\p{Script=Kannada}/u, /\p{Script=Malayalam}/u, /\p{Script=Sinhala}/u, /\p{Script=Thai}/u, /\p{Script=Lao}/u, /\p{Script=Khmer}/u, /\p{Script=Myanmar}/u, /\p{Script=Hangul}/u, /\p{Script=Hiragana}/u, /\p{Script=Katakana}/u, /\p{Script=Han}/u];
+function foreignScript(allowedPattern, out, source) {
+  for (const rx of OTHER_SCRIPTS) {
+    if (!rx.test(out) || rx.test(source || "")) continue;
+    const probe = out.match(new RegExp(rx.source, "gu")) || [];
+    if (allowedPattern && probe.every((ch) => allowedPattern.test(ch))) continue; // a script the target uses
+    return true;
+  }
+  return false;
+}
+
+function scriptOk(locale, out, src) {
   const pat = SCRIPTS[locale.toLowerCase().split(/[-_]/)[0]];
-  return !pat || pat.test(out);
+  if (!pat) return !foreignScript(null, out, src) || locale.toLowerCase().split(/[-_]/)[0] === "ku" || locale.toLowerCase().startsWith("sr");
+  return pat.test(out) && !foreignScript(pat, out, src);
 }
 
 function judge(src, out, locale) {
   if (!out || !out.trim()) return "empty";
   if (out.trim() === src.trim() && LETTER.test(src)) return "identical";
   for (const b of BRANDS) if (src.includes(b) && !out.includes(b)) return "brand_lost:" + b;
-  if (LETTER.test(src) && !scriptOk(locale, out)) return "wrong_script";
+  if (LETTER.test(src) && !scriptOk(locale, out, src)) return "wrong_script";
   return null;
 }
 

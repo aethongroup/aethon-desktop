@@ -37,6 +37,21 @@ const BRANDS = new Set(["datum", "aethon", "prism", "forge", "cortex", "lucid", 
 const IPA = /[\u0250-\u02FF\u1D00-\u1D7F]/;
 const BRACKETED_PHONETIC = /[[/][^\]/]{1,80}[\u02C8\u02CC\u0259\u0283\u0292\u03B8\u00F0\u014B\u00E6\u0251\u0254\u025B\u026A\u028A\u028C\u025C\u02D0][^\]/]{0,80}[\]/]/;
 
+/* Letters of a script that is not the target's. Every script check above only asks whether the answer
+   holds at least ONE letter of the right script, so "ਟੈਕסט" (Gurmukhi with Hebrew inside) and a Khmer
+   sentence with Thai in it both pass. A pack value must hold no letter from any other script. A script
+   the English source itself contains is ignored, so a language name written in its own script is fine. */
+const OTHER_SCRIPTS = [/\p{Script=Arabic}/u, /\p{Script=Hebrew}/u, /\p{Script=Cyrillic}/u, /\p{Script=Greek}/u, /\p{Script=Armenian}/u, /\p{Script=Georgian}/u, /\p{Script=Ethiopic}/u, /\p{Script=Devanagari}/u, /\p{Script=Bengali}/u, /\p{Script=Gurmukhi}/u, /\p{Script=Gujarati}/u, /\p{Script=Tamil}/u, /\p{Script=Telugu}/u, /\p{Script=Kannada}/u, /\p{Script=Malayalam}/u, /\p{Script=Sinhala}/u, /\p{Script=Thai}/u, /\p{Script=Lao}/u, /\p{Script=Khmer}/u, /\p{Script=Myanmar}/u, /\p{Script=Hangul}/u, /\p{Script=Hiragana}/u, /\p{Script=Katakana}/u, /\p{Script=Han}/u];
+function foreignScript(allowedPattern, out, source) {
+  for (const rx of OTHER_SCRIPTS) {
+    if (!rx.test(out) || rx.test(source || "")) continue;
+    const probe = out.match(new RegExp(rx.source, "gu")) || [];
+    if (allowedPattern && probe.every((ch) => allowedPattern.test(ch))) continue; // a script the target uses
+    return true;
+  }
+  return false;
+}
+
 function guard(input, source, target, out) {
   const t = (out == null ? "" : String(out)).trim();
   if (!t) return "empty";
@@ -54,6 +69,7 @@ function guard(input, source, target, out) {
   if ((t.match(/[;,]/g) || []).length >= 4) return "synonym_list";
   const script = SCRIPTS[target];
   if (script && !script.test(t)) return "wrong_script";
+  if (target !== "ku" && foreignScript(script, t, input)) return "mixed_script";
   // A non-Latin target that carries an English word straight out of the input was not translated:
   // "Save 変更" and "サイン out" are the shape of that failure, and both are worse than English.
   if (script) {
@@ -72,7 +88,7 @@ async function digest(key) {
 
 // The guard version is part of the key: a stricter guard has to be able to replace answers that
 // were cached under a looser one, otherwise tightening the rules changes nothing for a month.
-const GUARD_VERSION = "v2";
+const GUARD_VERSION = "v3";
 
 function cacheKey(source, target, text) {
   return "https://datum-tr.edge-cache/" + GUARD_VERSION + "/" + source + "/" + target + "/" + encodeURIComponent(text);
