@@ -45,7 +45,7 @@ sleep 25
 
 # A device that stopped answering must not be measured, and must not hang the step: name what
 # happened and leave a verdict a person can read, instead of letting the step timeout stand in for one.
-STATE=$(timeout 20 command adb get-state 2>&1 | tail -1)
+STATE=$(timeout 20 "$ADB_BIN" get-state 2>&1 | tail -1)
 echo "device state after the launch: ${STATE:-no answer}"
 if [ "$STATE" != "device" ]; then
   verdict "GATE: NOT RUN - the emulator stopped answering adb ('${STATE:-no answer}') after the app was launched, so nothing about the running app was measured. Not a pass and not a product failure: ev/emu-crash* and the emulator's own log say why it died."
@@ -70,7 +70,7 @@ PROBE=""
 for i in $(seq 1 15); do
   PROBE=$(adb logcat -d -s FORGE:I | grep -o 'probe insets[^"]*' | tail -1)
   if [ -n "$PROBE" ]; then break; fi
-  if ! timeout 15 command adb get-state 2>/dev/null | grep -qx device; then
+  if ! timeout 15 "$ADB_BIN" get-state 2>/dev/null | grep -qx device; then
     verdict "GATE: NOT RUN - the emulator stopped answering adb while the page was still loading, so the safe-area probe was never read. Not a product failure."
     exit 78
   fi
