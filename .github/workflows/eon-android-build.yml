@@ -521,18 +521,23 @@ jobs:
           # when a version is planned stops being a floor the moment that plan
           # changes, and the next build is then checked against a code that was
           # never on a phone.
-          echo "$VCODE" > tools/published-versioncode.txt
-          git config user.name "aethon-ci"
-          git config user.email "ci@aethon.invalid"
-          git add tools/published-versioncode.txt
-          if git diff --cached --quiet; then
+          # Absolute, because the read-back above cd'd into /tmp/released and stays there. Run
+          # 48219158891 published the APK and then failed on this line - "tools/published-versioncode.txt:
+          # No such file or directory" - so the floor never rose and the feed rebuild below was skipped.
+          # The same shape as the sidecar bug a step earlier, one line further down.
+          FLOOR="$GITHUB_WORKSPACE/tools/published-versioncode.txt"
+          echo "$VCODE" > "$FLOOR"
+          git -C "$GITHUB_WORKSPACE" config user.name "aethon-ci"
+          git -C "$GITHUB_WORKSPACE" config user.email "ci@aethon.invalid"
+          git -C "$GITHUB_WORKSPACE" add tools/published-versioncode.txt
+          if git -C "$GITHUB_WORKSPACE" diff --cached --quiet; then
             echo "the published floor already reads $VCODE"
           else
-            git commit -m "EON: published $VERSION as versionCode $VCODE (floor)"
+            git -C "$GITHUB_WORKSPACE" commit -m "EON: published $VERSION as versionCode $VCODE (floor)"
             # another build may have landed while this one was running; the floor
             # must not fail to rise because of a race with an unrelated commit
-            git push origin HEAD:main \
-              || { git pull --rebase --autostash origin main && git push origin HEAD:main; }
+            git -C "$GITHUB_WORKSPACE" push origin HEAD:main \
+              || { git -C "$GITHUB_WORKSPACE" pull --rebase --autostash origin main && git -C "$GITHUB_WORKSPACE" push origin HEAD:main; }
             echo "floor now $VCODE"
           fi
 
