@@ -19,6 +19,11 @@ on:
         required: false
         default: ''
         type: string
+      audio_url:
+        description: Audio-only source for the conversion sample. The gate taps the MP3 row by name, and asks for M4A as a second audio download when the sheet offers one.
+        required: false
+        default: 'https://soundcloud.com/forss/flickermood'
+        type: string
 permissions:
   # The test APK lives on a draft release, and a draft's assets are only readable with write access:
   # with read the run dies at `gh api .../releases/assets/<id>` with 403 before it installs anything.
@@ -27,6 +32,10 @@ jobs:
   emu:
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    env:
+      # Both of the gate's own samples are video. This one is audio-only, so the conversion path and
+      # the container are asked for by name instead of being passed over by a first-row tap.
+      AUDIO_URL: ${{ inputs.audio_url }}
     steps:
       - uses: actions/checkout@v4
 

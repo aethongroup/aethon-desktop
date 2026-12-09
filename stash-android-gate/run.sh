@@ -670,6 +670,147 @@ if [ -s ev/status-unchanged.txt ] && [ "${N:-0}" -eq 0 ]; then
 fi
 adb shell pidof "$PKG" >/dev/null 2>&1 && note "still alive at the end" || fail "the app was not running at the end of the run"
 
+# ---- the audio sample: the conversion, not just another download --------------------------
+# Both samples above are video, so neither of them asks the engine for audio-only formats and
+# nothing above proves a conversion or a container. The sample for that is SoundCloud, because
+# YouTube refuses a CI address with a bot check: this phase can prove the conversion path and the
+# container, and it cannot prove YouTube. A green run here is not "the downloader works".
+# And it taps the MP3 row by name: "the first acceptable row" would pass on Best, which proves
+# neither the conversion nor the container - the two things this sample was added for.
+audio_field() { # prints "x y" for the URL field on the app's own screen, or nothing
+  grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$1" 2>/dev/null \
+    | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
+    | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'
+}
+audio_rows() { # the sheet's own texts, one per line
+  grep -o 'text="[^"]*"' "$1" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$'
+}
+tap_text() { # $1 = dump, $2 = the exact text to tap; taps if it can read the bounds
+  local c
+  c=$(python3 - "$1" "$2" <<'TAPPY'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+s = open(xml, encoding='utf-8', errors='replace').read()
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if m.group(1).strip().lower() == want.strip().lower():
+        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
+        break
+TAPPY
+)
+  [ -n "$c" ] || return 1
+  set -- $c
+  adb shell input tap "$1" "$2"
+}
+audio_landed() { # prints the new audio file since the after-listing, or nothing
+  local lbl="$1"
+  listing "$lbl" >/dev/null 2>&1
+  grep -v '^device-exit=' "ev/download-$lbl.txt" 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u > "ev/download-$lbl.clean"
+  grep -v '^device-exit=' ev/download-after.txt 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u > ev/download-after.clean
+  comm -13 ev/download-after.clean "ev/download-$lbl.clean" 2>/dev/null | grep -iE '\.(mp3|m4a)$' | head -1 || true
+}
+
+if [ -z "${AUDIO_URL:-}" ]; then
+  unmeasured "no audio sample URL was set for this run, so the conversion path was not measured: both samples this run took are video, and neither MP3 nor M4A was ever asked for"
+else
+  note "=== the audio sample: $AUDIO_URL"
+  adb shell am start -n "$PKG/$ACT" >/dev/null 2>&1; sleep 4
+  ui 07-audio-home
+  AF=$(audio_field ev/ui-07-audio-home.xml)
+  if [ -z "$AF" ]; then
+    unmeasured "the app's own screen after a restart had no URL field, so the audio sample was never entered and the conversion path was not measured"
+  else
+    set -- $AF
+    adb shell input tap "$1" "$2"; sleep 2
+    adb shell input text "$AUDIO_URL"; sleep 2
+    shot 07-audio-url
+    ui 07-audio-url
+    ABTN=$(audio_rows ev/ui-07-audio-url.xml | grep -iE 'download|formats|fetch|grab' | grep -viE '^paste$' | head -1)
+    if [ -z "$ABTN" ]; then
+      unmeasured "the audio URL was typed and no control reading as download was on the screen, so the conversion path was not measured"
+    else
+      tap_text ev/ui-07-audio-url.xml "$ABTN" || true; sleep 8
+      AROWS=''
+      for i in 1 2 3 4 5 6; do
+        ui "07-audio-sheet-$i"
+        AROWS=$(audio_rows "ev/ui-07-audio-sheet-$i.xml")
+        if printf '%s\n' "$AROWS" | grep -qiE 'mp3|m4a|aac'; then break; fi
+        sleep 5
+      done
+      note "the audio sheet's own rows: $(printf '%s' "$AROWS" | tr '\n' '|' | cut -c1-300)"
+      MP3ROW=$(printf '%s\n' "$AROWS" | grep -iE 'mp3' | head -1)
+      M4AROW=$(printf '%s\n' "$AROWS" | grep -iE 'm4a|aac' | head -1)
+      PICKED=''
+      if [ -n "$MP3ROW" ]; then
+        tap_text "ev/ui-07-audio-sheet-$i.xml" "$MP3ROW" && PICKED="$MP3ROW"
+      fi
+      if [ -z "$PICKED" ] && [ -n "$M4AROW" ]; then
+        note "no MP3 row on the audio sheet, so this tapped the audio row it found instead: $M4AROW"
+        tap_text "ev/ui-07-audio-sheet-$i.xml" "$M4AROW" && PICKED="$M4AROW"
+      fi
+      if [ -z "$PICKED" ]; then
+        fail "the audio sheet offered neither an MP3 row nor an M4A/AAC row, so the conversion path was not proven; the rows it offered were: $(printf '%s' "$AROWS" | tr '\n' '|' | cut -c1-300)"
+      else
+        shot 07-audio-tapped
+        note "tapped the audio row: $PICKED"
+        AFILE=''
+        for k in 1 2 3 4 5 6 7 8 9 10 11 12; do
+          AFILE=$(audio_landed "audio-$k")
+          if [ -n "$AFILE" ]; then break; fi
+          sleep 10
+        done
+        if [ -z "$AFILE" ]; then
+          fail "the audio row \"$PICKED\" was tapped and no .mp3 or .m4a file appeared under /sdcard/Download in 120 s, so the conversion path was not proven"
+        else
+          note "the audio sample landed as: $AFILE"
+          case "$AFILE" in
+            *.mp3) note "PASS: the audio sample was converted to MP3 and written to the device ($AFILE)" ;;
+            *.m4a) note "PASS: the audio sample was written as M4A ($AFILE) - the container the source itself carries, not a conversion to MP3" ;;
+          esac
+          adb pull "$AFILE" "ev/$(basename "$AFILE")" >/dev/null 2>&1 || true
+        fi
+        if [ -z "$M4AROW" ] || [ "$PICKED" = "$M4AROW" ]; then
+          note "M4A unproven: the audio sheet offered no separate M4A row to ask for"
+        else
+          adb shell am start -n "$PKG/$ACT" >/dev/null 2>&1; sleep 4
+          ui 07-m4a-home
+          AF2=$(audio_field ev/ui-07-m4a-home.xml)
+          if [ -z "$AF2" ]; then
+            note "M4A unproven: the app's screen after a restart had no URL field, so the second audio download was never asked for"
+          else
+            set -- $AF2
+            adb shell input tap "$1" "$2"; sleep 2
+            adb shell input text "$AUDIO_URL"; sleep 2
+            ui 07-m4a-url
+            ABTN2=$(audio_rows ev/ui-07-m4a-url.xml | grep -iE 'download|formats|fetch|grab' | grep -viE '^paste$' | head -1)
+            if [ -n "$ABTN2" ]; then tap_text ev/ui-07-m4a-url.xml "$ABTN2" || true; fi
+            sleep 8
+            ui 07-m4a-sheet
+            M4B=$(audio_rows ev/ui-07-m4a-sheet.xml | grep -iE 'm4a|aac' | head -1)
+            if [ -z "$M4B" ]; then
+              note "M4A unproven: the second audio sheet offered no M4A row"
+            elif tap_text ev/ui-07-m4a-sheet.xml "$M4B"; then
+              note "tapped the M4A row: $M4B"
+              M4FILE=''
+              for k in 1 2 3 4 5 6 7 8 9 10 11 12; do
+                M4FILE=$(audio_landed "m4a-$k")
+                if [ -n "$M4FILE" ]; then break; fi
+                sleep 10
+              done
+              if [ -n "$M4FILE" ]; then
+                note "PASS: the second audio download landed as $M4FILE"
+              else
+                note "M4A unproven: the M4A row was tapped and no new .mp3 or .m4a file appeared in 120 s"
+              fi
+            else
+              note "M4A unproven: the M4A row could not be tapped, so the second audio download was never started"
+            fi
+          fi
+        fi
+      fi
+    fi
+  fi
+fi
+
 echo "=== summary: $FAILS failed, $UNMEASURED not measured"
 [ "$FAILS" -eq 0 ] || exit 1
 [ "$UNMEASURED" -eq 0 ] || { echo "the run did not answer every question it asked; the NOT MEASURED lines above say which"; exit 1; }
