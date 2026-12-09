@@ -591,9 +591,12 @@ jobs:
             echo "      installed one to find. The updater proof needs a published release first."
             exit 1
           fi
-          # The static feed regenerates on its own clock, so give it ten minutes rather than two:
-          # a two-minute wait failed a run whose publish was fine and whose feed was simply late.
-          for i in $(seq 1 60); do
+          # The static feed regenerates on a fifteen-minute cron, and since 9 Dec a published release
+          # also dispatches a refresh, so the usual wait is under a minute. The bound still has to be
+          # longer than the refresh interval: a ten-minute wait against a fifteen-minute cron fails a
+          # proof of a working updater whenever a publish and a feed run line up badly. Twenty minutes
+          # is one cron interval plus slack.
+          for i in $(seq 1 120); do
             curl -fsS "https://datum-dl.pages.dev/versions.json" -o /tmp/versions.json
             SEEN=$(python3 -c "import json;d=json.load(open('/tmp/versions.json'));o=(d.get('products') or {}).get('orion') or {};print(((o.get('platforms') or {}).get('android') or {}).get('version','') or o.get('version',''))" 2>/dev/null || echo "")
             echo "attempt $i: the version list says orion android ${SEEN:-nothing} (want $VERSION)"

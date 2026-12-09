@@ -157,9 +157,16 @@ jobs:
           if 'product' not in d or 'generated' not in d:
               print(f'/version/{name} is missing product or generated')
           for os_, v in (d.get('platforms') or {}).items():
-              if not str(v.get('url','')).startswith('https://github.com/'):
-                  print(f'/version/{name} has a bad url for {os_}: {v.get("url")}')
-              if not v.get('file'):
+              u = str(v.get('url',''))
+              # Ours means https and not GitHub. Until the router took the routes this check required
+              # a github.com url; it still did on 9 Dec and failed every entry in the feed for being
+              # correct. Naming github.com rather than one exact host keeps this true if the host
+              # changes again, and it is the property that matters: no link we hand out is raw GitHub.
+              if not u.startswith('https://') or 'github.com' in u or 'githubusercontent.com' in u:
+                  print(f'/version/{name} hands out a url that is not ours for {os_}: {u}')
+              # A web line with no release behind it points at the live app and has no file to name.
+              # That is the documented shape, not a missing file.
+              if not v.get('file') and not (os_ == 'web' and not v.get('tag')):
                   print(f'/version/{name} names no file for {os_}')
           PY
             N=$((N+1))

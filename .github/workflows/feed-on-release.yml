@@ -1,0 +1,38 @@
+name: Refresh the feeds when a release is published
+
+# The static feed regenerates on a fifteen-minute cron. That is fine for a page nobody is
+# waiting on and wrong for an in-app updater: the ORION updater proof waits for the feed to
+# name the build it just published, and on 9 Dec a publish followed by a feed run fourteen
+# minutes later would have failed a proof of a working updater. The wait is longer now, but
+# a longer wait only hides the gap - the gap is that a publish does not ask for a refresh.
+#
+# This asks. It fires on a published release and dispatches the feed workflow, so the feed
+# catches up in a minute instead of in a quarter of an hour.
+#
+# Not a path filter and not a schedule: a release is the event, and there is exactly one of
+# them per publish. The feed workflow has its own concurrency group, so a release and the
+# cron landing together still produce one deploy.
+
+on:
+  release:
+    types: [published]
+  # So the dispatch step itself can be proved without cutting a release to watch it: run this
+  # by hand and the feed workflow should start a moment later.
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask the feed workflow to run now
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "release ${{ github.event.release.tag_name }} published; dispatching the feed refresh"
+          gh workflow run feed-freshness.yml --repo "$GITHUB_REPOSITORY" --ref main
+          echo "dispatched"
