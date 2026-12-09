@@ -86,6 +86,25 @@ html{background:var(--bg,#07040a)}
 
 </style>
 <script>(function(){try{var t=null;try{t=localStorage.getItem("prism-theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";var r=document.documentElement;r.setAttribute("data-theme",t);try{var a=JSON.parse(localStorage.getItem("prism-appearance")||"null");if(a){var K=["bg","panel","panel2","txt","dim","acc1","acc2","cut"];for(var i2=0;i2<K.length;i2++){if(a[K[i2]])r.style.setProperty("--"+K[i2],a[K[i2]]);}if(a.lineA!=null&&a.txt){var hx=String(a.txt).replace("#","");if(hx.length===3)hx=hx[0]+hx[0]+hx[1]+hx[1]+hx[2]+hx[2];r.style.setProperty("--line","rgba("+parseInt(hx.slice(0,2),16)+","+parseInt(hx.slice(2,4),16)+","+parseInt(hx.slice(4,6),16)+","+a.lineA+")");}}}catch(e){}var m=document.querySelector("meta[name=theme-color]");if(m)m.content=t==="light"?"#f3f4fa":"#07040a"}catch(e){}})()</script>
+<script>/* Language and direction before the first paint. The app picks the language later, in setLang,
+   and doing it only there means an Arabic page paints left-to-right and then jumps: the Arabic text is
+   already in the body from the first byte. This applies what is already known - ?lang=, then the stored
+   choice, then the device - using the same matching rules the app uses, so the first frame is the right
+   direction and nothing moves when the app loads. It decides nothing else and stores nothing. */
+(function(){try{
+ var WL="en ar es fr de pt it nl sv da no fi pl cs sk hu ro bg el hr sr sl uk ru be lt lv et tr az ka hy he fa ur ps ku hi bn pa gu mr ta te kn ml si ne zh-CN zh-TW ja ko th vi id ms tl my km lo mn kk uz ky tg sw am ha yo ig zu xh af so sn mg ny rw ht ceb haw sm la eo is ga cy mt sq mk bs ca eu gl lb fy yi sd".split(" ");
+ var RTL=["ar","he","fa","ur","ps","sd","yi"];
+ var pick=null,raw=null;
+ try{raw=new URLSearchParams(location.search).get("lang");}catch(e){}
+ var s=raw?String(raw).trim().toLowerCase():"";
+ if(s){pick=WL.find(function(c){return c.toLowerCase()===s;})||WL.find(function(c){return c.toLowerCase()===s.split("-")[0];})||null;}
+ if(!pick){try{pick=localStorage.getItem("prism-lang");}catch(e){}}
+ if(!pick){var tags=[];try{tags=(navigator.languages&&navigator.languages.length)?navigator.languages.slice():[navigator.language||""];}catch(e){}
+  for(var i=0;i<tags.length&&!pick;i++){var t=String(tags[i]||"").toLowerCase().trim();if(!t)continue;
+   pick=WL.filter(function(c){return c.toLowerCase()===t;})[0]||WL.filter(function(c){return c.toLowerCase()===t.split("-")[0];})[0]||null;}}
+ if(!pick)pick="en";
+ var r=document.documentElement;r.lang=pick;r.dir=RTL.indexOf(pick)>=0?"rtl":"ltr";
+}catch(e){}})()</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -97,6 +116,10 @@ html{background:var(--bg,#07040a)}
 <meta name="description" content="PRISM, a phone-first video and design editor by DATUM Technology Group. Timeline editing, effects, keyframes, captions and on-device MP4 export.">
 <meta name="application-name" content="PRISM">
 <meta name="apple-mobile-web-app-title" content="PRISM">
+<!-- The og:, twitter: and description tags below stay English on purpose. Crawlers do not run
+     JavaScript, so translating them client-side would produce a share card that is still English to
+     everyone who sees it and would look translated only to us. A share card is one language by
+     nature, and English is the right one for a product aimed at the US and Europe. -->
 <meta property="og:title" content="PRISM | DATUM Technology Group">
 <meta property="og:description" content="Phone-first video and design editor by DATUM Technology Group.">
 <meta property="og:type" content="website">
@@ -1790,7 +1813,7 @@ const fmtT=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return m+":"+s.
 
 /* ---------- i18n ---------- */
 const I18N={
-en:{presents:"DATUM PRESENTS",tagline:"Video & Design Studio",productOf:"A PRODUCT OF DATUM TECHNOLOGY GROUP",
+en:{docTitle:"PRISM | DATUM Technology Group",presents:"DATUM PRESENTS",tagline:"Video & Design Studio",productOf:"A PRODUCT OF DATUM TECHNOLOGY GROUP",
 new:"New",export:"Export",split:"Split",dup:"Copy",del:"Delete",addTrack:"+ Track",addText:"T Text",
 dragHint:"Drag on preview to move the selected layer",preparing:"Preparing…",cancel:"Cancel",
 media:"Media",edit:"Edit",fx:"Effects",anim:"Animate",xfm:"Transform",text:"Text",audio:"Audio",
@@ -1848,7 +1871,7 @@ voice:"Voice",search:"Search",v_chipmunk:"Chipmunk",v_deep:"Deep",v_robot:"Robot
 tp_neon:"Neon",tp_minimal:"Minimal",tp_shadow:"Shadow",tp_outline:"Outline",tp_box:"Boxed",
 grid:"Grid",
 projects:"Projects",projectsHint:"Saved on this device. Tap a project to open it.",newProject:"+ New project",openProject:"Open",duplicateP:"Duplicate",deleteP:"Delete",confirmDelP:"Delete this project? Its media files stay on this device.",t_pOpened:"Project opened",t_pDup:"Project duplicated",fitBlur:"Blur fill",duck:"Duck other audio",duckHint:"Lowers other audio while this clip plays",emojis:"Emoji",dlApp:"Download app",projectsEmpty:"No projects yet. Your work saves here on this device.",psSample:"Try a sample photo",introLead:"Cut video, add text and shapes, export. All on this device.",introOnce:"Shown once per device.",introGo:"Start",srtExport:"Export .srt",srtImport:"Import subtitles",srtBad:"Could not read this subtitle file",srtNone:"No text clips to export",fullPrev:"Fullscreen preview",close2:"Close","abPlayPause":"Play / Pause","abSplit":"Split","abDeleteClip":"Delete clip","abUndoRedo":"Undo / Redo","abNudgeClipShift1":"Nudge clip (Shift 1 s, Ctrl shorten / lengthen)","abMoveClipToAnother":"Move clip to another track","abTrimTheStartShift":"Trim the start (Shift 1 s)","abMarker":"Marker","abLoop":"Loop","abThisPanel":"This panel","abVideoDesignStudio":"Video & Design Studio","abAProductOfDatum":"A Product of DATUM Technology Group","abInstallApp":"Install app","abClose":"Close","abOnline":"Online","abOfflineYourWorkStays":"Offline: your work stays saved on this device","abCheckForUpdates":"Check for updates","expSplit":"Split into parts","expMinutes":"minutes","expSplitGo":"Split and export each part","expTotal":"total","expPart":"Rendering part","downloadAll":"Download all","t_splitNeed":"Enter a part length in minutes","drvTitle":"Google Drive","drvOff":"Not connected","drvOn":"Connected","drvScope":"PRISM asks only for access to the files it creates. It cannot see the rest of your Drive.","drvConnect":"Connect Google Drive","drvBlocked":"Google blocked the connection","drvFailBody":"The connection did not finish. Try again.","saving":"Saving…","savedTo":"Saved to {p}","saveFailed":"Could not save the file. Tap to try again.","rcNeedsNative":"Screen recording needs screen access that Android only gives to a native recorder.","drvFolder":"Folder","drvDisconnect":"Disconnect","drvDest":"Sending to: {f} in your Drive","drvDestWill":"PRISM will create a folder called {f} in your Drive.","drvUploads":"Uploads","drvDone":"Saved to Drive","drvFailed":"Upload failed","drvReconnectBody":"Your Drive connection expired. Reconnect to finish this upload.","drvCancelled":"Cancelled","drvOpen":"Open in Drive","drvRetry":"Try again","drvSend":"Send a file","drvSendHint":"Pick a file from this device and PRISM will upload it into its folder in your Drive.","drvChoose":"Choose a file","drvNewFolder":"New folder name","ndUpdChecking":"Checking for updates","ndUpdUnreachable":"Could not reach the update list","ndUpdCurrent":"You are on the latest version ({v})","ndUpdBadSum":"The download did not match its checksum, so it was deleted","ndUpdVerified":"Update downloaded and verified","ndUpdTitle":"Update available","ndUpdMessage":"PRISM {v} is ready. You have {cur}.","ndUpdNow":"Update now","ndUpdLater":"Later","ndInstTitle":"Allow PRISM to install updates","ndInstExplain":"Android needs permission for PRISM to install its own updates. Turn on Allow from this source, then come back.","ndInstSettings":"Open settings","moreAppearance":"Appearance","aprPreset":"Preset","aprColours":"Colours","aprLine":"Line strength","aprCut":"Corner cut","aprReset":"Reset","aprDone":"Done","aprSaved":"saved","aprUnsaved":"not saved","aprAccent":"Accent","aprAccent2":"Accent 2","aprBg":"Background","aprPanel":"Panel","aprText":"Text","aprLowBg":"text on background","aprLowPanel":"text on panel","aprWarn":"This combination is not readable: {pairs}. The minimum is 4.5:1. It is shown, but it is not saved, so the last readable setting stays.","capStudio":"Caption studio","capCount":"cues","capCountOne":"cue","capCountMany":"cues","capEmpty":"No captions yet. Add a cue at the playhead, or paste your script.","capAddCue":"+ Cue","capSplitCue":"Split","capDel":"Delete cue","capImport":"Import .srt","capExport":"Export .srt","capFont":"Font","capWeight":"Weight","capSize":"Size","capColour":"Colour","capBox":"Background","capBoxNone":"None","capBoxSolid":"Block","capBoxPill":"Pill","capOutline":"Outline","capPos":"Position","capTop":"Top","capMid":"Middle","capLow":"Lower third","capCaps":"Case","capCapsOn":"UPPERCASE","capCapsOff":"As typed","capApplies":"One style writes to every caption on the timeline. Tap a cue to jump to it.","capPaste":"Paste script","capPasteGo":"Add lines","capNoSel":"Select a cue first","capSeek":"Jump to this cue","capText":"Caption text","autoCapTitle":"Auto captions","autoCapHint":"PRISM transcribes the audio on Cloudflare's servers and adds a caption track. Nothing is sent until you press Transcribe.","autoCapSrc":"Audio source","autoCapNoAudio":"This project has no audio yet. Import a video or an audio file first.","autoCapGo":"Transcribe","autoCapPreparing":"Preparing the audio…","autoCapUploading":"Uploading {p}%","autoCapWorking":"Transcribing part {n} of {t}… {s}s","autoCapDone":"{n} captions added","autoCapLimit":"Up to {m} minutes of audio per run, about 35 seconds per 2 minutes. Nothing is uploaded until you press Transcribe.","autoCapTooLong":"That audio is {d} minutes long. Auto captions handle up to {m} minutes, so nothing was sent.","autoCapNoSpeech":"No speech was found in this audio, so nothing was added.","autoCapOffline":"PRISM could not reach the caption service. Check your connection and try again. Your captions were not changed.","autoCapUnavailable":"Auto captions are not available right now. Your audio and captions were not changed.","autoCapFailed":"The transcriber failed on this audio. Your captions were not changed.","autoCapUnreadable":"PRISM could not read audio from this file. Try a video or an audio file.","autoCapCancelled":"Cancelled. Your captions were not changed."},
-ar:{presents:"DATUM تقدّم",tagline:"استوديو فيديو وتصميم",productOf:"منتج من مجموعة DATUM التقنية",
+ar:{docTitle:"PRISM | مجموعة DATUM التقنية",presents:"DATUM تقدّم",tagline:"استوديو فيديو وتصميم",productOf:"منتج من مجموعة DATUM التقنية",
 new:"جديد",export:"تصدير",split:"تقسيم",dup:"نسخ",del:"حذف",addTrack:"+ مسار",addText:"T نص",
 dragHint:"اسحب على المعاينة لتحريك الطبقة المحددة",preparing:"جاري التجهيز…",cancel:"إلغاء",
 media:"الوسائط",edit:"تعديل",fx:"التأثيرات",anim:"التحريك",xfm:"التحويل",text:"النص",audio:"الصوت",
@@ -2064,6 +2087,7 @@ async function setLang(c,remember){
 function applyI18n(){
   document.documentElement.lang=LANG;
   document.documentElement.dir=RTLS.includes(LANG)?"rtl":"ltr";
+  document.title=T("docTitle");
   buildLsel();
   document.querySelectorAll("[data-i]").forEach(el=>{const v=T(el.dataset.i);if(typeof v==="string")el.textContent=v;});
   buildTabs();renderTimeline();drawPreview();
