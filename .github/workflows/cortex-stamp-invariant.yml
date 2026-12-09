@@ -1,0 +1,29 @@
+name: CORTEX build id invariant
+# The id is a hash of the web tree with its id-bearing fields blanked. A missing blanking rule makes the
+# id depend on itself: the second build hashes the first build's stamp and writes different bytes. That
+# is invisible in a single build, so it is tested by building twice, and the test itself is proven able
+# to fail before it is trusted to pass.
+on:
+  push:
+    paths:
+      - 'cortex/site-src/**'
+      - 'tools/release/build-id.py'
+      - '.github/workflows/cortex-stamp-invariant.yml'
+  workflow_dispatch:
+jobs:
+  stamp-twice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: dependencies
+        working-directory: cortex/site-src
+        run: npm install --no-audit --no-fund
+      - name: the check can go red
+        working-directory: cortex/site-src
+        run: ./tools/stamp-twice.sh --self-test
+      - name: the check goes green on this tree
+        working-directory: cortex/site-src
+        run: ./tools/stamp-twice.sh
