@@ -84,14 +84,18 @@ jobs:
         run: |
           set -euo pipefail
           # A deploy that lands without _redirects answers 200 with the download page. A status code
-          # alone calls that healthy, so the check is the redirect itself: 302 to a github.com release.
+          # alone calls that healthy, so the check is the redirect itself. Until 2026-12-09 that
+          # redirect named github.com; the router now answers every /dl path with its own /gh URL, so
+          # the assertion moved with the contract. It was still expecting github.com and went red on
+          # 9 Dec for ten routes that were all correct - the same false red as the route watch, and the
+          # fix is the same: say what the contract is now instead of widening anything.
           sleep 10
           bad=0
           for pair in forge:windows eon:linux lucid:android ident:android prism:mac cortex:windows redline:android almahdy:android orion:android; do
             p=${pair%%:*}; o=${pair##*:}
             out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/dl/$p/$o" || echo "000 ")
             case "$out" in
-              "302 https://github.com/"*) echo "ok /dl/$p/$o -> ${out#302 }" ;;
+              "302 https://aethon-dl.aethongroup.workers.dev/gh/"*) echo "ok /dl/$p/$o -> ${out#302 }" ;;
               *) echo "FAIL /dl/$p/$o answered $out"; bad=1 ;;
             esac
           done
