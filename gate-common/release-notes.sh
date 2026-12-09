@@ -35,15 +35,20 @@ sevenzip() {
 stamp_of() (
   # A subshell so its EXIT trap removes the scratch directory however this returns.
   set -euo pipefail
-  local file abs dir asar out
+  local file abs asar out
   file="$1"
   [ -f "$file" ] || { echo "no such file to read a stamp out of: $file" >&2; return 1; }
   abs=$(cd "$(dirname "$file")" && pwd)/$(basename "$file")
   # The trap used to be armed before dir was assigned, and under set -u a failure on the line above it made
   # the trap itself die with "dir: unbound variable" - which is what a macOS leg printed tonight, in place of
   # the reason its dmg could not be read. The trap is armed only once there is something to remove.
+  #
+  # It is still not a local, on purpose. macOS runs bash 3.2, where an EXIT trap set inside a function runs
+  # after that function's locals are gone: the same macOS leg then printed "dir: unbound variable" again,
+  # from the trap, in place of the reason its dmg could not be read. A name the trap can still see is a
+  # name it cannot die on.
   dir=$(mktemp -d "${TMPDIR:-/tmp}/stamp.XXXXXX") || { echo "could not make a scratch directory under ${TMPDIR:-/tmp}" >&2; return 1; }
-  trap 'rm -rf "$dir"' EXIT
+  trap 'rm -rf "${dir:-}"' EXIT
   echo "reading a stamp out of $file (scratch $dir)" >&2
   case "$file" in
     *.deb)
@@ -83,10 +88,15 @@ stamp_of() (
   [ -n "$asar" ] || { echo "no app.asar inside $file, after unpacking into $dir" >&2; return 1; }
   echo "app.asar at $asar" >&2
   if [ -n "${2:-}" ]; then
-    hits=$(grep -oa "$2" "$asar" | wc -l | tr -d ' ')
+    # grep exits 1 when it matches nothing, and under set -o pipefail that killed this subshell before it
+    # could print sitehits=0: a payload that records no such address then looked like a payload whose stamp
+    # could not be read. Zero is a count, and the caller has a line for it.
+    hits=$( { grep -oa "$2" "$asar" || true; } | wc -l | tr -d ' ')
     echo "sitehits=$hits"
   fi
-  out=$(grep -oa 'name="build" content="[^"]*"' "$asar" | sed 's/.*content="//;s/"$//' | sort -u)
+  # Same reason as sitehits: no match is "this file carries no build stamp", which the case below says in
+  # words, and not a grep status deciding the sentence.
+  out=$( { grep -oa 'name="build" content="[^"]*"' "$asar" || true; } | sed 's/.*content="//;s/"$//' | sort -u)
   case "$(printf '%s\n' "$out" | grep -c . || true)" in
     1) printf '%s\n' "$out" ;;
     0) echo "no build stamp inside $file's page" >&2; return 1 ;;
