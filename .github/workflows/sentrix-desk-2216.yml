@@ -412,23 +412,28 @@ jobs:
               # beside the harness's one entry would then be two correct readings of two different keys rather
               # than a contradiction. Read both views, from both bitnesses, and name which one answered.
               Write-Host "--- which registry view answered, and from which bitness:"
+              # A missing instrument fails the step. On 9 Dec this job checked out the payload branch
+              # while reg-view.ps1 lived on main, so the harness was handed a tree without its own
+              # probe, printed this header, said the probe was missing in a line nobody could act on,
+              # and carried on to a 600 s timeout - the run's whole question unanswered while the
+              # step still looked like it had asked it. The check is outside the try so nothing
+              # catches it, and the 32-bit reader is required for the same reason: without it the
+              # hook's own view is not read, and a header with no reading under it is not evidence.
+              $probe = Join-Path $env:GITHUB_WORKSPACE 'gate-common\reg-view.ps1'
+              if (-not (Test-Path $probe)) {
+                throw "the registry view probe is missing at $probe - the tree this job checked out does not carry the instrument this step reads with, so neither view was read"
+              }
+              $wow = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
+              if (-not (Test-Path $wow)) {
+                throw "no 32-bit powershell at $wow, so the hook's own view cannot be read and the two readings cannot be compared"
+              }
               try {
-                $probe = Join-Path $env:GITHUB_WORKSPACE 'gate-common\reg-view.ps1'
-                if (-not (Test-Path $probe)) {
-                  Write-Host "  the view probe is missing at $probe, so neither view was read"
-                } else {
-                  Write-Host "  the harness matches on DisplayName -like 'Sentrix*' (Entries); the hook's script matches the same field with the same pattern, so a filter that rejected the entry would have to be rejecting the DisplayName itself - the probe prints each one in brackets for exactly that"
-                  Write-Host "  [64-bit reader, the harness's own view]"
-                  & $probe | ForEach-Object { Write-Host ("    " + $_) }
-                  Write-Host "  [32-bit reader, the same bitness as the hook]"
-                  $wow = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
-                  if (-not (Test-Path $wow)) {
-                    Write-Host "    no 32-bit powershell at $wow, so the hook's view was not read and this is NOT MEASURED"
-                  } else {
-                    & $wow -NoProfile -ExecutionPolicy Bypass -File $probe | ForEach-Object { Write-Host ("    " + $_) }
-                  }
-                }
-              } catch { Write-Host "--- the registry view probe failed: $($_.Exception.Message)" }
+                Write-Host "  the harness matches on DisplayName -like 'Sentrix*' (Entries); the hook's script matches the same field with the same pattern, so a filter that rejected the entry would have to be rejecting the DisplayName itself - the probe prints each one in brackets for exactly that"
+                Write-Host "  [64-bit reader, the harness's own view]"
+                & $probe | ForEach-Object { Write-Host ("    " + $_) }
+                Write-Host "  [32-bit reader, the same bitness as the hook]"
+                & $wow -NoProfile -ExecutionPolicy Bypass -File $probe | ForEach-Object { Write-Host ("    " + $_) }
+              } catch { throw "the registry view probe failed: $($_.Exception.Message)" }
                             $p.Kill(); Show-Hook $dir; throw "new setup timed out after 600 s"
             }
             Start-Sleep -Seconds 3
