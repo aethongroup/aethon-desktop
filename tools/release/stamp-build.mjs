@@ -103,12 +103,20 @@ if (!/^[0-9a-f]{40}$/.test(buildCommit)) {
   console.error(`FAIL [stamp-build]: could not read the commit these bytes were built from (got ${JSON.stringify(buildCommit)}), so a later deploy could not tell whether it moves the site forward`);
   process.exit(1);
 }
-const version = { product: 'prism', build, version: productVersion, commit: buildCommit };
+/* The second half of the identity: the files the host reads as configuration (_worker.js, _routes.json,
+ * _redirects, _headers). build-id.py leaves them out of the content id on purpose - Pages never serves
+ * _headers, so a tree pulled back from the live site cannot contain it and the round trip could never
+ * pass - but they still ship, and a change to the worker alone moves what the site does without moving
+ * the id. So the identity is the pair, and the guard keys on both. Same definition as the id: this calls
+ * build-id.py rather than hashing here, so there is one implementation and not two. */
+const server = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), 'prism', '--server-of', out], { encoding: 'utf8' }).trim();
+if (!/^(v[0-9a-f]{7}|none)$/.test(server)) { console.error(`FAIL [stamp-build]: the server id ${JSON.stringify(server)} is neither a content id nor "none"`); process.exit(1); }
+const version = { product: 'prism', build, version: productVersion, commit: buildCommit, server };
 const versionPath = path.join(out, 'version.json');
 fs.writeFileSync(versionPath, JSON.stringify(version, null, 2) + '\n');
 const reread = JSON.parse(fs.readFileSync(versionPath, 'utf8'));
-if (reread.build !== build || reread.product !== 'prism' || reread.version !== productVersion || reread.commit !== buildCommit) {
+if (reread.build !== build || reread.product !== 'prism' || reread.version !== productVersion || reread.commit !== buildCommit || reread.server !== server) {
   console.error(`FAIL [stamp-build]: version.json reads ${JSON.stringify(reread)}, expected build ${build}`);
   process.exit(1);
 }
-console.log(`wrote ${versionPath} with build ${build}, version ${productVersion}`);
+console.log(`wrote ${versionPath} with build ${build}, server ${server}, version ${productVersion}`);
