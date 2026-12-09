@@ -544,33 +544,6 @@ RAMP_START_AT=$(sed -n 's/.*cover ramp starts .*at=\([0-9][0-9]*\).*/\1/p' /tmp/
 if [ -n "${FADE_START_AT:-}" ] && [ -n "${RAMP_START_AT:-}" ]; then
   echo "cover wait: the app asked for the fade at $FADE_START_AT and drew its first frame at $RAMP_START_AT, $((RAMP_START_AT - FADE_START_AT)) ms later"
 fi
-if [ "$ANIM_SCALES" = "zero" ]; then
-  # The span is the whole point of this run. The ramp replaced an Animator precisely so that
-  # animator_duration_scale could not scale the fade, so this is the run that proves it - with the
-  # same 120 to 400 ms window as default mode, not a looser one. A span that comes back near 21 ms
-  # here means the ramp is being scaled after all, or its six steps are coalescing into one frame,
-  # and the fix did not fix what it said it fixed. "No stuck cover" is not this run's assertion: the
-  # backstop post guarantees that on every run, and it would hide exactly the failure this run exists
-  # to catch.
-  in_front || fail "with the animation scales at 0.0 the app is not the window in front after the cover"
-  [ -n "$FADE_SPAN" ] || fail "the fade span could not be read from the app's own lines, so 'the cover faded with animations off' was never measured"
-  if [ "$FADE_SPAN" -lt 120 ] || [ "$FADE_SPAN" -gt 400 ]; then
-    fail "with the device's animation scales at 0.0 the cover's hand-over measured ${FADE_SPAN} ms: the ramp is scaled by the setting after all, or its steps coalesced into one frame"
-  fi
-  echo "PASS: with the device's animation scales at 0.0 the cover still faded over ${FADE_SPAN} ms and the app is up - the fade does not depend on the setting"
-else
-  [ -n "$FADE_SPAN" ] || fail "the fade span could not be read from the app's own lines, so 'the cover faded' was never measured"
-  if [ "$FADE_SPAN" -lt 120 ] || [ "$FADE_SPAN" -gt 400 ]; then
-    fail "the cover's hand-over measured ${FADE_SPAN} ms with the device's animation scales at 1.0; the fade asks for 180 ms, and a span that far from it is a cut or a stall, not a fade"
-  fi
-  echo "PASS: the cover faded over ${FADE_SPAN} ms with the device's animation scales at 1.0"
-fi
-case "$FADE_VERDICT" in
-  0) echo "PASS: the cover faded, and a frame of the burst began its capture inside the fade on the app's own clock" ;;
-  2) echo "NOT MEASURED: the app's fade lasted longer than 0 ms, but the burst's frames cost more than the fade did, so no frame could land inside it - the fade's existence is the app's own log, its visibility is not measured" ;;
-  3) echo "NOT MEASURED: the app never logged both ends of the fade, so there was nothing to time" ;;
-  *) fail "the cover was cut instead of faded: the app's own two log lines put the fade at 0 ms or less" ;;
-esac
 
 # Second launch, permission already granted: the launch a person gets every time after the first, and
 # the only one where the splash is the only thing between the tap and the app. The first launch cannot
@@ -615,6 +588,38 @@ case "$SECOND_VERDICT" in
   0) echo "PASS: the second launch's strip judged the launch surface and the splash-to-app-mark comparison" ;;
   3) echo "strip: NOT MEASURED on the second launch (frames.py exit 3) - either the launch surface could not be settled, or the cover's fade is finer than this instrument can sample; what could not be settled is printed above, and nothing here is a pass" ;;
   *) fail "the second launch's strip failed the launch rules above; that is the launch a person gets every time after the first" ;;
+esac
+# The fade's own verdicts are asserted here, after the second strip, and not where they were
+# measured. Run 48314334372 ended at the fade's span and the second launch was never photographed:
+# a fail-fast gate that fails at its first instrument leaves every instrument behind it unmeasured,
+# and the same run has to be spent again to learn anything else. The numbers are the same numbers,
+# read from the same lines; only the order of the assertions changed, and the run still ends red.
+if [ "$ANIM_SCALES" = "zero" ]; then
+  # The span is the whole point of this run. The ramp replaced an Animator precisely so that
+  # animator_duration_scale could not scale the fade, so this is the run that proves it - with the
+  # same 120 to 400 ms window as default mode, not a looser one. A span that comes back near 21 ms
+  # here means the ramp is being scaled after all, or its six steps are coalescing into one frame,
+  # and the fix did not fix what it said it fixed. "No stuck cover" is not this run's assertion: the
+  # backstop post guarantees that on every run, and it would hide exactly the failure this run exists
+  # to catch.
+  in_front || fail "with the animation scales at 0.0 the app is not the window in front after the cover"
+  [ -n "$FADE_SPAN" ] || fail "the fade span could not be read from the app's own lines, so 'the cover faded with animations off' was never measured"
+  if [ "$FADE_SPAN" -lt 120 ] || [ "$FADE_SPAN" -gt 400 ]; then
+    fail "with the device's animation scales at 0.0 the cover's hand-over measured ${FADE_SPAN} ms: the ramp is scaled by the setting after all, or its steps coalesced into one frame"
+  fi
+  echo "PASS: with the device's animation scales at 0.0 the cover still faded over ${FADE_SPAN} ms and the app is up - the fade does not depend on the setting"
+else
+  [ -n "$FADE_SPAN" ] || fail "the fade span could not be read from the app's own lines, so 'the cover faded' was never measured"
+  if [ "$FADE_SPAN" -lt 120 ] || [ "$FADE_SPAN" -gt 400 ]; then
+    fail "the cover's hand-over measured ${FADE_SPAN} ms with the device's animation scales at 1.0; the fade asks for 180 ms, and a span that far from it is a cut or a stall, not a fade"
+  fi
+  echo "PASS: the cover faded over ${FADE_SPAN} ms with the device's animation scales at 1.0"
+fi
+case "$FADE_VERDICT" in
+  0) echo "PASS: the cover faded, and a frame of the burst began its capture inside the fade on the app's own clock" ;;
+  2) echo "NOT MEASURED: the app's fade lasted longer than 0 ms, but the burst's frames cost more than the fade did, so no frame could land inside it - the fade's existence is the app's own log, its visibility is not measured" ;;
+  3) echo "NOT MEASURED: the app never logged both ends of the fade, so there was nothing to time" ;;
+  *) fail "the cover was cut instead of faded: the app's own two log lines put the fade at 0 ms or less" ;;
 esac
 sleep 4
 
