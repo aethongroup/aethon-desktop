@@ -129,7 +129,11 @@ jobs:
             head -c 400 work/renderer/index.html; echo; exit 1
           fi
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
-          echo "fetch: $SITE -> $(wc -c < work/renderer/index.html) byte index.html, shell stamp $SHELL_BUILD"
+          # The address named here is the one the fetcher actually read, not the one this job passed in: a
+          # fetcher may pin itself to an immutable deployment named in its own manifest, and a line that
+          # printed the argument would then report an address nothing was fetched from.
+          FETCHED_FROM=$(sed -n 's/^FETCHED_FROM=//p' "$FETCH_LOG" | head -1)
+          echo "fetch: ${FETCHED_FROM:-$SITE} -> $(wc -c < work/renderer/index.html) byte index.html, shell stamp $SHELL_BUILD"
           echo "shell fetched: $SHELL_BUILD"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \

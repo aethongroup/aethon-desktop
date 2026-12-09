@@ -20,7 +20,11 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-SITE = sys.argv[1].rstrip('/')
+SITE_ARG = sys.argv[1].rstrip('/')
+# Replaced in main() when the manifest names the deployment it was generated from. The alias in the
+# argument moves on every deploy, so a build slower than the deploy cadence packs a tree that was
+# never the one the manifest describes.
+SITE = SITE_ARG
 DEST = sys.argv[2]
 HERE = os.path.dirname(os.path.abspath(__file__))
 MANIFEST = os.path.join(HERE, 'nur-files.json')
@@ -70,6 +74,18 @@ def take(item):
 
 def main():
     man = json.load(open(MANIFEST, encoding='utf-8'))
+    global SITE
+    pinned = (man.get('deployment_url') or '').rstrip('/')
+    if pinned:
+        SITE = pinned
+        print('FETCHED_FROM=%s' % SITE)
+        print('nur fetcher: pinned to the deployment this manifest was generated from: %s' % SITE)
+        print('  the alias %s moves on the next deploy; this address does not, so this is the tree that was tested' % SITE_ARG)
+    else:
+        print('FETCHED_FROM=%s' % SITE)
+        print('nur fetcher: this manifest carries no deployment_url, so it is fetching from the alias %s. '
+              'The alias moves on the next deploy, so a build that is slower than the deploy cadence will '
+              'pack a tree the manifest does not describe, and every file below will be refused for it.' % SITE_ARG)
     files = man['files']
     os.makedirs(DEST, exist_ok=True)
     print('nur fetcher: %d files, %d bytes from %s' % (len(files), man['bytes'], SITE))
