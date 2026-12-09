@@ -1,0 +1,49 @@
+# Can the default workflow token create a release here?
+#
+# Main reported on 2026-12-09 that the default workflow token in this repository is refused with
+# "Resource not accessible by integration" even when the workflow declares contents: write, and
+# that releases therefore cannot be created from CI here. That is a claim about a live permission,
+# so it gets measured rather than argued: every workflow in this repository that creates or uploads
+# release assets already declares contents: write (209 of 209), the repository's default workflow
+# permission is read-only, and the last release this repository created was lucid-android-v1.9.99
+# at 16:29. So the static picture says write is granted and honoured, and the only way to know
+# whether something changed after 16:29 is to try it.
+#
+# The probe creates a draft release under a tag nobody else uses, prints whether that succeeded,
+# and deletes it and its tag in the same step. A draft is invisible to the public, and the delete
+# is cleanup-tagged, so the repository is left exactly as it was found. It never prints a token.
+name: Release token probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Create a draft release with the default workflow token, then delete it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="probe-token-${{ github.run_id }}"
+          echo "repository: ${{ github.repository }}"
+          echo "attempting: gh release create $TAG --draft"
+          if gh release create "$TAG" --draft \
+               --title "release token probe" \
+               --notes "Created by the release token probe to answer whether the default workflow token can create a release in this repository. Deleted immediately by the same run."; then
+            echo "RESULT: the default workflow token CREATED a draft release"
+            if gh release delete "$TAG" --yes --cleanup-tag; then
+              echo "RESULT: probe release and tag deleted"
+            else
+              echo "FAIL: the probe release could not be deleted - delete $TAG by hand"
+              exit 1
+            fi
+          else
+            echo "RESULT: the default workflow token was REFUSED"
+            exit 1
+          fi
