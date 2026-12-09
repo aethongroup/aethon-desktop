@@ -14,6 +14,7 @@ on:
     paths:
       - '**/i18n/**'
       - 'tools/release/i18n-english-words.mjs'
+      - 'tools/release/i18n-key-identity.mjs'
       - 'tools/release/i18n-english-words-common.mjs'
       - 'tools/release/i18n-english-words.baseline.json'
       - 'tools/release/baselines/i18n-english-words/**'
@@ -41,5 +42,18 @@ jobs:
         run: node tools/release/i18n-english-words.mjs --selftest
       - name: A sentence prefix must never be packable as a key
         run: node tools/i18n/dangling-key.mjs
+      - name: The key-identity check must go red on a planted translated key, in both of its modes
+        run: node tools/release/i18n-key-identity.mjs --selftest
+      # A pack key that was translated along with its value never matches the page's lookup, so the locale
+      # serves English forever and no value check sees it (co, ga, mi shipped "CREATOR è/agus/me MARKET").
+      # LUCID is not listed: its measurement is red (see tools/release/i18n-key-identity.mjs output for
+      # lucid-web/i18n --by-count: keys that exist only in the Arabic packs), and a gate is not switched on by
+      # weakening it. It is added when those keys are decided, not before.
+      - name: Every pack key is the English key (CORTEX, against its en.json)
+        if: matrix.dir == 'cortex/desk-src/app/i18n'
+        run: node tools/release/i18n-key-identity.mjs --dir "${{ matrix.dir }}" --ref en.json
+      - name: Every pack key is the English key (PRISM and EON, by how many packs carry the key)
+        if: matrix.dir == 'prism/desk-src/app/i18n' || startsWith(matrix.dir, 'eon-android-src/')
+        run: node tools/release/i18n-key-identity.mjs --dir "${{ matrix.dir }}" --by-count --ext "${{ startsWith(matrix.dir, 'prism') && 'json' || 'js' }}"
       - name: No pack in ${{ matrix.dir }} holds a half-translated sentence
         run: node tools/release/i18n-english-words.mjs --dir "${{ matrix.dir }}"
