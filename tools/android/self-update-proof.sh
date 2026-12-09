@@ -123,14 +123,18 @@ dump_ui() {
 }
 
 # Taps the first node whose text or content-desc matches one of the labels, case-insensitively.
-# Buttons win over plain text, because a dialog often shows the same word twice.
+# Buttons win over plain text, because a dialog often shows the same word twice. With a second argument
+# of "clickable", only nodes a person can actually press count: a route step that taps a heading is a
+# step that did nothing, and run 48313610867 walked straight past its own retry loop that way.
 tap_label() {
   local labels=$1
+  local mode=${2:-any}
   dump_ui
   local coords
-  coords=$(python3 - "$labels" <<'PY'
+  coords=$(python3 - "$labels" "$mode" <<'PY'
 import re, sys
 labels = [w.strip().lower() for w in sys.argv[1].split('|') if w.strip()]
+mode = sys.argv[2] if len(sys.argv) > 2 else 'any'
 try:
     xml = open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
 except Exception:
@@ -161,6 +165,8 @@ for tag in re.findall(r'<node[^>]*>', xml):
         # has a "Rooms" heading above the rows, and the heading comes first in the dump. Clickable
         # first, buttons ahead of the other clickables, plain text last.
         clickable = a.get('clickable', '') == 'true'
+        if mode == 'clickable' and not clickable:
+            continue
         rank = 0 if (clickable and a.get('class', '').endswith('Button')) else (1 if clickable else 2)
         hits.append((rank, x, y))
 if not hits:
@@ -250,7 +256,7 @@ if [ -n "${OFFER_PATH:-}" ]; then
     HIT=0
     REFUSED=0
     for _ in $(seq 1 10); do
-      tap_label "$STEP"; rc=$?
+      tap_label "$STEP" clickable; rc=$?
       if [ "$rc" -eq 0 ]; then HIT=1; break; fi
       if [ "$rc" -eq 2 ]; then REFUSED=1; break; fi
       sleep 2
