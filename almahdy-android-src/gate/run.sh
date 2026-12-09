@@ -58,9 +58,12 @@ echo "--- animation scales: run mode $ANIM_SCALES, set to $WANT_SCALE"
 adb shell cmd uimode night no >/dev/null 2>&1 || true
 THEME_MODE=$(adb shell cmd uimode night 2>/dev/null | tr -d '\r')
 echo "theme: ${THEME_MODE:-UNREADABLE} (pinned to light for this run)"
-case "${THEME_MODE:-}" in
+# No default on THEME_MODE: it is assigned from the device two lines above and the empty case is one
+# of the branches, so nothing here substitutes a value for a mode the device never reported.
+case "$THEME_MODE" in
   *no) THEME_CONFIRMED="light mode confirmed" ;;
-  *) THEME_CONFIRMED="light mode NOT confirmed (the device reported ${THEME_MODE:-nothing})" ;;
+  "") THEME_CONFIRMED="light mode NOT confirmed (the device reported nothing)" ;;
+  *) THEME_CONFIRMED="light mode NOT confirmed (the device reported $THEME_MODE)" ;;
 esac
 # The condition travels inside the verdict rather than in a note beside it: a note is what a reader
 # skips when they are looking for a number, and a number quoted without its mode is a number about an
