@@ -1145,6 +1145,7 @@
       t('back') + '</button>' +
       '<header class="story-head">' + cover(story.id, storyIndex(story.id)) +
       '<h1>' + L(story.title) + '</h1><p class="kicker">' + L(story.kicker) + '</p>' +
+      (story.first ? '<p class="first-note">' + L(story.first) + '</p>' : '') +
       '<p class="intro">' + L(story.intro) + '</p>' +
       '<div class="refs">' + MK_META.ranges(story).map(function (r) {
         var nm = (state.lang === 'ar' ? r.ar : r.en) || ('#' + r.k);
