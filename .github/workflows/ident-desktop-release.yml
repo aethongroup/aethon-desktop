@@ -816,8 +816,13 @@ jobs:
           $o = node oldprobe.js
           $tCreate = Get-Date
           Write-Host $o
-          if ($o -notmatch '^OLDPROBE created ') { throw "NOT A VERDICT ON THE RENAME - the base install did not land: the old build did not create a workflow: $o. The 2.2.25 decision stays open." }
-          if ($o -notmatch 'has=true') { throw "NOT A VERDICT ON THE RENAME - the old build accepted the workflow but its own list does not contain it, so the fixture has nothing to preserve: $o. The 2.2.25 decision stays open." }
+          # $o is an array of the probe's output lines, and -match on an array FILTERS it: -notmatch returns
+          # the lines that did not match, so these guards fired on a probe that had printed exactly what they
+          # asked for. Run 48335776271 failed here carrying "OLDPROBE readback names=RenameGate has=true" in
+          # the very message that said the workflow was missing. Joined into one string before the test.
+          $oTxt = ($o | Out-String)
+          if ($oTxt -notmatch 'OLDPROBE created ') { throw "NOT A VERDICT ON THE RENAME - the base install did not land: the old build did not create a workflow: $oTxt. The 2.2.25 decision stays open." }
+          if ($oTxt -notmatch 'has=true') { throw "NOT A VERDICT ON THE RENAME - the old build accepted the workflow but its own list does not contain it, so the fixture has nothing to preserve: $oTxt. The 2.2.25 decision stays open." }
           $oldDb = "$env:APPDATA\Sentrix\data\sentrix.db"
           if (-not (Test-Path $oldDb)) { throw "NOT A VERDICT ON THE RENAME - the base install did not land: the old build created no database at $oldDb. The 2.2.25 decision stays open." }
           # A workflow the API accepted is not yet a row on disk: the engine writes the object in memory and
