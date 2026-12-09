@@ -1,4 +1,4 @@
-const VERSION = 'mk-v60';
+const VERSION = 'mk-v61';
 const AUD = 'mk-audio-v4';
 
 /* Offline test switch. The cloud browser has no airplane mode, so the only honest way to prove
@@ -15,6 +15,12 @@ const SHELL = [
   'app.js',
   'hifz.js',
   'norm.js',
+  /* These three are loaded by index.html on every visit, and until they were here a device that had
+     been online once could not open the app offline at all: the shell was cached without them and
+     the page refused to run. A person who installs at home and gets on a plane is exactly that case. */
+  'story-meta.js',
+  'offline.js',
+  'fill-ui.js',
   'search-worker.js',
   'hadith-all.js',
   'prayer.js',

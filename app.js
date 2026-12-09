@@ -330,7 +330,19 @@
     var box = document.getElementById('recList');
     if (box) box.innerHTML = html || '<p class="rec-note">—</p>';
   }
+  /* The offline promise, in the words it was measured in. A surah that was never opened has no text
+     and no audio on the device, and a person should read that here rather than discover it on a plane. */
+  function offlinePromise(ar) {
+    return ar
+      ? 'الصوت يعمل بلا إنترنت للسورة التي نزّلتها، والآية التي شغّلتها مرة تُحفظ أيضًا. أما السورة التي لم تفتحها فليس نصّها ولا صوتها على الجهاز حتى تعود إلى الشبكة.'
+      : 'Audio plays offline for a surah you have downloaded, and a verse you have played once is kept. A surah you have never opened has neither its text nor its audio on the device until you are online again.';
+  }
   /* attribution for the audio: a credit and a link, and nothing about a licence either way */
+  /* The credit sits in the player, where a listener actually is, and stays in settings as well. */
+  function setPlayerCredit() {
+    var el = document.getElementById('pCredit');
+    if (el) el.innerHTML = creditHTML();
+  }
   function creditHTML() {
     return (state.lang === 'ar' ? 'التلاوات: ' : 'Recitations: ') +
       '<a href="https://everyayah.com/" target="_blank" rel="noopener">EveryAyah.com</a>';
@@ -578,6 +590,7 @@
     if (aSel) {
       $('#pTitle').textContent = d.name.ar + ' · ' + (state.lang === 'ar' ? 'آية ' : 'verse ') + num(aSel.a);
       $('#pSub').textContent = num(aSel.a) + (state.lang === 'ar' ? ' من ' : ' of ') + num(d.ayahs.length);
+      setPlayerCredit();
     }
     var target = document.getElementById('a' + (a0 - 1));
     if (target) target.scrollIntoView({ block: 'center' });
@@ -1249,6 +1262,7 @@
     var isQ = /^q-/.test(state.story.id || '');
     $('#pTitle').textContent = isQ ? (L(state.story.title) + ' · ' + (state.lang === 'ar' ? 'آية ' : 'verse ') + num(a.a)) : (L(state.story.title) + ' · ' + surahLabel(state.story, a.k));
     $('#pSub').textContent = isQ ? (num(a.a) + (state.lang === 'ar' ? ' من ' : ' of ') + num(state.queue.length)) : (num(i + 1) + ' / ' + num(state.queue.length) + ' · ' + surahLabel(state.story, a.k) + ' ' + num(a.k) + ':' + num(a.a));
+    setPlayerCredit();
     $$('.is-playing').forEach(function (e) { e.classList.remove('is-playing'); });
     var card = $('#a' + i);
     if (card) {
@@ -1714,6 +1728,7 @@
       '<p class="foot" style="padding:12px 2px 0">' + (ar
         ? 'اللغة من زر «EN» في الأعلى. ما تختاره هنا يُحفظ على هذا الجهاز في الحال.'
         : 'The language lives on the EN button at the top. What you pick here is saved on this device at once.') + '</p>' +
+      '<p class="foot" style="padding:8px 2px 0">' + offlinePromise(ar) + '</p>' +
       '<p class="foot" style="padding:8px 2px 0">' + creditHTML() + ' · ' + reciterName() + '</p>' +
       '<p class="foot" id="buildLine" style="padding:8px 2px 0;opacity:.7">' +
       (ar ? 'النسخة ' : 'Version ') + BUILD + '</p>' +

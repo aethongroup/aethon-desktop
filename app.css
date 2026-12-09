@@ -1027,3 +1027,7 @@ html[data-theme="dark"] .mp-frame{--gold-ink:#8a6220}
 @media (prefers-reduced-motion: reduce){.off-bar i{transition:none}}
 
 .p-msg{font-size:.74rem;color:var(--muted);margin:2px 0 0;max-width:30ch;line-height:1.35}
+
+.player-credit{font-size:11px;color:var(--muted);margin-top:2px}
+.player-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.off-promise{font-size:11.5px;line-height:1.45;color:var(--muted);margin-top:8px}
