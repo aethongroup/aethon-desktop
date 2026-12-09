@@ -42,7 +42,10 @@ for i in $(seq 1 12); do
   echo "   alias still on $GOT, waiting (attempt $i of 12)"; sleep 5
   [ "$i" = 12 ] && { echo "FAIL: the alias never served $WANT"; exit 1; }
 done
-curl -fsS "https://${PROJECT}-axd.pages.dev/api/health"; echo
+# A deploy without its Functions bundle answers /api/* with the shell page: a 200 that curl -f accepts.
+# assert-pages-api.sh fails on HTML, on a 404, on a 5xx, and on a non-JSON body, so this line is the proof
+# the bundle shipped, not that the site is up.
+bash tools/release/assert-pages-api.sh "https://${PROJECT}-axd.pages.dev" /api/health --expect-json
 
 echo "== 4b/6 /version.json answers JSON, and the page agrees with it"
 # A drift check reads /version.json and expects JSON. Without the file the site's fallback serves the

@@ -77,6 +77,15 @@ jobs:
           set -euo pipefail
           bash tools/release/deploy-prism.sh "$BUILD"
 
+      - name: /api/health answers as data, not as the shell page
+        shell: bash
+        run: |
+          set -euo pipefail
+          # deploy-prism.sh asserts this too. It is repeated here because this workflow is a second path to
+          # the same project and a change to the script must not be the only thing standing between a
+          # deploy without its Functions bundle and a green run.
+          bash tools/release/assert-pages-api.sh "https://prism-axd.pages.dev" /api/health --expect-json
+
       - name: The published page is the page this release expects
         shell: bash
         env:
