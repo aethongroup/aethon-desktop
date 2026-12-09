@@ -412,10 +412,35 @@ PY
     # it, which would read as an app bug and not be one.
     SECOND_STARTED=0
     PBEFORE=$(grep -c 'probe ' ev/logcat-after-tap.txt 2>/dev/null); PBEFORE=${PBEFORE:-0}
-    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1; sleep 2
+    # The app marks every sheet transition in its own log: "sheet open" when one opens, "sheet back"
+    # when back closes it, "sheet cancelled outside" when a tap outside does. The STASH agent asked for
+    # the log line rather than the dump to decide whether the back landed, and it is right about why:
+    # two byte-identical dumps are also what stacking looks like - a second sheet over the first, the
+    # top one dismissed revealing an identical one underneath - so the dump alone cannot tell "back
+    # did nothing" from "back closed one of two". The dump stays as corroboration; the log decides,
+    # and the next step waits for that line instead of a fixed sleep.
+    sheetlog() { adb logcat -d -s STASH:V 2>/dev/null | grep -oE 'sheet (open|back|cancelled outside)' || true; }
+    OPEN_BEFORE=$(sheetlog | grep -c 'sheet open'); OPEN_BEFORE=${OPEN_BEFORE:-0}
+    BACK_BEFORE=$(sheetlog | grep -c 'sheet back'); BACK_BEFORE=${BACK_BEFORE:-0}
+    OUT_BEFORE=$(sheetlog | grep -c 'sheet cancelled outside'); OUT_BEFORE=${OUT_BEFORE:-0}
+    note "sheet log before back: $OPEN_BEFORE open, $BACK_BEFORE back, $OUT_BEFORE cancelled outside"
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
+    BACKED=''
+    for i in 1 2 3 4 5 6; do
+      sleep 2
+      BACK_NOW=$(sheetlog | grep -c 'sheet back'); BACK_NOW=${BACK_NOW:-0}
+      OUT_NOW=$(sheetlog | grep -c 'sheet cancelled outside'); OUT_NOW=${OUT_NOW:-0}
+      if [ "$BACK_NOW" -gt "$BACK_BEFORE" ]; then BACKED=back; break; fi
+      if [ "$OUT_NOW" -gt "$OUT_BEFORE" ]; then BACKED=outside; break; fi
+    done
     shot 06-after-back
     ui 06-after-back
     FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06-after-back.xml 2>/dev/null | head -1)
+    if [ -n "$BACKED" ]; then
+      note "the app's own log says the sheet closed by $BACKED: a new sheet line appeared after the back press"
+    else
+      note "the app's log gained no 'sheet back' and no 'sheet cancelled outside' line in 12 s after the back press, so the log cannot say the back landed and the screen below decides it"
+    fi
     # Back is the documented way out of the sheet, and on 9 Dec it did nothing at all: the dump after
     # it was the same 5737 bytes with the same six lines as the dump before it. A sheet that ignores
     # back is a finding about the app, and the STASH agent owns that sheet - but a harness that stops
@@ -484,6 +509,12 @@ PY
         adb shell input tap "${1:-0}" "${2:-0}"; sleep 8
         adb logcat -d -s STASH:V > ev/logcat-second.txt 2>/dev/null || true
         PAFTER=$(grep -c 'probe ' ev/logcat-second.txt 2>/dev/null); PAFTER=${PAFTER:-0}
+        OPEN_AFTER=$(sheetlog | grep -c 'sheet open'); OPEN_AFTER=${OPEN_AFTER:-0}
+        if [ "$OPEN_AFTER" -gt "$OPEN_BEFORE" ]; then
+          note "the app's log shows a second 'sheet open' ($OPEN_BEFORE before, $OPEN_AFTER now), so the first sheet closed and the second link opened its own"
+        else
+          note "the app's log shows no second 'sheet open' ($OPEN_BEFORE before, $OPEN_AFTER now), so whatever the screen showed, the log does not say a second sheet opened"
+        fi
         if [ "$PAFTER" -le "$PBEFORE" ]; then
           fail "the second download was never started: \"$BTN2\" was tapped and the engine was not asked for a format a second time ($PBEFORE probe line(s) before, $PAFTER after)"
         else
