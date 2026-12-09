@@ -1,5 +1,13 @@
-const VERSION = 'mk-v43';
+const VERSION = 'mk-v44';
 const AUD = 'mk-audio-v4';
+
+/* Offline test switch. The cloud browser has no airplane mode, so the only honest way to prove
+   offline playback is to cut the service worker's own path to the network. It is off unless the
+   page posts {type:'nur-offline-test', on:true}; it lives in memory and dies with the worker.
+   NET_TRIES / NET_OK count real network attempts for the audio host, so the proof can show zero. */
+let NET_BLOCK = false;
+let NET_TRIES = 0;
+let NET_OK = 0;
 const SHELL = [
   './',
   'index.html',
@@ -57,20 +65,65 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+/* ---- recitation audio: one full copy per verse, served back with byte ranges ----
+   The audio element asks for a range, and the Cache API will not store a 206, so the
+   worker always fetches the whole file, keeps it, and cuts the answer itself. That is
+   what makes a saved surah seekable and playable with no network. */
+function rangeOf(req) {
+  const h = req.headers.get('range');
+  if (!h) return null;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(h.trim());
+  if (!m || (m[1] === '' && m[2] === '')) return null;
+  return { start: m[1] === '' ? null : +m[1], end: m[2] === '' ? null : +m[2] };
+}
+
+function partial(full, r) {
+  return full.arrayBuffer().then((buf) => {
+    const size = buf.byteLength;
+    let start = r.start, end = r.end;
+    if (start === null) { start = Math.max(0, size - (end || 0)); end = size - 1; }
+    if (end === null || end >= size) end = size - 1;
+    if (start >= size) {
+      return new Response(null, { status: 416, statusText: 'Range Not Satisfiable', headers: { 'content-range': 'bytes */' + size } });
+    }
+    const chunk = buf.slice(start, end + 1);
+    const headers = new Headers(full.headers);
+    headers.set('content-range', 'bytes ' + start + '-' + end + '/' + size);
+    headers.set('content-length', String(chunk.byteLength));
+    headers.set('accept-ranges', 'bytes');
+    return new Response(chunk, { status: 206, statusText: 'Partial Content', headers });
+  });
+}
+
+function whole(res) {
+  const headers = new Headers(res.headers);
+  headers.set('accept-ranges', 'bytes');
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: headers });
+}
+
+function ayahAudio(req) {
+  const key = req.url;
+  const r = rangeOf(req);
+  return caches.open(AUD).then((c) => c.match(key).then((hit) => {
+    if (hit && hit.status === 200) return r ? partial(hit, r) : whole(hit);
+    if (NET_BLOCK) return new Response('', { status: 503, statusText: 'Offline' });
+    NET_TRIES++;
+    const bare = new Request(key, { mode: 'cors', credentials: 'omit' });
+    return fetch(bare).then((res) => {
+      if (!res || !res.ok) return res;
+      NET_OK++;
+      const full = res.clone();
+      return c.put(bare, res.clone()).catch(() => {}).then(() => (r ? partial(full, r) : whole(full)));
+    });
+  }));
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.hostname === 'everyayah.com' && url.pathname.endsWith('.mp3')) {
-    e.respondWith(
-      caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-        if (res && (res.ok || res.type === 'opaque')) {
-          const copy = res.clone();
-          caches.open(AUD).then((c) => c.put(req, copy));
-        }
-        return res;
-      }))
-    );
+    e.respondWith(ayahAudio(req));
     return;
   }
   if (url.origin !== location.origin) return;
@@ -113,5 +166,16 @@ self.addEventListener('fetch', (e) => {
 });
 
 self.addEventListener('message', (e) => {
-  if (e.data && e.data.type === 'skip') self.skipWaiting();
+  const d = e.data || {};
+  if (d.type === 'skip') self.skipWaiting();
+  if (d.type === 'nur-offline-test') {
+    NET_BLOCK = !!d.on;
+    if (d.reset) { NET_TRIES = 0; NET_OK = 0; }
+    const reply = { type: 'nur-offline-test', on: NET_BLOCK, tries: NET_TRIES, ok: NET_OK };
+    if (e.ports && e.ports[0]) e.ports[0].postMessage(reply);
+    else if (e.source) e.source.postMessage(reply);
+  }
+  if (d.type === 'nur-net-stats' && e.source) {
+    e.source.postMessage({ type: 'nur-net-stats', tries: NET_TRIES, ok: NET_OK, blocked: NET_BLOCK });
+  }
 });

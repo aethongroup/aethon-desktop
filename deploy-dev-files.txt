@@ -40,3 +40,5 @@ patch_ramadan.py
 proof-basmala.html
 stage_upload.py
 stamp.py
+look.html
+build_qsearch_en.py

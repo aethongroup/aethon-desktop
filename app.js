@@ -311,6 +311,11 @@
     var box = document.getElementById('recList');
     if (box) box.innerHTML = html || '<p class="rec-note">—</p>';
   }
+  /* attribution for the audio: a credit and a link, and nothing about a licence either way */
+  function creditHTML() {
+    return (state.lang === 'ar' ? 'التلاوات: ' : 'Recitations: ') +
+      '<a href="https://everyayah.com/" target="_blank" rel="noopener">EveryAyah.com</a>';
+  }
   function openReciters() {
     var dlg = document.getElementById('recDlg');
     if (!dlg) {
@@ -321,7 +326,8 @@
         '<button class="icon-btn" type="button" id="recClose" aria-label="' + t('close') + '">✕</button></div>' +
         '<input id="recSearch" class="rec-search" type="search" placeholder="' + t('searchPh') + '" aria-label="' + t('searchPh') + '">' +
         '<div class="rec-list" id="recList"></div>' +
-        '<p class="rec-note">' + t('reciterNote') + '</p>';
+        '<p class="rec-note">' + t('reciterNote') + '</p>' +
+        '<p class="rec-note rec-credit">' + creditHTML() + '</p>';
       document.body.appendChild(dlg);
       document.getElementById('recClose').addEventListener('click', function () { dlg.close(); });
       document.getElementById('recSearch').addEventListener('input', function (ev) { fillReciters(ev.target.value); });
@@ -523,6 +529,7 @@
       (window.MK_HIFZ ? '<button class="mini-btn" type="button" id="qHifz">' + (state.hifz ? (state.lang === 'ar' ? 'إخفاء الحفظ' : 'Hide memorising') : (state.lang === 'ar' ? 'حفظ' : 'Memorise')) + '</button>' : '') +
       '<input id="qJump" class="q-jump" type="number" min="1" max="' + d.ayahs.length + '" placeholder="' + (state.lang === 'ar' ? 'آية' : 'verse') + '">' +
       '<button class="btn btn-secondary" type="button" id="qJumpGo">' + (state.lang === 'ar' ? 'اذهب' : 'Go') + '</button></div></div>';
+    if (window.NUR_OFF) html += '<div class="off-card">' + window.NUR_OFF.surahRow(n) + '</div>';
     if (d.basmala) html += '<p class="q-basmala">' + ((window.MK_QURAN && window.MK_QURAN.basmala) || '') + '</p>';
     html += '<ul class="q-ayat">';
     d.ayahs.forEach(function (v, i) {
@@ -544,6 +551,7 @@
     $('#main').innerHTML = html;
     document.body.classList.toggle('hifz-on', !!state.hifz);
     if (window.MK_HIFZ) { window.MK_HIFZ.setLang(state.lang); window.MK_HIFZ.bind($('#main')); }
+    if (window.NUR_OFF) window.NUR_OFF.bind($('#main'));
     document.title = (state.lang === 'ar' ? d.name.ar + ' — نور' : d.name.en + ' — Nur');
     $('#player').hidden = false; document.body.classList.add('has-player');
     setQlast(n, a0);
@@ -1126,7 +1134,10 @@
       t('playAll') + ' · ' + mmss(story.seconds) + '</button>' +
       '<button class="mini-btn rec-btn" type="button" id="recBtn"><svg class="ic ic-xs" aria-hidden="true"><use href="#i-wave"/></svg><span class="rec-name">' +
       reciterName() + '</span></button>' +
-      '<button class="mini-btn" type="button" id="fsBtn">' + fsLabel() + '</button></div></header>';
+      '<button class="mini-btn" type="button" id="fsBtn">' + fsLabel() + '</button></div>' +
+      (window.NUR_OFF ? '<div class="off-card">' + story.surahs.map(function (s) {
+        return window.NUR_OFF.surahRow(s.n, state.lang === 'ar' ? s.ar : s.en);
+      }).join('') + '</div>' : '') + '</header>';
 
     var gi = 0;
     var showTr = state.lang === 'en' ? 'true' : 'false';
@@ -1167,6 +1178,7 @@
       '<svg class="ic ic-xs" aria-hidden="true"><use href="#i-share"/></svg> ' + (state.lang === 'ar' ? 'مشاركة القصة' : 'Share this story') + '</button></div>';
 
     $('#main').innerHTML = html;
+    if (window.NUR_OFF) window.NUR_OFF.bind($('#main'));
     document.title = L(story.title) + ' — ' + L(state.data.meta.name);
 
     state.story = story;
@@ -1593,13 +1605,34 @@
       '<span class="hb-sub">' + (ar ? 'اللون ' + num(sc) + ' · الشكل ' + num(sh)
                                     : 'Colour ' + sc + ' · shape ' + sh) + '</span></span>' +
       '<span class="hb-go">›</span></button>' +
+      (window.NUR_OFF ? '<div class="set-row off-sum" id="offSum"><span class="set-lbl">' + (ar ? 'الصوت المحفوظ' : 'Saved audio') +
+        '</span><span class="off-sum-val" id="offSumVal">' + (ar ? '…' : '…') + '</span>' +
+        '<button class="mini-btn" type="button" id="offClear" hidden>' + (ar ? 'حذف الكل' : 'Remove all') + '</button></div>' : '') +
       installCard(ar) +
       '<p class="foot" style="padding:12px 2px 0">' + (ar
         ? 'اللغة من زر «EN» في الأعلى. ما تختاره هنا يُحفظ على هذا الجهاز في الحال.'
         : 'The language lives on the EN button at the top. What you pick here is saved on this device at once.') + '</p>' +
+      '<p class="foot" style="padding:8px 2px 0">' + creditHTML() + ' · ' + reciterName() + '</p>' +
       '<p class="foot" id="buildLine" style="padding:8px 2px 0;opacity:.7">' +
       (ar ? 'النسخة ' : 'Version ') + BUILD + '</p>';
     $('#main').innerHTML = html;
+    if (window.NUR_OFF) {
+      var val = document.getElementById('offSumVal'), clr = document.getElementById('offClear');
+      window.NUR_OFF.summary().then(function (s) {
+        if (!val) return;
+        if (!s.files) { val.textContent = ar ? 'لا شيء بعد' : 'Nothing yet'; if (clr) clr.hidden = true; return; }
+        val.textContent = num(s.files) + (ar ? ' آية · ' : ' verses · ') + window.NUR_OFF.mb(s.bytes);
+        if (clr) clr.hidden = false;
+      });
+      if (clr) clr.addEventListener('click', function () {
+        clr.disabled = true;
+        window.NUR_OFF.clearAll().then(function () {
+          clr.hidden = true; clr.disabled = false;
+          if (val) val.textContent = ar ? 'لا شيء بعد' : 'Nothing yet';
+          flash(ar ? 'حُذف الصوت المحفوظ' : 'Saved audio removed');
+        });
+      });
+    }
     document.title = (ar ? 'الإعدادات' : 'Settings') + ' — نور';
   }
 

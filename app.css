@@ -1010,3 +1010,21 @@ html[data-theme="dark"] .mp-frame{--gold-ink:#8a6220}
 
 .hifz-sub{font-size:.8rem;font-weight:700;letter-spacing:.04em;color:var(--muted);margin:22px 2px 4px}
 .hi-when{display:block;font-size:.78rem;font-weight:400;color:var(--muted);margin-top:2px}
+
+.rec-credit{padding-top:0;margin-top:-4px}.rec-credit a,#main .foot a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+
+/* offline recitation card (surah screen and story reader) */
+.off-card{margin:10px 0 14px}
+.off-row{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0;background:var(--card)}
+.off-row+.off-row{margin-top:6px}
+.off-row .off-lbl{margin:0 0 6px;font-size:.78rem;letter-spacing:.02em;opacity:.7}
+.off-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:.92rem}
+.off-top b{font-weight:600}
+.off-top b.off-ok{color:var(--accent)}
+.off-top span{font-size:.8rem;opacity:.7;font-variant-numeric:tabular-nums}
+.off-who{display:block;font-size:.78rem;opacity:.62;margin-top:2px}
+.off-bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0 6px}
+.off-bar i{display:block;height:100%;background:var(--accent);transition:width .25s ease}
+.off-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.off-note{font-size:.8rem;opacity:.75;margin-top:6px}
+@media (prefers-reduced-motion: reduce){.off-bar i{transition:none}}
