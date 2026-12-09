@@ -39,5 +39,7 @@ jobs:
           node-version: '22'
       - name: The scan must still catch a planted English sentence, and must not fire on a kept hyphenated term
         run: node tools/release/i18n-english-words.mjs --selftest
+      - name: A sentence prefix must never be packable as a key
+        run: node tools/i18n/dangling-key.mjs
       - name: No pack in ${{ matrix.dir }} holds a half-translated sentence
         run: node tools/release/i18n-english-words.mjs --dir "${{ matrix.dir }}"

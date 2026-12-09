@@ -1,0 +1,5 @@
+{
+ "note": "Known half-translated strings: English function words inside a non-English pack. This file only shrinks on its own; growing it needs --accept-new, which prints every entry it accepts.",
+ "at": "2026-12-09",
+ "entries": []
+}

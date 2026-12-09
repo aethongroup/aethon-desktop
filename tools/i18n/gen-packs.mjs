@@ -12,6 +12,7 @@
 // Every pack records that it is machine output and unreviewed. Nothing here claims a human read it.
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDanglingKey } from './dangling-key.mjs';
 
 const arg = (n, d = null) => { const i = process.argv.indexOf(`--${n}`); return i > -1 ? process.argv[i + 1] : d; };
 const has = (n) => process.argv.includes(`--${n}`);
@@ -67,6 +68,16 @@ const keys = [...new Set([
   ...literalKeys().map(norm).filter((k) => !skip(k)),
   ...staticKeys().map(norm).filter((k) => k.length > 1 && k.length < 400 && /[A-Za-z]{2}/.test(k) && !skip(k)),
 ])].filter((k) => !BRAND.test(k)).sort();
+/* A key that stops mid-sentence is the head of a runtime concatenation, not a string anyone can
+   translate: packing it hands every language a sentence that ends at "the". Refuse it here, loudly,
+   so the fix happens at the source string instead of in 32 packs. */
+const prefixes = keys.filter((k) => isDanglingKey(k));
+if (prefixes.length) {
+  console.log(`refused ${prefixes.length} key(s) that are sentence prefixes rather than strings: `
+    + prefixes.map((k) => JSON.stringify(k)).join(', '));
+}
+const keys2 = keys.filter((k) => !isDanglingKey(k));
+keys.length = 0; keys.push(...keys2);
 const en = { _meta: { locale: 'en', source: 'product', reviewed: true, keys: keys.length }, strings: Object.fromEntries(keys.map((k) => [k, k])) };
 fs.writeFileSync(path.join(out, 'en.json'), JSON.stringify(en, null, 1));
 console.log(`en.json: ${keys.length} keys`);

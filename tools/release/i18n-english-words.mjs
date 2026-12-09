@@ -50,11 +50,14 @@ function loadPack(file, dir = DIR) {
 
 function scanPacks(dir = DIR) {
   const hits = [];
+  let read = 0;
+  const codesRead = new Set();
   for (const f of readdirSync(dir).filter(f => f.endsWith('.js') || f.endsWith('.json'))) {
     const code = f.replace(/\.(js|json)$/, '');
     if (META.has(code)) continue; /* the source itself is English on purpose, and metadata is not a pack */
     let pack;
     try { pack = loadPack(f, dir); } catch (e) { continue; }
+    if (pack && typeof pack === 'object' && Object.keys(pack).length) { read++; codesRead.add(code); }
     for (const [key, val] of Object.entries(pack)) {
       const v = String(val || '');
       if (!v.trim()) continue;
@@ -65,7 +68,7 @@ function scanPacks(dir = DIR) {
       if (found.length) hits.push({ code, key, val: v, words: found });
     }
   }
-  return hits;
+  return { hits, packs: read, localesRead: codesRead.size, locales: new Set(hits.map((h) => h.code)).size };
 }
 
 function id(h) { return h.code + '\u0000' + h.key; }
@@ -73,6 +76,22 @@ function id(h) { return h.code + '\u0000' + h.key; }
 function readBaseline() {
   if (!existsSync(BASELINE)) return null;
   try { return JSON.parse(readFileSync(BASELINE, 'utf8')); } catch (e) { return null; }
+}
+
+/* A missing baseline is not an empty one: "no file" would read as "nothing is known", which is the
+   strongest claim this gate can make, so it is never assumed. A new pack directory gets its baseline
+   with --init-baseline, and that file is committed. */
+function requireBaseline() {
+  const base = readBaseline();
+  if (base && Array.isArray(base.entries)) return base;
+  if (flag('init-baseline')) {
+    writeBaseline([]);
+    console.log('baseline created: ' + BASELINE + ' (empty, committed with the pack directory)');
+    return { entries: [] };
+  }
+  console.log('FAIL: no readable baseline at ' + BASELINE + '. A missing baseline is not an empty one;'
+    + ' run --init-baseline once and commit the file.');
+  process.exit(1);
 }
 
 function writeBaseline(entries) {
@@ -89,15 +108,17 @@ function show(h) {
     + JSON.stringify(h.val.slice(0, 60)));
 }
 
-const hits = scanPacks();
-const base = readBaseline();
+const scanned = scanPacks();
+const hits = scanned.hits;
+const base = requireBaseline();
 const known = new Set((base && base.entries) || []);
 const hitIds = new Set(hits.map(id));
 const fresh = hits.filter(h => !known.has(id(h)));
 const stale = [...known].filter(e => !hitIds.has(e));
 
-console.log('english function words: ' + hits.length + ' hit(s) in ' + new Set(hits.map(h => h.code)).size
-  + ' locale(s); baseline ' + known.size + (base ? '' : ' (no baseline file yet)'));
+console.log('english function words: ' + hits.length + ' hit(s) in ' + scanned.locales + ' locale(s) of '
+  + scanned.packs + ' pack(s), ' + scanned.localesRead + ' locale(s) read from ' + DIR
+  + '; baseline ' + known.size);
 if (flag('print-all')) for (const h of hits) show(h);
 else for (const h of fresh.slice(0, 12)) show(h);
 if (fresh.length > 12 && !flag('print-all')) console.log('  … ' + (fresh.length - 12) + ' more (use --print-all)');
@@ -126,7 +147,7 @@ if (flag('selftest')) {
   };
   writeFileSync(join(tmp, 'xx-XX.js'),
     "window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR['xx-XX'] = " + JSON.stringify(sample, null, 1) + ";\n");
-  const planted = scanPacks(tmp);
+  const planted = scanPacks(tmp).hits;
   const flagged = planted.map(h => h.key).sort();
   const want = ['Brand', 'New chat'];
   const caught = JSON.stringify(flagged) === JSON.stringify(want);
@@ -135,6 +156,12 @@ if (flag('selftest')) {
     + ' (expected ' + JSON.stringify(want) + ')');
   try { rmSync(tmp, { recursive: true, force: true }); } catch (e) {}
   if (!caught) process.exit(1);
+}
+
+/* A clean pass and a pass that read nothing must not look the same. */
+if (!scanned.packs) {
+  console.log('\nFAIL: read 0 packs in ' + DIR + ', so this pass measured nothing. Check the directory.');
+  process.exit(1);
 }
 
 if (fresh.length && !flag('accept-new')) {
