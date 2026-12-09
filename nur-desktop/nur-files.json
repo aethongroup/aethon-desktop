@@ -14,8 +14,8 @@
   },
   {
    "path": "app.css",
-   "bytes": 78300,
-   "sha256": "216d4d08541f5979d40cdd68e7ab93bf3e926a15b2f0da29ccebe683b25126d3"
+   "bytes": 78301,
+   "sha256": "87cef907f47ab8d80350b1a074eb11ff154a4aad37543491d5067cc85b9a3d13"
   },
   {
    "path": "app.js",
@@ -1500,12 +1500,12 @@
   {
    "path": "sw.js",
    "bytes": 6757,
-   "sha256": "3b96c846f9672a6229fe07244b85fe133c1fa2fd6cd1a8f4e1227899498f35a3"
+   "sha256": "a9d437d202b2f68b2546c70fbdc4a72ae43598bab59e428af832e7c26c54451d"
   }
  ],
  "count": 300,
- "bytes": 17179650,
+ "bytes": 17179651,
  "note": "generated from the built bundle by desktop_manifest.py; fetch from deployment_url, which serves exactly these bytes, and refuse any file whose length or sha256 differs",
  "normalisation": "index.html: the value of <meta name=\"build\" content=\"...\"> is replaced by the literal BUILD before the byte length and sha256 are taken, because deploy.sh rewrites the stamp into that line at cut time. Every other byte of every file, index.html included, is hashed as served. To check a package, apply the same replacement to the served index.html and compare; do not skip the file.",
- "deployment_url": "https://b08c2dcf.nur-bpc.pages.dev"
+ "deployment_url": "https://cb2930bc.nur-bpc.pages.dev"
 }
