@@ -7,6 +7,12 @@ on:
   push:
     branches: [diag/stop-panel]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to test (default: the newest LUCID android release)
+        required: false
+        default: ""
+        type: string
 
 # A draft release is only visible to a token that could also publish it.
 permissions:
@@ -25,8 +31,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          TAG=lucid-android-v1.9.83
-          ASSET=LUCID-1.9.83-release.apk
+          # The tag is not a constant here any more. Both harnesses were pinned to 1.9.83, so a run
+          # after 1.9.84 existed tested the older bytes and printed the older sha - the harness would
+          # have certified a build it never ran. Ask for a tag, or take the newest android release.
+          TAG="${{ inputs.tag }}"
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release list --repo "${{ github.repository }}" --limit 20 --json tagName,createdAt -q '[.[]|select(.tagName|startswith("lucid-android-v"))]|sort_by(.createdAt)|last|.tagName')
+          fi
+          [ -n "$TAG" ] || { echo "FAIL: there is no LUCID android release to test"; exit 1; }
+          ASSET="LUCID-${TAG#lucid-android-v}-release.apk"
           mkdir -p "$RUNNER_TEMP/dl"
           gh release download "$TAG" --repo "${{ github.repository }}" --pattern "$ASSET" --dir "$RUNNER_TEMP/dl"
           GOT=$(sha256sum "$RUNNER_TEMP/dl/$ASSET" | cut -d' ' -f1)
