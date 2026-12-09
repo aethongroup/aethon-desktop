@@ -57,6 +57,19 @@ jobs:
       - name: No probe can kill the step it reports on
         run: python3 tools/ci/lint-probe-guards.py
 
+  pagination:
+    # The fifth costume of one defect, so it stops being written: a bounded listing reported as a
+    # complete one. Three scripts here read a fixed number of pages of the release list - 3, 5 and 10 -
+    # and the drift check printed "all 300 releases classify" while the repo had more than 400.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check still catches a planted case
+        run: python3 tools/ci/lint-pagination.py --self-test
+      - name: No listing is read for a fixed number of pages
+        run: python3 tools/ci/lint-pagination.py
+
   empty-verdict:
     # Two classes this keeps out, both of them a gate that cannot see what it compares.
     #
