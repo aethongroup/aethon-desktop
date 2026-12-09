@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           node tools/release/derive-downloads.mjs --out /tmp/dl --commit "$GITHUB_SHA"
-          RULES=$(grep -cE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://github\.com/' /tmp/dl/_redirects)
+          RULES=$(grep -cE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://aethon-dl\.aethongroup\.workers\.dev/gh/' /tmp/dl/_redirects)
           echo "rules derived from the release feed: $RULES"
           test "$RULES" -ge 40 || { echo "FAIL: only $RULES rules were derived, so this check would be weaker than the site"; exit 1; }
 
@@ -49,7 +49,7 @@ jobs:
           set -euo pipefail
           rm -f /tmp/route-failures.txt /tmp/route-checked.txt
           # Each rule, read from the generator's own output: path and the asset it must land on.
-          grep -E '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://github\.com/' /tmp/dl/_redirects \
+          grep -E '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://aethon-dl\.aethongroup\.workers\.dev/gh/' /tmp/dl/_redirects \
             | awk '{print $1" "$2}' > /tmp/rules.txt
           echo "checking $(wc -l < /tmp/rules.txt) routes"
           check_route() {

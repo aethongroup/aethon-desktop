@@ -16,8 +16,10 @@
 // on 8 Dec that plus metadata polling spent the free plan's 100,000 requests by 15:05Z and left every
 // download and in-app update dead until the reset. Streaming is back on 2026-12-09 for our own repos
 // only, on the arithmetic that a download is a handful of requests and the polling was the fire. If
-// the allowance ever gets close again, the answer is to move the bytes to R2 and 302 there, not to
-// widen this route.
+// The second path is meant to be R2, and R2 is not available to this account: the API answers
+// "Please enable R2 through the Cloudflare Dashboard", which needs billing details entered in the
+// dashboard by the account owner. Do not plan around an R2 bucket until someone has turned it on.
+// Until then /gh must not fail alone, so it does not: see fallback().
 
 var REPO_DEFAULT = "aethongroup/aethon-desktop";
 var CACHE_VERSION = "v34";
@@ -41,6 +43,10 @@ var PRODUCTS = {
   cortex: { desk: ["cortex-desktop-v", "omniverse-v"], mac: null, android: ["cortex-android-v"], web: null },
   redline: { repo: "aethongroup/redline-downloads", desk: ["v"], mac: ["v"], android: ["v"], web: null },
   almahdy: { desk: null, mac: null, android: ["almahdy-android-v"], web: null },
+  // STASH is Android only, and its 1.0.0 and 1.0.1 assets were deleted from their tags while 1.0.2
+  // stayed. Two links in the user's chat point at the deleted ones, so the family gets a route and
+  // the replacement we hand out is a route of ours rather than a raw github.com path.
+  stash: { desk: null, mac: null, android: ["stash-android-v"], web: null },
   // Nur's Android route existed before its first release so that the moment nur-android-v1.0.0
   // published it answered instead of a 404. Its desktop package publishes as nur-desktop-v* from the
   // shared desktop workflow, which puts Linux, Windows and macOS assets on one tag, so the same
@@ -236,9 +242,15 @@ async function streamAsset(request, repo, tag, asset) {
   // would pull a 124 MB installer through the worker to report its size. derive-downloads --check-links
   // asks exactly this way about every link it is about to publish.
   var method = request.method === "HEAD" ? "HEAD" : "GET";
-  var res = await fetch(githubAssetUrl(repo, tag, asset), { method: method, headers: headers, redirect: "follow" });
+  var target = githubAssetUrl(repo, tag, asset);
+  var res;
+  try {
+    res = await fetch(target, { method: method, headers: headers, redirect: "follow" });
+  } catch (e) {
+    return fallback(target, "fetch: " + String((e && e.message) || e));
+  }
   if (res.status !== 200 && res.status !== 206) {
-    return jsonOut({ error: "asset_unavailable", repo: repo, tag: tag, file: asset, upstream: res.status }, res.status === 404 ? 404 : 502);
+    return fallback(target, "upstream " + res.status);
   }
   var out = new Headers();
   ["content-type", "content-length", "content-range", "accept-ranges", "etag", "last-modified", "content-disposition"].forEach(function (k) {
@@ -248,6 +260,20 @@ async function streamAsset(request, repo, tag, asset) {
   out.set("cache-control", "public, max-age=300");
   out.set("x-dl-proxy", "1");
   return new Response(method === "HEAD" ? null : res.body, { status: res.status, headers: out });
+}
+
+// If this worker cannot carry the bytes, send the client to the same file on GitHub instead of
+// failing the download. /gh is the only path a published link has now, and the second path (R2)
+// needs billing the account does not have, so a worker fault would otherwise be a download fault.
+// The fallback answers a 302 to exactly the URL /gh would have proxied, and a client that follows it
+// gets the file from GitHub - what it got before the router carried bytes at all. A genuinely
+// missing asset lands on GitHub's own 404 from here rather than our JSON 404; the route that answers
+// "nothing published" is /version, and that still answers JSON.
+function fallback(target, why) {
+  return new Response(null, {
+    status: 302,
+    headers: { location: target, "cache-control": "public, max-age=60", "x-dl-fallback": String(why).slice(0, 80) }
+  });
 }
 
 function releases(env, repo, refresh) {

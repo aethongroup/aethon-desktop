@@ -70,7 +70,7 @@ const canonical = R.canonical;    // old key -> the key the routes use today
 // Labels are what a person reads. The tag families still say sentrix; the product is IDENT.
 const LABEL = {
   cortex: 'CORTEX', forge: 'FORGE', eon: 'EON', lucid: 'LUCID', ident: 'IDENT',
-  prism: 'PRISM', redline: 'REDLINE', almahdy: 'ALMAHDY', orion: 'ORION',
+  prism: 'PRISM', redline: 'REDLINE', almahdy: 'ALMAHDY', orion: 'ORION', stash: 'STASH',
   'orion-sim': 'ORION Simulator', 'cortex-full': 'CORTEX (full)'
 };
 // A product that is reachable but not advertised says why in one sentence, on the page,

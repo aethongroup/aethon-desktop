@@ -103,7 +103,10 @@ jobs:
             out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$U/latest/orion/$os" || echo "000 ")
             code=${out%% *}; to=${out#* }
             case "$to" in
-              https://github.com/aethongroup/aethon-desktop/releases/download/*) want=1 ;;
+              # Our own /gh path, not github.com: since 2026-12-09 every link the router hands out names
+              # a host we control and /gh carries the bytes. The check below still proves the bytes are
+              # an executable, which is what stops a redirect to an error page from passing.
+              https://aethon-dl.aethongroup.workers.dev/gh/*) want=1 ;;
               *) want=0 ;;
             esac
             if [ "$code" = "302" ] && [ "$want" = "1" ]; then
