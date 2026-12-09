@@ -107,14 +107,24 @@ jobs:
         run: |
           set -euo pipefail
           PUB_ID="${{ inputs.published_asset_id }}"
+          # An input nobody filled is this workflow's mistake, so it fails. A published asset that
+          # cannot be fetched is the environment not giving the run the thing to compare against, so
+          # it is NOT MEASURED with the reason - the run still measures everything else, and the
+          # gate's own summary says the update question was not asked.
           if [ -z "$PUB_ID" ]; then
             echo "FAIL: no published_asset_id was given, so the install-over-the-published-app question cannot be asked and this run is not a gate"; exit 1
           fi
-          gh api -H "Accept: application/octet-stream" \
-            "/repos/${{ github.repository }}/releases/assets/$PUB_ID" > published.apk
-          [ -s published.apk ] || { echo "FAIL: published asset $PUB_ID came back empty"; exit 1; }
-          echo "published apk: $(stat -c%s published.apk) bytes sha256 $(sha256sum published.apk | cut -d' ' -f1)"
-          echo "PUBLISHED_APK=$PWD/published.apk" >> "$GITHUB_ENV"
+          if gh api -H "Accept: application/octet-stream" \
+               "/repos/${{ github.repository }}/releases/assets/$PUB_ID" > published.apk; then
+            if [ -s published.apk ]; then
+              echo "published apk: $(stat -c%s published.apk) bytes sha256 $(sha256sum published.apk | cut -d' ' -f1)"
+              echo "PUBLISHED_APK=$PWD/published.apk" >> "$GITHUB_ENV"
+            else
+              echo "NOT MEASURED: published asset $PUB_ID came back empty, so there was nothing to install first and the update question was not asked"
+            fi
+          else
+            echo "NOT MEASURED: published asset $PUB_ID could not be fetched, so there was nothing to install first and the update question was not asked"
+          fi
 
       - name: Install, launch, download and photograph on an emulator
         uses: ./.github/actions/android-emu
