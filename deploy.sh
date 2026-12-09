@@ -180,7 +180,7 @@ echo "-- leak check: tooling must not be served, on the deployment and on the al
 CHECK_URL="${DEPLOY_URL2:-$DEPLOY_URL}"
 ALIAS_URL="https://nur-bpc.pages.dev"
 [ "$BRANCH" = "merged" ] && ALIAS_URL="https://merged.nur-bpc.pages.dev"
-LEAK_TOOLING="deploy.sh stamp.py deploy_url.py check_stories.js check_search.js check_hadith.js check_hadith_split.js check_gating.js diag2.js _patch_fs.py credits-adhan.txt data.json proof-basmala.html desktop_manifest.py stage_upload.py deploy-dev-files.txt build_adhkar.py make_mark.py patch_adhkar.py"
+LEAK_TOOLING="cut.sh deploy.sh stamp.py deploy_url.py check_stories.js check_search.js check_hadith.js check_hadith_split.js check_gating.js diag2.js _patch_fs.py credits-adhan.txt data.json proof-basmala.html desktop_manifest.py stage_upload.py deploy-dev-files.txt build_adhkar.py make_mark.py patch_adhkar.py"
 if [ -z "$CHECK_URL" ]; then
   echo "!! no deployment address was parsed, so the leak check could not run; check by hand"
 else

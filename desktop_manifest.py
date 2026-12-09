@@ -24,7 +24,7 @@ import time
 SKIP_DIRS = {'.wrangler', '.upload', 'node_modules', '.git'}
 # nur-files.json is derived from the manifest by deploy.sh: it must never be inside it, or the
 # two branches compute different digests depending on whether the file already exists.
-SKIP_NAMES = {'deploy.sh', 'stamp.py', 'desktop_manifest.py', 'credits-adhan.txt',
+SKIP_NAMES = {'cut.sh', 'deploy.sh', 'stamp.py', 'desktop_manifest.py', 'credits-adhan.txt',
               'data.json', '_headers', 'proof-basmala.html', 'deploy-dev-files.txt',
               'stage_upload.py', 'hadith-full.json.gz', 'build.json', 'nur-files.json'}
 # fill-ui.js was skipped here until 09 Dec: index.html loads it, so every desktop
