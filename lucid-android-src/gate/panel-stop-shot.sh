@@ -225,11 +225,12 @@ for n in 1 2 3; do
   # Read the panel at the first moment it is up, not after the task has ended: the panel is only
   # readable for a few seconds and the task finishes in under thirty, so a read that waits for the
   # task to settle always misses the running state. One bring-forward, then straight to the dump.
-  if panel_front; then
-    note "the panel is in front for the early read"
-  else
-    note "the panel never came to the front; the dump below is whatever was there"
-  fi
+  # No bring-forward before the early read. Run 48237264171 is why: wait_panel did not find the panel,
+  # so panel_front launched MainActivity at 05:40:05.770, which put ControlPanelActivity over Settings at
+  # 05:40:05.885 - and the engine found the switch at 05:40:06.216 and reported "would not take a press"
+  # 13ms later, because the panel the harness wanted was now covering the screen the task was working on.
+  # The panel is in front in the second after the tap by itself; read it there, and never bring it forward
+  # while a task is running. Covering the app under test is the one thing this harness must not do.
   # Screencap first, dump second, and only one dump: a uiautomator dump attaches its own accessibility
   # client and the system then unbinds every other service on the connection - LUCID's included, for
   # about a second, four to six times per attempt. That is the harness taking the engine's eyes out and
