@@ -65,9 +65,17 @@ def focused_package():
     four PNGs of the Android launcher and reported "4/4 captured, 0 labels clipped" because the webview
     died after the settle and nothing checked what the screenshots were of.
     """
-    out = A.sh('adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus') or ''
-    m = re.search(r'([A-Za-z][A-Za-z0-9_.]+)/[A-Za-z0-9_.$]+', out)
-    return m.group(1) if m else ''
+    for cmd in ('adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus',
+                'adb shell dumpsys activity activities 2>/dev/null | grep -m1 mResumedActivity'):
+        out = A.sh(cmd) or ''
+        if out.strip():
+            print('  front: %s' % out.strip()[:160])
+            m = re.search(r'([A-Za-z][A-Za-z0-9_.]+)/[A-Za-z0-9_.$]+', out)
+            if m:
+                return m.group(1)
+    # An empty answer is not the same as the launcher being in front, and it must not read as one: it
+    # means the device would not say, which is a different thing to report.
+    return ''
 
 
 def frame_sha256(path):
@@ -118,8 +126,9 @@ def main():
         want = (os.environ.get('PKG') or '').strip()
         front = focused_package()
         if want and front != want:
-            print('%s: FAIL the app is not what is on the glass (mCurrentFocus=%r, expected %r); '
-                  'a launcher frame is not a frame of the app' % (mode, front, want))
+            print('%s: FAIL the app is not what is on the glass (%s, expected %r); a frame of another '
+                  'app is not a frame of this one'
+                  % (mode, 'the device named no foreground window' if not front else 'front=%r' % front, want))
             return 1
         path = os.path.join(OUT, '%s-%s.png' % (LANG or 'xx', mode))
         size = screencap(path)
