@@ -154,7 +154,7 @@ jobs:
           sha256sum *.AppImage *.deb > "$PRODUCT-$VERSION-linux.sha256"
           cat "$PRODUCT-$VERSION-linux.sha256"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$PRODUCT Desktop $VERSION" \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION" \
                  --notes "$PRODUCT desktop $VERSION, built from the shell $SHELL_BUILD that $SITE was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn."
           gh release upload "$TAG" *.AppImage *.deb "$PRODUCT-$VERSION-linux.sha256" --repo "$GITHUB_REPOSITORY" --clobber
 
@@ -217,7 +217,7 @@ jobs:
           sha256sum *.exe > "$PRODUCT-$VERSION-windows.sha256"
           cat "$PRODUCT-$VERSION-windows.sha256"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$PRODUCT Desktop $VERSION" \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION" \
                  --notes "$PRODUCT desktop $VERSION, built from the shell $SHELL_BUILD that $SITE was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn."
           gh release upload "$TAG" *.exe "$PRODUCT-$VERSION-windows.sha256" --repo "$GITHUB_REPOSITORY" --clobber
 
@@ -282,6 +282,33 @@ jobs:
           sha256sum *.dmg > "$PRODUCT-$VERSION-mac.sha256"
           cat "$PRODUCT-$VERSION-mac.sha256"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$PRODUCT Desktop $VERSION" \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION" \
                  --notes "$PRODUCT desktop $VERSION, built from the shell $SHELL_BUILD that $SITE was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn."
           gh release upload "$TAG" *.dmg "$PRODUCT-$VERSION-mac.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+
+  # The three legs publish their own platform, and the release used to go public the moment the
+  # first one did: ORION desktop 0.5.2 was downloadable with two of its three platforms for the
+  # minutes the mac leg was still building. Every leg now creates the release as a draft, and
+  # this is the only thing that publishes it - after the assets every platform owes are there.
+  finalize:
+    needs: [linux, windows, mac]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Publish only when every platform's assets are on the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > assets.txt \
+            || { echo "FAIL: $TAG does not exist, so no leg published"; exit 1; }
+          cat assets.txt
+          miss=0
+          for pat in '\.exe$' '\.AppImage$' '\.deb$' '\.dmg$' '-linux\.sha256$' '-windows\.sha256$' '-mac\.sha256$'; do
+            grep -qE "$pat" assets.txt || { echo "FAIL: the release carries no asset matching $pat"; miss=1; }
+          done
+          n=$(grep -cE '\.dmg$' assets.txt || true)
+          [ "$n" -ge 2 ] || { echo "FAIL: $n dmg(s) on the release; the workflow builds arm64 and x64"; miss=1; }
+          [ "$miss" -eq 0 ] || { echo "FAIL: leaving $TAG a draft - a platform that did not publish is not a release"; exit 1; }
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          echo "$TAG is published with all three platforms"
