@@ -21,11 +21,11 @@
     ar: { dl: 'تنزيل للاستماع بلا إنترنت', dlRest: 'تنزيل الباقي', rm: 'حذف التنزيل', cancel: 'إلغاء', offline: 'متاحة بلا إنترنت',
       partial: 'جزء منها محفوظ', verses: 'آية', of: 'من', fail: 'توقف التنزيل عند الآية', failEnd: '. ما نزل يبقى محفوظًا، ويمكنك المتابعة.', hint: 'التلاوة بصوت ',
       noCache: 'هذا المتصفح لا يحفظ الصوت على الجهاز.', noQ: 'تعذّر تحميل بيانات السورة.',
-      norec: 'هذه السورة غير مسجّلة بصوت هذا القارئ.', pick: 'اختر قارئًا آخر' },
+      norec: 'هذه السورة غير مسجّلة بصوت {who}.', norecWho: 'هذا القارئ', pick: 'اختر قارئًا آخر' },
     en: { dl: 'Download for offline listening', dlRest: 'Download the rest', rm: 'Remove download', cancel: 'Cancel', offline: 'Available offline',
       partial: 'Partly saved', verses: 'verses', of: 'of', fail: 'Download stopped at verse', failEnd: '. What was saved is kept, and you can carry on.', hint: 'Recitation by ',
       noCache: 'This browser cannot keep audio on the device.', noQ: 'Could not load this surah\'s data.',
-      norec: 'This surah is not recorded by this reciter.', pick: 'Choose another reciter' }
+      norec: 'This surah is not recorded by {who}.', norecWho: 'this reciter', pick: 'Choose another reciter' }
   };
 
   function parse(s) { return String(s).split(',').map(function (x) { var p = x.split(':'); return [+p[0], +p[1]]; }); }
@@ -116,7 +116,8 @@
     var qn = +(el.getAttribute('data-qn') || 0);
     if (qn && missOf(qn)) {
       el.setAttribute('data-state', 'none');
-      el.innerHTML = '<div class="off-top"><b>' + L.norec + '</b></div>' +
+      /* one sentence with the reciter's name inside it, not a name appended as its own statement */
+      el.innerHTML = '<div class="off-top"><b>' + L.norec.replace('{who}', recName() || L.norecWho) + '</b></div>' +
         '<div class="off-acts"><button type="button" class="mini-btn" data-off-act="pick">' + L.pick + '</button></div>';
       return;
     }
