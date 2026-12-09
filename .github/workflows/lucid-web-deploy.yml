@@ -216,6 +216,25 @@ jobs:
           (cd lucid-web && find . -type f | LC_ALL=C sort | TZ=UTC zip -qX "/tmp/lucid-$BUILD-web.zip" -@)
           node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --zip "/tmp/lucid-$BUILD-web.zip"
 
+      - name: The site read back, including its backend
+        # A Pages deploy uploads what is in the directory, so a deploy that leaves the Functions behind
+        # turns every /api/* route into the app page with a 200 - the TTS and every model call go
+        # through the worker here, so that failure would look like a broken voice rather than a broken
+        # deploy. tools/site-gate.py checks the health route answers as data, that the sign-in page
+        # loads the canonical handler, that the old local handler path serves nothing (read with a
+        # cache-buster, because the edge keeps answering a removed file from its own copy), and that
+        # the served document is the file in the tree by sha256.
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/site-gate.py \
+            --site https://lucid-aethon.pages.dev \
+            --health /api/health \
+            --auth /auth.html \
+            --canonical https://datumhq.pages.dev/datum-oauth.v1.js \
+            --stale /datum-oauth.js \
+            --document lucid-web/index.html
+
       - name: The voice, measured, with the tail in the gate
         # A gate that records only the median passes while one request in twenty takes twelve seconds,
         # and that is the request the person remembers. This one asserts the median AND the worst case,
