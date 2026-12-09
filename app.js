@@ -27,7 +27,9 @@
       langBtn: 'EN', themeBtn: 'المظهر', reciter: 'التلاوة', text: 'النص القرآني',
       transl: 'الترجمة الإنجليزية', footNote: 'كل آية بنصها ومرجعها وتفسيرها. لا إعلانات، ولا تسجيل.',
       reciterLbl: 'القارئ', chooseReciter: 'اختر القارئ', searchPh: 'ابحث بالاسم',
-      reciterNote: 'التلاوة تُحمَّل مرة واحدة وتبقى على جهازك.', close: 'إغلاق'
+      reciterNote: 'التلاوة تُحمَّل مرة واحدة وتبقى على جهازك.', close: 'إغلاق',
+      updReady: 'نسخة جديدة من التطبيق جاهزة.', updBtn: 'تحديث', settings: 'الإعدادات',
+      prevAyah: 'الآية السابقة', nextAyah: 'الآية التالية', position: 'موضع التشغيل'
     },
     en: {
       brand: 'Nur', stories: 'Stories', count: function (n) { return n + ' stories'; },
@@ -40,7 +42,9 @@
       langBtn: 'ع', themeBtn: 'Theme', reciter: 'Recitation', text: 'Quranic text',
       transl: 'English translation', footNote: 'Every verse with its text, reference and tafsir. No ads, no sign-up.',
       reciterLbl: 'Reciter', chooseReciter: 'Choose a reciter', searchPh: 'Search by name',
-      reciterNote: 'A recitation downloads once and stays on your device.', close: 'Close'
+      reciterNote: 'A recitation downloads once and stays on your device.', close: 'Close',
+      updReady: 'A new version of the app is ready.', updBtn: 'Update', settings: 'Settings',
+      prevAyah: 'Previous verse', nextAyah: 'Next verse', position: 'Playback position'
     }
   };
   function t(k) { return T[state.lang][k]; }
@@ -1533,6 +1537,19 @@
     set('bar', ar ? '\u0645\u0648\u0636\u0639 \u0627\u0644\u062a\u0634\u063a\u064a\u0644' : 'Playback position');
   }
 
+  /* the update banner and the icon buttons live in index.html with Arabic text, so an English
+     reader heard Arabic from a screen reader. Every one of them is set from T on each language
+     change and at boot. */
+  function chromeLang() {
+    var t = T[state.lang] || T.ar;
+    function setText(id, v) { var e = document.getElementById(id); if (e) e.textContent = v; }
+    function setAria(id, v) { var e = document.getElementById(id); if (e) e.setAttribute('aria-label', v); }
+    setText('updTxt', t.updReady); setText('updBtn', t.updBtn);
+    setAria('updX', t.close); setAria('setBtn', t.settings); setAria('themeBtn', t.themeBtn);
+    setAria('playBtn', t.play); setAria('prevBtn', t.prevAyah); setAria('nextBtn', t.nextAyah);
+    setAria('bar', t.position);
+  }
+
   function setLang(l) {
     state.lang = l;
     if (window.MK_HIFZ) window.MK_HIFZ.setLang(l);
@@ -1540,6 +1557,7 @@
     document.documentElement.lang = l;
     document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
     $('#langBtn').textContent = T[l].langBtn;
+    chromeLang();
     playerLang();
     var rd = document.getElementById('recDlg'); if (rd) rd.remove(); /* rebuilt in the new language on next open */
     /* re-render the screen we are on, in the new language. route() resolves the
@@ -1784,6 +1802,7 @@
   /* ---------- boot ---------- */
   state.lang = (document.documentElement.lang === 'en') ? 'en' : 'ar';
   $('#langBtn').textContent = T[state.lang].langBtn;
+  chromeLang();
   playerLang();
 
   function dismissSplash() {

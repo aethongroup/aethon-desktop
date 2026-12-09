@@ -422,20 +422,22 @@ html[data-theme="dark"] .mp-pg{color:#736a58}
 .mp-hdr{display:flex;align-items:center;justify-content:center;font-family:var(--font-ar);font-size:15px;color:var(--gold)}
 .mp-hdr span{border:1px solid rgba(161,116,45,.5);border-radius:6px;padding:0 12px;background:linear-gradient(180deg,rgba(161,116,45,.10),rgba(161,116,45,.02));box-shadow:0 1px 0 rgba(161,116,45,.15)}
 html[data-theme="dark"] .mp-hdr span{border-color:rgba(214,164,100,.45);background:linear-gradient(180deg,rgba(214,164,100,.12),rgba(214,164,100,.03))}
-.mp-line .tj[data-r="h"],.mp-line .tj[data-r="s"],.mp-line .tj[data-r="l"]{color:#9aa19b}
-.mp-line .tj[data-r="n"]{color:#537fff}
-.mp-line .tj[data-r="p"]{color:#4050ff}
-.mp-line .tj[data-r="o"]{color:#2144c1}
-.mp-line .tj[data-r="m"]{color:#000ebc}
-.mp-line .tj[data-r="g"]{color:#e8730f}
-.mp-line .tj[data-r="f"]{color:#9400a8}
-.mp-line .tj[data-r="c"]{color:#d500b7}
-.mp-line .tj[data-r="i"]{color:#26bffd}
-.mp-line .tj[data-r="a"]{color:#169777}
-.mp-line .tj[data-r="u"]{color:#169200}
-.mp-line .tj[data-r="w"]{color:#58b800}
-.mp-line .tj[data-r="d"],.mp-line .tj[data-r="b"]{color:#a1a1a1}
-.mp-line .tj[data-r="q"]{color:#dd0008}
+/* tajweed ink, measured against the paper #f4ecd9: every rule is at least 4.7:1, because a mark
+   a reader cannot see is decoration. Same values in both themes - the page is paper in both. */
+.mp-line .tj[data-r="h"],.mp-line .tj[data-r="s"],.mp-line .tj[data-r="l"]{color:#626a63}
+.mp-line .tj[data-r="n"]{color:#1a54ff}
+.mp-line .tj[data-r="p"]{color:#4124ff}
+.mp-line .tj[data-r="o"]{color:#1c3aa6}
+.mp-line .tj[data-r="m"]{color:#000dad}
+.mp-line .tj[data-r="g"]{color:#9e4e0a}
+.mp-line .tj[data-r="f"]{color:#af00c7}
+.mp-line .tj[data-r="c"]{color:#a80091}
+.mp-line .tj[data-r="i"]{color:#016993}
+.mp-line .tj[data-r="a"]{color:#106f58}
+.mp-line .tj[data-r="u"]{color:#117000}
+.mp-line .tj[data-r="w"]{color:#2e6100}
+.mp-line .tj[data-r="d"],.mp-line .tj[data-r="b"]{color:#666}
+.mp-line .tj[data-r="q"]{color:#c70007}
 /* the mushaf page is a paper object in both themes: in dark mode .mp-frame is still #f4ecd9,
    so it keeps the light-ink tajweed palette above. The bright-on-black variants that used to sit
    here painted #7ea3ff and friends onto cream (2.08:1 on the page) - the paper never goes dark. */
@@ -444,11 +446,14 @@ html[data-theme="dark"] .mp-hdr span{border-color:rgba(214,164,100,.45);backgrou
 .mp-legend ul{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
 .mp-legend li{display:flex;align-items:center;gap:8px;font-family:var(--font-ar);font-size:14px;color:var(--ink-2)}
 .mp-legend .sw{width:12px;height:12px;border-radius:3px;background:currentColor;flex:none}
-.mp-legend .sw[data-r="n"]{color:#537fff}.mp-legend .sw[data-r="p"]{color:#4050ff}.mp-legend .sw[data-r="o"]{color:#2144c1}
-.mp-legend .sw[data-r="m"]{color:#000ebc}.mp-legend .sw[data-r="g"]{color:#e8730f}.mp-legend .sw[data-r="f"]{color:#9400a8}
-.mp-legend .sw[data-r="c"]{color:#d500b7}.mp-legend .sw[data-r="i"]{color:#26bffd}.mp-legend .sw[data-r="a"]{color:#169777}
-.mp-legend .sw[data-r="u"]{color:#169200}.mp-legend .sw[data-r="w"]{color:#58b800}.mp-legend .sw[data-r="d"],.mp-legend .sw[data-r="b"]{color:#a1a1a1}
-.mp-legend .sw[data-r="q"]{color:#dd0008}.mp-legend .sw[data-r="h"],.mp-legend .sw[data-r="s"],.mp-legend .sw[data-r="l"]{color:#9aa19b}
+.mp-legend .sw[data-r="n"]{color:#1a54ff}.mp-legend .sw[data-r="p"]{color:#4124ff}.mp-legend .sw[data-r="o"]{color:#1c3aa6}
+.mp-legend .sw[data-r="m"]{color:#000dad}.mp-legend .sw[data-r="g"]{color:#9e4e0a}.mp-legend .sw[data-r="f"]{color:#af00c7}
+.mp-legend .sw[data-r="c"]{color:#a80091}.mp-legend .sw[data-r="i"]{color:#016993}.mp-legend .sw[data-r="a"]{color:#106f58}
+.mp-legend .sw[data-r="u"]{color:#117000}.mp-legend .sw[data-r="w"]{color:#2e6100}.mp-legend .sw[data-r="d"],.mp-legend .sw[data-r="b"]{color:#666}
+.mp-legend .sw[data-r="q"]{color:#c70007}.mp-legend .sw[data-r="h"],.mp-legend .sw[data-r="s"],.mp-legend .sw[data-r="l"]{color:#626a63}
+/* the key explains ink on paper, so it is shown on the paper in both themes; a dark card would
+   swallow every swatch it is supposed to teach */
+html[data-theme="dark"] .mp-legend{background:#f4ecd9;border-color:#e2d5b6;--ink-2:#3b362c;--line:#e2d7c1}
 .mp-note{margin:10px 0 0;font-size:12.5px;color:var(--muted);line-height:1.7}
 .mp-foot{display:flex;flex-direction:column;gap:10px}
 .mp-jump{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:8px}
