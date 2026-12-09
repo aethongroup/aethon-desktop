@@ -61,9 +61,9 @@
   FileWrite $9 "  $$b=[Microsoft.Win32.RegistryKey]::OpenBaseKey($$h,$$v); $$out=@()$\r$\n"
   FileWrite $9 "  $$k=$$b.OpenSubKey($$sub)$\r$\n"
   FileWrite $9 "  if($$k){ foreach($$n in $$k.GetSubKeyNames()){ $$sk=$$k.OpenSubKey($$n); if($$sk){ $$out+=[pscustomobject]@{Hive=$$hive;View=$$view;Name=$$n;DisplayName=$$sk.GetValue('DisplayName');Un=$$sk.GetValue('UninstallString')}; $$sk.Close() } }; $$k.Close() }$\r$\n"
-  FileWrite $9 "  $$b.Close(); return ,$$out }$\r$\n"
-  FileWrite $9 "function AllEntries(){ $$o=@(); foreach($$hv in 'HKCU','HKLM'){ foreach($$vw in 64,32){ $$o+=@(KeysIn $$hv $$vw) } }; return ,$$o }$\r$\n"
-  FileWrite $9 "function SentrixKeys(){ return ,@(AllEntries | Where-Object { $$_.DisplayName -like 'Sentrix*' }) }$\r$\n"
+  FileWrite $9 "  $$b.Close(); return @($$out) }$\r$\n"
+  FileWrite $9 "function AllEntries(){ $$o=@(); foreach($$hv in 'HKCU','HKLM'){ foreach($$vw in 64,32){ $$o+=@(KeysIn $$hv $$vw) } }; return @($$o) }$\r$\n"
+  FileWrite $9 "function SentrixKeys(){ return @(AllEntries | Where-Object { $$_.DisplayName -like 'Sentrix*' }) }$\r$\n"
   ; The count alone cannot say why a reader saw nothing: the same query can be answered from two
   ; registry views, and a filter can reject an entry that is right there. So every root is printed
   ; with how many subkeys it returned and every DisplayName in brackets, by a reader that names its
