@@ -139,7 +139,7 @@ jobs:
                   p=os.path.join(r,n); z.write(p,os.path.relpath(p,'../ui').replace(os.sep,'/'))
           z.close()"
           dotnet build -c Release -o out1 2>&1 | tail -8
-          cp out1/AethonSetup.exe ../PRISM-Setup.exe
+          cp out1/*.exe ../PRISM-Setup.exe
           ls -l ../PRISM-Setup.exe
       - name: Run the setup three times
         shell: pwsh
@@ -667,10 +667,13 @@ jobs:
           test -s /tmp/pl/manifest.json || { echo "FAIL: the pack manifest could not be downloaded"; exit 1; }
           set -e
           ls -l win lin
-          cp win/PRISM-Setup.exe PRISM-Setup.exe
-          cp lin/*.AppImage PRISM-Linux-x86_64.AppImage
-          cp lin/*.deb PRISM-Linux-amd64.deb
-          for f in PRISM-Setup.exe PRISM-Linux-x86_64.AppImage PRISM-Linux-amd64.deb; do sha256sum $f > $f.sha256; cat $f.sha256; done
+          # The build's own files stay under a stable name for the install tests above; what
+          # people download carries the version, so a file on a laptop says which build it is.
+          V=1.0.61
+          cp win/PRISM-Setup.exe "PRISM-Setup-$V.exe"
+          cp lin/*.AppImage "PRISM-Linux-x86_64-$V.AppImage"
+          cp lin/*.deb "PRISM-Linux-amd64-$V.deb"
+          for f in "PRISM-Setup-$V.exe" "PRISM-Linux-x86_64-$V.AppImage" "PRISM-Linux-amd64-$V.deb"; do sha256sum "$f" > "$f.sha256"; cat "$f.sha256"; done
           echo "locale packaged web"
           python3 - <<'PYEOF'
           import json,urllib.request
@@ -688,7 +691,7 @@ jobs:
           for loc,p,w in short: print('  %s packaged=%d web=%d' % (loc,p,w))
           PYEOF
           gh release view prism-v1.0.61 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create prism-v1.0.61 --repo ${{ github.repository }} --draft --title "PRISM Desktop 1.0.61" --notes "PRISM desktop for Windows and Linux, carrying the current DATUM web app. CI-tested: styled installer run three times, update over the previous version, UI flows on Linux. Unsigned builds; Windows SmartScreen may warn."
-          gh release upload prism-v1.0.61 PRISM-Setup.exe PRISM-Linux-x86_64.AppImage PRISM-Linux-amd64.deb PRISM-Setup.exe.sha256 PRISM-Linux-x86_64.AppImage.sha256 PRISM-Linux-amd64.deb.sha256 --repo ${{ github.repository }} --clobber
+          gh release upload prism-v1.0.61 "PRISM-Setup-$V.exe" "PRISM-Linux-x86_64-$V.AppImage" "PRISM-Linux-amd64-$V.deb" "PRISM-Setup-$V.exe.sha256" "PRISM-Linux-x86_64-$V.AppImage.sha256" "PRISM-Linux-amd64-$V.deb.sha256" --repo ${{ github.repository }} --clobber
           gh release view prism-v1.0.61 --repo ${{ github.repository }} --json assets --jq '.assets[].name' > assets.txt
           cat assets.txt
           miss=0

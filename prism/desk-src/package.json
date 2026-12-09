@@ -37,7 +37,7 @@
       "oneClick": true,
       "perMachine": false,
       "shortcutName": "PRISM",
-      "artifactName": "PRISM-Setup.${ext}"
+      "artifactName": "PRISM-Setup-${version}.${ext}"
     },
     "linux": {
       "target": [
@@ -46,7 +46,7 @@
         "tar.gz"
       ],
       "category": "AudioVideo;Video",
-      "artifactName": "PRISM-Linux-${arch}.${ext}"
+      "artifactName": "PRISM-Linux-${arch}-${version}.${ext}"
     },
     "mac": {
       "target": [
@@ -54,9 +54,9 @@
         "zip"
       ],
       "category": "public.app-category.video",
-      "artifactName": "PRISM-macOS-${arch}.${ext}"
+      "artifactName": "PRISM-macOS-${arch}-${version}.${ext}"
     },
-    "artifactName": "PRISM-${os}-${arch}.${ext}"
+    "artifactName": "PRISM-${os}-${arch}-${version}.${ext}"
   },
   "devDependencies": {
     "electron": "^45.5.0",

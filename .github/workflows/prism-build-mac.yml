@@ -106,7 +106,7 @@ jobs:
             test "$ok" = 1 || { echo "FAIL: electron-builder could not build $arch"; exit 1; }
             ls -l "dist-$arch"
           done
-          test -f dist-x64/PRISM-macOS-x64.dmg && test -f dist-arm64/PRISM-macOS-arm64.dmg
+          ls dist-x64/*.dmg >/dev/null && ls dist-arm64/*.dmg >/dev/null
           # downstream steps read work/dist, so the two per-arch outputs are gathered there once
           mkdir -p dist && cp dist-x64/*.dmg dist-arm64/*.dmg dist/
           cp -R dist-x64/mac dist/mac
@@ -232,7 +232,7 @@ jobs:
           gh release download "$REL_TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.dmg' --dir .
           gh release download "$REL_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'PRISM-macOS.sha256' --dir .
           shasum -a 256 -c PRISM-macOS.sha256
-          hdiutil attach PRISM-macOS-arm64.dmg -nobrowse -readonly -mountpoint mnt
+          ARM=$(ls *arm64*.dmg | head -1); echo "attaching $ARM"; hdiutil attach "$ARM" -nobrowse -readonly -mountpoint mnt
           APP=$(ls -d mnt/*.app | head -1)
           npx --yes @electron/asar extract "$APP/Contents/Resources/app.asar" ext
           python3 - <<'PY'
