@@ -21,10 +21,12 @@ import os
 import sys
 import time
 
-SKIP_DIRS = {'.wrangler', 'node_modules', '.git'}
+SKIP_DIRS = {'.wrangler', '.upload', 'node_modules', '.git'}
 SKIP_NAMES = {'deploy.sh', 'stamp.py', 'desktop_manifest.py', 'credits-adhan.txt',
-              'data.json', '_headers', 'proof-basmala.html', 'fill-ui.js',
-              'hadith-full.json.gz', 'build.json'}
+              'data.json', '_headers', 'proof-basmala.html', 'deploy-dev-files.txt',
+              'stage_upload.py', 'hadith-full.json.gz', 'build.json'}
+# fill-ui.js was skipped here until 09 Dec: index.html loads it, so every desktop
+# and Android package built from this manifest was missing it. It is an app file.
 SKIP_PREFIXES = ('check_', 'build_', 'patch_', 'diag')
 SKIP_SUFFIXES = ('.py', '.pyc')
 

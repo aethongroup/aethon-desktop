@@ -37,13 +37,26 @@ echo "-- desktop manifest + build.json"
 python3 desktop_manifest.py . /tmp/nur-files.json
 python3 desktop_manifest.py --build-json /tmp/nur-files.json build.json "$STAMP" "$BUILD" "$BRANCH"
 
+# The whole directory used to be uploaded, so the site published deploy.sh, stamp.py,
+# the gates and the patch scripts. Only the allowlist is uploaded now: the cut
+# manifest plus _headers (Cloudflare consumes it, so it must be uploaded and is never
+# served) and build.json. stage_upload.py refuses to run when the tree holds a file
+# that is on neither the allowlist nor deploy-dev-files.txt, so a new app file cannot
+# vanish from the site and a new tool file cannot be published by accident.
+#
+# build.json is the one served file this repository cannot reproduce: it is written
+# here, per deploy, with this cut's stamp, digest and the immutable address that does
+# not exist until the upload finishes. Do not go looking for its live bytes in git.
+echo "-- stage the allowlist"
+python3 stage_upload.py . /tmp/nur-files.json .upload
+
 # keep the wrangler log: it carries this deploy's own immutable address, which is what
 # the desktop manifest names so a package can be cut later against these exact bytes
 deploy_once() {
   rm -rf .wrangler
   CLOUDFLARE_API_TOKEN="$(cat /home/sandbox/.vault/cloudflare-pages-token-aethon-pages-deploy-b80b35/password)" \
   CLOUDFLARE_ACCOUNT_ID=958e5017e0e74e6858938ea978382ae9 \
-  npx --yes wrangler@3 pages deploy . --project-name=nur --branch="$BRANCH" --commit-dirty=true 2>&1
+  npx --yes wrangler@3 pages deploy .upload --project-name=nur --branch="$BRANCH" --commit-dirty=true 2>&1
 }
 
 echo "-- deploy pass 1 to $BRANCH (learn this build's immutable address)"
@@ -59,6 +72,8 @@ echo "deployment url: $DEPLOY_URL"
 # anyone regenerating a manifest can pin the exact bytes instead of an alias that moves.
 if [ -n "$DEPLOY_URL" ]; then
   python3 desktop_manifest.py --build-json /tmp/nur-files.json build.json "$STAMP" "$BUILD" "$BRANCH" "$DEPLOY_URL"
+  echo "-- stage the allowlist again (build.json now names $DEPLOY_URL)"
+  python3 stage_upload.py . /tmp/nur-files.json .upload
   echo "-- deploy pass 2 to $BRANCH (build.json now names $DEPLOY_URL)"
   DEPLOY_LOG2="$(deploy_once)"
   printf '%s\n' "$DEPLOY_LOG2" | tail -4
@@ -114,3 +129,26 @@ try:
 except Exception as e:
     print('!! manifest archive skipped:', e)
 PY
+
+# Proof, not intent: the tooling the site used to publish must be gone. This checks
+# the immutable address of this deploy, so it reads the bytes just uploaded rather
+# than an alias that may still be settling.
+echo "-- leak check: tooling must not be served"
+CHECK_URL="${DEPLOY_URL2:-$DEPLOY_URL}"
+if [ -z "$CHECK_URL" ]; then
+  echo "!! no deployment address was parsed, so the leak check could not run; check by hand"
+else
+  LEAK=0
+  for p in deploy.sh stamp.py deploy_url.py check_stories.js check_search.js check_hadith.js diag2.js _patch_fs.py credits-adhan.txt data.json proof-basmala.html; do
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$CHECK_URL/$p" || echo ERR)"
+    case "$code" in
+      404|410) echo "   ok   $p -> $code" ;;
+      *) echo "   FAIL $p -> $code"; LEAK=1 ;;
+    esac
+  done
+  if [ "$LEAK" = "1" ]; then
+    echo "!! tooling is still served from $CHECK_URL: the allowlist did not take effect"
+    exit 1
+  fi
+  echo "-- allowlist verified on $CHECK_URL"
+fi

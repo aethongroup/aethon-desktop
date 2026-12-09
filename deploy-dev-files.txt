@@ -1,0 +1,42 @@
+# Files in this directory that are tooling and must never be uploaded.
+# deploy.sh stages an allowlist (the cut manifest + _headers, build.json, fill-ui.js)
+# and refuses to run when it meets a file that is on neither list.
+.gitignore
+_patch_deployurl.py
+_patch_favs.py
+_patch_favs2.py
+_patch_fs.py
+_patch_fs2.py
+_patch_fs3.py
+_patch_khatma.py
+_patch_khatma2.py
+_patch_search.py
+_patch_share.py
+_patch_share2.py
+build_adhkar.py
+build_adhkar_en.js
+build_adhkar_probe.py
+build_qsearch.py
+check_gating.js
+check_hadith.js
+check_hadith_split.js
+check_search.js
+check_stories.js
+credits-adhan.txt
+data.json
+deploy-dev-files.txt
+deploy.sh
+deploy_url.py
+desktop_manifest.py
+diag2.js
+diag3.js
+diag4.js
+diag5.js
+diag6.js
+diag_en.js
+make_mark.py
+patch_adhkar.py
+patch_ramadan.py
+proof-basmala.html
+stage_upload.py
+stamp.py
