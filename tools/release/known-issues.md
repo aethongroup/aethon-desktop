@@ -243,3 +243,29 @@ started only the first. The deploy that ran under it produced a new Worker versi
 (29d8af84-697e-4a5f-af18-02cd2509a2c9, deployed 15:22:58Z) whose regenerated rules named the newest
 published release on the path that has one, and the 60 live /latest URLs were identical before and
 after.
+
+## The 60-URL proof covers one host, and saying so matters
+
+Every "60 URLs identical" capture in this file is about `aethon-dl.aethongroup.workers.dev` and
+nothing else. It is a strong statement about that host and a silent statement about the rest, and on
+9 Dec it was quoted back as if it covered all download URLs in the fleet, which it never did.
+
+What it does not cover: `aethongroup.pages.dev`, which is a 301 to `datumhq.pages.dev` for every path
+(`tools/SITE-GATE.md` says so, and the desktop apps use it as their auth base), and which has never
+served `/latest/`, `/dl/`, `/version/` or `/sha256/` in any deployment of either project that exists
+today. On 9 Dec a report that `/latest/lucid/android` on that host had started 404ing turned out to be
+a legacy path on a host that never served it, not a route a deploy removed.
+
+A capture should always name its host. A number that is true about one host, stated without one, is
+the thing that gets quoted as if it covered everything.
+
+Where a person can actually tap a download today, swept from the published sites rather than the
+repo: 59 download links across ten published Pages roots, all of them on
+`aethon-dl.aethongroup.workers.dev`, plus 6 relative `/dl/` links on `lucid-aethon.pages.dev`. Zero
+download URLs name `aethongroup.pages.dev`. The only references to that host in published pages are
+one CSP `script-src` entry on cortex-datum and eight prose links on datum-policies.
+
+One dead link found in that sweep, on `lucid-aethon.pages.dev`: the Android button's `href` is
+`/dl/android` and that path answers 404, while `/dl/mac`, `/dl/mac-intel`, `/dl/windows` and
+`/dl/linux` on the same host answer 302 to the worker. An Android visitor to the LUCID web app taps
+a dead link.
