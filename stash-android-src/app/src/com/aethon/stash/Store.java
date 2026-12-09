@@ -25,6 +25,10 @@ public final class Store {
         public boolean merge = false;
         public String videoFormat = "";
         public String line = "";
+        /** Which stage the engine last said it was in: downloading, converting, or nothing yet. */
+        public String phase = "";
+        /** When the engine last said anything. Zero means "no word yet", not "ancient". */
+        public long touched = 0;
         public String audioFormat = "";
         public String dir = "";
         public String base = "";
