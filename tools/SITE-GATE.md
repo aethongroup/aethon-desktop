@@ -28,13 +28,43 @@ Every option defaults to EON's values, so a project with the same shape needs no
    A gate that does not bust the cache reports the cache, not the deploy.
 4. **Document** - the served document must be the file in the tree, by sha256.
 
-## The rule about `--health ''`
+## An empty value is a claim, not a switch
 
-The default requires a health path. `--health ''` is an explicit act by someone who has established
-that the project has no Functions at all - it is not a way past a 404 that confused you. If a health
+`--health ''`, `--auth ''` and `--stale ''` say the project was probed and has none of those things.
+Each one is then proven in the same run instead of being turned off:
+
+- `--auth ''` probes `/auth/` (or `--auth-probe`) and only a 404 passes. A 200 at that path makes the
+  claim false and fails the run.
+- `--health ''` probes `/api/health` (or `--health-probe`) and fails if anything there answers as data,
+  at any status code. HTML - the app page, a 404 page, an error page - is absence; JSON is a backend.
+- `--stale ''` probes the canonical handler's own filename, so a project that serves its own copy of
+  the handler still fails even though no stale path is known for it.
+
+A timeout, a connection error or a 5xx is not proof of absence: those say the question could not be
+asked, and each is reported as a claim that does not hold. `--document ''` is the one empty value that
+is a skip and not a claim: a project that builds its published tree inside the run has no committed
+file to compare, so there is no absence to prove.
+
+The default still requires a health path. The empty string is an explicit act by someone who has
+established the project has no Functions - it is not a way past a 404 that confused you. If a health
 route 404s, find the path the project's Functions actually serve; a project whose deploy has no
-`functions/` is the only case that skips this check, and that is a fact about the project, not about
-the run.
+`functions/` is the only case where `--health ''` is true, and that is a fact about the project.
+
+`--stamp-meta` normalises the value of `<meta name="build" content="...">` to the literal `BUILD` on
+both sides before hashing, for a document whose deploy rewrites that line after the manifest is taken.
+Substitute the value, never drop the line: on Nur's document the substituted form is 69,484 B /
+`499fbdff` and dropping the line gives 69,448 B / `1d40085d` - a plausible-looking mismatch that would
+read as real drift.
+
+## The self-test
+
+`python3 tools/site-gate-selftest.py` runs the gate against local servers, one per case, so it needs no
+network and touches no deployed site. Fifteen cases, nine of them planted controls that must fail:
+`/auth/` answering 200, a SPA answering 200 to every path, a site serving the handler's own filename,
+`/api/health` answering JSON, `--auth-probe` pointed at a page that exists, `--health-probe` pointed at
+a path that answers, a different committed document, a deploy-rewritten build stamp without
+`--stamp-meta`, and a missing option value. Each case checks the exit code and the message, because a
+red that does not name what answered sends someone back to re-measure by hand.
 
 ## How a project's deploy proves its health path
 
@@ -47,7 +77,12 @@ log for that line. If both hold, the path is that project's row below.
 
 Probed on 9 Dec 2026, one request per host per path. "none found" means three plausible API paths all
 answered 404 HTML - that is not proof there is no Function at some other route, so treat a blank as a
-question for that project's owner rather than a settled answer.
+question for that project's owner rather than a settled answer. A row whose health, auth or stale cell
+says "none" is passed to the gate as an empty value, so the gate proves that absence on every run
+instead of skipping the check. Nur's row was measured by the Nur agent (every API path, `/_worker.js`,
+`/auth/`, `/auth.html`, `/login` and `/datum-oauth.v1.js` answer its own 793-byte 404 page, and
+`.upload` carries no `functions/`, `_worker.js` or `_routes.json`), and the earlier `/data.json` row
+would have redded a healthy static site on every run.
 
 | project | site host | health path | page that loads the handler | stale handler path |
 | --- | --- | --- | --- | --- |
@@ -57,7 +92,7 @@ question for that project's owner rather than a settled answer.
 | FORGE | aethonforge.pages.dev | /api/health | none found (/auth and /auth.html both 404) | none known |
 | PRISM | prism-axd.pages.dev | /api/health | /auth (and /auth.html redirects there) | none known |
 | Al-Mahdi | almahdy-store.pages.dev | /api/health (answers 401 JSON) | none found (/auth and /auth.html both 404) | unknown |
-| Nur | nur-bpc.pages.dev | /data.json (no /api/health) | none found (/auth and /auth.html both 404) | unknown |
+| Nur | nur-bpc.pages.dev | none: static-only, proven by /api/health answering the 404 page and no functions/ in .upload | none: no sign-in page, /auth/ 404 | none: /datum-oauth.v1.js 404 |
 | datumhq | datumhq.pages.dev | /api/auth/providers (answers the provider flags as JSON) | hosts the canonical handler | n/a |
 | ORION web | orion-2t5.pages.dev | none found | unknown | unknown |
 | datum-legal | datum-legal.pages.dev | none found | n/a | n/a |
