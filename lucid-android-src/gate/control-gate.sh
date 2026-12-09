@@ -81,6 +81,12 @@ shot() {
 
 wifi_state() { adb_t shell settings get global wifi_on 2>/dev/null | tr -d '\r'; }
 
+# What is actually in front. mCurrentFocus can be stale after a panel finishes (run 48255516238 named
+# one window id across a whole Settings launch), so the top resumed activity decides.
+top_resumed() {
+  adb_t shell dumpsys activity activities 2>/dev/null | grep -m1 -E "topResumedActivity|ResumedActivity:" | tr -d '\r' | cut -c1-200
+}
+
 wait_wifi() { # want timeout_s
   local want="$1" end=$(( $(date +%s) + $2 )) got
   while [ "$(date +%s)" -lt "$end" ]; do
@@ -403,12 +409,33 @@ if grep -i "Background activity start" "$OUT/activity-starts.txt" | grep -qi "bl
    && grep -i "Background activity start" "$OUT/activity-starts.txt" | grep -qi "$PKG"; then
   fail "the system blocked a background activity start for this app, so the target screen was never allowed to open (see $OUT/activity-starts.txt)"
 fi
-adb_t shell dumpsys notification 2>/dev/null | grep -q "lucid_control" \
-  && note "the running task posted its progress in the lucid_control channel" \
-  || fail "no notification was posted while the task ran, so the step line and the stop control never existed"
-adb_t shell dumpsys notification 2>/dev/null | grep -qi "Stop" \
-  && note "the notification carries a Stop action" \
-  || fail "the notification has no Stop action, so stop is not reachable from another app"
+# The notification and its Stop action exist only while a task runs, so both facts are read in the same
+# window: the system says what the notification carries, and the app's own log says whether the task had
+# already ended when it was read. Run 48273708194 is why this is a loop and not one read - the panel task
+# finished 1.4 s after it started, and a single read five seconds later asked about a notification that
+# had gone. That is a fact about the clock, not about the app.
+NOTIF_SEEN=no; STOP_SEEN=no; RUNNING_AT_READ=no
+ENDED_AT_NOTIF_START=$(adb_t logcat -d 2>/dev/null | grep -c "LUCID-Control: task ended" || true)
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  NOTIF=$(adb_t shell dumpsys notification 2>/dev/null || true)
+  if printf '%s' "$NOTIF" | grep -q "lucid_control"; then
+    NOTIF_SEEN=yes
+    printf '%s' "$NOTIF" | grep -A 12 "lucid_control" | grep -qi "stop" && STOP_SEEN=yes
+    ENDED_NOW=$(adb_t logcat -d 2>/dev/null | grep -c "LUCID-Control: task ended" || true)
+    [ "${ENDED_NOW:-0}" -le "${ENDED_AT_NOTIF_START:-0}" ] && RUNNING_AT_READ=yes
+    [ "$STOP_SEEN" = yes ] && [ "$RUNNING_AT_READ" = yes ] && break
+  fi
+  sleep 1
+done
+if [ "$NOTIF_SEEN" = no ]; then
+  fail "no notification was posted while the task ran, so the step line and the stop control never existed"
+elif [ "$STOP_SEEN" = no ]; then
+  fail "the notification has no Stop action, so stop is not reachable from another app"
+elif [ "$RUNNING_AT_READ" = no ]; then
+  fail "the notification was only read after the app's own log had written 'task ended', so this run did not show Stop reachable while a task runs"
+else
+  note "the notification carries a Stop action, read while the app's log showed the task still running"
+fi
 # PANEL VARIANT (branch feat/wifi-panel-1.9.95): the app no longer turns Wi-Fi on by itself. It opens the
 # system's Wi-Fi panel from the foreground service and tells the person to tap. So the check is that the
 # panel really is the top resumed activity (read from the system, not from the app), and that the app did
@@ -493,7 +520,13 @@ open_panel soft
 LOG_BEFORE=$(adb_t logcat -d 2>/dev/null)
 ENDED_BEFORE=$(printf '%s' "$LOG_BEFORE" | grep -c "LUCID-Control: task ended" || true)
 STEP_BEFORE=$(printf '%s' "$LOG_BEFORE" | grep -c "LUCID-Control: step 1/4" || true)
-tap_label "Start the task" || true
+STARTED_TAP=no
+if [ "${STEP_BEFORE:-0}" -le "${ENDED_BEFORE:-0}" ]; then
+  tap_label "Start the task" || true
+  STARTED_TAP=yes
+else
+  note "a task from the section above is still running (the panel task waits for the tap), so Stop is judged on that one"
+fi
 sleep 1
 require_service "the Stop control" || true
 # Judge Stop only after the panel has been scrolled to its bottom: a control below the fold is not in the
@@ -509,7 +542,7 @@ else
   COUNTS="step 1/4 ${STEP_BEFORE:-0} -> ${STEP_AFTER:-0}, task ended ${ENDED_BEFORE:-0} -> ${ENDED_AFTER:-0}"
   if [ "${ENDED_AFTER:-0}" -gt "${ENDED_BEFORE:-0}" ]; then
     note "there is no Stop control to press because the app's own log shows this task ended before the gate looked ($COUNTS) - nothing was left to stop, and the notification's Stop action was verified while it ran"
-  elif [ "${STEP_AFTER:-0}" -le "${STEP_BEFORE:-0}" ]; then
+  elif [ "$STARTED_TAP" = yes ] && [ "${STEP_AFTER:-0}" -le "${STEP_BEFORE:-0}" ]; then
     fail "the panel did not start a task when 'Start the task' was tapped: the app's log shows no new 'step 1/4' after the tap ($COUNTS), no Stop control appeared, and Wi-Fi stayed off - so nothing was running to stop. This is a different fault from a running task with no Stop"
   else
     fail "the task was in flight - the app's log shows a new 'step 1/4' with no 'task ended' ($COUNTS) - and the panel offered no Stop control: a running task cannot be stopped from the panel"
@@ -588,12 +621,35 @@ shot panel-360
 adb_t shell svc wifi disable >/dev/null 2>&1
 wait_wifi 0 20 || note "wifi did not read as off before the 360 run"
 tap_label "Start the task" || true
-if wait_wifi 1 40; then
-  note "at 360 the task turned the Wi-Fi on as well"
-else
-  fail "at 360 the task did not turn the Wi-Fi on (wifi_on=$(wifi_state))"
-fi
+# The panel route never presses the switch, so "wifi_on became 1" is the old task's check and asking it
+# here measured the wrong design: run 48273708194 failed on exactly that. What the panel route has to do
+# at 360 is what it does at 412 - the system's sheet is the top resumed activity, and LUCID's own words
+# are still readable behind it - and the app must not touch the Wi-Fi state itself.
+sleep 4
+TOP360=$(top_resumed)
+case "$TOP360" in
+  *Panel*|*panel*) note "at 360 the system's Wi-Fi panel is the top resumed activity" ;;
+  *) fail "at 360 the Wi-Fi panel did not come to the front (top resumed: ${TOP360:-none})" ;;
+esac
+dump_ui "$OUT/ui-360-task.xml"
+TXT360=$(panel_text "$OUT/ui-360-task.xml")
+case "$TXT360" in
+  *"Wi-Fi panel is open"*|*"Waiting for you to tap"*)
+    note "at 360 LUCID's own line is still readable with the sheet open" ;;
+  *) fail "at 360 LUCID's own text is not readable behind the sheet (read: ${TXT360:-nothing})" ;;
+esac
+[ "$(wifi_state)" = "0" ] && note "at 360 the app did not turn Wi-Fi on itself, as designed" \
+  || fail "at 360 wifi_on changed without a tap (now $(wifi_state))"
 shot task-done-360
+# Leave nothing running: the panel task waits for the tap, so it is still in flight here.
+if tap_label --optional "Stop"; then
+  sleep 2
+  adb_t logcat -d 2>/dev/null | grep -q "LUCID-Control: task ended stopped" \
+    && note "at 360 Stop ended the task the app's log still showed running" \
+    || fail "at 360 Stop was pressed and the app's log has no 'task ended stopped' line, so Stop did not end it"
+else
+  note "no Stop was on screen at 360, so this run did not end the 360 task from the panel"
+fi
 
 echo "== the app is still alive"
 PID=$(adb_t shell pidof "$PKG" 2>/dev/null | tr -d '\r')

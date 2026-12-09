@@ -263,11 +263,32 @@ public final class ControlEngine {
         }
         if (!pause(1500)) return;
         step(2, "Waiting for you to tap the Wi-Fi switch");
-        finish("done", "The Wi-Fi panel is open. Tap the Wi-Fi switch to turn it on.");
+        /* The task stays alive while the panel is open, bounded, and ends the moment the switch goes on.
+           Ending 1.5 seconds after opening the panel is the shape the 1.9.95 gate caught (run
+           48273708194): the notification and its Stop action were gone before anything could read them,
+           so "a stop that works from anywhere" had nothing left to stop. A task waiting for a person is
+           a running task, and it says so and can be stopped for as long as it waits. */
+        long end = System.currentTimeMillis() + PANEL_WAIT_MS;
+        while (System.currentTimeMillis() < end) {
+            if (halted()) return;
+            if (wifiOn()) { finish("done", "Wi-Fi is on."); return; }
+            if (!pause(500)) return;
+        }
+        finish("done", "The Wi-Fi panel is still open. Tap the switch when you are ready.");
     }
 
+    /** How long the panel task waits for the tap before it stops waiting. */
+    private static final long PANEL_WAIT_MS = 45000;
+
+    /* Which route the Wi-Fi task takes. The panel route is the product: Android 14 withholds Settings
+       from a service that is not a declared accessibility tool, and that declaration is for disability
+       apps, not for a general assistant. The press route below stays in the tree and is compiled, and
+       it is off. One line turns it back on for a device that ever serves those windows again; until
+       then no path reaches it. */
+    private static final boolean WIFI_PRESS_ROUTE = false;
+
     private void runWifiTask() {
-        if (true) { runWifiPanelTask(); return; }
+        if (!WIFI_PRESS_ROUTE) { runWifiPanelTask(); return; }
         step(1, "Opening Settings");
         if (halted()) return;
         if (!bringSettingsForward()) return;
