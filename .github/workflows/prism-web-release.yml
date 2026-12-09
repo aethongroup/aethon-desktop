@@ -43,6 +43,17 @@ jobs:
           ( cd /tmp/out && zip -qry "/tmp/prism-$B-web.zip" . )
           ls -l "/tmp/prism-$B-web.zip"
           echo "zip files: $(unzip -l "/tmp/prism-$B-web.zip" | tail -1)"
+      - name: Every language the page offers is in the zip
+        shell: bash
+        run: |
+          set -e
+          # The site serves 97 pack files and paints the 98th (Arabic) from the page's own table; a zip
+          # built for downloads has to carry the same 97, and the inline Arabic has to cover the inline
+          # English keys, or the zip is a different product from the page next to it.
+          rm -rf /tmp/zipcheck && mkdir -p /tmp/zipcheck
+          unzip -q -o "/tmp/prism-${{ inputs.build }}-web.zip" -d /tmp/zipcheck
+          node tools/release/prism-packs-gate.mjs /tmp/zipcheck
+
       - name: The zip must be the page the site is serving
         shell: bash
         run: |

@@ -134,6 +134,15 @@ jobs:
           echo "$(git -C . hash-object prism/desk-src/main.js)" > /tmp/mainjs.sha
           cat /tmp/mainjs.sha
 
+      - name: Every language the page offers is in the packaged web tree
+        shell: bash
+        run: |
+          set -e
+          # The shell is not what a person reads; the page inside it is. The payload's web bytes were just
+          # staged into the app, and this is the artifact-level question: is every language the page offers
+          # actually in what will be packed? en and ar are inline in index.html, the other 96 are packs.
+          node tools/release/prism-packs-gate.mjs prism/desk-src/app
+
       - name: The update check must read a real version from the live host
         shell: bash
         run: |

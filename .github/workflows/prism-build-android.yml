@@ -332,6 +332,21 @@ jobs:
             echo "signature ok: the established AETHON key"
           fi
 
+      - name: Every language the page offers is inside the APK
+        shell: bash
+        run: |
+          set -e
+          # The APK is the phone's whole app: there is no site to fall back on, so a pack the page lists
+          # but the APK does not carry is a language that silently renders English on the device. A count
+          # of files proves nothing - FORGE's published APK held 96 packs with neither en.json nor
+          # ar.json, and Arabic had nothing to load. PRISM is 98 languages in two shapes: en and ar are
+          # hand-written tables inside index.html (no fetch), and the other 96 are packs under
+          # assets/i18n, loaded as a script tag on file://, so both the .json and the .js must be there.
+          APK=$(ls "$GITHUB_WORKSPACE"/PRISM-Android-*.apk | head -1)
+          rm -rf /tmp/apkpacks && mkdir -p /tmp/apkpacks
+          unzip -q -o "$APK" 'assets/*' -d /tmp/apkpacks
+          node tools/release/prism-packs-gate.mjs /tmp/apkpacks/assets
+
       # A build that cannot open must not reach a release. 1.0.97 through 1.0.100 did exactly that:
       # every gate read the APK's bytes and none of them ever started it, so a crash in onCreate rode
       # along on four releases. This is the cheapest possible device assertion and it runs before the
