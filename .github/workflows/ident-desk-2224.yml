@@ -34,7 +34,12 @@ jobs:
           mkdir -p work
           cp -r sentrix-desk-src/. work/
           node work/scripts/stamp-build.js ${{ matrix.ver }}
-          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          # The payload states its own version and this workflow reads it: it does not write one over
+          # the package it builds. A version written at build time is a claim the artifact does not
+          # carry, which is how CORTEX 5.84.0 shipped on 8 Dec 2026 with 5.83.x inside it.
+          pv=$(node -p "require('./work/package.json').version")
+          echo "the payload's own package.json says $pv; this run was asked for ${{ matrix.ver }}"
+          if [ "$pv" != "${{ matrix.ver }}" ]; then echo "FAIL: the payload declares $pv and this run was asked for ${{ matrix.ver }} - bump the payload or build the version it declares; this workflow will not relabel it"; exit 1; fi
           ok=0
           for a in 1 2 3; do if (cd work && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe); then ok=1; break; fi; echo "retry $a"; sleep 15; done
           # A failed build used to pass here because any .exe in dist satisfied the check, and the
@@ -46,6 +51,11 @@ jobs:
           echo "payload bytes: $psize"
           if [ "$psize" -lt 20000000 ]; then echo "payload is too small to be an installer: $psize bytes"; exit 1; fi
           ls -l work/dist
+          # What shipped is the claim that counts, so the version is read back out of the app that
+          # was actually packed rather than out of the input it was built from.
+          apv=$(node -p "require('./work/dist/win-unpacked/resources/app/package.json').version")
+          echo "the unpacked app carries $apv"
+          test "$apv" = "${{ matrix.ver }}" || { echo "FAIL: the unpacked app carries $apv and this run built ${{ matrix.ver }}"; exit 1; }
           du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
           cat unpacked.size
       - name: The packaged pages carry a stamp that verifies
@@ -701,8 +711,16 @@ jobs:
           mkdir -p work out
           cp -r sentrix-desk-src/. work/
           node work/scripts/stamp-build.js ${{ matrix.ver }}
-          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          # The payload states its own version and this workflow reads it: it does not write one over
+          # the package it builds. A version written at build time is a claim the artifact does not
+          # carry, which is how CORTEX 5.84.0 shipped on 8 Dec 2026 with 5.83.x inside it.
+          pv=$(node -p "require('./work/package.json').version")
+          echo "the payload's own package.json says $pv; this run was asked for ${{ matrix.ver }}"
+          if [ "$pv" != "${{ matrix.ver }}" ]; then echo "FAIL: the payload declares $pv and this run was asked for ${{ matrix.ver }} - bump the payload or build the version it declares; this workflow will not relabel it"; exit 1; fi
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --linux AppImage deb --publish never) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.AppImage work/dist/*.deb 2>/dev/null | head -1)"
+          apv=$(node -p "require('./work/dist/linux-unpacked/resources/app/package.json').version")
+          echo "the unpacked app carries $apv"
+          test "$apv" = "${{ matrix.ver }}" || { echo "FAIL: the unpacked app carries $apv and this run built ${{ matrix.ver }}"; exit 1; }
           cp work/dist/*.AppImage work/dist/*.deb out/
           ls -l out
       - name: The packaged pages carry a stamp that verifies
