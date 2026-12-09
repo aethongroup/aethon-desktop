@@ -1033,7 +1033,7 @@ async function handle(request, env) {
     });
 }
 
-// One line per request: route, product, user agent, country, status, duration. This exists because
+// One line per request: route, product, user agent, country, status, duration, ASN, colo. This exists because
 // aethon-dl took 4,048 requests between 01:00Z and 02:00Z on 2026-12-08 - about 1.1 a second for an
 // hour, at a time nobody was awake - and no client and no cron of ours explains it. Reconstructing
 // that from arithmetic after the fact was the wrong way round; the next time it happens the answer
@@ -1047,6 +1047,13 @@ async function handle(request, env) {
 // SAMPLE. One point per request would have spent the free plan's 100,000 writes a day on a day that
 // took 130,629 requests, and gone dark exactly when the unknown caller showed up. So a count from
 // this dataset is "unmatched: exact, served: sampled 1 in 50", and it is not a request total.
+//
+// ASN and colo were added on 2026-12-09 because they were the two fields that would have identified a
+// caller and neither was ever written: a US-only burst of HEAD-then-GET checks could be placed to a
+// country and no further, and the answer had to be inferred from behaviour instead of read from the
+// data. They sit in blob8 and blob9, which were empty, so no existing field, index or query moves.
+// A country says where; an ASN and a colo say whose. Request cf.asn is the autonomous system number and
+// cf.colo the three-letter Cloudflare datacentre that answered.
 var SAMPLE = 50;
 
 function countRequest(env, request, res, started) {
@@ -1068,7 +1075,9 @@ function countRequest(env, request, res, started) {
       String(request.headers.get("user-agent") || "").slice(0, 120),
       String(cf.country || request.headers.get("cf-ipcountry") || "").slice(0, 4),
       String(request.method || "GET"),
-      String(res && res.status)
+      String(res && res.status),
+      String(cf.asn || "").slice(0, 12),
+      String(cf.colo || "").slice(0, 8)
     ],
     doubles: [route === "/other" ? 1 : SAMPLE, Date.now() - started]
   });
