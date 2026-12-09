@@ -162,3 +162,77 @@ rescue.
 
 Build it when: the caller is anonymous and keeps calling, or /latest is still a fifth of the router's
 requests after the poller question is answered.
+
+## The Pages Functions budget: 47,568 requests today, and no way to attribute them to a project
+
+Measured 2026-12-09, 00:00Z to 15:25Z, from `pagesFunctionsInvocationsAdaptiveGroups`
+(account 958e5017e0e74e6858938ea978382ae9). The total for the day at that point was 47,568.
+It is not attributable to a project, and the reason is in the API rather than in the data.
+
+The dataset's complete dimension list, read from the schema, is: `date`, `datetime`,
+`datetimeFifteenMinutes`, `datetimeFiveMinutes`, `datetimeHour`, `datetimeMinute`,
+`datetimeSixHours`, `scriptName`, `status`, `usageModel`. There is no project, host, path or route
+dimension. The account has exactly two Pages datasets, `pageShieldReportsAdaptiveGroups` and this
+one, so no other Pages dataset carries a project name either. The Pages API returns UUIDs for
+project ids (`datum-dl` is `3f57235c-bf6e-47d6-8328-1d18b37dc4b2`), which are unrelated to the
+8-digit `pages-worker--<id>-production` script ids, and the Workers scripts API returns no
+`pages-worker` entries at all, so neither side can be resolved into the other.
+
+Per script, same window, with the status mix:
+
+```
+  16,969  pages-worker--25943317-production  16,935 success, 25 clientDisconnected, 9 scriptThrewException
+  15,991  pages-worker--26174079-production  15,988 success,  1 clientDisconnected, 2 scriptThrewException
+   9,493  pages-worker--25386785-production   9,479 success, 14 clientDisconnected
+     983  pages-worker--25431495-production
+     927  pages-worker--26164573-production
+     897  pages-worker--26079351-production
+     895  pages-worker--26001681-production
+     529  pages-worker--25782353-production
+     454  pages-worker--25330250-production
+     267  pages-worker--25332871-production
+```
+plus `pages-worker--26174079-preview` 113, `pages-worker--25943317-preview` 62, and three scripts
+under 15.
+
+The hourly shape of the top four, 00Z through 15Z:
+
+```
+  25943317: 1454  947  825 4002 3401  775  361 1221 1497 1582  258  218  157  239   4  28
+  26174079: 3549 1365    2 3275 1297    0  555  199 2050 1863  586  378  691  171   4   6
+  25386785: 1582  163  277  209  130   48  213  198  543  720 1788 1188 1680  675  51  28
+  25431495:   98   20    3   77   72   27   12   50   41  101  143   46  131   98  55   9
+```
+
+Two things worth keeping. All four are effectively dead from 14Z (4 and 28, 4 and 6, 51 and 28, 55
+and 9), so the 47,568 is mostly history and not a rate the account is still paying. And two of them,
+25943317 and 26174079, carry an overnight burst in the same hours as the aethon-dl one, 03Z and 04Z,
+at 4,002 and 3,401 and at 3,275 and 1,297. That is the same phenomenon on the Pages side rather than
+a separate steady poller.
+
+Caveat for whoever picks this up: the 47,568 is unattributed. Do not attribute it by matching a
+script's counts against per-host zone analytics until the numbers look alike. A coincidence of counts
+is not a mapping, and a mapping built that way cannot go red when it is wrong, which is worse than no
+mapping. What would settle it is a source that carries the project alongside the script, such as the
+Pages dashboard read per project.
+
+## The static /latest rules are only as fresh as the last Worker deploy
+
+The rules are generated from the release feed in `dl-worker-deploy.yml` and
+`dl-worker-push-deploy.yml`, and written into the Worker's assets directory in the same pass that
+writes the feed, which is what stops the two disagreeing at deploy time. What they are not is
+attached to a release. `dl-worker-push-deploy.yml` fires on a push that touches
+`tools/release/datum-dl-worker/**`, `dl-worker-deploy.yml` is `workflow_dispatch` only,
+`feed-on-release.yml` dispatches `feed-freshness.yml` and nothing else, and no workflow or schedule
+dispatches `dl-worker-deploy.yml`.
+
+So before 2026-12-09 a release reached `/latest` through the Worker's own 600s feed cache. After the
+static rules landed, a static rule wins over the Worker, and the rule keeps pointing at the version
+that was current at the last deploy until something deploys the Worker again. A new product or
+platform is not affected, because its path has no rule and falls through to the Worker. A version
+bump on an existing path is.
+
+`dl-route-watch.yml` compares the live routes against the feed and runs on release, so a stale rule
+turns that alarm red instead of passing quietly. A red alarm is not an update path: the fix is to
+dispatch `dl-worker-deploy.yml` from `feed-on-release.yml`, so a release refreshes the rules from the
+same feed within a minute.
