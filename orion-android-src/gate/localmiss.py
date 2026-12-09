@@ -17,6 +17,8 @@ run, and a check that did not run cannot be green.
 """
 import json
 import sys
+import urllib.parse
+import zipfile
 
 # The page moved to https://appassets.androidplatform.net (a WebView refuses getUserMedia on
 # file://), so the bundle's own origin is that host now. The old file:// prefix is kept for an
@@ -34,8 +36,29 @@ def fail(msg):
     raise SystemExit(1)
 
 
+def bundle_carries(apk, url):
+    """Is this request's path inside the APK's assets/www?
+
+    The page declares three rel="icon" links against one version token, so a browser starts one
+    fetch and aborts it when it resolves the next declaration. That cancellation is the browser
+    doing its job, not a file missing from the bundle - but only the bundle can say which. Returns
+    None when the URL is not a path under the bundle, so a caller cannot read "unknown" as "present".
+    """
+    u = url.split('?')[0].split('#')[0]
+    rel = None
+    for pre in (OWN, OWN_LEGACY):
+        if u.startswith(pre):
+            rel = urllib.parse.unquote(u[len(pre):])
+            break
+    if rel is None:
+        return None
+    with zipfile.ZipFile(apk) as z:
+        return ('assets/www/' + rel) in set(z.namelist())
+
+
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else 'ev/netlog.json'
+    apk = sys.argv[2] if len(sys.argv) > 2 else None
     try:
         with open(path, encoding='utf-8') as f:
             d = json.load(f)
@@ -62,12 +85,30 @@ def main():
         if own(u) and int(v.get('status') or 0) >= 400:
             failed.setdefault(u, 'HTTP %s' % v.get('status'))
 
+    # An aborted request is only forgiven when the APK is in hand and carries the file: the browser
+    # cancels a superseded icon fetch, but a cancellation whose path is not in the bundle is still
+    # a file the page will not get. Without an APK path nothing is forgiven, so an invocation that
+    # forgets it stays as strict as it was.
+    cancelled = {}
+    if apk:
+        for u in list(failed):
+            if 'ERR_ABORTED' in str(failed[u]):
+                if bundle_carries(apk, u):
+                    cancelled[u] = failed.pop(u)
+                else:
+                    failed[u] = str(failed[u]) + ' and the bundle does not carry it'
+
     if failed:
         print('the page asked for %d files it did not get:' % len(failed))
         for u in sorted(failed):
             print('  %s  %s' % (failed[u], u[len(OWN):] if u.startswith(OWN) else u))
         fail('%d of the %d files the page asked its own bundle for are missing from it'
              % (len(failed), len(requests)))
+
+    if cancelled:
+        print('note: %d request(s) the browser cancelled itself (ERR_ABORTED) and %s carries: %s'
+              % (len(cancelled), apk, ', '.join(sorted(u[len(OWN):] if u.startswith(OWN) else u
+                                                        for u in cancelled))))
 
     print('PASS: the page asked its own bundle for %d files and got every one'
           % len(requests))

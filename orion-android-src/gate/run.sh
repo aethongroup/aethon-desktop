@@ -328,10 +328,10 @@ fi
 # the assets nobody thought to enumerate.
 echo "--- every file the page asks its own bundle for is in it"
 python3 "$(dirname "$0")/netcapture.py" --out ev/netlog.json || true
-python3 "$(dirname "$0")/localmiss.py" ev/netlog.json | sed 's/^/  /'
-if ! python3 "$(dirname "$0")/localmiss.py" ev/netlog.json >/dev/null 2>&1; then
+python3 "$(dirname "$0")/localmiss.py" ev/netlog.json "$APK" | sed 's/^/  /'
+if ! python3 "$(dirname "$0")/localmiss.py" ev/netlog.json "$APK" >/dev/null 2>&1; then
   echo "FAIL: the page asked the APK for files it does not carry"
-  python3 "$(dirname "$0")/localmiss.py" ev/netlog.json || true
+  python3 "$(dirname "$0")/localmiss.py" ev/netlog.json "$APK" || true
   exit 1
 fi
 
