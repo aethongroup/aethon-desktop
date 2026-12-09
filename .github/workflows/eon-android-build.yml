@@ -147,6 +147,9 @@ jobs:
           # eon-open.js?v=9 while the tree had moved on, and the offline fix
           # would never have reached an APK. Capacitor's own copy step is what
           # puts the stamped tree there.
+          # The copy is a build output and is no longer committed, so it is created here: a fresh checkout has
+          # no assets/public until capacitor writes it.
+          mkdir -p eon-android-src/android/app/src/main/assets
           cd eon-android-src
           npx cap copy android
           cd ..

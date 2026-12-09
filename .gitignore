@@ -5,5 +5,11 @@ dist/
 *.log
 __pycache__/
 
+# The Android project's copy of the web tree is a build output, not a source: capacitor copies www into it
+# before gradle runs. Committed, it rotted silently - at 731f29a it still defined L(en,ar) with 466 inline pairs
+# while www resolved through the packs, and 98 of its 99 i18n files were stale. Nothing noticed but a six-file cmp
+# in one workflow, and a local Android Studio build would have shipped it as-is. The build creates it now.
+eon-android-src/android/app/src/main/assets/public/
+
 # mirror-live.mjs writes this stamp into the directory it runs from; it is not part of any tree
 web-taken.txt

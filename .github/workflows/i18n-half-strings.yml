@@ -32,7 +32,10 @@ jobs:
           - prism/desk-src/app/i18n
           - lucid-web/i18n
           - eon-android-src/www/i18n
-          - eon-android-src/android/app/src/main/assets/public/i18n
+          # eon-android-src/android/app/src/main/assets/public/i18n used to be scanned here. It is capacitor's
+          # copy of www and is now gitignored as the build output it is, so in a checkout that path holds
+          # nothing; a scan of it was measuring a tree that never ships. www/i18n above is what the APK is
+          # built from, because the build copies it there before gradle runs.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
