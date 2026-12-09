@@ -142,21 +142,39 @@ def still_loading(st):
     return ('Preparing' in t) or (u'\u062c\u0627\u0631\u064a \u0627\u0644\u062a\u062c\u0647\u064a\u0632' in t)
 
 
-def settled(ws, timeout=SETTLE_TIMEOUT_S):
-    """Two identical reads a second apart, with nothing saying the page is still preparing.
+def settled(ws, timeout=SETTLE_TIMEOUT_S, min_lines=VISIBLE_MIN):
+    """Two identical reads a second apart, nothing saying the page is still preparing, and a page that
+    has actually painted.
 
-    The first version of this check judged the page as soon as it answered, and a half-built page was
-    reported as a language defect. This is the guard against repeating that.
+    Two identical reads prove the page is quiet, not that it is finished. Seven reads this morning came
+    back at 20 visible lines while a whole page carries 89, and every one of them held still: a partial
+    paint satisfies "quiet" exactly as a finished page does, so the check accepted it, measured it, and
+    reported NOT MEASURED with no way to tell the cause. Quiet only counts once it also carries the
+    visible-line floor. A quiet-but-short read starts the pair again, because a partial paint can hold
+    still and then finish, and if it never reaches the floor the last state is returned so the caller can
+    report the count and print what did paint.
     """
     prev = None
+    last = None
+    ready = False
     end = time.time() + timeout
     while time.time() < end:
         st = read_once(ws)
-        if st and not still_loading(st) and prev is not None and st.get('text') == prev:
-            return st
-        prev = st.get('text') if st else None
+        if st:
+            last = st
+        if st and not still_loading(st):
+            ready = True
+            if prev is not None and st.get('text') == prev:
+                if len(lines_of(st)) >= min_lines:
+                    return st
+                prev = None
+                time.sleep(1.0)
+                continue
+            prev = st.get('text')
+        else:
+            prev = None
         time.sleep(1.0)
-    return None
+    return last if ready else None
 
 
 def expected_dir(lang):
@@ -284,6 +302,28 @@ def main():
     print('launch 1 settled: lang=%s dir=%s saved=%r navLangs=%s'
           % (st.get('lang'), st.get('dir'), st.get('saved'), st.get('navLangs')))
     lines = lines_of(st)
+    if len(lines) < VISIBLE_MIN:
+        # A quiet page is not a painted page, so a short first launch is retried once before this run is
+        # called unmeasured. Every short read so far has been a partial paint; a second launch costs about
+        # a minute and buys a locale's whole verdict. What did paint on the first attempt is printed first,
+        # because that is the evidence for why the retry exists.
+        print('launch 1: %d visible lines, under the %d floor - the page held still without painting it, '
+              'so this launch is retried once before the run is called unmeasured' % (len(lines), VISIBLE_MIN))
+        report_list('launch 1 what did paint', lines, limit=60)
+        if ws:
+            try:
+                ws.close()
+            except Exception:
+                pass
+        st, ws = launch(clear_saved=True)
+        if not st:
+            print('launch 1 (second attempt): the page never settled')
+            print('VERDICT NOT MEASURED [%s] (api %s, locale %s): neither launch painted a page, so nothing '
+                  'about the painted language was measured' % (EXPECT_LANG, api, device))
+            return 1
+        print('launch 1 (second attempt) settled: lang=%s dir=%s saved=%r navLangs=%s'
+              % (st.get('lang'), st.get('dir'), st.get('saved'), st.get('navLangs')))
+        lines = lines_of(st)
     script_name, _ = script_of(EXPECT_LANG)
     eng = english_lines(lines)
     in_script = in_script_lines(lines, EXPECT_LANG)
