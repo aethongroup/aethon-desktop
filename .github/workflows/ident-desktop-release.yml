@@ -284,6 +284,10 @@ jobs:
           Write-Host ("styles: " + ($styles -join ", "))
           if ($styles[0] -eq $styles[1] -or $styles[1] -eq $styles[2]) { throw "same style twice in a row" }
       - name: No application fault was recorded while the installers ran
+        # A run that stops at an earlier step still has to say whether Windows recorded a fault:
+        # on 2026-12-09 both odd-path runs failed before this step and the fault was only visible
+        # in the reporting step below. Always runs, so the verdict is printed either way.
+        if: always()
         # This used to be the reporting step and nothing else: it read the Application Error log,
         # printed every fault, and passed. On 2026-12-09 a run printed three 0xc0000005 faults in the
         # NSIS System.dll plugin and finished green, which is worse than having no step at all, because
