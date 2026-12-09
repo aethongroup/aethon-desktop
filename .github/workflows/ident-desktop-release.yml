@@ -63,6 +63,11 @@ on:
         type: choice
         options: ['false', 'true']
         default: 'false'
+      flake_attempts:
+        description: 'How many plain-path installs the flake count makes. 20 gives an interval too wide to compare a fix against; 50 is the baseline.'
+        required: false
+        default: '20'
+        type: string
 permissions:
   contents: write
 jobs:
@@ -386,9 +391,16 @@ jobs:
             Write-Host "DEFENDER: no exclusions added; this is the ordinary reading"
           }
           $d = "$env:RUNNER_TEMP\flake\inst"
+          # The number of attempts is an input because a rate with a wide interval cannot be compared
+          # with anything: 8 of 20 has a 95% interval from about 19% to 64%, which would swallow a fix
+          # that moved the rate to 5 of 20. 50 attempts is the baseline; 20 stays the default for a
+          # quick look.
+          $n = [int]'${{ inputs.flake_attempts }}'
+          if ($n -lt 1) { throw "flake_attempts must be at least 1, got '${{ inputs.flake_attempts }}'" }
+          Write-Host "FLAKE ATTEMPTS: $n"
           $fails = 0
           $codes = @()
-          for ($i = 1; $i -le 20; $i++) {
+          for ($i = 1; $i -le $n; $i++) {
             Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 2
             Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue
@@ -411,7 +423,7 @@ jobs:
             if (Test-Path $un) { $u = Start-Process -FilePath $un -ArgumentList "/S" -PassThru; $null = $u.WaitForExit(120000) }
             Start-Sleep -Seconds 2
           }
-          Write-Host "FLAKE COUNT: $fails of 20 plain-path installs failed. Exit codes: $($codes -join ',')"
+          Write-Host "FLAKE COUNT: $fails of $n plain-path installs failed. Exit codes: $($codes -join ',')"
           # How many faults that is, against how many failed attempts, in the same step that produced the
           # attempts. Without this the count and the fault log are two numbers from two places and nobody
           # can tell whether one fault produced one failure or ten did.
@@ -425,9 +437,9 @@ jobs:
             $app = ([regex]::Match($m, 'Faulting application name: ([^,]+),')).Groups[1].Value
             "$app|$mod|$off|$ex"
           }) | Group-Object | Sort-Object Count -Descending
-          Write-Host "FLAKE FAULTS: $($uniq.Count) distinct application error events ($($ev.Count) read) against $fails failed attempts of 20."
+          Write-Host "FLAKE FAULTS: $($uniq.Count) distinct application error events ($($ev.Count) read) against $fails failed attempts of $n."
           foreach ($g in $sig) { Write-Host "  $($g.Count) fault(s) with the same signature: $($g.Name)" }
-          throw "FLAKE COUNT - $fails of 20 plain-path installs failed, exit codes: $($codes -join ','). $($uniq.Count) distinct application error events were recorded ($($ev.Count) read) against those $fails failures. Same payload, same machine, same driver as the install step; this is the rate to compare a fix against."
+          throw "FLAKE COUNT - $fails of $n plain-path installs failed, exit codes: $($codes -join ','). $($uniq.Count) distinct application error events were recorded ($($ev.Count) read) against those $fails failures. Same payload, same machine, same driver as the install step; this is the rate to compare a fix against."
 
       - name: Probe the payload directly, without the styled host
         if: inputs.flake_only != 'true'
