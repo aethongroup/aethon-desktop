@@ -51,6 +51,11 @@ on:
         required: false
         default: '#05070f'
         type: string
+      publish:
+        description: 'Make the release public when every platform has published its assets. Default false: a dispatch builds and leaves the tag a draft.'
+        required: false
+        default: 'false'
+        type: string
   workflow_call:
     inputs:
       product: { required: true, type: string }
@@ -63,6 +68,7 @@ on:
       fetcher: { required: true, type: string }
       background: { required: false, type: string, default: '#05070f' }
       serve_scheme: { required: false, type: string, default: '' }
+      publish: { required: false, type: string, default: 'false' }
 
 permissions:
   contents: write
@@ -317,6 +323,7 @@ jobs:
       - name: Publish only when every platform's assets are on the release
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ inputs.publish }}
         run: |
           set -e
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > assets.txt \
@@ -329,12 +336,19 @@ jobs:
           n=$(grep -cE -- '\.dmg$' assets.txt || true)
           [ "$n" -ge 2 ] || { echo "FAIL: $n dmg(s) on the release; the workflow builds arm64 and x64"; miss=1; }
           [ "$miss" -eq 0 ] || { echo "FAIL: leaving $TAG a draft - a platform that did not publish is not a release"; exit 1; }
+          echo "every platform's assets are on $TAG"
+          if [ "${PUBLISH:-false}" != "true" ]; then
+            echo "NOT PUBLISHING: publish is '${PUBLISH:-false}', so $TAG stays a draft. A run that cannot help but publish is a control the operator does not have."
+            exit 0
+          fi
+          echo "PUBLISHING: publish is 'true', so $TAG is being made public now"
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
           echo "$TAG is published with all three platforms"
 
       # A release that is public and a feed that says it is not is the failure that cost three
       # agents a night: every status green, the feed a version behind. The publish path asks.
       - name: Ask the download feed to rebuild
+        if: inputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash tools/release/ask-feed-rebuild.sh
