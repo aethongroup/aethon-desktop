@@ -60,6 +60,11 @@ if [ "$second" != "$third" ]; then echo "stamp-twice: FAIL - the third build cha
 # The other half of the same property: a tree that changed must not answer to the old name. The id was
 # stable while index.html and manifest-files.json moved on a clean runner, and a content-addressed id that
 # survives a changed tree is a hand-typed number wearing a derived name.
+# The moves below bump index.html's shell cache counter, and the counter only moves forward when the bytes
+# move, so it does not come back when the file does. These two are generated: keep their exact bytes and
+# put them back at the end, so the test leaves the tree as it found it.
+cp public/index.html /tmp/stamp-twice-index-final.bak
+cp public/manifest-files.json /tmp/stamp-twice-manifest-final.bak
 cp public/app.css /tmp/stamp-twice-app.css.bak
 printf '\n/* stamp-twice: one comment, so the tree has changed */\n' >> public/app.css
 moved=$(CORTEX_ALLOW_DIRTY=1 node build.mjs 2>&1 | tee /tmp/stamp-twice-moved.log | sed -n 's/^build id: \(v[0-9a-z]*\)$/\1/p' | head -1)
@@ -96,4 +101,6 @@ if [ "$restored2" != "$id2" ]; then
   exit 1
 fi
 echo "stamp-twice: the id moves when the page's own body changes: $id2 -> $moved2 -> $id2"
+cp /tmp/stamp-twice-index-final.bak public/index.html
+cp /tmp/stamp-twice-manifest-final.bak public/manifest-files.json
 echo "stamp-twice: PASS - $id2, $(printf '%s\n' "$third" | wc -l) files byte-identical across three builds"
