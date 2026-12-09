@@ -103,6 +103,22 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         status.setBackgroundColor(CARD);
         col.addView(status, full());
 
+        /* Stop sits directly under the status line, not at the bottom of the screen. While a task is
+           running this panel is the nearest thing to the person, and a stop that needs a scroll is not
+           a stop that works from wherever he is: in run 48208744677 the gate's dump never reached the
+           button that sat below the step list, so a panel that had the control read as a panel that
+           had lost it. One control, one place, offered exactly while there is something to stop. */
+        stopBtn = button("Stop", false);
+        stopBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                ControlEngine.get(ControlPanelActivity.this).stop("the user pressed Stop");
+            }
+        });
+        stopBtn.setVisibility(View.GONE);
+        LinearLayout.LayoutParams stl = full();
+        stl.topMargin = dp(10);
+        col.addView(stopBtn, stl);
+
         /* How the last task ended, on its own line. The status line above follows the permission, and the
            system can re-bind the service mid-task and flip that line to "off" - which must not be the
            last thing a person reads about a task they just started. */
@@ -248,16 +264,6 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         sl.topMargin = dp(14);
         col.addView(startBtn, sl);
 
-        stopBtn = button("Stop", false);
-        stopBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                ControlEngine.get(ControlPanelActivity.this).stop("the user pressed Stop");
-            }
-        });
-        LinearLayout.LayoutParams stl = full();
-        stl.topMargin = dp(8);
-        col.addView(stopBtn, stl);
-
         /* The off switch, one tap, in the same screen that asked for the permission. It is the whole
            answer to "how do I take this away again": no Settings, no hunting for the app in a list. */
         offBtn = button("Turn phone control off", false);
@@ -368,7 +374,10 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
             stepRows[i].setBackgroundColor(current ? 0xFF241F45 : 0x00000000);
         }
         stepText.setText(TextUtils.isEmpty(s.text) ? "" : s.text);
+        /* Offered only while a task is running, and enabled only then: a Stop that is there when there
+           is nothing to stop teaches a person the button does nothing. */
         stopBtn.setEnabled(s.running);
+        stopBtn.setVisibility(s.running ? View.VISIBLE : View.GONE);
         ControlEngine.State last = ControlEngine.get(this).lastFinished();
         outcome.setText(last == null ? "" : last.text);
         outcome.setVisibility(last == null ? View.GONE : View.VISIBLE);
