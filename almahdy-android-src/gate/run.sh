@@ -175,9 +175,17 @@ if [ -z "${INSET_BOTTOM:-}" ]; then
 fi
 export INSET_BOTTOM
 echo "--- bottom inset for the launch window: ${INSET_BOTTOM:-not reported by the app or the window manager}"
-STRIP_T0=$(adb shell date +"%m-%d %H:%M:%S" 2>/dev/null | tr -d '\r' || true)
+# Quoted for the device, not for this shell: unquoted, the emulator's shell gets `date +%m-%d` and
+# `%H:%M:%S` as two operands, date refuses, the marker comes back empty, and the ANR window below
+# silently stops excluding anything (run 48291311428).
+STRIP_T0=$(adb shell 'date +"%m-%d %H:%M:%S"' 2>/dev/null | tr -d '\r' || true)
+echo "strip: capture window starts at ${STRIP_T0:-UNREADABLE}" 
 ACT="$ACT" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || exit $?
-STRIP_T1=$(adb shell date +"%m-%d %H:%M:%S" 2>/dev/null | tr -d '\r' || true)
+STRIP_T1=$(adb shell 'date +"%m-%d %H:%M:%S"' 2>/dev/null | tr -d '\r' || true)
+echo "strip: capture window ends at ${STRIP_T1:-UNREADABLE}"
+if [ -z "${STRIP_T0:-}" ] || [ -z "${STRIP_T1:-}" ]; then
+  echo "strip: NOT MEASURED - the capture window's wall clock could not be read, so an ANR raised by the capture loop cannot be told apart from one raised by the app, and any ANR will fail this run"
+fi
 
 # The state of the device the strip was taken on, captured while it is still the
 # state of the run. A single black frame followed by a live launcher with the app

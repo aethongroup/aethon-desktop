@@ -169,6 +169,10 @@ owned, dropped = [], []
 for path in frames:
     k = fnum(path)
     f = focus.get(k)
+    # mCurrentFocus=null is the window manager between two owners, not another app's window: it is a
+    # frame nobody claimed, so it is judged rather than dropped.
+    if f and 'null' in f.lower().replace('mcurrentfocus', ''):
+        f = ''
     if f and APP_ACTIVITY not in f:
         dropped.append((k, path, f))
     else:
