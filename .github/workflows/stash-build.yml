@@ -1,0 +1,95 @@
+name: STASH build from source (test, debug-signed)
+# STASH was the one product whose APK came from a machine nobody can check. This builds it from the
+# tree in this repo, with a throwaway debug key: a CI-signed APK cannot install over a published one
+# (signature mismatch), so this build is for the emulator gate only and never publishes.
+#
+# The engine jars are the one input the source archive does not carry. build.sh wants them under
+# $AAR: lib/ (the youtubedl-android AAR unpacked), ffm/ (the ffmpeg AAR unpacked), plus the flat jars
+# it names on its classpath. They come from Maven Central here, so the set is written down rather than
+# remembered.
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'versionName to build (must contain "test" - a test build may not look like a shipping one)'
+        required: true
+        default: '1.0.5-test'
+      version_code:
+        description: 'versionCode to build'
+        required: true
+        default: '6'
+      run_tests:
+        description: 'Compile and run the unit tests as well (0 to skip, and then the build proves nothing about behaviour)'
+        required: true
+        default: '1'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: JDK 17 and the Android SDK the script expects
+        shell: bash
+        run: |
+          set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq openjdk-17-jdk unzip zip >/dev/null
+          mkdir -p "$HOME/sdk"
+          ln -sfn "$(dirname "$(dirname "$(readlink -f "$(which javac)")")")" "$HOME/sdk/jdk-17"
+          SDK="$HOME/sdk/android-sdk"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" \
+            'platforms;android-34' 'build-tools;34.0.0' >/dev/null
+          ls "$SDK/build-tools" "$SDK/platforms"
+      - name: The engine jars, by coordinate, so the set is written down
+        shell: bash
+        run: |
+          set -e
+          AAR=/tmp/aar; rm -rf "$AAR"; mkdir -p "$AAR/lib" "$AAR/ffm"
+          M=https://repo1.maven.org/maven2
+          get() { curl -fsSL --retry 3 -o "$2" "$1" || { echo "FAIL: could not fetch $1"; exit 1; }; }
+          get "$M/io/github/junkfood02/youtubedl-android/library/0.18.1/library-0.18.1.aar" /tmp/lib.aar
+          get "$M/io/github/junkfood02/youtubedl-android/ffmpeg/0.18.1/ffmpeg-0.18.1.aar" /tmp/ffm.aar
+          (cd "$AAR/lib" && unzip -q -o /tmp/lib.aar)
+          (cd "$AAR/ffm" && unzip -q -o /tmp/ffm.aar)
+          test -f "$AAR/lib/classes.jar" || { echo "FAIL: the library AAR carries no classes.jar"; exit 1; }
+          cp "$AAR/ffm/classes.jar" "$AAR/ffmpeg-classes.jar"
+          get "$M/org/json/json/20231013/json-20231013.jar" "$AAR/json.jar"
+          get "$M/commons-io/commons-io/2.11.0/commons-io-2.11.0.jar" "$AAR/commons-io.jar"
+          get "$M/org/apache/commons/commons-compress/1.21/commons-compress-1.21.jar" "$AAR/commons-compress.jar"
+          get "$M/org/jetbrains/kotlin/kotlin-stdlib/1.9.24/kotlin-stdlib-1.9.24.jar" "$AAR/kotlin-stdlib.jar"
+          get "$M/com/fasterxml/jackson/core/jackson-databind/2.15.2/jackson-databind-2.15.2.jar" "$AAR/jackson-databind.jar"
+          get "$M/com/fasterxml/jackson/core/jackson-core/2.15.2/jackson-core-2.15.2.jar" "$AAR/jackson-core.jar"
+          get "$M/com/fasterxml/jackson/core/jackson-annotations/2.15.2/jackson-annotations-2.15.2.jar" "$AAR/jackson-annotations.jar"
+          ls -l "$AAR" | sed 's/^/  /'
+          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+            echo "  $abi: lib $(ls "$AAR/lib/jni/$abi" 2>/dev/null | wc -l) so, ffm $(ls "$AAR/ffm/jni/$abi" 2>/dev/null | wc -l) so"
+          done
+      - name: Build
+        shell: bash
+        run: |
+          set -e
+          mkdir -p "$HOME/mavix"
+          cp -a stash-android-src/app "$HOME/mavix/app"
+          cp -a stash-android-src/tests "$HOME/mavix/tests"
+          VNAME='${{ inputs.version_name }}' VCODE='${{ inputs.version_code }}' RUN_TESTS='${{ inputs.run_tests }}' \
+            bash stash-android-src/build.sh "$HOME/mavix/app" "$HOME/mavix/out" /tmp/aar
+      - name: The APK this run produced, and its digest
+        shell: bash
+        run: |
+          set -e
+          APK=$(find "$HOME/mavix/out" -name '*.apk' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
+          test -n "$APK" || { echo "FAIL: the build printed no APK"; exit 1; }
+          echo "APK: $APK"
+          echo "bytes: $(stat -c%s "$APK")"
+          sha256sum "$APK" | tee /tmp/apk.sha256
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stash-test-apk
+          path: |
+            ${{ env.APK_PATH }}
+            /tmp/apk.sha256
+          if-no-files-found: error
