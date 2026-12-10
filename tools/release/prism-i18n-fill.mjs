@@ -148,7 +148,9 @@ async function viaGoogle(code, one) {
 }
 
 const readPack = (code) => JSON.parse(fs.readFileSync(path.join(DIR, code + '.json'), 'utf8'));
+let packsWritten = 0;
 const writePack = (code, pack) => {
+  packsWritten++;
   const body = JSON.stringify(pack, null, 0).replace(/","/g, '", "').replace(/":/g, '": ');
   fs.writeFileSync(path.join(DIR, code + '.json'), body);
   fs.writeFileSync(path.join(DIR, code + '.js'), 'window.__I18NPACK=' + body + ';');
@@ -171,7 +173,12 @@ async function doLocale(code) {
     return REDO && v.trim() === en.trim();
   });
   if (!todo.length) {
-    for (const en of EN) if (!state.cells[code]?.[en]) record(code, en, 'filled', { provider: 'existing' });
+    /* Nothing to ask. These cells are recorded as PRESENT, not as filled: this run wrote no byte of
+     * them, and a count that calls them filled reports work that never happened. That is how a run
+     * printed "filled 9" after writing nothing at all on 10 Dec, and every fill this tool has ever
+     * reported was open to the same reading. filled now means a provider answered and the pack was
+     * written; present means the pack already carried a value and this run did not touch it. */
+    for (const en of EN) if (!state.cells[code]?.[en]) record(code, en, 'present', { provider: 'none', reason: 'the pack already carried a value; this run did not write this cell' });
     await saveQueued();
     return { code, todo: 0, ms: 0 };
   }
@@ -235,13 +242,14 @@ if (declaredCells.length && WRITE) {
 }
 
 /* The counts, printed, before anything is committed. */
-const tally = { filled: 0, 'failed-empty': 0, 'not-attempted': 0, declared: 0, missing: 0 };
+const tally = { filled: 0, present: 0, 'failed-empty': 0, 'not-attempted': 0, declared: 0, missing: 0 };
 const named = { 'failed-empty': [], 'not-attempted': [], missing: [] };
 for (const code of locales) {
   for (const en of EN) {
     const c = state.cells[code]?.[en];
     if (!c) { tally.missing++; named.missing.push(`${code}: ${en}`); continue; }
     if (c.status === 'filled') tally.filled++;
+    else if (c.status === 'present') tally.present++;
     else if (c.status === 'declared') tally.declared++;
     else if (c.status === 'not-attempted') { tally['not-attempted']++; named['not-attempted'].push(`${code}: ${en}`); }
     else { tally['failed-empty']++; named['failed-empty'].push(`${code}: ${en}`); }
@@ -249,7 +257,8 @@ for (const code of locales) {
 }
 const cells = EN.length * locales.length;
 console.log(`strings ${EN.length}, locales ${locales.length}, cells ${cells}`);
-console.log(`filled ${tally.filled} | failed-empty ${tally['failed-empty']} | not-attempted ${tally['not-attempted']} | declared ${tally.declared} | never-recorded ${tally.missing}`);
+console.log(`filled ${tally.filled} (a provider answered and the pack was written) | already present ${tally.present} (this run did not touch them) | failed-empty ${tally['failed-empty']} | not-attempted ${tally['not-attempted']} | declared ${tally.declared} | never-recorded ${tally.missing}`);
+console.log(WRITE ? `packs written: ${packsWritten}` : 'report only: no pack was written (--write was not given)');
 for (const kind of ['failed-empty', 'not-attempted', 'missing']) {
   if (!named[kind].length) continue;
   console.log(`${kind}, named (${named[kind].length}):`);
@@ -262,5 +271,4 @@ if (timings.length) {
   console.log(`measured: ${timings.length} locale(s), ${timings.reduce((n, t) => n + t.cells, 0)} cell(s), ${perCell.toFixed(0)} ms per cell with the fallback as it ran here`);
   console.log(`estimate for ${cells} cells at that rate: ${(perCell * cells / 1000 / 60).toFixed(1)} minutes (multiply by the cells the next batch asks for)`);
 }
-console.log(WRITE ? 'packs written' : 'report only: no pack was written (pass --write to fill)');
 process.exit(tally['failed-empty'] || tally.missing ? 1 : 0);
