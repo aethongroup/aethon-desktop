@@ -1,0 +1,110 @@
+name: LUCID installer only - does the setup.exe install, launch, and leave an uninstaller
+# Split out on 10 Dec because fact 4 kept coming back NOT REACHED. The Windows build walks four facts in
+# order - window drawn, a command answered, the screen task planned and approved, the installer installed
+# - and a run that has to pass three to reach the one that matters will keep reporting NOT REACHED on the
+# only question a person cannot answer for himself: can he install it.
+#
+# This job answers that one question and nothing else. No shell, no agent, no pipe, no chat: take the
+# setup.exe the build produced, run it with /S on a clean Windows runner, launch what it installed, and
+# assert the uninstaller exists. Three assertions, each reported on its own line.
+#
+# The history it exists for: on 1.9.97 the shipped installer died at 0xC0000005 in System.dll and left no
+# uninstaller behind, while PRISM and FORGE installed fine on the same machine. So when this goes red the
+# useful output is the fault offset, not a verdict.
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: 'Run id of a LUCID desktop Windows build whose lucid-198-win artifact carries the setup.exe'
+        required: false
+        default: ''
+        type: string
+      installer_url:
+        description: 'Or: a URL of a setup.exe (a published release asset)'
+        required: false
+        default: ''
+        type: string
+      want_sha256:
+        description: 'sha256 the setup.exe must have. Required when installer_url is given, so the bytes measured are named bytes.'
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the installer from the build's own artifact
+        if: inputs.artifact_run_id != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh run download "${{ inputs.artifact_run_id }}" --repo "$env:GITHUB_REPOSITORY" --name lucid-198-win --dir dist
+          $exe = Get-ChildItem dist -Recurse -Filter '*.exe' | Where-Object { $_.Name -like 'LUCID*Setup*' } | Select-Object -First 1
+          if (-not $exe) {
+            Write-Host "FAIL: the artifact carries no LUCID setup.exe, so there is nothing to install"
+            Get-ChildItem dist -Recurse | Select-Object -First 40 | ForEach-Object { Write-Host $_.FullName }
+            exit 1
+          }
+          New-Item -ItemType Directory -Force -Path installer | Out-Null
+          Copy-Item $exe.FullName "installer\$($exe.Name)"
+          $sha = (Get-FileHash "installer\$($exe.Name)" -Algorithm SHA256).Hash.ToLower()
+          Write-Host "installer: $($exe.Name) $($exe.Length) bytes sha256 $sha from run ${{ inputs.artifact_run_id }}"
+          "INSTALLER_PATH=installer\$($exe.Name)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Take the installer from a URL
+        if: inputs.artifact_run_id == '' && inputs.installer_url != ''
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = "${{ inputs.installer_url }}"
+          $want = "${{ inputs.want_sha256 }}"
+          if (-not $want) { Write-Host "FAIL: installer_url was given with no want_sha256, so the bytes measured would not be named bytes"; exit 1 }
+          New-Item -ItemType Directory -Force -Path installer | Out-Null
+          $name = Split-Path $url -Leaf
+          Invoke-WebRequest -Uri $url -OutFile "installer\$name" -MaximumRedirection 5
+          $sha = (Get-FileHash "installer\$name" -Algorithm SHA256).Hash.ToLower()
+          Write-Host "installer: $name $((Get-Item "installer\$name").Length) bytes sha256 $sha"
+          if ($sha -ne $want) { Write-Host "FAIL: the installer is $sha and the dispatch pinned $want, so this run would measure different bytes"; exit 1 }
+          "INSTALLER_PATH=installer\$name" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Nothing to measure is said, not assumed
+        if: inputs.artifact_run_id == '' && inputs.installer_url == ''
+        shell: pwsh
+        run: |
+          Write-Host "FAIL: neither artifact_run_id nor installer_url was given, so no installer was named"
+          exit 1
+
+      - name: Install it silently, launch it, and look for the uninstaller
+        shell: pwsh
+        # One instrument, already proved against a known-good app: install-measure.ps1 runs /S, waits with a
+        # timeout, finds the installed exe, reads the version it says, launches it, finds the uninstaller,
+        # then removes it and checks what was left. Its line carries every value it compared.
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $out = & pwsh -NoProfile -File tools/release/install-measure.ps1 -Installer $env:INSTALLER_PATH 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { Write-Host $_ }
+          $text = ($out | Out-String)
+          # Three assertions, each on its own line, from the values the measurement printed - never from
+          # the script's exit code alone, because "installed" and "installs, launches and uninstalls" are
+          # three different facts and a person needs each of them.
+          $installed = $text -match 'INSTALL .*exit_code=0x0*0?\b'
+          $exeFound  = $text -match 'exe_found=True'
+          $launched  = $text -match 'launch=running'
+          $uninst    = $text -match 'uninstaller=Uninstall LUCID\.exe'
+          Write-Host ("ASSERT 1 the installer completes: " + $(if ($installed -and $exeFound) { "PASS (exit 0 and the exe is on disk)" } else { "FAIL (see the INSTALL line)" }))
+          Write-Host ("ASSERT 2 what it installed launches: " + $(if ($launched) { "PASS (still running after the launch wait)" } else { "FAIL (see launch= in the VERSION line)" }))
+          Write-Host ("ASSERT 3 an uninstaller is left behind: " + $(if ($uninst) { "PASS (Uninstall LUCID.exe)" } else { "FAIL (see uninstaller= in the VERSION line)" }))
+          $failed = 0
+          if (-not ($installed -and $exeFound)) { $failed++ }
+          if (-not $launched) { $failed++ }
+          if (-not $uninst) { $failed++ }
+          if ($failed -gt 0) { Write-Host "FAIL: $failed of 3 installer assertions failed"; exit 1 }
+          Write-Host "PASS: the installer completes, launches, and leaves an uninstaller"
