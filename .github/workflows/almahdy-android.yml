@@ -409,6 +409,9 @@ jobs:
           # not on the assignment with none.
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)
           test -n "$APKSIGNER" || { echo "FAIL: no apksigner under $ANDROID_HOME/build-tools"; ls "$ANDROID_HOME"/build-tools 2>/dev/null | head; exit 1; }
+          # Endings proved on 10 Dec by running this step against stub tools: healthy tool and good
+          # signature 0; a signature that does not verify 1 with apksigner's own words; aapt2 unable to read
+          # the package 3, "nothing on this row is a verdict about the APK".
           if ! "$APKSIGNER" verify --print-certs -v "$APK" > /tmp/certs.txt 2>&1; then
             echo "FAIL: apksigner will not verify this APK's signature, so it must not be published. Its own words:"
             sed -n '1,20p' /tmp/certs.txt
@@ -443,6 +446,9 @@ jobs:
           # for drawables that were plainly there (runs 47732055187, 47732530032).
           # Read resources.arsc itself instead.
           python3 almahdy-android-src/gate/restable.py "$APK" splash_mark splash_icon
+          # Endings proved the same way, against this step rather than the one above: a healthy table 0; aapt2
+          # failing to dump 3; an empty table 3; a table that is readable and has no splash_bg 1, which is the
+          # only one of the four that is a finding about the package.
           if ! "$AAPT" dump resources "$APK" > /tmp/res.txt 2>/tmp/res.err; then
             echo "COULD-NOT-RUN: aapt2 could not dump the resource table ($(head -1 /tmp/res.err)), so whether splash_bg is in the APK was not established - this is not a finding about the APK"; exit 3
           fi
