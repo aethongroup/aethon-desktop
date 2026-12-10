@@ -261,6 +261,14 @@ jobs:
               for(const q of ['select id from workspaces','select workspace_id,count(*) c from workflows group by 1','select count(*) c from workflows']){
                 try{console.log(label,q,'=>',JSON.stringify(db.prepare(q).all()));}catch(e){console.log(label,q,'failed:',e.message);}
               }
+              // The old build answers a create with an id and leaves the workflows table empty, so the row
+              // is either in another table or not on disk at all. These say which table holds the write the
+              // old build made, and what shape it is in.
+              try{console.log(label,'tables:',JSON.stringify(db.prepare("select name from sqlite_master where type='table'").all()));}catch(e){console.log(label,'tables failed:',e.message);}
+              for(const t of ['workflows','runs','kv','secrets']){
+                try{console.log(label,t,'rows:',JSON.stringify(db.prepare('select count(*) c from '+t).all()));}catch(e){console.log(label,t,'no such table');}
+              }
+              try{for(const r of db.prepare('select workspace_id,k,length(json) n from kv').all()){console.log(label,'kv',r.workspace_id,r.k,r.n,'bytes');const j=db.prepare('select json from kv where workspace_id=? and k=?').get(r.workspace_id,r.k);console.log(label,'kv head:',String(j.json).slice(0,220));}}catch(e){console.log(label,'kv read failed:',e.message);}
               try{db.close();}catch(e){}
             }catch(e){console.log(label,'open failed:',e.message);}
           };
