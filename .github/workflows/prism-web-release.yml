@@ -22,6 +22,10 @@ on:
         description: Web build the site is serving (for example v266)
         required: true
         type: string
+      source_commit:
+        description: The commit that deployed that build - live /version.json's source_commit. The tree is checked out at it, because a build id is a hash of the bytes that were deployed and main has moved on since.
+        required: true
+        type: string
 permissions:
   contents: write
   # The feed is asked to regenerate from this job, so a release publishes the route it is behind instead
@@ -36,7 +40,13 @@ jobs:
     # Above the 20-minute wait in the last step, with room for the build and the publish before it.
     timeout-minutes: 30
     steps:
+      # At the commit that deployed this build, not at main. The id is a hash of the tree, so a release
+      # cut from a later main stamps a different id than the site serves and the build step correctly
+      # refuses it: on 10 Dec the live build v54f09a4 was deployed from 1a9b7e0e, main had moved to
+      # v695d402, and the release for a live page could not be cut at all.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_commit }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
