@@ -126,11 +126,96 @@ variants = {
     'v4': (V4, ['top', 'products', 'details', 'showcase', 'how', 'finder', 'principles', 'about', 'waitlist', 'roadmap', 'trailers', 'faq', 'contact']),
 }
 
+
+# --- the whole site, per variant -----------------------------------------
+# The four variants were a landing page each, with the real site's pages behind them unchanged: a
+# homepage with the old pages behind it is not a presentation. Each variant now publishes every page
+# the real site has, inside its own directory, with that variant's direction carried onto the page
+# itself and every internal link staying inside the variant.
+PRODUCTS = [(m.group(1), m.group(2), m.group(3)) for m in re.finditer(
+    r'\{id:"([a-z]+)",n:"([^"]+)",.*?s:"([a-z]+)"', src)]
+assert len(PRODUCTS) == 5, PRODUCTS
+STATE = {'live': 'Live', 'beta': 'Beta', 'soon': 'Soon', 'livebeta': 'Live beta'}
+AVAILABLE = sum(1 for _, _, st in PRODUCTS if st != 'soon')
+LANGS = 98  # counted from the i18n directory, and the number the site itself prints
+
+PAGES = ['privacy/index.html', 'terms/index.html', 'install/index.html',
+         'install/prism/index.html', 'install/eon/index.html', 'install/sentrix/index.html',
+         'install/lucid/index.html', 'install/designs/index.html', 'install/designs/menus/index.html',
+         'ident/index.html', 'auth/index.html', '404.html',
+         # the real site serves these two as extensionless files, so the variants do the same: a
+         # /v1/privacy that redirects to /v1/privacy/ is a different URL from the one people are given
+         'privacy', 'terms']
+# Only page routes are rewritten. A prefix match on /install would also catch /install/app.css and
+# /install/manifest.webmanifest, which are assets served from the site root and would 404 inside a
+# variant - the first build did exactly that, 40-odd broken asset links.
+ROUTES = ('/privacy', '/terms', '/install', '/install/prism', '/install/eon', '/install/sentrix',
+          '/install/lucid', '/install/designs', '/install/designs/menus', '/ident', '/auth')
+
+BAND_CSS = """<style>
+.vband{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;max-width:1100px;margin:0 auto 18px;
+  padding:16px 18px;border:1px solid rgba(255,255,255,.14);border-radius:16px;background:rgba(255,255,255,.045);
+  color:#eef1f8;line-height:1.5}
+.vband .eb{display:block;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;opacity:.62;margin-bottom:10px}
+.vband a{color:inherit;text-decoration:none}
+.vband .v1row{display:flex;flex-wrap:wrap;gap:8px}
+.vband .v1row a{display:flex;align-items:baseline;gap:8px;padding:8px 12px;border:1px solid rgba(255,255,255,.14);
+  border-radius:999px;font-weight:700;font-size:14px}
+.vband .v1row a span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.62;font-weight:700}
+.vband .v2lead{font-size:clamp(20px,4.4vw,27px);font-weight:800;margin:0 0 8px;letter-spacing:-.01em}
+.vband .v2rest{margin:0;font-size:13.5px;opacity:.75}
+.vband .v3rows{display:flex;flex-direction:column;gap:0}
+.vband .v3rows a{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:8px 0;
+  border-bottom:1px solid rgba(255,255,255,.1);font-weight:700;font-size:14.5px}
+.vband .v3rows a i{font-style:normal;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;justify-self:end}
+.vband .v4figs{display:flex;gap:26px;flex-wrap:wrap}
+.vband .v4fig b{display:block;font-size:24px;line-height:1.1}
+.vband .v4fig span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.62}
+</style>"""
+
+def band(v, subject):
+    names = ''.join('<a href="/%s/install/">%s<span>%s</span></a>' % (v, n, STATE[st]) for _, n, st in PRODUCTS)
+    rows = ''.join('<a href="/%s/install/">%s<i>%s</i></a>' % (v, n, STATE[st]) for _, n, st in PRODUCTS)
+    rest = ' &middot; '.join(n for _, n, _ in PRODUCTS)
+    if v == 'v1':
+        inner = '<div class="v1row">%s</div>' % names
+    elif v == 'v2':
+        inner = '<p class="v2lead">%s</p><p class="v2rest">Also in the group: %s</p>' % (subject, rest)
+    elif v == 'v3':
+        inner = '<div class="v3rows">%s</div>' % rows
+    else:
+        inner = ('<div class="v4figs"><div class="v4fig"><b>%d</b><span>products</span></div>'
+                 '<div class="v4fig"><b>%d</b><span>languages</span></div>'
+                 '<div class="v4fig"><b>%d</b><span>available now</span></div></div>'
+                 % (len(PRODUCTS), LANGS, AVAILABLE))
+    return '<div class="vband"><span class="eb">DATUM TECHNOLOGY GROUP</span>%s</div>' % inner
+
+def subject_of(page_html):
+    m = re.search(r'<title>(.*?)</title>', page_html, re.S)
+    t = (m.group(1) if m else 'DATUM').split('&middot;')[0].split('·')[0].strip()
+    return t or 'DATUM'
+
+def rewrite(s, v):
+    def sub(m):
+        url = m.group(1)
+        bare = url.rstrip('/')
+        if bare in ROUTES:
+            return 'href="/%s%s"' % (v, url)
+        return m.group(0)
+    return re.sub(r'href="(/[^"]*)"', sub, s)
+
+def wrap(page, v):
+    assert '</head>' in page
+    page = page.replace('</head>', BAND_CSS + '</head>', 1)
+    m = re.search(r'<body[^>]*>', page)
+    assert m, 'no body tag'
+    page = page[:m.end()] + band(v, subject_of(page)) + page[m.end():]
+    return rewrite(page, v)
+
 if os.path.isdir(OUT):
     shutil.rmtree(OUT)
 os.makedirs(OUT)
 
-# assets: the site's own tree, without the worker, the repo and the 42MB of trailers
 shutil.copytree(SRC, OUT, dirs_exist_ok=True,
                 ignore=shutil.ignore_patterns('.git', 'functions', 'trailers', 'node_modules'))
 
@@ -139,8 +224,21 @@ for name, (inner, order) in variants.items():
     s = reorder(s, order)
     s = with_css(s)
     s = add_js(s)
-    io.open(os.path.join(OUT, name + '.html'), 'w', encoding='utf8').write(s)
-    print(name, 'written', len(s))
+    s = rewrite(s, name)
+    os.makedirs(os.path.join(OUT, name), exist_ok=True)
+    io.open(os.path.join(OUT, name, 'index.html'), 'w', encoding='utf8').write(s)
+    written = 1
+    for rel in PAGES:
+        srch = os.path.join(SRC, rel)
+        if not os.path.isfile(srch):
+            print('MISSING', rel)
+            continue
+        page = io.open(srch, encoding='utf8').read()
+        dest = os.path.join(OUT, name, rel)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        io.open(dest, 'w', encoding='utf8').write(wrap(page, name))
+        written += 1
+    print(name, 'written', written, 'pages')
 
 CHOOSER = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -158,11 +256,11 @@ a.v span{display:block;font-size:13.5px;opacity:.75}
 a.v i{display:inline-block;font-style:normal;font-size:11px;letter-spacing:.1em;text-transform:uppercase;opacity:.55;margin-bottom:6px}
 </style></head><body><div class="w">
 <h1>DATUM site: four presentation variants</h1>
-<p class="s">Same site, same products, same download buttons. Only the first screen and the order of the sections change. Tap a number.</p>
-<a class="v" href="/v1"><i>Variant 1</i><b>The five names on the first screen</b><span>The headline stops describing the company and lists the products instead: five rows, each with its own state, one tap from the cards.</span></a>
-<a class="v" href="/v2"><i>Variant 2</i><b>One product leads, the rest follow</b><span>The first screen is IDENT alone, large, with its own action. The other four are a single line underneath, and the release status section moves up right behind it.</span></a>
-<a class="v" href="/v3"><i>Variant 3</i><b>The index</b><span>No big headline. A brand line and a five-row index: name, what it is, where it stands. The company story moves to the About section.</span></a>
-<a class="v" href="/v4"><i>Variant 4</i><b>The numbers</b><span>The first screen is a count instead of a promise: five products, ninety-eight languages, how many are available now, then the sentence and the buttons.</span></a>
+<p class="s">Each number is the whole site, not the front page: the landing, every product and install page, the privacy and terms pages, all in that variant's direction. Tap a number and everything you open stays in that variant.</p>
+<a class="v" href="/v1/"><i>Variant 1</i><b>The five names, on every page</b><span>The headline lists the products instead of describing the company. On an inner page the same five names sit at the top of the page, each with its state, so the standard is stated before the page says anything else.</span></a>
+<a class="v" href="/v2/"><i>Variant 2</i><b>One product leads, the rest follow</b><span>IDENT alone on the first screen, the other four a line underneath. On an inner page the page's own subject is the lead, at headline size, with the rest of the group as one line beneath it.</span></a>
+<a class="v" href="/v3/"><i>Variant 3</i><b>The index</b><span>No big headline: a brand line and a five-row index of name, what it is and where it stands. On an inner page the same index sits at the top and the page's content reads as rows under it.</span></a>
+<a class="v" href="/v4/"><i>Variant 4</i><b>The numbers</b><span>A count instead of a promise: five products, ninety-eight languages, how many are available now. On an inner page the same figures lead, so the page opens on what exists rather than on what it says.</span></a>
 <p class="s" style="margin-top:22px">Nothing here is live on datumhq.pages.dev. The real site is untouched.</p>
 </div></body></html>"""
 io.open(os.path.join(OUT, 'index.html'), 'w', encoding='utf8').write(CHOOSER)
