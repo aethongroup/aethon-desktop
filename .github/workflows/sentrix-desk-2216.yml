@@ -305,10 +305,14 @@ jobs:
           # whether the installer is slow or the payload is. Poll the hook log and print every stage with the
           # second it appeared, so the minutes land on a named step instead of on "the setup".
           $t0 = Get-Date
-          # Launched with /S. Bare, this host sits in its UI message loop waiting for a click that never comes on a
-          # runner: 600 s with every thread parked, one of them on wait=UserRequest. /S finishes the same install
-          # in 11 s and still runs the migrate hook - measured 10 Dec, runs 48561788527 (bare) and 48563875905 (/S).
-          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -ArgumentList "/S" -PassThru
+          # The wizard path, not /S. Measured 11 Dec in run 48601568372: under /S the host logs
+          # "wizard lang en dir ..." whatever AETHON_SETUP_AUTO says, so a silent install can never carry the
+          # language the wizard would have carried, and this check failed on a handoff the install never made.
+          # Bare with AUTOCLOSE the host walks its own pages and applies the language it was asked for, which
+          # the three-run step above already proves for ar, ja and es. The assertion below is unchanged: the
+          # app is read back for the language the wizard chose.
+          $env:AETHON_SETUP_AUTOCLOSE = "1"
+          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru
           $n = 0; $m = 0
           while (-not $p.HasExited) {
             $el = [int]((Get-Date) - $t0).TotalSeconds

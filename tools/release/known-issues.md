@@ -294,3 +294,24 @@ One dead link found in that sweep, on `lucid-aethon.pages.dev`: the Android butt
 `/dl/android` and that path answers 404, while `/dl/mac`, `/dl/mac-intel`, `/dl/windows` and
 `/dl/linux` on the same host answer 302 to the worker. An Android visitor to the LUCID web app taps
 a dead link.
+
+## A silent desktop install always lands in English
+
+Observed in run 48601568372 (10 Dec, desk 2.2.16): the rename step launched IDENT-Setup.exe with /S
+and AETHON_SETUP_AUTO=ar. The host's own log recorded "wizard lang en dir D:\a\_temp\upd", the install
+finished with exit 0, and the app came up reading back "LANG en|" - localStorage sx-lang=en and an empty
+document dir. The same host with its wizard walked (AETHON_SETUP_AUTOCLOSE=1, AETHON_SETUP_AUTO=ar, ja,
+es) applied ar, ja and es in the three-run step of the same job, so the language input works and the
+silent path is the part that ignores it.
+
+Layer: the styled setup host in the release-asset kit (asset 839052604), the /S path. Under /S the host
+does not read AETHON_SETUP_AUTO and falls back to en, writes setup-language.txt = en, and the app's first
+launch follows that file. Nothing in the app is wrong here: it applies the language the file names.
+
+Still unknown: whether the silent path ignores the other AETHON_SETUP_* inputs too (AETHON_SETUP_DIR is
+honoured - the install landed in the requested folder), and whether the kit's silent path has a language
+input at all.
+
+Gate: the CI rename step now drives the wizard instead of /S, so this defect no longer blocks a release.
+A silent install from a shop or a coworker still comes up in English, which is the path nobody in CI runs.
+
