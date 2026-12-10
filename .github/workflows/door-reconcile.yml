@@ -1,0 +1,43 @@
+name: The door hands out what the router says is newest
+# datum-dl.pages.dev serves /latest and /version out of a static artifact that downloads-page.yml
+# generates; the router resolves both from the releases API at request time. A publish moves the
+# router and only moves the door when something regenerates it, so the two can disagree, and an
+# installed Android app asks the door while the site's buttons ask the router.
+#
+# Measured 2026-12-10: prism-android v1.0.113 published at 08:20:57; the router resolved 1.0.113,
+# the door still redirected to 1.0.112, and it took a hand dispatch of downloads-page.yml to close
+# it. That is the failure this closes: a door that lags a publish is worse than a door that 404s,
+# because the 404 is visible.
+#
+# Publishers also run tools/release/door-reconcile.mjs --fix --expect <product/os>=<tag> as their
+# last job, so a release cannot finish with the door behind it. This workflow is the backstop for
+# every publisher that has not been wired yet - there are more than a hundred of them, most cut once
+# - and for a release cut by hand. Ten minutes is the router's own release-list cache, so a door
+# older than that is a door that disagrees with an answer the router would give fresh.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  # actions: write, to dispatch downloads-page.yml when the door is behind. Without it this
+  # workflow can only report the drift it was built to close.
+  actions: write
+concurrency:
+  group: door-reconcile
+  cancel-in-progress: false
+jobs:
+  door:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compare every route, and regenerate the door when it lags
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tools/release/door-reconcile.mjs --fix
