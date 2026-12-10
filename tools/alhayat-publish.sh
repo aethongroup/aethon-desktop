@@ -1,0 +1,90 @@
+#!/bin/bash
+# Publish an Al-Hayat Android build from this public repository, in one command.
+#
+#   tools/alhayat-publish.sh --keystore PATH --version 2.6.1 --version-code 17 \
+#     [--page-sha 162405a0] [--alias alhayat] [--store-password-env AH_PW] [--dry-run]
+#
+# Why this exists: the private repository's Actions are refused by the account's payment state, so
+# the build cannot happen where the keystore secret lives. This repository is public and its jobs
+# run, so the key comes here instead - once, through `gh secret set`, where it stays unreadable.
+#
+# The guard that matters: Android only installs an update over itself with the same signing key, so
+# a build signed with any other key is an uninstall on the user's phone. This script reads the
+# certificate out of the keystore it is given and refuses unless it is the key already installed on
+# his phone, whose fingerprint is recorded below from the published APK itself.
+#
+# The password is read from an environment variable, never from the command line and never printed.
+set -euo pipefail
+
+EXPECTED_FP="1B:D0:EC:C5:01:87:14:E5:BE:4D:E4:C0:65:5D:4C:A6:B8:73:07:1B:C1:1A:D1:32:BE:A0:B9:87:FB:69:D6:97"
+REPO="aethongroup/aethon-desktop"
+KEYSTORE=""; VERSION=""; VCODE=""; PAGE_SHA=""; ALIAS="alhayat"; PW_ENV="AH_KEYSTORE_PASSWORD"; DRY=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --keystore) KEYSTORE=$2; shift 2 ;;
+    --version) VERSION=$2; shift 2 ;;
+    --version-code) VCODE=$2; shift 2 ;;
+    --page-sha) PAGE_SHA=$2; shift 2 ;;
+    --alias) ALIAS=$2; shift 2 ;;
+    --store-password-env) PW_ENV=$2; shift 2 ;;
+    --dry-run) DRY=1; shift ;;
+    *) echo "unknown argument: $1"; exit 2 ;;
+  esac
+done
+[ -n "$KEYSTORE" ] || { echo "usage: alhayat-publish.sh --keystore PATH --version X.Y.Z --version-code N [--page-sha HEX] [--dry-run]"; exit 2; }
+[ -n "$VERSION" ] || { echo "FAIL: --version is required; the tag becomes alhayat-android-v<version>"; exit 2; }
+[ -n "$VCODE" ] || { echo "FAIL: --version-code is required and must be higher than the published 16"; exit 2; }
+[ -f "$KEYSTORE" ] || { echo "FAIL: no keystore at $KEYSTORE"; exit 2; }
+PW="${!PW_ENV:-}"
+[ -n "$PW" ] || { echo "FAIL: $PW_ENV is empty, so the keystore cannot be opened - export it rather than passing it as an argument"; exit 2; }
+
+# 1. The key must be the key his phone already has.
+FP=$(keytool -list -v -keystore "$KEYSTORE" -alias "$ALIAS" -storepass:env "$PW_ENV" 2>/dev/null \
+     | sed -n 's/.*SHA256: *//p' | head -1)
+[ -n "$FP" ] || { echo "FAIL: the keystore did not open with $PW_ENV, or it has no alias '$ALIAS'. Nothing was published."; exit 1; }
+echo "keystore: $KEYSTORE, alias $ALIAS"
+echo "certificate: $FP"
+if [ "$FP" != "$EXPECTED_FP" ]; then
+  echo "REFUSED: that is not the key that signed the published 2.5.0."
+  echo "  published APK's certificate: $EXPECTED_FP"
+  echo "  this keystore's certificate: $FP"
+  echo "  A build signed with a different key cannot install over the one on a phone, so it would be"
+  echo "  an uninstall for every user. Nothing was set and nothing was dispatched."
+  exit 1
+fi
+echo "PASS: this is the key installed on his phone"
+
+# 2. The page the build must wrap: production's, unless one was named.
+if [ -z "$PAGE_SHA" ]; then
+  PAGE_SHA=$(curl -fsSL https://alhayat-789.pages.dev/ | sha256sum | cut -d' ' -f1)
+  echo "page: production serves $PAGE_SHA"
+fi
+case "$PAGE_SHA" in
+  ????????????????????????????????????????????????????????????????) ;;
+  *) echo "FAIL: --page-sha '$PAGE_SHA' is not a sha256"; exit 2 ;;
+esac
+
+if [ "$DRY" = 1 ]; then
+  echo "DRY RUN: would set AH_KEYSTORE_B64, AH_KEYSTORE_PASSWORD and AH_KEY_ALIAS on $REPO, then dispatch"
+  echo "  version $VERSION, versionCode $VCODE, page_sha $PAGE_SHA"
+  exit 0
+fi
+
+# 3. The key goes into the public repository's secrets and nowhere else: not a file, not a release,
+#    not a log, not a commit. gh encrypts it with the repository's public key before it leaves here.
+command -v gh >/dev/null || { echo "FAIL: gh is not installed, so the secrets cannot be set"; exit 2; }
+command -v base64 >/dev/null || { echo "FAIL: base64 is not installed"; exit 2; }
+B64=$(base64 -w0 < "$KEYSTORE")
+printf '%s' "$B64" | gh secret set AH_KEYSTORE_B64 --repo "$REPO" >/dev/null
+printf '%s' "$PW"  | gh secret set AH_KEYSTORE_PASSWORD --repo "$REPO" >/dev/null
+printf '%s' "$ALIAS" | gh secret set AH_KEY_ALIAS --repo "$REPO" >/dev/null
+echo "set AH_KEYSTORE_B64, AH_KEYSTORE_PASSWORD and AH_KEY_ALIAS on $REPO"
+
+# 4. Build, publish and prove, in the workflow that carries the digest and the in-APK identity.
+gh workflow run alhayat-android-publish.yml --repo "$REPO" \
+  -f version="$VERSION" -f version_code="$VCODE" -f page_sha="$PAGE_SHA" -f publish=true
+sleep 5
+gh run list --repo "$REPO" --workflow alhayat-android-publish.yml --limit 1 \
+  --json databaseId,status,url --jq '.[0] | "dispatched run \(.databaseId) (\(.status)): \(.url)"'
+echo "the run refuses a page whose bytes are not $PAGE_SHA, and refuses to publish if the tag, the"
+echo "asset and the APK's own identity do not name one commit."
