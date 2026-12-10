@@ -151,6 +151,13 @@ adb shell appops set com.aethon.orion REQUEST_INSTALL_PACKAGES allow >/dev/null 
 # the honest top inset is zero, and a zero proves nothing either way; without gesture navigation the
 # bottom is the same. Both are set before the first launch, so the app's own insets line reflects
 # them, and the count is printed so a device with no cutout cannot pass silently.
+# The tall cutout overlay is a FIXTURE, not a defect and not a mistake: the inset rows need a non-zero
+# top inset to have anything to prove, and a device with no cutout cannot show one. It also narrows the
+# page in landscape - the notch reports as a left inset of 126 px, so a 684 CSS px page becomes 636 -
+# and on 10 Dec that made the layout row fail a page that had drawn its desktop grid: the instrument
+# reading the consequence of its own fixture as a verdict on the app. Do not "fix" that by turning this
+# overlay off. The layout verdict is taken from the page's own what= line (see the width check below),
+# and the inset coverage this overlay enables is the reason it is here.
 for ov in com.android.internal.display.cutout.emulation.tall com.android.internal.systemui.navbar.gestural; do
   adb shell cmd overlay enable "$ov" >/dev/null 2>&1 || echo "NOTE: could not enable $ov"
 done
