@@ -12,7 +12,10 @@ const fs = require('fs');
 const path = require('path');
 const Paths = require('./paths');
 
-const CAPS = ['media', 'timer', 'notify', 'calendar', 'assistant'];
+// What this pipe serves: the shell's own surface. The countdown and the media
+// session belong to the desk agent on lucid-agent-v1, so advertising them here
+// would be a promise this pipe cannot keep.
+const CAPS = ['notify', 'calendar', 'assistant'];
 const VERSION = '1.0.0';
 
 class Pipe {

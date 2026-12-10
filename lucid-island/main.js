@@ -310,10 +310,6 @@ if (!gotLock) {
       handlers: {
         show: () => { setVisible(true); return { visible: true }; },
         hide: () => { setVisible(false); return { visible: false }; },
-        media: (msg) => askAgent('media', msg),
-        // The countdown belongs to the agent now: this forwards and answers with what
-        // the agent said, so there is one timer state and not two.
-        timer: (msg) => askAgent('timer', msg),
         notify: (msg) => { island.push({ source: msg.source || msg.app || 'LUCID', title: msg.title, body: msg.body, kind: 'push' }); broadcast('notify', { notifications: island.snapshot().notifications }); return { accepted: true }; },
         calendar: (msg) => { island.setCalendar(msg.events || []); broadcast('calendar', island.snapshot().calendar); return { accepted: true }; },
         view: (msg) => { if (win) win.webContents.send('island:view', { mode: msg.mode }); return { mode: msg.mode }; },

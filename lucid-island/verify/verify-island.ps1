@@ -503,7 +503,7 @@ try {
     if ($msg.app) { $hello = $msg; break }
   }
   $handshakeMs = [int]((Get-Date) - $t0).TotalMilliseconds
-  if ($hello -and $hello.app -eq 'lucid-island' -and $hello.v -eq 1 -and $hello.caps -contains 'media') {
+  if ($hello -and $hello.app -eq 'lucid-island' -and $hello.v -eq 1 -and $hello.caps -contains 'notify') {
     $appSays = if ($hello.pid) { " the app reports pid $($hello.pid)" } else { '' }
     Add-Check 'pipe.handshake' 'pass' ("app={0} version={1} caps={2} in {3}ms; harness pid {4}, app pid {5}, others {6}.{7}" -f $hello.app, $hello.version, ($hello.caps -join ','), $handshakeMs, $PID, $app.Id, $otherIds, $appSays) ''
   } else {
@@ -547,6 +547,51 @@ try {
   $client.Dispose()
 } catch {
   Add-Check 'pipe' 'could-not-run' "named pipe check failed: $($_.Exception.Message)" (Save-Screenshot 'pipe-error')
+}
+
+# ===========================================================================
+# 1b. The desk agent's pipe. One agent, one pipe: the countdown and the media
+#     session live on lucid-agent-v1, so that is where they are verified. The
+#     island's own pipe no longer advertises either, and a row here is the only
+#     thing that would notice if the shell stopped spawning its agent.
+# ===========================================================================
+Set-Check-Name 'agent'
+$agentPipe = 'lucid-agent-v1'
+try {
+  $ac = New-Object System.IO.Pipes.NamedPipeClientStream('.', $agentPipe, [System.IO.Pipes.PipeDirection]::InOut)
+  $ac.Connect(20000)
+  $areader = New-Object LinePump($ac)
+  $awriter = New-Object System.IO.StreamWriter($ac)
+  $awriter.AutoFlush = $true
+
+  $ahello = $null
+  $deadline = (Get-Date).AddSeconds(5)
+  while ((Get-Date) -lt $deadline) {
+    $line = Read-PipeLine $areader 400
+    if ($null -eq $line) { continue }
+    $m = $line | ConvertFrom-Json
+    if ($m.app) { $ahello = $m; break }
+  }
+  if ($ahello -and $ahello.app -eq 'lucid-agent' -and ($ahello.caps -contains 'timer') -and ($ahello.caps -contains 'media')) {
+    Add-Check 'agent.handshake' 'pass' ("app={0} version={1} caps={2}" -f $ahello.app, $ahello.version, ($ahello.caps -join ',')) ''
+  } else {
+    Add-Check 'agent.handshake' 'fail' ("no lucid-agent handshake on \\.\pipe\{0} within 5s - the shell spawns the agent from resources/agent, so a missing one means the package or the spawn is wrong" -f $agentPipe) ''
+  }
+
+  $t1 = Invoke-Pipe $awriter $areader ([ordered]@{ v = 1; id = 'agent-timer-start'; op = 'timer'; action = 'start'; minutes = 1 }) 5000
+  $t2 = Invoke-Pipe $awriter $areader ([ordered]@{ v = 1; id = 'agent-timer-stop'; op = 'timer'; action = 'stop' }) 5000
+  $t3 = Invoke-Pipe $awriter $areader ([ordered]@{ v = 1; id = 'agent-timer-unknown'; op = 'timer'; action = 'explode' }) 5000
+  $startOk = [bool]($t1 -and $t1.ok -and $t1.result.accepted -and $t1.result.timer.status -eq 'running')
+  $stopOk = [bool]($t2 -and $t2.ok -and $t2.result.accepted -and $t2.result.timer.status -eq 'idle')
+  $unknownOk = [bool]($t3 -and $t3.ok -and (-not $t3.result.accepted) -and $t3.result.error -eq 'unknown_timer_action')
+  if ($startOk -and $stopOk -and $unknownOk) {
+    Add-Check 'agent.timer' 'pass' 'start runs, stop cancels, an unknown action answers accepted=false, each with the id it was asked with' ''
+  } else {
+    Add-Check 'agent.timer' 'fail' ("start={0} stop={1} unknown={2}" -f ($t1 | ConvertTo-Json -Compress -Depth 4), ($t2 | ConvertTo-Json -Compress -Depth 4), ($t3 | ConvertTo-Json -Compress -Depth 4)) ''
+  }
+  $ac.Dispose()
+} catch {
+  Add-Check 'agent' 'could-not-run' "agent pipe check failed: $($_.Exception.Message)" ''
 }
 
 # ===========================================================================
