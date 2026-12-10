@@ -8081,7 +8081,7 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
 })();
 
 /* ---------- Arabic tracking reset ----------
-   Implements aethongroup/datumhq tools/arabic-tracking.md at 59fdb01a, which carries LUCID's three
+   Implements aethongroup/datumhq tools/arabic-tracking.md at 5223bcfa, which carries LUCID's three
    findings as rules. Arabic letters join, so tracked Arabic paints as separated letters and negatively tracked Arabic pulls
    them into each other. The stylesheet is not edited: the reset is written inline with !important, because a
    stylesheet rule with !important beats a plain inline style and would win silently.
@@ -8101,17 +8101,23 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
     for (var i = 0; i < els.length; i++) {
       var e = els[i];
       if (SKIP[e.tagName]) continue;
+      var mark = e.getAttribute ? e.getAttribute('data-ar-ls') : null;
       if (AR.test(e.textContent || '')) {
+        // Already set by this pass: skip, which is where idempotence comes from by construction.
+        if (mark !== null) continue;
         var ls = getComputedStyle(e).letterSpacing;
+        // The mark is written in the same branch that sets the value, so an element whose computed tracking
+        // was already normal - a stylesheet forcing it on an RTL document, for instance - is never marked.
+        // Marking what the pass merely looked at would make the hand-back restore a value the pass invented.
         if (ls && ls !== 'normal' && parseFloat(ls) !== 0) {
+          // The mark holds the inline value that was there before, empty string when there was none, so
+          // handing back restores an author's own inline tracking instead of removing it.
+          e.setAttribute('data-ar-ls', e.style.getPropertyValue('letter-spacing') || '');
           e.style.setProperty('letter-spacing', 'normal', 'important');
-          // The mark is an attribute, not a JS property, so the hand-back survives anything that clones the
-          // node and so a reader of the DOM can see which elements this pass touched. Only marked elements
-          // are ever handed back; an author's own inline style is never removed.
-          e.setAttribute('data-ar-ls', '1');
         }
-      } else if (e.getAttribute && e.getAttribute('data-ar-ls') === '1') {
-        e.style.removeProperty('letter-spacing');
+      } else if (mark !== null) {
+        if (mark === '') e.style.removeProperty('letter-spacing');
+        else e.style.setProperty('letter-spacing', mark);
         e.removeAttribute('data-ar-ls');
       }
     }
