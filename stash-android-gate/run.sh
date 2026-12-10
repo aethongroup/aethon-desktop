@@ -515,7 +515,14 @@ else
     COORD=$(python3 - "ev/ui-03-url-entered.xml" "$BTN" <<'PY'
 import re, sys
 xml, want = sys.argv[1], sys.argv[2]
-s = open(xml, encoding='utf-8', errors='replace').read()
+# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
+# with "could not get idle state" and leaves no file, and an exception here turned that honest
+# NOT MEASURED into a traceback and a dead step. Empty text falls through to the caller's own
+# unmeasured line, which names what was never opened.
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
 for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
     if want in m.group(1):
         print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
@@ -587,7 +594,14 @@ PY
     FCOORD=$(python3 - "ev/ui-04-sheet.xml" "$FMT" <<'PY'
 import re, sys
 xml, want = sys.argv[1], sys.argv[2]
-s = open(xml, encoding='utf-8', errors='replace').read()
+# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
+# with "could not get idle state" and leaves no file, and an exception here turned that honest
+# NOT MEASURED into a traceback and a dead step. Empty text falls through to the caller's own
+# unmeasured line, which names what was never opened.
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
 for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
     if m.group(1).strip().lower() == want.lower():
         print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
@@ -742,7 +756,14 @@ PY
           CC=$(python3 - "ev/ui-06-outside-tap.xml" "$CLOSE" <<'PY'
 import re, sys
 xml, want = sys.argv[1], sys.argv[2]
-s = open(xml, encoding='utf-8', errors='replace').read()
+# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
+# with "could not get idle state" and leaves no file, and an exception here turned that honest
+# NOT MEASURED into a traceback and a dead step. Empty text falls through to the caller's own
+# unmeasured line, which names what was never opened.
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
 for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
     if m.group(1).strip() == want:
         print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
@@ -790,7 +811,14 @@ PY
             C4=$(python3 - "ev/ui-06-second-shared.xml" "$ROW2" <<'PYTAP'
 import re, sys
 xml, want = sys.argv[1], sys.argv[2]
-s = open(xml, encoding='utf-8', errors='replace').read()
+# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
+# with "could not get idle state" and leaves no file, and an exception here turned that honest
+# NOT MEASURED into a traceback and a dead step. Empty text falls through to the caller's own
+# unmeasured line, which names what was never opened.
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
 for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
     if m.group(1).strip().lower() == want.strip().lower():
         print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
@@ -830,7 +858,14 @@ PYTAP
         C2=$(python3 - "ev/ui-06-second-url.xml" "$BTN2" <<'PY'
 import re, sys
 xml, want = sys.argv[1], sys.argv[2]
-s = open(xml, encoding='utf-8', errors='replace').read()
+# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
+# with "could not get idle state" and leaves no file, and an exception here turned that honest
+# NOT MEASURED into a traceback and a dead step. Empty text falls through to the caller's own
+# unmeasured line, which names what was never opened.
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
 for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
     if want in m.group(1):
         print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
@@ -864,7 +899,14 @@ PY
             C3=$(python3 - "ev/ui-06-second-sheet.xml" "$FMT2" <<'PY'
 import re, sys
 xml, want = sys.argv[1], sys.argv[2]
-s = open(xml, encoding='utf-8', errors='replace').read()
+# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
+# with "could not get idle state" and leaves no file, and an exception here turned that honest
+# NOT MEASURED into a traceback and a dead step. Empty text falls through to the caller's own
+# unmeasured line, which names what was never opened.
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
 for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
     if m.group(1).strip().lower() == want.lower():
         print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
@@ -1110,7 +1152,14 @@ tap_text() { # $1 = dump, $2 = the exact text to tap; taps if it can read the bo
   c=$(python3 - "$1" "$2" <<'TAPPY'
 import re, sys
 xml, want = sys.argv[1], sys.argv[2]
-s = open(xml, encoding='utf-8', errors='replace').read()
+# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
+# with "could not get idle state" and leaves no file, and an exception here turned that honest
+# NOT MEASURED into a traceback and a dead step. Empty text falls through to the caller's own
+# unmeasured line, which names what was never opened.
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
 for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
     if m.group(1).strip().lower() == want.strip().lower():
         print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
@@ -1395,7 +1444,14 @@ else
     SCOORD=$(python3 - "$SRC" "Statuses" <<'PY2'
 import re, sys
 xml, want = sys.argv[1], sys.argv[2]
-s = open(xml, encoding='utf-8', errors='replace').read()
+# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
+# with "could not get idle state" and leaves no file, and an exception here turned that honest
+# NOT MEASURED into a traceback and a dead step. Empty text falls through to the caller's own
+# unmeasured line, which names what was never opened.
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
 for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
     if m.group(1).strip() == want:
         print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
