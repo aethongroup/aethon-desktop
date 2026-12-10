@@ -8,6 +8,10 @@
 #
 # No emulator, no APK, no adb: the pair script's job is the decision, and the decision is what this tests.
 set -u
+# This table runs the pair script with stubs, and the pair script runs this table before it judges a build.
+# Run directly, that is a loop: each stub run would run the whole table again. The pair exports this when it
+# calls the table; the table sets it too, so the table's result does not depend on who started it.
+export PAIR_TEST_DEPTH=1
 HERE=$(cd "$(dirname "$0")" && pwd)
 PAIR="$HERE/../lucid-android-src/gate/control-gate-pair.sh"
 TMP=$(mktemp -d)
@@ -31,10 +35,10 @@ if [ "${1:-}" = "--selftest" ]; then echo "SELFTEST PASS (stub)"; exit 0; fi
 # pair hands each leg, so a row can plant "the control fails this row and the build does not" - the only
 # shape that is a regression.
 case "$OUT" in
-  */midtask-control) [ -s "$STUB_MID_CONTROL_REASON" ] && echo "FAIL: $(cat "$STUB_MID_CONTROL_REASON")"
+  */midtask-control) [ -s "$STUB_MID_CONTROL_REASON" ] && sed 's/^/FAIL: /' "$STUB_MID_CONTROL_REASON"
                      echo "  stub panel assertion (control) exits $(cat "$STUB_MID_CONTROL_EXIT")"
                      exit "$(cat "$STUB_MID_CONTROL_EXIT")" ;;
-  *)                 [ -s "$STUB_MID_REASON" ] && echo "FAIL: $(cat "$STUB_MID_REASON")"
+  *)                 [ -s "$STUB_MID_REASON" ] && sed 's/^/FAIL: /' "$STUB_MID_REASON"
                      echo "  stub panel assertion exits $(cat "$STUB_MID_EXIT")"
                      exit "$(cat "$STUB_MID_EXIT")" ;;
 esac
@@ -96,6 +100,10 @@ check "the panel row fails on the control and passes here"    3 "no build on thi
 # build passes the leg, the row counts on the fixtures and this run's dumps. Named as fixture-proven so nobody
 # reads it as a comparison that happened.
 check "the control fails only the fixture-proven row, the build passes"  0 "established by fixtures rather than by a pair" 0 0 1 0 "after the task the window in front is com.android.settings, not the panel" ""
+# A row can be pairable at one width and not another, and the line has to say which - otherwise a reader
+# cannot tell a comparison that could not be made from one that was skipped.
+check "the control fails both fixture-proven rows, the build passes"  0 "start: pair possible at 412 (1.9.97 shows Start there), not at 360" 0 0 1 0 "after the task the window in front is com.android.settings, not the panel
+the panel never showed 'Start the task' in 4 reads with scrolling" ""
 
 # The rows above are the table; this proves the table is not one row wearing seven hats: the same stub
 # inputs must not produce the same exit for all of them.

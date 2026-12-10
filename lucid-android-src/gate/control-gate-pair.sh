@@ -153,6 +153,26 @@ fixture_proven_reason() {
 }
 # The control's failures that are NOT on a fixture-proven row. If none are left, the leg's only failures are
 # rows no shipped build can pass, and the build's own pass on them is judged on the fixtures.
+# A row can be pairable at one width and not another - start is exactly that: 1.9.97 does show Start at 412,
+# so a pair was possible there, and at 360 it shows the setup block, so no pair was possible there. A reader
+# who sees only "fixture-proven" cannot tell whether a comparison that could have been made was skipped, so
+# the line says which width had a pair and which did not.
+fixture_proven_note() {
+  local line notes=""
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    case "$line" in
+      *"after the task the window in front"*|*"does not carry the task it just ran"*)
+        notes="$notes; panel-after: no pair at either width - 1.9.97 never returns to its panel after a task, so it fails the row at 412 and 360 alike" ;;
+      *"never showed"*"Start the task"*|*"never showed"*Start*)
+        notes="$notes; start: pair possible at 412 (1.9.97 shows Start there), not at 360 (it shows the setup block, so Start is never on screen), so fixture-proven at both widths" ;;
+      *) notes="$notes; $(printf '%s' "$line" | cut -c1-80): fixture-proven" ;;
+    esac
+  done <<EOF3
+$(reasons_of "$OUT/midtask-control.log")
+EOF3
+  printf '%s' "${notes#; }"
+}
 control_pair_reasons() {
   local line
   while IFS= read -r line; do
@@ -324,7 +344,7 @@ if [ "$PANEL_STATE" = excluded ] || [ "$PANEL_STATE" = not_measured ]; then
   exit 3
 fi
 if [ "$PANEL_STATE" = fixture_proven ]; then
-  echo "PASS: the build under test passed the panel leg, and every row the control failed is fixture-proven - established by fixtures rather than by a pair: a recorded screen that passes and one that fails prove the check both ways, and this run's own dumps are kept so the pass can be replayed. rows: $(reasons_of "$OUT/midtask-control.log" | tr '\n' ';'). legs: $LEGS. preexisting=0 reasons_differ=0 $IDENT. Exit 0."
+  echo "PASS: the build under test passed the panel leg, and every row the control failed is fixture-proven - established by fixtures rather than by a pair: a recorded screen that passes and one that fails prove the check both ways, and this run's own dumps are kept so the pass can be replayed. rows: $(fixture_proven_note). legs: $LEGS. preexisting=0 reasons_differ=0 $IDENT. Exit 0."
   exit 0
 fi
 if [ "$PANEL_STATE" = preexisting ]; then
