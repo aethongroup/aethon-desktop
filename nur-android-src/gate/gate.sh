@@ -62,6 +62,14 @@ sig() { python3 nur-android-src/gate/screen.py --signature "$1" 2>/dev/null; }
 # 10 Dec run compared against a home page captured mid-render - home.xml came out at n=33 while the same
 # page settled at n=100 after back - so the row called a page that HAD returned home a failure. One
 # sample is never the state, in either direction.
+# The page's own route, read from the app's log, which prints it on every load and every back. A whole-page
+# text signature is NOT a stable identity for this page: across three runs the same home page has come out
+# at n=33, n=100 and n=25 with different shas, so a row that requires the signature to match is asking
+# whether the page redrew identically, not whether back returned home. The route answers the question the
+# row is named for; the node count answers "did anything draw", which is the failure that signature was
+# there to catch (a blank page under a correct URL).
+route_now() { adb logcat -d 2>/dev/null | grep -oE 'history=[^ ]+ canBack=[a-z]+' | tail -1; }
+nodes_of() { printf '%s' "${1:-}" | sed -n 's/.*n=\([0-9]*\).*/\1/p'; }
 settled_sig() { # <name> <outfile>; sets SETTLED_SIG and SETTLED_N
   local name=$1 out=$2 prev="" cur="" i
   SETTLED_N=0
@@ -256,6 +264,9 @@ else
   HOME_READINGS=$SETTLED_N
   echo "    home page: $HOME_SIG (never settled across $HOME_READINGS readings - compared as the last one read)"
 fi
+HOME_ROUTE=$(route_now)
+HOME_NODES=$(nodes_of "$HOME_SIG")
+echo "    home route: ${HOME_ROUTE:-not in the log}; home text nodes: ${HOME_NODES:-unread}"
 BACK_RC=0
 # A loop that breaks before its first round leaves BACK_RC at 0, and 0 is the pass code: the first
 # version of this row printed "PASS: two round trips" for a relaunch that never came back and zero
@@ -289,10 +300,12 @@ for round in 1 2; do
     *) echo "  round $round: NOT MEASURED - the window list could not be read across the reads above, so whether the story opened in the app was not measured"
        BACK_RC=4; break ;;
   esac
-  if [ "$(sig "ev/story-$round.xml")" = "$HOME_SIG" ]; then
-    echo "  round $round: FAIL - the tap opened nothing; the screen is still the home page"
+  STORY_ROUTE=$(route_now)
+  if [ "${STORY_ROUTE:-}" = "${HOME_ROUTE:-}" ]; then
+    echo "  round $round: FAIL - the tap opened nothing; the app's route is still the home page ('${STORY_ROUTE:-none}')"
     BACK_RC=1; break
   fi
+  echo "    story route: ${STORY_ROUTE:-not in the log}"
   adb shell input keyevent KEYCODE_BACK; sleep 4
   if settled_sig "back from the story" "ev/back-$round.xml"; then
     BACK_SIG=$SETTLED_SIG
@@ -309,10 +322,20 @@ for round in 1 2; do
     *) echo "  round $round: NOT MEASURED - the window list could not be read across the reads above, so whether back left the app was not measured"
        BACK_RC=4; break ;;
   esac
-  if [ "${BACK_SIG:-}" != "$HOME_SIG" ]; then
+  BACK_ROUTE=$(route_now)
+  BACK_NODES=$(nodes_of "${BACK_SIG:-}")
+  echo "    back route: ${BACK_ROUTE:-not in the log}; back text nodes: ${BACK_NODES:-unread} (from ${SETTLED_N:-0} readings)"
+  # Pass on the route the app itself reported, plus proof the page drew. Fail on a story route, on a page
+  # that drew nothing, or on a route that could not be read - each named, so the next reader can tell them
+  # apart without re-running anything.
+  if [ -z "${BACK_ROUTE:-}" ] || [ -z "${HOME_ROUTE:-}" ]; then
+    echo "  round $round: NOT MEASURED - the app's own route was not in the log on one side (home '${HOME_ROUTE:-none}', back '${BACK_ROUTE:-none}'), so whether back returned to the home page was not measured"
+    BACK_RC=4; break
+  fi
+  if [ "$BACK_ROUTE" != "$HOME_ROUTE" ] || [ "${BACK_NODES:-0}" -lt 10 ]; then
     echo "  round $round: FAIL - back from a story did not return to the home page"
-    echo "    home was:  $HOME_SIG (from $HOME_READINGS readings)"
-    echo "    back gave: ${BACK_SIG:-nothing} (from ${SETTLED_N:-0} readings)"
+    echo "    home was:  route '${HOME_ROUTE:-none}', $HOME_SIG (from $HOME_READINGS readings)"
+    echo "    back gave: route '${BACK_ROUTE:-none}', ${BACK_SIG:-nothing} (from ${SETTLED_N:-0} readings)"
     # The app prints its own route on every back; naming it here means the next reader can tell a
     # different page from the same page rendered differently without re-running anything.
     echo "    route after back, from the app's own log: $(cat /tmp/nur-back.log /tmp/nur-relaunch.log 2>/dev/null | grep -m1 -oE 'history=[^ ]+ canBack=[a-z]+' || echo 'not in this log')"
