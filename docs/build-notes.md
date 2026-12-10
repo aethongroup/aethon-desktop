@@ -556,3 +556,29 @@ which is why the gate has to compare to the source of truth, not to a copy of it
 
 Rule: say "present and identical to X", never "correct", unless something independent of the value says
 it is right.
+
+## A permission is not the cause until the warning's own words say so
+
+Symptom, 2026-12-07: a hand install of REDLINE's Android build on the user's phone showed a Play Protect
+dialog about sensitive data, and the todo recorded the fix as "the permission itself is being found and
+removed". REDLINE declares `PACKAGE_USAGE_STATS` and `SYSTEM_ALERT_WINDOW`, so the story held together.
+
+What it was: Google's own page for these warnings ties the "can request access to sensitive data" string
+to exactly four permissions - `RECEIVE_SMS`, `READ_SMS`, `NOTIFICATION_LISTENER`, `ACCESSIBILITY` - and to
+the Android Enterprise DPC block. REDLINE declares none of them. Neither does any other APK we ship; the
+full inventory is in [android-permissions.md](android-permissions.md). Removing a permission from that
+build was never going to be shown to stop that dialog, and the same warning text also appears on the
+unknown-app scan prompts, which no manifest change touches.
+
+What catches it: read the warning's documented cause before reading the manifest. The string on the glass
+decides which warning it is, and the buttons decide whether it was a block or a scan prompt - "Got it"
+means blocked, "Scan app / Don't install app" means the scan path. Record the buttons, not only the
+sentence.
+
+Two more from the same inventory, both worth a look rather than a rule: `redline-downloads` `v0.8.41`
+serves an APK whose `versionName` is `0.8.40` while every desktop asset in it is 0.8.41, and Al-Hayat is
+the only Android build still on `targetSdkVersion 33`, which is the one number that does produce a Play
+Protect warning on an Android 16 handset.
+
+Rule: an inventory read from the shipped artifact answers "what does this build declare"; it does not
+answer "why did the phone show that". The second question needs the dialog's own words.
