@@ -247,6 +247,13 @@ jobs:
           $ocrText = ''
           $ocrLines = 0
           $arabicRead = '(not attempted)'
+          $latinControl = '(not attempted)'
+          $latinRead = '(not attempted)'
+          $instrumentBlind = $false
+          # No diacritics and no Latin in it: a word the engine can only get right by
+          # reading Arabic, compared whole rather than as a substring.
+          $wordAr = 'مرحبا'
+          $latinOnly = 'Hello world 2026'
           $ocrRead = '(not attempted: the app''s call could not build an engine)'
           $ocrHasArabic = $false
           # An instrument that threw is not a product that failed. The two are kept apart below, because a
@@ -260,26 +267,49 @@ jobs:
             } catch { }
           }
           if ($createAr) {
+            # Two images, because one direction proves nothing. The Arabic word must come
+            # back exactly, and a bitmap with no Arabic in it must not: an instrument that
+            # answers yes to Latin is not measuring Arabic, and a yes from the first image
+            # would then mean nothing. Same call, same engine, both images drawn here.
             try {
               Add-Type -AssemblyName System.Drawing
+              $font = New-Object System.Drawing.Font('Arial', 48)
               $img = Join-Path $env:RUNNER_TEMP 'arabic-ocr.png'
               $bmp = New-Object System.Drawing.Bitmap 900, 220
               $g = [System.Drawing.Graphics]::FromImage($bmp)
               $g.Clear([System.Drawing.Color]::White)
-              $font = New-Object System.Drawing.Font('Arial', 48)
-              $g.DrawString('مرحبا بالعالم', $font, [System.Drawing.Brushes]::Black, 20, 60)
+              $g.DrawString($wordAr, $font, [System.Drawing.Brushes]::Black, 20, 60)
               $g.Dispose()
               $bmp.Save($img, [System.Drawing.Imaging.ImageFormat]::Png)
               $bmp.Dispose()
+              $imgLa = Join-Path $env:RUNNER_TEMP 'latin-control-ocr.png'
+              $bmp2 = New-Object System.Drawing.Bitmap 900, 220
+              $g2 = [System.Drawing.Graphics]::FromImage($bmp2)
+              $g2.Clear([System.Drawing.Color]::White)
+              $g2.DrawString($latinOnly, $font, [System.Drawing.Brushes]::Black, 20, 60)
+              $g2.Dispose()
+              $bmp2.Save($imgLa, [System.Drawing.Imaging.ImageFormat]::Png)
+              $bmp2.Dispose()
               $ocr = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./ps/ocr.ps1 -Path $img -Lang ar | ConvertFrom-Json
               if ($ocr.ok) {
-                $ocrText = (($ocr.lines | ForEach-Object { $_.text }) -join ' ').Trim()
+                $ocrText = ((($ocr.lines | ForEach-Object { $_.text }) -join ' ') -replace '\s+', ' ').Trim()
                 $ocrLines = @($ocr.lines).Count
-                # the image was drawn with this word in it, so whether it comes back is
-                # the difference between "read 63 lines" and "read it correctly"
-                if ($ocrText -like '*مرحبا*') { $arabicRead = 'yes' } else { $arabicRead = 'no' }
+                # the whole read-back, not a substring: the word was the only thing drawn
+                if ($ocrText -eq $wordAr) { $arabicRead = 'yes' } else { $arabicRead = 'no' }
                 $ocrRead = 'the app''s own call read: ' + $(if ($ocrText) { $ocrText } else { '(no text)' })
                 $ocrHasArabic = [bool]($ocrText -match '[\u0600-\u06FF]')
+                $ocrLa = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./ps/ocr.ps1 -Path $imgLa -Lang ar | ConvertFrom-Json
+                if ($ocrLa.ok) {
+                  $latinText = ((($ocrLa.lines | ForEach-Object { $_.text }) -join ' ') -replace '\s+', ' ').Trim()
+                  $latinRead = 'the same call on an image with no Arabic in it read: ' + $(if ($latinText) { $latinText } else { '(no text)' })
+                  if ($latinText -eq $wordAr) {
+                    $latinControl = 'yes - the instrument is not measuring Arabic'
+                    $instrumentBlind = $true
+                  } else { $latinControl = 'no' }
+                } else {
+                  $latinControl = 'the control image was refused: ' + [string]$ocrLa.reason
+                  $ocrInstrumentFailed = $true
+                }
               } else {
                 $ocrRead = 'the app''s own call refused the image: ' + [string]$ocr.reason
               }
@@ -302,6 +332,9 @@ jobs:
               $verdict = 'OCR verdict: this image offers no Arabic OCR capability at all, so there is nothing to install. The ocr row is the truth for this machine.'
             }
           }
+          if ($instrumentBlind) {
+            $verdict = 'OCR verdict: this row''s instrument does not measure Arabic. An image with no Arabic in it (' + $latinOnly + ') came back as the Arabic word the row was looking for, so a match on the Arabic image would not mean the word was read. Nothing this row says about reading Arabic counts until that control comes back no.'
+          }
           # Every element is parenthesised: in PowerShell the comma binds tighter
           # than +, so 'label: ' + $value, '' split each line into a label and a
           # value on the page.
@@ -322,7 +355,11 @@ jobs:
             ('Image round trip: ' + $ocrRead), '',
             ('Lines read back: ' + $ocrLines), '',
             ('Text read back: ' + $(if ($ocrText) { $ocrText } else { '(none)' })), '',
-            ('Arabic word drawn into the image, read back: ' + $arabicRead), '',
+            ('Arabic word drawn into the image: ' + $wordAr), '',
+            ('Arabic word read back exactly: ' + $arabicRead), '',
+            ('Latin-only control image: ' + $latinOnly), '',
+            ('Control result: ' + $latinControl), '',
+            ('Control read-back: ' + $latinRead), '',
             ('Not tested: a new logon session, which CI cannot create; this step is a new process started after the install'), '',
             $verdict, '')
           Write-Output ($md -join "`n")
@@ -331,7 +368,7 @@ jobs:
           # can see: the job page shows annotations, and the summary body does not
           # come back to an unauthenticated reader at all. One line, so the four
           # answers can be read from outside the org.
-          $annotation = 'lang: ar | lines: ' + $ocrLines + ' | arabic_word_read: ' + $arabicRead + ' | text: ' + (($ocrText -replace '\s+', ' ').Trim()) + ' | attempted: ' + ($tried -join '; ') + ' | before: ' + $inventory + ' | after: ' + $inventoryAfter + ' | restart: ' + $restartText + ' | engine: ' + ($langs -join ', ') + ' | create_ar: ' + $createAr + ' | shapes: ' + ($shapes -join ' | ') + ' | shape_host: ' + $probeHost + ' | planted: ' + $planted + ' | basic: ' + $basicTried
+          $annotation = 'lang: ar | lines: ' + $ocrLines + ' | arabic_word_exact: ' + $arabicRead + ' | latin_control: ' + $latinControl + ' | text: ' + (($ocrText -replace '\s+', ' ').Trim()) + ' | attempted: ' + ($tried -join '; ') + ' | before: ' + $inventory + ' | after: ' + $inventoryAfter + ' | restart: ' + $restartText + ' | engine: ' + ($langs -join ', ') + ' | create_ar: ' + $createAr + ' | shapes: ' + ($shapes -join ' | ') + ' | shape_host: ' + $probeHost + ' | planted: ' + $planted + ' | basic: ' + $basicTried
           Write-Output ('::notice title=OCR verdict::' + $verdict + ' || ' + $annotation)
           # The step's own claim is what it verified. It is best effort, so a pack
           # that will not install does not colour the build - but it may not report
@@ -349,6 +386,8 @@ jobs:
           elseif (-not $ocrHasArabic) { if ($ocrInstrumentFailed) { $state = 'not measured' } else { $state = 'failed' } }
           # A probe that cannot say no cannot say yes either: the planted run outranks everything above.
           if ($planted -like 'FAILED*') { $state = 'failed' }
+          # And a row whose control cannot fail has not measured anything either.
+          if ($instrumentBlind) { $state = 'failed' }
           New-Item -ItemType Directory -Force -Path ($env:RUNNER_TEMP + '/verdicts') | Out-Null
           Set-Content -Path ($env:RUNNER_TEMP + '/verdicts/ocr.txt') -Value $state
           Write-Output ('::notice title=VERDICT:ocr::' + $state + ' || ' + $verdict)
