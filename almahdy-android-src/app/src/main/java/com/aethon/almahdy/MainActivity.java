@@ -388,6 +388,10 @@ public class MainActivity extends Activity {
             Log.i(TAG, "reveal: no cover on this API level - the platform splash is the opening screen,"
                     + " it is held until the page draws, and the system's window transition is the reveal");
         }
+        /* The first URL the wrapper loads, said out loud. A run that finds no shell signal cannot
+           otherwise tell a page that never booted from an older page the device was still serving
+           from its own cache, and run 48482948017 had exactly that gap. */
+        Log.i(TAG, "load url=" + SITE + " cold=" + (savedInstanceState == null));
         web.loadUrl(SITE);
         /* The gate's console probe: `am start ... --ez aethon_console_probe true` makes the wrapper
            call console.log inside the page's own JS context. A page that prints nothing on its own

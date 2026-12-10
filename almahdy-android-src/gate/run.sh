@@ -718,6 +718,20 @@ if [ -z "$STRIP_FRAMES" ] || [ "$STRIP_FRAMES" = "0" ]; then
   row COULD-NOT-RUN "$(inp "strip frames:refused")" "the strip captured no frames in /tmp/frames, so the cold-start verdict has nothing to judge"
 fi
 STRIP_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/null || true)
+# How starved the machine is, from its own sampling rate, and whether it may judge a launch at all.
+# The bound is the one this gate already uses to call a machine starved: coldstart-verdict.py's
+# --quarantine-rate-ms, 800 ms a frame, above the 500 ms it takes to resolve a launch and well above
+# the 330-500 ms a quiet emulator samples at. On 10 December, with several emulator runs in flight,
+# this machine sampled at 2042 ms a frame and one frame's own shutter was 14340 ms; a launch cannot
+# be judged at that rate, only blamed. So the launch rows refuse with the rate in the reason instead
+# of going red: a red must mean the product failed, never that the box was busy.
+LAUNCH_RATE_MAX=800
+LAUNCH_MACHINE=unread
+case "${STRIP_RATE:-}" in
+  ''|*[!0-9]*) LAUNCH_MACHINE=unread ;;
+  *) if [ "$STRIP_RATE" -gt "$LAUNCH_RATE_MAX" ]; then LAUNCH_MACHINE=starved; else LAUNCH_MACHINE=ok; fi ;;
+esac
+echo "machine: the strip sampled at ${STRIP_RATE:-unread} ms/frame (bound for judging a launch: ${LAUNCH_RATE_MAX} ms), so the launch rows are ${LAUNCH_MACHINE}" 
 echo "--- cold start, measured on the app's own main thread"
 bash almahdy-android-src/gate/mainthread-start.sh | tee /tmp/mainthread-start.out || true
 MAINTHREAD_MS=$(sed -n 's/^MAINTHREAD_MS=//p' /tmp/mainthread-start.out 2>/dev/null | tail -1 || true)
@@ -946,7 +960,12 @@ echo "content-ready launch: event buffer ${CR_EV_LINES:-unread} line(s), ANR sta
 if [ "$ANR_RC" = "1" ]; then
   fail "the app raised an ANR during the content-ready launch, outside every capture window: the app itself stopped responding"
 fi
-if [ "$(anr_state)" = "UNREAD" ]; then
+if [ "$LAUNCH_MACHINE" = "starved" ]; then
+  # The machine was sampling too slowly to see a launch, so a launch it did not see is not a finding
+  # about the page. Run 48482948017 went red on this row while the strip sampled at 2042 ms a frame
+  # and the page painted at 5152 ms: the row was right about what it saw and wrong about what it meant.
+  row COULD-NOT-RUN "$(inp "strip cadence:read")" "the opening: this machine sampled at ${STRIP_RATE} ms per frame (the bound is ${LAUNCH_RATE_MAX} ms), so a launch cannot be judged on it - the markers are printed above and none of them is judged. Not a finding about the page"
+elif [ "$(anr_state)" = "UNREAD" ]; then
   # Not a default and not a pass: nothing read this launch's ANR state, so "no ANR" is a value this
   # row would be inventing. Run 48469486656 is why the state exists at all.
   row COULD-NOT-MEASURE "$(inp "launch log:read", "ANR state:refused")" "the opening: whether this launch raised an ANR was never read (anr_check set nothing), so the numbers above come from a launch whose ANR state is unknown and none of them is judged"
@@ -976,7 +995,9 @@ fi
 # than before it. A data marker earlier than the shell marker would mean the shell was signalled
 # after the numbers were already on screen - the one way to make this change look fast without
 # painting anything first, which is exactly what it must not do.
-if [ "$(anr_state)" = "UNREAD" ]; then
+if [ "$LAUNCH_MACHINE" = "starved" ]; then
+  row COULD-NOT-RUN "$(inp "strip cadence:read")" "the data marker: this machine sampled at ${STRIP_RATE} ms per frame (the bound is ${LAUNCH_RATE_MAX} ms), so when the state landed cannot be judged on it - the markers are printed above and none of them is judged. Not a finding about the page"
+elif [ "$(anr_state)" = "UNREAD" ]; then
   row COULD-NOT-MEASURE "$(inp "launch log:read", "ANR state:refused")" "the data marker: whether this launch raised an ANR was never read (anr_check set nothing), so the moment the state landed is printed above (data ${CR_DATA_SHOW}, shell ${CR_READY_SHOW}) and is not judged"
 elif [ "$(anr_state)" = "VOIDS" ]; then
   row COULD-NOT-MEASURE "$(inp "launch log:read", "ANR state:read")" "the data marker: the app raised an ANR while the strip was loading the device, so this launch was not measured - the state's arrival is printed above (data ${CR_DATA_SHOW}, shell ${CR_READY_SHOW}) and is not judged"
@@ -1026,7 +1047,10 @@ case "$(anr_state)" in
   VOIDS)  CAP_STATE=ANR_VOID ;;
 esac
 echo "content-ready cap: capstate says ${CAP_READING:-nothing}"
+if [ "$LAUNCH_MACHINE" = "starved" ]; then CAP_STATE=STARVED; fi
 case "$CAP_STATE" in
+  STARVED)
+    row COULD-NOT-RUN "$(inp "strip cadence:read")" "the cap: this machine sampled at ${STRIP_RATE} ms per frame (the bound is ${LAUNCH_RATE_MAX} ms), so the cap's instants come from a launch nothing could resolve - they are printed above and none of them is judged. Not a finding about the app" ;;
   ANR_UNREAD)
     row COULD-NOT-MEASURE "$(inp "cap log:read", "ANR state:refused")" "the cap: whether this launch raised an ANR was never read (anr_check set nothing), so the cap's instants above come from a launch whose ANR state is unknown and none of them is judged" ;;
   ANR_VOID)
