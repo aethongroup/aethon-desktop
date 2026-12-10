@@ -198,6 +198,64 @@ ls dist/*.exe >/dev/null || { echo 'FAIL: no installer was built'; exit 1; }
 test -f work/dist/win-unpacked/resources/agent/src/index.js || { echo "FAIL: the packaged app has no resources/agent/src/index.js, so the shell would start with no agent to operate the machine"; exit 1; }
 echo "PASS: the packaged app carries its desk agent at resources/agent/src/index.js"
 cd ..
+# The package is inspected BEFORE the app is launched, because a packaged main.js that requires a file
+# the package does not carry dies at require time - before any window exists - and the harness then
+# reports "no app window", which is the symptom rather than the cause. With this first, the same failure
+# reads "the packaged main.js loads <file>, which is not in the package" and names it. Run 48567417819
+# and 48568482325 both stalled at the window and neither could say why.
+ASAR=work/dist/win-unpacked/resources/app.asar
+npx --yes @electron/asar@3 extract "$ASAR" rb || { echo "FAIL: asar extract failed"; exit 1; }
+node tools/release/requires-guard.mjs --main rb/main.js --root rb || { echo "FAIL: the packaged main.js loads a file that is not in the package"; exit 1; }
+APPV=$(node -p "require('./rb/package.json').version")
+if [ ! -f rb/www/version.json ]; then echo "FAIL: the packaged web has no version.json"; exit 1; fi
+VJ=$(cat rb/www/version.json)
+echo "version.json: $VJ"
+echo "$VJ" | grep -q '"product": "LUCID"' || { echo "FAIL: version.json does not name LUCID: $VJ"; exit 1; }
+echo "$VJ" | grep -q "\"version\": \"$APPV\"" || { echo "FAIL: version.json disagrees with package.json ($APPV): $VJ"; exit 1; }
+WEBV=$(grep -oE 'const C = "v[0-9a-z]+"' rb/www/sw.js | head -1)
+DAT=$(grep -rl DATUM rb/www | wc -l)
+echo "READBACK windows app=$APPV web=$WEBV datum_files=$DAT"
+grep -qF "const C = \"$WEB\"" rb/www/sw.js
+grep -rq DATUM rb/www
+_got_rb_www_index_html="$(sha256sum rb/www/index.html | cut -d' ' -f1 || true)"
+_want_rb_www_index_html="$(jq -r '.desktop_files["www/index.html"]' /tmp/manifest.json || true)"
+[ -n "${_got_rb_www_index_html}" ] || { echo "FAIL: nothing was compared: rb/www/index.html gave no hash (it was missing or unreadable)"; exit 1; }
+[ -n "${_want_rb_www_index_html}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for rb/www/index.html"; exit 1; }
+test "$_got_rb_www_index_html" = "$_want_rb_www_index_html" || { echo "FAIL: packaged index.html is not the expected payload"; exit 1; }
+_got_rb_www_app_js="$(sha256sum rb/www/app.js | cut -d' ' -f1 || true)"
+_want_rb_www_app_js="$(jq -r '.desktop_files["www/app.js"]' /tmp/manifest.json || true)"
+[ -n "${_got_rb_www_app_js}" ] || { echo "FAIL: nothing was compared: rb/www/app.js gave no hash (it was missing or unreadable)"; exit 1; }
+[ -n "${_want_rb_www_app_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for rb/www/app.js"; exit 1; }
+test "$_got_rb_www_app_js" = "$_want_rb_www_app_js" || { echo "FAIL: packaged app.js is not the expected payload"; exit 1; }
+_got_rb_www_styles_css="$(sha256sum rb/www/styles.css | cut -d' ' -f1 || true)"
+_want_rb_www_styles_css="$(jq -r '.desktop_files["www/styles.css"]' /tmp/manifest.json || true)"
+[ -n "${_got_rb_www_styles_css}" ] || { echo "FAIL: nothing was compared: rb/www/styles.css gave no hash (it was missing or unreadable)"; exit 1; }
+[ -n "${_want_rb_www_styles_css}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for rb/www/styles.css"; exit 1; }
+test "$_got_rb_www_styles_css" = "$_want_rb_www_styles_css" || { echo "FAIL: packaged styles.css is not the v73 payload"; exit 1; }
+_got_rb_www_lucid_device_js="$(sha256sum rb/www/lucid-device.js | cut -d' ' -f1 || true)"
+_want_rb_www_lucid_device_js="$(jq -r '.desktop_files["www/lucid-device.js"]' /tmp/manifest.json || true)"
+[ -n "${_got_rb_www_lucid_device_js}" ] || { echo "FAIL: nothing was compared: rb/www/lucid-device.js gave no hash (it was missing or unreadable)"; exit 1; }
+[ -n "${_want_rb_www_lucid_device_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for rb/www/lucid-device.js"; exit 1; }
+test "$_got_rb_www_lucid_device_js" = "$_want_rb_www_lucid_device_js" || { echo "FAIL: packaged lucid-device.js is not the v73 payload"; exit 1; }
+test "$(grep -c 'ab-dot' rb/www/lucid-device.js)" -ge 1 || { echo "FAIL: the packaged device file carries no ab-dot: the shipped build has no window dots"; exit 1; }
+(cd work/dist && for f in *.exe; do sha256sum "$f" > "$f.sha256"; done && cat *.exe.sha256)
+# The installer's own archive test, before anything is uploaded. A hash proves the transfer, not the
+# file: it is computed from the same build, so a broken build gets a correct hash and every check we
+# run agrees with it. NSIS runs its own CRC on the user's machine, and 1.9.97's installer failed it
+# there - "Installer integrity check has failed" - while its size and sha256 matched the published
+# sidecar exactly. Two data errors: uninstallerIcon.ico and the uninstaller. His machine ran the check
+# ours never did, so this is that check.
+SEVEN=$(command -v 7z || command -v 7za || command -v 7z.exe || true)
+[ -n "$SEVEN" ] || { echo "COULD NOT MEASURE: no 7z on this runner, so the installer's own archive test was not run and this build must not publish"; exit 3; }
+for f in work/dist/*.exe; do
+  out=$("$SEVEN" t "$f" 2>&1) || true
+  if ! printf '%s' "$out" | grep -q 'Everything is Ok'; then
+    echo "FAIL: $(basename "$f") fails its own archive test, so it would fail on the user's machine too:"
+    printf '%s\n' "$out" | grep -E 'ERROR|Error' | head -5
+    exit 1
+  fi
+  echo "PASS: $(basename "$f") passes its own archive test ($(stat -c %s "$f" 2>/dev/null || echo '?') bytes)"
+done
 mkdir -p ev
 npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
 # The log path is written by Git Bash and read by Node, and the two disagree about /tmp on Windows:
@@ -291,59 +349,6 @@ if [ $_drain_rc -ne 0 ]; then
   if [ $_drain_rc -eq 3 ]; then echo "COULD NOT MEASURE: the drain row could not run against this app"; exit 3; fi
   echo "FAIL: the packaged shell could not carry one command out and back; nothing is published from this build"; exit 1
 fi
-ASAR=work/dist/win-unpacked/resources/app.asar
-npx --yes @electron/asar@3 extract "$ASAR" rb || { echo "FAIL: asar extract failed"; exit 1; }
-node tools/release/requires-guard.mjs --main rb/main.js --root rb || { echo "FAIL: the packaged main.js loads a file that is not in the package"; exit 1; }
-APPV=$(node -p "require('./rb/package.json').version")
-if [ ! -f rb/www/version.json ]; then echo "FAIL: the packaged web has no version.json"; exit 1; fi
-VJ=$(cat rb/www/version.json)
-echo "version.json: $VJ"
-echo "$VJ" | grep -q '"product": "LUCID"' || { echo "FAIL: version.json does not name LUCID: $VJ"; exit 1; }
-echo "$VJ" | grep -q "\"version\": \"$APPV\"" || { echo "FAIL: version.json disagrees with package.json ($APPV): $VJ"; exit 1; }
-WEBV=$(grep -oE 'const C = "v[0-9a-z]+"' rb/www/sw.js | head -1)
-DAT=$(grep -rl DATUM rb/www | wc -l)
-echo "READBACK windows app=$APPV web=$WEBV datum_files=$DAT"
-grep -qF "const C = \"$WEB\"" rb/www/sw.js
-grep -rq DATUM rb/www
-_got_rb_www_index_html="$(sha256sum rb/www/index.html | cut -d' ' -f1 || true)"
-_want_rb_www_index_html="$(jq -r '.desktop_files["www/index.html"]' /tmp/manifest.json || true)"
-[ -n "${_got_rb_www_index_html}" ] || { echo "FAIL: nothing was compared: rb/www/index.html gave no hash (it was missing or unreadable)"; exit 1; }
-[ -n "${_want_rb_www_index_html}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for rb/www/index.html"; exit 1; }
-test "$_got_rb_www_index_html" = "$_want_rb_www_index_html" || { echo "FAIL: packaged index.html is not the expected payload"; exit 1; }
-_got_rb_www_app_js="$(sha256sum rb/www/app.js | cut -d' ' -f1 || true)"
-_want_rb_www_app_js="$(jq -r '.desktop_files["www/app.js"]' /tmp/manifest.json || true)"
-[ -n "${_got_rb_www_app_js}" ] || { echo "FAIL: nothing was compared: rb/www/app.js gave no hash (it was missing or unreadable)"; exit 1; }
-[ -n "${_want_rb_www_app_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for rb/www/app.js"; exit 1; }
-test "$_got_rb_www_app_js" = "$_want_rb_www_app_js" || { echo "FAIL: packaged app.js is not the expected payload"; exit 1; }
-_got_rb_www_styles_css="$(sha256sum rb/www/styles.css | cut -d' ' -f1 || true)"
-_want_rb_www_styles_css="$(jq -r '.desktop_files["www/styles.css"]' /tmp/manifest.json || true)"
-[ -n "${_got_rb_www_styles_css}" ] || { echo "FAIL: nothing was compared: rb/www/styles.css gave no hash (it was missing or unreadable)"; exit 1; }
-[ -n "${_want_rb_www_styles_css}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for rb/www/styles.css"; exit 1; }
-test "$_got_rb_www_styles_css" = "$_want_rb_www_styles_css" || { echo "FAIL: packaged styles.css is not the v73 payload"; exit 1; }
-_got_rb_www_lucid_device_js="$(sha256sum rb/www/lucid-device.js | cut -d' ' -f1 || true)"
-_want_rb_www_lucid_device_js="$(jq -r '.desktop_files["www/lucid-device.js"]' /tmp/manifest.json || true)"
-[ -n "${_got_rb_www_lucid_device_js}" ] || { echo "FAIL: nothing was compared: rb/www/lucid-device.js gave no hash (it was missing or unreadable)"; exit 1; }
-[ -n "${_want_rb_www_lucid_device_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for rb/www/lucid-device.js"; exit 1; }
-test "$_got_rb_www_lucid_device_js" = "$_want_rb_www_lucid_device_js" || { echo "FAIL: packaged lucid-device.js is not the v73 payload"; exit 1; }
-test "$(grep -c 'ab-dot' rb/www/lucid-device.js)" -ge 1 || { echo "FAIL: the packaged device file carries no ab-dot: the shipped build has no window dots"; exit 1; }
-(cd work/dist && for f in *.exe; do sha256sum "$f" > "$f.sha256"; done && cat *.exe.sha256)
-# The installer's own archive test, before anything is uploaded. A hash proves the transfer, not the
-# file: it is computed from the same build, so a broken build gets a correct hash and every check we
-# run agrees with it. NSIS runs its own CRC on the user's machine, and 1.9.97's installer failed it
-# there - "Installer integrity check has failed" - while its size and sha256 matched the published
-# sidecar exactly. Two data errors: uninstallerIcon.ico and the uninstaller. His machine ran the check
-# ours never did, so this is that check.
-SEVEN=$(command -v 7z || command -v 7za || command -v 7z.exe || true)
-[ -n "$SEVEN" ] || { echo "COULD NOT MEASURE: no 7z on this runner, so the installer's own archive test was not run and this build must not publish"; exit 3; }
-for f in work/dist/*.exe; do
-  out=$("$SEVEN" t "$f" 2>&1) || true
-  if ! printf '%s' "$out" | grep -q 'Everything is Ok'; then
-    echo "FAIL: $(basename "$f") fails its own archive test, so it would fail on the user's machine too:"
-    printf '%s\n' "$out" | grep -E 'ERROR|Error' | head -5
-    exit 1
-  fi
-  echo "PASS: $(basename "$f") passes its own archive test ($(stat -c %s "$f" 2>/dev/null || echo '?') bytes)"
-done
 # The installer we are about to publish has to be run before it is published: install with /S, launch
 # the installed copy, leave an uninstaller, and remove it again. 1.9.97 shipped having never been run and
 # died with 0xC0000005 leaving no uninstaller; a build whose own setup has not been exercised is the state
