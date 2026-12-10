@@ -62,7 +62,9 @@ jobs:
           } else {
             gh release download "${{ inputs.tag }}" --repo "$env:GITHUB_REPOSITORY" --pattern "${{ inputs.asset }}" --dir installer --clobber
           }
-          $f = Get-ChildItem installer -Filter *.exe | Select-Object -First 1
+          # The artifact keeps its build paths (work/dist/...), so a flat listing finds nothing: run 48594786903
+          # reported all ten as could-not-measure for exactly that reason.
+          $f = Get-ChildItem installer -Recurse -Filter *.exe | Where-Object { $_.Name -notmatch '^Uninstall' } | Select-Object -First 1
           if (-not $f) { Write-Host "COULD-NOT-MEASURE: ${{ inputs.asset }} is not in ${{ inputs.tag }}"; exit 3 }
           $sha = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
           $from = if ("${{ inputs.artifact_run_id }}" -ne '') { "artifact ${{ inputs.artifact_run_id }}/${{ inputs.artifact_name }}" } else { "release ${{ inputs.tag }}" }
