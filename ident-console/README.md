@@ -48,3 +48,13 @@ PASS: src/ rebuilds the deployed script byte for byte
 `window.onerror` and `unhandledrejection` into the served page, loads it in headless Chrome, and fails if
 anything threw or if `<nav class="tabs">` is not in the rendered DOM. Byte checks, CSP checks and
 "the script parses" all passed while the page was dead.
+
+## Correction to a commit message, 2026-12-11
+
+Commit 9b181ac2 says the login API returns 400 when a field is empty. It did not: that part is c8e9e085,
+pushed a minute later, because the first patch script stopped on a failed assertion before it reached
+`src/011-pwaResponse.mjs`, and the commit message described the whole intended change rather than what
+the commit contained. Neither commit is amended. What runs is what shipped: the live worker answers an
+empty body with 400 `email is required`, checked by curl and by pressing the login button at 390 wide in
+Arabic. The lesson is the same one as the checks in this file: a message, like a version stamp, is not
+evidence of behaviour.
