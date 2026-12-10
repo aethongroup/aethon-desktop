@@ -62,7 +62,7 @@ on:
         default: 'false'
         type: string
       platforms:
-        description: 'Which leg to build. "all" for a release; one platform to finish a release whose other legs are already on the tag.'
+        description: 'Which leg to build. "all" for a release, one platform to finish a release whose other legs are already on the tag, "none" to run only the checks and the publish step.'
         required: false
         default: 'all'
         type: choice
@@ -71,6 +71,7 @@ on:
           - windows
           - linux
           - mac
+          - none
   workflow_call:
     inputs:
       product: { required: true, type: string }

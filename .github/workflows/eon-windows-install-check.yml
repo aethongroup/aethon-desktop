@@ -41,7 +41,22 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\dl" | Out-Null
-          gh release download $env:TAG --repo "${{ github.repository }}" --pattern 'EON-*-x64.exe' --dir "$env:RUNNER_TEMP\dl"
+          # gh release download goes through releases/tags/<tag>, and GitHub answers 404 there for a DRAFT
+          # release even to a write token, so the first run of this check on 1.12.16 reported "the release
+          # carries no x64 installer to test" while the installer was sitting on the draft. A draft is
+          # exactly what a release should be measured before: so fall back to the release list, find the
+          # draft by tag name, and download the asset by id.
+          $ok = $true
+          try { gh release download $env:TAG --repo "${{ github.repository }}" --pattern 'EON-*-x64.exe' --dir "$env:RUNNER_TEMP\dl" } catch { $ok = $false }
+          if (-not (Get-ChildItem "$env:RUNNER_TEMP\dl\*.exe" -ErrorAction SilentlyContinue)) {
+            $json = gh api "repos/${{ github.repository }}/releases?per_page=100"
+            $rel = ($json | ConvertFrom-Json) | Where-Object { $_.tag_name -eq $env:TAG } | Select-Object -First 1
+            if (-not $rel) { Write-Error "FAIL: no release or draft named $env:TAG, so there is no installer to test"; exit 1 }
+            $asset = $rel.assets | Where-Object { $_.name -like '*.exe' } | Select-Object -First 1
+            if (-not $asset) { Write-Error "FAIL: $env:TAG (draft=$($rel.draft)) carries no .exe, so there is no installer to test"; exit 1 }
+            "note: $env:TAG is a draft (id $($rel.id)); downloading $($asset.name) by asset id" | Write-Host
+            gh api "repos/${{ github.repository }}/releases/assets/$($asset.id)" -H 'Accept: application/octet-stream' > "$env:RUNNER_TEMP\dl\$($asset.name)"
+          }
           $exe = Get-ChildItem "$env:RUNNER_TEMP\dl\*.exe" | Select-Object -First 1
           if (-not $exe) { Write-Error 'FAIL: the release carries no x64 installer to test'; exit 1 }
           $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
