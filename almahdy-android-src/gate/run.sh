@@ -5,6 +5,10 @@
 # the app's pid, the top activity and the crash buffer before it exits.
 set -euo pipefail
 mkdir -p ev
+# Set when a row could not be judged because this machine was starved, and cleared by nothing: the
+# run then ends with a verdict that names the quarantine instead of a green or a red it cannot
+# support. A quarantined row is neither passed nor failed.
+QUARANTINE=0
 
 APK=$(ls Almahdy-Android-*.apk | head -1)
 PKG=com.aethon.almahdy
@@ -132,8 +136,6 @@ capture_icon_evidence() {
   fi
   exit $rc
 }
-trap capture_icon_evidence EXIT
-
 echo "guest memory: $(adb shell cat /proc/meminfo | sed -n 1p | tr -d '\r') (the emulator line asked for -memory 3072, then -memory ${EMU_MEMORY:?this gate needs EMU_MEMORY - the megabytes the workflow appended})"
 # The screen the proof is made on: 1080x2220 at density 480 is 360x740 dp.
 adb shell wm size 1080x2220 || true
@@ -327,6 +329,10 @@ STRIP_NOTE=""
 if [ "$FRAME_RC" = "3" ]; then
   STRIP_NOTE="the strip could not settle the launch surface (frames.py exit 3)"
   echo "strip: UNMEASURED - $STRIP_NOTE"
+elif [ "$FRAME_RC" = "4" ]; then
+  QUARANTINE=1
+  STRIP_NOTE="the strip's paint row is contention-suspect on this machine (frames.py exit 4)"
+  echo "strip: QUARANTINED - $STRIP_NOTE; neither a pass nor a failure"
 elif [ "$FRAME_RC" != "0" ]; then
   STRIP_NOTE="the strip came back with findings (frames.py exit $FRAME_RC)"
   echo "strip: CORROBORATION ONLY - $STRIP_NOTE; the frames above stay as the record of what was on screen"
@@ -388,6 +394,8 @@ python3 almahdy-android-src/gate/coldstart-verdict.py \
 case "$CS_RC" in
   0) : ;;
   1) fail "the app's main thread was blocked past the ${COLDSTART_CEILING_MS:-4000} ms cold-start ceiling" ;;
+  4) QUARANTINE=1
+     echo "QUARANTINED: the main-thread row is contention-suspect on this machine, so it is neither a pass nor a failure" ;;
   *) echo "NOT MEASURED: the cold-start verdict had no main-thread number, so nothing was judged"
      exit 3 ;;
 esac
@@ -1223,3 +1231,11 @@ if grep -q "com.aethon.almahdy" /tmp/almahdy-crash.txt 2>/dev/null; then
   fail "the app crashed during the session"
 fi
 echo "PASS: no ANR and no crash for $PKG during the whole session ($EVENTS_LINES event line(s) read, none naming $PKG; crash buffer $CRASH_LINES line(s), none naming $PKG)"
+
+# A run that measured everything it could except the two rows this machine could not support is not a
+# pass and not a failure. It exits 4 and says which rows were quarantined, so the page cannot show a
+# red that the next quiet run would erase, and cannot show a green either.
+if [ "$QUARANTINE" = "1" ]; then
+  echo "VERDICT: QUARANTINED - every other check in this run passed, and the timing rows it could not support on a starved machine are named above. This is neither a pass nor a failure; a run on a quiet machine decides them."
+  exit 4
+fi

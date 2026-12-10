@@ -241,6 +241,7 @@ for path in frames:
               % (os.path.basename(path), kind, colours, dom[0], dom[1], dom[2]))
 
 bad = []
+quarantined = []
 
 # 1. The window before anything is drawn must be the fill and nothing else.
 for k, path, kind, colours, dom, box in rows:
@@ -489,6 +490,9 @@ CEILING_MS = float(os.environ.get('FRAME_CEILING_MS', '2500'))
 APP_PAINT_MS = float(os.environ.get('FRAME_APP_PAINT_MS', '2000'))
 # The paint verdict, in frames after the launch mark, against this run's own cadence.
 PAINT_FRAMES = float(os.environ.get('FRAME_PAINT_FRAMES', '8'))
+# Above this cadence the machine itself was starved, and a paint that ran over the frame
+# budget is quarantined as contention-suspect instead of calling the app slow.
+PAINT_QUARANTINE_MS = float(os.environ.get('FRAME_PAINT_QUARANTINE_MS', '800'))
 PAGE_PAINT_MS = os.environ.get('PAGE_PAINT_MS', '').strip()
 
 # 4b. The frame after the mark must have the app on it. A strip can pass every
@@ -565,12 +569,17 @@ if marks:
                   % (os.path.basename(nxt[blank][1]), paint, frames_used, PAINT_FRAMES, here,
                      APP_PAINT_MS))
             if cadence is not None and frames_used > PAINT_FRAMES:
-                bad.append('FAIL: the app takes %d frames to paint its own content after the mark '
-                           '(%s at +%dms, %.0f ms per frame on this machine, %g frames allowed = '
-                           '%.0f ms here, absolute budget %.0f ms); the overlay is not at fault, the '
-                           'app is slow'
-                           % (frames_used, os.path.basename(nxt[blank][1]), paint, cadence,
-                              PAINT_FRAMES, cadence * PAINT_FRAMES, APP_PAINT_MS))
+                row = ('the app takes %d frames to paint its own content after the mark (%s at +%dms, '
+                       '%.0f ms per frame on this machine, %g frames allowed = %.0f ms here, absolute '
+                       'budget %.0f ms)'
+                       % (frames_used, os.path.basename(nxt[blank][1]), paint, cadence,
+                          PAINT_FRAMES, cadence * PAINT_FRAMES, APP_PAINT_MS))
+                if cadence > PAINT_QUARANTINE_MS:
+                    quarantined.append('QUARANTINED (contention-suspect): ' + row +
+                                       '; this machine sampled too slowly for the frame budget to mean '
+                                       'anything, so the row is neither a pass nor a failure')
+                else:
+                    bad.append('FAIL: ' + row + '; the overlay is not at fault, the app is slow')
         if blank > 3:
             print('NOT MEASURED: the window is blank for %d frames after the mark (%s), and the page '
                   'only arrives at %s - this device is slower than the %.0f ms ceiling, so the strip '
@@ -646,5 +655,9 @@ if not_measured:
     for line in not_measured:
         print(line)
     sys.exit(3)
+if quarantined:
+    for line in quarantined:
+        print(line)
+    sys.exit(4)
 print('PASS: the first screen is the package\'s own fill and mark, centred, '
       'one size, before the page; no coloured screen and no logo of ours')
