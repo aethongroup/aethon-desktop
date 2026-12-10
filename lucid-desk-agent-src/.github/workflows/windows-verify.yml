@@ -69,7 +69,12 @@ jobs:
       - name: Windows OCR, Arabic (best effort)
         if: always()
         continue-on-error: true
-        timeout-minutes: 8
+        # 8 was the old ceiling and the install used 8m10s on run 48437036304: it
+        # finished only because GitHub's timeout is enforced a little after the
+        # minute. A fresh runner has to install the pack every run, so this would
+        # have been cancelled and lost its own verification. 15 leaves room for a
+        # slow image without holding the job open on a hang.
+        timeout-minutes: 15
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
