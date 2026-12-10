@@ -11,6 +11,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.text.TextUtils;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -34,6 +35,7 @@ import android.widget.TextView;
  */
 public class ControlPanelActivity extends Activity implements ControlEngine.Listener {
 
+    private static final String TAG = "LucidControl";
     private static final int VIOLET = 0xFF7C4DFF;
     private static final int INK = 0xFFEDEBFF;
     private static final int MUTED = 0xFF9A97B8;
