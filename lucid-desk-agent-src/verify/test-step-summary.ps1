@@ -67,10 +67,28 @@ Want ($bytes[0] -ne 0xEF) 'file starts with a BOM'
 Want (([regex]::Matches($md, '## windows-check')).Count -eq 1) 'duplicate title'
 
 # 4. appending, and the same call a second time for another script
-Write-StepSummary -Title 'capabilities-check' -Summary $summary -Note 'Exit 0 all pass, 1 fail, 2 could_not_run.'
+Write-StepSummary -Title 'capabilities-check' -Summary $summary -Note 'Exit 0 nothing failed, 1 fail.'
 $md2 = [System.IO.File]::ReadAllText($path)
 Want (($md2 -match '## windows-check') -and ($md2 -match '## capabilities-check')) 'second summary did not append'
-Want ($md2 -match 'Exit 0 all pass') 'note not written'
+Want ($md2 -match 'Exit 0 nothing failed') 'note not written'
+
+# 4b. zero failing rows and a row this machine could not measure: the verdict has
+# to say which of the two happened. "Not green" over zero fails is the shape that
+# teaches a reader nothing, and the step's colour now follows failing rows only.
+$cnrOnly = [ordered]@{
+  machine = 'runnervm7aejq'; commit = 'e615aa5'; when = '2026-12-09T23:16:28'
+  passed = 1; failed = 0; could_not_run = 1; green = $false
+  results = @(
+    [ordered]@{ check='system'; status='pass'; ms=129; detail=[ordered]@{ ok=$true } },
+    [ordered]@{ check='converters'; status='could_not_run'; ms=13; detail=[ordered]@{ reason='no_converter_installed' } }
+  )
+}
+Write-StepSummary -Title 'rows-only' -Summary $cnrOnly
+$md3 = [System.IO.File]::ReadAllText($path)
+$block = ($md3 -split '## rows-only')[1]
+Want ($block -match '\*\*Nothing failed\.\*\* 1 pass, 0 fail, 1 could_not_run\.') 'middle verdict missing when nothing failed but a row was not measured'
+Want (-not ($block -match '\*\*Not green\.\*\*')) 'zero failing rows still reported as not green'
+Want ($block -match 'A could_not_run is not a pass') 'middle verdict dropped the could_not_run explanation'
 
 # 5. no summary path at all: must not throw
 Remove-Item Env:\GITHUB_STEP_SUMMARY

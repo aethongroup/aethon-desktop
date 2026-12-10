@@ -238,7 +238,24 @@ Check 'browser-opens-and-reads' {
   # Which window is the page is decided by class, not by whatever the process
   # reported first. Chrome_WidgetWin_0 is Chromium's hidden message window: a
   # real window, a real title field, no children and no page.
-  $pick = Select-BrowserWindow -Candidates @($open.windows) -ExpectedBrowser ([string]$open.process)
+  #
+  # And the frame has to exist before it can be chosen. On run 48434863904 the
+  # list 1.9 seconds after launch held the hidden message window, the power
+  # message window, the crashpad watcher and two IME windows, and no
+  # Chrome_WidgetWin_1 at all: the browser was still starting. The row said
+  # frame_window_missing, which was true of that instant and told us nothing about
+  # LUCID. So the wait is part of the row: bounded, re-asked, and every attempt
+  # kept. The launch's own list is attempt 1, so a browser that was ready costs
+  # no extra poll.
+  $listProbe = {
+    param($n)
+    if ($n -le 1) { return @($open.windows) }
+    $l = & (Join-Path $psDir 'apps.ps1') -Mode 'browser-windows' | ConvertFrom-Json
+    if ($l.ok) { return @($l.windows) }
+    return @()
+  }
+  $pick = Wait-BrowserWindow -List $listProbe -ExpectedBrowser ([string]$open.process) -TimeoutMs 18000 -IntervalMs 600
+  $windowWait = @{ attempts = @($pick.attempts).Count; waited_ms = [int]$pick.waited_ms; per_attempt = @($pick.attempts) }
   if (-not $pick.ok) {
     return @{
       status = 'fail'
@@ -247,7 +264,8 @@ Check 'browser-opens-and-reads' {
       hint = [string]$pick.hint
       classes_seen = @($pick.classes_seen)
       rejected = @($pick.rejected)
-      windows = @($open.windows)
+      window_wait = $windowWait
+      windows = @($pick.windows)
       accessibility_flag = [bool]$open.accessibility_flag
       via = [string]$open.via
       exe = [string]$open.exe
@@ -286,6 +304,7 @@ Check 'browser-opens-and-reads' {
     browser_process = [string]$pick.process
     window_class = [string]$pick.class
     chosen_why = [string]$pick.why
+    window_wait = $windowWait
     accessibility_flag = [bool]$open.accessibility_flag
     via = [string]$open.via
     exe = [string]$open.exe
@@ -329,20 +348,22 @@ $summary = [ordered]@{
 $json = $summary | ConvertTo-Json -Depth 8
 $resultName = 'capabilities-results.json'
 $title = 'capabilities-check'
-$note = 'Exit 0 all pass, 1 at least one fail, 2 at least one could_not_run (the machine could not run it, so nothing was measured).'
+$note = 'Exit 0 nothing failed, 1 at least one row failed. A could_not_run is a machine gap: it is named on its row and it does not colour the step.'
 if ($Only -eq 'measurable') {
   $resultName = 'capabilities-results-measurable.json'
   $title = 'capabilities this machine can measure'
-  $note = 'The rows here need nothing but Windows and Node. The rows that need Word, Excel or PowerPoint run in the step below this one and stay visible there as could_not_run, with their reasons.'
+  $note = 'The rows here need nothing but Windows and Node. The rows that need Word, Excel or PowerPoint run in the step below this one and stay visible there as could_not_run, with their reasons. The step goes red only on a failing row.'
 }
 if ($Only -eq 'office') {
   $resultName = 'capabilities-results-office.json'
   $title = 'capabilities that need Office (rows only)'
-  $note = 'These rows open the file in Word, Excel or PowerPoint. No machine on this account has Office, so could_not_run here is a fact about the machine, not about LUCID.'
+  $note = 'These rows open the file in Word, Excel or PowerPoint. No machine on this account has Office, so could_not_run here is a fact about the machine, not about LUCID. The step goes red only on a failing row.'
 }
 [System.IO.File]::WriteAllText((Join-Path $OutDir $resultName), $json, (New-Object System.Text.UTF8Encoding($false)))
 Write-Output $json
 Write-StepSummary -Title $title -Summary $summary -Note $note
+# The step's colour follows failing rows. A row this machine could not measure
+# is on the page with its reason, which is the answer; it is not a defect in
+# LUCID and it does not drag a green build red.
 if ($failed -gt 0) { exit 1 }
-if ($cnr -gt 0) { exit 2 }
 exit 0

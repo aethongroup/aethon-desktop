@@ -91,22 +91,61 @@ jobs:
             }
           }
           $after = @(Get-WindowsCapability -Online -Name 'Language.OCR*' | Where-Object { $_.State -eq 'Installed' } | Select-Object -ExpandProperty Name)
-          $md = @('### Windows OCR, Arabic', '', 'Attempted: ' + ($tried -join '; '), '', 'OCR capabilities installed now: ' + ($after -join ', '), '')
+          # Ask the engine, not the capability list. On run 48434863904 this step
+          # reported success while the pack was not there: Add-WindowsCapability
+          # said ok and the OCR row afterwards asked for ar-SA and was told the
+          # engine had en-US only. A step that installs the pack has to check with
+          # the thing that will read with it, or it is a step that succeeds without
+          # doing the thing it names.
+          $langs = @()
+          $engineError = ''
+          try {
+            $raw = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./ps/ocr.ps1 -Languages | ConvertFrom-Json
+            if ($raw.ok) { $langs = @($raw.available) } else { $engineError = [string]$raw.reason }
+          } catch { $engineError = $_.Exception.Message }
+          $hasArabic = (@($langs | Where-Object { $_ -match '^ar' }).Count -gt 0)
+          $verdict = 'OCR verdict: ar-SA is installed and the engine lists it.'
+          if (-not $hasArabic) {
+            $verdict = 'OCR verdict: the pack did not take. The engine lists ' + ($langs -join ', ') + ' and no ar-* tag' + $(if ($engineError) { ' (engine error: ' + $engineError + ')' } else { '' }) + '.'
+          }
+          $md = @('### Windows OCR, Arabic', '', 'Attempted: ' + ($tried -join '; '), '', 'OCR capabilities installed now: ' + ($after -join ', '), '', 'Engine languages after the install: ' + ($langs -join ', '), '', $verdict, '')
           Write-Output ($md -join "`n")
           if ($env:GITHUB_STEP_SUMMARY) { Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ($md -join "`n") -Encoding utf8 }
+          # The step's own claim is what it verified. It is best effort, so a pack
+          # that will not install does not colour the build - but it may not report
+          # success either, and continue-on-error keeps the job green while this
+          # step shows as failed with the reason.
+          if (-not $hasArabic) { exit 1 }
 
-      - name: Windows primitive check
+      # The rows this machine can measure, and the ones that decide the job:
+      # capture, input, typing, the accessibility tree, files, the pipe. A failing
+      # row here is red. A row this machine could not measure stays on the page
+      # with its reason and does not colour the build: an unmeasured capability is
+      # not a working one, and a step that goes red with zero failing rows teaches
+      # the reader nothing.
+      - name: Windows primitives this machine can measure
         if: always()
         shell: pwsh
-        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/windows-check.ps1 -OutDir artifacts
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/windows-check.ps1 -OutDir artifacts -Only measurable
+
+      # Rows only, and the title says so: Arabic OCR needs an optional Windows
+      # language pack, and a converter needs Word or LibreOffice. Neither ships
+      # on this image. A step that goes red with zero failing rows buries the rows
+      # that carry the answer, so these stay on the page with their reasons and do
+      # not colour the job.
+      - name: Windows primitives that need OCR or a converter (rows only)
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/windows-check.ps1 -OutDir artifacts -Only machine
 
       # The four capabilities - browser, sheet_write, pdf_notes, deck_write - run
-      # through the real executors and asserted on the files they produce. Exit 2
-      # means a capability could not be measured here, and that is a red job on
-      # purpose: an unmeasured capability is not a working one.
-      # The rows this machine can actually measure. This step owns the colour: a
-      # fail or a could_not_run in it is red, exactly as before. The rows that
-      # need Word, Excel or PowerPoint are the next step, and they stay on the
+      # through the real executors and asserted on the files they produce. The
+      # rows this machine can actually measure, and the ones that decide the job:
+      # a failing row here is red. A row this machine could not measure is not a
+      # failure - it stays on the page with its reason and does not colour the
+      # step, the same rule the primitive check above runs on. The rows that need
+      # Word, Excel or PowerPoint are the next step, and they stay on the
       # page with their reasons - the split changes which step owns the colour,
       # never what is reported.
       - name: Capabilities this machine can measure

@@ -188,6 +188,57 @@ function Run-Assertions {
   $f = Find-PageText -Names @('anything at all') -Pattern ''
   Want ($f.found -eq $false) 'fixture 15: an empty pattern counted as found'
 
+  # 16. waiting for the frame to exist. Run 48434863904 failed this row at 1907 ms
+  # with frame_window_missing while the list held only hidden and helper windows:
+  # the browser had not created its frame yet. The wait is bounded and it re-asks.
+  $hiddenOnly = @(
+    @{ handle = 100; class = 'Chrome_WidgetWin_0'; title = ''; process = 'msedge'; pid = 4000; visible = $false },
+    @{ handle = 401; class = 'IME'; title = ''; process = 'msedge'; pid = 4000; visible = $false },
+    @{ handle = 402; class = 'Chrome_MessageWindow'; title = ''; process = 'msedge'; pid = 4000; visible = $false }
+  )
+  $withFrame = @($hiddenOnly) + @(@{ handle = 200; class = 'Chrome_WidgetWin_1'; title = 'LUCID read check'; process = 'msedge'; pid = 4000; visible = $true })
+
+  # 16a. the frame appears on the third look: the wait must still succeed, and it
+  # must have waited rather than judged the first snapshot
+  $script:lists = @($hiddenOnly, $hiddenOnly, $withFrame)
+  $script:li = 0
+  $list = { param($n) $l = $script:lists[[Math]::Min($script:li, $script:lists.Count - 1)]; $script:li++; $l }
+  $w = Wait-BrowserWindow -List $list -ExpectedBrowser 'msedge' -TimeoutMs 400 -IntervalMs 10 -FrameClasses $FrameClasses -HiddenClasses $HiddenClasses
+  Want ($w.ok -eq $true) ('fixture 16a: gave up while the frame was still coming, reason ' + $w.reason)
+  Want ($w.handle -eq 200) ('fixture 16a: chose handle ' + $w.handle)
+  Want ($w.class -eq 'Chrome_WidgetWin_1') ('fixture 16a: chose class ' + $w.class)
+  Want ($w.attempts.Count -eq 3) ('fixture 16a: attempts is ' + $w.attempts.Count)
+  Want ($w.waited_ms -gt 0) 'fixture 16a: it reported a wait without waiting'
+
+  # 16b. the frame never appears: bounded, named, and it says what it saw
+  $script:li = 0
+  $list = { param($n) $hiddenOnly }
+  $w = Wait-BrowserWindow -List $list -ExpectedBrowser 'msedge' -TimeoutMs 60 -IntervalMs 20 -FrameClasses $FrameClasses -HiddenClasses $HiddenClasses
+  Want ($w.ok -eq $false) 'fixture 16b: a browser with no frame was accepted'
+  Want ($w.reason -eq 'frame_window_never_appeared') ('fixture 16b: reason is ' + $w.reason)
+  Want ($w.class_seen -eq 'Chrome_WidgetWin_0') ('fixture 16b: class_seen is ' + $w.class_seen)
+  Want ($w.attempts.Count -ge 2) ('fixture 16b: it did not re-ask, attempts=' + $w.attempts.Count)
+  Want ($w.waited_ms -ge 60) ('fixture 16b: waited_ms is ' + $w.waited_ms)
+  Want (@($w.windows).Count -gt 0) 'fixture 16b: it lost the window list it saw'
+  Want ($w.hint) 'fixture 16b: no hint about what the timeout means'
+
+  # 16c. no browser window at all is a different fact from a frame that is late
+  $list = { param($n) @() }
+  $w = Wait-BrowserWindow -List $list -ExpectedBrowser 'msedge' -TimeoutMs 40 -IntervalMs 20 -FrameClasses $FrameClasses -HiddenClasses $HiddenClasses
+  Want ($w.reason -eq 'no_browser_window') ('fixture 16c: reason is ' + $w.reason)
+
+  # 16d. a probe that throws is reported, not thrown
+  $list = { param($n) throw 'apps.ps1 is not answering' }
+  $w = Wait-BrowserWindow -List $list -ExpectedBrowser 'msedge' -TimeoutMs 40 -IntervalMs 20 -FrameClasses $FrameClasses -HiddenClasses $HiddenClasses
+  Want ($w.reason -eq 'probe_error') ('fixture 16d: reason is ' + $w.reason)
+
+  # 16e. a browser that is already up costs one look and no wait
+  $list = { param($n) $withFrame }
+  $w = Wait-BrowserWindow -List $list -ExpectedBrowser 'msedge' -TimeoutMs 400 -IntervalMs 10 -FrameClasses $FrameClasses -HiddenClasses $HiddenClasses
+  Want ($w.ok -eq $true) 'fixture 16e: a ready browser was not accepted'
+  Want ($w.attempts.Count -eq 1) ('fixture 16e: attempts is ' + $w.attempts.Count)
+  Want ($w.waited_ms -eq 0) ('fixture 16e: it waited ' + $w.waited_ms + ' ms for a browser that was already up')
+
   return $script:checkFails
 }
 

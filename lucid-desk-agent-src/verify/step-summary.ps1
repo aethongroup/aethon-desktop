@@ -77,8 +77,13 @@ function Format-CheckSummary {
   if ($Summary -and $Summary.when) { $where += ('at ' + [string]$Summary.when) }
   if ($where.Count -gt 0) { [void]$sb.AppendLine(([string]::Join(' · ', $where))) ; [void]$sb.AppendLine('') }
 
+  # Three verdicts, because there are three facts. A could_not_run is not a
+  # pass and it is not a failure: it is a row this machine could not measure.
+  # Saying "not green" over zero failing rows hides which of the two happened,
+  # and a step whose colour follows failing rows has to say so in words.
   $verdict = '**Not green.**'
   if ($failed -eq 0 -and $cnr -eq 0) { $verdict = '**Green.**' }
+  elseif ($failed -eq 0) { $verdict = '**Nothing failed.**' }
   [void]$sb.AppendLine($verdict + ' ' + $passed + ' pass, ' + $failed + ' fail, ' + $cnr + ' could_not_run.')
   if ($cnr -gt 0) { [void]$sb.AppendLine('') ; [void]$sb.AppendLine('A could_not_run is not a pass: the machine could not run the check, so nothing was measured.') }
   if ($Note) { [void]$sb.AppendLine('') ; [void]$sb.AppendLine($Note) }

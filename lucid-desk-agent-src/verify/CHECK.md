@@ -64,6 +64,62 @@ session or handle error, that is the real answer to whether a hosted runner can
 do interactive desktop work, and it should be reported that way rather than
 worked around.
 
+## Two steps, and which one decides the job
+
+`windows-check.ps1 -Only measurable|machine` splits the nine rows into the seven
+this machine can measure and the two that need something the image does not ship.
+The workflow runs both, in that order:
+
+- `Windows primitives this machine can measure` runs `-Only measurable` with no
+  `continue-on-error`. `system`, `capture`, `launch-and-foreground`, `uia-dump`,
+  `type-arabic-and-read-back`, `file-scan-and-delete` and `pipe-and-task` can fail
+  the build, which is what a gated row is for.
+- `Windows primitives that need OCR or a converter (rows only)` runs `-Only machine`
+  with `continue-on-error: true`. `ocr` and `converters` still appear on the run
+  page with their reasons, and they no longer turn the job red with zero failing
+  rows, which is what a step going red over an uninstalled language pack was doing
+  to the answer printed above it.
+
+The colour rule is the same in both steps and in every check script: **a step goes
+red only when a row failed.** A `could_not_run` is a row this machine could not
+measure; it is named on its row and in the summary, the summary says `Nothing
+failed` rather than `Not green` when nothing failed, and it does not colour the
+build. The exit codes say exactly that: `0` nothing failed, `1` at least one row
+failed. The old `2` for a `could_not_run` is gone.
+
+Both steps append to the same step summary under their own headings, and each
+writes its own results file (`results-measurable.json`, `results-machine.json`)
+into the same artifact. `-Only all` is the default and runs the nine rows as one
+set, which is what a local run gets.
+
+## The browser row waits for the frame to exist
+
+A browser does not create its frame window (`Chrome_WidgetWin_1`) at the moment it
+is launched. Run 48434863904 looked 1.9 seconds after launch and found the hidden
+message window, the power message window, the crashpad watcher and two IME
+windows: a correct list, and none of it the frame. The row said
+`frame_window_missing`, which was true of that instant and said nothing about
+LUCID - it was measuring Chrome's startup time, not LUCID's capability.
+
+So `Wait-BrowserWindow` re-asks for the window list, bounded (18 s, 600 ms apart),
+and every attempt is on the row: how many windows it saw, which classes, and how
+long it had waited. On timeout the reason says which of three facts it is:
+`no_browser_window` (no window from a browser process at all),
+`frame_window_never_appeared` (a browser, but no frame), or `probe_error` (the
+window list never answered). The fixtures plant a frame that arrives on the third
+look, a frame that never arrives, no browser at all, and a probe that throws.
+
+## The OCR install step checks with the engine
+
+`Add-WindowsCapability` reported success on run 48434863904 and the pack was not
+there: the row afterwards asked for `ar-SA` and the engine listed `en-US` alone. A
+step that installs a language pack has to ask the thing that will read with it, so
+the step now calls `ps/ocr.ps1 -Languages` after installing, puts the engine's list
+and a verdict on the run page, and exits 1 when no `ar-*` tag is there. The step is
+`continue-on-error`, so the job stays green while the step shows as failed with its
+reason. A best-effort install may not install; it may not report success when it
+did not.
+
 ## Why the typing row prints what it prints
 
 The verdict is the clipboard read-back, never the key counter. A session can accept every key event and deliver none, and it can also fail to produce events at all; the two look identical if the only number on the row is a count. So the row carries the cause as well:

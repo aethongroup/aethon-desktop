@@ -1,10 +1,22 @@
 # Local OCR through the Windows engine, used only when LUCID's vision path is
 # unavailable. If the Arabic OCR pack is not installed it says so.
-param([Parameter(Mandatory=$true)][string]$Path, [string]$Lang = 'ar')
+# -Languages asks the engine what it can read and nothing else. The install step
+# in the workflow uses it to check itself: Add-WindowsCapability reported success
+# on run 48434863904 while the pack was not there, so a step that installs the
+# pack has to ask the thing that will read with it.
+param([string]$Path = '', [string]$Lang = 'ar', [switch]$Languages)
 $ErrorActionPreference = 'Stop'
 try {
-  if (-not (Test-Path $Path)) { @{ ok = $false; reason = 'no_image' } | ConvertTo-Json -Compress; exit 0 }
   Add-Type -AssemblyName System.Runtime.WindowsRuntime
+  if ($Languages) {
+    [void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+    $available = @()
+    foreach ($l in [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages) { $available += $l.LanguageTag }
+    @{ ok = $true; available = $available } | ConvertTo-Json -Compress
+    exit 0
+  }
+  if (-not $Path) { @{ ok = $false; reason = 'no_image' } | ConvertTo-Json -Compress; exit 0 }
+  if (-not (Test-Path $Path)) { @{ ok = $false; reason = 'no_image' } | ConvertTo-Json -Compress; exit 0 }
   $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
       $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
     })[0]

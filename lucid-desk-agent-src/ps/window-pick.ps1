@@ -132,6 +132,88 @@ function Select-BrowserWindow {
   }
 }
 
+# A browser does not create its frame window at the moment it is launched. On run
+# 48434863904 the window list 1.9 seconds after launch held the hidden message
+# window, the power message window, the crashpad watcher and two IME windows, and
+# none of them was Chrome_WidgetWin_1. The row said frame_window_missing, which
+# was true of that instant and false about LUCID: it was measuring Chrome's
+# startup time. So the wait for the frame is its own function, bounded, and it
+# re-asks rather than judging the first snapshot. Every attempt is kept, so a
+# timeout says how long it waited and what it saw each time.
+function Wait-BrowserWindow {
+  param(
+    [scriptblock]$List,
+    [string]$ExpectedBrowser = '',
+    [int]$TimeoutMs = 18000,
+    [int]$IntervalMs = 600,
+    [string[]]$FrameClasses,
+    [string[]]$HiddenClasses
+  )
+  $attempts = New-Object System.Collections.ArrayList
+  $waited = 0
+  $n = 0
+  $errors = 0
+  $lastPick = $null
+  $lastCandidates = @()
+  while ($true) {
+    $n++
+    $cands = @()
+    $probeError = ''
+    try { $cands = @(& $List $n) } catch { $probeError = $_.Exception.Message; $errors++ }
+    if ($cands.Count -gt 0) { $lastCandidates = $cands }
+    $pick = Select-BrowserWindow -Candidates $cands -ExpectedBrowser $ExpectedBrowser -FrameClasses $FrameClasses -HiddenClasses $HiddenClasses
+    $lastPick = $pick
+    [void]$attempts.Add(@{
+      attempt = $n
+      waited_ms = $waited
+      windows = $cands.Count
+      classes_seen = @($pick.classes_seen)
+      ok = [bool]$pick.ok
+      reason = [string]$pick.reason
+      error = $probeError
+    })
+    if ($pick.ok) {
+      return @{
+        ok = $true
+        handle = [int64]$pick.handle
+        class = [string]$pick.class
+        title = [string]$pick.title
+        process = [string]$pick.process
+        pid = [int]$pick.pid
+        why = [string]$pick.why
+        rejected = @($pick.rejected)
+        attempts = @($attempts)
+        waited_ms = $waited
+        windows = $cands
+      }
+    }
+    if ($waited -ge $TimeoutMs) { break }
+    Start-Sleep -Milliseconds $IntervalMs
+    $waited += $IntervalMs
+  }
+  # Naming which of the three it was: no browser at all, a browser whose frame
+  # never appeared, or a probe that never answered. A row that says only
+  # "no window" sends the reader back to the log.
+  $reason = 'frame_window_never_appeared'
+  if ($lastCandidates.Count -eq 0) { $reason = 'no_browser_window' }
+  if ($errors -gt 0 -and $errors -eq $attempts.Count) { $reason = 'probe_error' }
+  $classSeen = ''
+  $classesSeen = @()
+  $rejected = @()
+  if ($lastPick) { $classSeen = [string]$lastPick.class_seen; $classesSeen = @($lastPick.classes_seen); $rejected = @($lastPick.rejected) }
+  return @{
+    ok = $false
+    reason = $reason
+    class_seen = $classSeen
+    classes_seen = $classesSeen
+    rejected = $rejected
+    attempts = @($attempts)
+    waited_ms = $waited
+    windows = $lastCandidates
+    hint = 'the browser was still starting: it had no frame window after ' + $waited + ' ms'
+  }
+}
+
 # A page that has just opened has an empty title, then the browser's own title,
 # then the page's. Waiting is bounded and every attempt is kept, because "the
 # title never arrived" and "we looked once, too early" are different facts.

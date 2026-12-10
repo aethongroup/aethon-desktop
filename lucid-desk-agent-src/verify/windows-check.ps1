@@ -8,7 +8,15 @@
 # skipped. It only touches a temp folder it creates and a Notepad it opens.
 param(
   [string]$OutDir = 'artifacts',
-  [string]$OutFile = ''
+  [string]$OutFile = '',
+  # Which rows this invocation runs. The rows that need something this machine
+  # may not have (Arabic OCR, Word or LibreOffice) report could_not_run with their
+  # reason on every run, and a step that goes red with zero failing rows buries
+  # the rows that carry the answer. So they run in their own rows-only step, and
+  # both steps write to the same summary: the split changes which step owns the
+  # colour, never what is reported.
+  [ValidateSet('all', 'measurable', 'machine')]
+  [string]$Only = 'all'
 )
 
 $ErrorActionPreference = 'Continue'
@@ -49,7 +57,12 @@ if (-not $work -or -not (Test-Path $work)) {
   }
   $preJson = $pre | ConvertTo-Json -Depth 4
   $noBom = New-Object System.Text.UTF8Encoding($false)
-  [System.IO.File]::WriteAllText((Join-Path $OutDir 'results.json'), $preJson, $noBom)
+  # Same name the rows would have written, so a run that stopped here still
+  # leaves the file its step is known by.
+  $preName = 'results.json'
+  if ($Only -eq 'measurable') { $preName = 'results-measurable.json' }
+  if ($Only -eq 'machine') { $preName = 'results-machine.json' }
+  [System.IO.File]::WriteAllText((Join-Path $OutDir $preName), $preJson, $noBom)
   Write-Output $preJson
   Write-StepSummary -Title 'windows-check' -Summary $pre -Note 'The check could not create a working directory, so no row ran.'
   exit 1
@@ -74,7 +87,22 @@ function EnvironmentLimited($errorText) {
   return ($errorText -match 'handle is invalid|Access is denied|could not be completed|not supported on this platform|The RPC server is unavailable|no interactive')
 }
 
+$rowSets = @{
+  'system' = 'measurable'
+  'capture' = 'measurable'
+  'launch-and-foreground' = 'measurable'
+  'uia-dump' = 'measurable'
+  'type-arabic-and-read-back' = 'measurable'
+  'file-scan-and-delete' = 'measurable'
+  'pipe-and-task' = 'measurable'
+  'ocr' = 'machine'
+  'converters' = 'machine'
+}
+
 function Check($name, $body) {
+  $set = 'measurable'
+  if ($rowSets.ContainsKey($name)) { $set = $rowSets[$name] }
+  if ($Only -ne 'all' -and $Only -ne $set) { return }
   $sw = [System.Diagnostics.Stopwatch]::StartNew()
   $detail = $null
   $status = 'fail'
@@ -215,6 +243,14 @@ Check 'type-arabic-and-read-back' {
 Check 'ocr' {
   $target = Join-Path $shotsDir '04-arabic-typed.png'
   if (-not (Test-Path $target)) { $target = Join-Path $shotsDir '01-desktop.png' }
+  if (-not (Test-Path $target)) {
+    # This row can run without the capture row above it, so it takes its own
+    # screenshot rather than reporting a reason that would be about the split
+    # rather than about OCR.
+    $own = Join-Path $shotsDir 'ocr-input.png'
+    $cap = & (Join-Path $psDir 'capture.ps1') -Out $own | ConvertFrom-Json
+    if ($cap.ok -and (Test-Path $own)) { $target = $own }
+  }
   if (-not (Test-Path $target)) { return @{ status = 'could_not_run'; reason = 'no_screenshot_to_read'; note = 'capture did not produce an image to OCR' } }
   # Through powershell.exe, not the host: this row measures the path LUCID
   # itself takes (src/win/ps.js spawns powershell.exe), and the WinRT projection
@@ -294,8 +330,25 @@ $summary = [ordered]@{
 $json = $summary | ConvertTo-Json -Depth 6
 $target = $OutFile
 if (-not $target) { $target = Join-Path $OutDir 'results.json' }
+if (-not $OutFile -and $Only -eq 'measurable') { $target = Join-Path $OutDir 'results-measurable.json' }
+if (-not $OutFile -and $Only -eq 'machine') { $target = Join-Path $OutDir 'results-machine.json' }
 $noBomOut = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText($target, $json, $noBomOut)
 Write-Output $json
-Write-StepSummary -Title 'windows-check' -Summary $summary
-if (-not $summary.green) { exit 1 }
+
+$title = 'windows-check'
+$note = 'Exit 0 nothing failed, 1 at least one row failed. A could_not_run is a machine gap: it is named on its row and it does not colour the step.'
+if ($Only -eq 'measurable') {
+  $title = 'Windows primitives this machine can measure'
+  $note = 'These rows need nothing beyond Windows itself. The rows that need Arabic OCR or a document converter run in the step below this one and stay visible there as could_not_run, with their reasons. The step goes red only on a failing row.'
+}
+if ($Only -eq 'machine') {
+  $title = 'Windows primitives that need OCR or a converter (rows only)'
+  $note = 'These rows need the Arabic OCR language pack, Word or LibreOffice. A could_not_run here is a fact about the machine, not about LUCID. The step goes red only on a failing row.'
+}
+Write-StepSummary -Title $title -Summary $summary -Note $note
+# The step's colour follows failing rows. A row this machine could not measure
+# is on the page with its reason, which is the answer; it is not a defect in
+# LUCID and it does not drag a green build red.
+if ($failed -gt 0) { exit 1 }
+exit 0

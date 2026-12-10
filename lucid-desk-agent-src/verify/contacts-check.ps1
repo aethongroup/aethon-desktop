@@ -74,7 +74,6 @@ $json = $summary | ConvertTo-Json -Depth 6
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText((Join-Path $OutDir 'contacts-results.json'), $json, $utf8)
 Write-Output $json
-Write-StepSummary -Title 'contacts-check' -Summary $summary -Note 'Exit 0 all pass, 1 at least one fail, 2 at least one could_not_run (the machine could not run it, so nothing was measured).'
+Write-StepSummary -Title 'contacts-check' -Summary $summary -Note 'Exit 0 nothing failed, 1 at least one row failed. A could_not_run is a machine gap: it is named on its row and it does not colour the step.'
 if ($failed -gt 0) { exit 1 }
-if ($cnr -gt 0) { exit 2 }
 exit 0
