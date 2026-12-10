@@ -49,6 +49,15 @@ const CONSEC_FAIL = Number(opt('consec', '6')) || 6;
 const SIDECAR = path.resolve(opt('sidecar', 'tools/release/prism-i18n-provenance.json'));
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
 const WORKER = 'https://datum-tr.aethongroup.workers.dev/translate';
+const DECLARE = argv.includes('--declare');
+const NO_GOOGLE = argv.includes('--no-google');
+const BATCH = Number(opt('batch', '38')) || 38;
+const REDO = argv.includes('--redo-declared');
+
+/* PRISM's locale codes are not always the model's. The worker answers "zh" and returns null for
+ * "zh-CN" and "zh-TW", which reads as "no translation" and is really "wrong code". Measured
+ * 2026-12-10: zh answers, zh-CN and zh-TW answer null. */
+const PROVIDER_CODE = { 'zh-CN': 'zh', 'zh-TW': 'zh' };
 
 if (!STRINGS_FILE) { console.error('usage: prism-i18n-fill.mjs --strings <file> [--state <file>] [--write] [--only a,b] [--limit N] [--workers N]'); process.exit(2); }
 const raw = JSON.parse(fs.readFileSync(STRINGS_FILE, 'utf8'));
@@ -93,13 +102,14 @@ const noteProvider = (name, ok) => {
 /* Provider 1: the product's own worker, which takes a list and returns a list. */
 async function viaWorker(code, strings) {
   if (breakers.worker.open) return {};
+  const target = PROVIDER_CODE[code] || code;
   let answered = false;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const r = await fetch(WORKER, {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA },
-        body: JSON.stringify({ source: 'en', target: code, strings }),
+        body: JSON.stringify({ source: 'en', target, strings }),
         signal: AbortSignal.timeout(25000),
       });
       if (!r.ok) throw new Error('http ' + r.status);
@@ -147,26 +157,43 @@ const writePack = (code, pack) => {
 let stateLock = Promise.resolve();
 const saveQueued = () => { stateLock = stateLock.then(() => saveState()); return stateLock; };
 
+const declaredCells = [];
 const timings = [];
 async function doLocale(code) {
   const t0 = Date.now();
   const pack = readPack(code);
-  const todo = EN.filter((en) => !(typeof pack[en] === 'string' && pack[en].trim()));
+  /* --redo-declared treats a cell that currently holds the English as missing again, so a run
+     can try a smaller batch at cells a previous run declared rather than leaving them as settled. */
+  const todo = EN.filter((en) => {
+    const v = pack[en];
+    if (!(typeof v === 'string' && v.trim())) return true;
+    return REDO && v.trim() === en.trim();
+  });
   if (!todo.length) {
     for (const en of EN) if (!state.cells[code]?.[en]) record(code, en, 'filled', { provider: 'existing' });
     await saveQueued();
     return { code, todo: 0, ms: 0 };
   }
-  const got = await viaWorker(code, todo);
+  const got = {};
+  for (let i = 0; i < todo.length; i += BATCH) Object.assign(got, await viaWorker(code, todo.slice(i, i + BATCH)));
+  const workerAsked = !breakers.worker.open;
   const left = [];
   for (const en of todo) {
     if (got[en]) { pack[en] = got[en]; record(code, en, 'filled', { provider: 'worker' }); }
     else left.push(en);
   }
   for (const en of left) {
-    if (breakers.google.open) { record(code, en, 'not-attempted', { provider: 'google', reason: 'the google breaker was open' }); continue; }
-    const v = await viaGoogle(code, en);
+    let v = null;
+    if (!NO_GOOGLE && !breakers.google.open) v = await viaGoogle(code, en);
     if (v) { pack[en] = v; record(code, en, 'filled', { provider: 'google' }); }
+    else if (DECLARE && workerAsked) {
+      /* The honest end for a language no provider carries: the pack holds the English and the
+         sidecar says so, rather than the pack holding English and nobody knowing. */
+      pack[en] = en;
+      record(code, en, 'declared', { provider: 'none', reason: 'the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so' });
+      declaredCells.push([code, en]);
+    }
+    else if (!NO_GOOGLE && breakers.google.open) record(code, en, 'not-attempted', { provider: 'google', reason: 'the google breaker was open' });
     else record(code, en, 'failed-empty', { provider: 'worker+google', reason: 'asked, and no provider gave a value' });
   }
   if (WRITE) writePack(code, pack);
@@ -182,6 +209,21 @@ const running = [];
 for (let i = 0; i < WORKERS; i++) running.push((async () => { while (queue.length) { const c = queue.shift(); await doLocale(c); } })());
 await Promise.all(running);
 await saveState();
+
+/* Declared cells are a decision, so they are written down where the release gate reads them. */
+if (declaredCells.length && WRITE) {
+  let sidecar = {};
+  try { sidecar = JSON.parse(fs.readFileSync(SIDECAR, 'utf8')); } catch (e) { sidecar = {}; }
+  for (const [code, en] of declaredCells) {
+    (sidecar[code] ||= {})[en] = {
+      source: 'fallback', route: 'none', model: '@cf/meta/m2m100-1.2b returned no value', back_translation: '',
+      reason: 'the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so',
+      at: new Date().toISOString().slice(0, 10),
+    };
+  }
+  fs.writeFileSync(SIDECAR, JSON.stringify(sidecar, null, 1) + '\n');
+  console.log(`declared ${declaredCells.length} cell(s) in the sidecar ${path.relative(process.cwd(), SIDECAR)}`);
+}
 
 /* The counts, printed, before anything is committed. */
 const tally = { filled: 0, 'failed-empty': 0, 'not-attempted': 0, declared: 0, missing: 0 };
