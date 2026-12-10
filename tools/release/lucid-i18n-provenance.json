@@ -312,6 +312,26 @@
    "reason": "the translation route refused this string on both routes: untranslated_fragment",
    "failure": "untranslated_fragment",
    "at": "2026-12-10"
+  },
+  "One account for every DATUM app. Optional.": {
+   "source": "fallback",
+   "reason": "the machine value is one word repeated, not a sentence",
+   "at": "2026-12-10"
+  },
+  "LUCID asks only for what it uses.": {
+   "source": "fallback",
+   "reason": "the machine value says something else entirely and drops the name",
+   "at": "2026-12-10"
+  },
+  "Downloads go to Downloads/LUCID. No storage permission needed.": {
+   "source": "fallback",
+   "reason": "the machine value is one word repeated",
+   "at": "2026-12-10"
+  },
+  "Blocked by the system. Open settings and allow LUCID, then tap Refresh.": {
+   "source": "fallback",
+   "reason": "the machine value is one word repeated, not a sentence",
+   "at": "2026-12-10"
   }
  },
  "ug-CN": {
@@ -1027,6 +1047,13 @@
    "source": "fallback",
    "reason": "the translation route refused this string on both routes: untranslated_fragment",
    "failure": "untranslated_fragment",
+   "at": "2026-12-10"
+  }
+ },
+ "fy-NL": {
+  "by DATUM. Web 1.0, built from scratch.": {
+   "source": "fallback",
+   "reason": "the machine value dropped the name and truncated the sentence (\"boud út de nûmer\"), so the English stands",
    "at": "2026-12-10"
   }
  }

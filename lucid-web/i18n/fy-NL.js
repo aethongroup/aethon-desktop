@@ -52,7 +52,7 @@ window.LUCIDTR["fy-NL"] = {
  "Erase all data": "Sûnt alle gegevens",
  "Import JSON": "Ynvoer JSON",
  "Chat, streaming and code: working.": "Chat, streaming en koade: wurkje.",
- "by DATUM. Web 1.0, built from scratch.": "Web 1.0, boud út de nûmer.",
+ "by DATUM. Web 1.0, built from scratch.": "by DATUM. Web 1.0, built from scratch.",
  "Plans": "Plannen",
  "Lucid works on its own with no setup. This is optional and advanced: if you have a provider key, add it here as a backup. It stays on your device only.": "Lucid wurket op syn eigen mei gjin ynstallaasje. Dit is opsjonele en avansearre: as jo in provider sleutel hawwe, voegje it hjir as in backup.",
  "Mute replies": "Reagearje op",
