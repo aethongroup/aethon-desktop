@@ -82,6 +82,24 @@ compare() {  # compare <tree> <site> <build-file> <regex> <max-files>; prints fi
     if pages_is_control_file "$rel"; then
       skipped=$((skipped + 1)); echo "  $rel: build control file, never served as a file"; continue
     fi
+    # version.json is written by the deploy from the desk package at deploy time, exactly like the build
+    # id in sw.js - it is a label the deployment stamps, not content the tree packs. Comparing it byte for
+    # byte fails every payload cut while a label is deliberately behind its bytes (the 10 Dec ordering:
+    # deploy under the version that has an installable build, pack at the next one), and it says nothing
+    # about whether the page a person is served is the page this payload would pack. Both values are
+    # printed instead, so the difference is a stated fact rather than a silent skip.
+    if [ "$rel" = "version.json" ]; then
+      skipped=$((skipped + 1))
+      local tv=""
+      tv=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$tree/$rel" 2>/dev/null | head -1)
+      if fetch "$(pages_url "$site" "$rel")" "$tmp/live" 2>/dev/null; then
+        local lv; lv=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$tmp/live" 2>/dev/null | head -1)
+        echo "  $rel: a deploy-written label, not compared as content (site says ${lv:-<none>}, tree says ${tv:-<none>})"
+      else
+        echo "  $rel: a deploy-written label, not compared as content (tree says ${tv:-<none>}, the site's copy could not be read)"
+      fi
+      continue
+    fi
     checked=$((checked + 1))
     if ! fetch "$(pages_url "$site" "$rel")" "$tmp/live" 2>/dev/null; then
       missing=$((missing + 1)); echo "  $rel: the deployment does not serve it"; continue
@@ -138,6 +156,18 @@ self_test() {
   out=$(compare "$d/tree-ctl" "file://$d/live" sw.js 'const C="([^"]*)"' 50); rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: a tree carrying _headers was refused (rc=$rc) - the control-file skip is not working"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q '_headers: build control file' || { echo "self-test FAILED: the skipped control file is not named in the output"; fails=$((fails+1)); }
+  # version.json is a label the deploy stamps, not content: a tree whose label is deliberately one version
+  # behind its bytes (the 10 Dec ordering) must PASS, and both versions must be printed so the difference
+  # is a stated fact. The control for it: the same tree with the label removed is not silently ignored -
+  # the line says the tree's copy is <none> rather than pretending it matched.
+  mkdir -p "$d/tree-label"; cp "$d/live/sw.js" "$d/tree-label/sw.js"; cp "$d/live/index.html" "$d/tree-label/index.html"
+  printf '{"version":"1.10.10"}\n' > "$d/tree-label/version.json"; printf '{"version":"1.10.7"}\n' > "$d/live/version.json"
+  out=$(compare "$d/tree-label" "file://$d/live" sw.js 'const C="([^"]*)"' 50); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: a deploy-stamped version.json one version behind its bytes was refused (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'site says 1.10.7, tree says 1.10.10' || { echo "self-test FAILED: the version.json line does not print both versions (got: $(printf '%s' "$out" | grep version.json))"; fails=$((fails+1)); }
+  rm -f "$d/live/version.json"
+  out=$(compare "$d/tree-label" "file://$d/live" sw.js 'const C="([^"]*)"' 50); rc=$?
+  printf '%s' "$out" | grep -q 'the site.s copy could not be read' || { echo "self-test FAILED: a version.json with no live copy is not named as unread (got: $(printf '%s' "$out" | grep version.json))"; fails=$((fails+1)); }
   out=$(compare "$d/tree-ok" "file://$d/nowhere" sw.js 'const C="([^"]*)"' 50); rc=$?
   [ $rc -eq 3 ] || { echo "self-test FAILED: an unreachable deployment was not COULD-NOT-RUN (rc=$rc)"; fails=$((fails+1)); }
   printf 'forge-v99\n' > "$d/tree-ok/.deployment-hash"

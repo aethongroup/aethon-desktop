@@ -604,6 +604,31 @@ it left out, which with the old rule in place fails 0 != 1.
 
 ---
 
+## 42. A value stamped at deploy time and never committed cannot be compared against the site
+
+A build id that the deploy writes into the tree inside its own runner, and never commits back, is a record
+of the last commit that touched the file - not a record of the bytes. Compare it against the live site and
+the two agree only until the next deploy, then disagree forever, and the refusal is about the bookkeeping
+rather than about what anybody is served.
+
+On 10 December the LUCID payload refused to pack with "the tree would pack v3fffd7b, and the deployment
+serves v1bfc5fa". The deploy had worked and the site was correct: `sw.js` carried the id of the last commit
+that touched it, while the deploy stamps the tree from its content at deploy time. The same shape then bit
+`version.json`, which the deploy writes from the desk package: a payload cut while the label is
+deliberately one version behind its bytes (deploy under the version that has an installable build, pack at
+the next one) saw one differing file and called the tree stale.
+
+The fix is one instrument on both sides: stamp the tree from its content before comparing, using the same
+tool the deploy uses, and keep the byte-for-byte comparison as the thing that refuses. A deploy-written
+label is named and printed with both values rather than compared as content - and printed is the point, so
+the difference is a stated fact and never a silent skip.
+
+**Earned by:** payload runs 48585228300 and 48585586016, 2026-12-10, both after deploys that had
+succeeded, and the fix in c92b422a with a self-test that feeds a one-version-behind label and expects a
+pass, then removes the live copy and expects the line to say it could not be read.
+
+---
+
 ## How this file is kept
 
 - A new rule lands here first, with its incident and the date, in the strongest form it was learned in.
