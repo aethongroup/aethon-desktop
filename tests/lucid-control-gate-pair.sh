@@ -89,7 +89,9 @@ check "the panel row passes on the control and fails here"    1 "which is a regr
 # different failures are neither a regression nor a pass.
 check "the panel row fails on both builds on the same reason"  0 "pre-existing on both builds on the same reasons" 0 0 1 1 "the panel took the screen for a task it did not start" "the panel took the screen for a task it did not start"
 check "the panel row fails on both builds, reasons differ"     3 "not on the same failure" 0 0 1 1 "the panel took the screen for a task it did not start" "the panel came back for a task that had finished"
-check "the panel row fails on the control and passes here"    0 "passes on the build under test where the control failed it" 0 0 1 0
+# Better than the control is not a pass: no build on this image passed the leg, so the run publishes nothing
+# and blames nobody until something known-good does.
+check "the panel row fails on the control and passes here"    3 "no build on this image has passed this leg" 0 0 1 0
 
 # The rows above are the table; this proves the table is not one row wearing seven hats: the same stub
 # inputs must not produce the same exit for all of them.

@@ -18,6 +18,8 @@
 #   control FAIL                                     -> 3  COULD-NOT-RUN: a build known to pass failed, so the
 #                                                          instrument is not trustworthy either way
 #   build PASS, panel assertion not taken (exit 3)   -> 3  COULD-NOT-RUN: one assertion was never measured
+#   control FAILs a leg, build PASSES it             -> 3  NOT MEASURED: better than the control is not a pass
+#                                                          when no build on this image has passed that leg
 #   both FAIL, same reasons                          -> 0  PASS with preexisting=1: one behaviour, already shipped
 #   both FAIL, different reasons                     -> 3  NOT MEASURED with reasons_differ=1: two defects, not
 #                                                          one. The panel leg has no known-good in that run, so
@@ -224,8 +226,12 @@ else
     PANEL_STATE=excluded
     PANEL_WHY="the panel assertion was not measured on the build under test either (exit 3), and the control failed it too (exit $MIDCTL_EXIT), so this leg has no known-good and is excluded"
   elif [ "$MID_EXIT" -eq 0 ]; then
-    PANEL_STATE=better
-    PANEL_WHY="the panel assertion passes on the build under test and failed on the control (exit $MIDCTL_EXIT), so the build is better than the control here - not a failure, and with no known-good this leg is named and not counted"
+    # The build passes a leg the control failed. That is not a regression, and it is not a pass either: no
+    # build on this image has been shown to pass this leg, so "it works here" is a claim nothing beside it
+    # supports. It publishes nothing and blames nobody - the same shape as two different failures - until
+    # something known-good passes the leg.
+    PANEL_STATE=excluded
+    PANEL_WHY="the panel assertion passes on the build under test and failed on the control (exit $MIDCTL_EXIT), so the build is better than the control here - but no build on this image has passed this leg, so it has no known-good and is excluded: it publishes nothing and blames nobody"
   else
     CTL_REASONS=$(reasons_of "$OUT/midtask-control.log")
     BLD_REASONS=$(reasons_of "$OUT/midtask.log")
@@ -277,8 +283,6 @@ if [ "$PANEL_STATE" = excluded ] || [ "$PANEL_STATE" = not_measured ]; then
 fi
 if [ "$PANEL_STATE" = preexisting ]; then
   echo "PASS: the control build and the build under test both passed the gate script, and the panel assertion was measured on both - with that row pre-existing on both builds on the same reasons, not a regression. legs: $LEGS. preexisting=1 reasons_differ=0 $IDENT. Exit 0."
-elif [ "$PANEL_STATE" = better ]; then
-  echo "PASS: the control build and the build under test both passed the gate script, and the panel assertion passes on the build under test where the control failed it. legs: $LEGS. preexisting=0 reasons_differ=0 $IDENT. Exit 0."
 else
   echo "PASS: the control build and the build under test both passed, and the panel assertion was measured on both. legs: $LEGS. preexisting=0 reasons_differ=0 $IDENT. Exit 0."
 fi
