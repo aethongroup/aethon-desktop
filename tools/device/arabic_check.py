@@ -290,9 +290,31 @@ def chrome_of(prov, name_sels, fallback):
 
 
 def only_in(a, b):
-    """[(line, element)] present in a and not in b, by text."""
-    bt = set(x['t'] for x in b)
-    return [(x['t'], x['sel']) for x in a if x['t'] not in bt]
+    """[(line, element, painted)] painted more times in a than in b, counted by text.
+
+    Counted, not set-matched. The same line can be painted twice on one side and once on the other, and a
+    set difference calls that nothing at all: the run of this gate on ba037d34 printed 97 visible lines
+    against 94 and then no differing line, because the three extra lines repeated a text the other state
+    also painted. A difference row that can print nothing while the counts disagree is the same defect as
+    subtracting a stored name by string equality.
+
+    The element is the one that paints the line on the side it is being reported for, taken from its first
+    painting there: element selectors carry nth-of-type positions, so one inserted line shifts every
+    selector after it, and keying the comparison on the element would report the whole page as moved.
+    """
+    ca = {}
+    first = {}
+    for x in a:
+        ca[x['t']] = ca.get(x['t'], 0) + 1
+        first.setdefault(x['t'], x['sel'])
+    cb = {}
+    for x in b:
+        cb[x['t']] = cb.get(x['t'], 0) + 1
+    out = []
+    for t, n in ca.items():
+        for _ in range(n - cb.get(t, 0)):
+            out.append((t, first[t], n))
+    return out
 
 
 def has_english_word(s):
@@ -688,10 +710,12 @@ def main():
             # The difference, with the element each line came from: a comparison row that reports only
             # counts leaves the next reader to guess, and the guess is usually about the wrong thing.
             if prov1 and prov3:
-                for t, sel in only_in(prov1, prov3):
-                    print('only on the fresh install: %r from %s' % (t, sel))
-                for t, sel in only_in(prov3, prov1):
-                    print('only after the language switch: %r from %s' % (t, sel))
+                for t, sel, n in only_in(prov1, prov3):
+                    print('only on the fresh install: %r from %s%s'
+                          % (t, sel, '' if n < 2 else ' (painted %d times there)' % n))
+                for t, sel, n in only_in(prov3, prov1):
+                    print('only after the language switch: %r from %s%s'
+                          % (t, sel, '' if n < 2 else ' (painted %d times there)' % n))
 
     if fails:
         for f in fails:

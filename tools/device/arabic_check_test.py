@@ -83,5 +83,39 @@ class EnglishPaintedFilter(unittest.TestCase):
         self.assertFalse(ac.has_english_word('DATUM'))
 
 
+class PairDifference(unittest.TestCase):
+    """The row that prints what two states of the same page disagree on.
+
+    A gate run on ba037d34 printed 97 visible lines against 94 and then no differing line: the three extra
+    lines repeated a text the other state also painted, and a set difference cannot see a count. These
+    cases are that run.
+    """
+
+    @staticmethod
+    def prov(*pairs):
+        return [{'t': t, 'sel': sel, 'tag': 'div'} for t, sel in pairs]
+
+    def test_a_line_painted_one_more_time_is_a_difference(self):
+        fresh = self.prov(('Alt', '#k'), ('Alt', '#k'), ('Alt', '#k'), ('Split', '#s'))
+        after = self.prov(('Alt', '#k'), ('Alt', '#k'), ('Split', '#s'))
+        self.assertEqual(ac.only_in(fresh, after), [('Alt', '#k', 3)])
+        self.assertEqual(ac.only_in(after, fresh), [])
+
+    def test_a_line_only_one_state_painted_is_a_difference(self):
+        fresh = self.prov(('Split', '#s'), ('Copy', '#c'))
+        after = self.prov(('Copy', '#c'))
+        self.assertEqual(ac.only_in(fresh, after), [('Split', '#s', 1)])
+        self.assertEqual(ac.only_in(after, fresh), [])
+
+    def test_the_same_page_twice_is_no_difference(self):
+        a = self.prov(('Copy', '#c'), ('Alt', '#k'), ('Alt', '#k'))
+        self.assertEqual(ac.only_in(a, list(a)), [])
+
+    def test_a_line_that_moved_element_is_not_a_difference(self):
+        # nth-of-type positions shift when one line is inserted, so the comparison is by text: reporting
+        # a moved line would report every line after an insertion.
+        self.assertEqual(ac.only_in(self.prov(('Copy', '#c1')), self.prov(('Copy', '#c2'))), [])
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
