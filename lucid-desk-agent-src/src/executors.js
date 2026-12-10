@@ -57,6 +57,32 @@ async function run(step, deps, ctx) {
       // the person is the one who has to add it.
       const ocrGap = !understood.ok && ocr && !ocr.ok && String(ocr.reason || '').indexOf('lang_unavailable') >= 0;
       if (ocrGap) {
+        // The pack is a Windows optional feature, so on a machine that lacks it LUCID cannot read Arabic off
+        // the screen at all - which is the one thing this app exists for. Install it here, once, saying so
+        // before it starts: Windows shows its own consent prompt, and that prompt is the person's decision.
+        if (deps.win.screen.installOcr) {
+          if (deps.emit) deps.emit({ v: 1, event: 'notice', code: 'ocr_installing', message_ar: 'حزمة OCR العربي مش متسطبة، فهضيفها دلوقتي. ويندوز هيفتح نافذة موافقة، والتسطيب بياخد دقيقة تقريبًا.' });
+          const ins = await deps.win.screen.installOcr('ar');
+          if (ins && ins.ok) {
+            const ocr2 = await deps.win.screen.ocr(cap.path, 'ar');
+            if (ocr2 && ocr2.ok) {
+              const text2 = (ocr2.lines || []).map((l) => l.text).join(' ');
+              return ok('أضفت قارئ العربية وقرأت الشاشة' + (text2 ? ' - ' + text2.slice(0, 160) : ''), {
+                path: cap.path,
+                elements: [],
+                installed_ocr: true,
+                engine_lang: ins.engine_lang || '',
+                text: text2
+              });
+            }
+            return ok('أضفت حزمة OCR العربي، لكن لسه مش قادر أقرا الكلام من الصورة.', {
+              path: cap.path, elements: [], installed_ocr: true, ocr_reason: (ocr2 && ocr2.reason) || 'unknown'
+            });
+          }
+          return ok('حاولت أضيف حزمة OCR العربي ومقدرتش: ' + ((ins && (ins.reason || ins.elevation_error || ins.engine_error)) || 'سبب غير معروف') + '. مش هقدر أقرا الكلام العربي على الشاشة من غيرها.', {
+            path: cap.path, elements: [], installed_ocr: false, install_result: ins || null
+          });
+        }
         return ok('شوفت الشاشة، بس مش عارف أقرا الكلام: حزمة OCR العربي مش متسطبة على الجهاز ده.', {
           path: cap.path,
           elements: [],

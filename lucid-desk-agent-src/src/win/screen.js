@@ -32,4 +32,12 @@ async function understand(imagePath, goal, vision) {
   return { ok: true, elements: r.elements, text_ar: r.text_ar || '' };
 }
 
-module.exports = { capture, ocr, understand };
+// Install the Arabic OCR capability, elevated, and answer with the probe that will read with it.
+// Windows asks for its own consent in a UAC prompt; that prompt is the person's decision, so nothing here
+// pretends to be one. A refusal comes back as ok:false with the reason, never as a silent success.
+async function installOcr(lang) {
+  const r = await ps.run('ocr-install.ps1', { Lang: lang || 'ar' }, { timeoutMs: 600000 });
+  return r;
+}
+
+module.exports = { capture, ocr, installOcr, understand };
