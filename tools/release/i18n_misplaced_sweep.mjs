@@ -78,10 +78,13 @@ function writtenKeys(text) {
 
 function sweepJson(dir, refName) {
   const refPath = path.join(ROOT, dir, refName);
-  const refObj = fs.existsSync(refPath) ? JSON.parse(fs.readFileSync(refPath, 'utf8')) : {};
-  const ref = refObj;
-  const refKeysSet = fs.existsSync(refPath) ? new Set(Object.keys(refObj)) : null;
-  const refKeys = refKeysSet;
+  /* The reference pack is the thing every other pack is compared against. Read it, or stop: defaulting it to an
+     empty object turns "I could not read the reference" into a clean-looking sweep with no reference at all. */
+  if (!fs.existsSync(refPath)) {
+    throw new Error(`reference pack ${path.relative(ROOT, refPath)} could not be read, so there is nothing to compare against`);
+  }
+  const ref = JSON.parse(fs.readFileSync(refPath, 'utf8'));
+  const refKeys = new Set(Object.keys(ref));
   const files = fs.readdirSync(path.join(ROOT, dir)).filter((f) => f.endsWith('.json') && f !== refName && isPack(f));
   const found = { shadowed: [], 'non-string': [], orphan: [], stray: [] };
   for (const f of files) {

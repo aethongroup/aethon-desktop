@@ -58,7 +58,10 @@ for (const [name, rel] of SHEETS) {
 }
 for (const [name, rel] of INLINE) {
   const p = path.join(ROOT, rel);
-  const s = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '';
+  /* A file that is not there is not a file with zero tracking rules: an empty string would report "0 rules, ok"
+     for a stylesheet that was never read. Stop and name it, the way the sheet loop above already does. */
+  if (!fs.existsSync(p)) { console.log(`${name.padEnd(14)} MISSING ${rel}`); failed++; continue; }
+  const s = fs.readFileSync(p, 'utf8');
   const n = tracks(s), guarded = s.includes(GUARD);
   const ok = n === 0 || guarded;
   if (!ok) failed++;
