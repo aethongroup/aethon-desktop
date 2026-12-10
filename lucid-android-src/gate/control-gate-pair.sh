@@ -19,12 +19,21 @@
 #                                                          instrument is not trustworthy either way
 #   build PASS, panel assertion not taken (exit 3)   -> 3  COULD-NOT-RUN: one assertion was never measured
 #   both FAIL, same reasons                          -> 0  PASS with preexisting=1: one behaviour, already shipped
-#   both FAIL, different reasons                     -> 1  FAIL with reasons_differ=1: two defects, not one. A
-#                                                          shared exit code is not evidence that the two builds
-#                                                          behave alike, and this build does not publish on this
-#                                                          row until someone says which mode is acceptable
+#   both FAIL, different reasons                     -> 3  NOT MEASURED with reasons_differ=1: two defects, not
+#                                                          one. The panel leg has no known-good in that run, so
+#                                                          it cannot be called a regression - but a build whose
+#                                                          failure mode is not the control's does not publish
+#                                                          until someone says which mode is acceptable
+#   panel assertion not measured on the control      -> 3  NOT MEASURED: that leg has no known-good, so nothing
+#                                                          it says about the build under test is a verdict
 #   (exit 2 was this pair's old reading of that case; the repo spells could-not-run 3, per
 #    tools/release/gate/README.md, and the panel assertion now says 3 too)
+#
+# Every leg has its own known-good - the control's run of the same leg, on the same image, minutes earlier -
+# and the verdict line names each leg's state, so a leg the control also failed is visible as having no
+# known-good and is excluded from the comparison instead of being counted against the build. Run 48457803021
+# printed "the build under test failed 1 against a control that passed" while the panel assertion had failed
+# on the control as well and the build's panel legs had never run at all.
 #
 # Exit 3 is deliberate: the build under test was never reached, so it must never be published on the
 # strength of this run and must never be blamed by it either.
@@ -129,66 +138,113 @@ note "build apk: $BUILD_APK ($(sha256sum "$BUILD_APK" 2>/dev/null | cut -d' ' -f
 APK="$BUILD_APK" OUT="$OUT/build" bash "$GATE_SCRIPT"
 BUILD_EXIT=$?
 echo "  build exit: $BUILD_EXIT"
+
+# Two legs are compared in this pair, and each has its own known-good: the gate script, whose known-good is
+# the control's run of the same script above, and the panel assertion, whose known-good is the control's own
+# run of it a few minutes ago. A leg the control also failed has no known-good in this run, so a failure on
+# that leg is not evidence against the build - it is a leg nobody passed, and it is excluded from the
+# comparison and named in the verdict line.
+#
+# Run 48457803021 is why this is spelled out. Its verdict read "FAIL: the build under test failed 1 against a
+# control that passed on the same image", while the panel assertion had failed on the control too - that leg
+# had no known-good at all - and the build's own panel legs never ran, because the gate-script failure exited
+# before them. A reader of that line would have taken the whole row for a build regression.
+GATE_STATE=pass
 case "$BUILD_EXIT" in
   0) note "the build under test passed every check the control passed" ;;
-  3)
-    echo
-    echo "FAIL: the control build could read the screen on this image and this build could not (exit 3), so the accessibility path is broken in this build. That is the one shape where a could-not-run on the build under test is evidence. Exit 1."
-    exit 1 ;;
-  *)
-    echo
-    echo "FAIL: the build under test failed $BUILD_EXIT against a control that passed on the same image. Exit 1."
-    exit 1 ;;
+  3) GATE_STATE=could_not_run
+     note "the build under test could not read the screen (exit 3) where the control read it, which on this leg is evidence" ;;
+  *) GATE_STATE=fail ;;
 esac
 
 echo
 echo "== the panel mid-task, with the build under test installed"
+# Run even when the gate script has already failed: a leg that is not run cannot be excluded on its merits,
+# and the reader of a red row needs the build's own panel lines beside the control's.
 OUT="$OUT/midtask" bash "$MIDTASK_SCRIPT" 2>&1 | tee "$OUT/midtask.log"
 MID_EXIT=${PIPESTATUS[0]}
 echo "  panel mid-task exit: $MID_EXIT"
-# Two exits, one row. A row measured on the build under test alone cannot say whether the build
-# regressed: the same behaviour may be what the control does too, and the control is a build that has
-# already shipped. So the four shapes are named here, and the last one is the only regression.
-if [ "$MIDCTL_EXIT" -eq 3 ] || [ "$MID_EXIT" -eq 3 ]; then
-  echo
-  echo "COULD-NOT-RUN: the panel assertion was not measured on $( [ "$MIDCTL_EXIT" -eq 3 ] && echo 'the control build' || echo 'the build under test' ) (exit 3), so this row says nothing about either build. Exit 3."
-  exit 3
-fi
-case "$MID_EXIT:$MIDCTL_EXIT" in
-  0:0) note "the panel showed the task and not the setup block while a task ran, on both the control and the build under test"
-       PREEXISTING=0 ;;
-  0:*) note "the panel assertion passes on the build under test and failed on the control (exit $MIDCTL_EXIT) - the build is better than the control here, and this is not a failure"
-       PREEXISTING=0 ;;
-  *:0) echo
-       echo "FAIL: the panel assertion passes on the control (exit 0) and fails on the build under test (exit $MID_EXIT). That is a regression in this build, and it is the shape this row exists for. Exit 1."
-       exit 1 ;;
-  *)
+
+PREEXISTING=0
+REASONS_DIFFER=0
+PANEL_KNOWN_GOOD=yes
+PANEL_STATE=pass
+PANEL_WHY="the panel assertion passed on the control and on the build under test"
+if [ "$MIDCTL_EXIT" -eq 0 ]; then
+  case "$MID_EXIT" in
+    0) PANEL_STATE=pass ;;
+    3) PANEL_STATE=not_measured
+       PANEL_WHY="the panel assertion was not measured on the build under test (exit 3), where the control read it" ;;
+    *) PANEL_STATE=fail
+       PANEL_WHY="the panel assertion passes on the control and fails on the build under test (exit $MID_EXIT), which is a regression in this build" ;;
+  esac
+else
+  # The control failed this assertion too, so this run has no build that passes it. The leg is excluded from
+  # the comparison and named as having no known-good in the verdict line; what the two builds said is still
+  # printed and still graded for whether they failed alike, because two failure modes are worth knowing about
+  # even when neither can be called a regression.
+  PANEL_KNOWN_GOOD=no
+  if [ "$MIDCTL_EXIT" -eq 3 ]; then
+    # The control's own run of the panel assertion could not look, so this leg has no reading on either
+    # build and nothing to compare. Named as such, and not a word about the build under test.
+    PANEL_STATE=excluded
+    PANEL_WHY="the panel assertion was not measured on the control build (exit 3), so this leg has no known-good and is excluded - whatever the build under test did here, nothing passed it"
+  elif [ "$MID_EXIT" -eq 3 ]; then
+    PANEL_STATE=excluded
+    PANEL_WHY="the panel assertion was not measured on the build under test either (exit 3), and the control failed it too (exit $MIDCTL_EXIT), so this leg has no known-good and is excluded"
+  elif [ "$MID_EXIT" -eq 0 ]; then
+    PANEL_STATE=better
+    PANEL_WHY="the panel assertion passes on the build under test and failed on the control (exit $MIDCTL_EXIT), so the build is better than the control here - not a failure, and with no known-good this leg is named and not counted"
+  else
     CTL_REASONS=$(reasons_of "$OUT/midtask-control.log")
     BLD_REASONS=$(reasons_of "$OUT/midtask.log")
+    echo "  control ($MIDCTL_EXIT) failed on:"
+    print_fails "$OUT/midtask-control.log" "    - "
+    echo "  build under test ($MID_EXIT) failed on:"
+    print_fails "$OUT/midtask.log" "    - "
     if [ "$CTL_REASONS" = "$BLD_REASONS" ]; then
-      note "PRE-EXISTING ON BOTH BUILDS: the panel assertion fails on the control (exit $MIDCTL_EXIT) and on the build under test (exit $MID_EXIT), on the same reasons. Same behaviour on a build that has already shipped, so this is not a regression in the build under test - it is a behaviour both builds share, it is a finding in its own right, and it is named here rather than dropped."
-      print_fails "$OUT/midtask-control.log" "    shared reason: "
       PREEXISTING=1
-      REASONS_DIFFER=0
+      PANEL_STATE=preexisting
+      PANEL_WHY="the panel assertion fails on the control (exit $MIDCTL_EXIT) and on the build under test (exit $MID_EXIT) on the same reasons - one behaviour, already shipped, with no known-good in this run and therefore not counted as a regression"
     else
-      echo
-      echo "FAIL: REASONS DIFFER: both builds fail the panel assertion, and not on the same failure. A shared exit code is not evidence that the two builds behave alike, so this is not called pre-existing."
-      echo "  control ($MIDCTL_EXIT) failed on:"
-      print_fails "$OUT/midtask-control.log" "    - "
-      echo "  build under test ($MID_EXIT) failed on:"
-      print_fails "$OUT/midtask.log" "    - "
-      echo "  At least one of these is a failure mode the shipped build does not have, which is what this row exists to notice. reasons_differ=1: the build does not publish on this row until someone has said which failure mode is acceptable, and until then neither 'pre-existing' nor 'not a regression' is a sentence this run supports. Exit 1."
-      exit 1
-    fi ;;
-esac
+      REASONS_DIFFER=1
+      PANEL_STATE=excluded
+      PANEL_WHY="both builds fail the panel assertion and not on the same failure (control exit $MIDCTL_EXIT, build exit $MID_EXIT) - with no known-good this leg is excluded, and the build does not publish on two failure modes nobody has called acceptable"
+    fi
+  fi
+fi
+
+# The verdict, composed from the two legs rather than from whichever one exited first. A failure counts only
+# on a leg that has a known-good: a leg the control also failed cannot make a red, and a run whose only
+# trouble is on such a leg publishes nothing and blames nobody.
+LEGS="gate=${GATE_STATE}(known-good: the control passed it) panel=${PANEL_STATE}"
+if [ "$PANEL_KNOWN_GOOD" = no ]; then
+  LEGS="$LEGS(no known-good in this run: the control failed it, so it is excluded from the comparison)"
+fi
+IDENT="sdk=$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') control_exit=$CONTROL_EXIT build_exit=$BUILD_EXIT panel_control_exit=$MIDCTL_EXIT panel_build_exit=$MID_EXIT"
 
 echo
-# PREEXISTING is assigned by every arm of the case above, so it is read bare: a fallback here would let a
-# case that set nothing print a clean PASS, and this is the flag that says whether the row above was
-# already red on a build that shipped.
-if [ "$PREEXISTING" = 1 ]; then
-  echo "PASS: the control build and the build under test both passed, and the panel assertion was measured on both - with the row above pre-existing on both builds on the same reasons, not a regression. preexisting=1 reasons_differ=0 Exit 0."
+if [ "$GATE_STATE" = could_not_run ]; then
+  echo "FAIL: the control build could read the screen on this image and this build could not (exit 3), so the accessibility path is broken in this build. That is the one shape where a could-not-run on the build under test is evidence, and this leg has a known-good. legs: $LEGS. $IDENT. Exit 1."
+  exit 1
+fi
+if [ "$GATE_STATE" = fail ]; then
+  echo "FAIL: the gate script failed on the build under test, where the control passed it on the same image, and that leg has a known-good. legs: $LEGS. $IDENT. Exit 1."
+  exit 1
+fi
+if [ "$PANEL_STATE" = fail ]; then
+  echo "FAIL: $PANEL_WHY. legs: $LEGS. $IDENT. Exit 1."
+  exit 1
+fi
+if [ "$PANEL_STATE" = excluded ] || [ "$PANEL_STATE" = not_measured ]; then
+  echo "NOT MEASURED: nothing failed on a leg with a known-good, and one leg was not compared - $PANEL_WHY. legs: $LEGS. $IDENT. Nothing here is a verdict on the build under test, and it must not be published on this run. Exit 3."
+  exit 3
+fi
+if [ "$PANEL_STATE" = preexisting ]; then
+  echo "PASS: the control build and the build under test both passed the gate script, and the panel assertion was measured on both - with that row pre-existing on both builds on the same reasons, not a regression. legs: $LEGS. preexisting=1 reasons_differ=0 $IDENT. Exit 0."
+elif [ "$PANEL_STATE" = better ]; then
+  echo "PASS: the control build and the build under test both passed the gate script, and the panel assertion passes on the build under test where the control failed it. legs: $LEGS. preexisting=0 reasons_differ=0 $IDENT. Exit 0."
 else
-  echo "PASS: the control build and the build under test both passed, and the panel assertion was measured on both. preexisting=0 reasons_differ=0 Exit 0."
+  echo "PASS: the control build and the build under test both passed, and the panel assertion was measured on both. legs: $LEGS. preexisting=0 reasons_differ=0 $IDENT. Exit 0."
 fi
 exit 0

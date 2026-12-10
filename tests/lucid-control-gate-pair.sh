@@ -31,9 +31,11 @@ if [ "${1:-}" = "--selftest" ]; then echo "SELFTEST PASS (stub)"; exit 0; fi
 # pair hands each leg, so a row can plant "the control fails this row and the build does not" - the only
 # shape that is a regression.
 case "$OUT" in
-  */midtask-control) echo "  stub panel assertion (control) exits $(cat "$STUB_MID_CONTROL_EXIT")"
+  */midtask-control) [ -s "$STUB_MID_CONTROL_REASON" ] && echo "FAIL: $(cat "$STUB_MID_CONTROL_REASON")"
+                     echo "  stub panel assertion (control) exits $(cat "$STUB_MID_CONTROL_EXIT")"
                      exit "$(cat "$STUB_MID_CONTROL_EXIT")" ;;
-  *)                 echo "  stub panel assertion exits $(cat "$STUB_MID_EXIT")"
+  *)                 [ -s "$STUB_MID_REASON" ] && echo "FAIL: $(cat "$STUB_MID_REASON")"
+                     echo "  stub panel assertion exits $(cat "$STUB_MID_EXIT")"
                      exit "$(cat "$STUB_MID_EXIT")" ;;
 esac
 STUB
@@ -41,11 +43,13 @@ chmod +x "$TMP/gate.sh" "$TMP/midtask.sh"
 : > "$TMP/control.apk"
 : > "$TMP/build.apk"
 
-check() { # name expected_exit expected_phrase control_exit build_exit mid_control_exit mid_exit
-  local name="$1" want_rc="$2" want_phrase="$3" c="$4" b="$5" mc="$6" m="$7" rc out
+check() { # name expected_exit expected_phrase control_exit build_exit mid_control_exit mid_exit [mid_control_reason] [mid_reason]
+  local name="$1" want_rc="$2" want_phrase="$3" c="$4" b="$5" mc="$6" m="$7" mcr="${8:-}" mr="${9:-}" rc out
   CASES=$((CASES+1))
   echo "$c" > "$TMP/control-exit"; echo "$b" > "$TMP/build-exit"
   echo "$mc" > "$TMP/mid-control-exit"; echo "$m" > "$TMP/mid-exit"
+  : > "$TMP/mid-control-reason"; [ -n "$mcr" ] && printf '%s\n' "$mcr" > "$TMP/mid-control-reason"
+  : > "$TMP/mid-reason"; [ -n "$mr" ] && printf '%s\n' "$mr" > "$TMP/mid-reason"
   # The stub reads its own exit from the file named for the leg it is running.
   cat > "$TMP/leg.sh" <<'STUB'
 #!/usr/bin/env bash
@@ -56,6 +60,7 @@ esac
 STUB
   chmod +x "$TMP/leg.sh"
   out=$(STUB_EXIT="$TMP/build-exit" STUB_MID_EXIT="$TMP/mid-exit" STUB_MID_CONTROL_EXIT="$TMP/mid-control-exit" \
+        STUB_MID_REASON="$TMP/mid-reason" STUB_MID_CONTROL_REASON="$TMP/mid-control-reason" \
         CONTROL_EXIT_FILE="$TMP/control-exit" BUILD_EXIT_FILE="$TMP/build-exit" \
         CONTROL_APK="$TMP/control.apk" BUILD_APK="$TMP/build.apk" OUT="$TMP/out" \
         GATE_SCRIPT="$TMP/leg.sh" MIDTASK_SCRIPT="$TMP/midtask.sh" \
@@ -72,15 +77,19 @@ STUB
 
 # control, build, panel-on-control, panel-on-build -> verdict
 check "both pass and the panel was measured on both"          0 "PASS: the control build and the build under test both passed" 0 0 0 0
-check "the build under test fails a real check"               1 "against a control that passed" 0 1 0 0
+check "the build under test fails a real check"               1 "where the control passed it on the same image" 0 1 0 0
 check "the build under test cannot read the screen"           1 "the accessibility path is broken in this build" 0 3 0 0
 check "the control build cannot be measured"                  3 "the control build could not be measured" 3 0 0 0
 check "a build known to pass fails the gate"                  3 "a build known to pass this gate failed" 1 0 0 0
 check "the panel was never measured on the build"             3 "the panel assertion was not measured on the build under test" 0 0 0 3
-check "the panel was never measured on the control"           3 "the panel assertion was not measured on the control build" 0 0 3 0
-check "the panel row passes on the control and fails here"    1 "That is a regression in this build" 0 0 0 1
-check "the panel row fails on the control and here"           0 "PRE-EXISTING ON BOTH BUILDS" 0 0 1 1
-check "the panel row fails on the control and passes here"    0 "the build is better than the control here" 0 0 1 0
+check "the panel was never measured on the control"           3 "no known-good and is excluded" 0 0 3 0
+check "the panel row passes on the control and fails here"    1 "which is a regression in this build" 0 0 0 1
+# The leg the control also failed has no known-good, so it cannot make a red - but the verdict line has to say
+# so, and the run must not publish on it. Same failure on both builds is the shipped behaviour, named; two
+# different failures are neither a regression nor a pass.
+check "the panel row fails on both builds on the same reason"  0 "pre-existing on both builds on the same reasons" 0 0 1 1 "the panel took the screen for a task it did not start" "the panel took the screen for a task it did not start"
+check "the panel row fails on both builds, reasons differ"     3 "not on the same failure" 0 0 1 1 "the panel took the screen for a task it did not start" "the panel came back for a task that had finished"
+check "the panel row fails on the control and passes here"    0 "passes on the build under test where the control failed it" 0 0 1 0
 
 # The rows above are the table; this proves the table is not one row wearing seven hats: the same stub
 # inputs must not produce the same exit for all of them.
