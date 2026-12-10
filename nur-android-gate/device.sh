@@ -333,16 +333,24 @@ else
   # package counts four or five per task and says nothing about whether the task went.
   TASKID=$(adb shell dumpsys activity recents 2>/dev/null | grep -m1 -oE 'Recent #0: ActivityRecord\{[^ ]+ [^ ]+ [^ ]+ [^ ]+ ([^ ]+)' | awk '{print $NF}' | tr -d '}')
   note "the task in recents: ${TASKID:-the device did not name one}"
-  GONE=''
+  # No task id means there is no identity to watch disappear. The package name is not a stand-in for
+  # it: the comment above says a package matches four or five lines per task, so grepping $PKG would
+  # report a number that looks like a task count and answers a different question, and a zero from it
+  # would be read as "the task is gone". When the device does not name the task, that is said out
+  # loud and the weaker test below runs labelled as the weaker test.
+  if [ -z "$TASKID" ]; then
+    unmeasured "the device did not name the task in recents (dumpsys activity recents gave no 'Recent #0: ActivityRecord{... <taskid>}' line), so closing the app from recents could not be measured; nothing was put in its place"
+    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    sleep 2
+    WEAKER=1
+    GONE=1
+  fi
   for _try in 1 2 3 4; do
+    [ -n "$GONE" ] && break
     adb shell input swipe "$CX" "$FROM" "$CX" "$TO" 250 >/dev/null 2>&1 || true
     sleep 2
-    if [ -n "$TASKID" ]; then
-      STILL=$(adb shell dumpsys activity recents 2>/dev/null | grep -c "$TASKID" || true)
-    else
-      STILL=$(adb shell dumpsys activity recents 2>/dev/null | grep -c "$PKG" || true)
-    fi
-    note "after swipe $_try: ${STILL:-unread} line(s) naming ${TASKID:-$PKG} in recents"
+    STILL=$(adb shell dumpsys activity recents 2>/dev/null | grep -c "$TASKID" || true)
+    note "after swipe $_try: ${STILL:-unread} line(s) naming task $TASKID in recents"
     if [ "${STILL:-unread}" = "0" ]; then GONE=1; break; fi
     FROM=$(( FROM - 120 )); TO=$(( TO - 60 ))
   done
@@ -351,12 +359,18 @@ else
     # the weaker thing and it is labelled as such rather than passed off as closing from recents.
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
     sleep 2
-    STILL=$(adb shell dumpsys activity recents 2>/dev/null | grep -c "${TASKID:-$PKG}" || true)
-    note "the recents swipe did not remove the task; the process was force-stopped instead, and the task line(s) after that: ${STILL:-unread}"
+    if [ -n "$TASKID" ]; then
+      STILL=$(adb shell dumpsys activity recents 2>/dev/null | grep -c "$TASKID" || true)
+      note "the recents swipe did not remove the task; the process was force-stopped instead, and the task line(s) after that: ${STILL:-unread}"
+    else
+      note "the recents swipe could not be measured (no task id); the process was force-stopped instead, and there is no task line count to report"
+    fi
     WEAKER=1
   fi
   if [ -z "$GONE" ]; then
-    unmeasured "the recents list still names $PKG after the swipe (count ${RECENT:-unread}), so the app was not closed from recents and the reopen was not measured"
+    if [ -n "$TASKID" ]; then
+      unmeasured "the recents list still names task $TASKID after the swipe, so the app was not closed from recents and the reopen was not measured"
+    fi
   else
     if [ -n "${WEAKER:-}" ]; then
       note "NOT MEASURED as a recents close: the process was killed with force-stop because the swipe could not be proved, so this row is a reopen after process death and not the thing he did"
