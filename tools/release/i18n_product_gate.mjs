@@ -18,6 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { spawnSync } from 'node:child_process';
 import { keptSourceWords } from './prism-i18n-value-rules.mjs';
 
 const ROOT = process.cwd();
@@ -293,6 +294,17 @@ for (let i = 0; i < offeredSets.length; i++) {
     const onlyB = [...B].filter((c) => !A.has(c)).sort();
     if (onlyA.length || onlyB.length) console.log(`  ${a} vs ${b}: ${a} has ${onlyA.length} not in ${b} (${onlyA.slice(0, 8).join(' ')}${onlyA.length > 8 ? ' ...' : ''}), ${b} has ${onlyB.length} not in ${a} (${onlyB.slice(0, 8).join(' ')}${onlyB.length > 8 ? ' ...' : ''})`);
   }
+}
+/* The Arabic tracking guard. A letter-spacing applied inside an RTL document pulls the cursive joins apart,
+   so every stylesheet that sets tracking must neutralise it there. The check runs the rendered fixture rather
+   than grepping for the rule, because a static read cannot see an inline declaration or an inherited one, and
+   because a fixture that has never been seen failing proves nothing. It is a row in this gate so a future
+   stylesheet cannot reintroduce the defect quietly. */
+{
+  const r = spawnSync(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), 'i18n_arabic_tracking.mjs')], { encoding: 'utf8' });
+  const tail = String(r.stdout || '').trim().split('\n').filter(Boolean).slice(-1)[0] || String(r.stderr || '').trim().slice(0, 200);
+  if (r.status !== 0) { failed++; console.log(`  FAIL  arabic tracking guard: ${tail}`); }
+  else console.log(`  ok    arabic tracking guard: ${tail}`);
 }
 /* The slots this run counted, per product and locale, so a fill can be driven by the same list the gate
    measures. A fill that targets "everything equal to its key" and a gate that counts a narrower set will

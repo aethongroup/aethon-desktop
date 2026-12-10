@@ -115,7 +115,18 @@ if (!ONLY_STATIC) {
          version of this compared a 27px heading against a 20px span and called a clean element broken. The
          selector case is asserted on the computed value instead, which is exact. */
       const defectIsReal = B.broken > B.plain + 2;
-      const arabicNeutral = A.ls_broken === 'normal' && Math.abs(A.broken - A.plain) < 0.6;
+      /* TRACKING_TOLERANCE_PX: how close two widths must be before the fixture calls them equal.
+         It is 0.6px on purpose, and the number is written down because a tolerance that is too large
+         makes every future run green. What it is measured against: the defect this guard exists for is
+         3.17px wide (108.95 -> 112.13 on the same word at 3px tracking), so 0.6 is about five times
+         smaller than the thing it must catch. What it must absorb: Chrome's sub-pixel layout rounding,
+         seen at 0.17px on a 0.5px-tolerance badge in an earlier version of this check - which passed
+         with the guard removed, which is why 0.5 was not enough and a width alone is not enough. The
+         letter-spacing value is asserted exactly ('normal') as well, so the tolerance only has to
+         decide the width, never the defect on its own. If the tracked/untracked gap ever narrows under
+         1.2px, this number has to be re-derived rather than kept. */
+      const TRACKING_TOLERANCE_PX = 0.6;
+      const arabicNeutral = A.ls_broken === 'normal' && Math.abs(A.broken - A.plain) < TRACKING_TOLERANCE_PX;
       const bareCovered = A.ls_bare === 'normal';
       const latinKeepsTracking = B.ls_broken !== 'normal' && B.ls_bare !== 'normal';
       const ok = defectIsReal && arabicNeutral && bareCovered && latinKeepsTracking;
