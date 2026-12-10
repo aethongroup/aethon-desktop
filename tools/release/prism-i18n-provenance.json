@@ -41,6 +41,14 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
    "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "am": {
@@ -110,6 +118,14 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -191,6 +207,14 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "bn": {
@@ -234,6 +258,14 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -279,6 +311,46 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow your phone",
    "at": "2026-12-10"
+  },
+  "BLOCKED": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "BLOCKED",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "ASK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "ASK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "CHECK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "CHECK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "ca": {
@@ -321,6 +393,14 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "ceb": {
@@ -354,6 +434,14 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "back-translation lost the meaning: by phone",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -398,6 +486,22 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Watch the phone",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -475,6 +579,22 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "de": {
@@ -516,6 +636,14 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -559,6 +687,14 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "eo": {
@@ -590,6 +726,14 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -632,6 +776,14 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -677,6 +829,22 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "eu": {
@@ -708,6 +876,14 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -750,6 +926,14 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -795,6 +979,14 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone",
    "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "fr": {
@@ -837,6 +1029,22 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
    "at": "2026-12-10"
+  },
+  "Contacts": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "Contacts",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "Notifications": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "Notifications",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "fy": {
@@ -874,6 +1082,38 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
+  },
+  "ASK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "ASK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "CHECK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "CHECK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -949,6 +1189,22 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "gu": {
@@ -984,6 +1240,14 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "back-translation unavailable",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -1021,6 +1285,14 @@
    "source": "fallback",
    "reason": "back-translation lost the meaning: Contact by Phone",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "haw": {
@@ -1052,6 +1324,22 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -1181,6 +1469,22 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "ht": {
@@ -1220,6 +1524,22 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "back-translation lost the meaning: Return to Phone",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -1263,6 +1583,22 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "hy": {
@@ -1298,6 +1634,14 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -1379,6 +1723,22 @@
    "source": "fallback",
    "reason": "back-translation lost the meaning: Click on phone",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "is": {
@@ -1422,6 +1782,14 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -1509,6 +1877,14 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
    "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "ka": {
@@ -1548,6 +1924,22 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -1731,6 +2123,62 @@
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
    "at": "2026-12-10"
+  },
+  "Storage & files": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "Storage & files",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "Notifications": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "Notifications",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "BLOCKED": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "BLOCKED",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "ASK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "ASK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "CHECK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "CHECK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "ky": {
@@ -1763,6 +2211,14 @@
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
    "at": "2026-12-10"
+  },
+  "CHECK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "CHECK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "la": {
@@ -1794,6 +2250,22 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
+  },
+  "CHECK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "CHECK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -1836,6 +2308,38 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
+  },
+  "Location": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "Location",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "CHECK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "CHECK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -1915,6 +2419,14 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "lv": {
@@ -1957,6 +2469,14 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "mg": {
@@ -1994,6 +2514,22 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "back-translation lost the meaning: Follow the call",
+   "at": "2026-12-10"
+  },
+  "CHECK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "CHECK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -2037,6 +2573,14 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "ml": {
@@ -2079,6 +2623,14 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "mn": {
@@ -2116,6 +2668,14 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "back-translation lost the meaning: Mobile phones",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -2159,6 +2719,14 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "ms": {
@@ -2201,6 +2769,14 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Following the phone.",
    "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "mt": {
@@ -2232,6 +2808,22 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -2306,6 +2898,14 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -2395,6 +2995,22 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "ny": {
@@ -2426,6 +3042,22 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
+  },
+  "Contacts": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "Contacts",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -2469,6 +3101,14 @@
    "source": "fallback",
    "reason": "back-translation lost the meaning: Mobile phones",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "pl": {
@@ -2510,6 +3150,14 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow Phone",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -2553,6 +3201,14 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Phone Tracking",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "pt": {
@@ -2595,6 +3251,22 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "ro": {
@@ -2636,6 +3308,22 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -2751,6 +3439,14 @@
    "source": "fallback",
    "reason": "back-translation lost the meaning: Telephone calls",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "si": {
@@ -2792,6 +3488,14 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -2837,6 +3541,22 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Watch the phone",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "sl": {
@@ -2879,6 +3599,22 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "sm": {
@@ -2911,6 +3647,14 @@
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "sn": {
@@ -2942,6 +3686,54 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
+  },
+  "Contacts": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "Contacts",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "Notification access": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "Notification access",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "Notifications": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "Notifications",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "CHECK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "CHECK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -2978,6 +3770,22 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "back-translation lost the meaning: Tagged with:",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -3022,6 +3830,22 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -3107,6 +3931,22 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "sw": {
@@ -3149,6 +3989,14 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow by phone",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "ta": {
@@ -3181,6 +4029,14 @@
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "te": {
@@ -3212,6 +4068,14 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -3329,6 +4193,22 @@
    "source": "fallback",
    "reason": "back-translation lost the meaning: Show the phone.",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "tr": {
@@ -3413,6 +4293,14 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Watch the phone.",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "ur": {
@@ -3455,6 +4343,14 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Follow the phone.",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "uz": {
@@ -3490,6 +4386,14 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "back-translation lost the meaning: Telephone or",
+   "at": "2026-12-10"
+  },
+  "OK": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "OK",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -3571,6 +4475,14 @@
    "source": "fallback",
    "reason": "back-translation lost the meaning: Contact Telephone",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "yi": {
@@ -3605,6 +4517,14 @@
    "source": "fallback",
    "reason": "back-translation lost the meaning: Order by telephone.",
    "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
   }
  },
  "yo": {
@@ -3638,6 +4558,14 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "back-translation lost the meaning: Tagged phones",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
@@ -3762,6 +4690,14 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "back-translation lost the meaning: Contact Telephone",
+   "at": "2026-12-10"
+  },
+  "N/A": {
+   "source": "fallback",
+   "route": "identity",
+   "model": "translate.googleapis.com",
+   "back_translation": "N/A",
+   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
   }
  },
