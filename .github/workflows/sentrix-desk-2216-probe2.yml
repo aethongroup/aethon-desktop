@@ -1,0 +1,885 @@
+# A LENS, NOT A HOME.
+#
+# This is the 2.2.16 Windows job with the publish job cut out, so it cannot create a release while the
+# install-over-previous hang is being diagnosed. It exists only to carry the two readings the failing
+# 9 Dec run does not have: the setup host's own log at the stall, and its process tree with thread wait
+# reasons.
+#
+# WHEN THE CAUSE IS FOUND: fold those readings into sentrix-desk-2216.yml and DELETE THIS FILE. Two copies
+# of the same 872-line build are two truths about one installer, and this copy is the one that goes stale
+# first - it would keep building a payload nobody releases.
+name: PROBE2 - IDENT desktop 2.2.16 install-over-previous with /S (never publishes)
+concurrency:
+  # GitHub keeps only one pending run per concurrency group, so a shared group would silently
+  # drop a queued release when a second push lands. A per-run group means nothing cancels and
+  # nothing is superseded; a cancelled release must be visible as cancelled, not as a gap.
+  group: release-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - p: IDENT
+            ver: 2.2.16
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-sentrix-desk-224
+      - name: Name the commit this run builds the payload from
+        shell: bash
+        # The branch moved under the last run: the checkout took it at 04:43 and two commits landed on
+        # it at 04:48, so which hook ran could not be answered from the log afterwards. The ref stays the
+        # branch, because the point is to build the latest, but the run now says which commit that was.
+        run: |
+          echo "payload source: gate-sentrix-desk-224 at $(git rev-parse HEAD)"
+          git log -1 --format='%H %ci %s'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the real installer (payload)
+        shell: bash
+        run: |
+          set -e
+          mkdir -p work
+          cp -r sentrix-desk-src/. work/
+          node work/scripts/stamp-build.js ${{ matrix.ver }}
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          ok=0
+          for a in 1 2 3; do if (cd work && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe); then ok=1; break; fi; echo "retry $a"; sleep 15; done
+          # A failed build used to pass here because any .exe in dist satisfied the check, and the
+          # run then carried a stale payload to the install steps and reported their failure as the
+          # fault. The build either produced the installer or this step fails.
+          if [ "$ok" != "1" ]; then echo "electron-builder failed on all three attempts"; ls -l work/dist || true; exit 1; fi
+          test -f "work/dist/${{ matrix.p }}-Payload.exe" || { echo "no payload at work/dist/${{ matrix.p }}-Payload.exe"; exit 1; }
+          psize=$(stat -c%s "work/dist/${{ matrix.p }}-Payload.exe")
+          echo "payload bytes: $psize"
+          # The size alone cannot tell this run's payload from another run's. The install steps run
+          # this same file, so the hash of the thing that crashed is what any comparison needs.
+          echo "payload sha256: $(sha256sum "work/dist/${{ matrix.p }}-Payload.exe" | cut -d' ' -f1)"
+          if [ "$psize" -lt 20000000 ]; then echo "payload is too small to be an installer: $psize bytes"; exit 1; fi
+          ls -l work/dist
+          du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
+          cat unpacked.size
+      - name: The packaged pages carry a stamp that verifies
+        run: node work/scripts/check-stamp.js work ${{ matrix.ver }}
+      - name: Build the styled setup host
+        shell: bash
+        run: |
+          set -e
+          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/839052604" -o kit.tgz
+          tar -xzf kit.tgz
+          cd host
+          dotnet build -c Release -o out0 2>&1 | tail -15
+          mkdir -p res
+          ICO=$( (ls ../work/build/icon.ico ../work/icon.ico 2>/dev/null || true) | head -1)
+          if [ -n "$ICO" ]; then cp "$ICO" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo "making app.ico from $PNG"; python -m pip install -q pillow && PNG="$PNG" python -c "import os;from PIL import Image; Image.open(os.environ['PNG']).save('res/app.ico', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"; fi
+          ls -l res/app.ico
+          cp out0/Microsoft.Web.WebView2.Core.dll out0/Microsoft.Web.WebView2.WinForms.dll res/
+          L=$(ls ~/.nuget/packages/microsoft.web.webview2/*/runtimes/win-x64/native/WebView2Loader.dll | tail -1) || true
+          [ -z "$L" ] && L=$(find out0 -name WebView2Loader.dll | head -1)
+          echo "loader: $L"
+          cp "$L" res/WebView2Loader.dll
+          cp ../work/dist/${{ matrix.p }}-Payload.exe res/payload.exe
+          SIZE=$(cat ../unpacked.size)
+          printf '{"product":"${{ matrix.p }}","tagline":"by AETHON","publisher":"AETHON Technology Group","descriptor":"","exe":"${{ matrix.p }}.exe","dir":"${{ matrix.p }}","size":%s}' "$SIZE" > res/meta.json
+          python -c "
+          import zipfile,os
+          z=zipfile.ZipFile('res/ui.zip','w',zipfile.ZIP_DEFLATED)
+          for r,d,f in os.walk('../ui'):
+              for n in f:
+                  p=os.path.join(r,n); z.write(p,os.path.relpath(p,'../ui').replace(os.sep,'/'))
+          z.close()"
+          dotnet build -c Release -o out1 2>&1 | tail -8
+          cp out1/AethonSetup.exe ../${{ matrix.p }}-Setup.exe
+          ls -l ../${{ matrix.p }}-Setup.exe
+      - name: Probe the payload directly, without the styled host
+        shell: pwsh
+        run: |
+          # Two possibilities look identical from the host: a payload that refuses to install, and a
+          # payload that is never asked to. This runs the payload itself and prints what it did.
+          $d = "$env:RUNNER_TEMP\direct"
+          $pl = Get-Item "$PWD\work\dist\IDENT-Payload.exe"
+          Write-Host ("probe target: {0} bytes sha256 {1}" -f $pl.Length, (Get-FileHash $pl.FullName -Algorithm SHA256).Hash)
+          $p = Start-Process -FilePath "$PWD\work\dist\IDENT-Payload.exe" -ArgumentList "/S","/D=$d" -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "direct payload timed out" }
+          Start-Sleep 3
+          Write-Host "direct payload exit: $($p.ExitCode)"
+          Write-Host "direct payload installed IDENT.exe: $(Test-Path "$d\IDENT.exe")"
+          Get-ChildItem $d -ErrorAction SilentlyContinue | Select-Object -First 6 | ForEach-Object { Write-Host "  " $_.Name }
+          if (Test-Path "$env:TEMP\ident-hook.log") { Write-Host "--- hook log"; Get-Content "$env:TEMP\ident-hook.log" -Raw | Write-Host }
+          if (Test-Path "$env:TEMP\ident-ps.log") { Write-Host "--- ps log"; Get-Content "$env:TEMP\ident-ps.log" -Raw | Write-Host }
+          $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+          $e = @(Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like "IDENT*" })
+          Write-Host "entries after direct payload: $($e.Count) $(($e | ForEach-Object { $_.DisplayName }) -join ',')"
+          # leave no state behind for the later steps
+          if (Test-Path "$d\Uninstall IDENT.exe") { $u = Start-Process -FilePath "$d\Uninstall IDENT.exe" -ArgumentList "/S" -PassThru; $u.WaitForExit(120000) | Out-Null }
+          Start-Sleep 3
+          $e2 = @(Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like "IDENT*" })
+          Write-Host "entries after cleanup: $($e2.Count)"
+      - name: Run the setup three times
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          $styles = @()
+          foreach ($i in 1,2,3) {
+            $env:AETHON_SETUP_SHOTS = "$PWD\evidence\run$i"
+            $env:AETHON_SETUP_DIR = "$env:RUNNER_TEMP\inst$i"
+            $env:AETHON_SETUP_NOLAUNCH = "1"
+            $env:AETHON_SETUP_AUTOCLOSE = "1"
+            $env:AETHON_SETUP_AUTO = @("ar","ja","es")[$i-1]
+            $ok = $false
+            foreach ($attempt in 1,2) {
+              if ($attempt -eq 2) { Write-Host "run $i attempt 2 (first attempt hit a transient payload crash)"; Remove-Item "evidence\run$i" -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item "$env:RUNNER_TEMP\inst$i" -Recurse -Force -ErrorAction SilentlyContinue }
+              $hlog = ""
+              $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -PassThru
+              if (-not $p.WaitForExit(120000)) {
+                Write-Host "run $i timed out"
+                Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+                $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+                $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+                [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+                New-Item -ItemType Directory -Force "evidence\run$i" | Out-Null
+                $bmp.Save("$PWD\evidence\run$i\hang-screen.png")
+                $p.Kill()
+              }
+              if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Write-Host "--- host log"; $hlog = Get-Content "$env:TEMP\aethon-setup-log.txt" -Raw; Write-Host $hlog; Remove-Item "$env:TEMP\aethon-setup-log.txt" }
+              if (Test-Path "$env:TEMP\ident-hook.log") { Write-Host "--- hook log"; Get-Content "$env:TEMP\ident-hook.log" -Raw | Write-Host }
+              if (Test-Path "$env:TEMP\ident-ps.log") { Write-Host "--- ps log"; Get-Content "$env:TEMP\ident-ps.log" -Raw | Write-Host }
+              Write-Host "run $i attempt $attempt exit code: $($p.ExitCode)"
+              Write-Host ("installed exe exists: " + (Test-Path "$env:RUNNER_TEMP\inst$i\${{ matrix.p }}.exe"))
+              Get-ChildItem "evidence\run$i" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name $_.Length }
+              if (Test-Path "$env:TEMP\aethon-setup-error.txt") { Get-Content "$env:TEMP\aethon-setup-error.txt"; Remove-Item "$env:TEMP\aethon-setup-error.txt" }
+              if ($p.ExitCode -eq 0 -and (Test-Path "$env:RUNNER_TEMP\inst$i\${{ matrix.p }}.exe")) { $ok = $true; break }
+              if ($p.ExitCode -ne -1073741819 -and $hlog -notmatch '1073741819') { break }
+            }
+            if (-not $ok) { throw "run $i failed" }
+            $shots = Get-ChildItem "evidence\run$i" -Filter "*-c-done.png" -ErrorAction SilentlyContinue
+            if (-not $shots) { throw "run $i has no done screenshot" }
+            foreach ($w in "w-language","w-folder") { if (-not (Get-ChildItem "evidence\run$i" -Filter "*-$w*.png" -ErrorAction SilentlyContinue)) { throw "run $i missing wizard shot $w" } }
+            $want = @("ar","ja","es")[$i-1]; $got = (Get-Content "$env:RUNNER_TEMP\inst$i\setup-language.txt" -ErrorAction SilentlyContinue)
+            Write-Host "wizard language chosen: $got"
+            if ($got -ne $want) { throw "wizard language not applied: wanted $want got $got" }
+            $styles += ($shots[0].Name -replace '-c-done.png','')
+          }
+          Write-Host ("styles: " + ($styles -join ", "))
+          if ($styles[0] -eq $styles[1] -or $styles[1] -eq $styles[2]) { throw "same style twice in a row" }
+      - name: The rename - the last Sentrix build creates his data, then IDENT installs over it
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence\update | Out-Null
+          $old = "$PWD\Sentrix-old-Setup.exe"
+          # sentrix-v2.2.13 carries IDENT-Setup-2.2.13.exe, not Sentrix-Setup.exe, so this URL was a 404.
+          # The last build that still carried the old name is sentrix-v2.2.12. The size is pinned so a
+          # truncated or re-uploaded fixture fails here with both numbers, not later inside the install.
+          $oldRel = "sentrix-v2.2.12"; $oldAsset = "Sentrix-Setup.exe"; $oldWant = 96862720
+          Invoke-WebRequest -Uri "https://github.com/aethongroup/aethon-desktop/releases/download/$oldRel/$oldAsset" -OutFile $old
+          $oldLen = (Get-Item $old).Length
+          Write-Host "old-build fixture: $oldRel/$oldAsset $oldLen bytes"
+          if ($oldLen -ne $oldWant) { throw "the old-build fixture is not the release asset: $oldRel/$oldAsset is $oldLen bytes, expected $oldWant" }
+          $dir = "$env:RUNNER_TEMP\upd"
+          $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+          function Entries([string]$pat) { Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like $pat } }
+          function Show-Hook([string]$d) {
+            foreach ($f in "$env:TEMP\ident-hook.log","$env:TEMP\ident-ps.log") { if (Test-Path $f) { Write-Host "--- $f"; Get-Content $f -Raw | Write-Host } else { Write-Host "--- $f missing" } }
+            Write-Host "--- processes"
+            Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match "IDENT|Sentrix|Uninstall|powershell|cmd" } | ForEach-Object { Write-Host ("{0} {1} started {2}" -f $_.ProcessName,$_.Id,$_.StartTime) }
+            Write-Host "--- dir $d"
+            Get-ChildItem $d -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("{0} {1}" -f $_.Name,$_.Length) }
+            Write-Host "--- temp installers"
+            Get-ChildItem $env:TEMP -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "install|ident|sentrix" } | ForEach-Object { Write-Host ("{0} {1}" -f $_.Name,$_.Length) }
+          }
+          # 1. a clean machine with the last build that still carried the old name
+          $env:AETHON_SETUP_DIR = $dir; $env:AETHON_SETUP_NOLAUNCH = "1"; $env:AETHON_SETUP_AUTOCLOSE = "1"; $env:AETHON_SETUP_SHOTS = ""; $env:AETHON_SETUP_AUTO = "en"
+          $p = Start-Process -FilePath $old -PassThru; if (-not $p.WaitForExit(150000)) { $p.Kill(); throw "old setup timed out" }
+          $before = @(Entries "Sentrix*")
+          if ($before.Count -ne 1) { throw "the old build did not install: expected one Sentrix entry, got $($before.Count)" }
+          if (-not (Test-Path "$dir\Sentrix.exe")) { throw "the old build did not put Sentrix.exe in place" }
+          # 2. the old build runs and makes its own database, the way it would on his machine
+          npm install ws@8 --no-audit --no-fund 2>&1 | Select-Object -Last 1
+          Set-Content -Path oldprobe.js -Encoding utf8 -Value @'
+          const http=require('http'),WebSocket=require('ws');
+          const get=u=>new Promise((r,j)=>http.get(u,s=>{let d='';s.on('data',c=>d+=c);s.on('end',()=>r(d));}).on('error',j));
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          (async()=>{
+            let t;
+            for(let i=0;i<120;i++){try{const l=JSON.parse(await get('http://127.0.0.1:9337/json')).filter(x=>x.type==='page');t=l.find(x=>/^http:\/\/127\.0\.0\.1:\d+\//.test(x.url));}catch(e){} if(t)break; await sleep(2000);}
+            if(!t){console.log('OLDPROBE no page');process.exit(1);}
+            const ws=new WebSocket(t.webSocketDebuggerUrl);await new Promise(r=>ws.on('open',r));
+            let id=0;const pend={};
+            ws.on('message',m=>{m=JSON.parse(m);if(m.id&&pend[m.id]){pend[m.id](m);delete pend[m.id];}});
+            const send=(method,params={})=>new Promise(r=>{const i=++id;pend[i]=r;ws.send(JSON.stringify({id:i,method,params}));});
+            const ev=async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});return r.result&&r.result.result?r.result.result.value:null;};
+            await sleep(8000);
+            const wf=await ev('fetch("/api/workflows",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:"RenameGate",graph:{nodes:[{id:"t",type:"trigger.manual",data:{}}],edges:[]}})}).then(r=>r.json())');
+            const wid=wf&&(wf.id||(wf.workflow&&wf.workflow.id));
+            if(!wid){console.log('OLDPROBE create failed: '+JSON.stringify(wf).slice(0,200));process.exit(1);}
+            console.log('OLDPROBE created '+wid);
+            process.exit(0);
+          })();
+          '@
+          $oldApp = Start-Process -FilePath "$dir\Sentrix.exe" -ArgumentList '--remote-debugging-port=9337' -PassThru
+          $o = node oldprobe.js
+          Write-Host $o
+          Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 4
+          # $o is a command's whole output, and a probe that prints a second line makes it an array.
+          # -notmatch on an array is a filter, not a test: it returns the lines that do NOT match, so
+          # any second line made this throw. Run 48343591091 went red on exactly that while printing
+          # "survived=true" - the rename had worked and the assertion could not read its own result.
+          # ($o | Out-String) is the string the test means, which is how the old-probe check above
+          # already reads its output.
+          $oTxt = ($o | Out-String)
+          if ($oTxt -notmatch '^OLDPROBE created ') { throw "the old build did not create a workflow: $oTxt" }
+          $oldDb = "$env:APPDATA\Sentrix\data\sentrix.db"
+          if (-not (Test-Path $oldDb)) { throw "the old build created no database at $oldDb" }
+          $oldDbSize = (Get-Item $oldDb).Length
+          Write-Host "old database: $oldDb $oldDbSize bytes"
+          $beforeLine = "entries=$($before.Count) name=$($before[0].DisplayName) version=$($before[0].DisplayVersion) exe=$(Test-Path "$dir\Sentrix.exe") db=$oldDbSize"
+          Write-Host "before: $beforeLine"
+          # 3. the new installer over it, with no manual step
+          $env:AETHON_SETUP_AUTO = "ar"
+          # The rename hook in installer.nsh runs before the payload extracts, so a plain timeout cannot say
+          # whether the installer is slow or the payload is. Poll the hook log and print every stage with the
+          # second it appeared, so the minutes land on a named step instead of on "the setup".
+          $t0 = Get-Date
+          # PROBE2: the same install-over-previous, launched the way a silent install is launched. If the assisted
+          # wizard is what the host was waiting on, this finishes; if it stalls in the same place, the invocation
+          # was never the cause and the hook/handle reading stands.
+          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -ArgumentList "/S" -PassThru
+          $n = 0; $m = 0
+          while (-not $p.HasExited) {
+            $el = [int]((Get-Date) - $t0).TotalSeconds
+            if (Test-Path "$env:TEMP\ident-hook.log") {
+              $lines = @(Get-Content "$env:TEMP\ident-hook.log" -ErrorAction SilentlyContinue)
+              for ($i = $n; $i -lt $lines.Count; $i++) { Write-Host ("  [{0,4}s] {1}" -f $el, $lines[$i]) }
+              $n = $lines.Count
+            }
+            # The host's own log is the only thing that says which page the wizard is on. It is read
+            # here, in the same loop as the hook log and while the setup is still alive: a wizard that
+            # stalls writes its last page once, and a reader that only opens the file after the kill can
+            # find the process gone and the page already overwritten. The three-run step above proves
+            # this log exists; nothing was reading it where the rename runs.
+            if (Test-Path "$env:TEMP\aethon-setup-log.txt") {
+              $hl = @(Get-Content "$env:TEMP\aethon-setup-log.txt" -ErrorAction SilentlyContinue)
+              for ($i = $m; $i -lt $hl.Count; $i++) { Write-Host ("  host[{0,4}s] {1}" -f $el, $hl[$i]) }
+              $m = $hl.Count
+            }
+            if ($el -gt 240) {
+              # The last run's hook log was 28 bytes and stopped after "running it", so a timeout said
+              # nothing about what the setup was doing. Print the state that can be read at the moment
+              # of the stall: the hook log verbatim, the processes the installer left running, the
+              # payload beside the setup, and anything it wrote into the install dir.
+              # Read the host log at the stall, before anything is killed: this is the page the wizard
+              # stopped on, and it is the answer the process table cannot give.
+              if (Test-Path "$env:TEMP\aethon-setup-log.txt") {
+                Write-Host "--- host log at the stall (last 40 lines):"
+                Get-Content "$env:TEMP\aethon-setup-log.txt" -Tail 40 | ForEach-Object { Write-Host ("    " + $_) }
+              } else { Write-Host "--- no host log at $env:TEMP\aethon-setup-log.txt" }
+              $hook = "$env:TEMP\ident-hook.log"
+              $hookLen = if (Test-Path $hook) { (Get-Item $hook).Length } else { -1 }
+              Write-Host "--- hook log, $hookLen bytes, verbatim:"
+              if (Test-Path $hook) { Get-Content $hook -Raw | Write-Host }
+              Write-Host "--- setup process: pid $($p.Id)"
+              Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'IDENT|Sentrix|Uninstall|nsis|Au_|setup|consent' } | ForEach-Object { Write-Host ("  {0} pid={1} started={2} title='{3}'" -f $_.ProcessName, $_.Id, $_.StartTime, $_.MainWindowTitle) }
+              Write-Host "--- payload files beside the setup:"
+              Get-ChildItem $PWD -Filter '*Payload*' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("  {0} {1}" -f $_.Name, $_.Length) }
+              Write-Host "--- written into $dir since the setup started:"
+              Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $t0 } | Select-Object -First 20 | ForEach-Object { Write-Host ("  {0} {1}" -f $_.FullName.Replace($dir, ''), $_.Length) }
+              # A UAC prompt lives on the secure desktop: a normal window enumeration from inside the session
+              # cannot see it, so "alive, titled, wrote nothing for ten minutes" is also exactly what an installer
+              # waiting for consent looks like. Name the windows this session can see, and say where consent.exe and
+              # the two tokens sit. The process filter above already lists anything named consent, so read both: a
+              # filter that matched nothing and an enumeration that found nothing are two readings of the same second.
+              try {
+                if (-not ("Win.Api" -as [type])) { Add-Type -Namespace Win -Name Api -MemberDefinition 'public delegate bool EnumWindowsProc(IntPtr h, IntPtr l); [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc cb, IntPtr l); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);' }
+                Write-Host "--- top-level windows this session can see (pid, visible, class, title):"
+                $script:wseen = 0
+                [Win.Api]::EnumWindows({ param($h,$l)
+                  $t = New-Object System.Text.StringBuilder 512; [void][Win.Api]::GetWindowText($h,$t,512)
+                  $c = New-Object System.Text.StringBuilder 256; [void][Win.Api]::GetClassName($h,$c,256)
+                  $wpid = [uint32]0; [void][Win.Api]::GetWindowThreadProcessId($h,[ref]$wpid)
+                  $vis = [Win.Api]::IsWindowVisible($h)
+                  if ($t.Length -gt 0 -or $c.ToString() -eq '#32770') {
+                    $script:wseen++
+                    Write-Host ("  pid={0} visible={1} class={2} title={3}" -f $wpid,$vis,$c.ToString(),$t.ToString())
+                  }
+                  return $true }, [IntPtr]::Zero) | Out-Null
+                if ($script:wseen -eq 0) { Write-Host "  none: no top-level window with a title, and no dialog box, was enumerable from this session" }
+              } catch { Write-Host "--- the window enumeration itself failed: $($_.Exception.Message)" }
+              Write-Host "--- consent.exe:"
+              $consent = @(Get-Process consent -ErrorAction SilentlyContinue)
+              if ($consent.Count -eq 0) { Write-Host "  not running at this second" } else { $consent | ForEach-Object { Write-Host ("  pid={0} session={1} started={2}" -f $_.Id,$_.SessionId,$_.StartTime) } }
+              Write-Host "--- integrity and session:"
+              $me = Get-Process -Id $PID
+              $mylabel = ((whoami /groups | Select-String "Mandatory Label") -join " ").Trim()
+              Write-Host ("  harness: pid={0} session={1} {2}" -f $me.Id,$me.SessionId,$mylabel)
+              $sp = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+              if ($sp) {
+                Write-Host ("  setup:   pid={0} session={1}" -f $sp.Id,$sp.SessionId)
+                Write-Host ("  same session as the harness: {0}" -f ($sp.SessionId -eq $me.SessionId))
+              } else { Write-Host "  setup:   the process is gone by the time this printed" }
+              # Everything below reads the setup while it is still hung, because the questions that separate
+              # a prompt from a deadlock from a slow extraction are only answerable in that state. Each capture
+              # is wrapped, so one that throws cannot cost the report the others.
+              Write-Host "--- is the setup working or waiting:"
+              try {
+                $sp2 = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+                if (-not $sp2) { Write-Host "  the setup exited between the timeout and this reading" }
+                else {
+                  Write-Host ("  responding={0} threads={1} handles={2} workingSet={3} bytes" -f $sp2.Responding, $sp2.Threads.Count, $sp2.HandleCount, $sp2.WorkingSet64)
+                  $c1 = $sp2.TotalProcessorTime.TotalSeconds
+                  Start-Sleep -Seconds 5
+                  $sp3 = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+                  $c2 = if ($sp3) { $sp3.TotalProcessorTime.TotalSeconds } else { $c1 }
+                  $verdict = if ($c2 -gt $c1 + 0.05) { "it used the processor between the two readings, so it is working, not waiting" } else { "flat between the two readings, which is what a prompt waiting for a click and a deadlock on a lock both look like - this reading alone decides neither" }
+                  Write-Host ("  cpu seconds {0:N2} then {1:N2} over 5 s: {2}" -f $c1, $c2, $verdict)
+                }
+              } catch { Write-Host "--- the processor reading failed: $($_.Exception.Message)" }
+              # The hook ends before the payload extracts, and the setup wrote nothing at all - no files under the
+              # install dir, ident-ps.log zero bytes - which is a setup waiting on an exec call whose pipe never
+              # closes as much as it is a dialog. So read the tree: a grandchild that outlived the hook holds the
+              # handle, and the setup sits idle with a window up and nothing to show for it.
+              Write-Host "--- the setup's process tree (a grandchild that outlived the hook keeps the exec pipe open):"
+              try {
+                $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Select-Object ProcessId, ParentProcessId, Name, CommandLine, CreationDate)
+                Write-Host ("  {0} processes visible to this session" -f $all.Count)
+                $kids = @($all | Where-Object { $_.ParentProcessId -eq $p.Id })
+                Write-Host ("  direct children of the setup (pid {0}): {1}" -f $p.Id, $kids.Count)
+                if ($kids.Count -eq 0) { Write-Host "    none, so nothing the setup started is still alive" }
+                foreach ($k in $kids) {
+                  Write-Host ("    {0} pid={1} ppid={2} started={3}" -f $k.Name, $k.ProcessId, $k.ParentProcessId, $k.CreationDate)
+                  Write-Host ("      cmdline: {0}" -f $k.CommandLine)
+                  $gk = @($all | Where-Object { $_.ParentProcessId -eq $k.ProcessId })
+                  foreach ($g in $gk) {
+                    Write-Host ("      grandchild: {0} pid={1} ppid={2} started={3}" -f $g.Name, $g.ProcessId, $g.ParentProcessId, $g.CreationDate)
+                    Write-Host ("        cmdline: {0}" -f $g.CommandLine)
+                    $gg = @($all | Where-Object { $_.ParentProcessId -eq $g.ProcessId })
+                    foreach ($h in $gg) { Write-Host ("        great-grandchild: {0} pid={1} ppid={2} cmdline: {3}" -f $h.Name, $h.ProcessId, $h.ParentProcessId, $h.CommandLine) }
+                  }
+                }
+                Write-Host "  anything alive that the hook could have left behind:"
+                $left = @($all | Where-Object { ($_.Name -match '^(cmd|powershell|pwsh|conhost|robocopy|msiexec|Sentrix|IDENT)\.exe$') -or ($_.CommandLine -and ($_.CommandLine -match 'ident-migrate' -or $_.CommandLine -match 'sentrix-old-uninstall')) })
+                if ($left.Count -eq 0) { Write-Host "    none: no cmd, powershell, conhost, robocopy or migration process was alive at this second" }
+                $left | ForEach-Object {
+                  Write-Host ("    {0} pid={1} ppid={2} started={3}" -f $_.Name, $_.ProcessId, $_.ParentProcessId, $_.CreationDate)
+                  Write-Host ("      cmdline: {0}" -f $_.CommandLine)
+                }
+              } catch { Write-Host "--- the process tree read failed: $($_.Exception.Message)" }
+              # For a Chromium installer the control tree is decoration: on 9 Dec this listed five
+              # children - one WindowsForms host, Chrome_WidgetWin_0/1, Chrome_RenderWidgetHostHWND and
+              # an Intermediate D3D Window - and not one static text control, because the page is
+              # rendered, not built from Win32 controls. The screenshot below is the reader; the tree
+              # is here to name the window and its owner, and it cannot tell you what the page says.
+              Write-Host "--- the setup's own window, control by control (control id | class | enabled | visible | text):"
+              try {
+                if (-not ("Win2" -as [type])) {
+                  $cs = @(
+                    'using System;',
+                    'using System.Text;',
+                    'using System.Runtime.InteropServices;',
+                    'public class Win2 {',
+                    '  public delegate bool EnumProc(IntPtr h, IntPtr l);',
+                    '  [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr p, EnumProc cb, IntPtr l);',
+                    '  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);',
+                    '  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);',
+                    '  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);',
+                    '  [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);',
+                    '  [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr h);',
+                    '  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }',
+                    '  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);',
+                    '  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);',
+                    '}'
+                  ) -join "`n"
+                  Set-Content -Path "$env:TEMP\win2.cs" -Value $cs -Encoding utf8
+                  Add-Type -Path "$env:TEMP\win2.cs"
+                }
+                $sp4 = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+                $mw = if ($sp4) { $sp4.MainWindowHandle } else { [IntPtr]::Zero }
+                if ($mw -eq [IntPtr]::Zero) {
+                  Write-Host "  no main window handle for pid $($p.Id), so there was no window of its own to walk"
+                } else {
+                  Write-Host ("  main window handle {0}, title '{1}'" -f $mw, $sp4.MainWindowTitle)
+                  $script:ctree = 0
+                  [Win2]::EnumChildWindows($mw, { param($h,$l)
+                    $t = New-Object System.Text.StringBuilder 512; [void][Win2]::GetWindowText($h,$t,512)
+                    $c = New-Object System.Text.StringBuilder 256; [void][Win2]::GetClassName($h,$c,256)
+                    $script:ctree++
+                    Write-Host ("    [{0}] {1} | enabled={2} visible={3} | '{4}'" -f [Win2]::GetDlgCtrlID($h), $c.ToString(), [Win2]::IsWindowEnabled($h), [Win2]::IsWindowVisible($h), $t.ToString())
+                    return $true }, [IntPtr]::Zero) | Out-Null
+                  if ($script:ctree -eq 0) { Write-Host "  the window carries no child controls at all, which is itself the reading: there is nothing inside it to click" }
+                }
+                Write-Host "--- a picture of that window alone, not of the desktop:"
+                if ($mw -ne [IntPtr]::Zero) {
+                  Add-Type -AssemblyName System.Drawing
+                  $r = [Win2+RECT]::new()
+                  [void][Win2]::GetWindowRect($mw, [ref]$r)
+                  $w = $r.Right - $r.Left; $hh = $r.Bottom - $r.Top
+                  Write-Host ("  window is {0}x{1} at ({2},{3})" -f $w, $hh, $r.Left, $r.Top)
+                  if ($w -gt 0 -and $hh -gt 0) {
+                    $bmp = New-Object System.Drawing.Bitmap $w, $hh
+                    $g = [System.Drawing.Graphics]::FromImage($bmp)
+                    $hdc = $g.GetHdc()
+                    $ok = [Win2]::PrintWindow($mw, $hdc, 2)
+                    $g.ReleaseHdc($hdc); $g.Dispose()
+                    $shot = "evidence\update\hung-window.png"
+                    $bmp.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+                    Write-Host ("  PrintWindow returned {0}; saved {1} ({2} bytes)" -f $ok, $shot, (Get-Item $shot).Length)
+                  }
+                }
+              } catch { Write-Host "--- the window walk or its capture failed: $($_.Exception.Message)" }
+              Write-Host "--- can anything else open the old files (an exclusive open names a locked file; it cannot name the process holding it, because this runner has no handle tool):"
+              try {
+                foreach ($root in @($dir, "$env:APPDATA\Sentrix", "$env:LOCALAPPDATA\Programs\Sentrix")) {
+                  if (-not (Test-Path $root)) { Write-Host "  ${root}: not present at this second"; continue }
+                  $files = @(Get-ChildItem $root -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 40)
+                  Write-Host ("  {0}: {1} file(s) sampled" -f $root, $files.Count)
+                  foreach ($f in $files) {
+                    try { $st = [System.IO.File]::Open($f.FullName, 'Open', 'ReadWrite', 'None'); $st.Close() }
+                    catch { Write-Host ("    locked: {0} ({1})" -f $f.FullName, $_.Exception.GetType().Name) }
+                  }
+                }
+              } catch { Write-Host "--- the lock probe failed: $($_.Exception.Message)" }
+              # The hook runs 32-bit PowerShell under SysWOW64 cmd, and a 32-bit reader of HKLM\SOFTWARE is
+              # silently redirected to WOW6432Node. The harness is 64-bit. So the same question can be answered
+              # from two different registries that share a path name, and the hook's "old entries found: 0"
+              # beside the harness's one entry would then be two correct readings of two different keys rather
+              # than a contradiction. Read both views, from both bitnesses, and name which one answered.
+              Write-Host "--- which registry view answered, and from which bitness:"
+              # A missing instrument fails the step. On 9 Dec this job checked out the payload branch
+              # while reg-view.ps1 lived on main, so the harness was handed a tree without its own
+              # probe, printed this header, said the probe was missing in a line nobody could act on,
+              # and carried on to a 600 s timeout - the run's whole question unanswered while the
+              # step still looked like it had asked it. The check is outside the try so nothing
+              # catches it, and the 32-bit reader is required for the same reason: without it the
+              # hook's own view is not read, and a header with no reading under it is not evidence.
+              $probe = Join-Path $env:GITHUB_WORKSPACE 'gate-common\reg-view.ps1'
+              if (-not (Test-Path $probe)) {
+                throw "the registry view probe is missing at $probe - the tree this job checked out does not carry the instrument this step reads with, so neither view was read"
+              }
+              $wow = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
+              if (-not (Test-Path $wow)) {
+                throw "no 32-bit powershell at $wow, so the hook's own view cannot be read and the two readings cannot be compared"
+              }
+              try {
+                Write-Host "  the harness matches on DisplayName -like 'Sentrix*' (Entries); the hook's script matches the same field with the same pattern, so a filter that rejected the entry would have to be rejecting the DisplayName itself - the probe prints each one in brackets for exactly that"
+                Write-Host "  [64-bit reader, the harness's own view]"
+                & $probe | ForEach-Object { Write-Host ("    " + $_) }
+                Write-Host "  [32-bit reader, the same bitness as the hook]"
+                & $wow -NoProfile -ExecutionPolicy Bypass -File $probe | ForEach-Object { Write-Host ("    " + $_) }
+              } catch { throw "the registry view probe failed: $($_.Exception.Message)" }
+                            # The host log says which page it is on; that only helps if the host is waiting on input. A host
+              # blocked on a handle shows nothing in any log, so read the process tree and the thread wait
+              # reasons in the same breath: a thread waiting on a pipe or an exited process is the shape of
+              # a host that will never write another byte.
+              Write-Host "--- child processes of the setup host:"
+              Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("  pid={0} ppid={1} name={2} cmd={3}" -f $_.ProcessId,$_.ParentProcessId,$_.Name,($_.CommandLine -replace "\s+"," ")) }
+              Write-Host "--- every IDENT/Sentrix/Aethon process on the box (pid, ppid, name, started):"
+              Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'IDENT|Sentrix|Aethon|nsis|Au_' } | ForEach-Object { Write-Host ("  pid={0} ppid={1} name={2}" -f $_.ProcessId,$_.ParentProcessId,$_.Name) }
+              Write-Host "--- the setup host's threads (id, state, wait reason, cpu seconds):"
+              try { (Get-Process -Id $p.Id -ErrorAction Stop).Threads | ForEach-Object { Write-Host ("  tid={0} state={1} wait={2} cpu={3}" -f $_.Id,$_.ThreadState,$_.WaitReason,($_.TotalProcessorTime)) } } catch { Write-Host "  could not read the threads: $($_.Exception.Message)" }
+              Write-Host "--- the setup host's handles to processes it did not start:"
+              try { $h = (Get-Process -Id $p.Id -ErrorAction Stop).HandleCount; Write-Host "  handle count $h" } catch { Write-Host "  handle count unread" }
+              $p.Kill(); Show-Hook $dir; throw "new setup timed out after 240 s with /S"
+            }
+            Start-Sleep -Seconds 3
+          }
+          Write-Host ("new setup finished in {0} s, exit code {1}" -f [int]((Get-Date) - $t0).TotalSeconds, $p.ExitCode)
+          if ($p.ExitCode -ne 0) { throw "new setup exit code $($p.ExitCode)" }
+          $afterI = @(Entries "IDENT*"); $afterS = @(Entries "Sentrix*")
+          $folders = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "Sentrix" -or $_.Name -eq "IDENT" } | ForEach-Object { $_.Name })
+          $newExe = Test-Path "$dir\IDENT.exe"; $oldGone = -not (Test-Path "$dir\Sentrix.exe")
+          $newDb = "$env:APPDATA\IDENT\data\sentrix.db"
+          $dbMoved = (Test-Path $newDb) -and ((Get-Item $newDb).Length -gt 0)
+          $afterLine = "identEntries=$($afterI.Count) sentrixEntries=$($afterS.Count) name=$($afterI[0].DisplayName) version=$($afterI[0].DisplayVersion) folders=$($folders -join ',') identExe=$newExe sentrixExeGone=$oldGone dbMoved=$dbMoved"
+          Write-Host "after: $afterLine"
+          "before: $beforeLine`nafter: $afterLine" | Set-Content evidence\update\rename-migration.txt
+          if ($afterI.Count -ne 1) { throw "expected exactly one IDENT entry after the rename install, got $($afterI.Count)" }
+          if ($afterS.Count -ne 0) { throw "an old Sentrix entry survived the rename: $($afterS[0].DisplayName)" }
+          if ($afterI[0].DisplayName -notlike "IDENT*") { throw "the entry does not say IDENT: $($afterI[0].DisplayName)" }
+          if ($folders.Count -ne 1) { throw "expected one app data folder, got: $($folders -join ',')" }
+          if ($folders[0] -ne "IDENT") { throw "the app data folder is not IDENT: $($folders -join ',')" }
+          if (-not $newExe) { throw "IDENT.exe is missing after install" }
+          if (-not $oldGone) { throw "the old Sentrix.exe is still installed" }
+          if (-not $dbMoved) { throw "the database the old build wrote is not at $newDb" }
+          # 4. the workflow he made in the old build is still there in the new one
+          Set-Content -Path newprobe.js -Encoding utf8 -Value @'
+          const http=require('http'),WebSocket=require('ws');
+          const get=u=>new Promise((r,j)=>http.get(u,s=>{let d='';s.on('data',c=>d+=c);s.on('end',()=>r(d));}).on('error',j));
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          (async()=>{
+            let t;
+            for(let i=0;i<120;i++){try{const l=JSON.parse(await get('http://127.0.0.1:9338/json')).filter(x=>x.type==='page');t=l.find(x=>/^http:\/\/127\.0\.0\.1:\d+\//.test(x.url));}catch(e){} if(t)break; await sleep(2000);}
+            if(!t){console.log('NEWPROBE no page');process.exit(1);}
+            const ws=new WebSocket(t.webSocketDebuggerUrl);await new Promise(r=>ws.on('open',r));
+            let id=0;const pend={};
+            ws.on('message',m=>{m=JSON.parse(m);if(m.id&&pend[m.id]){pend[m.id](m);delete pend[m.id];}});
+            const send=(method,params={})=>new Promise(r=>{const i=++id;pend[i]=r;ws.send(JSON.stringify({id:i,method,params}));});
+            const ev=async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});return r.result&&r.result.result?r.result.result.value:null;};
+            await sleep(8000);
+            const res=await ev('fetch("/api/workflows").then(async r=>({status:r.status,body:(await r.text()).slice(0,400)}))');
+            let list=null;try{list=JSON.parse((res&&res.body)||"null");}catch(e){}
+            const arr=Array.isArray(list)?list:(list&&(list.workflows||list.items))||[];
+            const names=arr.map(w=>w&&w.name).filter(Boolean);
+            const hit=names.indexOf("RenameGate")>=0;
+            console.log('NEWPROBE status='+((res&&res.status)||'none')+' workflows='+names.join(',')+' survived='+hit+' body='+(((res&&res.body)||'').slice(0,200)));
+            process.exit(hit?0:1);
+          })();
+          '@
+          $newApp = Start-Process -FilePath "$dir\IDENT.exe" -ArgumentList '--remote-debugging-port=9338' -PassThru
+          $n = node newprobe.js
+          Write-Host $n
+          Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
+          "new: $n" | Add-Content evidence\update\rename-migration.txt
+          # $n is a command's whole output, and a probe that prints a second line makes it an array.
+          # -notmatch on an array is a filter, not a test: it returns the lines that do NOT match, so
+          # any second line made this throw. Run 48343591091 went red on exactly that while printing
+          # "survived=true" - the rename had worked and the assertion could not read its own result.
+          # ($n | Out-String) is the string the test means, which is how the old-probe check above
+          # already reads its output.
+          $nTxt = ($n | Out-String)
+          if ($nTxt -notmatch 'survived=true') { throw "the workflow from the old build did not survive the rename: $nTxt" }
+          # The language the installer wizard chose has to reach the app on its first launch. This runs on
+          # the same-folder install, the one the pass above proved is in place: run 48044040239 looked for
+          # $dir\IDENT.exe after the layout B pass and it was no longer there, so the check failed for
+          # where it ran rather than for what it measured.
+          if (-not (Test-Path "$dir\IDENT.exe")) { Write-Host "dir contents:"; Get-ChildItem $dir | Select-Object -ExpandProperty Name; throw "the same-folder install lost IDENT.exe before the language check" }
+          $app = Start-Process -FilePath "$dir\IDENT.exe" -ArgumentList '--remote-debugging-port=9335' -PassThru
+          npm install ws@8 --no-audit --no-fund 2>&1 | Select-Object -Last 1
+          Set-Content -Path langtest.js -Encoding utf8 -Value @'
+          const http=require('http'),WebSocket=require('ws');
+          const get=u=>new Promise((r,j)=>http.get(u,s=>{let d='';s.on('data',c=>d+=c);s.on('end',()=>r(d));}).on('error',j));
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          (async()=>{let t;for(let i=0;i<90;i++){try{const l=JSON.parse(await get('http://127.0.0.1:9335/json'));t=l.find(x=>x.type==='page'&&x.url.startsWith('http://127.0.0.1:'));if(t)break;}catch(e){}await sleep(1000);}
+          if(!t){console.log('LANG none');process.exit(1);}
+          const ws=new WebSocket(t.webSocketDebuggerUrl);await new Promise(r=>ws.on('open',r));
+          let v='';
+          ws.on('message',m=>{m=JSON.parse(m);if(m.id===1){v=m.result.result.value||'';}});
+          for(let i=0;i<45;i++){
+            await sleep(2000);
+            ws.send(JSON.stringify({id:1,method:'Runtime.evaluate',params:{expression:'(localStorage.getItem("sx-lang")||"")+"|"+document.documentElement.dir',returnByValue:true}}));
+            await sleep(300);
+            if(v.split('|')[1])break;
+          }
+          console.log('LANG '+v);process.exit(0);})();
+          '@
+          $o = node langtest.js
+          Write-Host $o
+          Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
+          $lang = ($o -match '^LANG ar\|rtl')
+          Write-Host "first-launch UI language ar applied: $lang"
+          $r = "old=$beforeLine new=$afterLine langFromWizard=$lang"
+          $r | Set-Content evidence\update\update-result.txt
+          Remove-Item "$dir\setup-language.txt" -Force -ErrorAction SilentlyContinue
+          if (-not $lang) { throw "language from the installer wizard was not applied on first launch" }
+
+          # Layout B: the old build and IDENT in different folders, which is what a default install
+          # does on a real machine. The same-folder pass above is the harder one and must not be the
+          # only one that passes.
+          $dirA = "$env:RUNNER_TEMP\oldB"; $dirB = "$env:RUNNER_TEMP\newB"
+          $env:AETHON_SETUP_DIR = $dirA; $env:AETHON_SETUP_NOLAUNCH = "1"; $env:AETHON_SETUP_AUTOCLOSE = "1"; $env:AETHON_SETUP_SHOTS = ""; $env:AETHON_SETUP_AUTO = "en"
+          $p = Start-Process -FilePath $old -PassThru; if (-not $p.WaitForExit(150000)) { $p.Kill(); throw "layout B old setup timed out" }
+          $bOld = @(Entries "Sentrix*")
+          Write-Host "layout B before: sentrixEntries=$($bOld.Count) oldExe=$(Test-Path "$dirA\Sentrix.exe")"
+          if ($bOld.Count -ne 1) { throw "layout B: the old build did not install, entries $($bOld.Count)" }
+          $env:AETHON_SETUP_DIR = $dirB; $env:AETHON_SETUP_AUTO = "en"
+          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); Show-Hook $dirB; throw "layout B new setup timed out" }
+          if ($p.ExitCode -ne 0) { throw "layout B new setup exit code $($p.ExitCode)" }
+          $bI = @(Entries "IDENT*"); $bS = @(Entries "Sentrix*")
+          $bFolders = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "Sentrix" -or $_.Name -eq "IDENT" } | ForEach-Object { $_.Name })
+          $bLine = "identEntries=$($bI.Count) sentrixEntries=$($bS.Count) folders=$($bFolders -join ',') newExe=$(Test-Path "$dirB\IDENT.exe") oldExeGone=$(-not (Test-Path "$dirA\Sentrix.exe"))"
+          Write-Host "layout B after: $bLine"
+          Add-Content evidence\update\rename-migration.txt "layout B: $bLine"
+          if ($bI.Count -ne 1) { throw "layout B: expected one IDENT entry, got $($bI.Count)" }
+          if ($bS.Count -ne 0) { throw "layout B: an old Sentrix entry survived" }
+          if ($bFolders.Count -ne 1 -or $bFolders[0] -ne "IDENT") { throw "layout B: folders $($bFolders -join ',')" }
+          if (-not (Test-Path "$dirB\IDENT.exe")) { throw "layout B: IDENT.exe missing in $dirB" }
+          if (Test-Path "$dirA\Sentrix.exe") { throw "layout B: the old Sentrix.exe is still installed in $dirA" }
+      - name: Write the IDENT app test
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence\app | Out-Null
+          Set-Content -Path sxtest.js -Encoding utf8 -Value @'
+          const http=require('http'),https=require('https'),WebSocket=require('ws'),fs=require('fs');
+          const MODE=process.argv[2];
+          const get=u=>new Promise((r,j)=>http.get(u,s=>{let d='';s.on('data',c=>d+=c);s.on('end',()=>r(d));}).on('error',j));
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          const fail=m=>{console.log('FAIL: '+m);process.exit(1);};
+          async function conn(t){const ws=new WebSocket(t.webSocketDebuggerUrl);await new Promise(r=>ws.on('open',r));let id=0;const pend={};
+            ws.on('message',m=>{m=JSON.parse(m);if(m.id&&pend[m.id]){pend[m.id](m);delete pend[m.id];}});
+            const send=(method,params={})=>new Promise(r=>{const i=++id;pend[i]=r;ws.send(JSON.stringify({id:i,method,params}));});
+            const ev=async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});if(r.result&&r.result.exceptionDetails)throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0,300));return r.result.result?r.result.result.value:null;};
+            const shot=async n=>{const r=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('evidence/app/'+n+'.png',Buffer.from(r.result.data,'base64'));};
+            return {ev,shot,send};}
+          (async()=>{
+            let app,bar;
+            for(let i=0;i<120&&!(app&&bar);i++){try{const l=JSON.parse(await get('http://127.0.0.1:9333/json')).filter(x=>x.type==='page');app=l.find(x=>/^http:\/\/127\.0\.0\.1:\d+\//.test(x.url));bar=l.find(x=>x.url.startsWith('file:'));}catch(e){}await sleep(1000);}
+            if(!app)fail('no app page (local engine console)');
+            if(!bar)fail('no custom title bar view');
+            console.log('app url: '+app.url);
+            const A=await conn(app),B=await conn(bar);
+            await sleep(7000);
+            /* The subject, before any screenshot: a gate that measures whatever page is in the tab
+               reports a clean zero for the wrong document. */
+            const subj=JSON.parse(await A.ev('JSON.stringify({title:document.title,origin:location.origin,list:!!document.getElementById("list"),chars:document.body.innerText.length})'));
+            console.log('subject: '+JSON.stringify(subj));
+            if(!/IDENT/.test(subj.title||''))fail('the app page is not the console: title '+JSON.stringify(subj.title));
+            if(!subj.list)fail('the app page has no workflow list (#list)');
+            if(!(subj.chars>200))fail('the app page rendered nothing');
+            const barinfo=JSON.parse(await B.ev('JSON.stringify({t:document.getElementById("t").innerText,btns:[].slice.call(document.querySelectorAll("button")).map(b=>b.id),h:document.getElementById("bar").getBoundingClientRect().height})'));
+            console.log('title bar: '+JSON.stringify(barinfo));
+            if(!/IDENT/.test(barinfo.t)||barinfo.btns.length!==3)fail('title bar incomplete');
+            await B.shot('t-titlebar');
+            const ver=await A.ev('fetch("/api/version").then(r=>r.json())');
+            console.log('version: '+JSON.stringify(ver));
+            if(!ver||ver.version!=='${{ matrix.ver }}')fail('engine version wrong');
+            const ch=await A.ev('fetch("/api/changelog").then(r=>r.json())');
+            if(!ch||!ch.entries||!ch.entries.length||ch.entries[0].version!=='${{ matrix.ver }}')fail('changelog missing 2.2.16');
+            const fb=await A.ev('fetch("/api/feedback",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind:"idea",message:"gate probe message"})}).then(r=>r.status)');
+            console.log('feedback endpoint status: '+fb);
+            if(fb===404)fail('feedback endpoint missing');
+            const pf=await A.ev('fetch("/api/platform/feedback").then(r=>r.status)');
+            console.log('platform feedback status: '+pf);
+            if(pf===404)fail('platform feedback endpoint missing');
+            const body0=await A.ev('document.body.innerText.length');
+            if(body0<200)fail('console did not render');
+            await A.ev('(function(){var as=document.querySelectorAll("a");for(var i=0;i<as.length;i++){if(as[i].textContent.indexOf("What")>=0){as[i].click();return 1}}return 0})()');
+            await sleep(1500);
+            const wn=await A.ev('document.body.innerText.indexOf("2.2.16")>=0');
+            await A.shot('a1-whatsnew');
+            if(!wn)fail('Whats new modal did not open with 2.2.16');
+            await A.ev('(function(){var bs=document.querySelectorAll("button");for(var i=0;i<bs.length;i++){if(bs[i].textContent.trim()==="Close"){bs[i].click();return 1}}return 0})()');
+            const wf=await A.ev('fetch("/api/workflows",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:"GateCheck",graph:{nodes:[{id:"t",type:"trigger.manual",ui:{x:20,y:20}},{id:"s",type:"logic.set",params:{values:{gate:"ok"}},ui:{x:220,y:20}}],edges:[{from:"t",to:"s"}]}})}).then(r=>r.json())');
+            const wid=wf.id||(wf.workflow&&wf.workflow.id);
+            if(!wid)fail('workflow create failed: '+JSON.stringify(wf).slice(0,200));
+            console.log('workflow created: '+wid);
+            if(MODE==='offline'){
+              await A.ev('fetch("/api/workflows/'+wid+'/run",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({dryRun:true})}).then(r=>r.json())');
+              await sleep(4000);
+              const runs=await A.ev('fetch("/api/runs?workflowId='+wid+'&limit=1").then(r=>r.json())');
+              const st=runs&&runs.runs&&runs.runs[0]&&runs.runs[0].status;
+              console.log('dry run status: '+st);
+              await A.shot('a2-offline-workflow');
+              if(st!=='succeeded')fail('offline dry run did not succeed: '+JSON.stringify(runs).slice(0,300));
+              console.log('APPTEST-OFFLINE PASS');process.exit(0);
+            }
+            await A.ev('fetch("/api/workflows/'+wid+'",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({graph:{nodes:[{id:"t",type:"trigger.manual",ui:{x:20,y:20}},{id:"h",type:"http.request",params:{method:"GET",url:"https://example.com/"},ui:{x:220,y:20}}],edges:[{from:"t",to:"h"}]}})}).then(r=>r.json())');
+            await A.ev('fetch("/api/workflows/'+wid+'/run",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({})}).then(r=>r.json())');
+            await sleep(8000);
+            const runs=await A.ev('fetch("/api/runs?workflowId='+wid+'&limit=1").then(r=>r.json())');
+            const st=runs&&runs.runs&&runs.runs[0]&&runs.runs[0].status;
+            console.log('online run status: '+st);
+            await A.shot('o1-online-run');
+            if(st!=='succeeded')fail('online http run did not succeed: '+JSON.stringify(runs).slice(0,300));
+            console.log('APPTEST-ONLINE PASS');process.exit(0);
+          })().catch(e=>fail(String(e)));
+          '@
+          npm install ws@8 --no-audit --no-fund 2>&1 | Select-Object -Last 2
+      - name: App test with the network off
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence\offline | Out-Null
+          $exe = "$env:RUNNER_TEMP\upd\IDENT.exe"
+          if (-not (Test-Path $exe)) { throw "installed exe missing" }
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $env:AETHON_NOGPU = "1"
+          $adapters = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' }
+          try {
+            $adapters | ForEach-Object { Disable-NetAdapter -Name $_.Name -Confirm:$false }
+            Start-Sleep -Seconds 3
+            $p = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9333' -PassThru
+            node sxtest.js offline 2>&1 | Tee-Object -FilePath evidence\app\apptest-offline.log
+            $code = $LASTEXITCODE
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD\evidence\offline\sentrix-desktop-screen.png")
+            Get-Process | Where-Object { $_.ProcessName -eq 'IDENT' } | ForEach-Object { try { $_.Kill() } catch {} }
+            if ($code -ne 0) { throw "app test failed" }
+          } finally {
+            $adapters | ForEach-Object { Enable-NetAdapter -Name $_.Name -Confirm:$false }
+            Start-Sleep -Seconds 8
+          }
+      - name: Online engine flow test
+        shell: pwsh
+        run: |
+          $exe = "$env:RUNNER_TEMP\upd\IDENT.exe"
+          $env:AETHON_NOGPU = "1"
+          $p = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9333' -PassThru
+          node sxtest.js online 2>&1 | Tee-Object -FilePath evidence\app\apptest-online.log
+          $code = $LASTEXITCODE
+          Get-Process | Where-Object { $_.ProcessName -eq 'IDENT' } | ForEach-Object { try { $_.Kill() } catch {} }
+          if ($code -ne 0) { throw "online app test failed" }
+      - name: In-app updater test
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence\ota | Out-Null
+          npm install ws@8 --no-audit --no-fund 2>&1 | Select-Object -Last 1
+          Set-Content -Path otatest.js -Encoding utf8 -Value @'
+          const http=require('http'),WebSocket=require('ws'),fs=require('fs');
+          const get=u=>new Promise((r,j)=>http.get(u,s=>{let d='';s.on('data',c=>d+=c);s.on('end',()=>r(d));}).on('error',j));
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          (async()=>{
+            let t;
+            for(let i=0;i<120;i++){try{const l=JSON.parse(await get('http://127.0.0.1:9350/json')).filter(x=>x.type==='page');t=l.find(x=>x.url.indexOf('127.0.0.1')>=0)||l[0];if(t)break;}catch(e){}await sleep(1000);}
+            if(!t){console.log('OTA FAIL no page');process.exit(1);}
+            const ws=new WebSocket(t.webSocketDebuggerUrl);await new Promise(r=>ws.on('open',r));let id=0;const pend={};
+            ws.on('message',m=>{m=JSON.parse(m);if(m.id&&pend[m.id]){pend[m.id](m);delete pend[m.id];}});
+            const send=(method,params={})=>new Promise(r=>{const i=++id;pend[i]=r;ws.send(JSON.stringify({id:i,method,params}));});
+            const ev=async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});return r.result&&r.result.result?r.result.result.value:null;};
+            const shot=async n=>{const r=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('evidence/ota/'+n+'.png',Buffer.from(r.result.data,'base64'));};
+            await sleep(6000);
+            const api=await ev('typeof window.aethonUpdater');
+            console.log('api='+api);
+            const chk=JSON.parse(await ev('window.aethonUpdater.check().then(function(r){return JSON.stringify(r)})'));
+            console.log('check='+JSON.stringify(chk));
+            await ev('window.__aethonOtaState(JSON.stringify({state:"available",version:"9.9.9"}))'); await sleep(900);
+            const card=JSON.parse(await ev('JSON.stringify((function(){var c=document.getElementById("aethonOtaCard");return {display:c?getComputedStyle(c).display:"none",text:c?c.innerText:""};})())'));
+            console.log('card='+JSON.stringify(card));
+            await shot('01-update-card');
+            await ev('(function(){var b=document.querySelector("#aethonOtaCard [data-later]");if(b)b.click();})()'); await sleep(500);
+            const hidden=await ev('(function(){var c=document.getElementById("aethonOtaCard");return c?getComputedStyle(c).display:"none";})()');
+            console.log('afterLater='+hidden);
+            const bars=JSON.parse(await ev('JSON.stringify((function(){var c=document.querySelector("canvas,table,.card,.panel");return {title:document.title,body:document.body.innerText.slice(0,120)};})())'));
+            console.log('page='+JSON.stringify(bars));
+            fs.writeFileSync('evidence/ota/report.json',JSON.stringify({api:api,check:chk,card:card,afterLater:hidden,page:bars},null,1));
+            let bad=[];
+            if(api!=='object')bad.push('aethonUpdater bridge missing');
+            if(chk.available)bad.push('check says a newer version exists than the installed one');
+            if(String(chk.current)!=='${{ matrix.ver }}')bad.push('installed version is not 2.2.16: '+JSON.stringify(chk));
+            if(card.display!=='block'||card.text.indexOf('9.9.9')<0)bad.push('update card did not show the new version');
+            if(hidden!=='none')bad.push('Later did not dismiss the update card');
+            if(bad.length){console.log('OTA FAIL '+bad.join(' | '));process.exit(1);}
+            console.log('OTA PASS');process.exit(0);
+          })().catch(e=>{console.log('OTA FAIL '+e);process.exit(1);});
+          '@
+          $exe = "$env:RUNNER_TEMP\upd\${{ matrix.p }}.exe"
+          if (-not (Test-Path $exe)) { throw "installed exe missing" }
+          $env:SX_SHOT = ""
+          $p = Start-Process -FilePath $exe -ArgumentList "--remote-debugging-port=9350" -PassThru
+          node otatest.js 2>&1 | Tee-Object -FilePath evidence\ota\otatest.log
+          $code = $LASTEXITCODE
+          Get-Process | Where-Object { $_.ProcessName -like "IDENT*" } | ForEach-Object { try { $_.Kill() } catch {} }
+          Start-Sleep -Seconds 2
+          if ($code -ne 0) { throw "in-app updater check failed" }
+      - name: All 98 languages in the installed app
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence\lang | Out-Null
+          Set-Content -Path langall.js -Encoding utf8 -Value @'
+          const http=require('http'),WebSocket=require('ws'),fs=require('fs');
+          const {spawn,execSync}=require('child_process');
+          const get=u=>new Promise((r,j)=>http.get(u,s=>{let d='';s.on('data',c=>d+=c);s.on('end',()=>r(d));}).on('error',j));
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          const EXE=process.env.RUNNER_TEMP+'\\upd\\IDENT.exe';
+          const LANGFILE=process.env.RUNNER_TEMP+'\\upd\\setup-language.txt';
+          const kill=()=>{try{execSync('taskkill /F /T /IM IDENT.exe 1>nul 2>nul')}catch(e){}};
+          let ws=null,id=0;const pend={};
+          const attach=async()=>{const l=JSON.parse(await get('http://127.0.0.1:9336/json'));const t=l.find(x=>x.type==='page'&&x.url.startsWith('http://127.0.0.1:'));if(!t)return false;ws=new WebSocket(t.webSocketDebuggerUrl);ws.on('message',m=>{m=JSON.parse(m);if(m.id&&pend[m.id]){pend[m.id](m);delete pend[m.id];}});await new Promise((r,j)=>{ws.on('open',r);ws.on('error',j)});return true;};
+          const send=(method,params={},ms=30000)=>new Promise((r,j)=>{const i=++id;pend[i]=m=>r(m);const to=setTimeout(()=>{delete pend[i];j(new Error('cdp-timeout-'+method));},ms);pend[i]=m=>{clearTimeout(to);r(m)};try{ws.send(JSON.stringify({id:i,method,params}))}catch(e){clearTimeout(to);delete pend[i];j(e)}});
+          const ev=async e=>{try{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});return r.result&&r.result.result?r.result.result.value:null;}catch(x){return null;}};
+          (async()=>{
+          const all="en ar es fr de pt it nl sv da no fi pl cs sk hu ro bg el hr sr sl uk ru be lt lv et tr az ka hy he fa ur ps ku hi bn pa gu mr ta te kn ml si ne zh-CN zh-TW ja ko th vi id ms tl my km lo mn kk uz ky tg sw am ha yo ig zu xh af so sn mg ny rw ht ceb haw sm la eo is ga cy mt sq mk bs ca eu gl lb fy yi sd".split(" ");
+          const RTL=['ar','he','fa','ur','ps','ku','sd','yi'];let bad=0;const rows=[];let en=null;
+          kill();await sleep(1500);kill();
+          for(const c of all){
+            kill();await sleep(1200);
+            fs.writeFileSync(LANGFILE,c);
+            let r=null,ok=false,same=false,sw=false;
+            try{
+              spawn(EXE,['--remote-debugging-port=9336'],{stdio:'ignore'});
+              let up=false;
+              for(let i=0;i<90&&!up;i++){try{up=await attach();}catch(e){}if(!up)await sleep(1000);}
+              if(!up){console.log('ROW-FAIL '+c+': no page after 90s');}
+              else{
+                for(let w=0;w<90;w++){await sleep(1000);try{const st=JSON.parse(await ev('JSON.stringify({rs:document.readyState,lang:document.documentElement.lang,v:(document.querySelector("select.g")||{}).value||"",tl:localStorage.getItem("sx-tl")||""})'));if(st&&st.rs==='complete'&&st.lang===c&&st.v===c){sw=true;break;}}catch(e){}}
+                if(!sw)console.log('ROW-FAIL '+c+': language not applied in 90s');
+                else{
+                  await sleep(1500);
+                  try{r=JSON.parse(await ev('JSON.stringify({lang:document.documentElement.lang,d:document.documentElement.dir,t:document.body.innerText,ov:document.documentElement.scrollWidth>innerWidth+2,tl:localStorage.getItem("sx-tl")||"",ls:(function(){let s=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);s+=k.length+((localStorage.getItem(k)||"").length);}return s;})()})'));}catch(e){}
+                  if(!r||r.lang!==c)console.log('ROW-FAIL '+c+': measure failed');
+                  else{
+                    if(c==='en'&&en===null)en=r.t;
+                    same=c!=='en'&&en!==null&&r.t===en;const rtlok=(RTL.indexOf(c)>=0)===(r.d==='rtl');
+                    ok=!same&&rtlok&&!r.ov&&r.t.length>50;
+                  }
+                }
+                try{const s2=await send('Page.captureScreenshot',{format:'png'},45000);fs.writeFileSync('evidence/lang/'+c+'.png',Buffer.from(s2.result.data,'base64'));}catch(e){}
+              }
+            }catch(e){console.log('ROW-FAIL '+c+': '+e.message);}
+            try{if(ws)ws.close()}catch(e){}ws=null;
+            try{fs.unlinkSync(LANGFILE)}catch(e){}
+            if(!ok)bad++;const row=(ok?'PASS':'FAIL')+' | '+c+' | dir='+(r?r.d:'?')+' | sameAsEnglish='+same+' | overflow='+(r?r.ov:'?')+' | tl='+(r?r.tl:'?')+' | lsbytes='+(r?r.ls:'?');rows.push(row);console.log('ROW '+row);fs.appendFileSync('evidence/lang/table.txt',row+'\n');}
+          kill();
+          console.log(rows.join('\n'));console.log('LANGS '+all.length+' FAILED '+bad);
+          process.exit(bad?1:0);})().catch(e=>{console.log('FAIL '+e);process.exit(1)});
+          '@
+
+
+          $env:AETHON_NOGPU = "1"
+          node langall.js 2>&1 | Tee-Object -FilePath evidence\lang\log.txt | Select-Object -Last 12
+          $code = $LASTEXITCODE
+          Get-Process | Where-Object { $_.ProcessName -eq 'IDENT' } | ForEach-Object { try { $_.Kill() } catch {} }
+          if ($code -ne 0) { throw "language check failed" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: setup-${{ matrix.p }}
+          path: |
+            ${{ matrix.p }}-Setup.exe
+            evidence
+            !evidence/**/*.png
+            !evidence/**/*.jpg
+            !evidence/**/*.jpeg
+            !evidence/**/*.mp4
+          compression-level: 0
+          retention-days: 3
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - p: IDENT
+            ver: 2.2.16
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-sentrix-desk-224
+      - name: Name the commit this run builds the payload from
+        shell: bash
+        # The branch moved under the last run: the checkout took it at 04:43 and two commits landed on
+        # it at 04:48, so which hook ran could not be answered from the log afterwards. The ref stays the
+        # branch, because the point is to build the latest, but the run now says which commit that was.
+        run: |
+          echo "payload source: gate-sentrix-desk-224 at $(git rev-parse HEAD)"
+          git log -1 --format='%H %ci %s'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build Linux packages
+        run: |
+          set -e
+          mkdir -p work out
+          cp -r sentrix-desk-src/. work/
+          node work/scripts/stamp-build.js ${{ matrix.ver }}
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --linux AppImage deb --publish never) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.AppImage work/dist/*.deb 2>/dev/null | head -1)"
+          cp work/dist/*.AppImage work/dist/*.deb out/
+          ls -l out
+      - name: The packaged pages carry a stamp that verifies
+        run: node work/scripts/check-stamp.js work ${{ matrix.ver }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.p }}
+          path: out/*
+          compression-level: 0
+          retention-days: 3
