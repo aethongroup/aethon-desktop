@@ -109,7 +109,9 @@ jobs:
       - name: Generate the feed without touching a single download link
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA"
+        # The decide probe: it answers "is the live feed behind" and the deploy job below regenerates with
+        # --check-links before anything is uploaded, so this generation is never the one published.
+        run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields
 
       - name: Is the live feed behind this one?
         id: cmp

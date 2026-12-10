@@ -102,7 +102,9 @@ jobs:
           # from the same array the static site publishes, so the router's static layer and the feed
           # cannot disagree about where a route points; anything the feed does not resolve gets no
           # rule and falls through to the Worker, which keeps its JSON errors and status codes.
-          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public
+          # The same generation as dl-worker-deploy.yml: the router's static rules only, no feed published,
+          # so the field guard does not apply to it and the caller says so.
+          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields
           R=$(grep -c '^/latest/' tools/release/datum-dl-worker/public/_redirects)
           test "$R" -ge 40 || { echo "FAIL: only $R static /latest rules were generated, so the deploy would not carry the routes"; exit 1; }
           echo "$R static /latest rule(s)"

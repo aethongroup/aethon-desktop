@@ -356,7 +356,12 @@ async function loadPrevious() {
   }
   try {
     if (/^https?:/i.test(PREVIOUS)) {
-      const res = await fetch(PREVIOUS, { headers: { 'cache-control': 'no-cache' } });
+      // A cache-busting query on an http feed: 'no-cache' asks the edge, it does not stop it answering
+      // with a copy it already has. On 2026-12-10 two runs three minutes apart saw different feeds -
+      // the decide job compared against a copy with no checkedAt and the router deploy against one
+      // that had them - and a guard that compares against a stale copy cannot see a dropped field.
+      const bust = /\?/.test(PREVIOUS) ? '&' : '?';
+      const res = await fetch(PREVIOUS + bust + 't=' + Date.now(), { headers: { 'cache-control': 'no-cache' } });
       if (!res.ok) { console.log(`previous feed: ${PREVIOUS} answered ${res.status}, so no row was compared`); return null; }
       return await res.json();
     }

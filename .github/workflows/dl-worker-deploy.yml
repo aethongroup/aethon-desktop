@@ -72,7 +72,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public
+          # This generation writes the router's static /latest rules into the worker's public directory
+          # and a feed into /tmp that is thrown away - it never publishes a feed. The generator's field
+          # guard is for publishers, and it refused this step on run 48539385027 for 126 fields that were
+          # never going to be published. Saying so here is the explicit flag, not a hole.
+          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields
           R=$(grep -c '^/latest/' tools/release/datum-dl-worker/public/_redirects)
           test "$R" -ge 40 || { echo "FAIL: only $R static /latest rules were generated"; exit 1; }
           echo "$R static /latest rule(s)"
