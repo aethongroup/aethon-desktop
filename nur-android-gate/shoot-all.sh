@@ -3,6 +3,10 @@
 # screens.sh, which keeps a picture only when the marker its name claims is on the glass. In discover
 # mode nothing is claimed at all: the pass writes down what each app shows, English and Arabic, so the
 # walks can be written from the glass rather than from the spec's hopes.
+#
+# The Arabic set is a second walk per app (walks/<app>-ar.walk), run with the device in ar-EG. A product
+# that renders no Arabic produces no Arabic set, and the run says so instead of shooting English again
+# under an Arabic file name.
 set -uo pipefail
 MODE=${MODE:-discover}
 APKDIR=${APKDIR:-apk}
@@ -10,20 +14,54 @@ OUTDIR=${OUTDIR:-screens}
 export APKDIR
 if [ "$MODE" = "discover" ]; then exec bash nur-android-gate/discover.sh; fi
 mkdir -p "$OUTDIR"
-FAILED=0
-while IFS='|' read -r app pkg tag asset sha; do
-  case "$app" in ''|\#*) continue ;; esac
-  W="nur-android-gate/walks/$app.walk"
-  echo "================ $app"
+
+set_locale(){ # the framework is restarted, so every app is reopened cold afterwards
+  adb root >/dev/null 2>&1 || true
+  sleep 2
+  adb shell "setprop persist.sys.locale $1" >/dev/null 2>&1 || true
+  adb shell stop >/dev/null 2>&1 || true
+  sleep 2
+  adb shell start >/dev/null 2>&1 || true
+  sleep 20
+  for i in $(seq 1 60); do
+    [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+    sleep 2
+  done
+  adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+  echo "  locale now: $(adb shell getprop persist.sys.locale | tr -d '\r')"
+}
+
+walk(){ # walk <app> <pkg> <asset> <sha> <walk file>
+  local app=$1 pkg=$2 asset=$3 sha=$4 W=$5
   if [ ! -s "$W" ] || ! grep -q '^shot ' "$W"; then
-    echo "  no walk with shot lines for $app yet ($W), so nothing was captured for it"; FAILED=$((FAILED+1)); continue
+    echo "  no walk with shot lines at $W, so nothing was captured for $app"; return 1
   fi
   APK="$APKDIR/$asset" PKG="$pkg" APP="$app" WALK="$W" WANT_SHA256="$sha" OUT="$OUTDIR/$app" \
-    bash nur-android-gate/screens.sh || FAILED=$((FAILED+1))
-  # The app is left installed for the next app's turn only if it must be; uninstalling keeps the next
-  # install from reusing a data directory that a previous app's walk filled.
+    bash nur-android-gate/screens.sh
+}
+
+FAILED=0
+echo "=== English pass"
+while IFS='|' read -r app pkg tag asset sha; do
+  case "$app" in ''|\#*) continue ;; esac
+  echo "================ $app"
+  walk "$app" "$pkg" "$asset" "$sha" "nur-android-gate/walks/$app.walk" || FAILED=$((FAILED+1))
   adb uninstall "$pkg" >/dev/null 2>&1 || true
 done < nur-android-gate/store-manifest.txt
-echo "=== session: $FAILED app(s) without a set"
-[ "$FAILED" -eq 0 ] || echo "NOT MEASURED: at least one app has no set; see its block above. Exit 3."
-[ "$FAILED" -eq 0 ] || exit 3
+
+if grep -qE '^shot ' nur-android-gate/walks/*-ar.walk 2>/dev/null; then
+  echo "=== Arabic pass: the device is put in ar-EG and every app with an Arabic walk is shot again"
+  set_locale ar-EG
+  while IFS='|' read -r app pkg tag asset sha; do
+    case "$app" in ''|\#*) continue ;; esac
+    echo "================ $app (ar)"
+    walk "$app" "$pkg" "$asset" "$sha" "nur-android-gate/walks/$app-ar.walk" || FAILED=$((FAILED+1))
+    adb uninstall "$pkg" >/dev/null 2>&1 || true
+  done < nur-android-gate/store-manifest.txt
+  set_locale en-US
+else
+  echo "=== Arabic pass: NOT MEASURED - no walk file carries shot lines yet (walks/<app>-ar.walk)"
+fi
+
+echo "=== session: $FAILED app pass(es) without a set"
+[ "$FAILED" -eq 0 ] || { echo "NOT MEASURED: at least one app has no set; see its block above. Exit 3."; exit 3; }
