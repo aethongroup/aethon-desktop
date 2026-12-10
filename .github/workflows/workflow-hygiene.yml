@@ -498,3 +498,24 @@ jobs:
   # cancels in progress and that made the check uncatchable: five runs in a row cancelled after the merge
   # it was meant to verify. Everything here still cancels; the one check whose subject is a file that only
   # changes on a merge does not.
+
+  # Two rules from one afternoon, both about a gate that is not measuring what it claims.
+  #
+  # A gate script that depends on a binary must exit 3 when it is absent - not 1, which turns "the
+  # instrument was not there" into "the product failed", and not 0, which turns it into a pass. The 8 Dec
+  # copy of tools/release/assert-pages-api.sh had no require-binaries prelude at all, and a repo that
+  # vendored it inherited a gate that dies inside curl.
+  #
+  # And a copy of a shared gate script is itself the finding: the copies in this tree have drifted a long
+  # way (three opening.sh copies differ from tools/release/gate/opening.sh by 503, 388 and 417 lines), which
+  # means every fix to the shared one stopped at the tree it was made in. Point at the shared file.
+  shared-gate-scripts:
+    name: A shared gate script is called, not copied, and an absent tool is could-not-run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The rule still catches a planted copy and a planted exit 1
+        run: python3 tools/ci/lint-shared-gate-scripts.py --self-test
+      - name: No copy of a shared gate script, and every absent-tool branch exits 3
+        run: python3 tools/ci/lint-shared-gate-scripts.py
