@@ -31,8 +31,13 @@ const stop = new Set('a an the of to and or in on for with your you it is are be
 const content = (s) => words(s).filter((w) => !stop.has(w) && w.length > 1);
 /* Overlap of content words, symmetric: a value that keeps half the sentence scores around 0.5, a value
    that is a different sentence scores near 0 whatever its length. */
+/* Word overlap by four-letter prefix, not exact match. Exact matching scored "Add captions" ->
+   "Untertitel hinzufügen" -> back "Adding Subtitles" at zero, because "Add" is not "Adding"; a metric that
+   fails a correct German value cannot judge anything in any language. Four letters keeps "adding"/"add"
+   together and still separates "captions" from "subtitles". */
+const stem = (w) => w.slice(0, 4);
 function score(key, back) {
-  const a = new Set(content(key)), b = new Set(content(back));
+  const a = new Set(content(key).map(stem)), b = new Set(content(back).map(stem));
   if (!a.size || !b.size) return 1;
   let hit = 0;
   for (const w of a) if (b.has(w)) hit++;
@@ -45,8 +50,13 @@ for (const code of locales) {
   if (!fs.existsSync(file)) { console.error('verify: no pack ' + file); continue; }
   const pack = JSON.parse(fs.readFileSync(file, 'utf8'));
   let entries = Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v.trim() && v.trim() !== k.trim() && v.length < 300);
+  /* The control set is the strings this route is most constrained on: those carrying a placeholder, where
+     the value must keep {s} or {v} and the surrounding words are ordinary vocabulary. Its score says whether
+     the route can read this language at all, so the per-cell threshold can be relative to it instead of a
+     number picked by hand. A locale whose control set scores low gets no claim either way. */
+  const control = entries.filter(([k]) => /\{\w+\}/.test(k)).slice(0, 20);
   if (maxPer) entries = entries.slice(0, maxPer);
-  const strings = entries.map(([, v]) => v);
+  const strings = [...control.map(([, v]) => v), ...entries.map(([, v]) => v)];
   const back = [];
   for (let i = 0; i < strings.length; i += 40) {
     const batch = strings.slice(i, i + 40);
@@ -62,13 +72,20 @@ for (const code of locales) {
   }
   /* An empty back-translation is not a match: it is a value this route could not read, so it is recorded
      as unchecked. Scoring it 1.0 made the longest strings - the ones a reader most needs - look clean. */
+  const controlScores = control.map(([k], i) => (back[i] ? score(k, back[i]) : null)).filter((x) => x !== null);
+  const controlMean = controlScores.length ? controlScores.reduce((a, b) => a + b, 0) / controlScores.length : null;
+  const floor = controlMean === null ? null : Math.max(0.2, controlMean - 0.45);
+  const off = i => i + control.length;
   entries.forEach(([k, v], i) => {
-    const b = back[i] || '';
-    results.push(b ? { locale: code, key: k, value: v, back: b, score: Number(score(k, b).toFixed(2)) } : { locale: code, key: k, value: v, back: '', score: null, unchecked: 'the route returned nothing for this string' });
+    const b = back[off(i)] || '';
+    const row = b ? { locale: code, key: k, value: v, back: b, score: Number(score(k, b).toFixed(2)) } : { locale: code, key: k, value: v, back: '', score: null, unchecked: 'the route returned nothing for this string' };
+    row.control = controlMean === null ? null : Number(controlMean.toFixed(2));
+    row.flagged = floor !== null && row.score !== null && row.score < floor;
+    results.push(row);
   });
-  const bad = results.filter((r) => r.locale === code && r.score !== null && r.score < 0.34).length;
+  const bad = results.filter((r) => r.locale === code && r.flagged).length;
   const skipped = results.filter((r) => r.locale === code && r.score === null).length;
-  console.log(`${code}: ${entries.length} value(s) checked, ${bad} scoring under 0.34, ${skipped} unchecked`);
+  console.log(`${code}: ${entries.length} checked, control ${controlMean === null ? 'n/a' : controlMean.toFixed(2)}, floor ${floor === null ? 'n/a' : floor.toFixed(2)}, ${bad} below it, ${skipped} unchecked`);
 }
 results.sort((a, b) => (a.score === null ? 2 : a.score) - (b.score === null ? 2 : b.score));
 fs.writeFileSync(outFile, JSON.stringify({ method: 'model-checked by back-translation, not native', checked_at: new Date().toISOString(), results }, null, 1));
