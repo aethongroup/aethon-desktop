@@ -269,6 +269,64 @@ public class W32 {
 "@
 }
 
+# --- why the app went quiet -------------------------------------------------
+# Every row that times out against the app has to separate three different
+# worlds: the app exited, the app is alive but that one op never came back, or
+# the app is alive and still answering other ops. Without this every such row
+# reads "no reply", and a crash, a blocked event loop and one hung handler look
+# identical from outside. The app is also started with its stdout and stderr
+# redirected into the results directory, so the artifact carries the app's own
+# words rather than only the harness's reading of its silence.
+function Start-App([string]$tag, [string[]]$extraArgs = @()) {
+  $outFile = Join-Path $OutDir "app-$tag.out.txt"
+  $errFile = Join-Path $OutDir "app-$tag.err.txt"
+  $startArgs = @{ FilePath = $AppPath; PassThru = $true; RedirectStandardOutput = $outFile; RedirectStandardError = $errFile }
+  if ($extraArgs -and $extraArgs.Count -gt 0) { $startArgs['ArgumentList'] = $extraArgs }
+  $p = Start-Process @startArgs
+  return [pscustomobject]@{ proc = $p; out = $outFile; err = $errFile }
+}
+
+function Get-AppTail([string]$file, [int]$n = 6) {
+  try {
+    if ($file -and (Test-Path $file)) {
+      $lines = @(Get-Content -Path $file -Tail $n -ErrorAction SilentlyContinue | Where-Object { $_ -and $_.Trim() })
+      if ($lines.Count -gt 0) { return ($lines -join ' | ') }
+    }
+  } catch { }
+  return ''
+}
+
+function Get-SilenceCause($appState, $writer, $reader) {
+  $parts = @()
+  $proc = $null
+  if ($appState) { $proc = $appState.proc }
+  if ($proc) {
+    try {
+      $live = Get-Process -Id $proc.Id -ErrorAction SilentlyContinue
+      if ($live) {
+        $parts += "app alive (pid $($proc.Id))"
+      } else {
+        $code = $null
+        try { $code = $proc.ExitCode } catch { }
+        if ($null -ne $code) { $parts += "app EXITED with code $code" } else { $parts += 'app EXITED (code not available)' }
+      }
+    } catch { $parts += "app liveness unknown: $($_.Exception.Message)" }
+  } else {
+    $parts += 'no handle on the app process'
+  }
+  if ($writer -and $reader) {
+    $probeId = 'probe-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+    $again = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = $probeId; op = 'state' }) 2000
+    if ($again -and $again.ok) { $parts += 'a second state op DID answer, so the app and its pipe are alive and the op that failed is the one that never came back' }
+    else { $parts += 'a second state op also got no answer, so the app is not serving its pipe at all' }
+  }
+  $errFile = ''
+  if ($appState) { $errFile = $appState.err }
+  $tail = Get-AppTail $errFile 6
+  if ($tail) { $parts += "app stderr: $tail" } else { $parts += 'app stderr: empty' }
+  return ($parts -join '; ')
+}
+
 function Save-Screenshot($name) {
   $file = Join-Path $OutDir "$name.png"
   try {
@@ -360,7 +418,8 @@ $app = $null
 Set-Check-Name 'pipe'
 try {
   if (-not (Test-Path $AppPath)) { throw "app not found: $AppPath" }
-  $app = Start-Process -FilePath $AppPath -PassThru
+  $appState = Start-App 'pipe'
+  $app = $appState.proc
   $deadline = (Get-Date).AddSeconds(45)
   while ((Get-Date) -lt $deadline -and -not (Get-Process -Id $app.Id -ErrorAction SilentlyContinue)) { Start-Sleep -Milliseconds 500 }
 
@@ -390,7 +449,7 @@ try {
   if ($st -and $st.ok) {
     Add-Check 'pipe.state' 'pass' ("ok=true, nowPlaying={0}, timer={1}" -f ($null -ne $st.result.nowPlaying), $st.result.timer.status) ''
   } else {
-    Add-Check 'pipe.state' 'fail' 'state request did not come back ok' ''
+    Add-Check 'pipe.state' 'fail' ("state request did not come back ok. " + (Get-SilenceCause $appState $writer $reader)) ''
   }
 
   $notify = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'verify-notify'; op = 'notify'; title = 'verification'; body = 'pipe notify'; source = 'verify' })
@@ -402,7 +461,7 @@ try {
   if ($notify -and $notify.ok -and $found) {
     Add-Check 'pipe.notify' 'pass' 'notification accepted and visible in state' ''
   } else {
-    Add-Check 'pipe.notify' 'fail' 'notification was not visible in the next state' ''
+    Add-Check 'pipe.notify' 'fail' ("notification was not visible in the next state. " + (Get-SilenceCause $appState $writer $reader)) ''
   }
 
   $view = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'verify-view'; op = 'view'; mode = 'panel' })
@@ -411,12 +470,14 @@ try {
   if ($view -and $view.ok) {
     Add-Check 'pipe.view' 'pass' 'view op accepted; panel requested' $shot
   } else {
-    Add-Check 'pipe.view' 'fail' 'view op was not accepted' $shot
+    Add-Check 'pipe.view' 'fail' ("view op was not accepted. " + (Get-SilenceCause $appState $writer $reader)) $shot
   }
 
   $client.Dispose()
 } catch {
-  Add-Check 'pipe' 'could-not-run' "named pipe check failed: $($_.Exception.Message)" (Save-Screenshot 'pipe-error')
+  $why = ''
+  try { $why = Get-SilenceCause $appState $null $null } catch { $why = "cause probe failed: $($_.Exception.Message)" }
+  Add-Check 'pipe' 'could-not-run' ("named pipe check failed: {0}. {1}" -f $_.Exception.Message, $why) (Save-Screenshot 'pipe-error')
 }
 
 # ===========================================================================
