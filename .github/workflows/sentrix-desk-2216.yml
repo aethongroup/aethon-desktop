@@ -118,6 +118,26 @@ jobs:
           dotnet build -c Release -o out1 2>&1 | tail -8
           cp out1/AethonSetup.exe ../${{ matrix.p }}-Setup.exe
           ls -l ../${{ matrix.p }}-Setup.exe
+      - name: Catch a crash in the act - WER local dumps for the host and the payload
+        shell: pwsh
+        run: |
+          # An intermittent access violation is only diagnosable if the machine keeps the dump. Windows
+          # writes none by default for a desktop app, and every crash run so far left nothing to read,
+          # which is why the faulting module is still unmeasured. These keys make the next crash leave a
+          # minidump with the exception record and the loaded module list. Each value is read back,
+          # because a write that silently did not take would put us back where we started.
+          $dir = Join-Path $env:GITHUB_WORKSPACE 'evidence\dumps'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          foreach ($exe in 'IDENT-Setup.exe','IDENT-Payload.exe','IDENT.exe') {
+            $k = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\$exe"
+            New-Item -Path $k -Force | Out-Null
+            New-ItemProperty -Path $k -Name DumpFolder -PropertyType ExpandString -Value $dir -Force | Out-Null
+            New-ItemProperty -Path $k -Name DumpType   -PropertyType DWord        -Value 1     -Force | Out-Null
+            New-ItemProperty -Path $k -Name DumpCount  -PropertyType DWord        -Value 10    -Force | Out-Null
+            $v = Get-ItemProperty -Path $k
+            if (-not $v.DumpFolder -or $v.DumpType -ne 1 -or -not (Test-Path $v.DumpFolder)) { throw "the local dump key for $exe did not take: $($v | Out-String)" }
+            Write-Host ("{0}: DumpFolder={1} DumpType={2} DumpCount={3}" -f $exe, $v.DumpFolder, $v.DumpType, $v.DumpCount)
+          }
       - name: Probe the payload directly, without the styled host
         shell: pwsh
         run: |
@@ -192,6 +212,8 @@ jobs:
               if ($p.ExitCode -eq -1073741819) {
                 Write-Host "--- what Windows recorded about the crash"
                 if (Test-Path "$env:LOCALAPPDATA\CrashDumps") { Get-ChildItem "$env:LOCALAPPDATA\CrashDumps" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("  dump " + $_.Name + " " + $_.Length) } } else { Write-Host "  no CrashDumps folder" }
+                $dd = Join-Path $env:GITHUB_WORKSPACE 'evidence\dumps'
+                if (Test-Path $dd) { $ds = @(Get-ChildItem $dd -ErrorAction SilentlyContinue); Write-Host ("  WER LocalDumps folder: {0} file(s)" -f $ds.Count); $ds | ForEach-Object { Write-Host ("    " + $_.Name + " " + $_.Length) } } else { Write-Host "  no WER LocalDumps folder" }
                 try {
                   $ev = @(Get-WinEvent -FilterHashtable @{ LogName='Application'; StartTime=(Get-Date).AddMinutes(-10) } -ErrorAction Stop | Where-Object { $_.ProviderName -match 'Application Error|Windows Error Reporting|Application Hang' } | Select-Object -First 4)
                   if (-not $ev) { Write-Host "  no Application Error or WER event in the last 10 minutes" }
@@ -973,6 +995,15 @@ jobs:
             !evidence/**/*.mp4
           compression-level: 0
           retention-days: 3
+      - name: Keep any crash dump this run produced
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-dumps
+          path: evidence/dumps
+          if-no-files-found: ignore
+          retention-days: 7
+
   linux:
     strategy:
       fail-fast: false
