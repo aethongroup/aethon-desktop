@@ -353,7 +353,17 @@ public class MainActivity extends Activity {
                 Log.i(TAG, "night mode applied mode=" + mode + " via=none (no UiModeManager)");
                 return;
             }
-            int have = um.getApplicationNightMode();
+            /* UiModeManager.getApplicationNightMode() is not public API: it resolves against the
+               framework's system API and not against the android.jar this wrapper compiles against, so
+               this line did not compile at all - Al-Mahdy's wrapper has been unbuildable since it
+               landed, and every wrapper-compile run since has been red on this file alone. The app's
+               current mode is in its own configuration, which follows the application night mode once
+               it has been set, and that is a public read. */
+            int have = (getResources().getConfiguration().uiMode
+                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                    == android.content.res.Configuration.UI_MODE_NIGHT_YES
+                    ? android.app.UiModeManager.MODE_NIGHT_YES
+                    : android.app.UiModeManager.MODE_NIGHT_NO;
             if (have == want) {
                 Log.i(TAG, "night mode applied mode=" + mode + " via=already (" + have + ")");
                 return;
