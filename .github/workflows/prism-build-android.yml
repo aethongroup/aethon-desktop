@@ -217,43 +217,22 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -e
-          # Android refuses to install an update whose code is not higher than the installed one, so
-          # the floor is read from the APK that is actually published, not typed in by whoever dispatches.
-          # The code this build carries is derived from the version name, the same rule the stamp step
-          # uses: major*10000 + minor*100 + patch. The version_code input is a cross-check that is
-          # printed and otherwise ignored, because two numbers that can disagree is how run 48497794609
-          # asked for 114 against a published 10113 and went red on a build that was otherwise correct.
+          # The floor is read from the APK that is actually published, and the rule for reading it lives
+          # in tools/release/versioncode-floor.sh so it can be proven without a runner. This row keeps
+          # the part that is PRISM's own: the code is derived from the version name, the same rule the
+          # stamp step uses, so a wrong dispatcher input cannot make a good build red or a bad one
+          # installable.
+          #
+          # Drafts are excluded from the floor here, which they were not: a draft for this very version
+          # was read as "published", so a re-run compared the build against its own earlier attempt.
           V="${{ inputs.version }}"
           MAJOR=${V%%.*}; REST=${V#*.}; MINOR=${REST%%.*}; PATCH=${REST#*.}
           DERIVED=$(( MAJOR*10000 + MINOR*100 + PATCH ))
           echo "version name $V derives versionCode $DERIVED"
           if [ "${{ inputs.version_code }}" != "$DERIVED" ]; then
-            echo "note: the dispatcher passed version_code=${{ inputs.version_code }}; this run judges and stamps the derived $DERIVED, so a wrong input cannot make a good build red or a bad one installable"
+            echo "note: the dispatcher passed version_code=${{ inputs.version_code }}; this run judges and stamps the derived $DERIVED"
           fi
-          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-          gh release list --repo ${{ github.repository }} --limit 200 --json tagName --jq '.[].tagName' > /tmp/tags.txt \
-            || { echo "FAIL: could not list releases, so the versionCode floor cannot be read and a non-installable update could ship"; exit 1; }
-          TAG=$(grep -E '^prism-android-v[0-9]' /tmp/tags.txt | sort -V | tail -1 || true)
-          if [ -n "$TAG" ]; then
-            echo "newest published Android release: $TAG"
-            rm -rf /tmp/pubapk && mkdir -p /tmp/pubapk
-            gh release download "$TAG" --repo ${{ github.repository }} --pattern '*.apk' --dir /tmp/pubapk \
-              || { echo "FAIL: could not download the APK published under $TAG, so the versionCode floor cannot be read"; exit 1; }
-            APK=$(ls /tmp/pubapk/*.apk 2>/dev/null | head -1 || true)
-            test -n "$APK" || { echo "FAIL: $TAG carries no .apk, so the versionCode floor cannot be read"; exit 1; }
-            if [ -n "$APK" ]; then
-              CODE=$("$AAPT" dump badging "$APK" | head -1 | grep -oE "versionCode='[0-9]+'" | cut -d"'" -f2)
-              echo "published versionCode: $CODE; this build's version name $V derives $DERIVED"
-              if [ "$DERIVED" -le "$CODE" ]; then
-                echo "FAIL: versionCode $DERIVED (derived from version name $V) is not higher than the published $CODE, so the update would refuse to install over the app on his phone"
-                exit 1
-              fi
-            fi
-          else
-            echo "no published PRISM Android release yet; nothing to compare against"
-          fi
-
+          bash tools/release/versioncode-floor.sh --prefix prism-android-v --version-code "$DERIVED"
       - name: Stamp the version the release must carry
         shell: bash
         run: |
