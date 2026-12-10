@@ -386,3 +386,18 @@ jobs:
         run: python3 tools/ci/lint-tool-absence.py --self-test
       - name: Every gate asserts the tools it measures with
         run: python3 tools/ci/lint-tool-absence.py
+
+  # Two ways a gate row can be wrong about the thing it checks, both of which cost a row in two days: it
+  # read once and called that the state (the back row judged a stale process id, the landscape row judged
+  # a 412 taken mid configuration-change), or it was placed where a failing row before it meant it never
+  # ran at all (the ANR row). The existing findings are frozen and named as debt; the list may only shrink.
+  gate-rows:
+    name: A gate row that can be wrong about what it checks is named, not counted as green
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check still catches planted cases and still leaves correct rows alone
+        run: python3 tools/ci/lint-gate-rows.py --self-test
+      - name: No new row reads once and calls it the state, and none sits after the exit it guards
+        run: python3 tools/ci/lint-gate-rows.py
