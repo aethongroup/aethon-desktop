@@ -13,6 +13,14 @@ on:
         description: 'Create the GitHub release after a green build'
         type: boolean
         default: false
+      publish_artifact_run_id:
+        description: 'Publish the artifacts of this earlier run instead of building again. Use it after the installer run check has passed on those exact bytes: a rebuild is a different file, and "same commit" is not "same bytes".'
+        type: string
+        default: ''
+      expected_sha256:
+        description: 'The sha256 the Windows installer must have before it is published - the hash of the bytes that passed the run check. A mismatch refuses the publish.'
+        type: string
+        default: ''
 permissions:
   contents: write
 env:
@@ -22,6 +30,9 @@ env:
   SITE: https://aethonforge.pages.dev
 jobs:
   installers:
+    # When publishing an earlier run's artifact there is nothing to build: the whole point is that the
+    # published file is the file that was tested, not a second build of the same commit.
+    if: ${{ inputs.publish_artifact_run_id == '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -227,16 +238,63 @@ jobs:
           retention-days: 3
   publish:
     needs: installers
-    if: ${{ inputs.publish }}
+    # Runs when a build just succeeded, or when we were told to publish an earlier run's artifacts.
+    if: ${{ inputs.publish && (inputs.publish_artifact_run_id != '' || needs.installers.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Without this the "ask the download feed to rebuild" step below is a 403 and the job is red
+      # while the release it just created is fine - a verdict that disagrees with reality.
+      actions: write
     steps:
       - uses: actions/download-artifact@v4
+        if: ${{ inputs.publish_artifact_run_id == '' }}
         with:
           pattern: forge2-*
           merge-multiple: true
           path: out
+      - name: Carry the tested artifact instead of rebuilding it
+        if: ${{ inputs.publish_artifact_run_id != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p out
+          rid='${{ inputs.publish_artifact_run_id }}'
+          gh api "repos/${{ github.repository }}/actions/runs/$rid/artifacts" --jq '.artifacts[] | "\(.name) \(.archive_download_url)"' > /tmp/arts.txt
+          grep -q 'forge2-win' /tmp/arts.txt || { echo "REFUSING: run $rid has no forge2-win artifact, so the Windows installer was never tested"; exit 1; }
+          grep -q 'forge2-linux' /tmp/arts.txt || { echo "REFUSING: run $rid has no forge2-linux artifact"; exit 1; }
+          while read -r name url; do
+            case "$name" in
+              forge2-win|forge2-linux) ;;
+              *) continue ;;
+            esac
+            echo "carrying $name from run $rid"
+            curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -o "/tmp/$name.zip" "$url"
+            mkdir -p "/tmp/$name"
+            unzip -q "/tmp/$name.zip" -d "/tmp/$name"
+            cp -v "/tmp/$name"/* out/
+          done < /tmp/arts.txt
+          ls -l out
+      - name: The published installer must be the installer that was tested
+        shell: bash
+        env:
+          WANT: ${{ inputs.expected_sha256 }}
+        run: |
+          set -e
+          got=$(sha256sum out/FORGE-Setup.exe | cut -d' ' -f1)
+          echo "windows installer sha256: $got"
+          if [ -n "$WANT" ]; then
+            if [ "$got" != "$WANT" ]; then
+              echo "REFUSING: the installer in out/ hashes to $got and the run check passed $WANT."
+              echo "Those are two different files. Publishing this one would ship bytes nobody installed."
+              exit 1
+            fi
+            echo "hash matches the bytes that passed the run check"
+          else
+            echo "no expected_sha256 given, so the publish cannot say the published bytes are the tested bytes"
+          fi
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
