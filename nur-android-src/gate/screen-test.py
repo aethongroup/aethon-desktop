@@ -66,6 +66,17 @@ PLAY_ALL = ('<node class="android.widget.Button" text="\u0627\u0633\u062a\u0645\
             '\u0644\u0644\u0642\u0635\u0629 \u00b7 04:12" clickable="true" '
             'resource-id="app/playAll" bounds="[400,900][700,1000]" />')
 
+# Run 48663065620: the card chooser took the largest clickable region on the unscrolled home screen -
+# the Quran feature tile at 542,1233 - opened the surah index, found no play control there and reported
+# NOT MEASURED. The tile is a real region; it is just not a story. The stories list is below the fold,
+# so the route is to scroll to it, and the rule is that only a node the page names as a story card is
+# pressed.
+TILE = ('<node class="android.widget.Button" text="\u0627\u0644\u0642\u0631\u0622\u0646 '
+        '\u0627\u0644\u0643\u0631\u064a\u0645" clickable="true" resource-id="app/tile-quran" '
+        'bounds="[40,1100][1040,1400]" />')
+STORY_LOW = ('<node class="android.widget.Button" text="\u0642\u0635\u0629 \u0646\u0648\u062d" '
+             'clickable="true" resource-id="app/story-card-7" bounds="[40,1400][1040,1600]" />')
+
 CASES = [
     # name, nodes, mode, expected substring ("" means the chooser must print nothing)
     ("a card behind a Close control", CARD + CLOSE, "--first-card", "540 600"),
@@ -89,6 +100,12 @@ CASES = [
      "540 600 \u0642\u0635\u0629 \u0622\u062f\u0645 story-card"),
     ("a story screen that names no play control", GENERIC_UPPER, "--play-strict", ""),
     ("a story screen naming playAll", PLAY_ALL, "--play-strict", "550 950"),
+    # The unscrolled home screen: a tile is the biggest region on the glass, so the strict rule refuses
+    # it and the loose one takes it - which is the defect, planted, so the difference stays visible.
+    ("feature tiles only, no stories on the glass", TILE, "--story-card-strict", ""),
+    ("the loose rule takes a feature tile", TILE, "--story-card", "540 1250"),
+    ("a story card below the tiles", TILE + STORY_LOW, "--story-card-strict",
+     "540 1500 \u0642\u0635\u0629 \u0646\u0648\u062d story-card"),
 ]
 
 

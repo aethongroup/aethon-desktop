@@ -224,6 +224,13 @@ if [ -z "$AUDIO" ]; then
   # "no card" from a page with 0 nodes is a stub, and from a page with 40 nodes it is a real absence.
   CARD=""
   ANR_UNANSWERED=0
+  # The stories list is below the fold on the home screen. On run 48663065620 the chooser took the
+  # largest clickable region on the unscrolled page - the Quran feature tile at 542,1233 - opened the
+  # surah index, found no play control there and reported NOT MEASURED about a screen that was never a
+  # story. So the row scrolls to the stories list, and it presses only a node the page names as a story
+  # card: a tile is a region too, and the biggest region is the tile.
+  SCROLLS=0
+  MAX_SCROLLS=4
   for look in 1 2 3 4 5 6; do
     anr_guard ev/anr.xml
     case $? in
@@ -246,13 +253,20 @@ if [ -z "$AUDIO" ]; then
       dump_page ev/audio-home.xml || true
       N=$(sig ev/audio-home.xml | sed -n 's/^n=\([0-9]*\).*/\1/p'); N=${N:-0}
     fi
-    # --story-card, not --first-card: on run 48579307522 the nearest labelled node was "القرآن" at
-    # 542,1233 - a nav label - and the row opened it and then reported about audio on a screen
-    # that was never a story. A card is a large clickable region, and nothing else is one.
-    CARD=$(python3 nur-android-src/gate/screen.py --story-card ev/audio-home.xml 2>/dev/null)
-    if [ -n "$CARD" ]; then echo "    look $look: a card is on the page ($N text node(s))"; break; fi
-    echo "    look $look: no card yet ($N text node(s) on the screen); waiting for the page to draw"
-    sleep 4
+    # --story-card-strict, not --story-card: the loose rule takes the largest clickable region, and on
+    # 48663065620 that was the Quran tile. A story card is a node whose class or id says so, on the
+    # glass with real bounds, and nothing else is pressed.
+    CARD=$(python3 nur-android-src/gate/screen.py --story-card-strict ev/audio-home.xml 2>/dev/null)
+    if [ -n "$CARD" ]; then echo "    look $look: a story card is on the glass ($N text node(s) on the screen)"; break; fi
+    if [ "$SCROLLS" -lt "$MAX_SCROLLS" ]; then
+      SCROLLS=$((SCROLLS + 1))
+      echo "    look $look: no story card on the glass ($N text node(s)); scrolling down to the stories list (scroll $SCROLLS of $MAX_SCROLLS)"
+      adb shell input swipe 540 1500 540 600 400 >/dev/null 2>&1 || true
+      sleep 3
+    else
+      echo "    look $look: no story card on the glass after $SCROLLS scroll(s) ($N text node(s) on the screen)"
+      sleep 3
+    fi
   done
   if [ "$ANR_UNANSWERED" = 1 ]; then
     echo "    NOT MEASURED: the app was showing Android's 'not responding' dialog and it has no Wait control, so the page was never reached and the audio probe was never asked"
@@ -283,7 +297,7 @@ if [ -z "$AUDIO" ]; then
       echo "    NOT MEASURED: the story screen names no play control (playAll or playBtn), so nothing was pressed"
     fi
   else
-    echo "    NOT MEASURED: no story card - a large clickable region - was on the page, so nothing was opened"
+    echo "    NOT MEASURED: no node the page names as a story card was on the glass after $SCROLLS scroll(s), so nothing was opened"
   fi
   for i in $(seq 1 10); do
     adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true

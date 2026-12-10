@@ -10,6 +10,11 @@ Three questions, three modes, one parser:
   --story-card <dump>  a story card and nothing else: a large clickable region in the body, with one
                        whose class or id names a story card winning over any other. No text fallback -
                        a nav label is not a card, and a row that opened one measured nothing.
+  --story-card-strict <dump>
+                       only a node the page itself names as a story card, on the glass with real bounds.
+                       The home screen's feature tiles are large clickable regions too, so on an
+                       unscrolled page the loose rule takes the Quran tile - which is exactly what
+                       run 48663065620 did before it reported about audio on a surah index.
   --play <dump>        a play control if the page names one, otherwise the first tappable control in
                        the upper third, as `x y text`.
   --play-strict <dump> a control the page itself names as play, and nothing else. No fallback: on a
@@ -150,7 +155,7 @@ STORY_CARD_NAMES = ("story-card", "storycard", "story_card", "storycarditem")
 STOP_WORDS = ("إيقاف", "ايقاف", "pause", "stop")
 
 
-def story_card(nodes, height):
+def story_card(nodes, height, strict=False):
     """The story card itself, or nothing.
 
     On run 48579307522 the audio row opened "القرآن" at 542,1233 - a nav or label node, not a card -
@@ -182,6 +187,16 @@ def story_card(nodes, height):
         if any(w in (n["class"] or "").lower() or w in (n.get("id") or "").lower()
                for w in STORY_CARD_NAMES)
     ]
+    if strict:
+        # Nothing but a node the page names as a story card. The home screen draws its feature tiles as
+        # large clickable regions as well - on run 48663065620 the largest one was the Quran tile at
+        # 542,1233 - so on a page that has not been scrolled to the stories list, "the biggest region"
+        # is a tile that leads away from the stories. When no named card is on the glass the answer is
+        # nothing, and the row says NOT MEASURED instead of pressing a tile.
+        if not named:
+            return None
+        named.sort(key=lambda n: (-area_of(n), n["box"][1]))
+        return named[0]
     pool = named or big
     pool.sort(key=lambda n: (-area_of(n), n["box"][1]))
     return pool[0]
@@ -290,6 +305,9 @@ def main():
         why = "card"
     elif mode == "--story-card":
         found = story_card(nodes, height)
+        why = "story-card"
+    elif mode == "--story-card-strict":
+        found = story_card(nodes, height, strict=True)
         why = "story-card"
     elif mode == "--play-strict":
         found, why = play_control(nodes, height, strict=True)
