@@ -206,7 +206,7 @@ repaint_by_view() { # $1 = label -> what the window is doing, measured; the view
   # dump is still taken and its shape is printed, and no pairing is pretended,
   # and the thing actually measured is whether the pixels move: a window that repaints the same picture
   # and a window with something moving on it are different bugs and want different fixes.
-  local label="$1" a b draws vlines s1 s2
+  local label="$1" a b draws vlines s1 s2 draws_state draws_why
   adb shell dumpsys gfxinfo "$PKG" view-hierarchy 2>/dev/null | tr -d '\r' > "ev/ui-$label.gfx1.txt"
   sleep 3
   adb shell dumpsys gfxinfo "$PKG" view-hierarchy 2>/dev/null | tr -d '\r' > "ev/ui-$label.gfx2.txt"
@@ -214,16 +214,30 @@ repaint_by_view() { # $1 = label -> what the window is doing, measured; the view
   b=$(stat -c%s "ev/ui-$label.gfx2.txt" 2>/dev/null || echo 0)
   draws=$(grep -c 'Draw:' "ev/ui-$label.gfx1.txt" 2>/dev/null || true)
   vlines=$(grep -c 'ViewRootImpl\|views, ' "ev/ui-$label.gfx1.txt" 2>/dev/null || true)
-  case "${draws:-x}" in
-    ''|*[!0-9]*) note "  the Draw: field count at $label could not be read, so nothing about per-view drawing is claimed from this dump"; draws=0 ;;
-  esac
-  if [ "$draws" -gt 0 ]; then
+  # Three outcomes, not two. A count that could not be read is not a count of zero, and the old case here
+  # made it one: it set draws=0 and fell into the branch that prints "this Android build's gfxinfo carries
+  # no per-view draw count", which is a sentence about the build assembled out of a failure to read it. An
+  # empty dump is the same failure one step earlier - adb returned nothing and grep counted nothing - so it
+  # is unreadable too. Only a dump that came back with bytes and counted 0 is a measured zero.
+  if [ "$a" -eq 0 ] || [ "$b" -eq 0 ]; then
+    draws_state=unreadable
+    draws_why="the dump came back $a and $b bytes, so there was nothing to count"
+  else
+    case "$draws" in
+      ''|*[!0-9]*) draws_state=unreadable; draws_why="the Draw: field count could not be read as a number ('$draws')" ;;
+      0) draws_state=zero ;;
+      *) draws_state=nonzero ;;
+    esac
+  fi
+  if [ "$draws_state" = unreadable ]; then
+    note "  UNREADABLE: the per-view draw count at $label was not read ($draws_why), so nothing about per-view drawing is claimed from this dump and no zero is reported"
+  elif [ "$draws_state" = nonzero ]; then
     # Never seen from this Android build, and a parser written for a format nobody has read is how the
     # sentence this function used to print got made. If it ever appears, print it instead of pairing it.
     note "  the dump carries $draws 'Draw:' field(s), which this gate has not seen before; the first three are printed rather than paired:"
     grep -m3 'Draw:' "ev/ui-$label.gfx1.txt" | sed 's/^/    /'
   else
-    note "  the per-view render dump came back $a and $b bytes, $draws 'Draw:' field(s), $vlines view line(s): this Android build's gfxinfo carries no per-view draw count, so it cannot name the view. Nothing was named rather than a view being cleared."
+    note "  the per-view render dump came back $a and $b bytes, a measured 0 'Draw:' field(s), $vlines view line(s): this Android build's gfxinfo carries no per-view draw count, so it cannot name the view. Nothing was named rather than a view being cleared."
   fi
   adb exec-out screencap -p > "ev/ui-$label.px1.png" 2>/dev/null
   sleep 1
@@ -922,6 +936,10 @@ if [ -n "${LIB_TAPPED:-}" ]; then
     ui 02-home-again
     if [ -s ev/ui-02-home-again.xml ]; then
       HOME_DUMP=ev/ui-02-home-again.xml
+      # The healthy path has to say so. Gate #37 died here with the Home tab reached by its label and
+      # its dump on disk: this branch set the dump and left HOME_READY empty, so the guard fired on the
+      # one path where the instrument had worked. A flag that is only ever set to "no" is not a check.
+      HOME_READY=yes
       note "back on the Home tab by its label $HOME_BACK (ev/ui-02-home-again.xml)"
     else
       HOME_READY=no
