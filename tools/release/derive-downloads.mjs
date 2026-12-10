@@ -719,6 +719,34 @@ if (CHECK_LINKS) {
   // is not there, which is a real defect and will still be true in five minutes. So the first is
   // retried with backoff and the second is not, and the verdict says which happened. If retries run
   // out that is still a failure: a row nobody could check is not a row that checked out.
+  // A 404 from the download route is not proof the file is not there. On 2026-12-10 the row for
+  // forge/linux pointed at FORGE-Linux-x86_64.AppImage on forge-desktop-v1.0.27, the release listed that
+  // asset at exactly the row's size, and the route answered 404 - so the run failed with "names a file that
+  // is not there" while the file was there, and every product's regeneration died on it. The route caches
+  // and propagates; the release is the authority on what was published. So a 404 is only a mismatch when
+  // the release does not list the asset either. When it does list it, this is a route that has not caught up
+  // and it is retried like any other transient answer - and if it never catches up, the failure says which
+  // two things disagree instead of accusing the row.
+  const assetIndex = new Map();
+  async function releaseListsAsset(url) {
+    const m = /\/gh\/([^/]+)\/([^/]+)\/([^/]+)\/([^/?#]+)$/.exec(url);
+    if (!m) return null;
+    const [, owner, repo, tag] = m;
+    const key = owner + '/' + repo + '@' + tag;
+    if (assetIndex.has(key)) return assetIndex.get(key);
+    let names = null;
+    try {
+      const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/tags/${encodeURIComponent(tag)}`,
+        { headers });
+      if (res.ok) {
+        const body = await res.json();
+        names = new Set((body.assets || []).map((a) => a.name));
+      }
+    } catch (e) { names = null; }
+    assetIndex.set(key, names);
+    return names;
+  }
+
   const ATTEMPTS = 3;
   // 403 is deliberately not in this list: it is a verdict about the asset, not weather. If a 403 is
   // ever seen passing on a retry, this list is what is wrong, not the feed - a rate limiter that
@@ -773,8 +801,20 @@ if (CHECK_LINKS) {
         err = String((e && e.message) || e).slice(0, 140);
       }
       if (status === 200) { verdict = 'ok'; break; }
-      const transient = err !== '' || status === null || TRANSIENT_STATUS.has(status);
+      let transient = err !== '' || status === null || TRANSIENT_STATUS.has(status);
       detail = err !== '' ? err : `HTTP ${status}`;
+      if (!transient && status === 404) {
+        const names = await releaseListsAsset(url);
+        if (names && names.size) {
+          const file = decodeURIComponent(url.split('/').pop());
+          if (names.has(file)) {
+            transient = true;
+            detail = `HTTP 404 from the download route while the release lists ${file}`;
+          } else {
+            detail = `HTTP 404 and the release does not list ${file} (it carries ${[...names].join(', ')})`;
+          }
+        }
+      }
       if (!transient) { verdict = 'mismatch'; break; }
       if (attempt < ATTEMPTS) { retried++; await sleep(400 * attempt + Math.floor(Math.random() * 250)); }
       else verdict = 'unfetchable';
@@ -783,6 +823,9 @@ if (CHECK_LINKS) {
       mismatch++;
       console.log(`MISMATCH ${product}/${os} names a file that is not there: ${detail} ${url}`);
       console.error(`FAIL: the feed row ${product}/${os} names a file that is not there (${detail}). That is about the feed, not the network, so it was not retried.`);
+      if (/^HTTP 404 from the download route/.test(detail)) {
+        console.error(`FAIL: the release lists the file and the download route still answers 404 after ${ATTEMPTS} attempts. The row is right and the route is wrong; the two disagree about ${url}`);
+      }
       process.exit(1);
     }
     if (verdict === 'ok') {
