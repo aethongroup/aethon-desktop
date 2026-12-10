@@ -118,6 +118,10 @@ jobs:
             adb shell "setprop persist.sys.locale ar-EG"
             adb shell "setprop ctl.restart zygote" || true
             sleep 25
+            # The app remembers the language it was last set to, and arabic_check.py leaves it on fr after
+            # its switch test. A capture taken now would answer in French - the wrong question - so the
+            # app's own state is cleared and it starts again from the device locale, which is ar-EG here.
+            adb shell pm clear dev.aethongroup.prism || true
             adb shell am force-stop dev.aethongroup.prism || true
             adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
             sleep 12

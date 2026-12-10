@@ -44,8 +44,11 @@ def main():
     d = json.loads(raw)
     print("LEGAL ROW %s %s" % (d.get("lang"), json.dumps(d, ensure_ascii=False)))
     links = d.get("links") or []
-    ok = bool(d.get("found")) and not d.get("hidden") and (d.get("w") or 0) > 0 and (d.get("h") or 0) > 0 and len(links) >= 2
-    print("LEGAL ROW: %s lang=%s box %sx%s links %d" % ("PASS" if ok else "FAIL", d.get("lang"), d.get("w"), d.get("h"), len(links)))
+    # The page's own language is part of the measurement: a row measured on the French page says nothing
+    # about the Arabic one, and the app follows its stored language before the device's.
+    ok = (bool(d.get("found")) and not d.get("hidden") and (d.get("w") or 0) > 0 and (d.get("h") or 0) > 0
+          and len(links) >= 2 and d.get("lang") == "ar")
+    print("LEGAL ROW: %s lang=%s (must be ar) box %sx%s links %d" % ("PASS" if ok else "FAIL", d.get("lang"), d.get("w"), d.get("h"), len(links)))
     return 0 if ok else 1
 
 
