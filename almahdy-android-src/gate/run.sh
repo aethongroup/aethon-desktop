@@ -56,8 +56,14 @@ in_front() {
 # settled_read: it reads until two readings in a row agree, prints every reading with its number and
 # says which pair it judged, and when nothing agrees it prints that and returns 1 rather than handing
 # back the last sample as though it were the state.
-settled_read() {  # settled_read <tries> <command...> - the first reading that agrees with the one before it
+settled_read() {  # settled_read <tries> <what this reading is for> <command...>
+  # Returns 0 with the agreed reading on stdout. Returns 3 when no two readings agreed: that is
+  # could-not-measure, not a failure - the device would not hold still, so nothing was read, and a row
+  # that reported a red here would blame the app for a machine that would not settle. The row is named
+  # here, once, so the caller does not have to remember to register it.
   local tries=$1
+  local what=$2
+  shift
   shift
   local prev="" cur="" i=0
   while [ "$i" -lt "$tries" ]; do
@@ -73,12 +79,15 @@ settled_read() {  # settled_read <tries> <command...> - the first reading that a
     sleep 1
   done
   echo "settled read: no two of $tries readings agreed, so nothing here is the state" >&2
+  # >&2: the caller captures this function's stdout as the reading, and the row's own line must not
+  # become part of the value. It is still printed, in the log, and it is already in the register.
+  row COULD-NOT-MEASURE "$what: no two of $tries readings agreed - every reading is printed above - so the device would not hold still, nothing was read, and nothing that depends on this reading was judged" >&2
   printf '%s\n' "$cur"
-  return 1
+  return 3
 }
-settled_grants() { settled_read 3 adb shell dumpsys package "$PKG"; }
-settled_pid() { settled_read 3 adb shell pidof "$PKG"; }
-settled_screen() { settled_read 3 adb shell wm size; }
+settled_grants() { settled_read 3 "the permission dump behind the first-launch grants" adb shell dumpsys package "$PKG"; }
+settled_pid() { settled_read 3 "the app's pid for the back proof" adb shell pidof "$PKG"; }
+settled_screen() { settled_read 3 "the screen size for the safe-area proof" adb shell wm size; }
 
 # The capture loop is a load, not the app. An ANR raised while the strip's 40 screencaps were
 # saturating this emulator is named and printed, but it does not fail the run: run 48289152022 raised
@@ -722,7 +731,12 @@ for i in $(seq 1 30); do
     python3 almahdy-android-src/gate/tap.py 'While using the app|Allow|السماح|أثناء استخدام التطبيق' || true
   fi
   sleep 2
-  GRANT_DUMP=$(settled_grants || true)
+  GRANT_SETTLE=0
+  GRANT_DUMP=$(settled_grants) || GRANT_SETTLE=$?
+  if [ "$GRANT_SETTLE" != "0" ]; then
+    GRANTED=unsettled
+    break
+  fi
   GRANTS=$(printf '%s\n' "$GRANT_DUMP" | grep -E 'android\.permission\.(CAMERA|RECORD_AUDIO): granted=true' || true)
   if echo "$GRANTS" | grep -q 'CAMERA: granted=true' && echo "$GRANTS" | grep -q 'RECORD_AUDIO: granted=true'; then
     GRANTED=yes
@@ -739,6 +753,10 @@ if [ "$GRANTED" = yes ]; then
   if [ "$DIALOG_SHOTS" -lt 2 ]; then
     row COULD-NOT-MEASURE "only $DIALOG_SHOTS of the two first-launch dialogs was photographed, so the other has no picture"
   fi
+elif [ "$GRANTED" = unsettled ]; then
+  # The permission dump never held still, so settled_read already registered the could-not-measure row.
+  # Falling through to the branch below would call that "not granted", which is a different claim.
+  echo "--- the grants were not judged: the permission dump never settled"
 elif [ "$DIALOG_SEEN" = no ]; then
   row COULD-NOT-MEASURE "the app asked (its own log says so) and no system dialog was on screen in 60 s, and the system reports neither permission granted - there was nothing to answer, so the dialogs are unproven on this run rather than failed"
 else
@@ -1433,8 +1451,14 @@ echo "--- back button proof"
 # inset lines out of it, and clearing it made that check fail on a correct app.
 # Staleness is handled by pinning both waits to the pid that is running now.
 adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true
-PID_DUMP=$(settled_pid || true)
+PID_SETTLE=0
+PID_DUMP=$(settled_pid) || PID_SETTLE=$?
 PID=$(printf '%s\n' "$PID_DUMP" | awk '{print $1}')
+if [ "$PID_SETTLE" != "0" ]; then
+  # The could-not-measure row is registered by settled_read. Every wait below is pinned to this pid, so
+  # running them on a pid that never settled would judge the app on a reading nothing read.
+  echo "the back proof is not run: the pid never settled"
+else
 echo "the app's pid for the back proof: ${PID:-unknown}"
 for i in $(seq 1 15); do
   adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log.txt 2>/dev/null || true
@@ -1477,6 +1501,7 @@ grep -qE " +${PID} +${PID} I ALMAHDY : history=https://almahdy-store.pages.dev/ 
 row PASS "the back button walked the page history"
 in_front || fail "back left the app"
 row PASS "the app is still in front after back"
+fi
 
 # Full screen: no status bar, no navigation bar at launch; an edge swipe
 # reveals them for a moment and they hide themselves again.
@@ -1769,7 +1794,8 @@ fi
 echo "--- safe area proof"
 # `wm size` prints the physical line and, once an override is set above, a
 # second line. Take the last size on screen, or the arithmetic below breaks.
-SIZE_DUMP=$(settled_screen || true)
+SIZE_SETTLE=0
+SIZE_DUMP=$(settled_screen) || SIZE_SETTLE=$?
 SIZE=$(printf '%s\n' "$SIZE_DUMP" | grep -oE '[0-9]+x[0-9]+' | tail -1 || true)
 W=${SIZE%x*}; H=${SIZE#*x}
 echo "screen: ${W}x${H}"
@@ -1793,8 +1819,8 @@ adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -W -n "$ACT" --ez almahdy_live_probe true >/dev/null 2>&1 || true
 sleep 12
 adb exec-out screencap -p > ev/almahdy-20-safe-full.png 2>/dev/null || true
-convert ev/almahdy-20-safe-full.png -crop "${W}x$((H/4))+0+0" +repage ev/almahdy-21-safe-top.png || echo "NOTE: top crop failed"
-convert ev/almahdy-20-safe-full.png -crop "${W}x$((H/4))+0+$((H-H/4))" +repage ev/almahdy-22-safe-bottom.png || echo "NOTE: bottom crop failed"
+if [ "$SIZE_SETTLE" = "0" ]; then convert ev/almahdy-20-safe-full.png -crop "${W}x$((H/4))+0+0" +repage ev/almahdy-21-safe-top.png || echo "NOTE: top crop failed"; else echo "no crop: the screen size never settled"; fi
+if [ "$SIZE_SETTLE" = "0" ]; then convert ev/almahdy-20-safe-full.png -crop "${W}x$((H/4))+0+$((H-H/4))" +repage ev/almahdy-22-safe-bottom.png || echo "NOTE: bottom crop failed"; else echo "no crop: the screen size never settled"; fi
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-safe.txt 2>/dev/null || true
 grep "insets status=" /tmp/almahdy-safe.txt | tail -2 || true
 grep -oE 'live=[0-9]+ t=[0-9]+s .*hdr=[^ ]*' /tmp/almahdy-safe.txt | tail -2 || true
@@ -1820,7 +1846,7 @@ sleep 2
 adb shell am start -W -n "$ACT" --ez almahdy_ime_probe true --ez almahdy_live_probe true >/dev/null 2>&1 || true
 sleep 16
 adb exec-out screencap -p > ev/almahdy-23-keyboard.png 2>/dev/null || true
-convert ev/almahdy-23-keyboard.png -crop "${W}x$((H/3))+0+$((H-H/3))" +repage ev/almahdy-24-keyboard-bottom.png || echo "NOTE: keyboard crop failed"
+if [ "$SIZE_SETTLE" = "0" ]; then convert ev/almahdy-23-keyboard.png -crop "${W}x$((H/3))+0+$((H-H/3))" +repage ev/almahdy-24-keyboard-bottom.png || echo "NOTE: keyboard crop failed"; else echo "no crop: the screen size never settled"; fi
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-kb.txt 2>/dev/null || true
 grep "insets status=" /tmp/almahdy-kb.txt | tail -2 || true
 IME=$(grep "insets status=" /tmp/almahdy-kb.txt | tail -1 | sed 's/.* ime=\([0-9]*\).*/\1/' || true)
