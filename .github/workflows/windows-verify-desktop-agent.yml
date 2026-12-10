@@ -206,64 +206,46 @@ jobs:
           # The call, not just the capability. AvailableRecognizerLanguages is the engine's own list of what
           # it can build, so a tag in that list and a null from TryCreateFromLanguage is a contradiction -
           # and a contradiction is usually about which object was handed in, not about what is installed.
-          # Each row below is a different object, so the step can say which one this machine accepts
+          # Each shape asks with a different object, so the step can say which one this machine accepts
           # instead of leaving one null to stand for the whole OCR path.
+          #
+          # These shapes used to run inline in this step, whose shell is pwsh, and pwsh cannot load the WinRT
+          # projection they need: run 48446330237 recorded "Unable to find type [Windows.Media.Ocr.OcrEngine,
+          # Windows.Foundation, ContentType=WindowsRuntime]" for every shape, while the row that uses the
+          # product's own call, through powershell.exe 5.1, built an ar-SA recognizer and read 63 lines on the
+          # same machine minutes later. The probe now runs where the product runs, from verify/ocr-shapes.ps1
+          # through powershell.exe, and it reports the host it ran in.
           $shapes = @()
           $basicTried = '(not needed)'
+          $shapeWorks = $false
+          $probeHost = 'unknown'
+          $probeFile = Join-Path $env:RUNNER_TEMP 'ocr-shapes.json'
           try {
-            [void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
-            [void][Windows.Globalization.Language, Windows.Foundation, ContentType = WindowsRuntime]
-            try {
-              $langA = [Windows.Globalization.Language]::new('ar-SA')
-              $eA = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($langA)
-              if ($eA) { $shapes += ('constructed Language(ar-SA) -> engine for ' + $eA.RecognizerLanguage.LanguageTag) } else { $shapes += 'constructed Language(ar-SA) -> null' }
-            } catch { $shapes += ('constructed Language(ar-SA) -> threw: ' + $_.Exception.Message) }
-            try {
-              $langB = @([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | Where-Object { $_.LanguageTag -eq 'ar-SA' }) | Select-Object -First 1
-              if ($null -eq $langB) { $shapes += 'enumerated ar-SA object -> the engine lists no ar-SA' }
-              else {
-                $eB = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($langB)
-                if ($eB) { $shapes += ('enumerated ar-SA object -> engine for ' + $eB.RecognizerLanguage.LanguageTag) } else { $shapes += 'enumerated ar-SA object -> null' }
-              }
-            } catch { $shapes += ('enumerated ar-SA object -> threw: ' + $_.Exception.Message) }
-            try {
-              $langC = [Windows.Globalization.Language]'ar-SA'
-              $eC = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($langC)
-              if ($eC) { $shapes += ('cast from string -> engine for ' + $eC.RecognizerLanguage.LanguageTag) } else { $shapes += 'cast from string -> null' }
-            } catch { $shapes += ('cast from string -> threw: ' + $_.Exception.Message) }
-            try {
-              $eD = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
-              if ($eD) { $shapes += ('user profile -> engine for ' + $eD.RecognizerLanguage.LanguageTag) } else { $shapes += 'user profile -> null' }
-            } catch { $shapes += ('user profile -> threw: ' + $_.Exception.Message) }
-          } catch { $shapes += ('the WinRT OCR types could not be loaded: ' + $_.Exception.Message) }
-          $shapeWorks = [bool](@($shapes) -match 'engine for')
-          # If no object shape worked, the pack is the next thing that could be missing. It is installed
-          # once, the same object pass runs again, and the row says which of the two states it was in -
-          # pack alone, or pack plus a process started after it. A new logon session cannot be created in
-          # CI, so that is stated as a limit rather than tested.
-          if (-not $createAr -and -not $shapeWorks) {
-            $basic = @(Get-WindowsCapability -Online -Name 'Language.Basic~~~ar*')
-            if ($basic.Count -gt 0) {
-              $basicName = [string]$basic[0].Name
-              try {
-                $rb = Add-WindowsCapability -Online -Name $basicName -ErrorAction Stop
-                $basicTried = $basicName + ' -> ok, restart needed: ' + [string]$rb.RestartNeeded
-              } catch { $basicTried = $basicName + ' -> failed: ' + $_.Exception.Message }
-              try {
-                $langE = @([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | Where-Object { $_.LanguageTag -eq 'ar-SA' }) | Select-Object -First 1
-                if ($langE) {
-                  $eE = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($langE)
-                  if ($eE) { $shapes += ('basic pack installed, enumerated ar-SA -> engine for ' + $eE.RecognizerLanguage.LanguageTag) } else { $shapes += 'basic pack installed, enumerated ar-SA -> null' }
-                } else { $shapes += 'basic pack installed, the engine still lists no ar-SA' }
-              } catch { $shapes += ('basic pack installed -> threw: ' + $_.Exception.Message) }
-              $shapeWorks = [bool](@($shapes) -match 'engine for')
-            } else { $basicTried = 'this image lists no Language.Basic~~~ar* capability' }
-          }
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./verify/ocr-shapes.ps1 -OutFile $probeFile | Out-Null
+            if (Test-Path $probeFile) {
+              $shp = Get-Content -Raw $probeFile | ConvertFrom-Json
+              $shapes = @($shp.Shapes); $shapeWorks = [bool]$shp.ShapeWorks; $basicTried = [string]$shp.BasicTried; $probeHost = [string]$shp.Host
+            } else { $shapes += 'the shape probe wrote no answer file, so no shape was measured' }
+          } catch { $shapes += ('the shape probe could not be run in the product host: ' + $_.Exception.Message) }
+          # A probe nobody has seen say no is not a probe. The same file, asked for a language no pack on this
+          # image carries, must come back with no engine; if it produces one it is not measuring the language at
+          # all, and this step goes red saying so rather than trusting the ar-SA answer beside it.
+          $planted = '(not run)'
+          $plantedFile = Join-Path $env:RUNNER_TEMP 'ocr-shapes-planted.json'
+          try {
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./verify/ocr-shapes.ps1 -Language zz-ZZ -OutFile $plantedFile | Out-Null
+            if (Test-Path $plantedFile) {
+              $pl = Get-Content -Raw $plantedFile | ConvertFrom-Json
+              if ([bool]$pl.ShapeWorks) { $planted = 'FAILED: a language no pack carries produced an engine, so the probe does not measure the language' }
+              else { $planted = 'the probe said no to zz-ZZ, as it must' }
+            } else { $planted = 'FAILED: the planted run wrote no answer file' }
+          } catch { $planted = ('FAILED: the planted run could not be started: ' + $_.Exception.Message) }
           # A recognizer that can be constructed is not Arabic text read out of a screenshot, and this row
           # is only worth having if it proves the second thing. So the product call is asked again - it is
           # the call the app makes - and if it can build an engine the row puts an image with Arabic on it
           # through that same call and looks at what came back.
           $ocrText = ''
+          $ocrLines = 0
           $ocrRead = '(not attempted: the app''s call could not build an engine)'
           $ocrHasArabic = $false
           # An instrument that threw is not a product that failed. The two are kept apart below, because a
@@ -291,6 +273,7 @@ jobs:
               $ocr = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./ps/ocr.ps1 -Path $img -Lang ar | ConvertFrom-Json
               if ($ocr.ok) {
                 $ocrText = (($ocr.lines | ForEach-Object { $_.text }) -join ' ').Trim()
+                $ocrLines = @($ocr.lines).Count
                 $ocrRead = 'the app''s own call read: ' + $(if ($ocrText) { $ocrText } else { '(no text)' })
                 $ocrHasArabic = [bool]($ocrText -match '[\u0600-\u06FF]')
               } else {
@@ -308,9 +291,9 @@ jobs:
           }
           if (-not $createAr) {
             if ($shapeWorks) {
-              $verdict = 'OCR verdict: this machine can build an ar-SA recognizer and the call the app makes cannot. The capability is not the problem; the call shape is, and the shape that works is named above.'
+              $verdict = 'OCR verdict: this machine can build an ar-SA recognizer and the capability probe the app uses cannot. Two different questions, so this is a probe disagreement rather than a claim about what the app can read: ps/ocr.ps1 -Languages, in the product host ' + $probeHost + ', reports no engine, while the shapes named above build one. Run 48446330237 showed the same split from the other side - row-ocr read Arabic through the app''s own -Path call while the probe said no - so the next thing to measure is the -Path call in this state, not the capability list.'
             } elseif ($capName) {
-              $verdict = 'OCR verdict: NOT MEASURED on this runner. No call shape this step tried could build an ar-SA recognizer, and the engine lists ' + ($langs -join ', ') + '. That is a fact about this runner, not about LUCID: the behaviour this gate controls - that the app says it cannot read instead of claiming it read - is measured by the unit rows and passes.'
+              $verdict = 'OCR verdict: NOT MEASURED. No call shape this step tried, in the product host ' + $probeHost + ', could build an ar-SA recognizer, and the engine lists ' + ($langs -join ', ') + '. The host is on this line because run 48446330237 showed the same sentence was true of pwsh and false of the product: a probe in the wrong host answers a question nobody asked. That is not a fact about LUCID either way: the behaviour this gate controls - that the app says it cannot read instead of claiming it read - is measured by the unit rows and passes.'
             } else {
               $verdict = 'OCR verdict: this image offers no Arabic OCR capability at all, so there is nothing to install. The ocr row is the truth for this machine.'
             }
@@ -328,9 +311,13 @@ jobs:
             ('Asked through: ' + $engineHost), '',
             ('Engine languages after the install: ' + ($langs -join ', ')), '',
             ('ar-SA recognizer created by the app''s call: ' + $createAr), '',
-            ('Call shapes tried: ' + ($shapes -join ' | ')), '',
+            ('Call shapes tried in the product host: ' + ($shapes -join ' | ')), '',
+            ('Shape probe host: ' + $probeHost), '',
+            ('Planted fault: ' + $planted), '',
             ('Basic pack: ' + $basicTried), '',
             ('Image round trip: ' + $ocrRead), '',
+            ('Lines read back: ' + $ocrLines), '',
+            ('Text read back: ' + $(if ($ocrText) { $ocrText } else { '(none)' })), '',
             ('Not tested: a new logon session, which CI cannot create; this step is a new process started after the install'), '',
             $verdict, '')
           Write-Output ($md -join "`n")
@@ -339,7 +326,7 @@ jobs:
           # can see: the job page shows annotations, and the summary body does not
           # come back to an unauthenticated reader at all. One line, so the four
           # answers can be read from outside the org.
-          $annotation = 'attempted: ' + ($tried -join '; ') + ' | before: ' + $inventory + ' | after: ' + $inventoryAfter + ' | restart: ' + $restartText + ' | engine: ' + ($langs -join ', ') + ' | create_ar: ' + $createAr + ' | shapes: ' + ($shapes -join ' | ') + ' | basic: ' + $basicTried
+          $annotation = 'lang: ar | lines: ' + $ocrLines + ' | text: ' + (($ocrText -replace '\s+', ' ').Trim()) + ' | attempted: ' + ($tried -join '; ') + ' | before: ' + $inventory + ' | after: ' + $inventoryAfter + ' | restart: ' + $restartText + ' | engine: ' + ($langs -join ', ') + ' | create_ar: ' + $createAr + ' | shapes: ' + ($shapes -join ' | ') + ' | shape_host: ' + $probeHost + ' | planted: ' + $planted + ' | basic: ' + $basicTried
           Write-Output ('::notice title=OCR verdict::' + $verdict + ' || ' + $annotation)
           # The step's own claim is what it verified. It is best effort, so a pack
           # that will not install does not colour the build - but it may not report
@@ -355,6 +342,8 @@ jobs:
           $state = 'passed'
           if (-not $createAr) { if ($shapeWorks) { $state = 'failed' } else { $state = 'not measured' } }
           elseif (-not $ocrHasArabic) { if ($ocrInstrumentFailed) { $state = 'not measured' } else { $state = 'failed' } }
+          # A probe that cannot say no cannot say yes either: the planted run outranks everything above.
+          if ($planted -like 'FAILED*') { $state = 'failed' }
           New-Item -ItemType Directory -Force -Path ($env:RUNNER_TEMP + '/verdicts') | Out-Null
           Set-Content -Path ($env:RUNNER_TEMP + '/verdicts/ocr.txt') -Value $state
           Write-Output ('::notice title=VERDICT:ocr::' + $state + ' || ' + $verdict)
