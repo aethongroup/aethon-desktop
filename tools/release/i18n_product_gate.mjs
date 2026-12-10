@@ -1,0 +1,196 @@
+/* Per-product i18n served gate.
+ *
+ * One row per product, and each row is product-local: the languages a product offers in its picker must be
+ * the languages it ships a pack for, and no offered language may show non-brand English. It deliberately
+ * does not compare products to each other - their lists differ today and will converge later - so a
+ * divergence between two products is printed as information, never as a failure.
+ *
+ * What fails a row:
+ *   - a language in the picker with no pack behind it (a reader who picks it sees English)
+ *   - a language whose pack leaves English in a slot where English is not a brand or a technical token
+ *
+ * What does not fail a row: a pack with no picker entry, and two products offering different sets.
+ *
+ *   node tools/release/i18n_product_gate.mjs
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { keptSourceWords } from './prism-i18n-value-rules.mjs';
+
+const ROOT = process.cwd();
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const exists = (p) => fs.existsSync(path.join(ROOT, p));
+
+/* First balanced [...] after an anchor, so a picker array can be read without evaluating the page. */
+function arrayAfter(text, anchor) {
+  const at = text.indexOf(anchor);
+  if (at < 0) return null;
+  const start = text.indexOf('[', at);
+  if (start < 0) return null;
+  let depth = 0;
+  for (let i = start; i < text.length; i++) {
+    if (text[i] === '[') depth++;
+    else if (text[i] === ']') { depth--; if (!depth) return text.slice(start, i + 1); }
+  }
+  return null;
+}
+
+const pairsFrom = (raw) => {
+  if (!raw) return [];
+  const out = [];
+  for (const m of raw.matchAll(/\[\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]*)['"]/g)) out.push({ code: m[1], name: m[2] });
+  return out;
+};
+
+/* Every offered locale that has no pack, and every pack slot that shows English beyond brand names. */
+function judge(product) {
+  const problems = [];
+  const info = [];
+  /* English is the source language: it needs no pack. */
+  const missing = product.offered.filter((o) => !product.packs.has(o.code) && !/^en(-|$)/.test(o.code));
+  if (missing.length) problems.push(`${missing.length} of ${product.offered.length} offered locales have no pack (${missing.slice(0, 6).map((m) => m.code).join(' ')}${missing.length > 6 ? ' ...' : ''})`);
+  let english = 0;
+  const perLocale = [];
+  for (const o of product.offered) {
+    const pack = product.packs.get(o.code);
+    if (!pack) continue;
+    const base = o.code.split('-')[0];
+    let kept = 0;
+    for (const src of product.sources) {
+      const v = pack[src];
+      if (typeof v !== 'string' || !v.trim()) continue;
+      if (v.trim() === src.trim() && keptSourceWords(base, src).length) kept++;
+    }
+    english += kept;
+    if (kept) perLocale.push(`${o.code} ${kept}`);
+  }
+  if (english) problems.push(`${english} slot(s) across ${perLocale.length} locale(s) show English that is not a brand (worst: ${perLocale.sort((a, b) => parseInt(b.split(' ')[1]) - parseInt(a.split(' ')[1])).slice(0, 6).join(', ')})`);
+  const unoffered = [...product.packs.keys()].filter((c) => !product.offered.some((o) => o.code === c));
+  if (unoffered.length) info.push(`${unoffered.length} pack(s) not in the picker (${unoffered.slice(0, 8).join(' ')})`);
+  return { problems, info };
+}
+
+/* ---- adapters: one per product, each returns { offered, packs, sources } ---- */
+
+function prism() {
+  const dir = 'prism/desk-src/app/i18n';
+  const manifest = JSON.parse(read(path.join(dir, 'index.json')));
+  const offered = (manifest.languages || []).map((code) => ({ code, name: code }));
+  const packs = new Map();
+  for (const f of fs.readdirSync(path.join(ROOT, dir))) {
+    if (!f.endsWith('.json') || f === 'index.json') continue;
+    packs.set(f.replace('.json', ''), JSON.parse(fs.readFileSync(path.join(ROOT, dir, f), 'utf8')));
+  }
+  /* The two inline dictionaries live in the page itself, not on disk, so they are packs too. */
+  const html = read('prism/desk-src/app/index.html');
+  const at = html.indexOf('const I18N=');
+  if (at >= 0) {
+    const start = html.indexOf('{', at);
+    let depth = 0;
+    for (let i = start; i < html.length; i++) {
+      if (html[i] === '{') depth++;
+      else if (html[i] === '}') { depth--; if (!depth) { const obj = new Function('return ' + html.slice(start, i + 1))(); for (const code of Object.keys(obj)) if (!packs.has(code)) packs.set(code, obj[code]); break; } }
+    }
+  }
+  const sources = Object.keys(packs.get('en') || {});
+  return { offered, packs, sources, dir, pickerNote: 'picker comes from i18n/index.json, generated from the packs on disk and the page dictionaries' };
+}
+
+function lucid() {
+  const src = read('lucid-web/i18n.js');
+  const ctx = { window: {} };
+  vm.createContext(ctx);
+  vm.runInContext(src, ctx);
+  const offered = (ctx.window.LUCID_LANGS || []).map(([code, name]) => ({ code, name }));
+  const sources = ctx.window.LUCID_SRC || [];
+  const packs = new Map();
+  const dir = 'lucid-web/i18n';
+  for (const f of fs.readdirSync(path.join(ROOT, dir))) {
+    if (!f.endsWith('.js') || ['folder-seeds.js', 'en.js'].includes(f)) continue;
+    const c = { window: {} };
+    vm.createContext(c);
+    try { vm.runInContext(fs.readFileSync(path.join(ROOT, dir, f), 'utf8'), c); } catch (e) { continue; }
+    const T = c.window.LUCIDTR || {};
+    const code = Object.keys(T)[0];
+    if (code) packs.set(code, T[code]);
+  }
+  return { offered, packs, sources, dir };
+}
+
+function eon() {
+  const src = read('eon-web/i18n/index.js');
+  const offered = pairsFrom(arrayAfter(src, 'EONLANGS=')).filter((o) => o.code !== 'en');
+  const packs = new Map();
+  const dir = 'eon-web/i18n';
+  for (const f of fs.readdirSync(path.join(ROOT, dir))) {
+    if (!f.endsWith('.js') || ['index.js', 'provenance.js'].includes(f)) continue;
+    const c = { window: {} };
+    vm.createContext(c);
+    try { vm.runInContext(fs.readFileSync(path.join(ROOT, dir, f), 'utf8'), c); } catch (e) { continue; }
+    const T = c.window.EONTR || {};
+    const code = Object.keys(T)[0] || f.replace('.js', '');
+    packs.set(code, T[code] || T);
+  }
+  const any = [...packs.values()][0] || {};
+  return { offered, packs, sources: Object.keys(any), dir };
+}
+
+function forgeSite() {
+  const dir = 'forge-site/i18n';
+  const packs = new Map();
+  for (const f of fs.readdirSync(path.join(ROOT, dir))) {
+    if (!f.endsWith('.json')) continue;
+    packs.set(f.replace('.json', ''), JSON.parse(fs.readFileSync(path.join(ROOT, dir, f), 'utf8')));
+  }
+  const sources = Object.keys(packs.get('ar') || packs.get('en') || {});
+  return { offered: [...packs.keys()].map((code) => ({ code, name: code })), packs, sources, dir, pickerNote: 'the picker is built from the pack directory' };
+}
+
+function cortexDesk() {
+  const dir = 'cortex/desk-src/app/i18n';
+  const packs = new Map();
+  for (const f of fs.readdirSync(path.join(ROOT, dir))) {
+    if (!f.endsWith('.json') || ['index.json', 'notice.json'].includes(f)) continue;
+    packs.set(f.replace('.json', ''), JSON.parse(fs.readFileSync(path.join(ROOT, dir, f), 'utf8')));
+  }
+  const sources = Object.keys(packs.get('en') || {});
+  return { offered: [...packs.keys()].map((code) => ({ code, name: code })), packs, sources, dir, pickerNote: 'no picker list found in the desk page, so the pack directory is the offer' };
+}
+
+const PRODUCTS = [
+  ['PRISM', prism],
+  ['LUCID', lucid],
+  ['EON', eon],
+  ['FORGE site', forgeSite],
+  ['CORTEX desk', cortexDesk],
+];
+
+let failed = 0;
+const offeredSets = [];
+for (const [name, build] of PRODUCTS) {
+  let p;
+  try { p = build(); } catch (e) { console.log(`${name.padEnd(12)} RED    could not be read: ${String(e.message).slice(0, 80)}`); failed++; continue; }
+  const { problems, info } = judge(p);
+  const verdict = problems.length ? 'RED' : 'PASS';
+  if (problems.length) failed++;
+  console.log(`${name.padEnd(12)} ${verdict.padEnd(6)} ${p.offered.length} offered, ${p.packs.size} pack(s), ${p.sources.length} source string(s)${p.pickerNote ? ' - ' + p.pickerNote : ''}`);
+  for (const x of problems) console.log(`${''.padEnd(19)} FAIL  ${x}`);
+  for (const x of info) console.log(`${''.padEnd(19)} note  ${x}`);
+  offeredSets.push([name, new Set(p.offered.map((o) => o.code.split('-')[0]))]);
+}
+
+/* Divergences between products are information, never a failure: their lists differ today and converge later. */
+console.log('\nDivergences (information, not failures):');
+for (let i = 0; i < offeredSets.length; i++) {
+  for (let j = i + 1; j < offeredSets.length; j++) {
+    const [a, A] = offeredSets[i];
+    const [b, B] = offeredSets[j];
+    const onlyA = [...A].filter((c) => !B.has(c)).sort();
+    const onlyB = [...B].filter((c) => !A.has(c)).sort();
+    if (onlyA.length || onlyB.length) console.log(`  ${a} vs ${b}: ${a} has ${onlyA.length} not in ${b} (${onlyA.slice(0, 8).join(' ')}${onlyA.length > 8 ? ' ...' : ''}), ${b} has ${onlyB.length} not in ${a} (${onlyB.slice(0, 8).join(' ')}${onlyB.length > 8 ? ' ...' : ''})`);
+  }
+}
+console.log(failed ? `\nVERDICT FAIL [i18n per product]: ${failed} product row(s) red` : '\nVERDICT PASS [i18n per product]');
+process.exit(failed ? 1 : 0);
