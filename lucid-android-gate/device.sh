@@ -148,6 +148,24 @@ pill_window_state() {
   adb shell dumpsys SurfaceFlinger --list 2>/dev/null | grep -ai -e "$PKG" | head -4 | sed 's/^/    layer: /'
 }
 
+
+# What the window service says about whether the system is hiding the pill, at one named checkpoint, and
+# what is in front. Device gate 48594806011 had a window that existed and drew nothing, with
+# mPolicyVisibility=false and mForceHideNonSystemOverlayWindow=true: the system was hiding it. A protected
+# screen hiding overlays is Android's design and stays, so the row has to be able to tell "hidden by
+# policy" from "not drawn". Every checkpoint prints the same fields, so two checkpoints can be compared.
+policy_flags() {
+  windows_dump
+  local blk
+  cp "$EV/windows.txt" "$EV/windows-$1.txt" 2>/dev/null
+  blk=$(awk -v pkg="$PKG" 'BEGIN{RS="Window #"} $0 ~ pkg && /APPLICATION_OVERLAY/ {print "Window #" $0; exit}' "$EV/windows.txt")
+  info "checkpoint $1: in front: $(fg)"
+  if [ -z "$blk" ]; then info "checkpoint $1: no APPLICATION_OVERLAY window of $PKG in the dump"; POLICY_HIDDEN=unknown; return; fi
+  info "checkpoint $1: $(printf '%s' "$blk" | grep -aoE 'mViewVisibility=0x[0-9a-f]+' | head -1) $(printf '%s' "$blk" | grep -aoE 'mPolicyVisibility=(true|false)' | head -1) $(printf '%s' "$blk" | grep -aoE 'mForceHideNonSystemOverlayWindow=(true|false)' | head -1) $(printf '%s' "$blk" | grep -aoE 'isOnScreen=(true|false)' | head -1) $(printf '%s' "$blk" | grep -aoE 'shown=(true|false)' | head -1)"
+  info "checkpoint $1: windows asking the system to hide overlays: $(grep -aE 'hideNonSystemOverlayWindows|HIDE_NON_SYSTEM_OVERLAY|mHideNonSystemOverlayWindows' "$EV/windows.txt" | head -3 | tr -s ' ' | tr '\n' ';')"
+  if printf '%s' "$blk" | grep -aq 'mPolicyVisibility=false'; then POLICY_HIDDEN=yes; else POLICY_HIDDEN=no; fi
+}
+
 echo "=== device: $(adb shell getprop ro.build.version.sdk | tr -d '\r') (API), $(adb shell getprop ro.product.cpu.abi | tr -d '\r'), $(screen_size)"
 echo "=== apk: $APK $(stat -c%s "$APK" 2>/dev/null || echo '?') bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
 echo "=== image: $(adb shell getprop ro.build.fingerprint | tr -d '\r')"
@@ -314,6 +332,7 @@ case "$frame" in
     info "what the window service and the compositor say about the overlay, with no pixels involved:"
     pill_window_state
     pill_window_facts
+    policy_flags "row4-settings"
     # A pass that says something is visible on screen has to read pixels. The rectangle proves a window
     # exists, not that anything is drawn in it: on 2026-12-10 every frame that claimed a pill showed none
     # and this row passed on the rectangle alone.
@@ -342,6 +361,26 @@ case "$frame" in
     ;;
   *) cnr 4 "no overlay window was found while Settings was in front: $frame";;
 esac
+
+# ---------------------------------------------------------------- row 4n: the same pill over a normal app
+# Settings is a protected screen on some images, so "the pill is not drawn over Settings" can be Android
+# doing its job. The same running pill is looked at over the dialer, an ordinary app, and the two
+# checkpoints print the same fields. Overlay protection is not worked around: where a protected screen
+# hides the pill that is recorded and the pill stays hidden there.
+echo; echo "== row 4n: the pill over a normal app (the dialer), with the policy flags beside Settings"
+adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1
+adb shell am start -a android.intent.action.DIAL >/dev/null 2>&1
+sleep 3
+shot 4n-dialer
+policy_flags "row4n-dialer"
+if [ "${POLICY_HIDDEN:-unknown}" = unknown ]; then
+  cnr 4n "no overlay window was found over the dialer, so nothing was measured"
+elif [ "$POLICY_HIDDEN" = yes ]; then
+  fail 4n "the system hides the pill over an ordinary app (mPolicyVisibility=false); see the checkpoint lines for who asked"
+else
+  info "the pill is visible by policy over the dialer; its pixels are in 4n-dialer.png"
+  pass 4n "over the dialer the window service reports the pill not hidden by policy ($PILL_VISIBILITY); whether Settings differs is in the row 4 checkpoint"
+fi
 
 # ---------------------------------------------------------------- row 5: touches reach the app underneath
 echo; echo "== row 5: a tap below the pill reaches the app underneath"
