@@ -162,7 +162,12 @@ jobs:
           # suffix, and a download that lives on one is a download the page cannot find.
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "CORTEX Desktop $VERSION"
-          gh release upload "$TAG" dist/*.dmg "CORTEX-$VERSION-mac.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+          # Through the shared publisher, not gh directly: a published release's assets are immutable, and
+          # on 2026-12-10 these two dmgs were re-uploaded under a tag that had been published the day
+          # before. The feed kept describing the previous file while the door served the new one, and the
+          # only reason anyone noticed is that a size check compared them. The publisher refuses different
+          # bytes on a published tag and says cut a new version; identical bytes are a retry and pass.
+          bash tools/release/publish-release-asset.sh "$TAG" dist/*.dmg "CORTEX-$VERSION-mac.sha256"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
 
       - name: Publish the release only when every platform is on it
