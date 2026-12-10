@@ -31,12 +31,21 @@ class Tenants {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     this.db = new DatabaseSync(file); this.db.exec(SCHEMA);
     this.key = loadKey(file, encKey); this.o = { envSecrets, smtp, allowPrivate, retentionDays, featuresOff, log }; this.map = new Map();
-    if (!this.db.prepare('SELECT 1 FROM workspaces LIMIT 1').get()) {
-      this.insert('main', 'Main');
-      if (legacyJson && fs.existsSync(legacyJson)) { // one-time import of the old JSON file into the main workspace
-        const old = JSON.parse(fs.readFileSync(legacyJson, 'utf8')), s = new SqliteStore(this.db, 'main');
-        s.data.workflows = old.workflows || {}; s.data.runs = old.runs || []; if (old.audit) s.data.audit = old.audit;
-        s.flush(); fs.renameSync(legacyJson, legacyJson + '.imported'); log(`imported ${Object.keys(s.data.workflows).length} workflows from ${legacyJson}`);
+    if (!this.db.prepare('SELECT 1 FROM workspaces LIMIT 1').get()) this.insert('main', 'Main');
+    // The rename moves %APPDATA%\Sentrix to %APPDATA%\IDENT, and a build that kept its flows in the JSON
+    // file leaves them in that file. This import used to run only when the database had no workspace at
+    // all, so a database that arrived with a 'main' row and no flows never imported anything: every file
+    // was copied, the folder was deleted, and the app answered an empty list - the workflow a person had
+    // built was gone from their screen while nothing reported an error. The question is whether the flows
+    // are here, not whether the workspace row is.
+    if (legacyJson && fs.existsSync(legacyJson)) {
+      const s = new SqliteStore(this.db, 'main');
+      if (!Object.keys(s.data.workflows || {}).length) {
+        const old = JSON.parse(fs.readFileSync(legacyJson, 'utf8')), n = Object.keys(old.workflows || {}).length;
+        if (n) {
+          s.data.workflows = old.workflows || {}; s.data.runs = old.runs || []; if (old.audit) s.data.audit = old.audit;
+          s.flush(); fs.renameSync(legacyJson, legacyJson + '.imported'); log(`imported ${n} workflows from ${legacyJson} into a main workspace that had none`);
+        }
       }
     }
     for (const w of this.list()) this.get(w.id);
