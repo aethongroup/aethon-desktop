@@ -25,6 +25,13 @@ cp -r lucid-desk-src work
 # extraResources against the project dir, and a path that reaches outside it is a build that works
 # in the repo and fails in the packaging step. Missing agent is a failed build, not a shell that
 # ships without its hands.
+# This build checks out the gate branch, which carries the app source and not the agent. Take the
+# agent from main the same way the workflow already takes tools from main, rather than pushing a
+# second copy of it onto the gate branch where the two could drift.
+if [ ! -d lucid-desk-agent-src ]; then
+  git fetch --depth=1 origin main >/dev/null 2>&1 || { echo "FAIL: could not fetch main to take the desk agent from it"; exit 1; }
+  git checkout origin/main -- lucid-desk-agent-src || { echo "FAIL: main has no lucid-desk-agent-src to take"; exit 1; }
+fi
 cp -r lucid-desk-agent-src work/agent || { echo "FAIL: the desk agent tree is not here, so the shell would ship without the part that operates the machine"; exit 1; }
 rm -rf work/agent/test work/agent/.github
 test -f work/agent/src/index.js || { echo "FAIL: work/agent/src/index.js is missing after the copy"; exit 1; }
