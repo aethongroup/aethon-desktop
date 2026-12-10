@@ -47,6 +47,10 @@ CURL_RC=$?
 if [ "$CURL_RC" -ne 0 ]; then
   not_measured "the payload manifest could not be downloaded (curl exit $CURL_RC) from $MANIFEST_URL, so what this release carries was never read - a rate limit or an outage, not a missing manifest"
 fi
+# jq is read for facts below, so its absence is COULD-NOT-MEASURE with its own reason rather than a
+# missing field: without this, a runner without jq reports "the manifest is not JSON", which is a true
+# statement about the wrong thing.
+command -v jq >/dev/null 2>&1 || not_measured "jq is not installed, so the manifest at $MANIFEST_URL was never read"
 # A page that is not JSON is also not a manifest: an error page saved with a 200 is the same absence.
 WEB_NAME=$(jq -r '.assets.web.name // empty' /tmp/manifest.json 2>/dev/null) \
   || not_measured "the manifest at $MANIFEST_URL is not JSON, so what this release carries was never read"

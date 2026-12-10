@@ -169,3 +169,35 @@ Sweep of the LUCID Android releases on 9 December, tag commit against the commit
 | `lucid-android-v1.9.96` | none (draft, never tagged) | - | never published |
 | `lucid-android-v1.9.97` | `c823f9f0` | `4bd8f3e5` | DISAGREE - the tag is a later commit than the APK's source; it contains the build, which labels a range and not a file |
 | `lucid-android-v1.9.98` | `db7d72f0` | `e6967894` | DISAGREE - same shape, and this tag was created by the agent writing this note |
+
+## The check that reads it back, and what it read on 10 December
+
+The rule above was written after the sweep and had nothing enforcing it on the publish side: the build
+path creates the tag at the APK's own commit, and then the gate published a release whose tag nobody
+read again. `tools/release/verify-release-exact.sh` is that read. It takes three facts from the release
+itself, never from the build log:
+
+- the commit the tag ref names, peeling an annotated tag to the commit it points at;
+- the asset's sha256, against the checksum the release also carries as `<asset>.sha256`;
+- the commit and `versionName` in the APK's own `assets/build-identity.json`.
+
+All three must name one commit and one version. A disagreement prints both values and exits 1. A
+release or asset that cannot be read exits 3, and 3 is a refusal to publish rather than a pass.
+`lucid-control-gate.yml` runs it on the draft before `--draft=false`, so a refusal leaves the release a
+draft, and again on the published release.
+
+Two details that cost a measurement to learn:
+
+- a draft has no tag ref on GitHub's side, and `releases/tags/<tag>` answers 404 for it even to a token
+  that can see the release. The by-tag read therefore falls back to the release list, because the draft
+  is exactly the state the gate publishes from;
+- the identity's version field is `versionName`. An earlier version of this check read `.version`, got
+  an empty string and skipped the version comparison - a check that could not go red for the thing it
+  named. A missing version is now a refusal.
+
+Read on 10 December against the live draft `lucid-android-v1.10.2`: tag commit `fff8f9a9`, asset
+sha256 `9a943ecd...548b07d`, identity commit `fff8f9a9` and versionName `1.10.2`, all agreeing. The
+published `lucid-android-v1.9.97` cannot be checked this way at all: its APK carries no
+`assets/build-identity.json`, so the identity that would prove its commit did not exist yet when it was
+built. That is why the sweep above had to be done by hand, and it is the reason the identity lives
+inside the APK from 1.10.x onward.

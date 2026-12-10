@@ -32,8 +32,13 @@ fail() { echo "FAIL: $*"; FAILED=1; }
 verify() { # tag repo asset dir
   local tag="$1" repo="$2" asset="$3" dir="$4"
   FAILED=0
+  # Both tools are read for facts here, so their absence is COULD-NOT-LOOK rather than an empty answer.
+  command -v gh >/dev/null 2>&1 || couldnot "gh is not installed, so the release was not read"
+  command -v unzip >/dev/null 2>&1 || couldnot "unzip is not installed, so the APK's build identity was not read"
+  command -v jq >/dev/null 2>&1 || couldnot "jq is not installed, so the release JSON was not read"
   [ -n "$tag" ] || couldnot "no tag was given, so no release was read"
   [ -n "$repo" ] || couldnot "no repository was given, so no release was read"
+  # defaulted-input-ok: a scratch directory is this script's own working space, not an input it read
   dir="${dir:-$(mktemp -d)}"; mkdir -p "$dir"
 
   # 1. The release, and which asset is the build.
