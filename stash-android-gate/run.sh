@@ -115,30 +115,43 @@ newmedia() { # $1 = a listing file -> media files it has that the before-listing
   grep -v '^device-exit=' ev/download-before.txt 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u > ev/download-before.clean
   comm -13 ev/download-before.clean "$f.clean" 2>/dev/null | grep -icE '\.(mp4|mkv|webm|m4a|mp3)$' || true
 }
-repaint_by_view() { # $1 = label -> names the views whose draw count grew, so the view is read, not guessed
-  # A screen that never goes idle is a fact about the window. Which view is repainting is a fact about the
-  # views, and dumpsys gfxinfo counts draws per view: two dumps three seconds apart, paired by the view's
-  # own id, name the ones whose count grew. That is evidence for the fix instead of a guess from how the
-  # screen behaves, and it is not a longer wait - the row still fails either way.
-  local label="$1" a b
+repaint_by_view() { # $1 = label -> what the window is doing, measured; the view is named only if it can be
+  # A screen that never goes idle is a fact about the window. On 10 Dec this function claimed to name the
+  # view that repaints and did not: it parsed "Draw:" counts out of `dumpsys gfxinfo <pkg> view-hierarchy`,
+  # wrote a 0-byte result at all five labels it ran at, and printed "no view's draw count grew in three
+  # seconds ... so the drawing is not in the app's own view tree". gfxinfo's view hierarchy carries no
+  # per-view draw count at all - it lists views and render-node bytes - so that sentence was an absence of
+  # parsing reported as an absence of drawing, which is the same defect this harness exists to catch. The
+  # dump is still taken and its shape is printed, and no pairing is pretended,
+  # and the thing actually measured is whether the pixels move: a window that repaints the same picture
+  # and a window with something moving on it are different bugs and want different fixes.
+  local label="$1" a b draws vlines s1 s2
   adb shell dumpsys gfxinfo "$PKG" view-hierarchy 2>/dev/null | tr -d '\r' > "ev/ui-$label.gfx1.txt"
   sleep 3
   adb shell dumpsys gfxinfo "$PKG" view-hierarchy 2>/dev/null | tr -d '\r' > "ev/ui-$label.gfx2.txt"
   a=$(stat -c%s "ev/ui-$label.gfx1.txt" 2>/dev/null || echo 0)
   b=$(stat -c%s "ev/ui-$label.gfx2.txt" 2>/dev/null || echo 0)
-  if [ "${a:-0}" -lt 200 ] || [ "${b:-0}" -lt 200 ]; then
-    note "  the per-view render dump came back $a and $b bytes, which is not a view hierarchy, so no view was named"
-    return 0
-  fi
-  awk '
-    FNR==NR { if (match($0, /\{[0-9a-f]+ /)) { id=substr($0,RSTART+1,RLENGTH-2); if (match($0,/Draw: *[0-9]+/)) { first[id]=substr($0,RSTART+6,RLENGTH-6)+0 } } next }
-    { if (match($0, /\{[0-9a-f]+ /)) { id=substr($0,RSTART+1,RLENGTH-2); if ((id in first) && match($0,/Draw: *[0-9]+/)) { d=substr($0,RSTART+6,RLENGTH-6)+0; if (d-first[id] > 0) { line=$0; gsub(/^ +/,"",line); printf "  repainting: %d draws in 3 s: %.150s\n", d-first[id], line } } } }
-  ' "ev/ui-$label.gfx1.txt" "ev/ui-$label.gfx2.txt" > "ev/ui-$label.repaint.txt"
-  if [ -s "ev/ui-$label.repaint.txt" ]; then
-    note "  the views whose draw count grew in three seconds at $label:"
-    while IFS= read -r line; do note "$line"; done < "ev/ui-$label.repaint.txt"
+  draws=$(grep -c 'Draw:' "ev/ui-$label.gfx1.txt" 2>/dev/null || true)
+  vlines=$(grep -c 'ViewRootImpl\|views, ' "ev/ui-$label.gfx1.txt" 2>/dev/null || true)
+  if [ "${draws:-0}" -gt 0 ]; then
+    # Never seen from this Android build, and a parser written for a format nobody has read is how the
+    # sentence this function used to print got made. If it ever appears, print it instead of pairing it.
+    note "  the dump carries $draws 'Draw:' field(s), which this gate has not seen before; the first three are printed rather than paired:"
+    grep -m3 'Draw:' "ev/ui-$label.gfx1.txt" | sed 's/^/    /'
   else
-    note "  no view's draw count grew in three seconds at $label, so the drawing is not in the app's own view tree"
+    note "  the per-view render dump came back $a and $b bytes, $draws 'Draw:' field(s), $vlines view line(s): this Android build's gfxinfo carries no per-view draw count, so it cannot name the view. Nothing was named rather than a view being cleared."
+  fi
+  adb exec-out screencap -p > "ev/ui-$label.px1.png" 2>/dev/null
+  sleep 1
+  adb exec-out screencap -p > "ev/ui-$label.px2.png" 2>/dev/null
+  s1=$(sha256sum "ev/ui-$label.px1.png" 2>/dev/null | cut -d' ' -f1)
+  s2=$(sha256sum "ev/ui-$label.px2.png" 2>/dev/null | cut -d' ' -f1)
+  if [ -z "${s1:-}" ] || [ -z "${s2:-}" ]; then
+    note "  the pixel check at $label did not produce two captures, so whether the screen moved was not measured"
+  elif [ "$s1" = "$s2" ]; then
+    note "  the pixels at $label were identical one second apart ($s1) while the frame counter was still incrementing, so the window is repainting a picture that does not change"
+  else
+    note "  the pixels at $label changed in one second ($s1 -> $s2), so something on that screen is visibly moving"
   fi
 }
 
@@ -1584,6 +1597,16 @@ PY2
   adb shell "rm -f $STATUS_DIR/$STATUS_FILE" >/dev/null 2>&1 || true
   note "the gate removed $STATUS_DIR/$STATUS_FILE again"
 fi
+
+
+echo "=== who holds the cursor (a focused text field blinks about twice a second, and that is the difference between a screen that settles and one that never idles)"
+for src in ev/logcat-live.txt ev/logcat-stash.txt; do
+  if [ -s "$src" ]; then
+    n=$(grep -c 'url field focus=' "$src" 2>/dev/null || true)
+    note "$src carries $n url-field focus line(s)"
+    grep 'url field focus=' "$src" 2>/dev/null | tail -6 | sed 's/^/    /' || true
+  fi
+done
 
 echo "=== summary: $PASSES passed, $FAILS failed, $UNMEASURED not measured, $UNREADABLE unreadable"
 if [ -n "${STILL_DRAWING:-}" ]; then
