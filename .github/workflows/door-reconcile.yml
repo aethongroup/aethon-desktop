@@ -16,7 +16,7 @@ name: The door hands out what the router says is newest
 # older than that is a door that disagrees with an answer the router would give fresh.
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
 permissions:
   contents: read

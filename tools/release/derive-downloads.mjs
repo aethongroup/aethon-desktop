@@ -181,6 +181,14 @@ const REPO_DEFAULT = 'aethongroup/aethon-desktop';
 // today, R2 next). Until 2026-12-09 this script built raw github.com URLs, which meant every link we
 // handed out lived or died with the repo's visibility: 186 of them are in the user's chat history.
 const PUBLIC_BASE = 'https://aethon-dl.aethongroup.workers.dev';
+// The link check reads the bytes from github.com rather than through our own /gh proxy. The bytes and
+// the row are identical; what differs is whose quota pays for the request, and on 2026-12-10 this loop
+// was 3,700 of the account's requests in a day. The first row of every run still goes through the
+// proxy, so a router that stops serving still fails the check instead of passing quietly.
+const DIRECT_BASE = 'https://github.com/';
+const directUrl = (u) => (typeof u === 'string' && u.startsWith(PUBLIC_BASE + '/gh/'))
+  ? DIRECT_BASE + u.slice((PUBLIC_BASE + '/gh/').length)
+  : u;
 const PRODUCTS = R.PRODUCTS;
 const PLATFORMS = R.PLATFORMS;
 const ALIASES = R.ALIASES;        // historical product keys, the worker's own table (sentrix -> ident)
@@ -747,7 +755,7 @@ if (CHECK_LINKS) {
           // So this reads the body and hashes it, and the result is written onto the row as checkedAt +
           // checkedSha256 - the confirmation beside the claim. An install page must not depend on those
           // two fields: a run without --check-links does not write them at all.
-          const res = await fetch(url, { redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
+          const res = await fetch(i === 0 ? url : directUrl(url), { redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
           status = res.status;
           if (status === 200) {
             // FEED_CHECK_FAKE_SHA=<hex> answers with that hash; =row answers with the row's own, which is how
