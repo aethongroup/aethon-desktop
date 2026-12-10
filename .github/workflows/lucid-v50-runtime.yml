@@ -37,28 +37,10 @@ jobs:
         timeout-minutes: 20
         uses: ./.github/actions/android-emu
         with:
+          # One line: the work is in a script that runs under its own errexit and nounset. The `set -e` this
+          # block carried set errexit in a process that exited immediately, so nothing after it was protected.
           script: |
-            set -e
-            mkdir -p ev
-            adb install -r LUCID.apk
-            adb logcat -c
-            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
-            sleep 22
-            python3 lv50/ui.py tap 'Got it' || true
-            sleep 2
-            adb exec-out screencap -p > ev/1-dark.png
-            adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true
-            adb pull /sdcard/u.xml ev/ui-dark.xml >/dev/null 2>&1 || true
-            echo "--- visible text nodes (dark) ---"
-            python3 lv50/dump.py || true
-            for L in Theme Settings Light; do if python3 lv50/ui.py tap "$L" >/dev/null 2>&1; then echo "tapped $L"; sleep 2; break; fi; done
-            adb exec-out screencap -p > ev/2-light.png
-            adb shell uiautomator dump /sdcard/u2.xml >/dev/null 2>&1 || true
-            adb pull /sdcard/u2.xml ev/ui-light.xml >/dev/null 2>&1 || true
-            adb shell pidof com.aethon.lucid
-            adb logcat -d > ev/logcat.txt || true
-            if grep -q 'FATAL EXCEPTION' ev/logcat.txt; then echo 'FATAL EXCEPTION'; exit 1; fi
-            echo "no fatal exception"
+            bash tools/device/lucid_v50_run.sh
       - name: Save evidence
         if: always()
         run: |
