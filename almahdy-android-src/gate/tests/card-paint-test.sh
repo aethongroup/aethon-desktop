@@ -38,6 +38,15 @@ grep -q 'cardgap.first_card_and_gap' "$G/frames.py" \
 grep -q 'SITE=${SITE:-}' "$G/run.sh" \
   || { echo "FAIL: run.sh defaults SITE again - a gate with a fallback host measures a store the caller never named"; fail=1; }
 
+# A strip that starts on a stale permission dialog measures nothing: it must dismiss it in the setup,
+# and refuse to start rather than photograph it. Run 48536201387 spent both strips on one.
+grep -q 'capture: NOT STARTED' "$G/capture.sh" \
+  || { echo "FAIL: capture.sh no longer refuses to start when a system window owns the screen"; fail=1; }
+grep -q 'am force-stop com.google.android.permissioncontroller' "$G/capture.sh" \
+  || { echo "FAIL: capture.sh no longer dismisses a stale permission dialog before the first frame"; fail=1; }
+grep -q 'capture: focus before the first frame' "$G/capture.sh" \
+  || { echo "FAIL: capture.sh no longer asserts the focus right before the first frame"; fail=1; }
+
 # The card box the rule measures inside is printed by the page, and the page is checked for it before
 # the emulator ever boots: a page that stops printing it turns every strip into a could-not-measure.
 W="$(cd "$(dirname "$0")/../../.." && pwd)/.github/workflows/almahdy-android.yml"

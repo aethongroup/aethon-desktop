@@ -667,7 +667,7 @@ echo "--- launch window insets: status bar ${INSET_TOP:-not reported}, navigatio
 # silently stops excluding anything (run 48291311428).
 STRIP_T0=$(adb shell 'date +"%m-%d %H:%M:%S"' 2>/dev/null | tr -d '\r' || true)
 echo "strip: capture window starts at ${STRIP_T0:-UNREADABLE}" 
-ACT="$ACT" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || exit $?
+ACT="$ACT" PKG="$PKG" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || { CAP_RC=$?; if [ "$CAP_RC" = "3" ]; then echo "strip: the cold strip refused to start (a system window owned the screen) - the rows that need its frames are unmeasured, and the rest of the run continues"; else exit "$CAP_RC"; fi; }
 STRIP_T1=$(adb shell 'date +"%m-%d %H:%M:%S"' 2>/dev/null | tr -d '\r' || true)
 echo "strip: capture window ends at ${STRIP_T1:-UNREADABLE}"
 if [ -z "${STRIP_T0:-}" ] || [ -z "${STRIP_T1:-}" ]; then
@@ -1678,18 +1678,30 @@ echo "evidence: $(ls ev/frames-first/*.png 2>/dev/null | wc -l) first-launch fra
 FOCUS2=$(adb shell "dumpsys window | grep -m1 mCurrentFocus" 2>/dev/null | tr -d '\r' || true)
 echo "strip: focus before the second launch: ${FOCUS2:-UNREADABLE}"
 case "$FOCUS2" in
-  *GrantPermissionsActivity*)
+  *GrantPermissionsActivity*|*PermissionController*)
     adb shell "pm grant $PKG android.permission.CAMERA" >/dev/null 2>&1 || true
     adb shell "pm grant $PKG android.permission.RECORD_AUDIO" >/dev/null 2>&1 || true
     adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
     sleep 2
     FOCUS2B=$(adb shell "dumpsys window | grep -m1 mCurrentFocus" 2>/dev/null | tr -d '\r' || true)
-    echo "strip: a permission window held the screen before the second launch; both grants were re-asserted and the window cleared, focus now: ${FOCUS2B:-UNREADABLE}"
+    case "$FOCUS2B" in
+      *GrantPermissionsActivity*|*PermissionController*)
+        adb shell am force-stop com.google.android.permissioncontroller >/dev/null 2>&1 || true
+        sleep 2
+        FOCUS2B=$(adb shell "dumpsys window | grep -m1 mCurrentFocus" 2>/dev/null | tr -d '\r' || true)
+        ;;
+    esac
+    echo "strip: a permission window held the screen before the second launch; both grants were re-asserted, BACK was sent and the permission controller was stopped, focus now: ${FOCUS2B:-UNREADABLE}"
+    case "$FOCUS2B" in
+      *GrantPermissionsActivity*|*PermissionController*)
+        echo "strip: COULD-NOT-MEASURE - the permission window would not clear, so the capture will refuse rather than photograph it; nothing in this strip is a pass or a failure about the app"
+        ;;
+    esac
     ;;
 esac
 STRIP2_T0=$(adb shell 'date +"%m-%d %H:%M:%S"' 2>/dev/null | tr -d '\r' || true)
 echo "strip: second capture window starts at ${STRIP2_T0:-UNREADABLE}"
-ACT="$ACT" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || true
+ACT="$ACT" PKG="$PKG" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || true
 STRIP2_T1=$(adb shell 'date +"%m-%d %H:%M:%S"' 2>/dev/null | tr -d '\r' || true)
 echo "strip: second capture window ends at ${STRIP2_T1:-UNREADABLE}"
 SECOND_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/null || true)

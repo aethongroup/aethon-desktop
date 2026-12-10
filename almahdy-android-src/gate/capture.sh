@@ -61,16 +61,43 @@ blocking_window() {
 }
 FOCUS_NOW=$(focus_line)
 FOCUS_WAITS=0
-while blocking_window "$FOCUS_NOW" && [ "$FOCUS_WAITS" -lt 40 ]; do
+while blocking_window "$FOCUS_NOW" && [ "$FOCUS_WAITS" -lt 10 ]; do
   FOCUS_WAITS=$((FOCUS_WAITS + 1))
   sleep 0.5
   FOCUS_NOW=$(focus_line)
 done
 echo "capture: focus before the strip, after $FOCUS_WAITS wait(s) of 500 ms: ${FOCUS_NOW:-UNREADABLE}"
+# A permission dialog left over from an earlier launch is stale by the time a strip starts: the
+# grants are already held, so answering it here changes nothing the app needs. It is dismissed in the
+# setup, in bounded rounds, and what was found and what was done is printed either way. Run
+# 48536201387 spent both strips photographing a GrantPermissionsActivity that never cleared and
+# measured nothing at all - honest, and useless. A dialog the app itself raises during this launch is
+# still the app's to answer; this only touches what is already on screen before the first frame.
+if blocking_window "$FOCUS_NOW"; then
+  ROUND=0
+  while blocking_window "$FOCUS_NOW" && [ "$ROUND" -lt 3 ]; do
+    ROUND=$((ROUND + 1))
+    if [ -n "${PKG:-}" ]; then
+      adb shell "pm grant $PKG android.permission.CAMERA" >/dev/null 2>&1 || true
+      adb shell "pm grant $PKG android.permission.RECORD_AUDIO" >/dev/null 2>&1 || true
+    fi
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    sleep 1
+    FOCUS_NOW=$(focus_line)
+    if blocking_window "$FOCUS_NOW"; then
+      adb shell am force-stop com.google.android.permissioncontroller >/dev/null 2>&1 || true
+      sleep 1
+      FOCUS_NOW=$(focus_line)
+    fi
+    echo "capture: clear round $ROUND of 3: focus now ${FOCUS_NOW:-UNREADABLE}"
+  done
+fi
+echo "capture: focus before the first frame: ${FOCUS_NOW:-UNREADABLE}"
 if blocking_window "$FOCUS_NOW"; then
   mkdir -p ev 2>/dev/null || true
   echo "${FOCUS_NOW:-UNREADABLE}" > ev/focus-blocked.txt 2>/dev/null || true
-  echo "capture: HARNESS FAULT - a system window owns the screen (${FOCUS_NOW:-UNREADABLE}) and did not clear in 20000 ms; every frame of it will be refused by the judge, and that is the instrument's fault, not the app's"
+  echo "capture: NOT STARTED - a system window owns the screen (${FOCUS_NOW:-UNREADABLE}) after the setup tried to dismiss it, so every frame would be the dialog; no frames were taken and this strip says nothing about the app"
+  exit 3
 fi
 
 rm -rf /tmp/frames /tmp/frames-pull /tmp/launch.mp4
