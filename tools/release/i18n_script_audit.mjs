@@ -50,7 +50,7 @@ const LOCALE_SCRIPTS = {
   ha: [LATIN], haw: [LATIN], he: [HEBREW], hi: [DEVANAGARI], hr: [LATIN], hu: [LATIN],
   hy: [ARMENIAN], id: [LATIN], ig: [LATIN], is: [LATIN], it: [LATIN], ja: [HAN, HIRAGANA, KATAKANA],
   jv: [LATIN], ka: [GEORGIAN], kk: [CYRILLIC], km: [KHMER], kn: [KANNADA], ko: [HANGUL],
-  ku: [ARABIC], ckb: [ARABIC], ky: [CYRILLIC], la: [LATIN], lb: [LATIN], lo: [LAO], lt: [LATIN],
+  ku: [LATIN], ckb: [ARABIC], ky: [CYRILLIC], la: [LATIN], lb: [LATIN], lo: [LAO], lt: [LATIN],
   lv: [LATIN], mg: [LATIN], mi: [LATIN], mk: [CYRILLIC], ml: [MALAYALAM], mn: [CYRILLIC],
   mr: [DEVANAGARI], ms: [LATIN], mt: [LATIN], my: [MYANMAR], nb: [LATIN], ne: [DEVANAGARI],
   nl: [LATIN], no: [LATIN], ny: [LATIN], co: [LATIN], fy: [LATIN], gd: [LATIN], ht: [LATIN], or: [ORIYA], pa: [GURMUKHI], pl: [LATIN], ps: [ARABIC],
