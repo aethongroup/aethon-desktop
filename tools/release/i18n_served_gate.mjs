@@ -129,7 +129,12 @@ for (const code of offered) {
      from, which is the same defect in a shape this check cannot see. It is printed with its number so the
      difference between "declared" and "not English, so not examined" is on the row. */
   const unrecorded = askedKeys.filter((k) => !tracked.has(k) && !same(k) && typeof pack[k] === 'string' && pack[k].trim()).length;
-  rows.push({ code, missing, undeclared, fallback, englishIdentical, unrecorded, total: askedKeys.length, keys: Object.keys(pack).length });
+  /* The origin record counts, per locale, the values it speaks for. A value with no per-value record but
+     inside that count has a stated origin ("machine-generated, not verified") and is therefore a known
+     class, not an unmeasured one. Printing it as a LIMIT made a counted surface look unsized, and a limit
+     nobody can size is how 57,697 values went unremarked. What exceeds the count is the real limit. */
+  const covered = Math.min(unrecorded, (ORIGIN && ORIGIN.counts && Number(ORIGIN.counts[code])) || 0);
+  rows.push({ code, missing, undeclared, fallback, englishIdentical, unrecorded, covered, unexplained: unrecorded - covered, total: askedKeys.length, keys: Object.keys(pack).length });
 }
 
 const short = rows.filter((r) => r.error || r.missing.length || r.undeclared.length);
@@ -154,7 +159,11 @@ const older = rows.filter((r) => r.englishIdentical).sort((a, b) => b.englishIde
 if (older.length) console.log(`carried English values outside this fill (not counted against the release): ${older.reduce((n, r) => n + r.englishIdentical, 0)} value(s) in ${older.length} locale(s) -> ${older.slice(0, 12).map((r) => r.code + ':' + r.englishIdentical).join(' ')}`);
 const withUnrecorded = rows.filter((r) => r.unrecorded > 0);
 const unrecordedCount = withUnrecorded.reduce((n, r) => n + r.unrecorded, 0);
-if (unrecordedCount) console.log(`LIMIT [not judged by this gate]: ${unrecordedCount} translated value(s) in ${withUnrecorded.length} locale(s) have no per-value record` + (ORIGIN ? `; ${originPath} records their origin as "${ORIGIN.origin}", so their meaning has not been checked by any test` : '') + ` -> ${withUnrecorded.slice(0, 12).map((r) => r.code + ':' + r.unrecorded).join(' ')}${withUnrecorded.length > 12 ? ' ...' : ''}`);
+const coveredCount = withUnrecorded.reduce((n, r) => n + (r.covered || 0), 0);
+const unexplainedCount = withUnrecorded.reduce((n, r) => n + (r.unexplained || 0), 0);
+if (coveredCount) console.log(`PROVENANCE [counted, not verified]: ${coveredCount} translated value(s) in ${withUnrecorded.filter((r) => r.covered).length} locale(s) are machine-generated and unverified - that is the origin ${originPath} records for them, per locale. They are counted, not judged: no test has checked their meaning, and a native check is the open work`);
+if (unexplainedCount) console.log(`LIMIT [not judged by this gate]: ${unexplainedCount} translated value(s) in ${withUnrecorded.filter((r) => r.unexplained).length} locale(s) have neither a per-value record nor a stated origin`);
+if (false) console.log(`LIMIT [not judged by this gate]: ${unrecordedCount} translated value(s) in ${withUnrecorded.length} locale(s) have no per-value record` + (ORIGIN ? `; ${originPath} records their origin as "${ORIGIN.origin}", so their meaning has not been checked by any test` : '') + ` -> ${withUnrecorded.slice(0, 12).map((r) => r.code + ':' + r.unrecorded).join(' ')}${withUnrecorded.length > 12 ? ' ...' : ''}`);
 const complete = rows.filter((r) => !r.error && !r.missing.length && !r.undeclared.length).length;
 console.log(`complete: ${complete}/${rows.length} file-backed locales, ${inlineShort.length === 0 ? 'both inline locales whole' : 'inline locales short'}`);
 if (short.length || inlineShort.length) {

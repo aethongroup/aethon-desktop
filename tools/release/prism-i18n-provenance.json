@@ -199,6 +199,24 @@
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
    "at": "2026-12-10"
+  },
+  "Crop": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Pixelate": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Riser": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  },
  "az": {
@@ -459,6 +477,12 @@
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
    "at": "2026-12-10"
+  },
+  "Emoji": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  },
  "bg": {
@@ -551,6 +575,30 @@
    "model": "none",
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+   "at": "2026-12-10"
+  },
+  "+ New project": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Blur fill": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Hue": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Project opened": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  },
@@ -1477,6 +1525,12 @@
    "model": "none",
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+   "at": "2026-12-10"
+  },
+  "Video & Design Studio": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  },
@@ -3107,6 +3161,12 @@
    "source": "fallback",
    "reason": "Both routes refused this string: m2m100 returned untranslated_fragment (the value came back in English) and the instruct route returned back_translation_drift. The cell falls back to English rather than shipping a plausible sentence; it stays in the served gate's fallback count until a route or a reader supplies Gujarati.",
    "at": "2026-12-10"
+  },
+  "Pixelate": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  },
  "ha": {
@@ -3562,6 +3622,12 @@
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
    "at": "2026-12-10"
+  },
+  "Ambient": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  },
  "he": {
@@ -3661,6 +3727,18 @@
    "model": "none",
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+   "at": "2026-12-10"
+  },
+  "Chroma key": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Riser": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  },
@@ -4690,11 +4768,9 @@
    "at": "2026-12-09"
   },
   "Follow the phone": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   },
   "N/A": {
@@ -4834,6 +4910,18 @@
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
    "at": "2026-12-10"
+  },
+  "Emoji": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Riser": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  },
  "kk": {
@@ -4891,6 +4979,12 @@
   "Glad you are here": {
    "source": "fallback",
    "reason": "The instruct route answered this string with a greeting (\"Сәлем!\") rather than a translation of it, which is a different sentence; m2m100 refused it as untranslated_fragment. The cell falls back to English rather than shipping the wrong sentence.",
+   "at": "2026-12-10"
+  },
+  "Pixelate": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  },
@@ -5000,6 +5094,18 @@
    "model": "none",
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+   "at": "2026-12-10"
+  },
+  "Crop": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Fade in": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  },
@@ -6562,6 +6668,18 @@
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
    "at": "2026-12-10"
+  },
+  "Ken Burns": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Pixelate": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  },
  "lt": {
@@ -6889,6 +7007,12 @@
    "model": "none",
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+   "at": "2026-12-10"
+  },
+  "Subtitle": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  },
@@ -7624,11 +7748,9 @@
    "at": "2026-12-10"
   },
   "Follow the phone": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   },
   "Subtitle here": {
@@ -7774,6 +7896,24 @@
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
    "at": "2026-12-10"
+  },
+  "Crop": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Epic": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Multi-select on: tap clips to add or remove them": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  },
  "ne": {
@@ -7856,6 +7996,12 @@
    "model": "none",
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+   "at": "2026-12-10"
+  },
+  "Zap": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  },
@@ -8679,6 +8825,18 @@
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
    "at": "2026-12-10"
+  },
+  "Crop": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Pixelate": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  },
  "pt": {
@@ -9388,6 +9546,30 @@
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
    "at": "2026-12-10"
+  },
+  "Comic": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Crop": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Intro animation": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Pixelate": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  },
  "si": {
@@ -9534,6 +9716,12 @@
    "model": "none",
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+   "at": "2026-12-10"
+  },
+  "Gradient": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  },
@@ -10833,6 +11021,18 @@
    "model": "none",
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+   "at": "2026-12-10"
+  },
+  "{n} beat markers added": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "{n} clips duplicated": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  },
@@ -12286,6 +12486,12 @@
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
    "at": "2026-12-10"
+  },
+  "Emoji": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  },
  "ur": {
@@ -12679,6 +12885,36 @@
    "model": "none",
    "back_translation": "",
    "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+   "at": "2026-12-10"
+  },
+  "Crop": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Emoji": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Hue": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Invert": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Nudge": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  },

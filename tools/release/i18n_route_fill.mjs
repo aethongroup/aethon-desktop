@@ -42,6 +42,12 @@ const onlyKey = opt('key');
    two cannot disagree about what a slot is: a locale's targets are the intersection of "still English"
    and "a slot the gate counts". Without it the target is every cell equal to its key, which includes
    short labels and tokens the gate excludes - fills that move no number. */
+/* A value written without a record of where it came from is indistinguishable from one nobody checked, and
+   the served gate counts those as an unsized limit. So a fill writes its own provenance as it writes the
+   value: route, model and date, in the sidecar the product's gate already reads. */
+const provFile = opt('provenance');
+const prov = provFile ? JSON.parse(fs.readFileSync(provFile, 'utf8')) : null;
+if (provFile) console.log('provenance: ' + provFile);
 const sourcesFile = opt('sources-file');
 const sourcesByLocale = sourcesFile ? JSON.parse(fs.readFileSync(sourcesFile, 'utf8')) : null;
 if (sourcesFile) console.log('sources-file: ' + sourcesFile);
@@ -103,10 +109,15 @@ for (const code of (list.length ? list : codes)) {
       if (!re.test(text)) { kept.push(x.in); continue; }
       text = text.replace(re, (_, a) => a + JSON.stringify(x.out));
       filled++;
+      if (prov) {
+        prov[code] = prov[code] || {};
+        prov[code][x.in] = { source: 'machine', route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10) };
+      }
     }
     for (const s of j.short_label_path || []) slp.push(s);
   }
   fs.writeFileSync(p, text);
+  if (prov) fs.writeFileSync(provFile, JSON.stringify(prov, null, 1));
   log.filled[code] = filled;
   log.short_label_path[code] = slp;
   log.english_kept[code] = kept;
