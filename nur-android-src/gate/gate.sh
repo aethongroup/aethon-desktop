@@ -311,9 +311,9 @@ for round in 1 2; do
   left_app "story-$round" 4; LEFT=$?
   case "$LEFT" in
     0) : ;;
-    1) echo "  round $round: FAIL - opening a story left the app, before any back press"
+    1) echo "  round $round: FAIL - opening a story took the app out of the foreground, before any back press was sent"
        why_left "story-$round"
-       BACK_RC=1; break ;;
+       BACK_RC=7; break ;;
     *) echo "  round $round: NOT MEASURED - the window list could not be read across the reads above, so whether the story opened in the app was not measured"
        BACK_RC=4; break ;;
   esac
@@ -391,6 +391,8 @@ case $BACK_RC in
   3) NM=1; echo "NOT MEASURED: the drive found no story to open, so back from a story was not proven" ;;
   4) echo "NOT MEASURED: the window list could not be read, so whether back from a story left the app was not proven"; FOCUS_FAULT=1 ;;
   5) NM=1; echo "NOT MEASURED: the relaunch did not come back, so back from a story was never reached" ;;
+  7) fail "opening a story took the app out of the foreground" ;;
+  1) fail "back from a story did not work" ;;
   *) fail "back from a story did not work" ;;
 esac
 

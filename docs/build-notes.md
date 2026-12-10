@@ -613,3 +613,28 @@ page reports it is painting, so a stored choice that differs from the phone has 
 Rule: when a page disagrees with the phone, ask what the shell told it before asking what it
 decided. And a row comparing the page's theme to the page's own `system=` field proves nothing: it
 is the page agreeing with the page.
+
+## A row named after the thing it did not measure sends the next person to the wrong place
+
+2026-12-10, run 48503790849, 1.0.5 on payload v179. The row failed as "back from a story did not
+work", and its own evidence was this:
+
+    round 1: opening the card at 542,1170
+      read 1: in_front=0 branch=not-front focus='mCurrentFocus=Window{fa17701 u0 com.aethon.nur/com.aethon.nur.MainActivity}'
+      read 2..4: the same
+      reads: 4 taken, all not in front, the app is alive (pid 2765) but another window was in front
+    round 1: FAIL - opening a story left the app, before any back press
+
+while the page, in the same pid, logged 40 seconds later: history=...#/q canBack=true, loaded=...#/q.
+
+No back press was ever sent, so nothing in that run measured back. Two readings fit the evidence and
+they have different owners: the app was backgrounded when the story opened (a navigation handed to
+the system browser, which is the page's), or the in-front branch read a different field from the one
+it printed while the dumpsys raced a WebView re-create (the instrument, which is ours). The row now
+says what it saw - "opening a story took the app out of the foreground" - instead of naming a back
+press it never sent, and the two questions are separate rows: one for opening a story in the app, one
+for back returning to the list.
+
+Rule: name a row after the measurement it took, not the feature it sits near. The excerpt above is
+kept with the run's evidence, because pid alive plus focus naming our window is what let the two
+readings be told apart at all.
