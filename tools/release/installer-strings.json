@@ -1,0 +1,14 @@
+{
+  "_note": "Source text for the setup wizard, relayed by main from the Sentrix lane's ui/i18n.json. ar is hand-written by that lane and must not be overwritten. tags is the wizard's own key list, in key order.",
+  "tags": ["af","am","ar","az","be","bg","bn","bs","ca","ceb","cs","cy","da","de","el","en","eo","es","et","eu","fa","fi","fr","fy","ga","gl","gu","ha","haw","he","hi","hr","ht","hu","hy","id","ig","is","it","ja","ka","kk","km","kn","ko","ku","ky","la","lb","lo","lt","lv","mg","mk","ml","mn","mr","ms","mt","my","ne","nl","no","ny","pa","pl","ps","pt","ro","ru","rw","sd","si","sk","sl","sm","sn","so","sq","sr","sv","sw","ta","te","tg","th","tl","tr","uk","ur","uz","vi","xh","yi","yo","zh-CN","zh-TW","zu"],
+  "keys": {
+    "autoNoLang": {
+      "en": "Setup could not read the language it was given, so it stopped instead of installing in the wrong one.",
+      "ar": "الإعداد مقدرش يقرأ اللغة اللي اتبعتله، فوقف بدل ما يثبّت بلغة غلط."
+    },
+    "autoNoFolder": {
+      "en": "Setup stopped: the install folder check did not answer.",
+      "ar": "الإعداد وقف: مراجعة مجلد التثبيت ماردّتش."
+    }
+  }
+}
