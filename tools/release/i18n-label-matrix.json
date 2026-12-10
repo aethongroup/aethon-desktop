@@ -248,6 +248,14 @@
    "my": {
     "value": "အကြောင်း",
     "back": "About"
+   },
+   "my-MM": {
+    "value": "အကြောင်း",
+    "back": "About"
+   },
+   "ne": {
+    "value": "बारेमा",
+    "back": "About"
    }
   },
   "App Runtime": {
@@ -378,6 +386,14 @@
    "my": {
     "value": "အက်ပလီကေးရှင်း လုပ်ငန်းလည်ပတ်မှု",
     "back": "Application Runtime"
+   },
+   "my-MM": {
+    "value": "အက်ပလီကေးရှင်း လုပ်ငန်းလည်ပတ်မှု",
+    "back": "Application Runtime"
+   },
+   "ne": {
+    "value": "एप रनटाइम",
+    "back": "App Runtime"
    }
   },
   "Asr": {
@@ -528,6 +544,14 @@
    "my": {
     "value": "အာစရ်",
     "back": null
+   },
+   "my-MM": {
+    "value": "အာစရ်",
+    "back": null
+   },
+   "ne": {
+    "value": "संध्या",
+    "back": null
    }
   },
   "Attach file": {
@@ -670,6 +694,14 @@
    "my": {
     "value": "ဖိုင်တွဲခြင်း",
     "back": "Attach file"
+   },
+   "my-MM": {
+    "value": "ဖိုင်တွဲခြင်း",
+    "back": "Attach file"
+   },
+   "ne": {
+    "value": "फाइल संलग्न गर्नुहोस्",
+    "back": "Attach file"
    }
   },
   "Aurora": {
@@ -811,6 +843,14 @@
    },
    "my": {
     "value": "အော်ရိုရာ",
+    "back": "Aurora"
+   },
+   "my-MM": {
+    "value": "အော်ရိုရာ",
+    "back": "Aurora"
+   },
+   "ne": {
+    "value": "अरोरा",
     "back": "Aurora"
    }
   },
@@ -974,6 +1014,14 @@
    "my": {
     "value": "အလိုအလျောက်",
     "back": "Automatic"
+   },
+   "my-MM": {
+    "value": "အလိုအလျောက်",
+    "back": "Automatic"
+   },
+   "ne": {
+    "value": "स्वचालित",
+    "back": "Automatic"
    }
   },
   "Avatar": {
@@ -1118,6 +1166,10 @@
     "back": "Avatar"
    },
    "my": {
+    "value": "အာဝတာ",
+    "back": "Avatar"
+   },
+   "my-MM": {
     "value": "အာဝတာ",
     "back": "Avatar"
    }
@@ -1278,6 +1330,14 @@
    "my": {
     "value": "ဘာလင်",
     "back": "Berlin"
+   },
+   "my-MM": {
+    "value": "ဘာလင်",
+    "back": "Berlin"
+   },
+   "ne": {
+    "value": "बर्लिन",
+    "back": "Berlin"
    }
   },
   "Boing": {
@@ -1428,6 +1488,14 @@
    "my": {
     "value": "ဘွိုင်း",
     "back": "Save"
+   },
+   "my-MM": {
+    "value": "ဘွိုင်း",
+    "back": "Save"
+   },
+   "ne": {
+    "value": "बोइङ",
+    "back": "Boeing"
    }
   },
   "Bouncing dots": {
@@ -1540,6 +1608,10 @@
     "back": "Jump targets"
    },
    "mn-MN": {
+    "value": "Дугуйн цэгүүд",
+    "back": "Wheel points"
+   },
+   "mn": {
     "value": "Дугуйн цэгүүд",
     "back": "Wheel points"
    }
@@ -1688,6 +1760,10 @@
    "mn-MN": {
     "value": "CPU керийн тоо",
     "back": "Number of CPU cores"
+   },
+   "ne": {
+    "value": "सिपिउ कोर",
+    "back": "CPU Core"
    }
   },
   "Cloud Identity": {
@@ -1944,6 +2020,10 @@
    "mr": {
     "value": "संपर्क",
     "back": "Contact"
+   },
+   "ne": {
+    "value": "सम्पर्क",
+    "back": "Contact"
    }
   },
   "Creator Pro": {
@@ -2140,6 +2220,10 @@
    "mn-MN": {
     "value": "Красный Арена",
     "back": "Red Arena"
+   },
+   "mr": {
+    "value": "क्रिमसन अॅरेना",
+    "back": "Crimson Arena"
    }
   },
   "Cyber Yellow": {
@@ -2266,6 +2350,14 @@
    "mn-MN": {
     "value": "Сайбер Шар Өнгө",
     "back": "Cyber Sphere Color"
+   },
+   "mn": {
+    "value": "Сайбер Шар Өнгө",
+    "back": "Cyber Sphere Color"
+   },
+   "mr": {
+    "value": "सायबर पिवळा",
+    "back": "Cyber Yellow"
    }
   },
   "DEMO": {
@@ -2403,6 +2495,22 @@
    },
    "mn-MN": {
     "value": "ДЕМО",
+    "back": null
+   },
+   "mn": {
+    "value": "ДЕМО",
+    "back": null
+   },
+   "mr": {
+    "value": "डेमो",
+    "back": null
+   },
+   "my": {
+    "value": "ဒီမို",
+    "back": null
+   },
+   "my-MM": {
+    "value": "ဒီမို",
     "back": null
    }
   },
@@ -2546,6 +2654,22 @@
    "mn-MN": {
     "value": "ДЕМО ДЭЛХИЙ",
     "back": "Demo World"
+   },
+   "mn": {
+    "value": "ДЕМО ДЭЛХИЙ",
+    "back": "Demo World"
+   },
+   "mr": {
+    "value": "डेमो वर्ल्ड",
+    "back": "Demo World"
+   },
+   "my": {
+    "value": "ဒီမို ကမ္ဘာ",
+    "back": "Demo World"
+   },
+   "my-MM": {
+    "value": "ဒီမို ကမ္ဘာ",
+    "back": "Demo World"
    }
   },
   "Developer Studio": {
@@ -2684,6 +2808,22 @@
    "mn-MN": {
     "value": "Хөгжүүлэгчийн Студи",
     "back": "Developer Studio"
+   },
+   "mn": {
+    "value": "Хөгжүүлэгчийн Студи",
+    "back": "Developer Studio"
+   },
+   "mr": {
+    "value": "डेव्हलपर स्टुडिओ",
+    "back": "Developer Studio"
+   },
+   "my": {
+    "value": "ဒေဝယ်လာပါစီတီယူ",
+    "back": "Developer Studio"
+   },
+   "my-MM": {
+    "value": "ဒေဝယ်လာပါစီတီယူ",
+    "back": "Developer Studio"
    }
   },
   "Digital Souk": {
@@ -2766,6 +2906,10 @@
    "mn-MN": {
     "value": "Цахим Зах",
     "back": "Digital Lock"
+   },
+   "mn": {
+    "value": "Цахим Зах",
+    "back": "Digital Lock"
    }
   },
   "Download MP4": {
@@ -2808,6 +2952,10 @@
    "ku-TR": {
     "value": "Daîn MP4",
     "back": "Open MP4"
+   },
+   "ne": {
+    "value": "एमपी४ डाउनलोड गर्नुहोस्",
+    "back": "Download MP4"
    }
   },
   "Dubai": {
@@ -2949,6 +3097,14 @@
    },
    "my": {
     "value": "ဒူဘိုင်း",
+    "back": "Dubai"
+   },
+   "my-MM": {
+    "value": "ဒူဘိုင်း",
+    "back": "Dubai"
+   },
+   "ne": {
+    "value": "दुबई",
     "back": "Dubai"
    }
   },
@@ -3246,6 +3402,14 @@
    "my": {
     "value": "ဆုံးဖြတ်ချက်များ",
     "back": null
+   },
+   "my-MM": {
+    "value": "ဆုံးဖြတ်ချက်များ",
+    "back": null
+   },
+   "ne": {
+    "value": "साझा प्रश्नहरु",
+    "back": null
    }
   },
   "Features": {
@@ -3404,6 +3568,10 @@
    "mr": {
     "value": "वैशिष्ट्ये",
     "back": "Features"
+   },
+   "ne": {
+    "value": "विशेषता",
+    "back": "Feature"
    }
   },
   "Federated messages": {
@@ -3692,6 +3860,14 @@
    "my": {
     "value": "အင်္ကျီ",
     "back": null
+   },
+   "my-MM": {
+    "value": "အင်္ကျီ",
+    "back": null
+   },
+   "ne": {
+    "value": "कोहरा",
+    "back": null
    }
   },
   "Freemium": {
@@ -3838,6 +4014,14 @@
    "my": {
     "value": "အခမဲ့/ဝယ်ယူစနစ်",
     "back": "Free/Purchase System"
+   },
+   "my-MM": {
+    "value": "အခမဲ့/ဝယ်ယူစနစ်",
+    "back": "Free/Purchase System"
+   },
+   "ne": {
+    "value": "फ्रीमियम",
+    "back": "Freemium"
    }
   },
   "Galaxy": {
@@ -3984,6 +4168,14 @@
    "my": {
     "value": "ဂလက်ဆီ",
     "back": "Galaxy"
+   },
+   "my-MM": {
+    "value": "ဂလက်ဆီ",
+    "back": "Galaxy"
+   },
+   "ne": {
+    "value": "ग्यालेक्सी",
+    "back": "Galaxy"
    }
   },
   "Genesis Plaza": {
@@ -4085,6 +4277,14 @@
    },
    "my": {
     "value": "ဂျီနဆစ် ပလာဇာ",
+    "back": "Genesis Plaza"
+   },
+   "my-MM": {
+    "value": "ဂျီနဆစ် ပလာဇာ",
+    "back": "Genesis Plaza"
+   },
+   "ne": {
+    "value": "जेनेसिस प्लाजा",
     "back": "Genesis Plaza"
    }
   },
@@ -4248,6 +4448,14 @@
    "my": {
     "value": "ဆုံရပ်",
     "back": null
+   },
+   "my-MM": {
+    "value": "ဆုံရပ်",
+    "back": null
+   },
+   "ne": {
+    "value": "हब",
+    "back": null
    }
   },
   "Hero": {
@@ -4410,6 +4618,14 @@
    "my": {
     "value": "ဟီရို",
     "back": null
+   },
+   "my-MM": {
+    "value": "ဟီရို",
+    "back": null
+   },
+   "ne": {
+    "value": "हिरो",
+    "back": null
    }
   },
   "Hotspot": {
@@ -4556,6 +4772,10 @@
    "mr": {
     "value": "हॉटस्पॉट",
     "back": "Hotspot"
+   },
+   "ne": {
+    "value": "हटस्पट",
+    "back": "Hotspot"
    }
   },
   "Intro animation": {
@@ -4688,6 +4908,10 @@
     "back": "Startup animation"
    },
    "my": {
+    "value": "မိတ်ဆက်အန်နီမေရှင်း",
+    "back": "Introduction Animations"
+   },
+   "my-MM": {
     "value": "မိတ်ဆက်အန်နီမေရှင်း",
     "back": "Introduction Animations"
    }
@@ -4836,6 +5060,14 @@
    "my": {
     "value": "အစ္စတန်ဘူလ်",
     "back": "Istanbul"
+   },
+   "my-MM": {
+    "value": "အစ္စတန်ဘူလ်",
+    "back": "Istanbul"
+   },
+   "ne": {
+    "value": "इस्तानबुल",
+    "back": "Istanbul"
    }
   },
   "Johannesburg": {
@@ -4973,6 +5205,14 @@
    },
    "mr": {
     "value": "जोहान्सबर्ग",
+    "back": "Johannesburg"
+   },
+   "my": {
+    "value": "ဂျိုဟန္နက်စ်ဘတ်",
+    "back": "Johannesburg"
+   },
+   "my-MM": {
+    "value": "ဂျိုဟန္နက်စ်ဘတ်",
     "back": "Johannesburg"
    }
   },
@@ -5112,6 +5352,22 @@
    "mn-MN": {
     "value": "Лагос",
     "back": "Lagos"
+   },
+   "mn": {
+    "value": "Лагос",
+    "back": "Lagos"
+   },
+   "mr": {
+    "value": "लागोस",
+    "back": "Lagos"
+   },
+   "my": {
+    "value": "လာဂို့စ်",
+    "back": "Logos"
+   },
+   "my-MM": {
+    "value": "လာဂို့စ်",
+    "back": "Logos"
    }
   },
   "Lap": {
@@ -5262,6 +5518,18 @@
    "my": {
     "value": "လက်ကွင်း",
     "back": null
+   },
+   "mn": {
+    "value": "Лап",
+    "back": null
+   },
+   "mr": {
+    "value": "लॅप",
+    "back": null
+   },
+   "my-MM": {
+    "value": "လက်ကွင်း",
+    "back": null
    }
   },
   "Lavender": {
@@ -5392,6 +5660,22 @@
    "mn-MN": {
     "value": "Лаванда",
     "back": "Lavender"
+   },
+   "mn": {
+    "value": "Лаванда",
+    "back": "Lavender"
+   },
+   "mr": {
+    "value": "लॅवेंडर",
+    "back": "Lavender"
+   },
+   "my": {
+    "value": "လက်ဗန်ဒါ",
+    "back": "Dashboard"
+   },
+   "my-MM": {
+    "value": "လက်ဗန်ဒါ",
+    "back": "Dashboard"
    }
   },
   "Light Frost": {
@@ -5506,6 +5790,14 @@
    "mn-MN": {
     "value": "Хөлдөөт цагаан",
     "back": "White space"
+   },
+   "mn": {
+    "value": "Хөлдөөт цагаан",
+    "back": "White space"
+   },
+   "mr": {
+    "value": "हलका थंड",
+    "back": "Light Blue"
    }
   },
   "Links": {
@@ -5652,6 +5944,18 @@
    "mr": {
     "value": "दुवे",
     "back": "Dove"
+   },
+   "my": {
+    "value": "လင့်ခ်များ",
+    "back": "Links"
+   },
+   "my-MM": {
+    "value": "လင့်ခ်များ",
+    "back": "Links"
+   },
+   "ne": {
+    "value": "लिङ्कहरु",
+    "back": "Links"
    }
   },
   "London": {
@@ -5797,6 +6101,18 @@
    },
    "mr": {
     "value": "लंडन",
+    "back": "London"
+   },
+   "my": {
+    "value": "လန်ဒန်",
+    "back": "London"
+   },
+   "my-MM": {
+    "value": "လန်ဒန်",
+    "back": "London"
+   },
+   "ne": {
+    "value": "लन्डन",
     "back": "London"
    }
   },
@@ -5944,6 +6260,18 @@
    "mr": {
     "value": "लोस एंजेल्स",
     "back": "Los Angeles"
+   },
+   "my": {
+    "value": "လော့စ်အိန်ဂျယ်လိစ်",
+    "back": "Los Angeles"
+   },
+   "my-MM": {
+    "value": "လော့စ်အိန်ဂျယ်လိစ်",
+    "back": "Los Angeles"
+   },
+   "ne": {
+    "value": "लस एन्जलस",
+    "back": "Los Angeles"
    }
   },
   "Maghrib": {
@@ -6090,6 +6418,18 @@
    "mr": {
     "value": "मघरिब",
     "back": "West"
+   },
+   "my": {
+    "value": "မဂ္ဂရိဘ်",
+    "back": "Back"
+   },
+   "my-MM": {
+    "value": "မဂ္ဂရိဘ်",
+    "back": "Back"
+   },
+   "ne": {
+    "value": "मग्रिभ",
+    "back": "West"
    }
   },
   "Mini games": {
@@ -6211,6 +6551,22 @@
    },
    "mr": {
     "value": "लहान गेम्स",
+    "back": "Mini Games"
+   },
+   "ml": {
+    "value": "ചെറുഗേമുകൾ",
+    "back": "Mini Games"
+   },
+   "my": {
+    "value": "မီနီဂိမ်းများ",
+    "back": "Mini Games"
+   },
+   "my-MM": {
+    "value": "မီနီဂိမ်းများ",
+    "back": "Mini Games"
+   },
+   "ne": {
+    "value": "साना खेलहरु",
     "back": "Mini Games"
    }
   },
@@ -6353,6 +6709,18 @@
    },
    "mr": {
     "value": "मिंट फ्रेश",
+    "back": "Mint Fresh"
+   },
+   "my": {
+    "value": "မင်တ်ဖရက်",
+    "back": "Refresh Rate"
+   },
+   "my-MM": {
+    "value": "မင်တ်ဖရက်",
+    "back": "Refresh Rate"
+   },
+   "ne": {
+    "value": "मिन्ट फ्रेश",
     "back": "Mint Fresh"
    }
   },
@@ -6504,6 +6872,18 @@
    "mr": {
     "value": "मॉडेल",
     "back": "Model"
+   },
+   "my": {
+    "value": "မော်ဒယ်",
+    "back": "Model"
+   },
+   "my-MM": {
+    "value": "မော်ဒယ်",
+    "back": "Model"
+   },
+   "ne": {
+    "value": "मोडल",
+    "back": "Modal"
    }
   },
   "Modern": {
@@ -6660,6 +7040,18 @@
     "back": "Modern"
    },
    "mr": {
+    "value": "आधुनिक",
+    "back": "Modern"
+   },
+   "my": {
+    "value": "ခေတ်သစ်",
+    "back": "Modern Era"
+   },
+   "my-MM": {
+    "value": "ခေတ်သစ်",
+    "back": "Modern Era"
+   },
+   "ne": {
     "value": "आधुनिक",
     "back": "Modern"
    }
@@ -6942,6 +7334,10 @@
    "mr": {
     "value": "नेटवर्क वर्ल्ड",
     "back": "Network World"
+   },
+   "ne": {
+    "value": "नेटवर्क वर्ल्ड",
+    "back": "Network World"
    }
   },
   "Nebula": {
@@ -7083,6 +7479,18 @@
    },
    "mr": {
     "value": "नेब्युला",
+    "back": "Nebula"
+   },
+   "my": {
+    "value": "နက္ဘလာ",
+    "back": "Nebula"
+   },
+   "my-MM": {
+    "value": "နက္ဘလာ",
+    "back": "Nebula"
+   },
+   "ne": {
+    "value": "नेबुला",
     "back": "Nebula"
    }
   },
@@ -7229,6 +7637,14 @@
    },
    "mr": {
     "value": "न्यू यॉर्क",
+    "back": "New York"
+   },
+   "my-MM": {
+    "value": "နယူးယောက်",
+    "back": "New York"
+   },
+   "ne": {
+    "value": "न्यु योर्क",
     "back": "New York"
    }
   },
@@ -7380,6 +7796,22 @@
    "mn-MN": {
     "value": "Тоо мөр",
     "back": "Path Bar"
+   },
+   "mn": {
+    "value": "Тоо мөр",
+    "back": "Path Bar"
+   },
+   "mr": {
+    "value": "संख्या",
+    "back": "Number"
+   },
+   "my": {
+    "value": "ဂဏန်းများ",
+    "back": "Numbers"
+   },
+   "my-MM": {
+    "value": "ဂဏန်းများ",
+    "back": "Numbers"
    }
   },
   "OFF": {
@@ -7538,6 +7970,18 @@
    "mr": {
     "value": "बंद",
     "back": null
+   },
+   "my": {
+    "value": "ပိတ်",
+    "back": null
+   },
+   "my-MM": {
+    "value": "ပိတ်",
+    "back": null
+   },
+   "ne": {
+    "value": "बन्द",
+    "back": null
    }
   },
   "OFFLINE": {
@@ -7667,6 +8111,18 @@
    },
    "mn-MN": {
     "value": "Оффлайн",
+    "back": "Offline"
+   },
+   "mn": {
+    "value": "Оффлайн",
+    "back": "Offline"
+   },
+   "mr": {
+    "value": "ऑफलाइन",
+    "back": "Offline"
+   },
+   "my-MM": {
+    "value": "အွန်လိုင်းမဟုတ်",
     "back": "Offline"
    }
   },
@@ -7798,6 +8254,14 @@
    "mn-MN": {
     "value": "Оффис Хаб",
     "back": "Office Hub"
+   },
+   "ml": {
+    "value": "ഓഫീസ് ഹബ്",
+    "back": "Office Hub"
+   },
+   "mn": {
+    "value": "Оффис Хаб",
+    "back": "Office Hub"
    }
   },
   "Offline": {
@@ -7923,6 +8387,18 @@
    },
    "mn-MN": {
     "value": "Сүлжээгүй",
+    "back": "Offline"
+   },
+   "ml": {
+    "value": "ഓഫ്‌ലൈൻ",
+    "back": "Offline"
+   },
+   "mn": {
+    "value": "Сүлжээгүй",
+    "back": "Offline"
+   },
+   "my-MM": {
+    "value": "အွန်လိုင်းမဟုတ်",
     "back": "Offline"
    }
   },
@@ -8066,6 +8542,22 @@
    "mn-MN": {
     "value": "Онлайн",
     "back": "Online"
+   },
+   "ml": {
+    "value": "ഓൺലൈൻ",
+    "back": "Online"
+   },
+   "mn": {
+    "value": "Онлайн",
+    "back": "Online"
+   },
+   "mr": {
+    "value": "ऑनलाइन",
+    "back": "Online"
+   },
+   "my-MM": {
+    "value": "အွန်လိုင်း",
+    "back": "Online"
    }
   },
   "Orbit": {
@@ -8196,6 +8688,18 @@
    "mn-MN": {
     "value": "Орбит",
     "back": "Orbit"
+   },
+   "mn": {
+    "value": "Орбит",
+    "back": "Orbit"
+   },
+   "mr": {
+    "value": "ऑर्बिट",
+    "back": "Orbit"
+   },
+   "my-MM": {
+    "value": "အောဗစ်",
+    "back": "About"
    }
   },
   "PREVIEW 3D": {
@@ -8321,6 +8825,18 @@
    },
    "mn-MN": {
     "value": "3D-ийн урьдчилсан хараа",
+    "back": "3D Preview"
+   },
+   "mn": {
+    "value": "3D-ийн урьдчилсан хараа",
+    "back": "3D Preview"
+   },
+   "mr": {
+    "value": "3D पूर्वावलोकन",
+    "back": "3D Preview"
+   },
+   "my-MM": {
+    "value": "၃ဒီ အစမ်းကြည့်",
     "back": "3D Preview"
    }
   },
@@ -8475,6 +8991,18 @@
    },
    "mr": {
     "value": "पॅरिस",
+    "back": "Paris"
+   },
+   "my": {
+    "value": "ပါရီမြို့",
+    "back": "Paris"
+   },
+   "my-MM": {
+    "value": "ပါရီမြို့",
+    "back": "Paris"
+   },
+   "ne": {
+    "value": "पेरिस",
     "back": "Paris"
    }
   },
@@ -8634,6 +9162,18 @@
    "mr": {
     "value": "छायाचित्रे",
     "back": "Photos"
+   },
+   "my": {
+    "value": "ဓာတ်ပုံများ",
+    "back": "Photos"
+   },
+   "my-MM": {
+    "value": "ဓာတ်ပုံများ",
+    "back": "Photos"
+   },
+   "ne": {
+    "value": "फोटो",
+    "back": "Photo"
    }
   },
   "Pixelate": {
@@ -8784,6 +9324,10 @@
    "mr": {
     "value": "पिक्सेल करा",
     "back": "Make Pixelated"
+   },
+   "ne": {
+    "value": "पिक्सेल गर्नुहोस्",
+    "back": "Make Pixel"
    }
   },
   "Planner": {
@@ -8920,6 +9464,18 @@
     "back": "Scheduler"
    },
    "mr": {
+    "value": "योजनाकार",
+    "back": "Planner"
+   },
+   "my": {
+    "value": "စီမံကိန်းရေးဆွဲသူ",
+    "back": "Project Planner"
+   },
+   "my-MM": {
+    "value": "စီမံကိန်းရေးဆွဲသူ",
+    "back": "Project Planner"
+   },
+   "ne": {
     "value": "योजनाकार",
     "back": "Planner"
    }
@@ -9071,6 +9627,10 @@
    },
    "mr": {
     "value": "पोर्टफोलिओ",
+    "back": "Portfolio"
+   },
+   "ne": {
+    "value": "पोर्टफोलियो",
     "back": "Portfolio"
    }
   },
@@ -9226,6 +9786,18 @@
    "mr": {
     "value": "मूल्य",
     "back": "Value"
+   },
+   "my": {
+    "value": "စျေးနှုန်း",
+    "back": "Price"
+   },
+   "my-MM": {
+    "value": "စျေးနှုန်း",
+    "back": "Price"
+   },
+   "ne": {
+    "value": "मूल्य",
+    "back": "Price"
    }
   },
   "Redone.": {
@@ -9360,6 +9932,14 @@
    "mr": {
     "value": "पुन्हा केले",
     "back": "Redo"
+   },
+   "my": {
+    "value": "ပြန်လုပ်မည်",
+    "back": "Redo"
+   },
+   "my-MM": {
+    "value": "ပြန်လုပ်မည်",
+    "back": "Redo"
    }
   },
   "Reflex": {
@@ -9478,6 +10058,14 @@
    "mn-MN": {
     "value": "Рефлекс",
     "back": "Reflex"
+   },
+   "my": {
+    "value": "ရစ်ဖလက်",
+    "back": "Refresh"
+   },
+   "my-MM": {
+    "value": "ရစ်ဖလက်စ်",
+    "back": "Refresh"
    }
   },
   "Restore backup": {
@@ -9611,6 +10199,10 @@
    },
    "mr": {
     "value": "बॅकअप पुनर्स्थापित करा",
+    "back": "Restore Backup"
+   },
+   "ne": {
+    "value": "ब्याकअप पुनर्स्थापना गर्नुहोस्",
     "back": "Restore Backup"
    }
   },
@@ -9754,6 +10346,22 @@
    "mn-MN": {
     "value": "Рияд",
     "back": "Riyadh"
+   },
+   "mr": {
+    "value": "रियाद",
+    "back": "Riyadh"
+   },
+   "my": {
+    "value": "ရီယာ့ဒ်",
+    "back": "Read"
+   },
+   "my-MM": {
+    "value": "ရီယာ့ဒ်",
+    "back": "Read"
+   },
+   "ne": {
+    "value": "रियाद",
+    "back": "Riyadh"
    }
   },
   "Round": {
@@ -9875,6 +10483,18 @@
    },
    "mr": {
     "value": "वर्तुळ",
+    "back": "Circle"
+   },
+   "my": {
+    "value": "အပြည့်",
+    "back": "Full"
+   },
+   "my-MM": {
+    "value": "အပြည့်",
+    "back": "Full"
+   },
+   "ne": {
+    "value": "वर्तुल",
     "back": "Circle"
    }
   },
@@ -10022,6 +10642,18 @@
    "mr": {
     "value": "साकुरा",
     "back": "Sakura"
+   },
+   "my": {
+    "value": "စကုရာ",
+    "back": "Search"
+   },
+   "my-MM": {
+    "value": "စကုရာ",
+    "back": "Search"
+   },
+   "ne": {
+    "value": "साकुरा",
+    "back": "Cherry Blossom"
    }
   },
   "Sao Paulo": {
@@ -10140,6 +10772,26 @@
    "mn-MN": {
     "value": "Сан-Паулу",
     "back": "Sao Paulo"
+   },
+   "mn": {
+    "value": "Сан-Паулу",
+    "back": "Sao Paulo"
+   },
+   "mr": {
+    "value": "साओ पाउलो",
+    "back": "Sao Paulo"
+   },
+   "my": {
+    "value": "ဆောပေါလို",
+    "back": "Soap Opera"
+   },
+   "my-MM": {
+    "value": "ဆောပေါလို",
+    "back": "Soap Opera"
+   },
+   "ne": {
+    "value": "साओ पाउलो",
+    "back": "Sao Paulo"
    }
   },
   "Sharp": {
@@ -10254,6 +10906,18 @@
    "mn-MN": {
     "value": "Шарп",
     "back": "Sharp"
+   },
+   "mn": {
+    "value": "Шарп",
+    "back": "Sharp"
+   },
+   "mr": {
+    "value": "तीक्ष्ण",
+    "back": "Sharp"
+   },
+   "my-MM": {
+    "value": "ရှားပ်",
+    "back": "Search"
    }
   },
   "Showers": {
@@ -10382,6 +11046,10 @@
     "back": "Showers"
    },
    "mn-MN": {
+    "value": "Усалгүй",
+    "back": "Uncategorized"
+   },
+   "mn": {
     "value": "Усалгүй",
     "back": "Uncategorized"
    }
@@ -10530,6 +11198,18 @@
    "mn-MN": {
     "value": "Слайдшоу",
     "back": "Slideshow"
+   },
+   "mn": {
+    "value": "Слайдшоу",
+    "back": "Slideshow"
+   },
+   "mr": {
+    "value": "स्लाइडशो",
+    "back": "Slideshow"
+   },
+   "my-MM": {
+    "value": "စလိုက်ရှို",
+    "back": "Slide Show"
    }
   },
   "Soft": {
@@ -10680,6 +11360,18 @@
    "mn-MN": {
     "value": "Хавтай",
     "back": null
+   },
+   "mn": {
+    "value": "Хавтай",
+    "back": null
+   },
+   "mr": {
+    "value": "मऊ",
+    "back": null
+   },
+   "my-MM": {
+    "value": "အနည်း",
+    "back": null
    }
   },
   "Status": {
@@ -10825,6 +11517,18 @@
    },
    "mn-MN": {
     "value": "Төлөв",
+    "back": "Status"
+   },
+   "mn": {
+    "value": "Төлөв",
+    "back": "Status"
+   },
+   "mr": {
+    "value": "स्थिती",
+    "back": "Status"
+   },
+   "my-MM": {
+    "value": "အခြေအနေ",
     "back": "Status"
    }
   },
@@ -10972,6 +11676,18 @@
    "mn-MN": {
     "value": "Алхамууд",
     "back": "Actions"
+   },
+   "mn": {
+    "value": "Алхамууд",
+    "back": "Actions"
+   },
+   "mr": {
+    "value": "पायऱ्या",
+    "back": "Steps"
+   },
+   "my-MM": {
+    "value": "အဆင့်များ",
+    "back": "Levels"
    }
   },
   "Storm": {
@@ -11114,6 +11830,18 @@
    "mn-MN": {
     "value": "Шуурга",
     "back": "Storm"
+   },
+   "mn": {
+    "value": "Шуурга",
+    "back": "Storm"
+   },
+   "mr": {
+    "value": "वादळ",
+    "back": "Storm"
+   },
+   "my-MM": {
+    "value": "လေပြင်း",
+    "back": "Wind"
    }
   },
   "Sydney": {
@@ -11260,6 +11988,18 @@
    "mr": {
     "value": "सिडनी",
     "back": "Sydney"
+   },
+   "my": {
+    "value": "ဆစ်ဒနီ",
+    "back": "Sydney"
+   },
+   "my-MM": {
+    "value": "ဆစ်ဒနီ",
+    "back": "Sydney"
+   },
+   "ne": {
+    "value": "सिड्नी",
+    "back": "Sydney"
    }
   },
   "Synthwave": {
@@ -11405,6 +12145,10 @@
    },
    "mr": {
     "value": "सिंथवेव",
+    "back": "Synthwave"
+   },
+   "ne": {
+    "value": "सिन्थवेभ",
     "back": "Synthwave"
    }
   },
@@ -11654,6 +12398,18 @@
    "mr": {
     "value": "टोकियो",
     "back": "Tokyo"
+   },
+   "my": {
+    "value": "တိုကျို",
+    "back": "Tokyo"
+   },
+   "my-MM": {
+    "value": "တိုကျို",
+    "back": "Tokyo"
+   },
+   "ne": {
+    "value": "टोकियो",
+    "back": "Tokyo"
    }
   },
   "UNAVAILABLE": {
@@ -11790,6 +12546,18 @@
     "back": "Disabled"
    },
    "mr": {
+    "value": "अनुपलब्ध",
+    "back": "Unavailable"
+   },
+   "my": {
+    "value": "မရရှိနိုင်",
+    "back": "Unable to retrieve"
+   },
+   "my-MM": {
+    "value": "မရရှိနိုင်",
+    "back": "Unable to retrieve"
+   },
+   "ne": {
     "value": "अनुपलब्ध",
     "back": "Unavailable"
    }
@@ -11946,6 +12714,18 @@
    "mr": {
     "value": "व्हॉल्यूम",
     "back": "Volume"
+   },
+   "my": {
+    "value": "အသံထွက်",
+    "back": "Volume"
+   },
+   "my-MM": {
+    "value": "အသံထွက်",
+    "back": "Volume"
+   },
+   "ne": {
+    "value": "आवाजको परिमाण",
+    "back": "Volume level"
    }
   },
   "Whoosh": {
@@ -12068,6 +12848,10 @@
    "mr": {
     "value": "हुशार",
     "back": "Smart"
+   },
+   "ne": {
+    "value": "ह्वोश",
+    "back": "Hello"
    }
   },
   "Zap": {
@@ -12222,6 +13006,18 @@
    "mr": {
     "value": "झपटी द्या",
     "back": null
+   },
+   "my": {
+    "value": "လျှပ်",
+    "back": null
+   },
+   "my-MM": {
+    "value": "လျှပ်",
+    "back": null
+   },
+   "ne": {
+    "value": "जाप",
+    "back": null
    }
   },
   "blendModes": {
@@ -12373,7 +13169,9 @@
    "ml": "model_error",
    "mn": "back_translation_failed",
    "mr": "model_error",
-   "my": "model_error"
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift",
+   "ne": "model_error"
   },
   "Download MP4": {
    "ar": "untranslated_fragment",
@@ -12405,7 +13203,8 @@
    "mn": "untranslated_fragment",
    "mn-MN": "untranslated_fragment",
    "mr": "untranslated_fragment",
-   "my": "untranslated_fragment"
+   "my": "untranslated_fragment",
+   "my-MM": "untranslated_fragment"
   },
   "Export manifest": {
    "ar": "mixed_script",
@@ -12414,7 +13213,9 @@
    "km-KH": "back_translation_drift",
    "kn": "back_translation_drift",
    "kn-IN": "back_translation_drift",
-   "my": "back_translation_drift"
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift",
+   "ne": "back_translation_drift"
   },
   "Bouncing dots": {
    "as": "back_translation_drift",
@@ -12428,7 +13229,9 @@
    "ml-IN": "back_translation_drift",
    "mn": "back_translation_failed",
    "mr": "back_translation_drift",
-   "my": "back_translation_failed"
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift",
+   "ne": "back_translation_drift"
   },
   "Crimson Arena": {
    "as": "back_translation_drift",
@@ -12442,7 +13245,9 @@
    "mk": "back_translation_failed",
    "ml": "model_error",
    "mr": "model_error",
-   "my": "back_translation_drift"
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift",
+   "ne": "model_error"
   },
   "Digital Souk": {
    "as": "back_translation_drift",
@@ -12469,8 +13274,10 @@
    "ml": "back_translation_drift",
    "ml-IN": "back_translation_drift",
    "mn": "model_error",
-   "mr": "model_error",
-   "my": "model_error"
+   "mr": "back_translation_drift",
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift",
+   "ne": "model_error"
   },
   "Federated messages": {
    "as": "back_translation_drift",
@@ -12481,7 +13288,9 @@
    "lo": "back_translation_drift",
    "lo-LA": "back_translation_drift",
    "mr": "back_translation_drift",
-   "my": "back_translation_drift"
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift",
+   "ne": "back_translation_drift"
   },
   "Intro animation": {
    "as": "back_translation_drift",
@@ -12492,7 +13301,8 @@
    "hi": "back_translation_drift",
    "kk": "back_translation_failed",
    "ko": "back_translation_failed",
-   "mr": "back_translation_failed"
+   "mr": "back_translation_drift",
+   "ne": "back_translation_drift"
   },
   "Light Frost": {
    "as": "back_translation_drift",
@@ -12513,7 +13323,9 @@
    "ml": "model_error",
    "mn": "model_error",
    "mr": "model_error",
-   "my": "model_error"
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift",
+   "ne": "model_error"
   },
   "Links": {
    "as": "back_translation_drift",
@@ -12538,7 +13350,9 @@
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
    "lo": "back_translation_drift",
-   "lo-LA": "back_translation_drift"
+   "lo-LA": "back_translation_drift",
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift"
   },
   "Round": {
    "as": "back_translation_drift",
@@ -12576,7 +13390,10 @@
    "gu-IN": "back_translation_drift",
    "hi": "back_translation_drift",
    "km": "back_translation_drift",
-   "km-KH": "back_translation_drift"
+   "km-KH": "back_translation_drift",
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift",
+   "ne": "back_translation_drift"
   },
   "Creator Pro": {
    "be": "identical",
@@ -12604,7 +13421,9 @@
    "mn": "identical",
    "mn-MN": "identical",
    "mr": "back_translation_failed",
-   "my": "identical"
+   "my": "identical",
+   "my-MM": "identical",
+   "ne": "back_translation_failed"
   },
   "Genesis Plaza": {
    "be": "identical",
@@ -12640,7 +13459,9 @@
    "mk": "back_translation_failed",
    "ml": "back_translation_failed",
    "mn": "back_translation_failed",
-   "mr": "back_translation_failed"
+   "mr": "back_translation_failed",
+   "my": "back_translation_failed",
+   "ne": "model_error"
   },
   "App Runtime": {
    "bg": "back_translation_drift",
@@ -12662,13 +13483,16 @@
    "mk": "too_long",
    "mk-MK": "too_long",
    "ml": "back_translation_drift",
-   "ml-IN": "back_translation_drift"
+   "ml-IN": "back_translation_drift",
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift"
   },
   "Avatar": {
    "bn": "back_translation_drift",
    "jw": "identical",
    "ku": "identical",
-   "ku-TR": "identical"
+   "ku-TR": "identical",
+   "ne": "back_translation_drift"
   },
   "Redone.": {
    "bn": "back_translation_drift",
@@ -12677,7 +13501,8 @@
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
    "ml": "back_translation_drift",
-   "ml-IN": "back_translation_drift"
+   "ml-IN": "back_translation_drift",
+   "ne": "back_translation_drift"
   },
   "Testimonials": {
    "bn": "back_translation_drift",
@@ -12691,7 +13516,10 @@
    "kn-IN": "back_translation_drift",
    "ml": "back_translation_drift",
    "ml-IN": "back_translation_drift",
-   "mr": "back_translation_drift"
+   "mr": "back_translation_drift",
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift",
+   "ne": "back_translation_drift"
   },
   "About": {
    "dv": "back_translation_drift"
@@ -12719,7 +13547,10 @@
    "ko": "mixed_script",
    "ku": "identical",
    "ku-TR": "identical",
-   "ky": "back_translation_failed"
+   "ky": "back_translation_failed",
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift",
+   "ne": "back_translation_failed"
   },
   "Nebula": {
    "dv": "back_translation_drift",
@@ -12744,7 +13575,10 @@
    "mk": "model_error",
    "ml": "model_error",
    "mn": "model_error",
-   "mr": "model_error"
+   "mr": "back_translation_drift",
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift",
+   "ne": "model_error"
   },
   "Steps": {
    "dv": "back_translation_drift",
@@ -12758,7 +13592,9 @@
    "mk": "model_error",
    "ml": "model_error",
    "mn": "model_error",
-   "mr": "model_error"
+   "mr": "model_error",
+   "my": "model_error",
+   "ne": "model_error"
   },
   "UNAVAILABLE": {
    "dv": "back_translation_drift",
@@ -12776,7 +13612,9 @@
    "kn-IN": "back_translation_drift",
    "lo": "back_translation_drift",
    "lo-LA": "back_translation_drift",
-   "my": "back_translation_drift"
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift",
+   "ne": "back_translation_failed"
   },
   "Developer Studio": {
    "el": "identical",
@@ -12793,7 +13631,8 @@
    "ml": "model_error",
    "mn": "model_error",
    "mr": "model_error",
-   "my": "model_error"
+   "my": "model_error",
+   "ne": "model_error"
   },
   "Freemium": {
    "el": "identical",
@@ -12805,7 +13644,9 @@
    "el": "identical",
    "kk": "identical",
    "km": "back_translation_drift",
-   "km-KH": "back_translation_drift"
+   "km-KH": "back_translation_drift",
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift"
   },
   "Planner": {
    "gu": "back_translation_drift",
@@ -12824,7 +13665,8 @@
    "lo-LA": "back_translation_drift",
    "ml": "back_translation_drift",
    "ml-IN": "back_translation_drift",
-   "mr": "back_translation_drift"
+   "mr": "back_translation_drift",
+   "ne": "back_translation_drift"
   },
   "Volume": {
    "hy": "back_translation_failed",
@@ -12847,7 +13689,8 @@
    "ml": "model_error",
    "mn": "model_error",
    "mr": "model_error",
-   "my": "model_error"
+   "my": "model_error",
+   "ne": "model_error"
   },
   "DEMO WORLD": {
    "ja": "model_error",
@@ -12863,7 +13706,8 @@
    "ml": "model_error",
    "mn": "model_error",
    "mr": "model_error",
-   "my": "model_error"
+   "my": "model_error",
+   "ne": "model_error"
   },
   "Lap": {
    "ja": "model_error",
@@ -12875,7 +13719,8 @@
    "mk": "model_error",
    "ml": "model_error",
    "mn": "model_error",
-   "mr": "model_error"
+   "mr": "model_error",
+   "ne": "model_error"
   },
   "Lavender": {
    "ja": "model_error",
@@ -12893,7 +13738,8 @@
    "ml": "model_error",
    "mn": "model_error",
    "mr": "model_error",
-   "my": "model_error"
+   "my": "model_error",
+   "ne": "model_error"
   },
   "OFFLINE": {
    "ja": "back_translation_failed",
@@ -12909,7 +13755,9 @@
    "mk": "model_error",
    "ml": "model_error",
    "mn": "back_translation_failed",
-   "mr": "model_error"
+   "mr": "model_error",
+   "my": "back_translation_failed",
+   "ne": "model_error"
   },
   "Office Hub": {
    "ja": "back_translation_failed",
@@ -12924,7 +13772,10 @@
    "mk": "model_error",
    "ml": "model_error",
    "mn": "model_error",
-   "mr": "model_error"
+   "mr": "model_error",
+   "my": "model_error",
+   "my-MM": "back_translation_drift",
+   "ne": "model_error"
   },
   "Offline": {
    "ja": "model_error",
@@ -12942,7 +13793,9 @@
    "mk": "model_error",
    "ml": "model_error",
    "mn": "model_error",
-   "mr": "model_error"
+   "mr": "model_error",
+   "my": "model_error",
+   "ne": "model_error"
   },
   "Online": {
    "ja": "back_translation_failed",
@@ -12958,7 +13811,9 @@
    "mk": "model_error",
    "ml": "model_error",
    "mn": "model_error",
-   "mr": "model_error"
+   "mr": "model_error",
+   "my": "model_error",
+   "ne": "model_error"
   },
   "Orbit": {
    "ja": "model_error",
@@ -12975,7 +13830,9 @@
    "mk-MK": "mixed_script",
    "ml": "model_error",
    "mn": "model_error",
-   "mr": "model_error"
+   "mr": "model_error",
+   "my": "model_error",
+   "ne": "model_error"
   },
   "PREVIEW 3D": {
    "ja": "model_error",
@@ -12992,7 +13849,9 @@
    "ml": "back_translation_drift",
    "ml-IN": "back_translation_drift",
    "mn": "model_error",
-   "mr": "model_error"
+   "mr": "model_error",
+   "my": "model_error",
+   "ne": "model_error"
   },
   "Slideshow": {
    "ja": "model_error",
@@ -13007,7 +13866,9 @@
    "mk": "model_error",
    "ml": "model_error",
    "mn": "model_error",
-   "mr": "model_error"
+   "mr": "model_error",
+   "my": "back_translation_failed",
+   "ne": "model_error"
   },
   "Soft": {
    "ja": "model_error",
@@ -13019,7 +13880,9 @@
    "mk": "model_error",
    "ml": "model_error",
    "mn": "model_error",
-   "mr": "model_error"
+   "mr": "model_error",
+   "my": "model_error",
+   "ne": "model_error"
   },
   "Status": {
    "ja": "model_error",
@@ -13033,7 +13896,9 @@
    "mk": "model_error",
    "ml": "model_error",
    "mn": "model_error",
-   "mr": "model_error"
+   "mr": "model_error",
+   "my": "model_error",
+   "ne": "model_error"
   },
   "Storm": {
    "ja": "model_error",
@@ -13048,7 +13913,9 @@
    "mk": "model_error",
    "ml": "model_error",
    "mn": "model_error",
-   "mr": "model_error"
+   "mr": "model_error",
+   "my": "model_error",
+   "ne": "model_error"
   },
   "Asr": {
    "jw": "identical",
@@ -13078,7 +13945,8 @@
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
    "ko": "back_translation_failed",
-   "my": "back_translation_drift"
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift"
   },
   "Istanbul": {
    "jw": "identical",
@@ -13100,7 +13968,8 @@
    "ky": "back_translation_failed",
    "lo": "back_translation_failed",
    "ml": "back_translation_failed",
-   "my": "back_translation_failed"
+   "my": "back_translation_failed",
+   "ne": "back_translation_failed"
   },
   "Lagos": {
    "jw": "identical",
@@ -13116,7 +13985,8 @@
    "ml": "model_error",
    "mn": "back_translation_failed",
    "mr": "model_error",
-   "my": "back_translation_failed"
+   "my": "back_translation_failed",
+   "ne": "model_error"
   },
   "London": {
    "jw": "identical",
@@ -13141,7 +14011,8 @@
    "kk": "back_translation_failed",
    "ko": "model_error",
    "ku": "identical",
-   "ku-TR": "identical"
+   "ku-TR": "identical",
+   "my": "back_translation_failed"
   },
   "Paris": {
    "jw": "identical",
@@ -13171,7 +14042,9 @@
    "jw": "identical",
    "kn": "model_error",
    "ku": "identical",
-   "ku-TR": "identical"
+   "ku-TR": "identical",
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift"
   },
   "Tokyo": {
    "jw": "identical",
@@ -13184,7 +14057,8 @@
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
    "mr": "back_translation_drift",
-   "my": "back_translation_drift"
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift"
   },
   "Contact": {
    "km": "back_translation_drift",
@@ -13197,23 +14071,29 @@
    "mk": "back_translation_failed",
    "ml": "back_translation_drift",
    "ml-IN": "back_translation_drift",
-   "my": "back_translation_drift"
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift"
   },
   "Pixelate": {
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
-   "kn": "model_error"
+   "kn": "model_error",
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift"
   },
   "Portfolio": {
    "km": "back_translation_drift",
-   "km-KH": "back_translation_drift"
+   "km-KH": "back_translation_drift",
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift"
   },
   "Numbers": {
    "kn": "back_translation_failed",
    "lo": "back_translation_failed",
    "mk": "back_translation_failed",
    "mn": "back_translation_failed",
-   "mr": "back_translation_failed"
+   "mr": "back_translation_failed",
+   "ne": "back_translation_failed"
   },
   "Photos": {
    "kn": "model_error"
@@ -13229,7 +14109,8 @@
    "ku-TR": "identical"
   },
   "Features": {
-   "my": "back_translation_drift"
+   "my": "back_translation_drift",
+   "my-MM": "back_translation_drift"
   }
  }
 }
