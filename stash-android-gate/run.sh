@@ -6,10 +6,14 @@
 # that cannot answer says NOT MEASURED rather than passing.
 set -uo pipefail
 mkdir -p ev
-FAILS=0; UNMEASURED=0; PASSES=0
+FAILS=0; UNMEASURED=0; PASSES=0; UNREADABLE=0
 LAST_DUMP_SHA=''; LAST_DUMP_FILE=''; PREV_DUMP_FILE=''; UI_SEQ=0; UI_LAST_SHA=''; UI_LAST_LABEL='' 
 fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
 unmeasured() { echo "NOT MEASURED: $1"; UNMEASURED=$((UNMEASURED+1)); }
+# A screen the harness could not read is neither a pass nor a failure of the app. It is its own
+# outcome, counted on its own line and reported with exit code 3, so a capture that never happened
+# cannot later be read as a defect in the app.
+unreadable() { echo "UNREADABLE: $1"; UNREADABLE=$((UNREADABLE+1)); }
 # Three counts, not two. A pass is a question the run answered, a failure is one it answered badly,
 # and NOT MEASURED is one it could not ask at all. The last line says all three, so reading which was
 # which does not mean searching the log for a line.
@@ -94,22 +98,29 @@ ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
   fi
   UI_SEQ=$((UI_SEQ+1)); dev="/sdcard/ui-${UI_SEQ}.xml"
   # uiautomator's idle wait gives up on a busy or still-animating window, and the same screen usually
-  # dumps on a second try. A transient refusal must cost a retry, not the measurement: three attempts
-  # two seconds apart, and only after the third does the capture count as one that did not happen.
-  for attempt in 1 2 3; do
+  # dumps on a second try. A transient refusal must cost a retry, not the measurement: six attempts,
+  # the first three two seconds apart and the last three six seconds apart, and only after the sixth
+  # does the capture count as one that did not happen.
+  for attempt in 1 2 3 4 5 6; do
     rm -f "ev/ui-$label.xml"
     out=$(adb shell uiautomator dump "$dev" 2>&1 | tr -d '\r' | tail -1 || true)
     adb pull "$dev" "ev/ui-$label.xml" >/dev/null 2>&1 || true
     if printf '%s' "$out" | grep -qi 'dumped to'; then break; fi
-    if [ "$attempt" -lt 3 ]; then
+    if [ "$attempt" -lt 6 ]; then
       # No default in the bracket: a refusal that printed nothing is said to have printed nothing,
       # rather than being given a word by the harness that the device never said.
+      # Six attempts, not three. The first three are 2 s apart, for a refusal that is one frame of a
+      # window still settling. The last three are 6 s apart, because uiautomator gives up while a
+      # window is still animating, and on 10 Dec every dump after the sheet closed was refused for the
+      # rest of that run: a refusal that survives thirty seconds is a different finding from one that
+      # survives four, and this line now says which happened.
+      if [ "$attempt" -le 3 ]; then WAIT=2; else WAIT=6; fi
       if [ -n "$out" ]; then
-        note "  uiautomator refused the dump for $label on attempt $attempt of 3: [$out]; trying again in 2 s"
+        note "  uiautomator refused the dump for $label on attempt $attempt of 6: [$out]; trying again in ${WAIT} s"
       else
-        note "  uiautomator refused the dump for $label on attempt $attempt of 3 and printed nothing; trying again in 2 s"
+        note "  uiautomator refused the dump for $label on attempt $attempt of 6 and printed nothing; trying again in ${WAIT} s"
       fi
-      sleep 2
+      sleep "$WAIT"
     fi
   done
   n=$(grep -o 'text="' "ev/ui-$label.xml" 2>/dev/null | wc -l)
@@ -144,14 +155,15 @@ ui_changed() { # $1 = label; an action before this capture was supposed to chang
   local label="$1" before_sha="$UI_LAST_SHA" before_label="$UI_LAST_LABEL"
   ui "$label"
   # Two captures can only be compared when both of them happened. When this one did not, the reason is
-  # uiautomator's own error and the answer is NOT MEASURED - never a comparison against a hash that was
-  # never taken. A dump that did not happen is not evidence about the screen in either direction.
+  # uiautomator's own error and the answer is UNREADABLE - never a comparison against a hash that was
+  # never taken. A dump that did not happen is not evidence about the screen in either direction, so it
+  # is not a verdict on the app either.
   if [ "$UI_DUMP_TRUSTED" != "1" ]; then
-    unmeasured "the dump for $label did not happen (uiautomator said [$UI_DUMP_ERROR]), so whether the screen changed was not measured"
+    unreadable "the dump for $label did not happen (uiautomator said [$UI_DUMP_ERROR]), so whether the screen changed could not be read - that is not a verdict on the app"
     return 0
   fi
   if [ -z "$before_sha" ]; then
-    unmeasured "no trusted dump was taken before $label, so whether the screen changed was not measured"
+    unreadable "no trusted dump was taken before $label, so whether the screen changed could not be read - that is not a verdict on the app"
     return 0
   fi
   if [ "$UI_LAST_SHA" = "$before_sha" ]; then
@@ -231,6 +243,16 @@ case "$LOCALE_NOW" in
     ;;
 esac
 
+# ---- animations off -------------------------------------------------------------------------
+# uiautomator's dump waits for the window to stop moving and gives up with "could not get idle
+# state". On a phone with animations on, a dump taken during a transition can be refused, which is
+# exactly when this harness needs to read the screen. These are settings on the test device only,
+# and they are recorded here so a quieter screen is never read as the app's own doing.
+for anim in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb shell settings put global "$anim" 0 >/dev/null 2>&1 || true
+done
+note "animations: window, transition and animator scales set to 0 on the test device, so a dump is not refused mid-animation"
+
 # ---- the update path, asked before anything else is measured ---------------------------------
 # A fresh install proves the certificate matches the published app. Only an install over it proves an
 # update works, and an update is what a person who already has the app would do. So the published APK
@@ -238,6 +260,9 @@ esac
 # the certificate of the file Android actually installed, and (in the launch block below) whether the
 # app still starts.
 SHIP_CERT=6d1a0123f59c6dd0b1e7075ce2269e92b830992e04ec5a7aafe9131b0221d1fb
+# The second sample is a different file from the first, so a listing that gains one file cannot be
+# the first one counted twice under a name the app invented.
+SECOND_URL='https://test-videos.co.uk/vids/sintel/mp4/h264/360/Sintel_360_10s_1MB.mp4'
 PUB="${PUBLISHED_APK:-}"
 BT=$(ls -d "$SDK"/build-tools/*/ 2>/dev/null | sort -V | tail -1)
 ASP="${BT}apksigner"
@@ -688,7 +713,49 @@ PY
         # The app's own log is the authority on whether the sheet closed, not a dump that was never
         # taken: on 9 Dec the log said the sheet closed and this line still printed "the sheet did not
         # close by back", which accused the app of a trap it does not have.
-        unmeasured "the app's own log says the sheet closed ($BACKED), so the sheet is not what stopped this; but no dump was taken after it (uiautomator said [$UI_DUMP_ERROR]), so the URL field could not be located and a second download was never started: the two-file requirement was not measured"
+        note "the app's own log says the sheet closed ($BACKED), so the sheet is not what stopped this; no dump was taken after it (uiautomator said [$UI_DUMP_ERROR]), so there is no URL field to tap"
+        # A second link does not need the URL field. The app is a share target, so the link can go in
+        # as the share it already accepts, and the app's own log says whether a sheet opened on it.
+        # That is a measurement of the second download without a screen being read at all.
+        adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$SECOND_URL" -n "$PKG/$ACT" >/dev/null 2>&1 || true
+        SHARED=''
+        for i in 1 2 3 4 5 6; do
+          sleep 2
+          if sheetlog | grep -Fq "sheet open: $SECOND_URL"; then SHARED=1; break; fi
+        done
+        if [ -z "$SHARED" ]; then
+          unreadable "the first sheet closed ($BACKED) and the second link $SECOND_URL opened no sheet in 12 s, so the second download was never started and the screen could not be read to ask again"
+        else
+          note "the second link went in as a share intent and the app's own log shows \"sheet open: $SECOND_URL\", so the second sheet opened without a screen being read"
+          ui 06-second-shared
+          ROW2=''
+          if [ "$UI_DUMP_TRUSTED" = "1" ]; then
+            ROW2=$(grep -o 'text="[^"]*"' ev/ui-06-second-shared.xml 2>/dev/null | sed 's/text="//;s/"$//' | grep -iE '^(mp4|webm|mkv|best|highest|[0-9]+p)$' | head -1)
+          fi
+          C4=''
+          if [ -n "$ROW2" ]; then
+            C4=$(python3 - "ev/ui-06-second-shared.xml" "$ROW2" <<'PYTAP'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+s = open(xml, encoding='utf-8', errors='replace').read()
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if m.group(1).strip().lower() == want.strip().lower():
+        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
+        break
+PYTAP
+)
+          fi
+          if [ -z "$ROW2" ]; then
+            unreadable "the second sheet opened on the shared link ($SECOND_URL) and no dump of it landed (uiautomator said [${UI_DUMP_ERROR:-nothing}]), so no format row could be named and the second download was not started"
+          elif [ -z "$C4" ]; then
+            unreadable "the second sheet named the row \"$ROW2\" and its bounds could not be read from the dump, so the second download was not started"
+          else
+            set -- $C4
+            adb shell input tap "$1" "$2"; sleep 3
+            note "tapped the second sheet's row: $ROW2 (the sheet was opened by the shared link, not by typing the URL)"
+            SECOND_STARTED=1
+          fi
+        fi
       else
         unmeasured "the sheet did not close by back, by a tap outside it, or by a close control, so a second download was never started and the two-file requirement was not measured. The sheet ignoring back is a finding about the app, and the STASH agent owns that sheet."
       fi
@@ -698,7 +765,7 @@ PY
       adb shell input tap "$(( ($1 + $3) / 2 ))" "$(( ($2 + $4) / 2 ))"; sleep 2
       # A different video from the first, so a listing that gains one file cannot be the first one
       # counted twice under a name the app invented.
-      adb shell input text 'https://test-videos.co.uk/vids/sintel/mp4/h264/360/Sintel_360_10s_1MB.mp4'; sleep 2
+      adb shell input text "$SECOND_URL"; sleep 2
       shot 06-second-url
       ui_changed 06-second-url
       BTN2=$(grep -o 'text="[^"]*"' ev/ui-06-second-url.xml | sed 's/text="//;s/"$//' \
@@ -816,24 +883,24 @@ PY
   fi
 fi
 
-echo "=== did the join happen"
-# 1.0.5 remuxes two streams with MediaExtractor/MediaMuxer instead of ffmpeg, so a file on disk is no
-# longer the proof: the app reads the finished file back with MediaMetadataRetriever and logs
-# "merged ok" with the resolution and duration it found. That line is the measurement. A muxer that
-# refuses the codec pair logs "mux failed" with its exception, and that is reported verbatim.
+echo "=== which of the two joiners ran"
+# The app can make one file out of a video stream and an audio stream in two ways. One is the engine's
+# own ffmpeg, which this build ships and which joins inside the engine. The other is the app's
+# platform-muxer remux (Remux.java), which runs only when ffmpeg is missing and logs "merged ok" with
+# what the finished file says about itself. So a missing "merged ok" line on a build that has ffmpeg is
+# the app taking the engine's route, not a merge that failed - and neither line on its own proves the
+# joined file. The proof is the file, and the fixture phase below reads a landed file back and asks it
+# for its tracks. The 1920x1080 assertion this block used to make went with the 1080p sample it was
+# written for: the samples this run takes are 360p, and the fixture is 320x240.
 adb logcat -d -s STASH:V > ev/logcat-final.txt 2>/dev/null || true
 MERGE=$(grep -m1 'merged ok' ev/logcat-final.txt | sed 's/.*STASH *: //' || true)
 MUXFAIL=$(grep -m1 'mux failed' ev/logcat-final.txt | sed 's/.*STASH *: //' || true)
 if [ -n "$MUXFAIL" ]; then
-  fail "the app's muxer refused the codec pair: $MUXFAIL"
+  fail "the app's own muxer refused the codec pair: $MUXFAIL"
 elif [ -n "$MERGE" ]; then
-  note "merge proof: $MERGE"
-  case "$MERGE" in
-    *1920x1080*) note "the joined file reports 1920x1080" ;;
-    *) fail "the merge line does not report 1920x1080, so the joined file is not the one asked for: $MERGE" ;;
-  esac
+  note "the app's own remux ran: $MERGE"
 else
-  unmeasured "the app logged no 'merged ok' line, so whether the two streams were joined was not measured"
+  note "the app's own remux did not run, which is what a build carrying ffmpeg does: the joining is the engine's, and the fixture phase below is what proves the joined file"
 fi
 
 echo "=== did anything land"
@@ -1006,6 +1073,112 @@ audio_landed() { # prints the new audio file since the after-listing, or nothing
   grep -v '^device-exit=' ev/download-after.txt 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u > ev/download-after.clean
   comm -13 ev/download-after.clean "ev/download-$lbl.clean" 2>/dev/null | grep -iE '\.(mp3|m4a)$' | head -1 || true
 }
+
+# ---- the merge: two streams into one file ---------------------------------------------------
+# A merge path that has never run is a capability in the code that no measurement has touched. The
+# app joins a video stream and an audio stream in one of two ways depending on the build (the engine's
+# ffmpeg, or Remux.java when ffmpeg is missing), so the measurement here is the outcome and not a log
+# line: a source that serves its video and audio separately has to end as ONE file carrying both
+# tracks. The source is a DASH fixture built on this runner and served to the emulator at 10.0.2.2,
+# because no live site is being exercised. This proves the merge; it is not evidence about any site,
+# and the fixture's address is recorded with the result so nobody reads it as one.
+MERGE_PORT="${MERGE_PORT:-8765}"
+MERGE_DIR=/tmp/stash-fixture
+MERGE_URL="http://10.0.2.2:$MERGE_PORT/manifest.mpd"
+merge_newfile() { # $1 = a listing label -> the media file the merge-before listing did not have
+  grep -v '^device-exit=' "ev/download-$1.txt" 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u > "ev/download-$1.clean"
+  grep -v '^device-exit=' ev/download-merge-before.txt 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u > ev/download-merge-before.clean
+  comm -13 ev/download-merge-before.clean "ev/download-$1.clean" 2>/dev/null | grep -iE '\.(mp4|mkv|webm)$' | head -1 || true
+}
+merge_tracks() { # $1 = a file -> "video N, audio M"
+  local out; out=$(ffprobe -v error -show_entries stream=codec_type -of csv=p=0 "$1" 2>/dev/null | tr -d '\r')
+  printf '%s %s' "$(printf '%s\n' "$out" | grep -cx 'video' || true)" "$(printf '%s\n' "$out" | grep -cx 'audio' || true)"
+}
+if [ -n "${MERGE_OFF:-}" ]; then
+  unmeasured "the merge phase was switched off for this run (MERGE_OFF is set), so the merge was not measured"
+elif ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+  unmeasured "this runner has no ffmpeg or no ffprobe, so a two-stream fixture could not be built or a landed file could not be read back, and the merge was not measured"
+else
+  rm -rf "$MERGE_DIR"; mkdir -p "$MERGE_DIR"
+  if ! ffmpeg -hide_banner -loglevel error \
+      -f lavfi -i "testsrc=size=320x240:rate=15:duration=4" \
+      -f lavfi -i "sine=frequency=440:duration=4" \
+      -map 0:v -map 1:a -c:v libx264 -preset veryfast -g 30 -c:a aac -b:a 96k \
+      -f dash -seg_duration 2 -use_template 1 -use_timeline 0 "$MERGE_DIR/manifest.mpd" \
+      > ev/merge-fixture-build.txt 2>&1; then
+    unmeasured "the two-stream fixture could not be built on this runner, so the merge was not measured: $(tail -2 ev/merge-fixture-build.txt | tr '\n' ' ')"
+  else
+    note "merge fixture: $MERGE_DIR/manifest.mpd, served at $MERGE_URL - a fixture on this runner, not a site"
+    listing merge-before >/dev/null 2>&1 || true
+    ( cd "$MERGE_DIR" && exec python3 -m http.server "$MERGE_PORT" --bind 0.0.0.0 >/dev/null 2>&1 ) &
+    SERVER_PID=$!
+    sleep 2
+    adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$MERGE_URL" -n "$PKG/$ACT" >/dev/null 2>&1 || true
+    MERGE_OPEN=''
+    for i in 1 2 3 4 5 6; do
+      sleep 2
+      if sheetlog | grep -Fq "sheet open: $MERGE_URL"; then MERGE_OPEN=1; break; fi
+    done
+    if [ -z "$MERGE_OPEN" ]; then
+      unmeasured "the two-stream fixture $MERGE_URL opened no sheet (the app's log gained no 'sheet open' line for it), so the merge was not measured"
+    else
+      note "the fixture opened its own sheet: the app's log says \"sheet open: $MERGE_URL\""
+      ui 07-merge-sheet
+      ROW=''
+      if [ "$UI_DUMP_TRUSTED" = "1" ]; then
+        ROW=$(audio_rows ev/ui-07-merge-sheet.xml | grep -iE '^[0-9]+p$' | head -1)
+        [ -n "$ROW" ] || ROW=$(audio_rows ev/ui-07-merge-sheet.xml | grep -iE 'mp4|best|highest' | grep -viE 'mp3|m4a|opus|webm' | head -1)
+      fi
+      if [ -z "$ROW" ]; then
+        unreadable "the fixture's sheet opened and no dump of it landed (uiautomator said [${UI_DUMP_ERROR:-nothing}]), so no format row could be named and the merge was not measured"
+      elif ! tap_text ev/ui-07-merge-sheet.xml "$ROW" >/dev/null 2>&1; then
+        unreadable "the fixture's sheet named the row \"$ROW\" and its bounds could not be read from the dump, so the merge was not measured"
+      else
+        note "tapped the fixture's row: $ROW"
+        MERGE_FILE=''
+        for k in 1 2 3 4 5 6 7 8; do
+          sleep 10
+          listing "merge-$k" >/dev/null 2>&1 || true
+          MERGE_FILE=$(merge_newfile "merge-$k")
+          [ -n "$MERGE_FILE" ] && break
+        done
+        if [ -z "$MERGE_FILE" ]; then
+          MERR=$(adb logcat -d -s STASH:V 2>/dev/null | grep -m1 'ERROR:' | sed 's/.*ERROR: *//' | cut -c1-200 || true)
+          if [ -n "$MERR" ]; then
+            unmeasured "the engine refused the two-stream fixture ($MERR), so the merge was not measured: a fixture the engine will not read says nothing about the app"
+          else
+            fail "the fixture's row \"$ROW\" was tapped and no media file landed in 80 s, so the two streams were not joined into one file"
+          fi
+        else
+          BN2=$(basename "$MERGE_FILE")
+          adb pull "$MERGE_FILE" "ev/$BN2" >/dev/null 2>&1 || true
+          if [ ! -f "ev/$BN2" ]; then
+            unmeasured "the fixture's file landed on the device ($MERGE_FILE) and could not be pulled, so its tracks were not read back"
+          else
+            set -- $(merge_tracks "ev/$BN2")
+            # The two counts are read, never defaulted: a count ffprobe did not print must not become
+            # a 0 that then fails the app for a file this script could not read.
+            BADCOUNT=0
+            case "${1:-}" in ''|*[!0-9]*) BADCOUNT=1 ;; esac
+            case "${2:-}" in ''|*[!0-9]*) BADCOUNT=1 ;; esac
+            if [ "$BADCOUNT" = "1" ]; then
+              unreadable "ffprobe printed no track types for the landed file ($BN2), so whether the two streams were joined was not measured"
+            else
+              HASV=$1; HASA=$2
+              note "the fixture's file: $BN2, $(stat -c%s "ev/$BN2") bytes, video tracks $HASV, audio tracks $HASA"
+              if [ "$HASV" -ge 1 ] && [ "$HASA" -ge 1 ]; then
+                pass "two streams served separately from the fixture at $MERGE_URL became one file carrying both a video and an audio track ($BN2) - the fixture proves the merge, and no site was exercised"
+              else
+                fail "the file that landed from the two-stream fixture ($BN2) carries $HASV video track(s) and $HASA audio track(s), so the two streams were not joined into one file"
+              fi
+            fi
+          fi
+        fi
+      fi
+    fi
+    kill "$SERVER_PID" >/dev/null 2>&1 || true
+  fi
+fi
 
 if [ -z "${AUDIO_URL:-}" ]; then
   unmeasured "no audio sample URL was set for this run, so the conversion path was not measured: both samples this run took are video, and neither MP3 nor M4A was ever asked for"
@@ -1189,7 +1362,11 @@ PY2
   note "the gate removed $STATUS_DIR/$STATUS_FILE again"
 fi
 
-echo "=== summary: $PASSES passed, $FAILS failed, $UNMEASURED not measured"
-[ "$FAILS" -eq 0 ] || { echo "=== the run ends here: $FAILS failed, $UNMEASURED not measured, $PASSES passed"; exit 1; }
-[ "$UNMEASURED" -eq 0 ] || { echo "=== the run ends here: $UNMEASURED not measured, $FAILS failed, $PASSES passed - the NOT MEASURED lines above say which questions were not answered"; exit 1; }
-echo "PASS: launched, stayed up, and every question this script asks was answered ($PASSES passed, 0 failed, 0 not measured)"
+echo "=== summary: $PASSES passed, $FAILS failed, $UNMEASURED not measured, $UNREADABLE unreadable"
+[ "$FAILS" -eq 0 ] || { echo "=== the run ends here: $FAILS failed, $UNMEASURED not measured, $UNREADABLE unreadable, $PASSES passed"; exit 1; }
+[ "$UNMEASURED" -eq 0 ] || { echo "=== the run ends here: $UNMEASURED not measured, $FAILS failed, $UNREADABLE unreadable, $PASSES passed - the NOT MEASURED lines above say which questions were not answered"; exit 1; }
+# Exit 3 is not a failure and not a pass: the harness could not read a screen, so the app was never
+# given a verdict. Keeping it out of exit 1 is the whole point - a capture that did not happen must
+# not be reported later as a defect in the app.
+[ "$UNREADABLE" -eq 0 ] || { echo "=== the run ends here: $UNREADABLE unreadable, $FAILS failed, $UNMEASURED not measured, $PASSES passed - the UNREADABLE lines above say which screens could not be read, and those are not verdicts on the app"; exit 3; }
+echo "PASS: launched, stayed up, and every question this script asks was answered ($PASSES passed, 0 failed, 0 not measured, 0 unreadable)"
