@@ -32,6 +32,15 @@ Every finding prints the commit the file was read at, because a line number is o
 a tree: the first version flagged a line that had been fixed three commits earlier in another lane's
 tree, which is a finding about the reader rather than about the file.
 
+Two things it must not call a finding, both learned from its own first run:
+
+  * a substitution that already carries a `||` branch. `SS=$(grep -m1 ... file || echo 'not printed')`
+    is the author saying what happens when the read finds nothing, so the assignment cannot die; only a
+    substitution with no such branch is this shape.
+  * a substitution that spans lines with a trailing backslash. `hits=$(grep ... file \` followed by
+    `| grep ... || true)` has its guard on the second line, and a reader that looked only at the first
+    called it a defect.
+
 An exception is a decision someone wrote down, not a marker someone typed: a comment on the line or
 within three lines above it that starts `pipefail-empty-ok:` and gives a reason.
 
@@ -96,13 +105,37 @@ def excused(lines, idx):
     return False
 
 
+def logical_lines(lines):
+    """[(first_lineno, joined_text)] with trailing-backslash continuations joined into one line.
+
+    A substitution that spans lines has its guard on the last line, so a reader that looks at the first
+    line alone calls a guarded assignment a defect. The line number kept is the first line, which is
+    where a reader would go.
+    """
+    out = []
+    buf = ''
+    start = None
+    for i, line in enumerate(lines):
+        if start is None:
+            start = i
+        if line.rstrip().endswith('\\'):
+            buf += line.rstrip()[:-1] + ' '
+            continue
+        out.append((start, buf + line))
+        buf = ''
+        start = None
+    if buf:
+        out.append((start, buf))
+    return out
+
+
 def check(path, text):
     """Return [(lineno, varname, first_command)] for this file's violations."""
     lines = text.splitlines()
     if not strict_script(lines):
         return []
     out = []
-    for i, line in enumerate(lines):
+    for i, line in logical_lines(lines):
         if line.lstrip().startswith('#'):
             continue
         m = ASSIGN_RE.match(line)
@@ -111,7 +144,9 @@ def check(path, text):
         var, body = m.group(1), m.group(2)
         if '|' not in body:
             continue
-        if re.search(r'\|\|\s*(true|:)\s*$', body.rstrip().rstrip(')')) or '|| true' in body or '|| :' in body:
+        # An explicit || branch is the author saying what happens when the read finds nothing, so the
+        # assignment cannot die. This check is about the substitutions that have no such branch.
+        if '||' in body:
             continue
         cmd = first_command(body)
         if cmd not in EMPTY_FAILS:
@@ -173,6 +208,9 @@ SELF_TEST_CASES = [
     ('#!/usr/bin/env bash\nset -euo pipefail\nINS=$(grep "insets status=" /tmp/w.txt | tail -1)\n', 1, 'the grep form the first version missed'),
     ('#!/usr/bin/env bash\nset -euo pipefail\nAPK=$(ls Almahdy-Android-*.apk | head -1)\n', 1, 'the path form the first version excused'),
     ('#!/usr/bin/env bash\nset -euo pipefail\nD=$(diff a.txt b.txt | head -1)\n', 1, 'diff exits 1 on a difference'),
+    ('#!/usr/bin/env bash\nset -euo pipefail\nhits=$(grep -nE "x" log.txt \\\n        | grep -iE "y" || true)\n', 0, 'a guard on the continuation line'),
+    ('#!/usr/bin/env bash\nset -euo pipefail\nhits=$(grep -nE "x" log.txt \\\n        | grep -iE "y")\n', 1, 'a continuation with no guard'),
+    ('#!/usr/bin/env bash\nset -euo pipefail\nSS=$(grep -m1 x f.txt || echo "not printed")\n', 0, 'a fallback branch that is not true'),
     ('#!/usr/bin/env bash\nset -euo pipefail\nn=$(ls ev/*.png 2>/dev/null | wc -l || true)\n', 0, 'a guarded count'),
     ('#!/usr/bin/env bash\nset -euo pipefail\nn=$(sort ev/list.txt | head -1)\n', 0, 'sort exits 0 on empty'),
     ('#!/usr/bin/env bash\nset -eu\nn=$(ls ev/*.png | wc -l)\n', 0, 'no pipefail, so the pipe cannot kill it'),
