@@ -542,6 +542,16 @@ jobs:
         with:
           script: bash nur-android-src/gate/gate.sh
           audio: 'true'
+          # No Play Services on the machine that measures Nur. On 10 Dec the gate's own logcat said why
+          # a launch died: "am_kill: [0,5366,com.aethon.nur,0,depends on provider
+          # com.google.android.gms/.fonts.provider.FontsProvider in dying proc
+          # com.google.android.gms.persistent (adj -10000)]". The app was taken down because Play
+          # Services' persistent process died and the app depends on its font provider - the same
+          # failure the action's own target input records from EON on 9 Dec, three runs in a row. A
+          # product that needs no Google services cannot be killed by them, so the instrument for the
+          # launch and audio rows is the image without them. One google_apis run stays on the list to
+          # prove the app also works there; it is not the machine a verdict is read from.
+          target: default'
       - name: Save the evidence
         if: always()
         uses: actions/upload-artifact@v4

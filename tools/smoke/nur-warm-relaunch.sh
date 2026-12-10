@@ -35,6 +35,18 @@ STAY_SECS=${STAY_SECS:-6}
 mkdir -p "$(dirname "$OUT")"
 
 dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
+# A dump taken straight after another comes back as an empty hierarchy, and 0 text nodes on a page
+# that has 183 is not "there is no card". Re-take a stub instead of reading it as an answer.
+dump_page() { # <path> -> 0 a page with text, 1 nothing after four tries
+  local i=0 n=0
+  while [ "$i" -lt 4 ]; do
+    dump_ui "$1"
+    n=$(sig "$1" | sed -n 's/^n=\([0-9]*\).*/\1/p'); n=${n:-0}
+    [ "$n" -ge 5 ] && return 0
+    sleep 2; i=$((i+1))
+  done
+  return 1
+}
 sig() { python3 "$READER" --signature "$1" 2>/dev/null; }
 # defaulted-input-ok: an unreadable dump gives 0 text nodes, which fails the "is the page there"
 # comparison rather than passing it - the one direction this default can be wrong in is the safe one.
@@ -115,7 +127,7 @@ PLAYED=no
 if [ "$R0" -ne 0 ]; then
   echo "  the app did not stay up long enough to open a story (result $R0), so play was never pressed"
 else
-  dump_ui "$OUT-home.xml"
+  dump_page "$OUT-home.xml"
   CARD=$(python3 "$READER" --first-card "$OUT-home.xml" 2>/dev/null)
   if [ -z "$CARD" ]; then
     echo "  no story card found in $OUT-home.xml"
@@ -123,7 +135,7 @@ else
     set -- $CARD; echo "  opening the card at $1,$2 (\"$3\")"
     before=$(sig "$OUT-home.xml")
     adb shell input tap "$1" "$2"; sleep 5
-    dump_ui "$OUT-story.xml"
+    dump_page "$OUT-story.xml"
     after=$(sig "$OUT-story.xml")
     if [ "$before" = "$after" ]; then
       echo "  the tap did not open a story: the screen is unchanged ($after)"

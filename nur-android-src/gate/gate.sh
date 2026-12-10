@@ -22,6 +22,35 @@ emu_end() { bash tools/release/gate/emulator-state.sh end || true; }
 fail() { echo "FAIL: $1"; adb logcat -d -s ${TAG}:I 2>/dev/null | tail -40 || true; emu_end; exit 1; }
 note() { echo "$*"; }
 dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
+# A dump taken immediately after another comes back as a stub - uiautomator hands over an empty
+# hierarchy - and 0 text nodes on a page that has 183 is not "there is no card here". So a stub is
+# re-taken rather than read as an answer.
+dump_page() { # <path> -> 0 a page with text, 1 nothing after four tries
+  local i=0 n=0
+  while [ "$i" -lt 4 ]; do
+    dump_ui "$1"
+    n=$(sig "$1" | sed -n 's/^n=\([0-9]*\).*/\1/p'); n=${n:-0}
+    [ "$n" -ge 5 ] && return 0
+    sleep 2; i=$((i+1))
+  done
+  return 1
+}
+# What took the app away, from a logcat the caller cleared just before the action: a crash with a
+# stack, a renderer death with the app still alive, or the machine killing the process. Three
+# different fixes, so the row says which one it saw instead of only that the app was gone.
+why_left() { # <label>
+  local pid
+  adb logcat -d > "ev/$1.logcat.txt" 2>/dev/null || true
+  pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+  echo "    app process: ${pid:-gone}"
+  grep -m1 "FATAL EXCEPTION" "ev/$1.logcat.txt" 2>/dev/null | sed 's/^/    fatal: /' || true
+  grep -A3 "FATAL EXCEPTION" "ev/$1.logcat.txt" 2>/dev/null | grep -m1 -E "(Exception|Error)(:|$)" | sed 's/^/    exception: /' || true
+  grep -m1 "Process: $PKG" "ev/$1.logcat.txt" 2>/dev/null | sed 's/^/    crashed: /' || true
+  grep -m1 "SandboxedProcessService0" "ev/$1.logcat.txt" 2>/dev/null | sed 's/^/    renderer: /' || true
+  grep -m1 -E "am_kill.*$PKG|lowmemorykiller.*$PKG|Killing [0-9]+:$PKG" "ev/$1.logcat.txt" 2>/dev/null | sed 's/^/    machine: /' || true
+  grep -m1 "tile memory limits exceeded" "ev/$1.logcat.txt" 2>/dev/null | sed 's/^/    tile: /' || true
+  echo "    focused window: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
+}
 sig() { python3 nur-android-src/gate/screen.py --signature "$1" 2>/dev/null; }
 # A window list that could not be read is not "the app is not in front". The probe is the instrument,
 # so it records whether it managed to look at all, and the rows below say NOT MEASURED rather than FAIL
@@ -161,7 +190,7 @@ adb shell am start -n "$ACT" >/dev/null 2>&1 || true
 PAGE_WAIT=0; PAGE_OK=0; N=0
 while [ "$PAGE_WAIT" -lt 40 ]; do
   if in_front; then
-    dump_ui ev/home.xml
+    dump_page ev/home.xml
     N=$(sig ev/home.xml | sed -n 's/^n=\([0-9]*\).*/\1/p')
     if [ "${N:-0}" -ge 5 ]; then
       PAGE_OK=1; echo "    the home page drew: ${N} text node(s) after ${PAGE_WAIT}s"; break
@@ -190,7 +219,7 @@ elif [ "$PAGE_OK" = 0 ]; then
   grep -m1 -E "unbinding service .*SandboxedProcessService0|Killing [0-9]+:.*sandboxed_process0" /tmp/nur-relaunch.log 2>/dev/null | sed 's/^/    sandbox: /' || true
   echo "    a relaunch that cannot come back is not a verdict about back: this row exits could-not-measure"
 fi
-dump_ui ev/home.xml
+dump_page ev/home.xml
 HOME_SIG=$(sig ev/home.xml)
 echo "    home page: $HOME_SIG"
 BACK_RC=0
@@ -207,8 +236,18 @@ for round in 1 2; do
   fi
   set -- $CARD; CX=$1; CY=$2; shift 2
   echo "  round $round: opening the card at $CX,$CY (\"$*\")"
+  # The tap gets its own logcat window, so whatever killed the app during it is in evidence.
+  adb logcat -c >/dev/null 2>&1 || true
   adb shell input tap "$CX" "$CY"; sleep 5
   dump_ui "ev/story-$round.xml"
+  # The app can be gone at the tap itself, and then a row that says "back from a story left the app"
+  # is one moment too late and credits a press that never landed. 10 Dec: story-1.xml was the
+  # launcher, taken straight after the tap and before any back press, and the row blamed back.
+  if ! in_front; then
+    echo "  round $round: FAIL - opening a story left the app, before any back press"
+    why_left "story-$round"
+    BACK_RC=1; break
+  fi
   if [ "$(sig "ev/story-$round.xml")" = "$HOME_SIG" ]; then
     echo "  round $round: FAIL - the tap opened nothing; the screen is still the home page"
     BACK_RC=1; break
@@ -221,6 +260,7 @@ for round in 1 2; do
       BACK_RC=4; break
     fi
     echo "  round $round: FAIL - back from a story left the app"
+    why_left "back-$round"
     BACK_RC=1; break
   fi
   if [ "$(sig "ev/back-$round.xml")" != "$HOME_SIG" ]; then
