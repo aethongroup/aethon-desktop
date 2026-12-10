@@ -99,7 +99,12 @@ in_front() {
     FOCUS_READ=no; FOCUS_WHY="${dump:-no output from adb}"; return 1
   fi
   FOCUS_READ=yes
-  printf '%s\n' "$dump" | grep -q "$PKG/$PKG.MainActivity"
+  # Any window of this package in front counts, not one exact activity class. Run 48458918430 read
+  # "mCurrentFocus=Window{140e205 u0 com.aethon.nur/com.aethon.nur.MainActivity}" four times - the app,
+  # in front, in the row's own printed evidence - and the match on "$PKG/$PKG.MainActivity" still said
+  # "another window is in front", because the focused component is not spelled that way. A test that
+  # fails while its own evidence shows the opposite is worse than no test.
+  printf '%s\n' "$dump" | grep -qE "mCurrentFocus=.*[ /]$PKG/"
 }
 # 0 all pass, 1 a row failed, 3 a row could not be measured. A could-not-measure is not a pass and
 # not a red: the emulator ran out of memory for the page, or the app was never in a state to be
