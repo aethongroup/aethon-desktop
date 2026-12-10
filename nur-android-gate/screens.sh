@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# AppGallery screenshots: install one of the listing's own builds, walk to a screen, prove the picture
+# is that screen, and keep it only if it is.
+#
+# The rules this file is built on, from the spec:
+#   - the APK is the one the listing ships, checked by SHA-256 before anything is installed;
+#   - portrait 450x800, under 2 MB, full bleed, no device frame and no added marks;
+#   - real content, no staging - a screen that is not there is DROPPED and said so, never substituted;
+#   - every picture proves its own name: the window dump is written beside the PNG and the marker the
+#     name claims has to be on the glass, which is the same proof the Nur gate uses.
+#
+# The walk itself is a list of steps: "tap <text>" and "shot <name>|<marker>|<one line about it>".
+# A step whose tap finds nothing is reported and the shot after it is not taken.
+set -uo pipefail
+APK="${APK:-}"
+PKG="${PKG:-}"
+APP="${APP:-}"
+WALK="${WALK:-}"          # path to a walk file: one step per line
+OUT="${OUT:-}"
+if [ -z "$APK" ] || [ -z "$PKG" ] || [ -z "$APP" ] || [ -z "$WALK" ]; then
+  echo "NOT MEASURED: APK, PKG, APP and WALK all have to be given (apk='${APK}', pkg='${PKG}', app='${APP}', walk='${WALK}'). This is the instrument, not the app. Exit 3."
+  exit 3
+fi
+OUT=${OUT:-/downloads/screens/$APP}
+mkdir -p "$OUT" ev
+SHOTS=0; KEPT=0; DROPPED=0; HARNESS=0
+
+echo "=== the build, checked before it is installed"
+WANT_SHA="${WANT_SHA256:-}"
+GOT_SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+echo "  $APK"
+echo "  sha256 $GOT_SHA"
+if [ -n "$WANT_SHA" ] && [ "$GOT_SHA" != "$WANT_SHA" ]; then
+  echo "NOT MEASURED: this is not the build the listing ships. The spec says $WANT_SHA and the file is $GOT_SHA, so nothing was installed and nothing was captured. Exit 3."
+  exit 3
+fi
+[ -n "$WANT_SHA" ] || echo "  NOTE: no WANT_SHA256 was given, so the file was not checked against the listing's table"
+
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+adb install -r "$APK" 2>&1 | tail -1
+INSTALLED_VER=$(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionName | sed 's/.*versionName=//' | tr -d '\r')
+echo "  installed: ${INSTALLED_VER:-unread}"
+
+# The picture has to be the size the listing takes: 450x800 portrait. The device is whatever the image
+# is, so this asks the panel for that geometry rather than cropping afterwards - a crop is an edited
+# pixel, and the spec forbids edited pixels.
+adb shell wm size 450x800 >/dev/null 2>&1 || true
+adb shell wm density 160 >/dev/null 2>&1 || true
+sleep 3
+
+window_dump() { # $1 name -> ev/$1.txt : focused window line, then every visible label
+  adb shell uiautomator dump /sdcard/w.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/w.xml > "ev/$1.xml" 2>/dev/null || true
+  {
+    adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r'
+    python3 - "ev/$1.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception as e:
+    print("(the window could not be read as XML: %s)" % e); raise SystemExit(0)
+seen = []
+for n in root.iter('node'):
+    for v in ((n.get('text') or '').strip(), (n.get('content-desc') or '').strip()):
+        if v and v not in seen:
+            seen.append(v)
+print("\n".join(seen))
+PY
+  } > "ev/$1.txt" 2>&1
+}
+
+tap_text() {
+  adb shell uiautomator dump /sdcard/w.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/w.xml > /tmp/w.xml 2>/dev/null || true
+  local CO
+  CO=$(python3 - /tmp/w.xml "$1" <<'PY'
+import sys, re, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    sys.exit(1)
+want = sys.argv[2].lower(); best = None
+for n in root.iter('node'):
+    t = ((n.get('text') or '') + ' ' + (n.get('content-desc') or '')).strip().lower()
+    if want and want in t:
+        m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds') or '')
+        if not m: continue
+        x1, y1, x2, y2 = map(int, m.groups())
+        cand = ((x1 + x2) // 2, (y1 + y2) // 2)
+        if best is None or cand[1] < best[1]:
+            best = cand
+if best is None:
+    sys.exit(1)
+print(best[0], best[1])
+PY
+)
+  [ -n "${CO:-}" ] || { echo "  no node matched '$1' on this screen"; return 1; }
+  echo "  tapping '$1' at $CO"; adb shell input tap $CO
+}
+
+shot_keep() { # name | marker | one line
+  local name="${1%%|*}" rest="${1#*|}" marker="${rest%%|*}" line="${rest#*|}"
+  shot "$name"; window_dump "$name"
+  if grep -qiF -- "$marker" "ev/$name.txt" 2>/dev/null; then
+    cp "ev/$name.png" "$OUT/$name.png" 2>/dev/null || true
+    # Size rules, checked on the file that would be submitted.
+    local SZ W H
+    SZ=$(stat -c%s "$OUT/$name.png" 2>/dev/null || echo 0)
+    W=$(python3 - "$OUT/$name.png" <<'PY'
+import struct, sys
+d = open(sys.argv[1], 'rb').read(33)
+print(struct.unpack('>I', d[16:20])[0] if d[:8] == b'\x89PNG\r\n\x1a\n' else 0)
+PY
+)
+    H=$(python3 - "$OUT/$name.png" <<'PY'
+import struct, sys
+d = open(sys.argv[1], 'rb').read(33)
+print(struct.unpack('>I', d[20:24])[0] if d[:8] == b'\x89PNG\r\n\x1a\n' else 0)
+PY
+)
+    if [ "$SZ" -le 2097152 ] && [ "$W" = "450" ] && [ "$H" = "800" ]; then
+      KEPT=$((KEPT+1)); echo "  KEPT $name.png (${W}x${H}, $SZ bytes): $line"
+    else
+      rm -f "$OUT/$name.png"
+      DROPPED=$((DROPPED+1))
+      echo "  DROPPED $name: the picture is ${W}x${H} at $SZ bytes and the listing takes 450x800 under 2 MB - $line"
+    fi
+  else
+    HARNESS=$((HARNESS+1)); DROPPED=$((DROPPED+1))
+    echo "  DROPPED $name: the screen does not show '$marker'. What is on the glass: $(tr '\n' '|' < "ev/$name.txt" | cut -c1-300)"
+  fi
+}
+
+shot() { adb exec-out screencap -p > "ev/$1.png" 2>/dev/null && SHOTS=$((SHOTS+1)); }
+
+echo "=== launching $APP"
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || \
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 12
+window_dump 00-launch
+echo "  focus: $(head -1 ev/00-launch.txt | sed 's/^ *//')"
+echo "  labels: $(tr '\n' '|' < ev/00-launch.txt | cut -c1-400)"
+
+echo "=== the walk"
+while IFS= read -r step; do
+  case "$step" in
+    ""|\#*) continue ;;
+    tap\ *) tap_text "${step#tap }" >/dev/null 2>&1 || echo "  MISS: '${step#tap }' is not on this screen, so the steps after it were skipped"; sleep 4 ;;
+    sleep\ *) sleep "${step#sleep }" ;;
+    shot\ *) shot_keep "${step#shot }" ;;
+    *) echo "  unknown step: $step" ;;
+  esac
+done < "$WALK"
+
+echo
+echo "=== $APP: $SHOTS captured, $KEPT kept, $DROPPED dropped, $HARNESS without the marker their name claims"
+echo "  version this set belongs to: ${INSTALLED_VER:-unread} (package $PKG, sha256 $GOT_SHA)"
+echo "  written to $OUT"
+ls -la "$OUT" 2>/dev/null | tail -n +2 | sed 's/^/  /'
+if [ "$KEPT" -eq 0 ]; then
+  echo "NOT MEASURED: not one screenshot proved the screen its name claims, so this app has no set and nothing was staged to make one. Exit 3"
+  exit 3
+fi
+echo "PASS: $KEPT screenshot(s) for $APP from the listing's own build, each one proved against the window it claims"

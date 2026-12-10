@@ -1,0 +1,79 @@
+name: AppGallery screenshots - one product, from the listing's own build
+
+# The one asset AppGallery needs that cannot be produced from a desktop browser. The build is taken from
+# its release and its SHA-256 is checked against the listing's table before anything is installed, because
+# a screenshot of a different build is worse than no screenshot.
+#
+# The walk is a file in the repo: tap lines and shot lines, each shot naming the marker that has to be on
+# the glass. A screen that is not there is dropped and said so, never substituted.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Product name used for the output folder (prism, lucid, eon, ident)
+        required: true
+        type: string
+      package:
+        description: The app's package name
+        required: true
+        type: string
+      tag:
+        description: Release tag holding the listing's APK
+        required: true
+        type: string
+      asset:
+        description: Asset name on that release
+        required: true
+        type: string
+      expect_sha256:
+        description: The SHA-256 the listing's table gives for this build. The run refuses any other file.
+        required: true
+        type: string
+      walk:
+        description: Path to the walk file in this repo
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: The listing's build, downloaded and hashed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p apk
+          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" \
+            -p "${{ inputs.asset }}" -D apk
+          F=$(find apk -name '*.apk' | head -1)
+          [ -n "$F" ] || { echo "FAIL: ${{ inputs.tag }} holds no .apk"; exit 1; }
+          echo "downloaded $F ($(stat -c%s "$F") bytes)"
+          echo "sha256 $(sha256sum "$F" | cut -d' ' -f1)"
+      - name: Install, walk and capture
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ github.workspace }}/apk/${{ inputs.asset }}
+          PKG: ${{ inputs.package }}
+          APP: ${{ inputs.app }}
+          WALK: ${{ github.workspace }}/${{ inputs.walk }}
+          WANT_SHA256: ${{ inputs.expect_sha256 }}
+          OUT: ${{ github.workspace }}/screens/${{ inputs.app }}
+        with:
+          script: bash nur-android-gate/screens.sh
+          api-level: '33'
+          audio: 'false'
+      - name: The screenshots and the proof beside them
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-screens-${{ inputs.app }}
+          path: |
+            screens
+            ev
+          compression-level: 0
+          retention-days: 14
