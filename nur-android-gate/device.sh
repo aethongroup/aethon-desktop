@@ -28,27 +28,35 @@ shot() { adb exec-out screencap -p > "ev/$1.png" 2>/dev/null; note "shot ev/$1.p
 # The test is a byte comparison against the frame taken at the commit, not a judgement about what
 # the screen looks like: two consecutive identical frames that differ from the splash frame.
 settle_shot() { # $1 name, $2 timeout seconds -> writes elapsed ms since the call to /tmp/$name.ms
-  local name="$1" limit="${2:-60}" base="" prev="" cur="" t0 t1 waited=0 stable=0
+  # A byte difference is not content. Two frames of the same splash differ in the status bar's
+  # clock and its anti-aliasing, which is enough to satisfy "the picture changed" and not nearly
+  # enough to say the app is on screen: the first version of this row settled on the splash at
+  # 9.4 s and called it the home screen. The splash is a flat field with one mark and comes to
+  # about 20-28 KB; the home screen in this app measures about 379 KB. So the rule is a stable
+  # frame whose size is at least four times the splash frame's, and both numbers are printed.
+  local name="$1" limit="${2:-60}" base="" base_sz=0 prev="" cur="" cur_sz=0 t0 t1 waited=0 stable=0
   adb exec-out screencap -p > /tmp/splash-frame.png 2>/dev/null || true
   base=$(sha256sum /tmp/splash-frame.png 2>/dev/null | cut -d' ' -f1)
-  note "frame at the commit: $(stat -c%s /tmp/splash-frame.png 2>/dev/null || echo 0) bytes, sha256 ${base:0:12}"
+  base_sz=$(stat -c%s /tmp/splash-frame.png 2>/dev/null || echo 0)
+  note "frame at the commit: ${base_sz} bytes, sha256 ${base:0:12}; a frame counts as the app only when it is stable and at least $(( base_sz * 4 )) bytes"
   t0=$(date +%s%3N)
   while [ "$waited" -lt $(( limit * 1000 )) ]; do
     sleep 0.5; waited=$((waited+500))
     adb exec-out screencap -p > /tmp/frame.png 2>/dev/null || true
     cur=$(sha256sum /tmp/frame.png 2>/dev/null | cut -d' ' -f1)
-    if [ "$cur" != "$base" ] && [ -n "$prev" ] && [ "$cur" = "$prev" ]; then stable=1; break; fi
+    cur_sz=$(stat -c%s /tmp/frame.png 2>/dev/null || echo 0)
+    if [ -n "$prev" ] && [ "$cur" = "$prev" ] && [ "$cur_sz" -ge $(( base_sz * 4 )) ]; then stable=1; break; fi
     prev="$cur"
   done
   t1=$(date +%s%3N)
   if [ "$stable" -eq 1 ]; then
     cp /tmp/frame.png "ev/$name.png" 2>/dev/null || true
     echo $(( t1 - t0 )) > "/tmp/$name.ms"
-    note "PASS: the screen left the splash and held still $(( t1 - t0 ))ms after the commit (sha256 ${cur:0:12}, $(stat -c%s "ev/$name.png" 2>/dev/null || echo 0) bytes)"
+    note "PASS: the home screen is on the glass $(( t1 - t0 ))ms after the commit (${cur_sz} bytes against the splash's ${base_sz}, sha256 ${cur:0:12})"
   else
     cp /tmp/frame.png "ev/$name.png" 2>/dev/null || true
     echo "none" > "/tmp/$name.ms"
-    fail "the screen was still the splash frame ${limit}s after the commit (last sha256 ${cur:0:12}), so the app's first screen never appeared"
+    fail "the screen was still the splash ${limit}s after the commit: the largest stable frame was ${cur_sz} bytes against the splash's ${base_sz}, so the home screen never appeared"
   fi
 }
 
