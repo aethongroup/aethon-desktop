@@ -74,7 +74,7 @@ jobs:
         run: |
           set -e
           t=$(find work/dist -ipath '*resources/app/src/tenants.js' | head -1)
-          test -n "$t" || { echo "no packaged src/tenants.js under work/dist"; find work/dist -maxdepth 4 | head -30; exit 1; }
+          test -n "$t" || { echo "no packaged src/tenants.js under work/dist"; find work/dist -maxdepth 4; exit 1; }
           echo "packaged tree: $(dirname "$t")"
           grep -n "autoResume" "$t" | cut -c1-160
           node work/tests/noreplay.js "$(dirname "$t")"
@@ -987,7 +987,7 @@ jobs:
         run: |
           set -e
           t=$(find work/dist -ipath '*resources/app/src/tenants.js' | head -1)
-          test -n "$t" || { echo "no packaged src/tenants.js under work/dist"; find work/dist -maxdepth 4 | head -30; exit 1; }
+          test -n "$t" || { echo "no packaged src/tenants.js under work/dist"; find work/dist -maxdepth 4; exit 1; }
           echo "packaged tree: $(dirname "$t")"
           grep -n "autoResume" "$t" | cut -c1-160
           node work/tests/noreplay.js "$(dirname "$t")"
