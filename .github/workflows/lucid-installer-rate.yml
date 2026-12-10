@@ -19,6 +19,16 @@ on:
         required: false
         default: 'LUCID.Setup.1.9.97.exe'
         type: string
+      artifact_run_id:
+        description: 'Or: a run id whose artifact carries the setup.exe, for a build that was never published'
+        required: false
+        default: ''
+        type: string
+      artifact_name:
+        description: 'Artifact name inside that run'
+        required: false
+        default: 'lucid-198-win'
+        type: string
       runs:
         description: 'How many runs'
         required: false
@@ -44,11 +54,19 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force -Path installer | Out-Null
-          gh release download "${{ inputs.tag }}" --repo "$env:GITHUB_REPOSITORY" --pattern "${{ inputs.asset }}" --dir installer --clobber
+          # A build that never published has no release to download from. 1.10.10 is exactly that case:
+          # its Windows leg failed at the gate, so the only bytes that exist are the build's artifact, and
+          # the rate that matters is the rate of the installer a person would get once that leg is fixed.
+          if ("${{ inputs.artifact_run_id }}" -ne '') {
+            gh run download ${{ inputs.artifact_run_id }} --repo "$env:GITHUB_REPOSITORY" --name "${{ inputs.artifact_name }}" --dir installer
+          } else {
+            gh release download "${{ inputs.tag }}" --repo "$env:GITHUB_REPOSITORY" --pattern "${{ inputs.asset }}" --dir installer --clobber
+          }
           $f = Get-ChildItem installer -Filter *.exe | Select-Object -First 1
           if (-not $f) { Write-Host "COULD-NOT-MEASURE: ${{ inputs.asset }} is not in ${{ inputs.tag }}"; exit 3 }
           $sha = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
-          Write-Host "installer: $($f.Name) $($f.Length) bytes sha256 $sha (run ${{ matrix.run }} of 10 on windows-2025)"
+          $from = if ("${{ inputs.artifact_run_id }}" -ne '') { "artifact ${{ inputs.artifact_run_id }}/${{ inputs.artifact_name }}" } else { "release ${{ inputs.tag }}" }
+          Write-Host "installer: $($f.Name) $($f.Length) bytes sha256 $sha from $from (run ${{ matrix.run }} of ${{ inputs.runs }} on windows-2025)"
           "INSTALLER_PATH=installer\$($f.Name)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "INSTALLER_SHA=$sha" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
