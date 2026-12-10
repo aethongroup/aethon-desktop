@@ -255,7 +255,10 @@ test "$(grep -c 'ab-dot' rb/www/lucid-device.js)" -ge 1 || { echo "FAIL: the pac
 _drain_rc=0
 node tools/release/lucid-agent-drain.mjs || _drain_rc=$?
 if [ $_drain_rc -ne 0 ]; then
-  if [ $_drain_rc -eq 3 ]; then echo "COULD NOT MEASURE: the drain row could not run against this app"; exit 3; fi
+  if [ $_drain_rc -eq 3 ]; then
+    echo "NOT AVAILABLE ON THIS PLATFORM: the drain row exited 3 on $(uname -s) - the line above says what was not available, and it is the desk agent rather than this build. The app launched and its window drew; nothing is published from a platform where that row cannot run."
+    exit 3
+  fi
   echo "FAIL: the packaged shell could not carry one command out and back; nothing is published from this build"; exit 1
 fi
 # --appimage-extract-and-run execs the extracted binary, so the process name is not the AppImage

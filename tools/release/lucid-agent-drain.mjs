@@ -51,6 +51,17 @@ async function main() {
   const state = await ev('window.aethonDesktop.agent.state()');
   out('agent state: ' + JSON.stringify(state));
   if (!state || state.connected !== true) {
+    /* LUCID's desk agent is Windows-only by construction, and that is a product decision rather than a
+     * defect in this build: lucid-desk-src/main.js:264 creates the client inside
+     * `if (process.platform === 'win32')`, and the start handler at :244 answers
+     * `unsupported_platform` everywhere else. On such a platform the honest row is "the app launched,
+     * the window drew, there is no agent here to send a command to" - not a red row, and not a pass
+     * either. Exit 3 says exactly that: nothing failed, something could not be measured. */
+    const offPlatform = process.platform !== 'win32' && (!state || state.reason === 'not_created' || state.reason === 'unsupported_platform');
+    if (offPlatform) {
+      out('NOT AVAILABLE ON THIS PLATFORM: the app launched and its window drew, but the desk agent is Windows-only (main.js:264 gates the client on win32, :244 answers unsupported_platform), so there is no agent on ' + process.platform + ' to send a command to. Agent state as the shell reported it: ' + JSON.stringify(state));
+      return 3;
+    }
     out('FAIL: the packaged shell did not connect to its own desk agent, so no command could go out: ' + JSON.stringify(state));
     return 1;
   }
