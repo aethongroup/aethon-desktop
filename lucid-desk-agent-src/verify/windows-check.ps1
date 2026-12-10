@@ -22,6 +22,14 @@ param(
 $ErrorActionPreference = 'Continue'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $psDir = Join-Path (Split-Path -Parent $here) 'ps'
+# The product's calls run in powershell.exe 5.1, not in this script's host. Read once so a
+# row can name the host it measured in: "the call returned text" was true of 5.1 and false
+# of pwsh in run 48446330237, and a verdict without its host is the sentence that caused it.
+$productHost = 'powershell (version not read)'
+try {
+  $pv = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -Command '$PSVersionTable.PSVersion.ToString()' 2>$null | Select-Object -First 1)
+  if ($pv) { $productHost = 'powershell ' + ([string]$pv).Trim() }
+} catch { }
 # Every row also goes to the run page's step summary, so a result can be read
 # without downloading an artifact. Loaded before the preflight branch, because a
 # check that dies before its first row is exactly the one that needs to be read.
@@ -98,7 +106,7 @@ $rowEntryPoints = @{
   'launch-and-foreground'     = 'ps/apps.ps1 -Mode launch then -Mode foreground, the calls src/win/apps.js makes.'
   'uia-dump'                  = 'ps/uia.ps1 -Mode dump, the call src/win/uia.js makes.'
   'type-arabic-and-read-back' = 'ps/input.ps1 -Mode type and -Mode key, then ps/clipboard.ps1 -Mode get: the calls src/win/input.js and src/win/clipboard.js make.'
-  'ocr'                       = 'powershell.exe running ps/ocr.ps1 -Path -Lang ar: the exact call src/win/screen.js makes through src/win/ps.js, in the 5.1 host the product uses.'
+  'ocr-call-returns-text'     = 'powershell.exe running ps/ocr.ps1 -Path -Lang ar: the exact call src/win/screen.js makes through src/win/ps.js, in the 5.1 host the product uses. The claim is only that the call returns text from a screenshot - any text. Whether the text is right is a different row and a different claim; this one used to be called ocr, and its green was read as "OCR works" while the text it read in run 48446330237 was misread Latin.'
   'converters'                = 'A Word COM probe and a soffice.exe existence check: the two converters src/win/pdf.js tries. A fair proxy for availability, not for conversion - the conversion is the pdf_notes capability row.'
   'file-scan-and-delete'      = 'src/files.js scanOldFiles then deleteFiles through node, the functions src/agent.js calls for a delete-files step.'
   'pipe-and-task'             = 'node verify/pipe-check.js, which spawns src/index.js on a real named pipe and drives it the way the shell does.'
@@ -112,7 +120,7 @@ $rowSets = @{
   'type-arabic-and-read-back' = 'measurable'
   'file-scan-and-delete' = 'measurable'
   'pipe-and-task' = 'measurable'
-  'ocr' = 'machine'
+  'ocr-call-returns-text' = 'machine'
   'converters' = 'machine'
 }
 
@@ -262,7 +270,7 @@ Check 'type-arabic-and-read-back' {
   return $row
 }
 
-Check 'ocr' {
+Check 'ocr-call-returns-text' {
   $target = Join-Path $shotsDir '04-arabic-typed.png'
   if (-not (Test-Path $target)) { $target = Join-Path $shotsDir '01-desktop.png' }
   if (-not (Test-Path $target)) {
@@ -283,12 +291,17 @@ Check 'ocr' {
     $text = (@($r.lines | ForEach-Object { $_.text }) -join ' ').Trim()
     $sample = ''
     if ($text.Length -gt 0) { $sample = $text.Substring(0, [Math]::Min(160, $text.Length)) }
-    @{ ok = $true; lang = $r.lang; lines = @($r.lines).Count; sample = $sample }
+    if ($text.Length -eq 0) {
+      # The name of this row is the whole claim: it returns text. No text, no pass - the
+      # call working and the row's claim are not the same thing.
+      return @{ status = 'fail'; reason = 'returned_no_text'; lang = $r.lang; lines = @($r.lines).Count; sample = ''; host = $productHost; note = 'the call built an engine and read nothing out of the screenshot' }
+    }
+    @{ ok = $true; lang = $r.lang; lines = @($r.lines).Count; sample = $sample; host = $productHost }
   } else {
     # The engine's own error goes on the row. A row that says ocr_failed and
     # nothing else sends the reader back to a log, which is the thing this whole
     # page exists to end.
-    @{ status = 'could_not_run'; reason = ('ocr_' + [string]$r.reason); requested = $r.requested; available = $r.available; error = [string]$r.error; note = 'Arabic OCR pack is a Windows optional feature and is often absent' }
+    @{ status = 'could_not_run'; reason = ('ocr_' + [string]$r.reason); requested = $r.requested; available = $r.available; error = [string]$r.error; host = $productHost; note = 'Arabic OCR pack is a Windows optional feature and is often absent' }
   }
 }
 
@@ -361,6 +374,11 @@ foreach ($r in $results) {
     if ($r.detail.ContainsKey('requested')) { $extra += ' requested=' + [string]$r.detail.requested }
     if ($r.detail.ContainsKey('error')) { $extra += ' error=' + ([string]$r.detail.error -replace "[`r`n]+", ' ') }
     if ($r.detail.ContainsKey('entry_point')) { $extra += ' entry_point=' + [string]$r.detail.entry_point }
+    # A row whose claim is about text must print the text, and the host it read it in.
+    if ($r.detail.ContainsKey('host')) { $extra += ' host=' + [string]$r.detail.host }
+    if ($r.detail.ContainsKey('lang')) { $extra += ' lang=' + [string]$r.detail.lang }
+    if ($r.detail.ContainsKey('lines')) { $extra += ' lines=' + [string]$r.detail.lines }
+    if ($r.detail.ContainsKey('sample')) { $extra += ' sample=' + ([string]$r.detail.sample -replace "[`r`n]+", ' ') }
   }
   Write-Output ('::notice title=VERDICT:row-' + $r.check + '::' + $r.status + ' | ms=' + $r.ms + ' reason=' + $why + $extra)
 }

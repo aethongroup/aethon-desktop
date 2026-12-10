@@ -227,6 +227,28 @@ jobs:
               $shapes = @($shp.Shapes); $shapeWorks = [bool]$shp.ShapeWorks; $basicTried = [string]$shp.BasicTried; $probeHost = [string]$shp.Host
             } else { $shapes += 'the shape probe wrote no answer file, so no shape was measured' }
           } catch { $shapes += ('the shape probe could not be run in the product host: ' + $_.Exception.Message) }
+          $shapeAttempt = 'first ask, seconds after the install'
+          if (-not $shapeWorks) {
+            # The install and this probe are seconds apart. A language pack still landing would look exactly
+            # like a machine that cannot do this, so the probe is asked once more after a bounded wait, and
+            # the row says which ask answered. The WinRT type-load failure in run 48446330237 was not a lag -
+            # no wait fixes a projection that will not load - but a future image must not be able to hide a
+            # real lag behind that same sentence.
+            Start-Sleep -Seconds 45
+            $probeFile2 = Join-Path $env:RUNNER_TEMP 'ocr-shapes-second.json'
+            try {
+              & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./verify/ocr-shapes.ps1 -OutFile $probeFile2 | Out-Null
+              if (Test-Path $probeFile2) {
+                $shp2 = Get-Content -Raw $probeFile2 | ConvertFrom-Json
+                if ([bool]$shp2.ShapeWorks) {
+                  $shapes = @($shp2.Shapes); $shapeWorks = $true; $basicTried = [string]$shp2.BasicTried; $probeHost = [string]$shp2.Host
+                  $shapeAttempt = 'second ask, 45s after the first - the first could not build one'
+                } else {
+                  $shapeAttempt = 'second ask, 45s after the first - neither ask could build one'
+                }
+              } else { $shapeAttempt = 'second ask wrote no answer file' }
+            } catch { $shapeAttempt = ('second ask could not be started: ' + $_.Exception.Message) }
+          }
           # A probe nobody has seen say no is not a probe. The same file, asked for a language no pack on this
           # image carries, must come back with no engine; if it produces one it is not measuring the language at
           # all, and this step goes red saying so rather than trusting the ar-SA answer beside it.
@@ -250,6 +272,9 @@ jobs:
           $latinControl = '(not attempted)'
           $latinRead = '(not attempted)'
           $instrumentBlind = $false
+          $probeBlind = $false
+          $productCall = '(not asked)'
+          $productCallWorks = $false
           # No diacritics and no Latin in it: a word the engine can only get right by
           # reading Arabic, compared whole rather than as a substring.
           $wordAr = 'مرحبا'
@@ -266,6 +291,20 @@ jobs:
               if ($raw2.ok) { $langs = @($raw2.available); $createAr = [bool]$raw2.create_ar }
             } catch { }
           }
+          $img = Join-Path $env:RUNNER_TEMP 'arabic-ocr.png'
+          $imageDrawn = $false
+          try {
+            Add-Type -AssemblyName System.Drawing
+            $font = New-Object System.Drawing.Font('Arial', 48)
+            $bmp = New-Object System.Drawing.Bitmap 900, 220
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.Clear([System.Drawing.Color]::White)
+            $g.DrawString($wordAr, $font, [System.Drawing.Brushes]::Black, 20, 60)
+            $g.Dispose()
+            $bmp.Save($img, [System.Drawing.Imaging.ImageFormat]::Png)
+            $bmp.Dispose()
+            $imageDrawn = $true
+          } catch { $imageDrawn = $false }
           if ($createAr) {
             # Two images, because one direction proves nothing. The Arabic word must come
             # back exactly, and a bitmap with no Arabic in it must not: an instrument that
@@ -273,15 +312,7 @@ jobs:
             # would then mean nothing. Same call, same engine, both images drawn here.
             try {
               Add-Type -AssemblyName System.Drawing
-              $font = New-Object System.Drawing.Font('Arial', 48)
-              $img = Join-Path $env:RUNNER_TEMP 'arabic-ocr.png'
-              $bmp = New-Object System.Drawing.Bitmap 900, 220
-              $g = [System.Drawing.Graphics]::FromImage($bmp)
-              $g.Clear([System.Drawing.Color]::White)
-              $g.DrawString($wordAr, $font, [System.Drawing.Brushes]::Black, 20, 60)
-              $g.Dispose()
-              $bmp.Save($img, [System.Drawing.Imaging.ImageFormat]::Png)
-              $bmp.Dispose()
+              if (-not $font) { $font = New-Object System.Drawing.Font('Arial', 48) }
               $imgLa = Join-Path $env:RUNNER_TEMP 'latin-control-ocr.png'
               $bmp2 = New-Object System.Drawing.Bitmap 900, 220
               $g2 = [System.Drawing.Graphics]::FromImage($bmp2)
@@ -315,6 +346,18 @@ jobs:
               }
             } catch { $ocrRead = 'the image round trip threw: ' + $_.Exception.Message; $ocrInstrumentFailed = $true }
           }
+          if (-not $createAr -and -not $shapeWorks -and $imageDrawn) {
+            # The sentence this step may not say again: "that is a fact about this runner" while a later
+            # process in the same job built a recognizer on the same machine. So before the row blames the
+            # machine, it asks the call the app actually makes, in the product host, on the same image.
+            try {
+              $ocrPc = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./ps/ocr.ps1 -Path $img -Lang ar | ConvertFrom-Json
+              if ($ocrPc.ok) {
+                $productCallWorks = $true
+                $productCall = 'built an engine and read: ' + ((($ocrPc.lines | ForEach-Object { $_.text }) -join ' ') -replace '\s+', ' ').Trim()
+              } else { $productCall = 'could not build one either: ' + [string]$ocrPc.reason }
+            } catch { $productCall = 'threw: ' + $_.Exception.Message }
+          }
           $verdict = 'OCR verdict: Arabic text came back out of a screenshot: ' + $ocrText
           if ($createAr -and -not $ocrHasArabic) {
             if ($ocrInstrumentFailed) {
@@ -325,9 +368,12 @@ jobs:
           }
           if (-not $createAr) {
             if ($shapeWorks) {
-              $verdict = 'OCR verdict: this machine can build an ar-SA recognizer and the capability probe the app uses cannot. Two different questions, so this is a probe disagreement rather than a claim about what the app can read: ps/ocr.ps1 -Languages, in the product host ' + $probeHost + ', reports no engine, while the shapes named above build one. Run 48446330237 showed the same split from the other side - row-ocr read Arabic through the app''s own -Path call while the probe said no - so the next thing to measure is the -Path call in this state, not the capability list.'
+              $verdict = 'OCR verdict: this machine can build an ar-SA recognizer and the capability probe the app uses cannot. Two different questions, so this is a probe disagreement rather than a claim about what the app can read: ps/ocr.ps1 -Languages, in the product host ' + $probeHost + ', reports no engine, while the shapes named above build one. Run 48446330237 showed the same split from the other side - row-ocr-call-returns-text got text through the app''s own -Path call while the probe said no - so the next thing to measure is the -Path call in this state, not the capability list.'
+            } elseif ($productCallWorks) {
+              $verdict = 'OCR verdict: the probe is blind, not the machine. No shape this step tried, in the product host ' + $probeHost + ' (' + $shapeAttempt + '), built an ar-SA recognizer, and the call the app makes, in the same host on the same image, ' + $productCall + '. Run 48446330237 is the same split seen from the other side. The probe is what is wrong here, so this row goes red for the probe and not for LUCID.'
+              $probeBlind = $true
             } elseif ($capName) {
-              $verdict = 'OCR verdict: NOT MEASURED. No call shape this step tried, in the product host ' + $probeHost + ', could build an ar-SA recognizer, and the engine lists ' + ($langs -join ', ') + '. The host is on this line because run 48446330237 showed the same sentence was true of pwsh and false of the product: a probe in the wrong host answers a question nobody asked. That is not a fact about LUCID either way: the behaviour this gate controls - that the app says it cannot read instead of claiming it read - is measured by the unit rows and passes.'
+              $verdict = 'OCR verdict: NOT MEASURED, and this one is about the machine rather than the probe. No call shape this step tried, in the product host ' + $probeHost + ' (' + $shapeAttempt + '), could build an ar-SA recognizer; the call the app makes, in the same host on the same image, ' + $productCall + '; and the engine lists ' + ($langs -join ', ') + '. That is a fact about this runner because the product host failed as well, not only the probe. It is not a fact about LUCID either way: the behaviour this gate controls - that the app says it cannot read instead of claiming it read - is measured by the unit rows and passes.'
             } else {
               $verdict = 'OCR verdict: this image offers no Arabic OCR capability at all, so there is nothing to install. The ocr row is the truth for this machine.'
             }
@@ -350,6 +396,8 @@ jobs:
             ('ar-SA recognizer created by the app''s call: ' + $createAr), '',
             ('Call shapes tried in the product host: ' + ($shapes -join ' | ')), '',
             ('Shape probe host: ' + $probeHost), '',
+            ('Which ask answered: ' + $shapeAttempt), '',
+            ('The app''s own call, when no shape worked: ' + $productCall), '',
             ('Planted fault: ' + $planted), '',
             ('Basic pack: ' + $basicTried), '',
             ('Image round trip: ' + $ocrRead), '',
@@ -368,7 +416,7 @@ jobs:
           # can see: the job page shows annotations, and the summary body does not
           # come back to an unauthenticated reader at all. One line, so the four
           # answers can be read from outside the org.
-          $annotation = 'lang: ar | lines: ' + $ocrLines + ' | arabic_word_exact: ' + $arabicRead + ' | latin_control: ' + $latinControl + ' | text: ' + (($ocrText -replace '\s+', ' ').Trim()) + ' | attempted: ' + ($tried -join '; ') + ' | before: ' + $inventory + ' | after: ' + $inventoryAfter + ' | restart: ' + $restartText + ' | engine: ' + ($langs -join ', ') + ' | create_ar: ' + $createAr + ' | shapes: ' + ($shapes -join ' | ') + ' | shape_host: ' + $probeHost + ' | planted: ' + $planted + ' | basic: ' + $basicTried
+          $annotation = 'lang: ar | lines: ' + $ocrLines + ' | arabic_word_exact: ' + $arabicRead + ' | latin_control: ' + $latinControl + ' | text: ' + (($ocrText -replace '\s+', ' ').Trim()) + ' | attempted: ' + ($tried -join '; ') + ' | before: ' + $inventory + ' | after: ' + $inventoryAfter + ' | restart: ' + $restartText + ' | engine: ' + ($langs -join ', ') + ' | create_ar: ' + $createAr + ' | shapes: ' + ($shapes -join ' | ') + ' | shape_host: ' + $probeHost + ' | shape_ask: ' + $shapeAttempt + ' | product_call: ' + $productCall + ' | planted: ' + $planted + ' | basic: ' + $basicTried
           Write-Output ('::notice title=OCR verdict::' + $verdict + ' || ' + $annotation)
           # The step's own claim is what it verified. It is best effort, so a pack
           # that will not install does not colour the build - but it may not report
@@ -388,6 +436,8 @@ jobs:
           if ($planted -like 'FAILED*') { $state = 'failed' }
           # And a row whose control cannot fail has not measured anything either.
           if ($instrumentBlind) { $state = 'failed' }
+          # A shape probe that cannot see what the product's own call can see has not measured the machine.
+          if ($probeBlind) { $state = 'failed' }
           New-Item -ItemType Directory -Force -Path ($env:RUNNER_TEMP + '/verdicts') | Out-Null
           Set-Content -Path ($env:RUNNER_TEMP + '/verdicts/ocr.txt') -Value $state
           Write-Output ('::notice title=VERDICT:ocr::' + $state + ' || ' + $verdict)
