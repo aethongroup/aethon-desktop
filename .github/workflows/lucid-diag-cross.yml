@@ -22,6 +22,11 @@ on:
         required: false
         default: main
         type: string
+      script_shape:
+        description: lucid (assisted installer, picker on, no custom include) or eon (EON's own script untouched)
+        required: false
+        default: lucid
+        type: string
 
 permissions:
   contents: read
@@ -66,10 +71,21 @@ jobs:
           # (fetched by EON's own release workflow at a pinned commit). electron-builder picks that file
           # up automatically when it exists, so removing it is what makes this LUCID's script and not
           # EON's - the first attempt died in that include, not in the installer.
-          rm -f build/installer.nsh
+          #
+          # script_shape=eon builds EON's own installer through this same harness, unchanged. That is the
+          # control the cross needs: without it a mixed cell that fails cannot be told apart from a
+          # harness that fails at everything.
+          if [ "${{ inputs.script_shape }}" = "eon" ]; then
+            echo "shape: EON's own script, unchanged"
+            cp "$GITHUB_WORKSPACE/tools/release/nsis/uninstall-cleanup.nsh" build/uninstall-cleanup.nsh
+            SHAPE_FLAGS=""
+          else
+            echo "shape: LUCID's script - assisted installer, directory picker on, no custom NSIS include"
+            rm -f build/installer.nsh
+            SHAPE_FLAGS="-c.nsis.oneClick=false -c.nsis.allowToChangeInstallationDirectory=true"
+          fi
           npm install --no-audit --no-fund
-          npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never \
-            -c.nsis.oneClick=false -c.nsis.allowToChangeInstallationDirectory=true \
+          npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never $SHAPE_FLAGS \
             -c.directories.output="$RUNNER_TEMP/cross/dist" 2>&1 | tail -30
           ls -l "$RUNNER_TEMP/cross/dist"/*.exe
 
@@ -83,7 +99,7 @@ jobs:
           $dist = Join-Path $env:RUNNER_TEMP 'cross\dist'
           $exe = Get-ChildItem $dist -Filter *.exe | Select-Object -First 1
           if (-not $exe) { Write-Host "NO INSTALLER: the cross build produced no exe"; exit 1 }
-          Write-Host "installer: $($exe.FullName) $($exe.Length) bytes (EON app, LUCID script shape)"
+          Write-Host "installer: $($exe.FullName) $($exe.Length) bytes (EON app, ${{ inputs.script_shape }} script shape)"
           Write-Host "sha256 $((Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower())"
           $installed = 0; $crashed = @()
           for ($r = 1; $r -le $n; $r++) {
