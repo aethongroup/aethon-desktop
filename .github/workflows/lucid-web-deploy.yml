@@ -20,6 +20,11 @@ on:
         description: "A string the live page MUST carry after this deploy (the thing being added). Required, no default. Pass 'none' to say this deploy adds nothing to index.html (an i18n-only change, say); the run then prints NOT CHECKED for it."
         required: true
         type: string
+      preview:
+        description: "Deploy to a preview URL instead of production ('1'). The URL is derived from this run's id inside the workflow and never typed by a person. A preview run cannot publish by construction: the publish, feed and router steps have no preview guard, so a preview that reaches one exits non-zero with PREVIEW RUN REACHED A PUBLISH STEP. Preview exists so a web change can be measured before production sees it."
+        required: false
+        default: '0'
+        type: string
 permissions:
   # write, because the last step publishes this build as the router's web download: with read only it
   # deployed correctly and then failed on 403 'Resource not accessible by integration' (run 48282528388).
@@ -35,6 +40,8 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      PREVIEW: ${{ inputs.preview }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -117,8 +124,35 @@ jobs:
         run: |
           set -e
           test -n "$CLOUDFLARE_API_TOKEN" || { echo 'FAIL: CF_API_TOKEN is not set for this repository'; exit 1; }
-          npx --yes wrangler@4 pages deploy lucid-web --project-name=lucid-aethon --branch=main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
+          # Which site this run is allowed to touch is decided here, once, from the run id: a preview
+          # URL cannot be a typo because nobody types it. Pages serves a branch deploy at
+          # <branch>.lucid-aethon.pages.dev, and the proof steps below read $SITE, so the same
+          # verification runs against whichever site was deployed rather than against production always.
+          if [ "$PREVIEW" = 1 ]; then
+            BRANCH="preview-$GITHUB_RUN_ID"
+            SITE="https://$BRANCH.lucid-aethon.pages.dev"
+            echo "PREVIEW DEPLOY: $BRANCH -> $SITE. This run publishes nothing; the publish steps refuse."
+          else
+            BRANCH=main
+            SITE=https://lucid-aethon.pages.dev
+            echo "PRODUCTION DEPLOY: $BRANCH -> $SITE"
+          fi
+          echo "SITE=$SITE" >> "$GITHUB_ENV"
+          echo "BRANCH=$BRANCH" >> "$GITHUB_ENV"
+          npx --yes wrangler@4 pages deploy lucid-web --project-name=lucid-aethon --branch="$BRANCH" --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
           grep -qE 'Deployment complete|Success' /tmp/deploy.txt || { echo 'FAIL: wrangler did not report a completed deployment'; exit 1; }
+          grep -qF 'lucid-aethon.pages.dev' /tmp/deploy.txt || { echo 'FAIL: the deploy output named no pages.dev URL, so which site this run touched cannot be established'; exit 1; }
+          echo "deployed $BRANCH; the steps below read $SITE"
+
+      - name: Preview runs stop here, and say what they deployed
+        if: ${{ inputs.preview == '1' }}
+        run: |
+          set -e
+          test -n "$SITE" || { echo "FAIL: no SITE, so this preview deployed somewhere unknown"; exit 1; }
+          echo "PREVIEW: $SITE (build $BUILD, branch $BRANCH)"
+          echo "### Preview: $SITE" >> "$GITHUB_STEP_SUMMARY"
+          echo "build $BUILD, branch $BRANCH" >> "$GITHUB_STEP_SUMMARY"
+          echo "Every production URL below is this URL; every publish step refuses." >> "$GITHUB_STEP_SUMMARY"
 
       - name: The registered sign-in callback path answers with the app, not a 404
         run: |
@@ -131,7 +165,7 @@ jobs:
           # took 0.2 s and answered 404 on a deploy that had already shipped the file. So this waits.
           CODE=000; SAME=0
           for i in $(seq 1 18); do
-            CODE=$(curl -sS -o /tmp/auth.html -w '%{http_code}' -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/auth?prove=$GITHUB_RUN_ID" || echo 000)
+            CODE=$(curl -sS -o /tmp/auth.html -w '%{http_code}' -H 'Cache-Control: no-cache' "$SITE/auth?prove=$GITHUB_RUN_ID" || echo 000)
             # A 200 is not the proof: the domain can serve the previous deploy's shell with a 200 while the
             # new bytes are still propagating, and on run 48281491976 this step broke on the first 200 and
             # then failed its own byte comparison seconds before the correct shell arrived. Wait for the
@@ -152,11 +186,11 @@ jobs:
         run: |
           set -e
           # Known-bad case first: the shell page must FAIL this check, or the check proves nothing.
-          if bash tools/release/assert-pages-api.sh https://lucid-aethon.pages.dev / >/tmp/api-bad.txt 2>&1; then
+          if bash tools/release/assert-pages-api.sh "$SITE" / >/tmp/api-bad.txt 2>&1; then
             cat /tmp/api-bad.txt; echo 'FAIL: the API check passed on the shell page, so it cannot be trusted'; exit 1
           fi
           echo 'the check refuses the shell page, as it must'
-          bash tools/release/assert-pages-api.sh https://lucid-aethon.pages.dev api/health --expect-json
+          bash tools/release/assert-pages-api.sh "$SITE" api/health --expect-json
 
       - name: Prove it against the change itself
         env:
@@ -167,7 +201,7 @@ jobs:
           fail=0
           # index.html is read at "/" because the host answers 500 for /index.html?query - and a proof
           # that cannot fetch the page is not a proof. Every other file is fetched by name.
-          curl -fsSL -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/?prove=$GITHUB_RUN_ID" -o /tmp/live-index.html || { echo "UNREACHABLE the site root"; fail=1; }
+          curl -fsSL -H 'Cache-Control: no-cache' "$SITE/?prove=$GITHUB_RUN_ID" -o /tmp/live-index.html || { echo "UNREACHABLE the site root"; fail=1; }
           if cmp -s /tmp/live-index.html lucid-web/index.html; then echo "identical: index.html"; else echo "MISMATCH: index.html"; fail=1; fi
           # This list names files the tree ships, so it is a second place to edit whenever one is
           # added or deleted: a file that is deleted here but left in the list asks the live site for
@@ -180,7 +214,7 @@ jobs:
             # calling it a mismatch, so the proof cannot go red on propagation.
             ok=0
             for a in 1 2 3 4 5 6; do
-              curl -fsSL -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/$f?prove=$GITHUB_RUN_ID-$a" -o "/tmp/live-$f" || { sleep 2; continue; }
+              curl -fsSL -H 'Cache-Control: no-cache' "$SITE/$f?prove=$GITHUB_RUN_ID-$a" -o "/tmp/live-$f" || { sleep 2; continue; }
               if cmp -s "/tmp/live-$f" "lucid-web/$f"; then ok=1; break; fi
               sleep 2
             done
@@ -203,7 +237,7 @@ jobs:
             # -L, because Pages answers 308 for a .html path and serves the extensionless one: 404.html
             # redirects to /404 and viewer.html to /viewer, both 200 with the same bytes. Without -L those
             # two files read as "NOT SERVED" and the proof fails a deploy that is byte-perfect.
-            code=$(curl -sL -o /tmp/live-file -w '%{http_code}' -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/$f?prove=$GITHUB_RUN_ID-$f" || true)
+            code=$(curl -sL -o /tmp/live-file -w '%{http_code}' -H 'Cache-Control: no-cache' "$SITE/$f?prove=$GITHUB_RUN_ID-$f" || true)
             # Same propagation allowance as the named files above, and it covers a 404 as well as
             # different bytes: a file uploaded a second ago can answer 404 while the edge catches up.
             # Run 48304986200 went red on exactly that - eu-ES.js and pt-PT.js read 404 seconds after
@@ -211,7 +245,7 @@ jobs:
             for a in 1 2 3 4 5; do
               if [ "$code" = 200 ] && cmp -s /tmp/live-file "lucid-web/$f"; then break; fi
               sleep 2
-              code=$(curl -sL -o /tmp/live-file -w '%{http_code}' -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/$f?prove=$GITHUB_RUN_ID-$f-$a" || true)
+              code=$(curl -sL -o /tmp/live-file -w '%{http_code}' -H 'Cache-Control: no-cache' "$SITE/$f?prove=$GITHUB_RUN_ID-$f-$a" || true)
             done
             if [ "$code" != 200 ]; then echo "NOT SERVED ($code): $f"; gone=$((gone+1)); fail=1; continue; fi
             if cmp -s /tmp/live-file "lucid-web/$f"; then same=$((same+1)); else echo "MISMATCH: $f"; diff=$((diff+1)); fail=1; fi
@@ -236,6 +270,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
+          # PREVIEW MUST NOT PUBLISH. This step is entered by a preview run on purpose: the protection
+          # is the refusal below, not a skipped `if:`, because absence of a flag is how this class of
+          # mistake happens. A preview that reaches here exits non-zero and names itself.
+          if [ "${PREVIEW:-0}" = 1 ]; then echo "::error::PREVIEW RUN REACHED A PUBLISH STEP - a preview must never publish; a guard was removed from this workflow"; exit 1; fi
           # A tag names one build, so the same content must produce the same bytes. zip records each
           # file's mtime and walks the directory in its own order, and two checkouts of one tree have
           # different mtimes: the same build then collides with its own tag. Fixed timestamps and a
@@ -284,6 +322,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          # PREVIEW MUST NOT PUBLISH. This step is entered by a preview run on purpose: the protection
+          # is the refusal below, not a skipped `if:`, because absence of a flag is how this class of
+          # mistake happens. A preview that reaches here exits non-zero and names itself.
+          if [ "${PREVIEW:-0}" = 1 ]; then echo "::error::PREVIEW RUN REACHED A PUBLISH STEP - a preview must never publish; a guard was removed from this workflow"; exit 1; fi
           echo "asking for a feed refresh at $(date -u +%H:%M:%SZ)"
           gh workflow run feed-freshness.yml --repo "$GITHUB_REPOSITORY" --ref main
           # The static /latest rules are generated by the router deploy and a static rule wins over the
@@ -305,6 +347,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          # PREVIEW MUST NOT PUBLISH. This step is entered by a preview run on purpose: the protection
+          # is the refusal below, not a skipped `if:`, because absence of a flag is how this class of
+          # mistake happens. A preview that reaches here exits non-zero and names itself.
+          if [ "${PREVIEW:-0}" = 1 ]; then echo "::error::PREVIEW RUN REACHED A PUBLISH STEP - a preview must never publish; a guard was removed from this workflow"; exit 1; fi
           ok=0
           for i in $(seq 1 12); do
             if node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --verify-only; then ok=1; break; fi
@@ -320,7 +366,7 @@ jobs:
         # cached object winning instead of the rule fails the run with the status it actually answered.
         run: |
           set -e
-          got=$(curl -sS -o /tmp/old-handler -w '%{http_code} %{redirect_url}' -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/datum-oauth.js?prove=$GITHUB_RUN_ID")
+          got=$(curl -sS -o /tmp/old-handler -w '%{http_code} %{redirect_url}' -H 'Cache-Control: no-cache' "$SITE/datum-oauth.js?prove=$GITHUB_RUN_ID")
           code=${got%% *}; url=${got#* }
           # The body's length is a measurement, so it is read once and asserted before anything compares
           # it: an unreadable file reached the last test as an empty string, and the step then said the
@@ -353,7 +399,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/site-gate.py \
-            --site https://lucid-aethon.pages.dev \
+            --site "$SITE" \
             --health /api/health \
             --auth /auth \
             --canonical https://datumhq.pages.dev/datum-oauth.v1.js \
@@ -368,7 +414,11 @@ jobs:
         shell: bash
         env:
           LUCID_ALLOW_PROD: '1'
-          LUCID_BASE: https://lucid-aethon.pages.dev
+          LUCID_BASE: ${{ env.SITE }}
         run: |
           set -euo pipefail
+          # PREVIEW MUST NOT PUBLISH. This step is entered by a preview run on purpose: the protection
+          # is the refusal below, not a skipped `if:`, because absence of a flag is how this class of
+          # mistake happens. A preview that reaches here exits non-zero and names itself.
+          if [ "${PREVIEW:-0}" = 1 ]; then echo "::error::PREVIEW RUN REACHED A PUBLISH STEP - a preview must never publish; a guard was removed from this workflow"; exit 1; fi
           node tests/lucid-tts-stream-gate.mjs

@@ -24,11 +24,17 @@ on:
         description: The product version the payload carries (for example 1.0.94)
         required: true
         type: string
+      site:
+        description: "Measure against this site instead of the one products.json names (a preview URL). Empty means production. When set, the payload records the URL it was packed against, the version bump is refused, and the publish steps refuse: a preview pack hands its payload over as an artifact and publishes nothing."
+        required: false
+        default: ''
+        type: string
   workflow_call:
     inputs:
       product: {required: true, type: string}
       tag: {required: true, type: string}
       version: {required: true, type: string}
+      site: {required: false, type: string, default: ''}
 
 # RELEASE_TOKEN, not GITHUB_TOKEN: GITHUB_TOKEN answered 403 on POST /releases for the LUCID runs of
 # 9 December at 16:51 and 16:58. The cause is still being named from those runs; this keeps the
@@ -65,6 +71,16 @@ jobs:
           echo "DESKDIR=$(jq -r --arg p "$P" '.[$p].desktop.dir' tools/release/products.json)" >> "$GITHUB_ENV"
           echo "MANIFEST=$(jq -r --arg p "$P" '.[$p].manifest' tools/release/products.json)" >> "$GITHUB_ENV"
           source "$GITHUB_ENV"
+          # A preview pack measures against a preview site. This is not a hole in the guard below: it is
+          # the same guard pointed at the site this build will actually serve. The URL is printed and
+          # recorded in the manifest, so a payload packed against a preview can never be mistaken later
+          # for one packed against production.
+          OVERRIDE="${{ inputs.site }}"
+          if [ -n "$OVERRIDE" ]; then
+            echo "SITE OVERRIDE: measuring against $OVERRIDE, not the site products.json names ($SITE)"
+            SITE="$OVERRIDE"
+            echo "SITE=$SITE" >> "$GITHUB_ENV"
+          fi
           test -n "$SITE" -a "$SITE" != "null" || { echo "FAIL: products.json names no site for $P"; exit 1; }
           test -n "$WEBDIR" -a "$WEBDIR" != "null" || { echo "FAIL: products.json names no web tree for $P"; exit 1; }
           test -d "$WEBDIR" || { echo "FAIL: the web tree $WEBDIR does not exist in this checkout"; exit 1; }
@@ -78,6 +94,7 @@ jobs:
           # step, every APK waits on someone landing one line, and the release that stalls at 3am is the
           # one nobody is awake to unstick. So the chain owns the bump. A dirty tree is a FAIL, never a
           # commit: a bump landed on top of somebody's half-finished edit is how a working tree is lost.
+          if [ -n "${{ inputs.site }}" ]; then echo "preview pack: the version bump is refused, because a preview pack commits nothing to main"; exit 0; fi
           test -z "$(git status --porcelain)" || { echo "FAIL: the working tree is not clean, so this chain will not commit a version bump on top of it:"; git status --short; exit 1; }
           HAVE=$(jq -r .version "$DESKDIR/package.json")
           WANT="${{ inputs.version }}"
@@ -187,12 +204,29 @@ jobs:
           set -e
           node tools/release/make-payload.mjs --product "$PRODUCT" --web "$WEBDIR" --desktop "$DESKDIR" \
             --version "${{ inputs.version }}" --tag "${{ inputs.tag }}" --out dist/payload
-          jq --arg site "$SITE_BUILD_AT_PACK" '. + {site_build_at_pack: $site}' \
+          jq --arg site "$SITE_BUILD_AT_PACK" --arg url "$SITE" '. + {site_build_at_pack: $site, site_url_at_pack: $url}' \
             "dist/payload/$MANIFEST" > /tmp/manifest.json
           mv /tmp/manifest.json "dist/payload/$MANIFEST"
           jq '{payload_tag, version, web_build, site_build_at_pack, assets: (.assets|map_values(.name))}' "dist/payload/$MANIFEST"
           jq -e '.site_build_at_pack | type == "string" and length > 0' "dist/payload/$MANIFEST" > /dev/null \
             || { echo "FAIL: the manifest did not keep site_build_at_pack"; exit 1; }
+          # The URL is the other half of the same fact: a build id proves what was measured, the URL says
+          # where. Without it a preview payload and a production payload with the same build id are
+          # indistinguishable, and the next job cannot tell which one it was handed.
+          jq -e '.site_url_at_pack | type == "string" and length > 0' "dist/payload/$MANIFEST" > /dev/null \
+            || { echo "FAIL: the manifest did not keep site_url_at_pack"; exit 1; }
+          echo "packed against $SITE, which was serving $SITE_BUILD_AT_PACK" 
+
+      - name: Preview packs stop here, and hand the payload over as an artifact
+        # Nothing is published: a preview payload exists to be built against and measured, and it must
+        # never become a release somebody can download. The artifact carries the manifest that names the
+        # URL it was packed against.
+        if: ${{ inputs.site != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: payload-${{ inputs.product }}-${{ inputs.tag }}
+          path: dist/payload
+          retention-days: 7
 
       - name: Publish it
         shell: bash
@@ -200,6 +234,9 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
+          # PREVIEW MUST NOT PUBLISH. A preview pack is entered here on purpose and refused: the
+          # protection is this refusal, not a skipped `if:`.
+          if [ -n "${{ inputs.site }}" ]; then echo "::error::PREVIEW PACK REACHED A PUBLISH STEP - a payload measured against a preview site must never be published; a guard was removed from this workflow"; exit 1; fi
           cd dist/payload
           gh release create "${{ inputs.tag }}" --repo "${{ github.repository }}" \
             --title "$PRODUCT payload ${{ inputs.tag }}" \
@@ -213,6 +250,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
+          # PREVIEW MUST NOT PUBLISH. A preview pack is entered here on purpose and refused: the
+          # protection is this refusal, not a skipped `if:`.
+          if [ -n "${{ inputs.site }}" ]; then echo "::error::PREVIEW PACK REACHED A PUBLISH STEP - a payload measured against a preview site must never be published; a guard was removed from this workflow"; exit 1; fi
           # The rule lives in tools/release/payload-readback.sh so it can run without a runner
           # (--self-test plants the faults in a box). It reads the exit codes from tools/gate/codes.json:
           # 1 is a measured failure, 3 is a run that measured nothing - an unreachable release, a manifest
