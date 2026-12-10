@@ -347,6 +347,12 @@ jobs:
           CF: ${{ secrets.CF_API_TOKEN }}
         run: |
           set -euo pipefail
+          # The deploy below answers success in its own way on a missing token; this is the first step that
+          # reads it, so the run stops here with a sentence instead of a JSON error body.
+          if [ -z "${CF:-}" ]; then
+            echo "FAIL: CF_API_TOKEN is not readable in this run, so the project's settings were not read and the deploy below would have failed with an API error instead of saying the token was missing."
+            exit 1
+          fi
           curl -sS -H "Authorization: Bearer $CF" \
             "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT" -o /tmp/proj.json
           python3 - <<'PY'

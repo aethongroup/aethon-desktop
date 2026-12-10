@@ -67,7 +67,14 @@ jobs:
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-        run: bash tools/release/deploy-cortex.sh
+        run: |
+          # A deploy that cannot read the token used to reach the script and report whatever the script
+          # said, which reads as a green run for a site nobody touched. Fail here, with the reason.
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "FAIL: CF_API_TOKEN is not readable in this run, so nothing was deployed and every step below would have graded the previous deployment as if it were this one."
+            exit 1
+          fi
+          bash tools/release/deploy-cortex.sh
 
       - name: /api/health answers as data, not as the shell page
         shell: bash

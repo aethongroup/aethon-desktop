@@ -82,6 +82,13 @@ jobs:
           CF: ${{ secrets.CF_API_TOKEN }}
         run: |
           set -euo pipefail
+          # Without the token the curl below returns an error body, the python prints nothing, and the step
+          # records "serving version: (none)" as if the worker had no deployment. The rollback later in this
+          # workflow depends on the values this step reads, so a missing token is a stop, not a blank.
+          if [ -z "${CF:-}" ]; then
+            echo "FAIL: CF_API_TOKEN is not readable in this run, so the version serving now could not be recorded and a failed deploy would have had nothing to roll back to."
+            exit 1
+          fi
           for w in aethon-dl datum-dl; do
             id=$(curl -sS -H "Authorization: Bearer $CF" \
               "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$w/deployments?per_page=1" \
