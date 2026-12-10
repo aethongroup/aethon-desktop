@@ -8,8 +8,14 @@ a verdict per app, on the running app, from what the device reports about itself
 Two designs are legal and they are measured differently:
 
   * The window is inset by the platform. The app's own window frame starts below the status bar and
-    ends above the navigation bar. Read from `dumpsys window`: the app's mFrame against the display
+    ends above the navigation bar. Read from `dumpsys window`: the app's frame against the display
     size. A top and a bottom inset in dp are the answer.
+
+The frame is not where it used to be. On API 34 (`dumpsys window windows`, measured 2026-12-10 on
+com.aethon.lucid) the Window{...} block has no mFrame line at all: the frame is on the line
+`Frames: parent=[..][..] display=[..][..] frame=[l,t][r,b] last=..`. The three mFrame shapes this
+parser used to accept matched nothing there, which is why the 7 Dec run read "no window frame" on
+every package while the window was sitting in the dump with a frame of [0,0][1080,1920].
 
   * The app draws edge to edge and reserves the insets itself, or hides the bars. Then the window
     frame is the whole screen and the frame tells you nothing; what matters is the app's own report
@@ -30,6 +36,8 @@ import re
 import sys
 
 PASS, FAIL, NOT_MEASURED = 0, 1, 3
+# The status and navigation bars are com.android.systemui's windows on every API level this runs on.
+SYSTEM_UI = "com.android.systemui"
 
 
 def dp(px, density):
@@ -45,26 +53,82 @@ def parse_size(text):
     return int(m.group(1)), int(m.group(2))
 
 
-def parse_frame(dumpsys, pkg):
-    """The app's window frame: the first Window{...pkg...} block with an mFrame."""
-    best = None
-    cur_pkg = False
+# The frame shapes, in the order they appear across API levels. `frame=[l,t][r,b]` is the one API 30+
+# prints inside `Frames:`; the three mFrame forms are what older dumps carry.
+FRAME_SHAPES = (
+    r"\bframe=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]",
+    r"mFrame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]",
+    r"mFrame=Rect\((-?\d+),\s*(-?\d+)\s*-\s*(-?\d+),\s*(-?\d+)\)",
+    r"containing=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]",
+)
+
+
+def parse_windows(dumpsys):
+    """Every `Window #N Window{...}` block: who owns it and the frame it was laid out in.
+
+    A block is the header line plus everything until the next header, so a frame is only ever read
+    from the window it belongs to - reading the first frame anywhere in the dump would hand the app
+    the launcher's or the status bar's geometry.
+    """
+    blocks, cur = [], None
     for line in dumpsys.splitlines():
-        if "Window{" in line:
-            cur_pkg = pkg in line
-        if cur_pkg:
-            # Three shapes are in the wild across API levels: `mFrame=[l,t][r,b]`,
-            # `mFrame=Rect(l, t - r, b)`, and `Frames: containing=[l,t][r,b]`. The first run of this
-            # check (2026-12-07) read "no window frame" on API 34, so the dump is kept in the
-            # artifact now and all three shapes are read.
-            for pat in (r"mFrame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]",
-                        r"mFrame=Rect\((-?\d+),\s*(-?\d+)\s*-\s*(-?\d+),\s*(-?\d+)\)",
-                        r"containing=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"):
+        if line.strip().startswith("Window #") and "Window{" in line:
+            # `name` is what the window calls itself (ScreenDecorOverlay, StatusBar, the app's
+            # activity); `pkg` comes only from the `package=` line inside the block. Reading the
+            # package off the header put "ScreenDecorOverlay}" there and every system bar stopped
+            # being recognised as one, which made an app under a visible status bar read as clear.
+            m = re.search(r"Window\{\S+ u\d+ ([^}\s]+)", line)
+            cur = {"header": line.strip(), "name": m.group(1) if m else "", "pkg": None, "frame": None}
+            blocks.append(cur)
+            continue
+        if cur is None:
+            continue
+        m = re.search(r"\bpackage=(\S+)", line)
+        if m:
+            cur["pkg"] = m.group(1)
+        if cur["frame"] is None:
+            for pat in FRAME_SHAPES:
                 m = re.search(pat, line)
-                if m and best is None:
-                    best = tuple(int(g) for g in m.groups())
+                if m:
+                    cur["frame"] = tuple(int(g) for g in m.groups())
                     break
-    return best
+    return blocks
+
+
+def parse_frame(dumpsys, pkg):
+    """The app's window frame: the first window block whose owner is this package."""
+    for b in parse_windows(dumpsys):
+        if b["frame"] and (b["pkg"] == pkg or pkg in b["header"]):
+            return b["frame"]
+    return None
+
+
+def bars_over(dumpsys, W, H, pkg):
+    """How far the system's own bars reach into the display, from their windows' frames.
+
+    On API 34 the status and navigation bars are `ScreenDecorOverlay` / `ScreenDecorOverlayBottom`
+    owned by com.android.systemui; older dumps call them StatusBar and NavigationBar. Their names are
+    not the fact - the fact is a window that is not the app's, spans the display's width, and sits
+    against its top or bottom edge. That is what a bar does, whatever it is called.
+    """
+    top, bottom, seen = 0, 0, []
+    for b in parse_windows(dumpsys):
+        f = b["frame"]
+        if not f or b["pkg"] != SYSTEM_UI:
+            continue
+        l, t, r, bo = f
+        # A bar is a thin band against an edge, not merely a window that starts at row 0: the first
+        # version of this counted any such window and read the status bar as 960 px tall off a
+        # full-screen one that happened to begin at the top.
+        if r - l < W // 2 or bo - t <= 0 or bo - t > H // 4:
+            continue
+        if t <= 0 and bo < H:
+            seen.append((b["header"], f))
+            top = max(top, bo)
+        elif bo >= H and t > 0:
+            seen.append((b["header"], f))
+            bottom = max(bottom, H - t)
+    return top, bottom, seen
 
 
 def parse_insets(text):
@@ -113,8 +177,10 @@ def main():
             ins = None
 
     frame = None
+    dump = ""
     try:
-        frame = parse_frame(open(a.dumpsys, encoding="utf-8", errors="replace").read(), a.pkg)
+        dump = open(a.dumpsys, encoding="utf-8", errors="replace").read()
+        frame = parse_frame(dump, a.pkg)
     except OSError:
         frame = None
 
@@ -158,9 +224,22 @@ def main():
             print("NOT MEASURED: the window frame is outside the display, so this reading is not about insets")
             return NOT_MEASURED
         if top_inset == 0 and bottom_inset == 0:
-            print("NOT MEASURED: the app's window is the whole display and it reports no insets of its own - "
-                  "edge to edge or fullscreen cannot be told apart from an app that ignores the bars; "
-                  "the app has to report what it reserved (the `insets status=` line)")
+            # The window is the whole display. That is not the same as "there is nothing to be under":
+            # the bars are separate windows and the dump says how far they reach. Naming those heights
+            # is the difference between "the insets are zero" and "I read nothing", which is the
+            # question this probe has to be able to answer.
+            bar_top, bar_bottom, seen = bars_over(dump, W, H, a.pkg)
+            if bar_top == 0 and bar_bottom == 0:
+                print("PASS: the app's window is the whole display and no system bar reaches into it - "
+                      "no status or navigation window overlaps this window, so there is nothing to be under")
+                return PASS
+            print("NOT MEASURED: the app's window is the whole display, edge to edge; the status bar covers the "
+                  "top %d px (%.1f dp) and the navigation bar the bottom %d px (%.1f dp), and the app reports no "
+                  "insets of its own, so this cannot say the page is clear of them"
+                  % (bar_top, dp(bar_top, a.density), bar_bottom, dp(bar_bottom, a.density)))
+            for header, f in seen[:4]:
+                print("  saw: %s frame=[%d,%d][%d,%d]" % (header[:90], f[0], f[1], f[2], f[3]))
+            print("  what settles it: the app's own `insets status=` line, or the safe-top/safe-bottom frames")
             return NOT_MEASURED
         if top_inset <= 0:
             print("FAIL: the app's window starts at row 0, under the status bar")
@@ -176,13 +255,9 @@ def main():
     # was found, with the evidence, instead of one sentence that covers all of them: run 47775257757
     # reported this line for com.aethon.lucid and nobody could tell whether the app was edge to edge,
     # whether adb had returned nothing, or whether the dump simply had no window for the package.
-    dump = ""
-    if a.dumpsys:
-        try:
-            dump = open(a.dumpsys, encoding="utf-8", errors="replace").read()
-        except OSError as exc:
-            print("COULD-NOT-RUN: the window dump could not be opened (%s), so nothing was read" % exc)
-            return NOT_MEASURED
+    if not dump:
+        print("COULD-NOT-RUN: the window dump could not be opened or is empty, so nothing was read")
+        return NOT_MEASURED
     if not dump.strip():
         print("COULD-NOT-RUN: the window dump is empty, so adb returned no window list at all - this is "
               "the probe, not the app")
