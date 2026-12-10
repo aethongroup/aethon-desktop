@@ -82,6 +82,16 @@ const provPath = 'tools/release/prism-i18n-provenance.json';
 let prov = {};
 try { prov = JSON.parse(fs.readFileSync(provPath, 'utf8')); } catch (e) { prov = {}; }
 
+/* The legacy list is a file that defines what this check excuses, so it is read or the check stops and
+   names it. An empty object here would silently excuse nothing - or, worse, if it were read as "excuse
+   everything", excuse the defect. */
+const legacyPath = 'tools/release/prism-i18n-legacy-english.json';
+if (!fs.existsSync(legacyPath)) {
+  console.error(`FAIL: the legacy English list was not read: ${legacyPath} does not exist, so every English value in every pack would be judged undeclared and this run would report a red that is not the tree's`);
+  process.exit(1);
+}
+const LEGACY = new Set(JSON.parse(fs.readFileSync(legacyPath, 'utf8')).keys || []);
+
 const rows = [];
 for (const code of offered) {
   if (code === 'en' || code === 'ar') continue;         // inline, measured above
@@ -97,8 +107,14 @@ for (const code of offered) {
   const tracked = new Set(Object.keys(prov[code] || {}));
   const same = (k) => typeof pack[k] === 'string' && pack[k].trim() === k.trim();
   const fallback = askedKeys.filter((k) => tracked.has(k) && same(k) && (prov[code][k].source === 'fallback'));
-  const undeclared = askedKeys.filter((k) => tracked.has(k) && same(k) && prov[code][k].source !== 'fallback');
-  const englishIdentical = askedKeys.filter((k) => !tracked.has(k) && same(k)).length;
+  /* No record is the worst version of not saying where a value came from, so it is undeclared, not
+     skipped. This used to read `tracked.has(k) && ...`, and because `tracked` is built from the sidecar
+     itself, a key with no record at all was invisible to both lists: a tree with 41 English values and no
+     declaration printed VERDICT PASS. A gate whose subject is its own input cannot see the case it
+     exists for. The only values excused are the ones frozen in the legacy list, which is the state that
+     predates this rule and is printed and counted rather than assumed absent. */
+  const undeclared = askedKeys.filter((k) => same(k) && (tracked.has(k) ? prov[code][k].source !== 'fallback' : !LEGACY.has(k)));
+  const englishIdentical = askedKeys.filter((k) => !tracked.has(k) && same(k) && LEGACY.has(k)).length;
   rows.push({ code, missing, undeclared, fallback, englishIdentical, total: askedKeys.length, keys: Object.keys(pack).length });
 }
 
