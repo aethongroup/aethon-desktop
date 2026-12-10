@@ -202,7 +202,7 @@
       ],
       "build": {
         "file": "sw.js",
-        "regex": "const C=\"(forge-v[0-9]+)\"",
+        "regex": "const C=\"(forge-v[0-9a-z]+)\"",
         "content_addressed": false,
         "stamped_in_tree": true
       },
