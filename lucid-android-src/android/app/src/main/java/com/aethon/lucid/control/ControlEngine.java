@@ -136,6 +136,7 @@ public final class ControlEngine {
             stopWhy = null;
             ended = false;
             startsAsked = 0;
+            screenRecovered = false;
             Thread t = new Thread(new Runnable() {
                 @Override public void run() {
                     if (!awaitService(10000)) {
@@ -353,6 +354,11 @@ public final class ControlEngine {
                screen back. Whatever that window was, the answer is the same - put the Wi-Fi screen in
                front again and look. Re-issuing the intent is idempotent and bounded. */
             Log.i(TAG, "no switch yet; other windows were [" + lastOtherPackages + "]; bringing Settings back and looking again");
+            /* Recorded before the screen is brought back, because this is the moment the person's own
+               answer - they went somewhere else - is overwritten by the task putting its screen in front
+               again. The return decision reads this flag rather than the window, which from here on can
+               only agree with the app's own side effect. */
+            screenRecovered = true;
             publish(new State(true, 2, TOTAL_STEPS, "Bringing Settings back to the front...", null));
             for (int attempt = 0; attempt < 2 && sw == null; attempt++) {
                 bringSettingsForward();
@@ -453,6 +459,16 @@ public final class ControlEngine {
     private volatile String taskScreenPackage;
 
     String taskScreenPackage() { return taskScreenPackage; }
+
+    /* Did this task have to bring its own screen back after the person left it? Run 48499495561 is why the
+       return decision needs to know. The person tapped Start, pressed Home a second later, and the task
+       recovered by pulling Settings in front again - and then the service read "the screen in front is the
+       task's own screen" as proof that the person was still there, when the only reason that screen was in
+       front is that the task had just put it there. A check that measures its own side effect always agrees
+       with itself, so the recovery is recorded where it happens and the return decision is told about it. */
+    private volatile boolean screenRecovered;
+
+    boolean screenRecovered() { return screenRecovered; }
 
     /** The package in front now, or null when this service cannot see one. */
     String foregroundPackageNow() {

@@ -110,14 +110,24 @@ public class ControlTaskService extends Service {
            screen where the person left it, and the notification is the way back. */
         String here = null;
         String taskScreen = null;
+        boolean recovered = false;
         try {
             ControlEngine engine = ControlEngine.get(getApplicationContext());
             here = engine.foregroundPackageNow();
             taskScreen = engine.taskScreenPackage();
+            recovered = engine.screenRecovered();
         } catch (Throwable t) {
             Log.w(TAG, "could not read where the person is: " + t.getClass().getSimpleName());
         }
-        if (fromPanel && stillOnTheTaskScreen(here, taskScreen)) {
+        if (recovered) {
+            /* The person left the task's screen and the task put it back itself. "The screen in front is the
+               task's own screen" is then a fact about what the task just did, not about where the person is,
+               so it cannot be used to decide that they are still there - run 48499495561 pulled the panel
+               back over the launcher on exactly that reasoning. The sentence below is the one that already
+               exists for a task whose person moved on. */
+            Log.i(TAG, "the screen it was working on had been left and was brought back by the task itself, so where the person is was not read from the window");
+        }
+        if (fromPanel && !recovered && stillOnTheTaskScreen(here, taskScreen)) {
             try {
                 Intent back = new Intent(this, ControlPanelActivity.class);
                 back.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
