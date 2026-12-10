@@ -17,9 +17,13 @@
 # FEED has no default, on purpose (10 Dec). A default host that is wrong, stale or cut short turns a
 # configuration mistake into a product verdict: every app reads as "the feed serves nothing for this
 # build", and the person reading it goes looking at the app. So the address is given, it is parsed, and
-# the host has to answer before any build is judged. A fault in the address exits 2 and says the address
-# is what failed; nothing about a build is printed in that case. Exit 3 stays the product verdict: a build
-# moved on the feed.
+# the host has to answer before any build is judged.
+#
+# Exit codes are the fleet's, not this file's (10 Dec, from the gates lane): 0 pass, 1 fail, 3 could not
+# measure. A build that moved is a finding, so it is 1 - downstream lanes retry and skip 3, and a build
+# that moved must never be filed under "we do not know". A fault in the address is 2 and says the address
+# is what failed; when every app answers nothing usable the check genuinely cannot tell an address from a
+# feed that serves none of these products, and that is 3.
 set -uo pipefail
 
 # defaulted-input-ok: the empty default exists only so the next four lines can refuse it by name and
@@ -131,15 +135,15 @@ fi
 # Every app answering nothing is the shape a wrong address makes, and it used to end in PASS. It is not
 # a verdict on any build: either the address is not this feed, or this feed serves none of these products.
 if [ "$NOTME" -eq "$ROWS" ]; then
-  echo "NOT MEASURED: none of the $ROWS app(s) in the table answered anything usable at $FEED. That reads as the address, or as a feed that serves none of these products - not as builds that moved, and not as a pass. Nothing about a build was verified. Exit 2."
-  exit 2
+  echo "NOT MEASURED: none of the $ROWS app(s) in the table answered anything usable at $FEED. That reads as the address, or as a feed that serves none of these products - not as builds that moved, and not as a pass. Nothing about a build was verified. Exit 3."
+  exit 3
 fi
 if [ "$DRAFTED" -ne 0 ]; then
   echo "FAIL: $DRAFTED app(s) in the table name a build the feed does not serve. Nothing was installed and nothing was captured: a set shot from a build nobody can download is a listing for the wrong app. Exit 3."
   exit 3
 fi
 if [ "$MOVED" -ne 0 ]; then
-  echo "FAIL: $MOVED app(s) moved on the feed since the table was written. Nothing was installed and nothing was captured. Exit 3."
-  exit 3
+  echo "FAIL: $MOVED app(s) moved on the feed since the table was written. Nothing was installed and nothing was captured. Exit 1."
+  exit 1
 fi
 echo "PASS: the feed agrees with the table for every app it serves"

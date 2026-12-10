@@ -11,16 +11,20 @@ that was actually tested. One mismatch fails the build and names the file.
 
 No third-party packages: python3 standard library only, so it runs on the runner.
 
-Two rules, learned the expensive way, and both are load-bearing here:
+There is no manifest in the tree any more (10 Dec). The one that sat at nur-desktop/nur-files.json was a
+file a build generated, and a generated file with no expiry reads to anyone who opens it as a claim about
+the site: it trailed the deployment by two cuts. The deployment answers for its own bytes, so this fetcher
+asks the site for /nur-files.json and pins itself to the immutable deployment that manifest names. A
+manifest that names no deployment is refused, not fetched from the alias: a pin that quietly degrades to
+"whatever is live now" is not a pin. --manifest exists only so the planted cases can hand it a manifest
+they built.
 
-A hash in a manifest and a hash of the served bytes must be computed the same way. The manifest measures
-index.html with its build stamp normalised to BUILD because deploy.sh rewrites that stamp at cut time, and
-this file compared the served bytes against that hash unchanged - so every cut refused index.html by seven
-bytes, which is the difference between "nur-web-v155" and "BUILD".
-
-Every field masked out of a comparison needs a separate guard that is not masked. Normalising the stamp means
-a package could ship a stale one and still pass the byte check, so the workflow's expected_shell names the
-stamp the package must carry, and it has no default for exactly that reason.
+One rule, learned the expensive way: a hash in a manifest and a hash of the served bytes must be computed
+the same way, and here that way is the served bytes, for every file including index.html. The desktop
+manifest used to record index.html with its cut stamp normalised to BUILD, which is why the workflow's
+expected_shell names the stamp a package must carry and has no default: a masked field needs a guard that is
+not masked. Since the manifest now comes from the deployment, which measures what it serves, nothing is
+masked and nothing needs normalising.
 
 The planted cases for both directions are in test-fetch-nur-web.py and run in the preflight job before this
 fetcher is trusted with a package.
@@ -42,22 +46,26 @@ SITE_ARG = sys.argv[1].rstrip('/')
 SITE = SITE_ARG
 DEST = sys.argv[2]
 HERE = os.path.dirname(os.path.abspath(__file__))
-MANIFEST = os.path.join(HERE, 'nur-files.json')
+# Not read from the tree: a committed manifest is a generated file nobody refreshes. Named here only when a
+# caller passes --manifest, which the planted cases do.
+OVERRIDE = None
+if len(sys.argv) > 3:
+    if sys.argv[3] == '--manifest' and len(sys.argv) > 4:
+        OVERRIDE = sys.argv[4]
+    else:
+        print('FAIL: unknown argument %r; usage: fetch-nur-web.py <site> <dest> [--manifest PATH]' % sys.argv[3])
+        sys.exit(2)
 
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 nur-build')
 
-# The manifest's own "normalisation" field: index.html carries the cut stamp in its build meta line, and
-# deploy.sh rewrites that stamp at cut time, so the entry is taken with the stamp replaced by the literal
-# BUILD. The rule was written into the manifest and never applied here, so every cut compared the served
-# 69544 bytes against the normalised 69537 and refused index.html with "length 69544, expected 69537" -
-# seven bytes, which is exactly the difference between the stamp and BUILD. The served bytes are what go
-# into the package; only the comparison is normalised.
+# One measure, the served bytes, for every file including index.html (10 Dec). The desktop manifest used to
+# record index.html with its cut stamp normalised to BUILD, and this fetcher normalised the served page to
+# match; that rule existed for a tree copy whose stamp had to be neutralised before comparing, and the tree
+# copy is gone. Accepting either measure would have made index.html the one file whose bytes could disagree
+# with the site and still pass, which is the hole this fetcher exists to close. The manifest read here is the
+# deployment's own, and it measures what the deployment serves.
 BUILD_META = re.compile(rb'(<meta name="build" content=")[^"]*(")')
-
-
-def normalise(path, body):
-    return BUILD_META.sub(rb'\1BUILD\2', body) if path == 'index.html' else body
 
 
 class Follow308(urllib.request.HTTPRedirectHandler):
@@ -84,10 +92,9 @@ def take(item):
             ctype = r.headers.get('content-type', '')
     except Exception as exc:
         return path, None, 'request failed: %s' % exc
-    check = normalise(path, body)
-    if len(check) != item['bytes']:
-        return path, None, 'length %d, expected %d (a missing file answered with index.html looks like this)' % (len(check), item['bytes'])
-    if hashlib.sha256(check).hexdigest() != item['sha256']:
+    if len(body) != item['bytes']:
+        return path, None, 'length %d, expected %d (a missing file answered with index.html looks like this)' % (len(body), item['bytes'])
+    if hashlib.sha256(body).hexdigest() != item['sha256']:
         return path, None, 'sha256 differs from the tested build'
     if path.endswith('.js') or path.endswith('.json'):
         head = body[:200].lstrip()
@@ -97,26 +104,57 @@ def take(item):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, 'wb') as f:
         f.write(body)
-    # The running total is the manifest's own measure, so index.html counts as its normalised length while
-    # the file written above keeps the served bytes. Summing the raw length here made the total miss by the
-    # same seven bytes the per-file check had just stopped missing.
-    return path, len(check), None
+    # The running total is the served length, which is the length the manifest gave the file it just matched.
+    return path, len(body), None
+
+
+def load_manifest():
+    """The manifest comes from the site, or from a file a caller named with --manifest."""
+    if OVERRIDE:
+        print('nur fetcher: manifest read from %s, named by --manifest' % OVERRIDE)
+        return json.load(open(OVERRIDE, encoding='utf-8'))
+    url = SITE_ARG + '/nur-files.json'
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'application/json'})
+        with OPENER.open(req, timeout=60) as r:
+            raw = r.read()
+    except Exception as exc:
+        print('FAIL: %s answered nothing usable for the manifest (%s), so this site cannot say which files it '
+              'holds and nothing here can be verified against it' % (url, exc))
+        sys.exit(1)
+    try:
+        man = json.loads(raw.decode('utf-8'))
+    except Exception:
+        print('FAIL: %s did not answer with a manifest; the first bytes are %r. This site answers a missing '
+              'file with its own page, so a manifest that parses is the only thing that says it publishes one'
+              % (url, raw[:120]))
+        sys.exit(1)
+    if not isinstance(man.get('files'), list) or not man['files']:
+        print('FAIL: %s parsed but names no files, so there is nothing to verify' % url)
+        sys.exit(1)
+    print('nur fetcher: manifest read from %s, the deployment answering for its own bytes' % url)
+    return man
+
+
+def pinned_address(man, where):
+    """The immutable address this manifest names, or a refusal. No fallback to the alias."""
+    pinned = (man.get('deployment_url') or '').strip()
+    if not pinned.startswith(('https://', 'http://')):
+        print('FAIL: the manifest from %s carries no deployment_url, so it cannot say which deployment it '
+              'describes. Fetching from the alias would pack whatever is live when this build finishes, and '
+              'the fetcher would call that a match; that drift is what this fetcher exists to stop. Refusing '
+              'rather than warning. Exit 1.' % where)
+        sys.exit(1)
+    return pinned.rstrip('/')
 
 
 def main():
-    man = json.load(open(MANIFEST, encoding='utf-8'))
+    man = load_manifest()
     global SITE
-    pinned = (man.get('deployment_url') or '').rstrip('/')
-    if pinned:
-        SITE = pinned
-        print('FETCHED_FROM=%s' % SITE)
-        print('nur fetcher: pinned to the deployment this manifest was generated from: %s' % SITE)
-        print('  the alias %s moves on the next deploy; this address does not, so this is the tree that was tested' % SITE_ARG)
-    else:
-        print('FETCHED_FROM=%s' % SITE)
-        print('nur fetcher: this manifest carries no deployment_url, so it is fetching from the alias %s. '
-              'The alias moves on the next deploy, so a build that is slower than the deploy cadence will '
-              'pack a tree the manifest does not describe, and every file below will be refused for it.' % SITE_ARG)
+    SITE = pinned_address(man, OVERRIDE or (SITE_ARG + '/nur-files.json'))
+    print('FETCHED_FROM=%s' % SITE)
+    print('nur fetcher: pinned to the deployment this manifest was generated from: %s' % SITE)
+    print('  the alias %s moves on the next deploy; this address does not, so this is the tree that was tested' % SITE_ARG)
     files = man['files']
     os.makedirs(DEST, exist_ok=True)
     print('nur fetcher: %d files, %d bytes from %s' % (len(files), man['bytes'], SITE))
@@ -139,7 +177,7 @@ def main():
         print('FAIL fetched %d bytes, expected %d' % (got, man['bytes']))
         sys.exit(1)
     stamp = BUILD_META.search(open(os.path.join(DEST, 'index.html'), 'rb').read())
-    print('nur fetcher: index.html was compared with its build stamp normalised to BUILD, as the manifest says (%s); the file written to the package keeps its own stamp' % (stamp.group(0).decode() if stamp else 'no build meta line found, so the comparison was on the raw bytes'))
+    print('nur fetcher: index.html was compared as served, like every other file (%s); nothing here normalises a stamp' % (stamp.group(0).decode() if stamp else 'no build meta line found'))
     index = os.path.join(DEST, 'index.html')
     if not os.path.exists(index):
         print('FAIL no index.html in %s' % DEST)

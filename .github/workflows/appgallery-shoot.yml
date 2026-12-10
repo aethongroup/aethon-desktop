@@ -27,6 +27,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # A gate that has only been seen to pass has not been seen to refuse, and the codes it returns are what
+      # every downstream lane acts on. Its cases run first, on a feed served from the runner.
+      - name: The feed check's own cases, before it is trusted with a verdict
+        shell: bash
+        run: bash nur-android-gate/test-feed-check.sh
+
       - name: What the feed serves right now, before anything is installed
         shell: bash
         env:
