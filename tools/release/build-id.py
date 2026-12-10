@@ -16,7 +16,7 @@ else in the repo cannot move it, and one byte changed inside the web tree always
 serve as the id for a tree that stamps the id into itself - the commit carrying the stamp does not
 exist while the deploy runs - which is why the id is the bytes and not the history.
 """
-import hashlib, json, os, re, sys, urllib.request
+import hashlib, json, os, re, subprocess, sys, urllib.request
 
 # The definition of the id, as a number, because a derivation is only comparable with another id produced
 # by the same one. Definition 2 leaves out _-prefixed files (Pages never serves _headers, so a tree pulled
@@ -244,6 +244,31 @@ def product_ids(product, repo_root):
     return build, server, deploy_id(build, server)
 
 
+def tree_commit(repo_root):
+    """The commit the bytes came from, printed beside the id.
+
+    An id with no provenance is a number that cannot be argued with. Today two derivations were run in
+    checkouts that were behind the repo, and the only way to tell that from a real disagreement was to derive
+    the same directories at the older commits and compare - work nobody should have to repeat. The id is
+    still the bytes; this line says which bytes, and says "-dirty" when the served or worker roots carry
+    uncommitted changes, because a derivation over a dirty tree is not the derivation of a commit.
+    """
+    try:
+        head = subprocess.run(["git", "-C", repo_root, "rev-parse", "--short", "HEAD"],
+                              capture_output=True, text=True, timeout=15)
+        if head.returncode != 0:
+            return "unknown (not a git checkout: %s)" % repo_root
+        sha = head.stdout.strip()
+        roots = (product_spec.get("served") or []) + (product_spec.get("worker") or [])
+        dirty = subprocess.run(["git", "-C", repo_root, "status", "--porcelain", "--"] + roots,
+                               capture_output=True, text=True, timeout=15)
+        if dirty.returncode == 0 and dirty.stdout.strip():
+            return sha + "-dirty"
+        return sha
+    except Exception as e:
+        return "unknown (%s)" % e
+
+
 product_name = ""
 product_spec = {}
 
@@ -259,6 +284,7 @@ if len(sys.argv) == 4 and sys.argv[2] == "--from-roots":
     print("build " + b)
     print("server " + sv)
     print("deploy " + dp)
+    print("tree " + tree_commit(sys.argv[3]))
     sys.exit(0)
 if len(sys.argv) == 3 and sys.argv[2] == "--current-def":
     print(ID_DEF)
