@@ -72,6 +72,24 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: The target is one the runner can name, before anything is downloaded
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        # On 10 Dec Nur's workflow said "target: default'" - one stray apostrophe - and the runner
+        # composed the image name with the quote inside it:
+        #   sdkmanager --install 'system-images;android-33;default';x86_64' --channel=0
+        #   /usr/bin/sh: 1: Syntax error: Unterminated quoted string
+        # The emulator never booted, so the run measured nothing, and the only line that said so was
+        # buried in the SDK install log. A value that cannot be an image name is refused here, in the
+        # action, in one line that names the value - before the download and before the gate.
+        case "$TARGET" in
+          google_apis|google_apis_playstore|default|aosp_atd|google_atd) ;;
+          *) echo "FAIL: target '$TARGET' is not an emulator target the runner can name (google_apis, google_apis_playstore, default, aosp_atd, google_atd). A quote or a space in this value composes an image name the shell refuses, and the emulator never boots."; exit 1 ;;
+        esac
+        echo "the emulator target is '$TARGET'"
+
     - name: Enable KVM
       shell: bash
       run: |
