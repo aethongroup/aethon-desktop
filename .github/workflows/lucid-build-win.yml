@@ -75,7 +75,13 @@ jobs:
           }
           $after = (pwsh -NoProfile -File $probe -Check | ConvertFrom-Json)
           Write-Host "ocr probe after: $($after | ConvertTo-Json -Compress)"
-          if (-not $after.ok) { Write-Host "COULD NOT MEASURE: no ar-SA OCR engine on this runner, so the row below cannot show Arabic read off the screen" }
+          # The row needs to know whether this machine could read at all, so it can say NOT MEASURED rather
+          # than green or red about a thing it could not look at.
+          if ($after.ok) { "OCR_PACK=present" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
+          else {
+            "OCR_PACK=absent" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            Write-Host "NOT MEASURED: the runner has no Windows Update source for the Arabic OCR capability, so no screen text could be read here"
+          }
       - name: Build the Windows installer, read the real UI and publish
         shell: bash
         env:

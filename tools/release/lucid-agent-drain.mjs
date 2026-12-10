@@ -138,7 +138,19 @@ async function main() {
   // "<sentence> - <the text it read>", so the part after the dash is the reading. Printed either way, so a
   // missing Arabic pack is a line in this log rather than an absence someone has to infer.
   const readText = String(settled.summary_ar || '').split(' - ').slice(1).join(' - ');
-  out('arabic read from the screen: ' + (readText ? readText : '(none; the step\'s sentence says why: ' + String(settled.summary_ar || '') + ')'));
+  const pack = process.env.OCR_PACK || '';
+  if (readText) {
+    out('arabic read from the screen: ' + readText);
+  } else if (pack === 'present') {
+    // The machine could read and the step read nothing: that is the product failing, and it says so.
+    out('FAIL: the Arabic OCR pack is present on this machine and the step read no text off the screen: ' + String(settled.summary_ar || ''));
+    return 1;
+  } else if (pack === 'absent') {
+    // Not a pass and not a failure: this machine cannot read Arabic at all, so nothing was measured.
+    out('NOT MEASURED: the runner has no Windows Update source for the Arabic OCR capability, so no screen text could be read here');
+  } else {
+    out('NOT MEASURED: nothing said whether this machine can read Arabic, so the reading was not measured');
+  }
   out('events the card would have shown: ' + events.map((e) => e.event || '?').join(', '));
 
   // The effect on the machine: a PNG the agent wrote while operating it. The path is the agent's own.
