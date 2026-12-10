@@ -171,6 +171,11 @@ jobs:
           git config user.email 'ci@datum.local'
           git add ident-console/provenance.json
           git commit -q -m "ident console: provenance records the bytes deploy run ${{ github.run_id }} shipped"
+          # This push carries GITHUB_TOKEN, so no push-triggered gate runs on the commit it lands. Ask
+          # whether the commit touches a path one of them watches and stop if it does, so a record write
+          # cannot become a way to move a watched file past its gate.
+          git fetch -q origin main
+          python3 tools/release/push-gate-paths.py --diff origin/main
           for i in 1 2 3 4 5; do
             if git push origin HEAD:main; then echo "record pushed: $bytes / $sha"; exit 0; fi
             git pull --rebase --autostash origin main || true
