@@ -104,11 +104,18 @@ jobs:
           script: bash alhayat-android-gate/device.sh
           api-level: '33'
 
-      - name: Upload the evidence
+      # The evidence is not uploaded, and this is the one upload here that was never ours to publish. Al-Hayat is
+      # a client's yard app, so a device screenshot is a picture of somebody else's inventory, prices and names, and
+      # an artifact in a public repository is downloadable by anyone with read access - which is everyone. The gate's
+      # own assertions decide pass or fail and print the frame names; the frames stay on the runner.
+      - name: Say what was captured
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: alhayat-android-device-evidence
-          path: ev
-          compression-level: 0
-          retention-days: 14
+        shell: bash
+        run: |
+          echo "--- frames"
+          if [ -d ev ]; then
+            for f in ev/*; do [ -f "$f" ] && echo "  $(basename "$f") $(stat -c %s "$f") bytes"; done
+            echo "$(ls -1 ev | wc -l) file(s) in ev, kept on the runner and not published"
+          else
+            echo "NOT MEASURED: no ev directory, so this run captured nothing"
+          fi
