@@ -29,6 +29,14 @@ on:
         description: the product name the installed executable must carry (for example LUCID). Empty to skip.
         required: false
         default: ''
+      install_args:
+        description: arguments handed to the installer. Default "/S" (silent). "/S /currentuser" matches the wrapper lane. Empty opens the wizard.
+        required: false
+        default: '/S'
+      drive_wizard:
+        description: 'true presses ENTER through the wizard instead of installing silently - the path a person actually takes'
+        required: false
+        default: 'false'
       expect_version:
         description: the version the installed executable must report (for example 1.9.97). Empty to skip.
         required: false
@@ -97,7 +105,30 @@ jobs:
         shell: pwsh
         run: |
           $before = @(Get-ChildItem "$env:LOCALAPPDATA\Programs" -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
-          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList '/S' -PassThru
+          # The command line is an input, not a literal: two lanes read the same file and reached two
+          # verdicts, so the run has to print the exact command and the exact machine it ran on, and
+          # the other lane has to be able to reproduce it by copying one line.
+          Write-Host "runner image: $env:ImageOS $env:ImageVersion $env:RUNNER_OS"
+          $iargs = '${{ inputs.install_args }}'
+          if ($iargs) {
+            Write-Host "install command: setup.exe $iargs"
+            $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList $iargs -PassThru
+          } else {
+            Write-Host "install command: setup.exe (no arguments - wizard)"
+            $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -PassThru
+          }
+          # The wizard is the path a person takes and the path no silent test covers. Driven here by
+          # ENTER alone, because ENTER is the default button on every page of this installer.
+          if ('${{ inputs.drive_wizard }}' -eq 'true') {
+            Add-Type -AssemblyName System.Windows.Forms
+            for ($k = 0; $k -lt 10; $k++) {
+              Start-Sleep -Seconds 2
+              if ($p.HasExited) { break }
+              try { [System.Windows.Forms.SendKeys]::SendWait("{ENTER}") } catch { Write-Host "wizard: could not send ENTER: $($_.Exception.Message)" }
+            }
+            if ($p.HasExited) { Write-Host "wizard: the process exited while ENTER was being pressed, exit code $($p.ExitCode)" }
+            else { Write-Host "wizard: still up after 20s of ENTER presses" }
+          }
           $done = $p.WaitForExit(300000)
           if (-not $done) {
             Write-Host "INSTALL HUNG: still running after 300s, killing it"
