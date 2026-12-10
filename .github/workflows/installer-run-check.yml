@@ -275,7 +275,10 @@ jobs:
             $hookCmd = Get-ChildItem $env:TEMP -Filter '*uninst*.cmd' -ErrorAction SilentlyContinue | Select-Object -First 1
             $ended = @($hookText | Where-Object { $_ -match 'uninstall cleanup end' }).Count -gt 0
             if ($ended) {
-              $says = (@($hookText | Where-Object { $_ -match 'folder exists' }) -join ' ').Trim()
+              # the end line and the line after it are one sentence in the log ("...folder exists:" then
+              # "no"), so quoting only the first line printed a value that looked empty (run 48529313909)
+              $ei = 0..([Math]::Max(0, $hookText.Count - 1)) | Where-Object { $hookText[$_] -match 'folder exists' } | Select-Object -First 1
+              $says = if ($null -ne $ei) { (@($hookText[$ei..([Math]::Min($ei + 1, $hookText.Count - 1))]) -join ' ').Trim() } else { 'no end line' }
               Write-Host "the hook finished: its command file deleted itself on its last line, and the log ends with '$says'"
             } elseif ($hookCmd) {
               Write-Host "THE CLEANUP DID NOT FINISH: its command file is still in %TEMP%, so it stopped before its last line. What it was going to do:"
