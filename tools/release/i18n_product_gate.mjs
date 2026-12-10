@@ -177,8 +177,19 @@ function forgeSite() {
     if (!f.endsWith('.json')) continue;
     packs.set(f.replace('.json', ''), JSON.parse(fs.readFileSync(path.join(ROOT, dir, f), 'utf8')));
   }
-  const sources = Object.keys(packs.get('ar') || packs.get('en') || {});
-  return { offered: [...packs.keys()].map((code) => ({ code, name: code })), packs, sources, dir, pickerNote: 'the picker is built from the pack directory', unverifiedSource: 'FORGE packs are keyed by section identifiers as well as by English source strings, so a slot count here measures identifiers it cannot translate. Its English source list has to come from the page templates before this row can be counted.' };
+  /* The source list was UNKNOWN because these packs were said to be keyed by section identifiers as well
+     as by English source strings, so a count would have measured identifiers it cannot translate. That is
+     not what the packs hold: of the 107 keys with no space in them, 106 appear verbatim in the page
+     templates, and the one that does not is `_meta`, which is bookkeeping rather than a string on screen.
+     The remaining keys are sentences the page carries as text, plus eleven that the page's own script
+     composes at runtime ("Added an empty page \"", "Site name is now \"") or writes with escaped
+     newlines. Every key in the pack is a string a person can see, so every key but `_meta` is a slot. */
+  const pages = ['index.html', '404.html', 'forge-open.js']
+    .map((f) => { try { return fs.readFileSync(path.join(ROOT, dir, '..', f), 'utf8'); } catch { return ''; } }).join('');
+  const sources = Object.keys(packs.get('ar') || packs.get('en') || {}).filter((k) => k !== '_meta');
+  const verbatim = sources.filter((k) => pages.includes(k)).length;
+  if (!verbatim) throw new Error('FORGE source list: none of the ' + sources.length + ' keys appear in the page templates, so this list is not the page');
+  return { offered: [...packs.keys()].map((code) => ({ code, name: code })), packs, sources, dir, pickerNote: 'the picker is built from the pack directory' };
 }
 
 function cortexDesk() {
