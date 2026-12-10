@@ -576,7 +576,7 @@ jobs:
           # product that needs no Google services cannot be killed by them, so the instrument for the
           # launch and audio rows is the image without them. One google_apis run stays on the list to
           # prove the app also works there; it is not the machine a verdict is read from.
-          target: default'
+          target: default
       - name: Save the evidence
         if: always()
         uses: actions/upload-artifact@v4
