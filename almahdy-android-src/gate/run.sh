@@ -171,6 +171,14 @@ verdict() {  # verdict [state] [exit code]
     printf 'FAIL|the run exited %s without naming a failed row; the FAIL line above it is the reason\n' "$rc" >> "$ROWS"
     red=1
   fi
+  # A run in which every row is not applicable has measured nothing, and a green tick on it is the
+  # exact shape this gate spent the night removing. It is not a failure either - the device is simply
+  # not one these rows describe - so it exits could-not-run, and says so in those words rather than
+  # counting zero could-not-run rows.
+  local all_na=0
+  if [ "$na" -gt 0 ] && [ "$pass" -eq 0 ] && [ "$red" -eq 0 ] && [ "$cnr" -eq 0 ] && [ "$cnm" -eq 0 ]; then
+    all_na=1
+  fi
   if [ "$state" = "auto" ]; then
     if [ "$rc" = "4" ]; then
       state=QUARANTINED
@@ -180,6 +188,8 @@ verdict() {  # verdict [state] [exit code]
       state=COULD-NOT-RUN
     elif [ "$cnm" -gt 0 ]; then
       state=COULD-NOT-MEASURE
+    elif [ "$all_na" = "1" ]; then
+      state=COULD-NOT-RUN
     elif [ "$QUARANTINE" = "1" ]; then
       state=QUARANTINED
     else
@@ -204,7 +214,11 @@ verdict() {  # verdict [state] [exit code]
     FAILED)
       echo "VERDICT: FAILED - $red red row(s), $cnr could-not-run row(s), $pass passed. Every row is listed above with its own state, so one failure is not read as eleven." ;;
     COULD-NOT-RUN)
-      echo "VERDICT: COULD-NOT-RUN - $cnr row(s) could not be measured on this machine, $pass passed and $red failed. This is not a pass: a row nothing could measure is a row nobody knows." ;;
+      if [ "$all_na" = "1" ]; then
+        echo "VERDICT: COULD-NOT-RUN - all $na of this run's rows are not applicable to this device, so this run measured nothing. This is not a pass: a device every row declines to describe is a device this gate has no verdict about."
+      else
+        echo "VERDICT: COULD-NOT-RUN - $cnr row(s) could not be measured on this machine, $pass passed and $red failed. This is not a pass: a row nothing could measure is a row nobody knows."
+      fi ;;
     COULD-NOT-MEASURE)
       echo "VERDICT: COULD-NOT-MEASURE - $cnm row(s) this machine cannot resolve, $pass passed, $red failed, $cnr could not run, $na not applicable. Not a pass: each of those rows says above what it could not measure and with what numbers, and none of them was dropped to make this green." ;;
     QUARANTINED)
