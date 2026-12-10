@@ -188,10 +188,17 @@ function scoreAsset(name, os) {
   var n = String(name || "");
   if (/\.sha256$|\.sha256sum$|\.sig$|\.txt$|\.json$|\.yml$|\.blockmap$/i.test(n)) return 0;
   if (os === "windows") {
-    if (!/\.exe$/i.test(n)) return 0;
-    if (/setup/i.test(n)) return 3;
-    if (/x64|x86_64|win/i.test(n)) return 2;
-    return 1;
+    if (/\.exe$/i.test(n)) {
+      if (/setup/i.test(n)) return 3;
+      if (/x64|x86_64|win/i.test(n)) return 2;
+      return 1;
+    }
+    // A Windows build can ship as a zip. Al-Hayat publishes Windows that way from 2.5.0, and before
+    // this the route answered 404 no_asset for a build that existed. It ranks below every exe, so a
+    // release carrying both still hands out the installer; the name has to say Windows, because a
+    // bare .zip on a desktop release is as likely to be a web payload.
+    if (/\.zip$/i.test(n) && /win|windows|x64/i.test(n)) return 1;
+    return 0;
   }
   if (os === "linux") return /\.AppImage$/i.test(n) ? 3 : 0;
   if (os === "linux-deb") return /\.deb$/i.test(n) ? 3 : 0;
@@ -200,6 +207,9 @@ function scoreAsset(name, os) {
   // Mac ships .dmg today and .zip in some releases. Matching the exact format froze a platform on the
   // newest release that still used the old one, so both are candidates and a dmg still outranks a zip.
   if (os === "mac" || os === "mac-intel") {
+    // A Windows zip is not a mac build. Without this, the moment a desktop release carried a Windows
+    // zip the mac route would start handing it out as the macOS download - a 404 is better than that.
+    if (/win|windows/i.test(n)) return 0;
     var dmg = /\.dmg$/i.test(n), zip = /\.zip$/i.test(n);
     if (!dmg && !zip) return 0;
     var base = dmg ? 2 : 1;
