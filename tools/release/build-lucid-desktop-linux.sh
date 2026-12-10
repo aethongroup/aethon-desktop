@@ -135,6 +135,9 @@ export DISPLAY=:99
 for i in $(seq 1 20); do xdpyinfo > /dev/null 2>&1 && break; sleep 1; done
 # A bare Xvfb has no window manager, so maximize and minimize clicks change nothing and the
 # dots gate reports them as unverified. The window has to be managed to be tested as a window.
+# When the app shows no window the next person must not have to guess why: print what the app itself said,
+# what was running, and the display it was given, on any non-zero exit from here on.
+trap 'rc=$?; if [ $rc -ne 0 ]; then echo "=== DIAG summary: app.log=$([ -s /tmp/app.log ] && echo "has $(wc -c < /tmp/app.log) bytes" || echo EMPTY-or-missing); app processes=$(ps aux | grep -iE "LUCID-.*AppImage|/lucid|electron" | grep -vc grep) running; crash reports=$(ls /tmp/*.core /var/crash 2>/dev/null | wc -l)"; echo "=== DIAG app.log:"; tail -60 /tmp/app.log 2>/dev/null; echo "=== DIAG processes:"; ps aux | grep -iE "lucid|electron|Xvfb|openbox" | grep -v grep | cut -c1-200 | head -15; echo "=== DIAG DISPLAY=$DISPLAY"; fi' EXIT
 (openbox > /tmp/openbox.log 2>&1 &) ; sleep 2
 ps aux | grep -c '[o]penbox' | grep -q 1 || { echo 'FAIL: no window manager is running, so the window cannot be maximized'; exit 1; }
 APP=$(ls "$PWD"/work/dist/*.AppImage | head -1); chmod +x "$APP"; echo "app: $APP"

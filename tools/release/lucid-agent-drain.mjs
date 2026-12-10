@@ -13,6 +13,7 @@
  */
 import http from 'node:http';
 import fs from 'node:fs';
+import os from 'node:os';
 import WebSocket from 'ws';
 
 const PORT = process.env.LUCID_CDP_PORT || '9333';
@@ -110,6 +111,12 @@ async function main() {
   // wrote them, so all three shapes are looked for rather than the one that happened to appear first.
   const png = (blob.match(/[A-Za-z]:\\\\[^"']*?\.png/) || blob.match(/[A-Za-z]:\\[^"']*?\.png/) || blob.match(/[A-Za-z]:\/[^"']*?\.png/) || [])[0];
   if (!png) {
+    // The values compared, not only the verdict: what the agent's events and the approve answer carried,
+    // and the three path shapes that were searched for (drive-letter with escaped, plain, or forward slashes).
+    out('compared: blob length ' + blob.length + '; searched for a .png path as C:\\\\..., C:\\... and C:/...');
+    try { const tmp = os.tmpdir(); out('listing of ' + tmp + ' (png and the agent dirs): ' + fs.readdirSync(tmp).filter((n) => /png|lucid|shot|screen/i.test(n)).slice(0, 40).join(', ')); } catch (e) { out('listing failed: ' + e.message); }
+    out('approve answer: ' + JSON.stringify(done || null).slice(0, 1500));
+    out('events: ' + JSON.stringify(events).slice(0, 3500));
     out('FAIL: the command ran but no file the agent wrote is named in its result, so there is no effect to point at');
     return 1;
   }
