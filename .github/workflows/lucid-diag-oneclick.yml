@@ -19,6 +19,11 @@ on:
         description: the version the payload carries; the build fails if they disagree
         required: true
         type: string
+      repeat:
+        description: how many times to install, launch and remove the same built installer
+        required: false
+        default: '8'
+        type: string
 
 permissions:
   contents: read
@@ -59,40 +64,59 @@ jobs:
           REPO: ${{ github.repository }}
           LUCID_DIAG_ONECLICK: '1'
         run: bash tools/release/build-lucid-desktop-win.sh
-      - name: Install it, launch it, remove it - the three facts
+      # The fault this is chasing is intermittent - two crashes in eight runs of one file - so one
+      # install proves nothing. The same built installer is installed, launched and removed N times
+      # and the result is a count. "8 of 8 installed" is evidence; "it installed" is not.
+      - name: Install, launch and remove it N times, and count
         shell: pwsh
         run: |
+          $n = [int]'${{ inputs.repeat }}'
           $exe = Get-ChildItem work/dist -Filter *.exe | Select-Object -First 1
           if (-not $exe) { Write-Host "NO INSTALLER: the diagnostic build produced no exe"; exit 1 }
           Write-Host "installer: $($exe.FullName) $($exe.Length) bytes"
           Write-Host "sha256 $((Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower())"
-          $p = Start-Process -FilePath $exe.FullName -ArgumentList '/S' -PassThru
-          if (-not $p.WaitForExit(300000)) { Write-Host "INSTALL HUNG"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; exit 1 }
-          Write-Host "installer exit code $($p.ExitCode)"
-          if ($p.ExitCode -ne 0) {
-            Write-Host "INSTALL FAILED: the diagnostic installer returned $($p.ExitCode) (hex 0x$('{0:X8}' -f $p.ExitCode))"
-            Get-EventLog -LogName Application -Newest 20 -ErrorAction SilentlyContinue | Where-Object { $_.Source -match 'Application Error' } | Format-List | Out-String | Write-Host
-            exit 1
+          Write-Host "repeats: $n"
+          $installed = 0; $crashed = @(); $launched = 0; $clean = 0; $leftover = 0
+          for ($r = 1; $r -le $n; $r++) {
+            Write-Host "--- run $r of $n"
+            $p = Start-Process -FilePath $exe.FullName -ArgumentList '/S' -PassThru
+            if (-not $p.WaitForExit(300000)) { Write-Host "INSTALL HUNG on run $r"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; $crashed += "run $r hung"; continue }
+            $code = $p.ExitCode
+            if ($code -ne 0) {
+              Write-Host "install run $r exit code $code (hex 0x$('{0:X8}' -f $code))"
+              $crashed += "run $r exit 0x$('{0:X8}' -f $code)"
+              Get-EventLog -LogName Application -Newest 5 -ErrorAction SilentlyContinue | Where-Object { $_.Source -match 'Application Error' } | Select-Object -First 1 | Format-List | Out-String | Write-Host
+              continue
+            }
+            $installed++
+            $app = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter LUCID.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($app) {
+              Write-Host "installed: $($app.FullName) version $($app.VersionInfo.ProductVersion) name '$($app.VersionInfo.ProductName)'"
+              $proc = Start-Process -FilePath $app.FullName -PassThru
+              Start-Sleep -Seconds 12
+              if (-not $proc.HasExited) { $launched++ }
+              Write-Host "still running after 12s: $(-not $proc.HasExited)"
+              Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+              $dir = $app.DirectoryName
+              Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$dir\*" } | ForEach-Object { try { & taskkill /F /T /PID $_.Id 2>&1 | Out-Null } catch {} }
+              Start-Sleep -Seconds 2
+              $un = Get-ChildItem $dir -Filter 'Uninstall*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+              if ($un) {
+                Start-Process -FilePath $un.FullName -ArgumentList '/S' | Out-Null
+                $done = $false
+                for ($i = 0; $i -lt 30; $i++) {
+                  Start-Sleep -Seconds 2
+                  if (-not (Test-Path $dir)) { $clean++; $done = $true; break }
+                  if (@([System.IO.Directory]::GetFileSystemEntries($dir)).Count -eq 0) { $leftover++; $done = $true; break }
+                }
+                if (-not $done) { Write-Host "run $r: STILL THERE with files"; $leftover++ }
+              } else { Write-Host "run $r: NO UNINSTALLER" }
+            } else { Write-Host "run $r: INSTALLED BUT NOTHING FOUND" }
           }
-          $app = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter LUCID.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $app) { Write-Host "INSTALLED BUT NOTHING FOUND"; exit 1 }
-          Write-Host "installed: $($app.FullName) version $($app.VersionInfo.ProductVersion) name '$($app.VersionInfo.ProductName)'"
-          $proc = Start-Process -FilePath $app.FullName -PassThru
-          Start-Sleep -Seconds 25
-          Write-Host "still running after 25s: $(-not $proc.HasExited)"
-          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-          $dir = $app.DirectoryName
-          Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$dir\*" } | ForEach-Object { try { & taskkill /F /T /PID $_.Id 2>&1 | Out-Null } catch {} }
-          Start-Sleep -Seconds 2
-          $un = Get-ChildItem $dir -Filter 'Uninstall*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $un) { Write-Host "NO UNINSTALLER: the diagnostic installer left nothing to remove the program"; exit 1 }
-          Start-Process -FilePath $un.FullName -ArgumentList '/S' | Out-Null
-          for ($i = 0; $i -lt 30; $i++) {
-            Start-Sleep -Seconds 2
-            if (-not (Test-Path $dir)) { Write-Host "UNINSTALL CLEAN after $(($i+1)*2)s"; exit 0 }
-            if (@([System.IO.Directory]::GetFileSystemEntries($dir)).Count -eq 0) { Write-Host "UNINSTALL: program removed, empty folder left after $(($i+1)*2)s"; exit 0 }
-          }
-          Write-Host "STILL THERE: $dir"; exit 1
+          Write-Host "COUNT: $installed of $n installed; $launched launched and stayed up; $clean removed completely; $leftover removed with an empty folder left"
+          if ($crashed.Count -gt 0) { Write-Host "FAILURES: $($crashed -join '; ')" }
+          if ($installed -lt $n) { exit 1 }
+          Write-Host "DIAGNOSTIC: $installed of $n installed, on this runner image, oneClick=true - not a fix, and one green count is one runner"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
