@@ -48,4 +48,18 @@ if [ "$RC" = 1 ]; then
 else
   echo "FAIL: mixed buffer gave rc=$RC, so a real ANR can hide behind the capture window"; exit 1
 fi
+# 5. nothing read the ANR state: the reader must say UNREAD, not "no ANR". A default of 0 here is the
+# fault the adb guard exists for, one variable further in.
+eval "$(awk '/^anr_state\(\) \{/,/^\}/' "$SRC")"
+unset ANR_VOIDS
+[ "$(anr_state)" = "UNREAD" ] && echo "PASS: an unset ANR_VOIDS reads UNREAD, so a row cannot invent 'no ANR'" || { echo "FAIL: an unset ANR_VOIDS read $(anr_state)"; exit 1; }
+ANR_VOIDS=""
+[ "$(anr_state)" = "UNREAD" ] && echo "PASS: an empty ANR_VOIDS reads UNREAD too" || { echo "FAIL: an empty ANR_VOIDS read $(anr_state)"; exit 1; }
+ANR_VOIDS=0
+[ "$(anr_state)" = "JUDGE" ] && echo "PASS: ANR_VOIDS=0 from a real read lets the row judge" || { echo "FAIL: ANR_VOIDS=0 read $(anr_state)"; exit 1; }
+ANR_VOIDS=1
+[ "$(anr_state)" = "VOIDS" ] && echo "PASS: ANR_VOIDS=1 voids the row" || { echo "FAIL: ANR_VOIDS=1 read $(anr_state)"; exit 1; }
+ANR_VOIDS=junk
+[ "$(anr_state)" = "UNREAD" ] && echo "PASS: a value nobody defined reads UNREAD rather than judging" || { echo "FAIL: ANR_VOIDS=junk read $(anr_state)"; exit 1; }
+
 rm -rf "$TMP"

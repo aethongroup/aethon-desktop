@@ -140,6 +140,11 @@ done
 #      not responding. Could-not-measure, named, with the ANR's own time and the window it fell in.
 anr_check() {  # anr_check <event buffer> <what this check drove>
   local buffer=$1 what=$2 line ts state=0
+  # This function is the only thing that sets ANR_VOIDS, and it sets it from what it read: 0 when it
+  # walked a buffer and found no ANR in a capture window, 1 when it found one. A caller that never
+  # ran it leaves the variable unset, and every row that reads it then says it could not read the
+  # ANR state - because a default of 0 would mean "no ANR" on a device nobody checked.
+  ANR_VOIDS=0
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     ts=$(printf '%s' "$line" | awk '{print $1" "$2}')
@@ -147,12 +152,25 @@ anr_check() {  # anr_check <event buffer> <what this check drove>
       echo "COULD-NOT-MEASURE: $what: the app raised an ANR at $ts, inside a capture window (${STRIP_T0:-?}..${STRIP_T1:-?}${STRIP2_T0:+ and $STRIP2_T0..${STRIP2_T1:-?}}), so the device was not responding while the strip was loading it and this launch was not measured. It is neither a pass nor a failure, and nothing judged in that window is either"
       # The app's own ANR wins over the instrument's: a could-not-measure must never hide a real one.
       [ "$state" = 1 ] || state=3
+      ANR_VOIDS=1
     else
       echo "the app raised an ANR at $ts, outside every capture window: the app itself stopped responding"
       state=1
     fi
   done < <(grep -i "am_anr.*$PKG" "$buffer" 2>/dev/null || true)
   return $state
+}
+
+# What a row may do with this launch's ANR state. Three answers, and the third one cannot be reached
+# by omission: an unset ANR_VOIDS means nothing read the ANR state, and a row that judges anyway is a
+# row inventing "no ANR".
+anr_state() {  # prints UNREAD, VOIDS or JUDGE
+  if [ -z "${ANR_VOIDS:-}" ]; then echo UNREAD; return 0; fi
+  case "$ANR_VOIDS" in
+    1) echo VOIDS ;;
+    0) echo JUDGE ;;
+    *) echo UNREAD ;;
+  esac
 }
 
 # The window that holds focus, named at the boundary of a step, so a step that changes focus is named by
@@ -868,7 +886,11 @@ if [ -z "$CR_PAINT" ]; then CR_PAINT_SHOW="no paint line"; else CR_PAINT_SHOW="$
 if [ -z "$CR_READY" ]; then CR_READY_SHOW="no content line"; else CR_READY_SHOW="$CR_READY ms"; fi
 if [ -z "$CR_REVEAL" ]; then CR_REVEAL_SHOW="no reveal line"; else CR_REVEAL_SHOW="$CR_REVEAL ms"; fi
 echo "content-ready: painted ${CR_PAINT_SHOW}, the page said it had content at ${CR_READY_SHOW}, the opening ended at ${CR_REVEAL_SHOW}, the cap line appears ${CR_CAP} time(s)"
-if [ "${ANR_VOIDS:-0}" = "1" ]; then
+if [ "$(anr_state)" = "UNREAD" ]; then
+  # Not a default and not a pass: nothing read this launch's ANR state, so "no ANR" is a value this
+  # row would be inventing. Run 48469486656 is why the state exists at all.
+  row COULD-NOT-MEASURE "the opening: whether this launch raised an ANR was never read (anr_check set nothing), so the numbers above come from a launch whose ANR state is unknown and none of them is judged"
+elif [ "$(anr_state)" = "VOIDS" ]; then
   # The rule, one level up from the strip cadence: a device that was not responding did not measure
   # a launch. Run 48469486656 raised an ANR at 04:11:04.724 inside the strip's window and this row
   # came back FAIL at 3857 ms, which read as the page's signal never arriving.
@@ -920,9 +942,14 @@ CAP_READING=$(bash almahdy-android-src/gate/capstate.sh /tmp/cr-cap-log.txt 2>/d
 CAP_STATE=${CAP_READING%% *}
 # An ANR inside the judged window voids this row too: the cap's lateness is the main thread's own
 # scheduling, and a main thread that was not responding is not a main thread that was scheduled.
-[ "${ANR_VOIDS:-0}" = "1" ] && CAP_STATE=ANR_VOID
+case "$(anr_state)" in
+  UNREAD) CAP_STATE=ANR_UNREAD ;;
+  VOIDS)  CAP_STATE=ANR_VOID ;;
+esac
 echo "content-ready cap: capstate says ${CAP_READING:-nothing}"
 case "$CAP_STATE" in
+  ANR_UNREAD)
+    row COULD-NOT-MEASURE "the cap: whether this launch raised an ANR was never read (anr_check set nothing), so the cap's instants above come from a launch whose ANR state is unknown and none of them is judged" ;;
   ANR_VOID)
     row COULD-NOT-MEASURE "the cap: the app raised an ANR while the strip was loading the device (its time and window are above), so the launch this reading came from was not measured - the cap's instants are printed above and none of them is judged" ;;
   NEVER_FIRED)
@@ -1515,14 +1542,16 @@ if [ "$EVENTS_RC" -ne 0 ] || [ "$EVENTS_LINES" -eq 0 ]; then
   COLD_ANR_OK=0
   fail "the event buffer could not be read (logcat exit $EVENTS_RC, $EVENTS_LINES line(s)), so 'no ANR on cold start' was never measured"
 fi
-ANR_VOIDS=0
+# Deliberately not defaulted: anr_check sets it, and only on a buffer it actually read.
+ANR_VOIDS=
 ANR_RC=0
-anr_check /tmp/almahdy-events.txt "cold start" || ANR_RC=$?
+if [ "$EVENTS_RC" -eq 0 ] && [ "$EVENTS_LINES" -gt 0 ]; then
+  anr_check /tmp/almahdy-events.txt "cold start" || ANR_RC=$?
+fi
 case "$ANR_RC" in
   1) COLD_ANR_OK=0
      fail "the app raised an ANR on cold start, outside every capture window: the app itself stopped responding" ;;
   3) COLD_ANR_OK=0
-     ANR_VOIDS=1
      row COULD-NOT-MEASURE "cold start: the app raised an ANR while the strip was loading the device, so whether it responds on a cold start was not measured on this run - the ANR and its time are above, and no row judged in that window is a pass or a failure" ;;
 esac
 if in_front; then
