@@ -495,8 +495,22 @@ else
   # drawn, fails the build.
   frames_verdict() {
     local d
-    d=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)
-    FRAME_DENSITY=$(awk -v d="${d:-420}" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
+    # The density the capture ran at, recorded by capture.sh when it set the screen - not read from the
+    # device here. capture.sh restores the phone's own density on the way out, so a read at this point
+    # describes the device after the measurement rather than the frames being measured. The 420 that used
+    # to be the fallback is a constant from another device: against the 480 this gate sets it turned every
+    # dp into 420/160 where the frames were 480/160, so the numbers were 0.875 of what they should be while
+    # the ratio they were judged by stayed right - which is why nothing looked broken. A missing record is
+    # NOT MEASURED, not a default.
+    if [ ! -s ev/capture-density.txt ]; then
+      echo "NOT MEASURED: this capture recorded no density, so the dp numbers would be measured against a guess"
+      return 3
+    fi
+    d=$(tr -d '\r' < ev/capture-density.txt | tail -1)
+    case "$d" in
+      ''|*[!0-9]*) echo "NOT MEASURED: the recorded capture density '$d' is not a number"; return 3 ;;
+    esac
+    FRAME_DENSITY=$(awk -v d="$d" 'BEGIN{printf "%.4f", d/160}') \
     FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} \
     FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
       python3 cortex-android-src/gate-port/frames.py /tmp/frames ev/cortex-14-coldstart.png

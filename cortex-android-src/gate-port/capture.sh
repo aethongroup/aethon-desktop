@@ -23,13 +23,19 @@ AM_EXTRA=${AM_EXTRA:-}
 # after. The app is the shipping app either way - nothing about it changes.
 ORIG_SIZE=$(adb shell wm size | tr -d '\r' | sed -n 's/Physical size: //p' | tail -1)
 ORIG_DENS=$(adb shell wm density | tr -d '\r' | sed -n 's/Physical density: //p' | tail -1)
+# A record from a previous capture describes that capture. Removed before anything is measured, so a
+# missing record below means "this capture recorded nothing" rather than "an older capture's number".
+rm -f ev/capture-density.txt
 if [ -n "${CAPTURE_SIZE:-}" ]; then
   adb shell wm size "$CAPTURE_SIZE" >/dev/null 2>&1 || true
   adb shell wm density "${CAPTURE_DENSITY:-240}" >/dev/null 2>&1 || true
-  echo "capture: screen set to $CAPTURE_SIZE at ${CAPTURE_DENSITY:-240} dpi for the strip"
-  # The gate measures dp against the density the frames were taken at, and this script restores
-  # the phone's own on the way out. Recorded here so the measurement does not read the restored one.
-  echo "${CAPTURE_DENSITY:-240}" > ev/capture-density.txt
+  # Read back what the device says, not what was asked for: a write can be refused, and a record of the
+  # request the device did not honour is a wrong number carrying a file's confidence.
+  ACTUAL_DENS=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)
+  echo "capture: screen set to $CAPTURE_SIZE at ${ACTUAL_DENS:-unknown} dpi for the strip"
+  # The gate measures dp against the density the frames were taken at, and this script restores the
+  # phone's own on the way out. Recorded here so the measurement does not read the restored one.
+  printf '%s\n' "${ACTUAL_DENS:-}" > ev/capture-density.txt
 fi
 restore_size() {
   [ -n "${CAPTURE_SIZE:-}" ] || return 0
