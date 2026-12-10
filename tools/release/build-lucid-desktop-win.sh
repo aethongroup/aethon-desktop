@@ -7,21 +7,53 @@ set -e
 # nothing about which one did it.
 DIAG_ONECLICK="${LUCID_DIAG_ONECLICK:-0}"
 [ "$DIAG_ONECLICK" = "1" ] && echo "DIAG BUILD: oneClick=true, no tag, no release, no upload - this installer is a throwaway"
+# A payload measured against a preview site is not a release payload: it carries a web tree production
+# does not serve yet. Such a build exists to be measured, so it is structurally unable to reach a
+# release - the tag section refuses below - and the payload's own recorded site is checked against the
+# site this build was told to expect, so a preview payload cannot be fed to a production build or the
+# reverse without the mismatch being named.
+PREVIEW_PAYLOAD="${LUCID_PREVIEW_PAYLOAD:-0}"
+PAYLOAD_DIR="${LUCID_PAYLOAD_DIR:-}"
+if [ "$PREVIEW_PAYLOAD" = "1" ]; then
+  echo "PREVIEW PAYLOAD BUILD: the payload comes from $PAYLOAD_DIR, expected site $LUCID_EXPECT_SITE; this build cannot tag or release"
+  test -n "$PAYLOAD_DIR" || { echo "FAIL: preview payload mode with no payload directory"; exit 1; }
+  test -n "${LUCID_EXPECT_SITE:-}" || { echo "FAIL: preview payload mode with no expected site, so there is nothing to check the payload's site against"; exit 1; }
+fi
 cp -r lucid-desk-src work
 # Take the verified v73 payload from its own release and prove the bytes before packaging.
 MANIFEST="$PAYLOAD_TAG"
-curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "https://github.com/$REPO/releases/download/$MANIFEST/lucid-payload-manifest.json"
+if [ "$PREVIEW_PAYLOAD" = "1" ]; then
+  cp "$PAYLOAD_DIR/lucid-payload-manifest.json" /tmp/manifest.json || { echo "FAIL: the payload artifact carries no lucid-payload-manifest.json"; exit 1; }
+else
+  curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "https://github.com/$REPO/releases/download/$MANIFEST/lucid-payload-manifest.json"
+fi
 _jq_payload_tag="$(jq -r .payload_tag /tmp/manifest.json || true)"
 [ -n "${_jq_payload_tag}" ] || { echo "FAIL: nothing was compared: jq printed nothing for /tmp/manifest.json"; exit 1; }
 test "$_jq_payload_tag" = "$MANIFEST" || { echo "FAIL: the manifest does not belong to $MANIFEST"; exit 1; }
 DESK_NAME=$(jq -r '.assets.desktop.name' /tmp/manifest.json)
 DESK_SHA=$(jq -r '.assets.desktop.sha256' /tmp/manifest.json)
-curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz "https://github.com/$REPO/releases/download/$MANIFEST/$DESK_NAME"
+if [ "$PREVIEW_PAYLOAD" = "1" ]; then
+  cp "$PAYLOAD_DIR/$DESK_NAME" /tmp/payload.tar.gz || { echo "FAIL: the payload artifact does not carry $DESK_NAME"; exit 1; }
+else
+  curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz "https://github.com/$REPO/releases/download/$MANIFEST/$DESK_NAME"
+fi
 echo "payload: $DESK_NAME expected sha256 $DESK_SHA"
 _got_tmp_payload_tar_gz="$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1 || true)"
 [ -n "${_got_tmp_payload_tar_gz}" ] || { echo "FAIL: nothing was compared: /tmp/payload.tar.gz gave no hash (it was missing or unreadable)"; exit 1; }
 [ -n "${DESK_SHA:-}" ] || { echo "FAIL: nothing was compared: DESK_SHA is empty, so /tmp/payload.tar.gz had nothing to be compared against"; exit 1; }
 test "$_got_tmp_payload_tar_gz" = "$DESK_SHA" || { echo "FAIL: the payload tarball is not the one the manifest names"; exit 1; }
+# The manifest records the site it was packed against. In preview mode that URL must be the one this
+# build expects, because the whole point of the payload is which web tree it carries: a production
+# payload built here would produce an installer whose shell is not what the preview showed, and a
+# preview payload built against production would ship a shell nobody measured.
+SITE_AT_PACK=$(jq -r '.site_url_at_pack // empty' /tmp/manifest.json)
+if [ "$PREVIEW_PAYLOAD" = "1" ]; then
+  test "$SITE_AT_PACK" = "$LUCID_EXPECT_SITE" || { echo "FAIL: the payload was packed against '${SITE_AT_PACK:-nothing}' and this build expects '$LUCID_EXPECT_SITE', so the shell in it is not the tree this build is meant to measure"; exit 1; }
+  echo "payload site: $SITE_AT_PACK (matches the expected site)"
+else
+  test -z "$SITE_AT_PACK" -o "$SITE_AT_PACK" != "$LUCID_EXPECT_SITE" -o -z "${LUCID_EXPECT_SITE:-}" || { echo "FAIL: this build was told to expect $LUCID_EXPECT_SITE and the payload was packed against $SITE_AT_PACK"; exit 1; }
+  echo "payload site at pack time: ${SITE_AT_PACK:-not recorded}"
+fi
 rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p && rm -rf work/www && cp -a /tmp/p/www work/www
 # The payload's package.json is the only copy of what ships. Until now a second copy inside
 # lucid-desk-src overwrote it, so the packaged file was never the payload's file: the shipped
@@ -243,6 +275,12 @@ if [ "$DIAG_ONECLICK" = "1" ]; then
   ls -l work/dist/*.exe work/dist/*.exe.sha256 2>/dev/null || true
   sha256sum work/dist/*.exe
   exit 0
+fi
+# A build from a preview payload has no business here. It is refused loudly rather than skipped,
+# because a skipped step is how a throwaway becomes somebody's download.
+if [ "$PREVIEW_PAYLOAD" = "1" ]; then
+  echo "::error::PREVIEW PAYLOAD REACHED A RELEASE STEP - a build measured against a preview site must never tag or publish; a guard was removed"
+  exit 1
 fi
 node tools/release/version-stamp.mjs --pkg rb/package.json --also rb/www/version.json --tag "$TAG" || { echo "FAIL: the tag publishes a version the packaged app does not carry; fix the tag or the tree before uploading"; exit 1; }
 # A draft is invisible to the route by construction, so a failed or cancelled run leaves

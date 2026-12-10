@@ -24,6 +24,21 @@ on:
         required: false
         default: '8'
         type: string
+      payload_artifact_run:
+        description: run id of a preview pack whose payload artifact this build should use (empty means the payload_tag release)
+        required: false
+        default: ''
+        type: string
+      payload_artifact:
+        description: the artifact name to download when payload_artifact_run is set (for example payload-lucid-lucide-payload-v877-preview)
+        required: false
+        default: ''
+        type: string
+      expect_site:
+        description: the site the payload must record as the one it was packed against; the build refuses a payload that names another
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -53,6 +68,24 @@ jobs:
       - name: The image this ran on
         shell: bash
         run: echo runner image is $ImageOS $ImageVersion $RUNNER_OS
+      # A preview payload is a workflow artifact, not a release: the pack refuses to publish a payload
+      # measured against a site production does not serve, so there is no tag to download. The payload's
+      # own manifest says which site it was packed against, and the build checks that against expect_site
+      # before it uses a byte of it.
+      - name: Take the preview payload from its artifact
+        if: ${{ inputs.payload_artifact_run != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          test -n "${{ inputs.payload_artifact }}" || { echo "FAIL: an artifact run was named with no artifact name"; exit 1; }
+          test -n "${{ inputs.expect_site }}" || { echo "FAIL: a preview payload needs the site it was packed against, so the build can refuse a mismatch"; exit 1; }
+          rm -rf /tmp/ppayload && mkdir -p /tmp/ppayload
+          gh run download "${{ inputs.payload_artifact_run }}" --repo "${{ github.repository }}" --name "${{ inputs.payload_artifact }}" --dir /tmp/ppayload
+          ls -l /tmp/ppayload
+          echo "the payload artifact carries: $(jq -r '.payload_tag + " web_build " + (.web_build // "?") + " packed against " + (.site_url_at_pack // "nothing")' /tmp/ppayload/lucid-payload-manifest.json)"
+
       - name: Build the one-click installer (no tag, no release, no upload)
         shell: bash
         env:
@@ -63,7 +96,29 @@ jobs:
           TAG: lucid-desktop-diag-oneclick-${{ github.run_id }}
           REPO: ${{ github.repository }}
           LUCID_DIAG_ONECLICK: '1'
+          LUCID_PREVIEW_PAYLOAD: ${{ inputs.payload_artifact_run != '' && '1' || '0' }}
+          LUCID_PAYLOAD_DIR: ${{ inputs.payload_artifact_run != '' && '/tmp/ppayload' || '' }}
+          LUCID_EXPECT_SITE: ${{ inputs.expect_site }}
         run: bash tools/release/build-lucid-desktop-win.sh
+
+      - name: Record what this installer was built from
+        # The artifact carries the URL and the payload id, so a build made from a preview payload can
+        # never be mistaken later for one built from a production payload.
+        shell: bash
+        run: |
+          set -e
+          M=/tmp/ppayload/lucid-payload-manifest.json
+          if [ -f "$M" ]; then
+            { echo "payload_tag: $(jq -r .payload_tag "$M")"
+              echo "web_build: $(jq -r '.web_build // ""' "$M")"
+              echo "packed_against: $(jq -r '.site_url_at_pack // ""' "$M")"
+              echo "version: $(jq -r '.version // ""' "$M")"
+              echo "this build is a preview build: it cannot tag, publish or upload"; } > ev/preview-payload.txt
+          else
+            { echo "payload_tag: ${{ inputs.payload_tag }}"
+              echo "packed_against: a release payload (no site_url_at_pack)"; } > ev/preview-payload.txt
+          fi
+          cat ev/preview-payload.txt
       # The fault this is chasing is intermittent - two crashes in eight runs of one file - so one
       # install proves nothing. The same built installer is installed, launched and removed N times
       # and the result is a count. "8 of 8 installed" is evidence; "it installed" is not.
