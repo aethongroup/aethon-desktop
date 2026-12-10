@@ -134,6 +134,9 @@ jobs:
             # with no measurement at all is COULD-NOT-RUN, else GREEN - with the counts on the RESULT line.
             # The step used to end on a bare boolean, so it could fail with nothing behind it and pass with
             # nothing measured (the empty-verdict shape at lines 127-129).
+            # The row a person reads first on the run page. Without it the first person to see a red he-IL
+            # run tomorrow fixes the gate instead of the strings.
+            echo "- this gate is red on the sample project's two English strings (\`PRISM Sample\`, \`IMG\`) until the fill pipeline lands; the gate is not the fault - it now measures the same seeded surface in every run" >> "$GITHUB_STEP_SUMMARY"
             test -s legalrow.txt || { echo "RESULT: COULD-NOT-RUN - the legal row wrote nothing at all (legal rows 0)"; exit 1; }
             test -f /tmp/gate_rc && { echo "RESULT: RED - locale verdict fail, legal row $([ -f /tmp/legal_rc ] && echo fail || echo pass) (locale lines $(grep -c . arabic.txt), legal rows $(grep -c 'LEGAL ROW:' legalrow.txt))"; exit 1; } || true
             test -f /tmp/legal_rc && { echo "RESULT: RED - locale verdict pass, legal row fail (locale lines $(grep -c . arabic.txt), legal rows $(grep -c 'LEGAL ROW:' legalrow.txt))"; exit 1; } || true
