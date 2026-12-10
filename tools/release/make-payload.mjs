@@ -253,10 +253,16 @@ const stampCache = (dir) => {
   const f = path.join(dir, CFG.web.build.file);
   if (!fs.existsSync(f)) return;
   const before = fs.readFileSync(f, 'utf8');
-  const after = before.replace(/const CACHE="prism-static-v[0-9a-z]*"/, `const CACHE="prism-static-${BUILD}"`);
-  if (after === before && !before.includes(`prism-static-${BUILD}`)) fail(`${f} carries no CACHE="prism-static-..." line to write ${BUILD} into`);
+  // The cache line is the product's own, read from products.json, not PRISM's written into every pack:
+  // a literal here meant CORTEX - whose service worker says `const CACHE = 'cortex-<id>'` - could not be
+  // packed at all, which is why it had no payload release while LUCID and PRISM had dozens.
+  const re = new RegExp(CFG.web.build.regex);
+  const hit = before.match(re);
+  if (!hit) fail(`${f} carries no line matching ${CFG.web.build.regex} to write ${BUILD} into`);
+  const after = before.replace(hit[0], hit[0].replace(hit[1], BUILD));
+  if (after === before && !before.includes(BUILD)) fail(`${f} carries no ${CFG.web.build.file} build id to write ${BUILD} into`);
   fs.writeFileSync(f, after);
-  if (!fs.readFileSync(f, 'utf8').includes(`prism-static-${BUILD}`)) fail(`${f} does not carry the derived id ${BUILD} after stamping`);
+  if (!fs.readFileSync(f, 'utf8').includes(BUILD)) fail(`${f} does not carry the derived id ${BUILD} after stamping`);
 };
 stampCache(webStage);
 stampCache(path.join(stageDesk, CFG.desktop.web_dir));
