@@ -28,6 +28,24 @@ const PIPE = process.platform === 'win32'
 const V = 1;
 const START_TIMEOUT_MS = 8000;
 
+/* What counts as the answer to an op. The agent's contract is events, not replies: its README lists the
+ * ops the shell sends and the events it emits, and no event carries the id of the op that caused it -
+ * src/agent.js emits through bridge.broadcast, which never sees the request. A client that waited for a
+ * reply bearing its own id waited forever and reported every command as a timeout, which is worse than a
+ * refusal: it reads as a dead agent while the agent is answering. So the answer is the first event the op
+ * can produce, named here per op, and 'error' always answers because an error is an answer. */
+const ANSWERS = {
+  state: ['state'],
+  'permissions.list': ['permissions'],
+  'permissions.revoke': ['permissions'],
+  task: ['plan', 'result', 'error'],
+  approve: ['result', 'error', 'stopped', 'permission', 'ask'],
+  deny: ['stopped', 'error'],
+  permission: ['permissions', 'error'],
+  answer: ['result', 'error'],
+  stop: ['stopped', 'error']
+};
+
 function agentEntry() {
   // Packaged: the agent is copied beside the app under resources/agent, so its path does not depend on
   // where the installer put the exe. Unpackaged: the sibling tree in the repo.
@@ -80,6 +98,17 @@ function createAgentClient(opts) {
             w.resolve(msg);
             continue;
           }
+          if (typeof o.onEvent === 'function') { try { o.onEvent(msg); } catch {} }
+          if (msg.event) {
+            for (const [wid, w] of waiting) {
+              if (!w.answers || w.answers.indexOf(msg.event) >= 0) {
+                waiting.delete(wid);
+                clearTimeout(w.timer);
+                w.resolve(Object.assign({ ok: msg.event !== 'error' }, msg));
+                break;
+              }
+            }
+          }
           events.push(msg);
           if (events.length > 50) events.shift();
         }
@@ -124,9 +153,13 @@ function createAgentClient(opts) {
       const id = 'c' + (nextId++);
       const timer = setTimeout(() => {
         waiting.delete(id);
-        resolve({ ok: false, reason: 'timeout', id, after_ms: timeoutMs || 30000 });
+        resolve({
+          ok: false, reason: 'timeout', id, op, after_ms: timeoutMs || 30000,
+          expected: ANSWERS[op] || 'any event',
+          events_seen: events.slice(-6).map((e) => e.event || '?')
+        });
       }, timeoutMs || 30000);
-      waiting.set(id, { resolve, timer });
+      waiting.set(id, { resolve, timer, answers: ANSWERS[op] || null });
       state.commands++;
       try {
         sock.write(JSON.stringify(Object.assign({ v: V, id, op }, payload || {})) + '\n');

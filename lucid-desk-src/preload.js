@@ -21,7 +21,14 @@ contextBridge.exposeInMainWorld('aethonDesktop', {
   agent: {
     state: () => ipcRenderer.invoke('lucid:agent:state'),
     start: () => ipcRenderer.invoke('lucid:agent:start'),
-    request: (op, payload, timeoutMs) => ipcRenderer.invoke('lucid:agent:request', { op, payload, timeoutMs })
+    request: (op, payload, timeoutMs) => ipcRenderer.invoke('lucid:agent:request', { op, payload, timeoutMs }),
+    /* onEvent is the agent talking while it works: state, plan, step, progress, result. It returns a
+       function that stops listening, because a window that reloads must not stack listeners. */
+    onEvent: (cb) => {
+      const h = (_e, evt) => { try { cb(evt); } catch (e) {} };
+      ipcRenderer.on('lucid:agent:event', h);
+      return () => { try { ipcRenderer.removeListener('lucid:agent:event', h); } catch (e) {} };
+    }
   },
   platform: process.platform
 });

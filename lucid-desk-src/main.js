@@ -262,7 +262,14 @@ app.whenReady().then(() => {
      person asks for something makes the first request the slow and fragile one. A failure here is
      reported through lucid:agent:state rather than swallowed - 'not running' is an answer. */
   if (process.platform === 'win32') {
-    agentClient = createAgentClient();
+    /* Every event the agent emits goes to the window as it arrives, not only the one that answers the
+       op: a plan, then a step, then a result is the product's whole visible loop, and a shell that
+       forwarded only the last one would show a card that appears finished with no steps in it. */
+    agentClient = createAgentClient({
+      onEvent: (evt) => {
+        try { for (const w of BrowserWindow.getAllWindows()) { if (!w.isDestroyed()) w.webContents.send('lucid:agent:event', evt); } } catch (e) {}
+      }
+    });
     agentClient.start().then((r) => { if (!r.ok) console.error('[lucid] agent did not start: ' + (r.reason || '') + ' ' + (r.detail || '')); })
       .catch((e) => console.error('[lucid] agent start threw: ' + e.message));
   }
