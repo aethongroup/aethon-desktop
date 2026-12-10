@@ -85,3 +85,19 @@ test('execute with no steps still announces that it was entered', async () => {
   }
   assert.match(cap.text(), /dispatch: execute entered plan=plnone steps=\n/);
 });
+
+test('a step that produced a file names it in the done event, so a reader outside the app can check it', async () => {
+  const { agent, events } = makeAgent();
+  const executors = require('../src/executors');
+  const origRun = executors.run;
+  const shot = require('node:path').join(require('node:os').tmpdir(), 'lucid-shot-test.png');
+  executors.run = async () => ({ ok: true, summary_ar: 'شوفت الشاشة', data: { path: shot, width: 1280 } });
+  try {
+    await agent.execute({ planId: 'plfile', steps: [{ id: 's3', kind: 'screenshot', label_ar: 'قراءة الشاشة' }] });
+  } finally {
+    executors.run = origRun;
+  }
+  const done = events.filter((e) => e.event === 'step' && e.status === 'done').pop();
+  assert.ok(done, 'a done step event was emitted');
+  assert.strictEqual(done.path, shot, 'the done event carries the path the step wrote');
+});

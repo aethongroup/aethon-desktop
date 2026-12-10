@@ -442,7 +442,11 @@ class Agent {
 
         step.status = 'done';
         step.summary_ar = result.summary_ar;
-        this.emit({ event: 'step', planId: plan.planId, stepId: step.id, kind: step.kind, label_ar: step.label_ar, status: 'done', summary_ar: result.summary_ar });
+        // The file the step produced, when it produced one. Without this the card can say a screenshot was
+        // taken and cannot point at it, and a reader outside the app has no effect to check - the path was
+        // in the executor's own result and was dropped here.
+        const produced = result.data && result.data.path ? { path: result.data.path } : {};
+        this.emit(Object.assign({ event: 'step', planId: plan.planId, stepId: step.id, kind: step.kind, label_ar: step.label_ar, status: 'done', summary_ar: result.summary_ar }, produced));
         done.push(step.id);
       } catch (e) {
         const msg = e && e.message_ar ? e.message_ar : 'الخطوة دي ما اشتغلتش.';
