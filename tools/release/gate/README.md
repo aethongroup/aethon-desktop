@@ -41,6 +41,11 @@ direction and the failures stand on their own.
 The exit code carries the verdict and nothing else. A consumer that needs finer detail - was it red, or
 was it blind - reads the numbers off the `RESULT:` line rather than the exit status.
 
+Exit 3 is the only could-not-measure code. Exit 2 is not one, anywhere in this tree, and must not be
+introduced for it: a caller cannot tell a 2 with a new meaning from a 2 it already reads as something
+else. Where a gate or its consumer still uses 2 for that fact, converge on 3 in one commit with the
+consumer rather than teaching the reader to accept both.
+
 ## 3. A step's lines are separate processes
 
 A reactivecircus script: block runs one sh -c per line, so a variable set on one line is gone on the
