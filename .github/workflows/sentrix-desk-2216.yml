@@ -585,6 +585,27 @@ jobs:
           if (Test-Path "$env:TEMP\ident-new.out") { Get-Content "$env:TEMP\ident-new.out" -Tail 25 | Write-Host } else { Write-Host "(no stdout file)" }
           Write-Host "--- app stderr tail"
           if (Test-Path "$env:TEMP\ident-new.err") { Get-Content "$env:TEMP\ident-new.err" -Tail 15 | Write-Host } else { Write-Host "(no stderr file)" }
+          # The copy the hook made was of the whole %APPDATA%\Sentrix folder - 51 files, 3,184,759 bytes -
+          # while data\ holds four of them. So the old build may keep its flows above data\, and the new
+          # build only looks at data\sentrix.json. These list both roots and print any json found in either.
+          Write-Host "--- roots of the two profile folders"
+          foreach ($d in @("$env:APPDATA\IDENT","$env:APPDATA\Sentrix.old")) {
+            Write-Host "$d"
+            if (Test-Path $d) { Get-ChildItem $d -Force | ForEach-Object { Write-Host ("   {0} {1}" -f $_.Name,$_.Length) } } else { Write-Host "   (missing)" }
+          }
+          Write-Host "--- any json in either profile folder"
+          Set-Content -Path jsonscan.js -Encoding utf8 -Value @'
+          const fs=require('fs'),path=require('path');
+          for(const root of [process.env.APPDATA+'\\IDENT',process.env.APPDATA+'\\Sentrix.old']){
+            const walk=(d,depth)=>{let e=[];try{e=fs.readdirSync(d,{withFileTypes:true});}catch(x){return;}
+              for(const x of e){const p=path.join(d,x.name);
+                if(x.isDirectory()){if(depth<2)walk(p,depth+1);}
+                else if(/\.json$/i.test(x.name)){const s=fs.statSync(p).size;let head='';try{head=fs.readFileSync(p,'utf8').slice(0,200).replace(/\s+/g,' ');}catch(x){}console.log(p,s,'bytes ::',head);}
+              }};
+            walk(root,0);
+          }
+          '@
+          $js = (node jsonscan.js 2>&1 | Out-String); if ($js -match "Cannot find module") { $js = (node --experimental-sqlite jsonscan.js 2>&1 | Out-String) }; Write-Host $js
           Write-Host "--- database and legacy json"
           Set-Content -Path dbdump.js -Encoding utf8 -Value @'
           const fs=require('fs');const dir=process.env.APPDATA+'\\IDENT\\data\\';
