@@ -440,6 +440,10 @@ __name22222222(membershipsOf, "membershipsOf");
 __name222222222(membershipsOf, "membershipsOf");
 __name2222222222(membershipsOf, "membershipsOf");
 async function login(env, email, password) {
+  // An empty form is not a failed password. Say which field is missing before the fail counter is
+  // read or written, so an empty submit never accuses anyone and never counts against the address.
+  if (!String(email || "").trim()) throw err(400, "email is required");
+  if (!String(password || "")) throw err(400, "password is required");
   const key = String(email || "").trim().toLowerCase();
   const f = await env.DB.prepare("SELECT n, at FROM fails WHERE email = ?").bind(key).first();
   const now = Date.now();
