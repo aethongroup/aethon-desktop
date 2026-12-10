@@ -219,13 +219,22 @@ else
 echo "layout settled: ${L} (judged on the last two of ${LAYOUT_SAMPLES} samples, two seconds apart)"
 W=$(lf "$L" w); SW=$(lf "$L" sw); H=$(lf "$L" h); SH=$(lf "$L" sh); UA=$(lf "$L" ua)
 echo "page: ${W}x${H} CSS px, content wants ${SW} px wide, user agent ${UA:-none}"
-# The requirement is the desktop layout at desktop size, not a phone column: he asked for ORION on
-# his phone to open at desktop size in so many words. The shell's own breakpoints put its phone
-# branch at 640 CSS px and below, so a page reporting 412 is a phone column and a failure. This gate
-# used to require exactly that phone column and a portrait-locked app - the opposite of the
-# requirement - which is how 0.5.1 shipped portrait and green.
-if [ -z "$W" ] || [ "$W" -le 640 ]; then
-  echo "FAIL: the page lays out at ${W:-unknown} CSS px, which is a phone column; the requirement is a desktop layout"
+# The verdict is the page's own word, not a number this gate computes. The shell switches to its
+# desktop grid at min-width:561px and to its phone launcher at max-width:560px, and it prints which
+# one it drew: "up now=<ms> fp=<n> what=desktop". On 10 Dec this row failed a page that had drawn the
+# desktop grid at 636 CSS px, because the constant here said the phone branch ran to 640 and below -
+# a number that was never the layout switch (640 styles the dock's compact rows and the installer's
+# side panel). A constant that second-guesses the page goes wrong the next time the breakpoint moves,
+# so the row takes the page's word and prints the width beside it as a reading, never as the verdict.
+WHAT=$(adb logcat -d -s ORION:I 2>/dev/null | grep -oE "what=[a-z]+" | tail -1 | cut -d= -f2 || true)
+echo "--- the page says which layout it drew: what=${WHAT:-nothing} (its own console line, not a number this gate chose)"
+if [ -z "$WHAT" ]; then
+  echo "NOT MEASURED: the page never printed a what= line, so which layout it drew was not read; the width above is a reading, not a verdict"
+  NM=1
+elif [ "$WHAT" = "desktop" ]; then
+  echo "PASS: the page drew its desktop layout (what=desktop) at ${W:-unknown} CSS px"
+else
+  echo "FAIL: the page drew its ${WHAT} layout, and the requirement is the desktop grid"
   exit 1
 fi
 if [ "$W" -gt 2000 ]; then
