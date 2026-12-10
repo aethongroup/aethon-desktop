@@ -52,7 +52,15 @@ permissions:
 
 jobs:
   cross:
-    runs-on: windows-latest
+    # Two images in the same run. An intermittent cannot be localised from one label: the same label
+    # crashing on Tuesday is a story, windows-latest clean and a pinned older image crashing side by
+    # side is a fact. windows-2022 is the older pinned label GitHub keeps; when it retires, this arm
+    # is what notices, because its own IMAGE line stops naming a build.
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [windows-latest, windows-2022]
+    runs-on: ${{ matrix.image }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -126,7 +134,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: installer-build-log-${{ github.run_id }}
+          name: installer-build-log-${{ github.run_id }}-${{ matrix.image }}
           path: |
             ${{ runner.temp }}/build-*.log
             ${{ runner.temp }}/cross/dist/builder-debug.yml
@@ -147,7 +155,7 @@ jobs:
           # same sweep of the same runner label, so the label alone is not enough - the build number and
           # the image version go beside every result.
           $osBuild = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue)
-          $image = 'label=' + '${{ runner.os }}' + ' os=' + $osBuild.CurrentBuildNumber + '.' + $osBuild.UBR + ' name=' + $osBuild.ProductName + ' display=' + $osBuild.DisplayVersion
+          $image = 'label=' + '${{ matrix.image }}' + ' os=' + $osBuild.CurrentBuildNumber + '.' + $osBuild.UBR + ' name=' + $osBuild.ProductName + ' display=' + $osBuild.DisplayVersion
           $imgVer = $env:ImageVersion; if (-not $imgVer) { $imgVer = 'unstated' }
           Write-Host ("IMAGE " + $image + " image_version=" + $imgVer)
           Write-Host "installer: $($exe.FullName) $($exe.Length) bytes (EON app, ${{ inputs.script_shape }} script shape)"
