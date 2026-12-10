@@ -19,12 +19,15 @@
 set -euo pipefail
 
 TAG="${1:-}"; VERSION="${2:-}"; ALLOW="${3:-}"
+# VERIFY_ONLY=true: run every check and write nothing. For proving the gate against a release that is already
+# public: it reports what the note check wanted instead of writing it.
+VERIFY="${VERIFY_ONLY:-false}"
+case "$VERIFY" in true|false) ;; *) echo "FAIL: VERIFY_ONLY is '$VERIFY', not true or false"; exit 1;; esac
 test -n "$TAG" -a -n "$VERSION" || { echo "FAIL: usage: publish-gate.sh <tag> <version> [allow_missing]"; exit 1; }
 REPO="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
 # No default endpoint. A helper that falls back to production measures production when the caller meant a
 # fixture, and a missing value is a caller's mistake, not a licence to read the live feed.
-FEED_BASE="${FEED_BASE:-}"
-test -n "$FEED_BASE" || { echo "FAIL: FEED_BASE is not set. The caller names the feed this gate reads; there is no default, so nothing is checked against production by accident."; exit 1; }
+FEED_BASE="${FEED_BASE:?FAIL: FEED_BASE is not set. The caller names the feed this gate reads; there is no default, so nothing is checked against production by accident.}"
 # The verification status, not the reason. "We have no Mac" is about us; a person deciding whether to
 # download needs to know the build is unsigned and has not been run on Apple hardware.
 MAC_UNRUN_NOTE="${MAC_UNRUN_NOTE:-The macOS build is unsigned and has not been verified on Apple hardware.}"
@@ -39,8 +42,15 @@ case "$ALLOW" in
   *) echo "FAIL: allow_missing is '$ALLOW'; the only platform this release note can describe as missing is mac, so nothing else may be declared missing"; exit 1 ;;
 esac
 
-gh release view "$TAG" --repo "$REPO" --json assets,isDraft --jq '.assets[].name' > assets.txt \
-  || { echo "FAIL: $TAG does not exist, so no leg published to it and there is nothing to publish"; exit 1; }
+# Read, then decide. A failed read is about the token or the network, not about the release: it is not "no
+# such release" and not "not a draft".
+gh release view "$TAG" --repo "$REPO" --json assets,isDraft > rel.json 2> rel.err \
+  || { echo "FAIL: could not read $TAG: $(cat rel.err). That is a failed read, not proof that the release is absent."; exit 1; }
+ISDRAFT=$(jq -r '.isDraft' rel.json)
+case "$ISDRAFT" in true|false) ;; *) echo "FAIL: reading isDraft of $TAG returned '$ISDRAFT', not true or false"; exit 1;; esac
+echo "draft-status read: $TAG isDraft=$ISDRAFT"
+jq -r '.assets[].name' rel.json > assets.txt
+echo "endpoint: feed $FEED_BASE | verify_only=$VERIFY"
 echo "on $TAG:"; cat assets.txt
 
 # The names this repo actually writes: CORTEX-Setup-<v>-<n>.exe and its .sha256,
@@ -180,10 +190,18 @@ if [ -n "$extra" ]; then
   body=$(gh release view "$TAG" --repo "$REPO" --json body --jq .body)
   [ -n "$body" ] || { echo "FAIL: $TAG carries no body to add the sentence to, and a note written here would be the only thing it says"; exit 1; }
   case "$body" in
-    *"$extra"*) echo "the note already carries the sentence" ;;
-    *) gh release edit "$TAG" --repo "$REPO" --notes "$body $extra"
+    *"$extra"*) echo "note check: the note already carries the expected sentence" ;;
+    *) if [ "$VERIFY" = true ]; then
+         echo "note check: the note does NOT carry the sentence this gate would write. It wants: $extra"
+         echo "verify_only: nothing written"; exit 4
+       fi
+       gh release edit "$TAG" --repo "$REPO" --notes "$body $extra"
        echo "note now reads:"; gh release view "$TAG" --repo "$REPO" --json body --jq .body ;;
   esac
+fi
+if [ "$VERIFY" = true ]; then
+  [ "$ISDRAFT" = false ] || { echo "verify_only: $TAG is still a draft, and this run does not undraft it"; exit 4; }
+  echo "verify_only: every check passed; $TAG is already public and nothing was written"; exit 0
 fi
 gh release edit "$TAG" --repo "$REPO" --draft=false
 if [ "$ALLOW" = "mac" ]; then

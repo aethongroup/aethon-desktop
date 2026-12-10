@@ -28,6 +28,11 @@ on:
         required: false
         default: ''
         type: string
+      verify_only:
+        description: Run every check and write nothing (for proving the gate against an already-public release).
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: write
 jobs:
@@ -47,6 +52,7 @@ jobs:
         env:
           ALLOW: ${{ inputs.allow_missing }}
           FEED_BASE: https://datum-dl.pages.dev
+          VERIFY_ONLY: ${{ inputs.verify_only }}
         run: |
           set -euo pipefail
           VERSION="${{ inputs.version }}"
