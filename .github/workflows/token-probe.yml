@@ -19,9 +19,11 @@ jobs:
         run: |
           set -uo pipefail
           echo "--- the token's identity as the API reports it"
-          gh api /user --jq '.login' 2>&1 | head -2 || true
+          # No pipes to head: this shell runs with -e -o pipefail, and head closing the pipe fails the
+          # step - the first version of this probe died there and proved nothing.
+          gh api /user --jq '.login' 2>&1 || true
           echo "--- its permissions on this repository"
-          gh api "repos/${{ github.repository }}" --jq '.permissions' 2>&1 | head -3 || true
+          gh api "repos/${{ github.repository }}" --jq '.permissions' 2>&1 || true
           echo "--- a draft release at a scratch tag"
           T="token-probe-${{ github.run_id }}"
           if gh release create "$T" --repo "${{ github.repository }}" --draft --target "${{ github.sha }}" --title "token probe" --notes "temporary: deleted by the same run"; then
