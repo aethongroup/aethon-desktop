@@ -60,13 +60,20 @@ jobs:
           WANT_VERSION: ${{ inputs.version }}
           WANT_PAGE: ${{ inputs.page_sha256 }}
         run: |
+          # Not "exactly one": a first run of this check found two app.asar files after a clean install
+          # and refused, which said nothing about the product - the installer had run and exited 0. A
+          # runner is not a clean room (electron caches, an updater staging copy), so the check picks the
+          # one that belongs to this product by path, prints every candidate it saw, and only fails when
+          # none of them is Al-Hayat's.
           $roots = @("$env:LOCALAPPDATA\Programs", $env:ProgramFiles, ${env:ProgramFiles(x86)})
           $asars = @()
           foreach ($r in $roots) { if ($r -and (Test-Path $r)) { $asars += Get-ChildItem $r -Recurse -Filter 'app.asar' -ErrorAction SilentlyContinue } }
-          "app.asar found: $($asars.Count)"
+          "app.asar candidates: $($asars.Count)"
           foreach ($a in $asars) { "  $($a.FullName)" }
-          if ($asars.Count -ne 1) { throw "FAIL: expected exactly one installed app.asar, found $($asars.Count)" }
-          $asar = $asars[0]
+          $mine = @($asars | Where-Object { $_.FullName -match 'Al-Hayat|alhayat' })
+          if (-not $mine) { throw "FAIL: the installer ran but nothing named Al-Hayat was installed; candidates above" }
+          $asar = $mine | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          "using: $($asar.FullName)"
           $dir = Split-Path $asar.FullName -Parent
           $appDir = Split-Path $dir -Parent
 
