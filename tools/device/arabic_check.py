@@ -72,6 +72,17 @@ BRANDS = ('PRISM', 'DATUM', 'AETHON', 'LUCID', 'SENTRIX', 'FORGE', 'OMNIVERSE')
 SHORT_ENGLISH = ('OK', 'NO', 'ON', 'OFF')
 SETTLE_TIMEOUT_S = 30
 
+# The surface is seeded, not inherited. addSampleClip() is the app's own way of making the sample
+# project - the same call its button makes - so the page a verdict is taken from is the same page in
+# every run. Before this, leftover state decided the verdict: one run measured 97 visible lines with the
+# sample project present and another measured 89 without it, and the shorter one passed on strings it had
+# never painted. A pass may not be reachable by measuring less.
+SEED_JS = ("(()=>{try{if(typeof addSampleClip!=='function')return 'no addSampleClip in this page';"
+           "addSampleClip();return 'started'}catch(e){return 'error: '+e.message}})()")
+SURFACE_JS = ("JSON.stringify({media:Object.keys((typeof S==='object'&&S&&S.media)||{}).length,"
+              "clips:((typeof S==='object'&&S&&S.tracks)||[]).reduce((n,t)=>n+((t.clips||[]).length),0),"
+              "pid:(typeof S==='object'&&S)?(S.pid||null):null})")
+
 STATE_JS = ("JSON.stringify({lang:document.documentElement.lang,dir:document.documentElement.dir,"
             "saved:(function(){try{return localStorage.getItem('prism-lang');}catch(e){return null;}})(),"
             "navLangs:navigator.languages||[navigator.language||''],"
@@ -347,6 +358,20 @@ def main():
         return 1
     print('launch 1 settled: lang=%s dir=%s saved=%r navLangs=%s'
           % (st.get('lang'), st.get('dir'), st.get('saved'), st.get('navLangs')))
+    seeded = ev(ws, SEED_JS) if ws else None
+    print('surface: seeding the sample project -> %s' % (seeded or 'the page did not answer'))
+    time.sleep(4)
+    try:
+        surface = json.loads((ev(ws, SURFACE_JS) if ws else '') or '{}')
+    except Exception:
+        surface = {}
+    print('surface: media=%s clips=%s project=%s' % (surface.get('media'), surface.get('clips'), surface.get('pid')))
+    if not surface.get('media') or not surface.get('clips'):
+        print('VERDICT COULD-NOT-RUN [%s] (api %s, locale %s): the sample project could not be seeded '
+              '(media=%s clips=%s), so the page under this verdict is not the page this gate measures'
+              % (EXPECT_LANG, api, device, surface.get('media'), surface.get('clips')))
+        return 1
+    st = read_once(ws) or st
     lines = lines_of(st)
     if len(lines) < VISIBLE_MIN:
         # A quiet page is not a painted page, so a short first launch is retried once before this run is
