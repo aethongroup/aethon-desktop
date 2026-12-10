@@ -586,6 +586,10 @@ STOP_PRESSED=no
 # anywhere" - panel-tap.py matched prose - and then failed the build for not reporting "Stopped". So when
 # the log says the task ended, this run says so and does not press, rather than pressing and blaming.
 LOG_NOW=$(adb_t logcat -d 2>/dev/null)
+# Both counts are assigned unconditionally by the two lines below - grep -c prints 0 and exits 1 when it
+# matches nothing, and the `|| true` keeps that 0 - so neither has a default to inherit and neither is
+# written with one. A fallback here would be a value nobody chose standing in for a count the log did
+# give, and this row's whole history is a count that was read at the wrong moment.
 STEP_NOW=$(printf '%s' "$LOG_NOW" | grep -c "LUCID-Control: step 1/4" || true)
 ENDED_NOW=$(printf '%s' "$LOG_NOW" | grep -c "LUCID-Control: task ended" || true)
 # Ask the log the direct question - is a task in flight right now - rather than comparing against a count
@@ -595,10 +599,10 @@ ENDED_NOW=$(printf '%s' "$LOG_NOW" | grep -c "LUCID-Control: task ended" || true
 # 48359239580 reported exactly that at 17:21:05 for a task that had ended at 17:20:29. The app writes one
 # "step 1/4" when a task starts and one "task ended" when it ends, so more starts than ends means one is
 # still in flight.
-if [ "${STEP_NOW:-0}" -le "${ENDED_NOW:-0}" ]; then
-  note "nothing is in flight in the app's own log (step 1/4 ${STEP_NOW:-0}, task ended ${ENDED_NOW:-0}): this task finished before the panel could be scrolled to its Stop control, so Stop is not pressed and this row is NOT MEASURED by this run"
+if [ "$STEP_NOW" -le "$ENDED_NOW" ]; then
+  note "nothing is in flight in the app's own log (step 1/4 $STEP_NOW, task ended $ENDED_NOW): this task finished before the panel could be scrolled to its Stop control, so Stop is not pressed and this row is NOT MEASURED by this run"
 elif tap_label --optional "Stop"; then
-  STOP_PRESSED=yes; note "pressed Stop with a task in flight in the app's own log (step 1/4 ${STEP_NOW:-0} > task ended ${ENDED_NOW:-0})"
+  STOP_PRESSED=yes; note "pressed Stop with a task in flight in the app's own log (step 1/4 $STEP_NOW > task ended $ENDED_NOW)"
 else
   LOG_AFTER=$(adb_t logcat -d 2>/dev/null)
   ENDED_AFTER=$(printf '%s' "$LOG_AFTER" | grep -c "LUCID-Control: task ended" || true)
@@ -750,7 +754,17 @@ IDENT="sdk=${SDK:-unknown} fingerprint=${FP:-unknown} apk_sha256=${APKSHA:-unkno
 # the verdict line said FAIL - the same word a real product fault gets, for the opposite fact: the gate
 # never got its input. COULD-NOT-RUN is its own exit so no caller can read it as a verdict, and so the pair
 # run can tell "this image could not see" from "this build could not".
-UNREADABLE=$(adb_t logcat -d 2>/dev/null | grep -c "LUCID-Control: task ended unreadable" || true)
+# The final log is a measurement, and a read that failed is not a zero: grep -c prints 0 for a logcat that
+# never arrived, and "the app never said it could not read a screen" from a read that did not happen is the
+# same lie as a green from a broken probe. A failed read goes through not_measured, so the verdict below
+# turns it into COULD-NOT-RUN when nothing else failed, and UNREADABLE is never written with a fallback
+# because a default would be the zero this read is being asked for.
+if FINAL_LOG=$(adb_t logcat -d 2>/dev/null); then
+  UNREADABLE=$(printf '%s' "$FINAL_LOG" | grep -c "LUCID-Control: task ended unreadable" || true)
+else
+  UNREADABLE=0
+  not_measured "the final logcat read failed, so whether the app ever said it could not read a screen is NOT MEASURED; the count below is 0 because nothing was counted, not because nothing was there"
+fi
 # The unreadable-screen verdict follows the same order as a read fault: it may only speak when nothing
 # actually failed. A real failure in the same run outranks it, otherwise a genuine defect hides behind the
 # instrument - and leaving one instrument verdict above the failure line while the others sit below it
@@ -760,7 +774,7 @@ UNREADABLE=$(adb_t logcat -d 2>/dev/null | grep -c "LUCID-Control: task ended un
 # behind an unrelated read fault - the same lie this change exists to remove, one level up.
 #   any failed row -> FAIL (exit 1); else any read fault -> COULD-NOT-RUN (exit 3); else PASS (exit 0).
 if [ "$FAILS" -eq 0 ]; then
-  if [ "${UNREADABLE:-0}" -gt 0 ]; then
+  if [ "$UNREADABLE" -gt 0 ]; then
     echo "RESULT: verdict=COULD-NOT-RUN checks_failed=0 read_faults=$READ_FAULTS $IDENT $(elapsed)"
     echo "COULD-NOT-RUN: the accessibility service was bound and the app's own log says it could not read a screen (${UNREADABLE} time(s), 'task ended unreadable'). Nothing about this build was measured - this is the instrument, not a verdict. Exit 3."
     exit 3
@@ -781,7 +795,7 @@ echo "GATE: FAIL - $FAILS check(s) failed - $(elapsed)"
 if [ "$READ_FAULTS" -gt 0 ]; then
   echo "NOT MEASURED: a further $READ_FAULTS check(s) could not be read at all and are counted in neither direction; the failures above stand on their own and this run is red regardless."
 fi
-if [ "${UNREADABLE:-0}" -gt 0 ]; then
-  echo "NOT MEASURED: the app's own log also says it could not read a screen (${UNREADABLE} time(s), 'task ended unreadable'); that is an instrument fault counted in neither direction, and the failures above stand on their own. This run is red regardless."
+if [ "$UNREADABLE" -gt 0 ]; then
+  echo "NOT MEASURED: the app's own log also says it could not read a screen ($UNREADABLE time(s), 'task ended unreadable'); that is an instrument fault counted in neither direction, and the failures above stand on their own. This run is red regardless."
 fi
 exit 1

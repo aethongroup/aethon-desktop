@@ -100,6 +100,9 @@ must() { # what command...
   out=$("$@" 2>&1); rc=$?
   out=$(printf '%s' "$out" | tr -d '\r' | tr '\n' ' ' | cut -c1-300)
   if [ "$rc" -ne 0 ]; then
+    # defaulted-input-ok: this default only chooses the wording of a failure that has already happened -
+    # the row fails on the exit code above, and "no output" is the true description of a command that
+    # printed nothing. It decides no comparison and cannot make a failing row pass.
     harness_fail "$what was refused (exit $rc): ${out:-no output}"
     return 1
   fi
