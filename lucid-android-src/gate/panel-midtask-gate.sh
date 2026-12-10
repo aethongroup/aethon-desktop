@@ -567,6 +567,18 @@ app_return_line() { # label
   fi
 }
 
+# Home is a request, not a fact. Run 48465220182's stall leg pressed Home one second after Start and the task
+# still ended "done: Wi-Fi is on." four seconds later - it had its screen, so nothing was stalled and the panel
+# that came back was the product working, not a takeover. The premise of this leg is a fact about where the
+# screen is after Home, so it is read rather than assumed. Both directions are planted in the self-test.
+screen_was_taken() { # foreground_package task_screen_package
+  local here="$1" task="$2"
+  [ -n "$here" ] || return 1
+  [ -n "$task" ] || return 1
+  [ "$here" = "$task" ] && return 1
+  return 0
+}
+
 assert_screen_left_alone() { # label
   local label="$1" spkg
   if ! dump_ui "$OUT/ui-after-$label.xml"; then
@@ -579,7 +591,7 @@ assert_screen_left_alone() { # label
     fail "the panel took the screen for a task it did not start ($label): the window in front is $spkg, and nothing asked for it"
     return 1
   fi
-  note "the screen was left alone ($label): the window in front is $spkg, and this task was not started from the panel"
+  note "the screen was left alone ($label): the window in front is $spkg"
   LONE=$((LONE+1))
 }
 
@@ -595,6 +607,17 @@ if [ "${1:-}" = "--selftest" ]; then
   # finished it is a failure of the build, not a harness fault - runs 48428063751 and 48429872812 both
   # filed 103 seconds of app silence as a broken instrument, which is a product defect wearing the
   # instrument's name. Break the classifier and one of these three lines flips.
+  # The stall leg's premise, both ways: Home is a request and the screen is a fact. A leg that assumed the
+  # screen was taken judged run 48465220182's panel return as a takeover when the task had kept its screen and
+  # finished its work. Plant the fault - make this always answer "taken" - and the first line goes red.
+  screen_was_taken "com.android.settings" "com.android.settings" \
+    && { echo "SELFTEST FAIL: a screen still in front was read as taken away"; rc=1; }
+  screen_was_taken "" "com.android.settings" \
+    && { echo "SELFTEST FAIL: an unreadable screen was read as taken away"; rc=1; }
+  screen_was_taken "com.android.launcher3" "" \
+    && { echo "SELFTEST FAIL: a screen with no known task screen was read as taken away"; rc=1; }
+  screen_was_taken "com.android.launcher3" "com.android.settings" \
+    || { echo "SELFTEST FAIL: a screen that really was taken away was read as still there"; rc=1; }
   cls() { # want_build_failures want_harness_faults steps_in_log log_broken
     FAILS=0; HARNESS=0
     local want_f="$1" want_h="$2" steps="$3" broken="$4"
@@ -770,9 +793,18 @@ else
   STALL_WHY="the Wi-Fi could not be turned off first, so the task had nothing to do and finished before Home landed"
 fi
 if tap_start stall; then
+  # What the task put in front is the screen this leg takes away, and it is read before Home rather than
+  # named by the gate: the task decides it, and a leg that assumed it would compare against a guess.
+  if dump_ui "$OUT/ui-task-screen.xml"; then TASK_SCREEN=$(dump_package "$OUT/ui-task-screen.xml"); else TASK_SCREEN=""; fi
   adb_t shell input keyevent KEYCODE_HOME >/dev/null 2>&1
-  note "took the screen away a second after Start (Home): the screen the task was working on is gone"
   sleep 1
+  if dump_ui "$OUT/ui-after-home.xml"; then HOME_PKG=$(dump_package "$OUT/ui-after-home.xml"); else HOME_PKG=""; fi
+  if screen_was_taken "$HOME_PKG" "$TASK_SCREEN"; then
+    note "took the screen away a second after Start (Home): the window in front is now ${HOME_PKG:-unreadable}, and the task's screen was ${TASK_SCREEN:-unknown}"
+  else
+    STALL_WHY="Home did not take the screen away: the window in front is still ${HOME_PKG:-unreadable} rather than the task's own screen, so nothing was stalled and the panel returning is not a takeover"
+    note "the screen-left-alone half is NOT MEASURED for this leg: Home did not take the screen away (the window in front is still ${HOME_PKG:-unreadable}), so no stalled task was observed"
+  fi
   if await_task_end_named stall "$STEP_BASE"; then
     sleep 1
     line=$(adb_t logcat -d 2>/dev/null | grep "LUCID-Control: task ended" | tail -1 | tr -d '\r')
@@ -783,7 +815,9 @@ if tap_start stall; then
         # was over before the screen was taken and nothing was observed; a task that ended later was
         # running with its screen gone, which is exactly the moment this leg exists to judge - and it is
         # judged, rather than declared unmeasurable because its ending happened to say "done".
-        if ! stall_observed "$TASK_ENDED_AFTER"; then
+        if ! screen_was_taken "$HOME_PKG" "$TASK_SCREEN"; then
+          app_return_line stall
+        elif ! stall_observed "$TASK_ENDED_AFTER"; then
           STALL_WHY="the task ended within ${TASK_ENDED_AFTER:-0}s of Start, before Home landed at 1s"
           note "the screen-left-alone half is NOT MEASURED for this leg: the task finished before Home landed, so no stalled task was observed to leave the screen alone"
         else
@@ -793,7 +827,8 @@ if tap_start stall; then
         fi ;;
       *)
         note "the task ended with its own sentence rather than silence: ${line#*LUCID-Control: }"
-        assert_screen_left_alone stall || true ;;
+        app_return_line stall
+        if screen_was_taken "$HOME_PKG" "$TASK_SCREEN"; then assert_screen_left_alone stall || true; fi ;;
     esac
   fi
 fi
