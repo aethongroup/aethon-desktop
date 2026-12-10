@@ -378,6 +378,15 @@ public class MainActivity extends Activity {
             }, 3000);
         }
 
+        // The cap's due instant, in the same clock the reveal line uses, so a later reader can say
+        // whether the cap fired late instead of subtracting a constant from a measurement. Run
+        // 48467613655 logged "page shown at the cap, after 2500 ms" and "reveal ... ms=5117": the
+        // 2500 was the constant and the 5117 was the app's own reveal, and nothing in the log said
+        // when the cap was due or when it actually ran, so a 2617 ms lateness on a congested main
+        // thread read as a bound that was too tight.
+        final long capPostedAt = SystemClock.uptimeMillis() - createdMs;
+        final long capDueAt = capPostedAt + SPLASH_CAP_MS;
+        Log.i(TAG, "cap posted ms=" + capPostedAt + " due ms=" + capDueAt + " cap=" + SPLASH_CAP_MS);
         web.postDelayed(new Runnable() {
             @Override
             public void run() {
@@ -388,6 +397,9 @@ public class MainActivity extends Activity {
                 // never says it has content, and a bridge that never reaches it all end here, on
                 // time. The line says which signals had arrived, so the cap cannot be mistaken for
                 // the page's own word in a later reading of the log.
+                long ranAt = SystemClock.uptimeMillis() - createdMs;
+                Log.i(TAG, "cap fired ms=" + ranAt + " due ms=" + capDueAt + " late ms="
+                        + (ranAt - capDueAt) + " painted=" + pageCommitted + " content=" + contentReady);
                 Log.i(TAG, "page shown at the cap, after " + SPLASH_CAP_MS + " ms: painted="
                         + pageCommitted + " content=" + contentReady);
                 pageCommitted = true;

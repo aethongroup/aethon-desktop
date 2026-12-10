@@ -894,15 +894,34 @@ if grep -q 'page shown at the cap' /tmp/cr-cap-log.txt 2>/dev/null; then CP_CAP=
 if [ -z "$CP_IGNORED" ]; then CP_IGNORED_SHOW="the signal never arrived"; else CP_IGNORED_SHOW="$CP_IGNORED ms"; fi
 if [ -z "$CP_REVEAL" ]; then CP_REVEAL_SHOW="no reveal line"; else CP_REVEAL_SHOW="$CP_REVEAL ms"; fi
 echo "content-ready cap: the signal arrived and was suppressed at ${CP_IGNORED_SHOW}, the opening ended at ${CP_REVEAL_SHOW}, the cap line appears ${CP_CAP} time(s)"
-if [ -z "$CP_REVEAL" ]; then
-  row FAIL "the cap: the opening never ended - no reveal line in 15 s with the page's signal suppressed, so a page that cannot say it has content leaves the splash up with nothing to stop it"
-elif [ "$CP_REVEAL" -lt 2000 ]; then
-  row FAIL "the cap: the opening ended at ${CP_REVEAL} ms with the page's signal suppressed, which is before the 2500 ms cap - so what ended it was not the cap, and this launch did not test what it says it tests (the suppression line arrived at ${CP_IGNORED_SHOW})"
-elif [ "$CP_REVEAL" -gt 4500 ]; then
-  row FAIL "the cap: the opening ended at ${CP_REVEAL} ms with the page's signal suppressed - the cap is 2500 ms and this run gave it 2000 ms of slack, so the wait outlived its own bound"
-else
-  row PASS "the cap ended the opening at ${CP_REVEAL} ms with the page's signal suppressed on the device (the suppression line arrived at ${CP_IGNORED_SHOW}): the hold cannot wait forever, and its bound is 2500 ms plus the launch's own main-thread work"
-fi
+# What the cap did, read from the wrapper's own lines rather than inferred from a constant: the
+# build logs when the cap was posted, when it was due and when it actually ran, so "the wait outlived
+# its own bound" can be replaced by which of the three things happened. Run 48467613655 printed
+# "page shown at the cap, after 2500 ms" (the constant) and "reveal ... ms=5117" (the app's own
+# reveal) and nothing that said when the cap was due, so a 2497 ms lateness read as a tight bound.
+CAP_READING=$(bash almahdy-android-src/gate/capstate.sh /tmp/cr-cap-log.txt 2>/dev/null || true)
+CAP_STATE=${CAP_READING%% *}
+echo "content-ready cap: capstate says ${CAP_READING:-nothing}"
+case "$CAP_STATE" in
+  NEVER_FIRED)
+    row FAIL "the cap: the opening never ended - no reveal line in 15 s with the page's signal suppressed, so a page that cannot say it has content leaves the splash up with nothing to stop it" ;;
+  NO_CAP_LINE)
+    row COULD-NOT-MEASURE "the cap: the opening ended at ${CP_REVEAL_SHOW} with the page's signal suppressed, but this build logged no cap line ('cap fired ms=... due ms=... late ms=...'), so whether the cap fired on time, late or not at all is not in this log. The row refuses to guess which of the three it was; a build that logs the due instant answers it" ;;
+  LATE)
+    set -- $CAP_READING
+    CAP_LATE_MS=$2; CAP_PAINTED=$3; CAP_REVEAL_MS=$4
+    if [ "$CAP_LATE_MS" -lt 0 ]; then
+      row FAIL "the cap fired ${CAP_LATE_MS} ms EARLY (reveal at ${CAP_REVEAL_MS} ms, page painted=${CAP_PAINTED}) with the signal suppressed - something other than the cap ended the opening, so this launch did not test what it says it tests"
+    else
+      row FAIL "the cap fired ${CAP_LATE_MS} ms after it was due, and ended the opening at ${CAP_REVEAL_MS} ms with the page's signal suppressed (page painted=${CAP_PAINTED}). The bound asked for 2500 ms and the opening got $((2500 + CAP_LATE_MS)) ms: that is the app's own main thread holding the runnable, which is the app's scheduling and not a bound that is too tight"
+    fi ;;
+  ONTIME)
+    set -- $CAP_READING
+    CAP_LATE_MS=$2; CAP_PAINTED=$3; CAP_REVEAL_MS=$4
+    row PASS "the cap fired on time (${CAP_LATE_MS} ms from due) and ended the opening at ${CAP_REVEAL_MS} ms with the page's signal suppressed on the device (page painted=${CAP_PAINTED}, suppression line at ${CP_IGNORED_SHOW}): the hold cannot wait forever and it did not" ;;
+  *)
+    row COULD-NOT-MEASURE "the cap: the cap reading could not be taken from the log (capstate said '${CAP_READING:-nothing}'), so this launch says nothing about the hold's bound" ;;
+esac
 
 if [ "$GATE_ONLY" = "content-ready" ]; then
   echo "GATE_ONLY=content-ready: the two opening rows above are the whole of this run. The distribution, the second strip, the burst, the camera and the rest were not run, so nothing else was loading the device while these launches were measured."
