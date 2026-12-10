@@ -512,3 +512,36 @@ And the rule that goes with it: a repair is a change, and a change needs the sam
 original. A row rebuilt to fix a fault is judged by the same test as the row that was written the
 first time - both directions, on planted evidence - not by the fact that it was written to fix
 something.
+
+## Rule thirteen: the cap is a valve, not a deadline
+
+The opening had a 2500 ms cap that lifted the cover when it fired. On the emulator that produced the
+worst possible result and it took a log to see it: run 48486379076 measured the page's first paint at
+4535 ms and its shell at 4627 ms, so the cap lifted the cover at 2500 ms onto a window that had not
+started drawing, and the person watched a blank screen for the remaining two seconds. The cap was
+doing the damage, not the page.
+
+So the cap no longer lifts the cover. The rule is now two separate things:
+
+- **The cover lifts on the page's own first signal, and only on that.** `keepSplashUp` returns
+  `!contentReady`; there is no elapsed-time clause left in it. A splash that lingers is not a defect.
+  A splash that lifts onto nothing is.
+- **The cap is a safety valve at 8000 ms.** It is set above the worst arrival measured on the slowest
+  thing we test on, so it cannot fire on a page that is merely slow. When it does fire it means the
+  page never spoke: the wrapper logs `the page never spoke: no signal from the page 8000 ms after
+  start (painted=... content=...)`, leaves the cover where it is, and the launch is not a measurement.
+  `capstate.sh` reads that as `CAP_NO_REVEAL` and the gate reports a loud could-not-measure naming how
+  long it waited. `CAP_AND_REVEAL` - the cover lifted without the page's word - is a red.
+
+The number that matters moved with the rule. The gate used to report the gap between the page's first
+paint and its content signal (2826 ms in run 48479753067), because the content signal caused the
+reveal. It now reports the gap between the cover lifting and the state landing, which should be near
+zero, and the cost shows up honestly as a longer cover - the shell-paint column. A row that reads a
+zero here has to be able to read a non-zero too, so the distribution rows judge the worst reveal-to-
+data gap over the cold launches and go red above 500 ms.
+
+`tests/valve-test.sh` proves both directions: a valve-fired log reads `CAP_NO_REVEAL`, a cover that
+lifted anyway reads `CAP_AND_REVEAL`, a log with no cap line reads `NO_CAP_LINE`, and the wrapper's
+own source is checked for a reveal call inside the cap block, for a time bound left in the hold, and
+for the 8000 ms value. Planted against the pre-valve wrapper it fails on all five.
+

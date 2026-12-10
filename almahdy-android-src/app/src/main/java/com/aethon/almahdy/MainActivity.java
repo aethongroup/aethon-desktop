@@ -122,8 +122,15 @@ public class MainActivity extends Activity {
     private volatile boolean revealed;
     /** Gate hook: a launch that must behave like a page which never signals, to prove the cap. */
     private volatile boolean ignoreContentReady;
-    /** The cap on the opening, in one place: the splash cannot outlast this, whatever the page says. */
-    private static final long SPLASH_CAP_MS = 2500;
+    /**
+     * The valve, not a deadline. The cover lifts on the page's own first signal and on nothing else;
+     * this number is only how long the wrapper waits before it says out loud that the page never
+     * spoke. It is set above the worst measured arrival on the slowest device this is tested on: on
+     * 10 December the emulator's WebView did not start the page until about 4.3 s after app start,
+     * and a 2500 ms cap therefore lifted the cover onto nothing for nearly three seconds on exactly
+     * the device that needed the cover most (run 48486379076).
+     */
+    private static final long SPLASH_CAP_MS = 8000;
     // A cream sheet over the WebView until the page has content. The WebView
     // stays visible (so it keeps compositing); the sheet is what the eye sees
     // instead of its black first surface.
@@ -428,11 +435,13 @@ public class MainActivity extends Activity {
                 long ranAt = SystemClock.uptimeMillis() - createdMs;
                 Log.i(TAG, "cap fired ms=" + ranAt + " due ms=" + capDueAt + " late ms="
                         + (ranAt - capDueAt) + " painted=" + pageCommitted + " content=" + contentReady);
-                Log.i(TAG, "page shown at the cap, after " + SPLASH_CAP_MS + " ms: painted="
-                        + pageCommitted + " content=" + contentReady);
-                pageCommitted = true;
-                contentReady = true;
-                revealPage();
+                // The valve. It does not lift the cover: lifting it here is what showed a blank
+                // window for nearly three seconds on a device whose page arrived at 4.3 s. A splash
+                // that lingers is not a defect; a splash that lifts onto nothing is. So the valve
+                // names the page that never spoke, and the cover stays where it is.
+                Log.i(TAG, "the page never spoke: no signal from the page " + SPLASH_CAP_MS
+                        + " ms after start (painted=" + pageCommitted + " content=" + contentReady
+                        + "), so the cover stays where it is and this launch is not a measurement");
             }
         }, SPLASH_CAP_MS);
 
@@ -1375,14 +1384,16 @@ public class MainActivity extends Activity {
                     new androidx.core.splashscreen.SplashScreen.KeepOnScreenCondition() {
                         @Override
                         public boolean shouldKeepOnScreen() {
-                            // Both signals, and the cap over both: the splash is held until the page
-                            // has painted and said it has content, and never past SPLASH_CAP_MS - so
-                            // the hold cannot outlive the cap even if the timed post never runs.
-                            return !(pageCommitted && contentReady)
-                                    && SystemClock.uptimeMillis() - createdMs < SPLASH_CAP_MS;
+                            // The page's own word, and nothing else. The time bound that used to be
+                            // here was the deadline this change removes: it ended the hold on
+                            // schedule whether or not the page had said anything, which is a splash
+                            // lifted onto a blank window. A hold with no end is only safe because the
+                            // page always speaks or the valve names it.
+                            return !contentReady;
                         }
                     });
-            Log.i(TAG, "splash held until the page says it has content, capped at " + SPLASH_CAP_MS + " ms");
+            Log.i(TAG, "splash held until the page says it has content; the " + SPLASH_CAP_MS
+                    + " ms valve only names a page that never spoke");
         } catch (Throwable t) {
             Log.i(TAG, "splash could not be held: " + t);
         }

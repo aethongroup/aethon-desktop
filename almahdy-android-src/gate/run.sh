@@ -930,6 +930,10 @@ done
 echo "content-ready: waited ${CR_WAITS} x 250 ms for the reveal line, then ${CR_MW} x 250 ms for the page's own markers (bound ${CR_MARK_WAIT} s)"
 grep -E 'pagepaint ms=|page painted ms=|shell ready ms=|data ready ms=|page shown at the cap|platform splash is released|cover fade starts|splash held until|probe=page build|probe=shellReady|probe=shell signal|probe=drawShell' /tmp/cr-log.txt | sed 's/^/content-ready: /' || true
 CR_NUM() { grep -m1 -oE "$1" /tmp/cr-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
+# The cap the build actually runs, read from the build's own line rather than assumed by the gate.
+CR_CAPVAL=$(CR_NUM 'cap posted ms=[0-9]+ due ms=[0-9]+ cap=[0-9]+')
+if [ -z "$CR_CAPVAL" ]; then CR_CAPVAL_SHOW="the build's cap (not logged)"; else CR_CAPVAL_SHOW="$CR_CAPVAL ms"; fi
+
 # The page now signals twice: the shell (its own frame on screen, which is what the wrapper reveals
 # on) and the data (the state rendered). The opening is judged by the shell, because that is what a
 # person sees; the data marker is its own row below.
@@ -937,11 +941,12 @@ CR_READY=$(CR_NUM 'shell ready ms=[0-9]+')
 CR_DATA=$(CR_NUM 'data ready ms=[0-9]+')
 CR_PAINT=$(CR_NUM 'pagepaint ms=[0-9]+')
 CR_REVEAL=$(CR_NUM '(platform splash is released|cover fade starts) ms=[0-9]+')
-# A count of the cap's own line in the log that was just read - never a default standing in for a
-# missing input. It is not consulted at all when the log could not be read: the first branch below
-# answers that case as could-not-measure, and says so.
-CR_CAP=0
-if grep -q 'page shown at the cap' /tmp/cr-log.txt 2>/dev/null; then CR_CAP=1; fi
+# A count of the valve's own line in the log that was just read - never a default standing in for a
+# missing input. It is not consulted at all when the log could not be read: the branch below answers
+# that case as could-not-measure, and says so. The valve does not lift the cover any more, so this is
+# the only line a page that never spoke leaves behind.
+CR_VALVE=0
+if grep -q 'the page never spoke' /tmp/cr-log.txt 2>/dev/null; then CR_VALVE=1; fi
 # What each number is called when it is not there. Written out in both directions rather than as a
 # shell fallback: a fallback prints a word that reads like a measurement, and the whole point of
 # these rows is that a value nothing measured must never look like one.
@@ -949,7 +954,7 @@ if [ -z "$CR_PAINT" ]; then CR_PAINT_SHOW="no paint line"; else CR_PAINT_SHOW="$
 if [ -z "$CR_READY" ]; then CR_READY_SHOW="no shell line"; else CR_READY_SHOW="$CR_READY ms"; fi
 if [ -z "$CR_DATA" ]; then CR_DATA_SHOW="no data line"; else CR_DATA_SHOW="$CR_DATA ms"; fi
 if [ -z "$CR_REVEAL" ]; then CR_REVEAL_SHOW="no reveal line"; else CR_REVEAL_SHOW="$CR_REVEAL ms"; fi
-echo "content-ready: painted ${CR_PAINT_SHOW}, the page said its shell was up at ${CR_READY_SHOW}, the state landed at ${CR_DATA_SHOW}, the opening ended at ${CR_REVEAL_SHOW}, the cap line appears ${CR_CAP} time(s)"
+echo "content-ready: painted ${CR_PAINT_SHOW}, the page said its shell was up at ${CR_READY_SHOW}, the state landed at ${CR_DATA_SHOW}, the opening ended at ${CR_REVEAL_SHOW}, the valve line appears ${CR_VALVE} time(s)"
 # The ANR state of THIS launch, read before the rows that judge it. The only ANR read in the script
 # sat at the cold-start block, far below these rows, so both of them came back could-not-measure on
 # run 48475119096 with "anr_check set nothing" - a row refusing on every run because of where it sat,
@@ -987,6 +992,11 @@ elif [ "$(anr_state)" = "VOIDS" ]; then
   # a launch. Run 48469486656 raised an ANR at 04:11:04.724 inside the strip's window and this row
   # came back FAIL at 3857 ms, which read as the page's signal never arriving.
   row COULD-NOT-MEASURE "$(inp "launch log:read", "ANR state:read")" "the opening: the app raised an ANR while the strip was loading the device (its time and the window it fell in are above), so this launch was not measured - the page's paint, its content signal and the reveal are printed above and none of them is judged"
+elif [ "$CR_VALVE" -gt 0 ] && [ -z "$CR_REVEAL" ]; then
+  # The valve, not a deadline: the page never spoke, so the cover never lifted and nothing was shown
+  # onto an empty window. This is not a red - the app did the right thing by staying on its splash -
+  # but it is not a measurement of the opening either, and it says how long the wrapper waited.
+  row COULD-NOT-MEASURE "$(inp "launch log:read", "shell marker:refused")" "the opening: the page never spoke - the valve fired at ${CR_CAPVAL_SHOW} and the cover stayed where it was, so this launch shows no opening at all and is not a measurement of one (painted ${CR_PAINT_SHOW}, shell ${CR_READY_SHOW}). The app was on its splash the whole time, which is the shape this valve exists to make visible"
 elif [ -z "$CR_REVEAL" ]; then
   row COULD-NOT-MEASURE "$(inp "launch log:refused")" "the opening: the app's log carried no reveal line in 15 s, so nothing here says whether the opening ended at all (painted ${CR_PAINT_SHOW}, shell ${CR_READY_SHOW})"
 elif [ -z "$CR_READY" ]; then
@@ -995,10 +1005,8 @@ elif [ -z "$CR_READY" ]; then
   # the skeleton was never observed here, and a red that names a symptom it did not see points the next
   # person at the wrong thing.
   row FAIL "$(inp "launch log:read", "paint line:refused", "shell marker:refused")" "the opening: the page never said its shell was up and the wrapper logged no paint line either, so the cap ended the opening at ${CR_REVEAL} ms (painted ${CR_PAINT_SHOW}, shell ${CR_READY_SHOW}). The page's own signal did not reach the wrapper; what was on screen behind the mark is not something this log says"
-elif [ "$CR_CAP" -gt 0 ]; then
-  row FAIL "$(inp "launch log:read")" "the opening: the cap ended it at ${CR_REVEAL} ms although the page only said its shell was up at ${CR_READY} ms - the page is slower than the 2500 ms cap, so for $((CR_READY - CR_REVEAL)) ms the opening was over and the page had not yet said its shell was up"
 elif [ "$CR_REVEAL" -ge "$CR_READY" ]; then
-  row PASS "$(inp "launch log:read")" "the opening ended on the page's own word: it said its shell was up at ${CR_READY} ms, the opening ended at ${CR_REVEAL} ms, $((CR_REVEAL - CR_READY)) ms later, before the 2500 ms cap (the page painted at ${CR_PAINT_SHOW}, and this row is the distance from the shell signal, not from the paint)"
+  row PASS "$(inp "launch log:read")" "the opening ended on the page's own word: it said its shell was up at ${CR_READY} ms, the opening ended at ${CR_REVEAL} ms, $((CR_REVEAL - CR_READY)) ms later, with the valve at ${CR_CAPVAL_SHOW} (the page painted at ${CR_PAINT_SHOW}, and this row is the distance from the shell signal, not from the paint)"
 else
   row FAIL "$(inp "launch log:read")" "the opening ended at ${CR_REVEAL} ms, before the page said its shell was up at ${CR_READY} ms - something other than the page's signal ended it"
 fi
@@ -1024,14 +1032,17 @@ else
   row PASS "$(inp "launch log:read")" "the data marker landed at ${CR_DATA} ms, $((CR_DATA - CR_READY)) ms after the shell marker at ${CR_READY} ms: the frame was on screen first and the numbers arrived behind it, which is the wait that used to be in front of the person"
 fi
 
-# Direction two: the signal is suppressed on the device, so the cap has to end the opening. This is
-# the launch that fails if the hold can only ever wait.
+# Direction two: the page's signal is suppressed on the device, so the cover must never lift and the
+# valve must name the page that never spoke. This is the launch that fails if the cover can lift
+# without the page's own word.
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -W -n "$ACT" --ez aethon_ignore_content_ready true >/tmp/cr-cap-start.txt 2>&1 || true
+# With the signal suppressed the cover does not lift, so there is no reveal line to wait for: the
+# valve's own line is the event, and the wait is bounded by the valve's 8 s plus room for a slow box.
 CR_CAP_WAITS=0
 while [ "$CR_CAP_WAITS" -lt 60 ]; do
-  if adb logcat -d -s "$CR_TAG" 2>/dev/null | grep -qE 'platform splash is released ms=|cover fade starts ms='; then break; fi
+  if adb logcat -d -s "$CR_TAG" 2>/dev/null | grep -qE 'the page never spoke|platform splash is released ms=|cover fade starts ms='; then break; fi
   CR_CAP_WAITS=$((CR_CAP_WAITS + 1))
   sleep 0.25
 done
@@ -1043,8 +1054,8 @@ while [ "$CP_MW" -lt $((CR_MARK_WAIT * 4)) ]; do
   sleep 0.25
   adb logcat -d -s "$CR_TAG" >/tmp/cr-cap-log.txt 2>/dev/null || true
 done
-echo "content-ready cap: waited ${CR_CAP_WAITS} x 250 ms for the reveal line, then ${CP_MW} x 250 ms for the suppressed signal"
-grep -E 'shell ready ignored by request|data ready ms=|page shown at the cap|platform splash is released|cover fade starts|probe=page build|probe=shellReady|probe=shell signal|probe=drawShell' /tmp/cr-cap-log.txt | sed 's/^/content-ready cap: /' || true
+echo "content-ready cap: waited ${CR_CAP_WAITS} x 250 ms for the valve or a reveal, then ${CP_MW} x 250 ms for the suppressed signal"
+grep -E 'shell ready ignored by request|data ready ms=|the page never spoke|cap fired ms=|platform splash is released|cover fade starts|probe=page build|probe=shellReady|probe=shell signal|probe=drawShell' /tmp/cr-cap-log.txt | sed 's/^/content-ready cap: /' || true
 CP_NUM() { grep -m1 -oE "$1" /tmp/cr-cap-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
 CP_IGNORED=$(CP_NUM 'shell ready ignored by request ms=[0-9]+')
 CP_REVEAL=$(CP_NUM '(platform splash is released|cover fade starts) ms=[0-9]+')
@@ -1070,29 +1081,29 @@ echo "content-ready cap: capstate says ${CAP_READING:-nothing}"
 if [ "$LAUNCH_MACHINE" = "starved" ]; then CAP_STATE=STARVED; fi
 case "$CAP_STATE" in
   STARVED)
-    row COULD-NOT-RUN "$(inp "strip cadence:read")" "the cap: this machine sampled at ${STRIP_RATE} ms per frame (the bound is ${LAUNCH_RATE_MAX} ms), so the cap's instants come from a launch nothing could resolve - they are printed above and none of them is judged. Not a finding about the app" ;;
+    row COULD-NOT-RUN "$(inp "strip cadence:read")" "the valve: this machine sampled at ${STRIP_RATE} ms per frame (the bound is ${LAUNCH_RATE_MAX} ms), so the valve's instants come from a launch nothing could resolve - they are printed above and none of them is judged. Not a finding about the app" ;;
   ANR_UNREAD)
-    row COULD-NOT-MEASURE "$(inp "cap log:read", "ANR state:refused")" "the cap: whether this launch raised an ANR was never read (anr_check set nothing), so the cap's instants above come from a launch whose ANR state is unknown and none of them is judged" ;;
+    row COULD-NOT-MEASURE "$(inp "cap log:read", "ANR state:refused")" "the valve: whether this launch raised an ANR was never read (anr_check set nothing), so the valve's instants above come from a launch whose ANR state is unknown and none of them is judged" ;;
   ANR_VOID)
-    row COULD-NOT-MEASURE "$(inp "cap log:read", "ANR state:read")" "the cap: the app raised an ANR while the strip was loading the device (its time and window are above), so the launch this reading came from was not measured - the cap's instants are printed above and none of them is judged" ;;
-  NEVER_FIRED)
-    row FAIL "$(inp "cap log:refused")" "the cap: the opening never ended - no reveal line in 15 s with the page's signal suppressed, so a page that cannot say it has content leaves the splash up with nothing to stop it" ;;
-  NO_CAP_LINE)
-    row COULD-NOT-MEASURE "$(inp "cap log:read", "cap line:refused")" "the cap: the opening ended at ${CP_REVEAL_SHOW} with the page's signal suppressed, but this build logged no cap line ('cap fired ms=... due ms=... late ms=...'), so whether the cap fired on time, late or not at all is not in this log. The row refuses to guess which of the three it was; a build that logs the due instant answers it" ;;
-  LATE)
+    row COULD-NOT-MEASURE "$(inp "cap log:read", "ANR state:read")" "the valve: the app raised an ANR while the strip was loading the device (its time and window are above), so the launch this reading came from was not measured - the valve's instants are printed above and none of them is judged" ;;
+  CAP_NO_REVEAL)
     set -- $CAP_READING
-    CAP_LATE_MS=$2; CAP_PAINTED=$3; CAP_REVEAL_MS=$4
-    if [ "$CAP_LATE_MS" -lt 0 ]; then
-      row FAIL "$(inp "cap log:read")" "the cap fired ${CAP_LATE_MS} ms EARLY (reveal at ${CAP_REVEAL_MS} ms, page painted=${CAP_PAINTED}) with the signal suppressed - something other than the cap ended the opening, so this launch did not test what it says it tests"
+    CAP_LATE_MS=$2; CAP_PAINTED=$3
+    if [ "$CAP_LATE_MS" -gt 500 ]; then
+      row FAIL "$(inp "cap log:read")" "the valve fired ${CAP_LATE_MS} ms after it was due with the page's signal suppressed (page painted=${CAP_PAINTED}), and the cover never lifted, which is right - but the valve ran late by the app's own main thread holding the runnable, so the wait it names is longer than the wait it was set to"
+    elif [ "$CAP_LATE_MS" -lt -500 ]; then
+      row FAIL "$(inp "cap log:read")" "the valve fired ${CAP_LATE_MS} ms EARLY with the page's signal suppressed (page painted=${CAP_PAINTED}) - a wait shorter than the one it was set to is not the valve that was written"
     else
-      row FAIL "$(inp "cap log:read")" "the cap fired ${CAP_LATE_MS} ms after it was due, and ended the opening at ${CAP_REVEAL_MS} ms with the page's signal suppressed (page painted=${CAP_PAINTED}). The bound asked for 2500 ms and the opening got $((2500 + CAP_LATE_MS)) ms: that is the app's own main thread holding the runnable, which is the app's scheduling and not a bound that is too tight"
+      row PASS "$(inp "cap log:read")" "with the page's signal suppressed on the device the cover never lifted, and the valve named the page at ${CR_CAPVAL_SHOW} (${CAP_LATE_MS} ms from due, page painted=${CAP_PAINTED}, suppression line at ${CP_IGNORED_SHOW}): the cover lifts on the page's own word and on nothing else, and a page that never speaks leaves a splash, not a blank window"
     fi ;;
-  ONTIME)
+  CAP_AND_REVEAL)
     set -- $CAP_READING
-    CAP_LATE_MS=$2; CAP_PAINTED=$3; CAP_REVEAL_MS=$4
-    row PASS "$(inp "cap log:read")" "the cap fired on time (${CAP_LATE_MS} ms from due) and ended the opening at ${CAP_REVEAL_MS} ms with the page's signal suppressed on the device (page painted=${CAP_PAINTED}, suppression line at ${CP_IGNORED_SHOW}): the hold cannot wait forever and it did not" ;;
+    CAP_LATE_MS=$2; CAP_PAINTED=$3; CP_REVEAL_MS=$4
+    row FAIL "$(inp "cap log:read")" "the cover lifted at ${CP_REVEAL_MS} ms although the page's signal was suppressed and the valve fired at ${CR_CAPVAL_SHOW} (${CAP_LATE_MS} ms from due, page painted=${CAP_PAINTED}): something other than the page's own word lifted it, and that is the blank window this change removes" ;;
+  NO_CAP_LINE)
+    row COULD-NOT-MEASURE "$(inp "cap log:read", "cap line:refused")" "the valve: with the page's signal suppressed the log carried no cap line ('cap fired ms=... due ms=... late ms=...') and no reveal, so whether the valve fired at all is not in this log. The row refuses to guess" ;;
   *)
-    row COULD-NOT-MEASURE "$(inp "cap log:refused")" "the cap: the cap reading could not be taken from the log (capstate said '${CAP_READING:-nothing}'), so this launch says nothing about the hold's bound" ;;
+    row COULD-NOT-MEASURE "$(inp "cap log:refused")" "the valve: the reading could not be taken from the log (capstate said '${CAP_READING:-nothing}'), so this launch says nothing about the valve" ;;
 esac
 
 if [ "$GATE_ONLY" = "content-ready" ]; then
@@ -1123,6 +1134,7 @@ DIST_READY=""
 DIST_REVEAL=""
 DIST_CAP=""
 DIST_GAP_MAX=""
+DIST_RD_MAX=""
 for DIST_K in 1 2 3 4 5; do DIST_P[$DIST_K]=""; DIST_R[$DIST_K]=""; DIST_D[$DIST_K]=""; DIST_V[$DIST_K]=""; done
 while [ "$DIST_I" -lt "$DIST_N" ]; do
   DIST_I=$((DIST_I + 1))
@@ -1132,7 +1144,7 @@ while [ "$DIST_I" -lt "$DIST_N" ]; do
   adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
   DIST_W=0
   while [ "$DIST_W" -lt 60 ]; do
-    if adb logcat -d -s "$CR_TAG" 2>/dev/null | grep -qE 'platform splash is released ms=|cover fade starts ms='; then break; fi
+    if adb logcat -d -s "$CR_TAG" 2>/dev/null | grep -qE 'platform splash is released ms=|cover fade starts ms=|the page never spoke'; then break; fi
     DIST_W=$((DIST_W + 1))
     sleep 0.25
   done
@@ -1157,17 +1169,25 @@ while [ "$DIST_I" -lt "$DIST_N" ]; do
     D_GAP=$((D_R - D_P))
     if [ -z "$DIST_GAP_MAX" ] || [ "$D_GAP" -gt "$DIST_GAP_MAX" ]; then DIST_GAP_MAX="$D_GAP"; fi
   fi
+  # The number that matters now: how long the cover was off before the state was on screen. It used
+  # to be the whole state round-trip (2826 ms, run 48479753067) because the data marker caused the
+  # reveal; with the cover lifting on the shell it should be close to nothing, and the price is a
+  # longer cover, which the shell-paint column carries.
+  if [ -n "$D_D" ] && [ -n "$D_V" ]; then
+    D_GAPRD=$((D_D - D_V))
+    if [ -z "$DIST_RD_MAX" ] || [ "$D_GAPRD" -gt "$DIST_RD_MAX" ]; then DIST_RD_MAX="$D_GAPRD"; fi
+  fi
 done
 echo "cap distribution, per cold launch (milliseconds from app start):"
-printf '  %-7s %-10s %-10s %-10s %-10s %-14s %s\n' launch paint shell data reveal shell-paint reveal-shell
+printf '  %-7s %-10s %-10s %-10s %-10s %-14s %s\n' launch paint shell data reveal shell-paint reveal-data
 for DIST_K in 1 2 3 4 5; do
   GAP_PR="not read"
   GAP_RV="not read"
   if [ -n "${DIST_P[$DIST_K]}" ] && [ -n "${DIST_R[$DIST_K]}" ]; then
     GAP_PR=$(( ${DIST_R[$DIST_K]} - ${DIST_P[$DIST_K]} ))
   fi
-  if [ -n "${DIST_R[$DIST_K]}" ] && [ -n "${DIST_V[$DIST_K]}" ]; then
-    GAP_RV=$(( ${DIST_V[$DIST_K]} - ${DIST_R[$DIST_K]} ))
+  if [ -n "${DIST_D[$DIST_K]}" ] && [ -n "${DIST_V[$DIST_K]}" ]; then
+    GAP_RV=$(( ${DIST_D[$DIST_K]} - ${DIST_V[$DIST_K]} ))
   fi
   printf '  %-7s %-10s %-10s %-10s %-10s %-14s %s\n' "$DIST_K" "$(dist_cell "${DIST_P[$DIST_K]}")" \
     "$(dist_cell "${DIST_R[$DIST_K]}")" "$(dist_cell "${DIST_D[$DIST_K]}")" "$(dist_cell "${DIST_V[$DIST_K]}")" "$GAP_PR" "$GAP_RV"
@@ -1185,15 +1205,16 @@ if [ -n "$DIST_READY" ]; then DIST_READY_SHOW="$DIST_READY"; else DIST_READY_SHO
 if [ -n "$DIST_REVEAL" ]; then DIST_REVEAL_SHOW="$DIST_REVEAL"; else DIST_REVEAL_SHOW=" no reading"; fi
 if [ -n "$DIST_CAP" ]; then DIST_CAP_SHOW="$DIST_CAP ms"; else DIST_CAP_SHOW="not logged by this build"; fi
 if [ -n "$DIST_GAP_MAX" ]; then DIST_GAP_SHOW="${DIST_GAP_MAX} ms"; else DIST_GAP_SHOW="not measurable"; fi
-echo "cap distribution: ${DIST_N} cold launches; paint readings (${DIST_PAINT_N}):${DIST_PAINT_SHOW}; content readings (${DIST_READY_N}):${DIST_READY_SHOW}; reveal readings (${DIST_REVEAL_N}):${DIST_REVEAL_SHOW}; the build's own cap: ${DIST_CAP_SHOW}; the hold buys him up to ${DIST_GAP_SHOW} between the page's first paint and its content signal"
+if [ -n "$DIST_RD_MAX" ]; then DIST_RD_SHOW="${DIST_RD_MAX} ms"; else DIST_RD_SHOW="not measurable"; fi
+echo "cover and state, ${DIST_N} cold launches: paint readings (${DIST_PAINT_N}):${DIST_PAINT_SHOW}; shell readings (${DIST_READY_N}):${DIST_READY_SHOW}; reveal readings (${DIST_REVEAL_N}):${DIST_REVEAL_SHOW}; the valve: ${DIST_CAP_SHOW}; the cover was held up to ${DIST_GAP_SHOW} between the page's first paint and its shell; the worst gap between the cover lifting and the state landing was ${DIST_RD_SHOW}"
 if [ "$DIST_READY_N" -lt "$DIST_N" ]; then
-  row COULD-NOT-MEASURE "$(inp "cold launch readings:refused")" "the cap's distribution: only ${DIST_READY_N} of ${DIST_N} cold launches produced a content line, so the cap cannot be set from this set of readings (paint readings:${DIST_PAINT_SHOW}, content readings:${DIST_READY_SHOW}, reveal readings:${DIST_REVEAL_SHOW})"
-elif [ -z "$DIST_CAP" ]; then
-  row COULD-NOT-MEASURE "$(inp "cold launch readings:read", "cap number:refused")" "the cap's distribution: the app never logged the cap it runs, so the number this build uses is unknown and the content readings${DIST_READY_SHOW} cannot be compared with it"
-elif [ "$DIST_READY_MAX" -gt "$DIST_CAP" ]; then
-  row FAIL "$(inp "cold launch readings:read", "cap number:read")" "the cap is ${DIST_CAP} ms and the page said it had content at ${DIST_READY_MAX} ms on the worst of ${DIST_N} cold launches (content readings${DIST_READY_SHOW}), so the cap ends the opening before the page can say anything: it is the mechanism, not a failsafe"
+  row COULD-NOT-MEASURE "$(inp "cold launch readings:refused")" "the cover and the state: only ${DIST_READY_N} of ${DIST_N} cold launches produced a shell line, so the gap this change exists to close cannot be read from this set (paint readings:${DIST_PAINT_SHOW}, shell readings:${DIST_READY_SHOW}, reveal readings:${DIST_REVEAL_SHOW})"
+elif [ -z "$DIST_RD_MAX" ]; then
+  row COULD-NOT-MEASURE "$(inp "cold launch readings:read", "reveal or data line:refused")" "the cover and the state: no cold launch produced both a reveal line and a data line, so the gap between the cover lifting and the state landing was not measured (reveal readings:${DIST_REVEAL_SHOW}, shell readings:${DIST_READY_SHOW})"
+elif [ "$DIST_RD_MAX" -le 500 ]; then
+  row PASS "$(inp "cold launch readings:read")" "the cover lifted on the page's shell and the state landed ${DIST_RD_SHOW} behind it at worst over ${DIST_N} cold launches (shell readings${DIST_READY_SHOW}, reveal readings${DIST_REVEAL_SHOW}), against the 2826 ms this gap was before the change; the price is a cover held up to ${DIST_GAP_SHOW} until the shell, which is the honest trade"
 else
-  row PASS "$(inp "cold launch readings:read", "cap number:read")" "the cap is ${DIST_CAP} ms and the page said it had content at ${DIST_READY_MAX} ms on the worst of ${DIST_N} cold launches (content readings${DIST_READY_SHOW}; paint readings${DIST_PAINT_SHOW}), so the cap has $((DIST_CAP - DIST_READY_MAX)) ms of headroom over the worst launch and does not fire on a normal one"
+  row FAIL "$(inp "cold launch readings:read")" "the cover lifted and the state landed ${DIST_RD_SHOW} behind it at worst over ${DIST_N} cold launches (shell readings${DIST_READY_SHOW}, reveal readings${DIST_REVEAL_SHOW}), which is still the state round-trip in front of a person rather than behind the frame"
 fi
 
 
