@@ -99,6 +99,8 @@ if (selfTest) {
     ['tmpguard.yml', 'run: |\n  bash /tmp/guard/publish-release-asset.sh "$TAG" *.dmg\n', 1, '/tmp/guard with no fetch'],
     ['tmpguard2.yml', 'run: |\n  gh api "repos/o/r/contents/tools/release/publish-release-asset.sh?ref=main" > /tmp/guard/publish-release-asset.sh\n  bash /tmp/guard/publish-release-asset.sh "$TAG" *.dmg\n', 0, '/tmp/guard after a fetch from main'],
     ['frozen.yml', 'run: |\n  bash tools/release/publish-release-asset.sh x\n', 0, 'a frozen pre-existing call site'],
+    // defaulted-input-ok: this fallback is the fixture under test - a workflow body written into a temp
+    // tree to prove the publisher rule accepts the anchored form. Nothing here reads the value.
     ['fallback.yml', 'run: |\n  bash "${GITHUB_WORKSPACE:-$(git rev-parse --show-toplevel)}/tools/release/publish-release-asset.sh" "$TAG" *.dmg\n', 0, 'the GITHUB_WORKSPACE fallback form'],
     ['comment.yml', 'run: |\n  # never call tools/release/publish-release-asset.sh this way\n  bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" a\n', 0, 'a comment naming the file'],
   ];

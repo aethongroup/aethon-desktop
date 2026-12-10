@@ -26,6 +26,13 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# Assert the tools this script cannot work without, before it reads anything out of them. Without this, a
+# runner that has no gh gets an empty asset list back from a call whose failure 2>/dev/null swallows, and
+# an empty list reads as "no published build at this version" - a verdict about a release produced by a
+# tool that was never there. A missing tool is not a fact about the release.
+command -v gh >/dev/null 2>&1 || { echo "version-has-release: gh is not on PATH, so nothing about the release was measured"; exit 3; }
+command -v jq >/dev/null 2>&1 || { echo "version-has-release: jq is not on PATH, so nothing about the release was measured"; exit 3; }
+
 TAG="${PRODUCT}-android-v${VERSION}"
 
 # Which platforms carry a build at this version. Three separate facts, printed on every run whether the
