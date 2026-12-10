@@ -150,6 +150,52 @@ export function planAssets({ existing, assetName, wantSha, existingPair, wantPai
   return { refuse: why.join('; '), remove, needZip };
 }
 
+/* Every release, so a guard can look past the one tag it is about to write. Bounded on purpose: the
+   repository holds a few hundred releases and the pages are cheap, but a scan that walked forever would
+   turn a publish into a hang. */
+async function listReleases({ repo, token, maxPages = 10 }) {
+  const out = [];
+  for (let page = 1; page <= maxPages; page++) {
+    const batch = await gh(`/repos/${repo}/releases?per_page=100&page=${page}`, { token }).catch(() => null);
+    if (!Array.isArray(batch) || batch.length === 0) break;
+    out.push(...batch);
+    if (batch.length < 100) break;
+  }
+  return out;
+}
+
+/* planAssets only looks at the tag this deploy is about to write, and the tag carries the pair - so two
+   tags naming the same pair are two names for one promise, and nothing compared them. On 9 December
+   lucid-web-vfb7d905 and lucid-web-vfb7d905-s72227a6 both recorded build vfb7d905 / server v72227a6 and
+   carried different bytes: 240 files each, one of them version.json, 1.9.97 against 1.9.99. The older tag
+   is the one without the server suffix, cut before the pair was part of the name, so the guard's own tag
+   never met it. This is the rule as written, applied across every tag that names the same build. */
+export function siblingTags({ releases, product, build, tag }) {
+  const want = new RegExp(`^${product}-web-v${build}(?:-s[0-9a-z_-]+)?$`);
+  return (releases || []).filter(r => r && typeof r.tag_name === 'string' && r.tag_name !== tag && want.test(r.tag_name));
+}
+
+export function planSiblings({ siblings, wantPair, assetName, wantSha }) {
+  const why = [];
+  for (const rel of siblings || []) {
+    /* The pair a release records about itself decides this, not the shape of its name: a moved server is
+       a different pair and a different tag, which the tree allows on purpose. */
+    const pair = pairFromBody(rel.body);
+    if (pair.build !== wantPair.build || (pair.server || '') !== (wantPair.server || '')) continue;
+    const a = (rel.assets || []).find(x => x && x.name === assetName);
+    if (!a) continue;
+    const have = String(a.digest || '').replace(/^sha256:/, '');
+    if (!have) {
+      why.push(`${rel.tag_name} records the same (build, server) pair and carries ${assetName} with no digest reported, so whether it is the same file cannot be told; refusing rather than assuming it matches`);
+      continue;
+    }
+    if (have !== wantSha) {
+      why.push(`${rel.tag_name} records the same (build, server) pair and carries ${assetName} with sha256 ${have}, while this deploy would put sha256 ${wantSha} under that name; one pair is one promise about bytes, so both tags cannot stand - one of them has to go first`);
+    }
+  }
+  return { refuse: why.join('; ') };
+}
+
 /* Every removal is a hole in the release until an upload fills it, and the holes are made first. On 9
    December a deploy died between the two and left lucid-web-vf1764be carrying a zip with no
    SHA256SUMS.txt: a file anyone can download and nobody can verify. "The next deploy restores it" makes
@@ -299,6 +345,16 @@ async function main() {
     process.exit(1);
   }
   const sums = Buffer.from(`${wantSha}  ${assetName}\n`, 'utf8');
+  /* Before anything is written: does another tag already promise this same pair with different bytes? */
+  const sib = planSiblings({
+    siblings: siblingTags({ releases: await listReleases({ repo, token }), product, build, tag }),
+    wantPair: { build: 'v' + build, server: server || '' },
+    assetName, wantSha,
+  });
+  if (sib.refuse) {
+    console.log('[web-release] FAIL: ' + sib.refuse);
+    process.exit(1);
+  }
   try {
     await applyAssets({
       assetName, bytes: plan.needZip ? bytes : null, sums, remove: plan.remove,
@@ -410,6 +466,37 @@ async function selftest() {
       (refuse ? got.refuse.length > 0 : got.refuse === '');
     if (!ok) failed++;
     console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} -> upload ${got.needZip} remove ${got.remove.length} refuse "${got.refuse}"`);
+  }
+  /* The same pair under two names. planAssets cannot see this because it only ever reads the tag it is
+     about to write; the real shape of the 9 December fault is the first case below - an older tag with no
+     server suffix whose body records the pair anyway. */
+  const sibReleases = [
+    { tag_name: 'lucid-web-v814', body: 'lucid web build v814, server v72227a6. Published', assets: [{ name: A, digest: 'sha256:bb' }] },
+    { tag_name: 'lucid-web-v814-s72227a6', body: 'lucid web build v814, server v72227a6. Published', assets: [{ name: A, digest: 'sha256:aa' }] },
+    { tag_name: 'lucid-web-v814-s0212d1c', body: 'lucid web build v814, server v0212d1c. Published', assets: [{ name: A, digest: 'sha256:cc' }] },
+    { tag_name: 'lucid-web-v814-snone', body: 'lucid web build v814, server none. Published', assets: [{ name: A, digest: 'sha256:' }] },
+  ];
+  const sibCases = [
+    ['an older tag with no server suffix, same pair, other bytes, refuses and names both tags',
+      sibReleases, 'lucid-web-v814-s72227a6', 'aa', 'v72227a6', true, ['lucid-web-v814', 'sha256 bb', 'sha256 aa']],
+    ['a sibling carrying these exact bytes does not refuse',
+      sibReleases, 'lucid-web-v814-s72227a6', 'bb', 'v72227a6', false, []],
+    ['a moved server is a different pair, so its tag is not a sibling',
+      sibReleases, 'lucid-web-v814-s0212d1c', 'ee', 'v0212d1c', false, []],
+    ['a sibling with no digest reported refuses rather than assume',
+      [{ tag_name: 'lucid-web-v814', body: 'lucid web build v814, server v72227a6. Published', assets: [{ name: A, digest: '' }] }],
+      'lucid-web-v814-s72227a6', 'aa', 'v72227a6', true, ['no digest reported']],
+  ];
+  for (const [name, releases, tag, wantSha, wantServer, refuse, needles] of sibCases) {
+    const got = planSiblings({
+      siblings: siblingTags({ releases, product: 'lucid', build: '814', tag }),
+      wantPair: { build: 'v814', server: wantServer }, assetName: A, wantSha,
+    });
+    const refused = got.refuse.length > 0;
+    const missing = needles.filter(n => !got.refuse.includes(n));
+    const ok = refused === refuse && missing.length === 0;
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} -> refuse "${got.refuse}"${missing.length ? ' MISSING ' + missing.join(',') : ''}`);
   }
   const bodyCases = [
     ['a body that records the pair', 'lucid web build v814, server v72227a6. Published by the product\'s web deploy', { build: 'v814', server: 'v72227a6' }],
