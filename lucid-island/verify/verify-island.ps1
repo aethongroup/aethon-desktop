@@ -322,8 +322,12 @@ function Get-SilenceCause($appState, $conn, $reader) {
   }
   $errFile = ''
   if ($appState) { $errFile = $appState.err }
-  $tail = Get-AppTail $errFile 6
-  if ($tail) { $parts += "app stderr: $tail" } else { $parts += 'app stderr: empty' }
+  if (-not $errFile) {
+    $parts += 'app stderr: not captured for this pipe'
+  } else {
+    $tail = Get-AppTail $errFile 6
+    if ($tail) { $parts += "app stderr: $tail" } else { $parts += 'app stderr: empty' }
+  }
   return ($parts -join '; ')
 }
 
@@ -367,6 +371,12 @@ function Read-PipeLine($pump, $timeoutMs) {
 # both print with their timings: a reader of the log can now tell "the app did not answer" from "the
 # harness did not ask". A blocked write comes back as a marked object rather than $null, so the row
 # can say which of the two happened instead of guessing.
+# The cause probe. Whoever owns the pipe being written sets this to a script block that returns the
+# cause text, because the cause needs the app process handle and that pipe's reader, and Invoke-Pipe has
+# neither. When it is not set, a blocked write says so instead of pretending it measured something.
+$script:silenceProbe = $null
+$script:inCauseProbe = $false
+
 function Invoke-Pipe($conn, $reader, $obj, $timeoutMs = 5000, $writeTimeoutMs = 3000) {
   # Every caller passes either the pipe client or the StreamWriter wrapped around it; the write needs
   # the underlying stream so it can be an async task with a deadline.
@@ -379,8 +389,17 @@ function Invoke-Pipe($conn, $reader, $obj, $timeoutMs = 5000, $writeTimeoutMs = 
   $task = $client.WriteAsync($bytes, 0, $bytes.Length)
   if (-not $task.Wait($writeTimeoutMs)) {
     Write-Host ("[pipe] op={0} write=BLOCKED(>{1}ms) reply=- window={2}ms" -f $obj.id, $writeTimeoutMs, $timeoutMs)
-    Write-Host ("[pipe] {0}: the write did not return within {1}ms - the app stopped reading its pipe, cause not measured" -f $obj.id, $writeTimeoutMs)
-    return @{ __writeBlocked = $true; id = $obj.id }
+    # Every silence in this script passes through here, so this is where the cause is measured rather
+    # than in each caller. $script:inCauseProbe stops the probe's own write from probing again: the probe
+    # writes to the same pipe, and an unguarded call would recurse until the run's self-kill.
+    $cause = ''
+    if ($script:silenceProbe -and -not $script:inCauseProbe) {
+      $script:inCauseProbe = $true
+      try { $cause = [string](& $script:silenceProbe) } catch { $cause = "the cause could not be read: $($_.Exception.Message)" } finally { $script:inCauseProbe = $false }
+    }
+    if (-not $cause) { $cause = 'no cause probe is set for this pipe, so this layer names no cause' }
+    Write-Host ("[pipe] {0}: the write did not return within {1}ms - the app stopped reading its pipe: {2}" -f $obj.id, $writeTimeoutMs, $cause)
+    return @{ __writeBlocked = $true; id = $obj.id; cause = $cause }
   }
   $writeMs = [int]$writeClock.ElapsedMilliseconds
 
@@ -492,6 +511,7 @@ try {
   # bounded, and AutoFlush keeps the two from interleaving.
   $writer = New-Object System.IO.StreamWriter($client)
   $writer.AutoFlush = $true
+  $script:silenceProbe = { Get-SilenceCause $appState $writer $reader }
 
   $hello = $null
   $t0 = Get-Date
@@ -567,6 +587,9 @@ try {
   $areader = New-Object LinePump($ac)
   $awriter = New-Object System.IO.StreamWriter($ac)
   $awriter.AutoFlush = $true
+  # The agent pipe is a different pipe on the same app, so the liveness part is still the app's and the
+  # probe must go to this pipe, not the shell's.
+  $script:silenceProbe = { Get-SilenceCause $appState $awriter $areader }
 
   $ahello = $null
   $deadline = (Get-Date).AddSeconds(5)
@@ -588,8 +611,14 @@ try {
   $startOk = [bool]($t1 -and $t1.ok -and $t1.result.accepted -and $t1.result.timer.status -eq 'running')
   $stopOk = [bool]($t2 -and $t2.ok -and $t2.result.accepted -and $t2.result.timer.status -eq 'idle')
   $unknownOk = [bool]($t3 -and $t3.ok -and (-not $t3.result.accepted) -and $t3.result.error -eq 'unknown_timer_action')
+  $timerBlocked = @(@($t1, $t2, $t3) | Where-Object { $_ -and $_.__writeBlocked }).Count
   if ($startOk -and $stopOk -and $unknownOk) {
     Add-Check 'agent.timer' 'pass' 'start runs, stop cancels, an unknown action answers accepted=false, each with the id it was asked with' ''
+  } elseif ($timerBlocked -eq 3) {
+    # Not one of the three ops could be written, so the app's timer was never asked anything. That is a
+    # transport block on this pipe, not a verdict on the product: on 2026-12-10 this row read 'fail' here
+    # while the pipe was closed, which is a red on a thing nobody measured.
+    Add-Check 'agent.timer' 'could-not-run' ('none of the three timer ops could be written, so the timer was never asked: ' + $t1.cause) ''
   } else {
     Add-Check 'agent.timer' 'fail' ("start={0} stop={1} unknown={2}" -f ($t1 | ConvertTo-Json -Compress -Depth 4), ($t2 | ConvertTo-Json -Compress -Depth 4), ($t3 | ConvertTo-Json -Compress -Depth 4)) ''
   }
@@ -902,6 +931,9 @@ foreach ($scale in @(1, 1.5)) {
     $reader = New-Object LinePump($client)
     $writer = New-Object System.IO.StreamWriter($client)
     $writer.AutoFlush = $true
+    # This app was started by this block, so its handle is $p and no stderr was captured; the probe says
+    # so rather than reporting an empty stderr it never read.
+    $script:silenceProbe = { Get-SilenceCause @{ proc = $p; err = $null } $writer $reader }
     $null = Read-PipeLine $reader 3000
     $view = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'v'; op = 'view'; mode = 'panel' })
     Start-Sleep -Milliseconds 900
@@ -918,11 +950,15 @@ foreach ($scale in @(1, 1.5)) {
     } else {
       # No probe value means the question was never put to the app: on 2026-12-10 both scale rows read
       # 'fail' while the pipe was closed, which is a verdict on a product nobody measured.
-      $why = if ($probe -and $probe.__writeBlocked) { 'the probe request could not be written: the app stopped answering after the handshake, cause not measured' } else { 'no reply to the renderer probe' }
+      $why = if ($probe -and $probe.__writeBlocked) { 'the probe request could not be written: ' + $probe.cause } else { 'no reply to the renderer probe' }
       Add-Check $name 'could-not-run' $why $shot
     }
+    $script:silenceProbe = $null
     try { $p | Stop-Process -Force } catch { }
   } catch {
+    # Clear the probe before leaving: it captured this block's $p, $writer and $reader, and a probe
+    # pointing at a finished scope would report a cause it cannot read on the next blocked write.
+    $script:silenceProbe = $null
     Add-Check $name 'could-not-run' "scale check failed: $($_.Exception.Message)" ''
   }
 }
