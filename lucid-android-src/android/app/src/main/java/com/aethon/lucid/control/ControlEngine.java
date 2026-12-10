@@ -379,23 +379,36 @@ public final class ControlEngine {
         step(3, "Turning Wi-Fi on");
         if (halted()) return;
         boolean wasOn = checked(sw);
+        int presses = 0;
         if (!wasOn) {
-            AccessibilityNodeInfo target = pressable(sw);
-            boolean pressed = false;
-            if (target != null) {
-                try { pressed = target.performAction(AccessibilityNodeInfo.ACTION_CLICK); }
-                catch (Throwable t) { pressed = false; }
-            }
-            if (!pressed) {
+            if (!pressSwitch(sw)) {
                 finish("failed", "The Wi-Fi switch would not take a press.");
                 return;
             }
+            presses++;
+            if (!pause(1500)) return;
+            /* One look at a switch is not a reading of the state it is moving to: the system animates,
+               the settings provider lags, and a switch that is still travelling reads off. So the row
+               waits for it to settle, bounded, and presses again exactly once - never in a loop - if it
+               is still off. A second press retries the same intent; a third would be a task that never
+               ends on a screen that is not taking input. */
+            if (!settledOn(6000)) {
+                if (halted()) return;
+                AccessibilityNodeInfo again = awaitSwitch(6000);
+                if (again != null && pressSwitch(again)) {
+                    presses++;
+                    Log.i(TAG, "the switch was still off after the first press; pressed it once more (presses=" + presses + ")");
+                    if (!pause(1500)) return;
+                } else {
+                    Log.i(TAG, "the switch was still off after the first press and there was nothing to press again (presses=" + presses + ")");
+                }
+            }
         }
-        if (!pause(2500)) return;
 
         step(4, "Checking it stayed on");
-        boolean on = wifiOn() || switchReadsOn();
+        boolean on = settledOn(6000);
         if (halted()) return;
+        Log.i(TAG, "the Wi-Fi state after " + presses + " press(es): " + (on ? "on" : "still off"));
         if (!on) {
             finish("failed", "Wi-Fi is still off after the press.");
             return;
@@ -499,6 +512,27 @@ public final class ControlEngine {
         } catch (Throwable t) {
             return "a node that would not describe itself: " + t.getClass().getSimpleName();
         }
+    }
+
+    /* Presses the switch itself, or the clickable thing that holds it, and says whether the press was
+       accepted. Whether it took is a different question, answered by reading the state back. */
+    private boolean pressSwitch(AccessibilityNodeInfo sw) {
+        AccessibilityNodeInfo target = pressable(sw);
+        if (target == null) return false;
+        try { return target.performAction(AccessibilityNodeInfo.ACTION_CLICK); }
+        catch (Throwable t) { return false; }
+    }
+
+    /* Whether the Wi-Fi state reads on within the window. Polled, because a single read of a switch
+       that is still travelling says off, and the switch is animated. Bounded, so a screen that never
+       settles ends the task with a sentence instead of a worker that waits forever. */
+    private boolean settledOn(long ms) {
+        long end = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < end) {
+            if (wifiOn() || switchReadsOn()) return true;
+            try { Thread.sleep(400); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+        }
+        return wifiOn() || switchReadsOn();
     }
 
     private boolean switchReadsOn() {
