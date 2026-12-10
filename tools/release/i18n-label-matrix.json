@@ -100,6 +100,62 @@
    "ar": {
     "value": "حول",
     "back": "Rotate"
+   },
+   "as": {
+    "value": "সম্পর্কে",
+    "back": "About"
+   },
+   "be": {
+    "value": "Пра",
+    "back": "About"
+   },
+   "be-BY": {
+    "value": "Пра",
+    "back": "About"
+   },
+   "bg": {
+    "value": "За",
+    "back": "For"
+   },
+   "bg-BG": {
+    "value": "За",
+    "back": "For"
+   },
+   "bn": {
+    "value": "সম্পর্কে",
+    "back": "About"
+   },
+   "el": {
+    "value": "Σχετικά",
+    "back": "About"
+   },
+   "fa": {
+    "value": "درباره",
+    "back": "About"
+   },
+   "gu": {
+    "value": "વિશે",
+    "back": "About"
+   },
+   "gu-IN": {
+    "value": "વિશે",
+    "back": "About"
+   },
+   "he": {
+    "value": "אודות",
+    "back": "About"
+   },
+   "he-IL": {
+    "value": "אודות",
+    "back": "About"
+   },
+   "hi": {
+    "value": "विषय में",
+    "back": "In subject"
+   },
+   "hy": {
+    "value": "Մասին",
+    "back": "About"
    }
   },
   "App Runtime": {
@@ -110,6 +166,58 @@
    "ar": {
     "value": "زمن تشغيل التطبيق",
     "back": "Application Runtime"
+   },
+   "as": {
+    "value": "এপ চলাকালীন সময়",
+    "back": "App runtime"
+   },
+   "be": {
+    "value": "Час выканання прыкладання",
+    "back": "Execution Time"
+   },
+   "be-BY": {
+    "value": "Час выканання прыкладання",
+    "back": "Execution Time"
+   },
+   "bn": {
+    "value": "অ্যাপ রানটাইম",
+    "back": "App Runtime"
+   },
+   "dv": {
+    "value": "އެޕްލިކޭޝަން ރަންޓައިމް",
+    "back": "Application Runtime"
+   },
+   "el": {
+    "value": "Χρόνος Εκτέλεσης Εφαρμογής",
+    "back": "Application Runtime"
+   },
+   "fa": {
+    "value": "زمانی برنامه",
+    "back": "Schedule Program"
+   },
+   "gu": {
+    "value": "એપ રનટાઇમ",
+    "back": "App Runtime"
+   },
+   "gu-IN": {
+    "value": "એપ રનટાઇમ",
+    "back": "App Runtime"
+   },
+   "he": {
+    "value": "זמן ריצה של אפליקציה",
+    "back": "Application Runtime"
+   },
+   "he-IL": {
+    "value": "זמן ריצה של אפליקציה",
+    "back": "Application Runtime"
+   },
+   "hi": {
+    "value": "ऐप रनटाइम",
+    "back": "App Runtime"
+   },
+   "hy": {
+    "value": "Ծրագրի աշխատաժամանակ",
+    "back": "Program runtime"
    }
   },
   "Asr": {
@@ -119,6 +227,66 @@
    },
    "ar": {
     "value": "عصر",
+    "back": null
+   },
+   "as": {
+    "value": "সন্ধ্যা",
+    "back": null
+   },
+   "be": {
+    "value": "Аср",
+    "back": null
+   },
+   "be-BY": {
+    "value": "Аср",
+    "back": null
+   },
+   "bg": {
+    "value": "Автоматично разпознаване на реч",
+    "back": null
+   },
+   "bg-BG": {
+    "value": "Автоматично разпознаване на реч",
+    "back": null
+   },
+   "bn": {
+    "value": "সন্ধ্যা",
+    "back": null
+   },
+   "dv": {
+    "value": "އަސްރު",
+    "back": null
+   },
+   "el": {
+    "value": "Αυτόματη Αναγνώριση Ομιλίας",
+    "back": null
+   },
+   "fa": {
+    "value": "غروب",
+    "back": null
+   },
+   "gu": {
+    "value": "સાંજ",
+    "back": null
+   },
+   "gu-IN": {
+    "value": "સાંજ",
+    "back": null
+   },
+   "he": {
+    "value": "ערב",
+    "back": null
+   },
+   "he-IL": {
+    "value": "ערב",
+    "back": null
+   },
+   "hi": {
+    "value": "शाम",
+    "back": null
+   },
+   "hy": {
+    "value": "Ակտիվացնել/Կասեցնել",
     "back": null
    }
   },
@@ -130,6 +298,62 @@
    "ar": {
     "value": "أضف ملف",
     "back": "Add File"
+   },
+   "as": {
+    "value": "ফাইল যুক্ত করক",
+    "back": "Attach file"
+   },
+   "be": {
+    "value": "Дадаць файл",
+    "back": "Add file"
+   },
+   "be-BY": {
+    "value": "Дадаць файл",
+    "back": "Add file"
+   },
+   "bg": {
+    "value": "Прикачи файл",
+    "back": "Attach file"
+   },
+   "bg-BG": {
+    "value": "Прикачи файл",
+    "back": "Attach file"
+   },
+   "bn": {
+    "value": "ফাইল যুক্ত করুন",
+    "back": "Attach file"
+   },
+   "el": {
+    "value": "Επισύναψη αρχείου",
+    "back": "Attach file"
+   },
+   "fa": {
+    "value": "پیوست فایل",
+    "back": "Attach file"
+   },
+   "gu": {
+    "value": "ફાઇલ જોડો",
+    "back": "Attach File"
+   },
+   "gu-IN": {
+    "value": "ફાઇલ જોડો",
+    "back": "Attach File"
+   },
+   "he": {
+    "value": "צרף קובץ",
+    "back": "Attach file"
+   },
+   "he-IL": {
+    "value": "צרף קובץ",
+    "back": "Attach file"
+   },
+   "hi": {
+    "value": "फ़ाइल संलग्न करें",
+    "back": "Attach file"
+   },
+   "hy": {
+    "value": "Ներբեռնել ֆայլ",
+    "back": "Download file"
    }
   },
   "Aurora": {
@@ -139,6 +363,66 @@
    },
    "ar": {
     "value": "أورورا",
+    "back": "Aurora"
+   },
+   "as": {
+    "value": "অরোরা",
+    "back": "Aurora"
+   },
+   "be": {
+    "value": "Аўрора",
+    "back": "Aurora"
+   },
+   "be-BY": {
+    "value": "Аўрора",
+    "back": "Aurora"
+   },
+   "bg": {
+    "value": "Аврора",
+    "back": "Aurora"
+   },
+   "bg-BG": {
+    "value": "Аврора",
+    "back": "Aurora"
+   },
+   "bn": {
+    "value": "অরোরা",
+    "back": "Aurora"
+   },
+   "dv": {
+    "value": "އޯރަރާ",
+    "back": "Error"
+   },
+   "el": {
+    "value": "Αυγή",
+    "back": "Dawn"
+   },
+   "fa": {
+    "value": "آورورا",
+    "back": "Aurora"
+   },
+   "gu": {
+    "value": "ઓરોરા",
+    "back": "Aurora"
+   },
+   "gu-IN": {
+    "value": "ઓરોરા",
+    "back": "Aurora"
+   },
+   "he": {
+    "value": "אורורה",
+    "back": "Aurora"
+   },
+   "he-IL": {
+    "value": "אורורה",
+    "back": "Aurora"
+   },
+   "hi": {
+    "value": "औरोरा",
+    "back": "Aurora"
+   },
+   "hy": {
+    "value": "Ավրորա",
     "back": "Aurora"
    }
   },
@@ -150,6 +434,66 @@
    "ar": {
     "value": "أوتوماتيكي",
     "back": "Automatic"
+   },
+   "as": {
+    "value": "স্বয়ংক্রিয়",
+    "back": "Automatic"
+   },
+   "be": {
+    "value": "Аўтаматычны",
+    "back": "Automatic"
+   },
+   "be-BY": {
+    "value": "Аўтаматычны",
+    "back": "Automatic"
+   },
+   "bg": {
+    "value": "Автоматичен",
+    "back": "Automatic"
+   },
+   "bg-BG": {
+    "value": "Автоматичен",
+    "back": "Automatic"
+   },
+   "bn": {
+    "value": "স্বয়ংক্রিয়",
+    "back": "Automatic"
+   },
+   "dv": {
+    "value": "އޮޓޮމެޓިކް",
+    "back": "Automatic"
+   },
+   "el": {
+    "value": "Αυτόματο",
+    "back": "Automatic"
+   },
+   "fa": {
+    "value": "خودکار",
+    "back": "Automatic"
+   },
+   "gu": {
+    "value": "સ્વયંસંચાલિત",
+    "back": "Automated"
+   },
+   "gu-IN": {
+    "value": "સ્વયંસંચાલિત",
+    "back": "Automated"
+   },
+   "he": {
+    "value": "אוטומטי",
+    "back": "Automatic"
+   },
+   "he-IL": {
+    "value": "אוטומטי",
+    "back": "Automatic"
+   },
+   "hi": {
+    "value": "स्वचालित",
+    "back": "Automatic"
+   },
+   "hy": {
+    "value": "Ինքնաբերաբար",
+    "back": "Automatically"
    }
   },
   "Avatar": {
@@ -159,6 +503,62 @@
    },
    "ar": {
     "value": "الصورة الرمزية",
+    "back": "Avatar"
+   },
+   "as": {
+    "value": "অভতার",
+    "back": "Avatar"
+   },
+   "be": {
+    "value": "Аватар",
+    "back": "Avatar"
+   },
+   "be-BY": {
+    "value": "Аватар",
+    "back": "Avatar"
+   },
+   "bg": {
+    "value": "Аватар",
+    "back": "Avatar"
+   },
+   "bg-BG": {
+    "value": "Аватар",
+    "back": "Avatar"
+   },
+   "dv": {
+    "value": "އަވަޓާރު",
+    "back": "Avatar"
+   },
+   "el": {
+    "value": "Αβατάρ",
+    "back": "Avatar"
+   },
+   "fa": {
+    "value": "آواتار",
+    "back": "Avatar"
+   },
+   "gu": {
+    "value": "અવતાર",
+    "back": "Avatar"
+   },
+   "gu-IN": {
+    "value": "અવતાર",
+    "back": "Avatar"
+   },
+   "he": {
+    "value": "אווטאר",
+    "back": "Avatar"
+   },
+   "he-IL": {
+    "value": "אווטאר",
+    "back": "Avatar"
+   },
+   "hi": {
+    "value": "अवतार",
+    "back": "Avatar"
+   },
+   "hy": {
+    "value": "Ավատար",
     "back": "Avatar"
    }
   },
@@ -170,6 +570,66 @@
    "ar": {
     "value": "برلين",
     "back": "Berlin"
+   },
+   "as": {
+    "value": "বেৰলিন",
+    "back": "Berlin"
+   },
+   "be": {
+    "value": "Берлін",
+    "back": "Berlin"
+   },
+   "be-BY": {
+    "value": "Берлін",
+    "back": "Berlin"
+   },
+   "bg": {
+    "value": "Берлин",
+    "back": "Berlin"
+   },
+   "bg-BG": {
+    "value": "Берлин",
+    "back": "Berlin"
+   },
+   "bn": {
+    "value": "বার্লিন",
+    "back": "Berlin"
+   },
+   "dv": {
+    "value": "ބަރުލިން",
+    "back": "Berlin"
+   },
+   "el": {
+    "value": "Βερολίνο",
+    "back": "Berlin"
+   },
+   "fa": {
+    "value": "برلین",
+    "back": "Berlin"
+   },
+   "gu": {
+    "value": "બર્લિન",
+    "back": "Berlin"
+   },
+   "gu-IN": {
+    "value": "બર્લિન",
+    "back": "Berlin"
+   },
+   "he": {
+    "value": "ברלין",
+    "back": "Berlin"
+   },
+   "he-IL": {
+    "value": "ברלין",
+    "back": "Berlin"
+   },
+   "hi": {
+    "value": "बर्लिन",
+    "back": "Berlin"
+   },
+   "hy": {
+    "value": "Բեռլին",
+    "back": "Berlin"
    }
   },
   "Boing": {
@@ -180,6 +640,62 @@
    "ar": {
     "value": "بونغ",
     "back": "Bounce"
+   },
+   "as": {
+    "value": "বোইং",
+    "back": "Boeing"
+   },
+   "be": {
+    "value": "Боінг",
+    "back": "Boeing"
+   },
+   "be-BY": {
+    "value": "Боінг",
+    "back": "Boeing"
+   },
+   "bg": {
+    "value": "Буинг",
+    "back": "Boeing"
+   },
+   "bg-BG": {
+    "value": "Буинг",
+    "back": "Boeing"
+   },
+   "bn": {
+    "value": "বোইং",
+    "back": "Boeing"
+   },
+   "el": {
+    "value": "Μπόινγκ",
+    "back": "Boeing"
+   },
+   "fa": {
+    "value": "بوینگ",
+    "back": "Boeing"
+   },
+   "gu": {
+    "value": "બોઇંગ",
+    "back": "Boeing"
+   },
+   "gu-IN": {
+    "value": "બોઇંગ",
+    "back": "Boeing"
+   },
+   "he": {
+    "value": "בואינג",
+    "back": "Boeing"
+   },
+   "he-IL": {
+    "value": "בואינג",
+    "back": "Boeing"
+   },
+   "hi": {
+    "value": "बोइंग",
+    "back": "Boeing"
+   },
+   "hy": {
+    "value": "Բում",
+    "back": "Boom"
    }
   },
   "Bouncing dots": {
@@ -190,6 +706,54 @@
    "ar": {
     "value": "نقاط متحركة",
     "back": "Moving Points"
+   },
+   "be": {
+    "value": "Пульсуючыя кропкі",
+    "back": "Blinking dots"
+   },
+   "be-BY": {
+    "value": "Пульсуючыя кропкі",
+    "back": "Blinking dots"
+   },
+   "bg": {
+    "value": "Пулсиращи точки",
+    "back": "Pulsing Dots"
+   },
+   "bg-BG": {
+    "value": "Пулсиращи точки",
+    "back": "Pulsing Dots"
+   },
+   "bn": {
+    "value": "বাউন্সিং ডটস",
+    "back": "Bouncing Dots"
+   },
+   "el": {
+    "value": "Σφαιρίδια αναπήδησης",
+    "back": "Bouncing Balls"
+   },
+   "fa": {
+    "value": "نقاط پرش دار",
+    "back": "Dotted points"
+   },
+   "gu": {
+    "value": "બાઉન્સિંગ ડોટ્સ",
+    "back": "Bouncing Dots"
+   },
+   "gu-IN": {
+    "value": "બાઉન્સિંગ ડોટ્સ",
+    "back": "Bouncing Dots"
+   },
+   "he": {
+    "value": "נקודות מקפיצות",
+    "back": "Spring Points"
+   },
+   "he-IL": {
+    "value": "נקודות מקפיצות",
+    "back": "Spring Points"
+   },
+   "hy": {
+    "value": "Փողկոտող կետեր",
+    "back": "Bouncing dots"
    }
   },
   "CPU cores": {
@@ -200,6 +764,66 @@
    "ar": {
     "value": "نواة المعالج",
     "back": "Processor Core"
+   },
+   "as": {
+    "value": "সিপিইউ কোরসমূহ",
+    "back": "CPU Cores"
+   },
+   "be": {
+    "value": "Ядры ЦП",
+    "back": "CPU Cores"
+   },
+   "be-BY": {
+    "value": "Ядры ЦП",
+    "back": "CPU Cores"
+   },
+   "bg": {
+    "value": "Ядра на процесора",
+    "back": "Processor Cores"
+   },
+   "bg-BG": {
+    "value": "Ядра на процесора",
+    "back": "Processor Cores"
+   },
+   "bn": {
+    "value": "সিপিইউ কোরসমূহ",
+    "back": "CPU Cores"
+   },
+   "dv": {
+    "value": "ސީޕީޔު ކޯރސް",
+    "back": "CPU Cores"
+   },
+   "el": {
+    "value": "Πυρήνες CPU",
+    "back": "CPU Cores"
+   },
+   "fa": {
+    "value": "هسته‌های CPU",
+    "back": "CPU Cores"
+   },
+   "gu": {
+    "value": "સીપીયુ કોર્સ",
+    "back": "CPU Core"
+   },
+   "gu-IN": {
+    "value": "સીપીયુ કોર્સ",
+    "back": "CPU Core"
+   },
+   "he": {
+    "value": "ליבות CPU",
+    "back": "CPU Cores"
+   },
+   "he-IL": {
+    "value": "ליבות CPU",
+    "back": "CPU Cores"
+   },
+   "hi": {
+    "value": "सीपीयू कोर",
+    "back": "CPU Core"
+   },
+   "hy": {
+    "value": "CPU միջուկներ",
+    "back": "CPU Cores"
    }
   },
   "Cloud Identity": {
@@ -209,6 +833,62 @@
    },
    "ar": {
     "value": "هوية السحابية",
+    "back": "Cloud Identity"
+   },
+   "as": {
+    "value": "ক্লাউড পরিচয়",
+    "back": "Cloud Identity"
+   },
+   "be": {
+    "value": "Аблачная ідэнтычнасць",
+    "back": "Cloud Identity"
+   },
+   "be-BY": {
+    "value": "Аблачная ідэнтычнасць",
+    "back": "Cloud Identity"
+   },
+   "bg": {
+    "value": "Облачна идентичност",
+    "back": "Cloud Identity"
+   },
+   "bg-BG": {
+    "value": "Облачна идентичност",
+    "back": "Cloud Identity"
+   },
+   "bn": {
+    "value": "ক্লাউড আইডেন্টিটি",
+    "back": "Cloud Identity"
+   },
+   "dv": {
+    "value": "ކްލައުޑް އައިޑެންޓިޓީ",
+    "back": "Cloud Identity"
+   },
+   "fa": {
+    "value": "هویت ابری",
+    "back": "Cloud Identity"
+   },
+   "gu": {
+    "value": "ક્લાઉડ ઓળખ",
+    "back": "Cloud Identity"
+   },
+   "gu-IN": {
+    "value": "ક્લાઉડ ઓળખ",
+    "back": "Cloud Identity"
+   },
+   "he": {
+    "value": "זהות ענן",
+    "back": "Cloud Identity"
+   },
+   "he-IL": {
+    "value": "זהות ענן",
+    "back": "Cloud Identity"
+   },
+   "hi": {
+    "value": "क्लाउड पहचान",
+    "back": "Cloud Identity"
+   },
+   "hy": {
+    "value": "Ամպային Ինքնություն",
     "back": "Cloud Identity"
    }
   },
@@ -220,6 +900,66 @@
    "ar": {
     "value": "اتصال",
     "back": "Connection"
+   },
+   "as": {
+    "value": "সংযোগ",
+    "back": "Connect"
+   },
+   "be": {
+    "value": "Кантакт",
+    "back": "Contact"
+   },
+   "be-BY": {
+    "value": "Кантакт",
+    "back": "Contact"
+   },
+   "bg": {
+    "value": "Контакт",
+    "back": "Contact"
+   },
+   "bg-BG": {
+    "value": "Контакт",
+    "back": "Contact"
+   },
+   "bn": {
+    "value": "যোগাযোগ",
+    "back": "Contact"
+   },
+   "dv": {
+    "value": "ކޮންޓެކްޓް",
+    "back": "Contact"
+   },
+   "el": {
+    "value": "Επικοινωνία",
+    "back": "Contact"
+   },
+   "fa": {
+    "value": "تماس",
+    "back": "Contact"
+   },
+   "gu": {
+    "value": "સંપર્ક",
+    "back": "Contact"
+   },
+   "gu-IN": {
+    "value": "સંપર્ક",
+    "back": "Contact"
+   },
+   "he": {
+    "value": "צור קשר",
+    "back": "Contact Us"
+   },
+   "he-IL": {
+    "value": "צור קשר",
+    "back": "Contact Us"
+   },
+   "hi": {
+    "value": "संपर्क",
+    "back": "Contact"
+   },
+   "hy": {
+    "value": "Հպարտականներ",
+    "back": "Favorites"
    }
   },
   "Creator Pro": {
@@ -229,6 +969,38 @@
    },
    "ar": {
     "value": "كريتور برو",
+    "back": "Creator Pro"
+   },
+   "as": {
+    "value": "ক্রিয়েটর প্রো",
+    "back": "Creator Pro"
+   },
+   "bn": {
+    "value": "ক্রিয়েটর প্রো",
+    "back": "Creator Pro"
+   },
+   "dv": {
+    "value": "ކްރިއޭޓަރ ޕްރޯ",
+    "back": "Creator Pro"
+   },
+   "gu": {
+    "value": "ક્રિએટર પ્રો",
+    "back": "Creator Pro"
+   },
+   "gu-IN": {
+    "value": "ક્રિએટર પ્રો",
+    "back": "Creator Pro"
+   },
+   "he": {
+    "value": "יוצר פרו",
+    "back": "Create Profile"
+   },
+   "he-IL": {
+    "value": "יוצר פרו",
+    "back": "Create Profile"
+   },
+   "hi": {
+    "value": "क्रिएटर प्रो",
     "back": "Creator Pro"
    }
   },
@@ -240,12 +1012,128 @@
    "ar": {
     "value": "ميدان الكرمن",
     "back": "Al-Karmen Square"
+   },
+   "be": {
+    "value": "Крамяная Арэна",
+    "back": "Cream Arena"
+   },
+   "be-BY": {
+    "value": "Крамяная Арэна",
+    "back": "Cream Arena"
+   },
+   "bg": {
+    "value": "Крамн Арената",
+    "back": "Cram Arena"
+   },
+   "bg-BG": {
+    "value": "Крамн Арената",
+    "back": "Cram Arena"
+   },
+   "bn": {
+    "value": "ক্রিমসন এরিনা",
+    "back": "Crimson Arena"
+   },
+   "dv": {
+    "value": "ކްރިމްސަން އެރެނާ",
+    "back": "Crimson Arena"
+   },
+   "el": {
+    "value": "Κόκκινο Στάδιο",
+    "back": "Red Stage"
+   },
+   "fa": {
+    "value": "آرنا قرمز",
+    "back": "Red Arena"
+   },
+   "gu": {
+    "value": "ક્રિમ્સન એરેના",
+    "back": "Crimson Arena"
+   },
+   "gu-IN": {
+    "value": "ક્રિમ્સન એરેના",
+    "back": "Crimson Arena"
+   },
+   "he": {
+    "value": "ארנה האדומה",
+    "back": "Red Arena"
+   },
+   "he-IL": {
+    "value": "ארנה האדומה",
+    "back": "Red Arena"
+   },
+   "hi": {
+    "value": "क्रिमसन एरीना",
+    "back": "Crimson Arena"
+   },
+   "hy": {
+    "value": "Կարմիր Արենա",
+    "back": "Red Arena"
    }
   },
   "Cyber Yellow": {
    "am": {
     "value": "ሳይበር ቢራቢሮ",
     "back": "Cyber Security"
+   },
+   "as": {
+    "value": "সাইবাৰ হলুধীয়া",
+    "back": "Cyber is yellowish"
+   },
+   "be": {
+    "value": "Кібер Жоўты",
+    "back": "Cyber Yellow"
+   },
+   "be-BY": {
+    "value": "Кібер Жоўты",
+    "back": "Cyber Yellow"
+   },
+   "bg": {
+    "value": "Кибер Жълто",
+    "back": "Cyber Yellow"
+   },
+   "bg-BG": {
+    "value": "Кибер Жълто",
+    "back": "Cyber Yellow"
+   },
+   "bn": {
+    "value": "সাইবার ইয়েলো",
+    "back": "Cyber Yellow"
+   },
+   "dv": {
+    "value": "ސައިބަރ ޔެލޯ",
+    "back": "Cyber Yellow"
+   },
+   "el": {
+    "value": "Κυβερνήτης Κίτρινος",
+    "back": "Yellow Governor"
+   },
+   "fa": {
+    "value": "زرد سایبری",
+    "back": "Yellow Cyber"
+   },
+   "gu": {
+    "value": "સાયબર પીળો",
+    "back": "Cyber Yellow"
+   },
+   "gu-IN": {
+    "value": "સાયબર પીળો",
+    "back": "Cyber Yellow"
+   },
+   "he": {
+    "value": "סייבר צהוב",
+    "back": "Yellow Cyber"
+   },
+   "he-IL": {
+    "value": "סייבר צהוב",
+    "back": "Yellow Cyber"
+   },
+   "hi": {
+    "value": "साइबर पीला",
+    "back": "Cyber Yellow"
+   },
+   "hy": {
+    "value": "Կիբեր Դեղին",
+    "back": "Cyber Yellow"
    }
   },
   "DEMO": {
@@ -255,6 +1143,66 @@
    },
    "ar": {
     "value": "ديمو",
+    "back": null
+   },
+   "as": {
+    "value": "ডেমো",
+    "back": null
+   },
+   "be": {
+    "value": "ДЭМА",
+    "back": null
+   },
+   "be-BY": {
+    "value": "ДЭМА",
+    "back": null
+   },
+   "bg": {
+    "value": "ДЕМО",
+    "back": null
+   },
+   "bg-BG": {
+    "value": "ДЕМО",
+    "back": null
+   },
+   "bn": {
+    "value": "ডেমো",
+    "back": null
+   },
+   "dv": {
+    "value": "ޑިމޯ",
+    "back": null
+   },
+   "el": {
+    "value": "ΔΗΜΟ",
+    "back": null
+   },
+   "fa": {
+    "value": "دمو",
+    "back": null
+   },
+   "gu": {
+    "value": "ડેમો",
+    "back": null
+   },
+   "gu-IN": {
+    "value": "ડેમો",
+    "back": null
+   },
+   "he": {
+    "value": "דמו",
+    "back": null
+   },
+   "he-IL": {
+    "value": "דמו",
+    "back": null
+   },
+   "hi": {
+    "value": "डेमो",
+    "back": null
+   },
+   "hy": {
+    "value": "ԴԵՄՈ",
     "back": null
    }
   },
@@ -266,6 +1214,66 @@
    "ar": {
     "value": "عالم تجريبي",
     "back": "Sandbox Environment"
+   },
+   "as": {
+    "value": "ডেমো ওয়ার্ল্ড",
+    "back": "Demo World"
+   },
+   "be": {
+    "value": "ДЭМА СВЕТ",
+    "back": "DEMO LIGHT"
+   },
+   "be-BY": {
+    "value": "ДЭМА СВЕТ",
+    "back": "DEMO LIGHT"
+   },
+   "bg": {
+    "value": "Демо свят",
+    "back": "Demo World"
+   },
+   "bg-BG": {
+    "value": "Демо свят",
+    "back": "Demo World"
+   },
+   "bn": {
+    "value": "ডেমো ওয়ার্ল্ড",
+    "back": "Demo World"
+   },
+   "dv": {
+    "value": "ޑިމޯ ވާލްޑު",
+    "back": "Demo World"
+   },
+   "el": {
+    "value": "ΔΗΜΟ ΣΚΟΠΟΣ",
+    "back": "Public Purpose"
+   },
+   "fa": {
+    "value": "دنیای نمایشی",
+    "back": "Show World"
+   },
+   "gu": {
+    "value": "ડેમો વર્લ્ડ",
+    "back": "Demo World"
+   },
+   "gu-IN": {
+    "value": "ડેમો વર્લ્ડ",
+    "back": "Demo World"
+   },
+   "he": {
+    "value": "עולם דמו",
+    "back": "Demo World"
+   },
+   "he-IL": {
+    "value": "עולם דמו",
+    "back": "Demo World"
+   },
+   "hi": {
+    "value": "डेमो वर्ल्ड",
+    "back": "Demo World"
+   },
+   "hy": {
+    "value": "ԴԵՄՈ ԱՇԽԱՐՀ",
+    "back": "DEMO WORLD"
    }
   },
   "Developer Studio": {
@@ -275,6 +1283,62 @@
    },
    "ar": {
     "value": "استوديو المطور",
+    "back": "Developer Studio"
+   },
+   "as": {
+    "value": "ডেভেলপার ষ্টুডিও",
+    "back": "Developer Studio"
+   },
+   "be": {
+    "value": "Студыя распрацоўшчыка",
+    "back": "Developer Studio"
+   },
+   "be-BY": {
+    "value": "Студыя распрацоўшчыка",
+    "back": "Developer Studio"
+   },
+   "bg": {
+    "value": "Студио за разработка",
+    "back": "Developer Studio"
+   },
+   "bg-BG": {
+    "value": "Студио за разработка",
+    "back": "Developer Studio"
+   },
+   "bn": {
+    "value": "ডেভেলপার স্টুডিও",
+    "back": "Developer Studio"
+   },
+   "dv": {
+    "value": "ޑިވެލޮޕަރ ސްޓޫޑިއޯ",
+    "back": "Developer Studio"
+   },
+   "fa": {
+    "value": "استودیو توسعه‌دهنده",
+    "back": "Developer Studio"
+   },
+   "gu": {
+    "value": "ડેવલપર સ્ટુડિયો",
+    "back": "Developer Studio"
+   },
+   "gu-IN": {
+    "value": "ડેવલપર સ્ટુડિયો",
+    "back": "Developer Studio"
+   },
+   "he": {
+    "value": "אולפן מפתחים",
+    "back": "Developer Studio"
+   },
+   "he-IL": {
+    "value": "אולפן מפתחים",
+    "back": "Developer Studio"
+   },
+   "hi": {
+    "value": "डेवलपर स्टूडियो",
+    "back": "Developer Studio"
+   },
+   "hy": {
+    "value": "Մշակողի ստուդիա",
     "back": "Developer Studio"
    }
   },
@@ -286,12 +1350,64 @@
    "ar": {
     "value": "سوق رقمي",
     "back": "Digital Market"
+   },
+   "be": {
+    "value": "Цыфровы Сук",
+    "back": "Digital Hub"
+   },
+   "be-BY": {
+    "value": "Цыфровы Сук",
+    "back": "Digital Hub"
+   },
+   "bg": {
+    "value": "Цифров пазар",
+    "back": "Digital Market"
+   },
+   "bg-BG": {
+    "value": "Цифров пазар",
+    "back": "Digital Market"
+   },
+   "el": {
+    "value": "Ψηφιακή Αγορά",
+    "back": "Digital Market"
+   },
+   "fa": {
+    "value": "بازار دیجیتال",
+    "back": "Digital Market"
+   },
+   "he": {
+    "value": "שוק דיגיטלי",
+    "back": "Digital Market"
+   },
+   "he-IL": {
+    "value": "שוק דיגיטלי",
+    "back": "Digital Market"
+   },
+   "hy": {
+    "value": "Թվային Սուկ",
+    "back": "Digital Suk"
    }
   },
   "Download MP4": {
    "am": {
     "value": "ኤምፒዬፎር ማውረድ",
     "back": "Employ for more"
+   },
+   "as": {
+    "value": "এমপি৪ ডাউনলোড করক",
+    "back": "Download MP4"
+   },
+   "bn": {
+    "value": "এমপি৪ ডাউনলোড করুন",
+    "back": "Download MP4"
+   },
+   "dv": {
+    "value": "ޑއުންލޯޑް އެމްޕީ ފޯރ",
+    "back": "Download MP4 For"
+   },
+   "hi": {
+    "value": "एमपी४ डाउनलोड करें",
+    "back": "Download MP4"
    }
   },
   "Dubai": {
@@ -302,12 +1418,128 @@
    "ar": {
     "value": "دبي",
     "back": "Dubai"
+   },
+   "as": {
+    "value": "দুবাই",
+    "back": "Dubai"
+   },
+   "be": {
+    "value": "Дубай",
+    "back": "Dubai"
+   },
+   "be-BY": {
+    "value": "Дубай",
+    "back": "Dubai"
+   },
+   "bg": {
+    "value": "Дубай",
+    "back": "Dubai"
+   },
+   "bg-BG": {
+    "value": "Дубай",
+    "back": "Dubai"
+   },
+   "bn": {
+    "value": "দুবাই",
+    "back": "Dubai"
+   },
+   "dv": {
+    "value": "ޑުބައި",
+    "back": "Dubai"
+   },
+   "el": {
+    "value": "Ντουμπάι",
+    "back": "Dubai"
+   },
+   "fa": {
+    "value": "دبی",
+    "back": "Flow rate"
+   },
+   "gu": {
+    "value": "દુબઈ",
+    "back": "Dubai"
+   },
+   "gu-IN": {
+    "value": "દુબઈ",
+    "back": "Dubai"
+   },
+   "he": {
+    "value": "דובאי",
+    "back": "Dubai"
+   },
+   "he-IL": {
+    "value": "דובאי",
+    "back": "Dubai"
+   },
+   "hi": {
+    "value": "दुबई",
+    "back": "Dubai"
+   },
+   "hy": {
+    "value": "Դուբայ",
+    "back": "Dubai"
    }
   },
   "Export manifest": {
    "am": {
     "value": "መንፈሳዊ ማስወጣት",
     "back": "Spiritual Guidance"
+   },
+   "as": {
+    "value": "এক্সপোর্ট ম্যানিফেস্ট",
+    "back": "Export Manifest"
+   },
+   "be": {
+    "value": "Маніфест экспартацыі",
+    "back": "Export Manifest"
+   },
+   "be-BY": {
+    "value": "Маніфест экспартацыі",
+    "back": "Export Manifest"
+   },
+   "bg": {
+    "value": "Манифест за износ",
+    "back": "Export Manifest"
+   },
+   "bg-BG": {
+    "value": "Манифест за износ",
+    "back": "Export Manifest"
+   },
+   "bn": {
+    "value": "এক্সপোর্ট ম্যানিফেস্ট",
+    "back": "Export Manifest"
+   },
+   "dv": {
+    "value": "އެކްސްޕޯޓް މެނިފެސްޓް",
+    "back": "Export Manifest"
+   },
+   "el": {
+    "value": "Μανιφέστο εξαγωγής",
+    "back": "Export Manifest"
+   },
+   "fa": {
+    "value": "مانیفست صادراتی",
+    "back": "Export Manifest"
+   },
+   "gu": {
+    "value": "એક્સપોર્ટ મેનિફેસ્ટ",
+    "back": "Export Manifest"
+   },
+   "gu-IN": {
+    "value": "એક્સપોર્ટ મેનિફેસ્ટ",
+    "back": "Export Manifest"
+   },
+   "he": {
+    "value": "מניפסט יצוא",
+    "back": "Export Manifest"
+   },
+   "he-IL": {
+    "value": "מניפסט יצוא",
+    "back": "Export Manifest"
+   },
+   "hy": {
+    "value": "Մանիֆեստի արտահանում",
+    "back": "Manifest export"
    }
   },
   "FAQ": {
@@ -317,6 +1549,66 @@
    },
    "ar": {
     "value": "أسئلة شائعة",
+    "back": null
+   },
+   "as": {
+    "value": "প্রায়শ জিজ্ঞাসিত প্রশ্নসমূহ",
+    "back": null
+   },
+   "be": {
+    "value": "ЧАПЫ",
+    "back": null
+   },
+   "be-BY": {
+    "value": "ЧАПЫ",
+    "back": null
+   },
+   "bg": {
+    "value": "ЧЗВ",
+    "back": null
+   },
+   "bg-BG": {
+    "value": "ЧЗВ",
+    "back": null
+   },
+   "bn": {
+    "value": "প্রশ্নোত্তর",
+    "back": null
+   },
+   "dv": {
+    "value": "އެންމެގިނައިން އޮތް ޤައުމުތައް",
+    "back": null
+   },
+   "el": {
+    "value": "Συχνές Ερωτήσεις",
+    "back": null
+   },
+   "fa": {
+    "value": "سوال‌های متداول",
+    "back": null
+   },
+   "gu": {
+    "value": "સામાન્ય પ્રશ્નો",
+    "back": null
+   },
+   "gu-IN": {
+    "value": "સામાન્ય પ્રશ્નો",
+    "back": null
+   },
+   "he": {
+    "value": "שאלות נפוצות",
+    "back": null
+   },
+   "he-IL": {
+    "value": "שאלות נפוצות",
+    "back": null
+   },
+   "hi": {
+    "value": "सामान्य प्रश्न",
+    "back": null
+   },
+   "hy": {
+    "value": "ՀԱՑ",
     "back": null
    }
   },
@@ -328,6 +1620,66 @@
    "ar": {
     "value": "الميزات",
     "back": "Features"
+   },
+   "as": {
+    "value": "সুবিধা",
+    "back": "Benefits"
+   },
+   "be": {
+    "value": "Функцыі",
+    "back": "Functions"
+   },
+   "be-BY": {
+    "value": "Функцыі",
+    "back": "Functions"
+   },
+   "bg": {
+    "value": "Характеристики",
+    "back": "Specifications"
+   },
+   "bg-BG": {
+    "value": "Характеристики",
+    "back": "Specifications"
+   },
+   "bn": {
+    "value": "বৈশিষ্ট্যসমূহ",
+    "back": "Features"
+   },
+   "dv": {
+    "value": "ފީޗަރސް",
+    "back": "Features"
+   },
+   "el": {
+    "value": "Χαρακτηριστικά",
+    "back": "Features"
+   },
+   "fa": {
+    "value": "ویژگی‌ها",
+    "back": "Features"
+   },
+   "gu": {
+    "value": "વિશેષતાઓ",
+    "back": "Features"
+   },
+   "gu-IN": {
+    "value": "વિશેષતાઓ",
+    "back": "Features"
+   },
+   "he": {
+    "value": "תכונות",
+    "back": "Properties"
+   },
+   "he-IL": {
+    "value": "תכונות",
+    "back": "Properties"
+   },
+   "hi": {
+    "value": "विशेषताएं",
+    "back": "Features"
+   },
+   "hy": {
+    "value": "Բնութագրեր",
+    "back": "Properties"
    }
   },
   "Federated messages": {
@@ -338,6 +1690,62 @@
    "ar": {
     "value": "الرسائل الاتحادية",
     "back": "Federal Messages"
+   },
+   "be": {
+    "value": "Федэраваныя паведамленні",
+    "back": "Federated Messages"
+   },
+   "be-BY": {
+    "value": "Федэраваныя паведамленні",
+    "back": "Federated Messages"
+   },
+   "bg": {
+    "value": "Федерирани съобщения",
+    "back": "Federated Messages"
+   },
+   "bg-BG": {
+    "value": "Федерирани съобщения",
+    "back": "Federated Messages"
+   },
+   "bn": {
+    "value": "ফেডারেটেড বার্তা",
+    "back": "Federated Message"
+   },
+   "dv": {
+    "value": "ފެޑެރޭޓެޑް މެސެޖުތައް",
+    "back": "Federated Messages"
+   },
+   "el": {
+    "value": "Ενωμένα μηνύματα",
+    "back": "Merged messages"
+   },
+   "fa": {
+    "value": "پیام‌های فدرال",
+    "back": "Federal Messages"
+   },
+   "gu": {
+    "value": "સંઘીય સંદેશાઓ",
+    "back": "Federal Messages"
+   },
+   "gu-IN": {
+    "value": "સંઘીય સંદેશાઓ",
+    "back": "Federal Messages"
+   },
+   "he": {
+    "value": "הודעות פדרטיביות",
+    "back": "Federated Messages"
+   },
+   "he-IL": {
+    "value": "הודעות פדרטיביות",
+    "back": "Federated Messages"
+   },
+   "hi": {
+    "value": "संघीय संदेश",
+    "back": "Federal Message"
+   },
+   "hy": {
+    "value": "Ֆեդերացված հաղորդագրություններ",
+    "back": "Federated Messaging"
    }
   },
   "Fog": {
@@ -347,6 +1755,66 @@
    },
    "ar": {
     "value": "ضباب",
+    "back": null
+   },
+   "as": {
+    "value": "কুয়েৰা",
+    "back": null
+   },
+   "be": {
+    "value": "Туман",
+    "back": null
+   },
+   "be-BY": {
+    "value": "Туман",
+    "back": null
+   },
+   "bg": {
+    "value": "Мъгла",
+    "back": null
+   },
+   "bg-BG": {
+    "value": "Мъгла",
+    "back": null
+   },
+   "bn": {
+    "value": "কুয়াশা",
+    "back": null
+   },
+   "dv": {
+    "value": "ކުކުޅު",
+    "back": null
+   },
+   "el": {
+    "value": "Όμιχλη",
+    "back": null
+   },
+   "fa": {
+    "value": "مه",
+    "back": null
+   },
+   "gu": {
+    "value": "ધુમ્મસ",
+    "back": null
+   },
+   "gu-IN": {
+    "value": "ધુમ્મસ",
+    "back": null
+   },
+   "he": {
+    "value": "ערפל",
+    "back": null
+   },
+   "he-IL": {
+    "value": "ערפל",
+    "back": null
+   },
+   "hi": {
+    "value": "धुंध",
+    "back": null
+   },
+   "hy": {
+    "value": "Մշուշ",
     "back": null
    }
   },
@@ -358,6 +1826,62 @@
    "ar": {
     "value": "فريميوم",
     "back": "Freemium"
+   },
+   "as": {
+    "value": "ফ্রিমিয়াম",
+    "back": "Free Trial"
+   },
+   "be": {
+    "value": "Фрымум",
+    "back": "Framework"
+   },
+   "be-BY": {
+    "value": "Фрымум",
+    "back": "Framework"
+   },
+   "bg": {
+    "value": "Фримиум",
+    "back": "Freemium"
+   },
+   "bg-BG": {
+    "value": "Фримиум",
+    "back": "Freemium"
+   },
+   "bn": {
+    "value": "ফ্রিমিয়াম",
+    "back": "Freemium"
+   },
+   "dv": {
+    "value": "ފްރީމިއަމް",
+    "back": "Free Trial"
+   },
+   "fa": {
+    "value": "فریمیوم",
+    "back": "Freemium"
+   },
+   "gu": {
+    "value": "મુફ્ત/વેચાણ",
+    "back": "Free/Paid"
+   },
+   "gu-IN": {
+    "value": "મુફ્ત/વેચાણ",
+    "back": "Free/Paid"
+   },
+   "he": {
+    "value": "פרימיום",
+    "back": "Premium"
+   },
+   "he-IL": {
+    "value": "פרימיום",
+    "back": "Premium"
+   },
+   "hi": {
+    "value": "मुफ्त/सशुल्क",
+    "back": "Free/Paid"
+   },
+   "hy": {
+    "value": "Ֆրիմիում",
+    "back": "Free Trial"
    }
   },
   "Galaxy": {
@@ -367,6 +1891,66 @@
    },
    "ar": {
     "value": "جالاكسي",
+    "back": "Galaxy"
+   },
+   "as": {
+    "value": "গ্যালাক্সি",
+    "back": "Galaxy"
+   },
+   "be": {
+    "value": "Галактыка",
+    "back": "Galaxy"
+   },
+   "be-BY": {
+    "value": "Галактыка",
+    "back": "Galaxy"
+   },
+   "bg": {
+    "value": "Галактика",
+    "back": "Galaxy"
+   },
+   "bg-BG": {
+    "value": "Галактика",
+    "back": "Galaxy"
+   },
+   "bn": {
+    "value": "গ্যালাক্সি",
+    "back": "Galaxy"
+   },
+   "dv": {
+    "value": "ގެލެކްސީ",
+    "back": "Galaxy"
+   },
+   "el": {
+    "value": "Γαλαξίας",
+    "back": "Galaxy"
+   },
+   "fa": {
+    "value": "کهکشان",
+    "back": "Galaxy"
+   },
+   "gu": {
+    "value": "ગેલેક્સી",
+    "back": "Galaxy"
+   },
+   "gu-IN": {
+    "value": "ગેલેક્સી",
+    "back": "Galaxy"
+   },
+   "he": {
+    "value": "גלקסיה",
+    "back": "Galaxy"
+   },
+   "he-IL": {
+    "value": "גלקסיה",
+    "back": "Galaxy"
+   },
+   "hi": {
+    "value": "गैलेक्सी",
+    "back": "Galaxy"
+   },
+   "hy": {
+    "value": "Գալակտիկա",
     "back": "Galaxy"
    }
   },
@@ -378,6 +1962,46 @@
    "ar": {
     "value": "جينيسيز بلازا",
     "back": "Genesis Plaza"
+   },
+   "as": {
+    "value": "জেনেসিস প্লাজা",
+    "back": "Genesis Plaza"
+   },
+   "bn": {
+    "value": "জেনেসিস প্লাজা",
+    "back": "Genesis Plaza"
+   },
+   "dv": {
+    "value": "ޖެނެސިސް ޕްލާޒާ",
+    "back": "Genesis Plaza"
+   },
+   "fa": {
+    "value": "پلازا ژنسیس",
+    "back": "Genesis Plaza"
+   },
+   "gu": {
+    "value": "જેનેસિસ પ્લાઝા",
+    "back": "Genesis Plaza"
+   },
+   "gu-IN": {
+    "value": "જેનેસિસ પ્લાઝા",
+    "back": "Genesis Plaza"
+   },
+   "he": {
+    "value": "ג'נסיס פלאזה",
+    "back": "Genesis Plaza"
+   },
+   "he-IL": {
+    "value": "ג'נסיס פלאזה",
+    "back": "Genesis Plaza"
+   },
+   "hi": {
+    "value": "जेनेसिस प्लाजा",
+    "back": "Genesis Plaza"
+   },
+   "hy": {
+    "value": "Գենեզիս Պլազա",
+    "back": "Genesis Plaza"
    }
   },
   "HUB": {
@@ -387,6 +2011,66 @@
    },
    "ar": {
     "value": "هاب",
+    "back": null
+   },
+   "as": {
+    "value": "সংযোগ কেন্দ্র",
+    "back": null
+   },
+   "be": {
+    "value": "ХАБ",
+    "back": null
+   },
+   "be-BY": {
+    "value": "ХАБ",
+    "back": null
+   },
+   "bg": {
+    "value": "ХАБ",
+    "back": null
+   },
+   "bg-BG": {
+    "value": "ХАБ",
+    "back": null
+   },
+   "bn": {
+    "value": "হাব",
+    "back": null
+   },
+   "dv": {
+    "value": "ހަބު",
+    "back": null
+   },
+   "el": {
+    "value": "ΚΕΝΤΡΙΚΟ ΣΗΜΕΙΟ",
+    "back": null
+   },
+   "fa": {
+    "value": "هاب",
+    "back": null
+   },
+   "gu": {
+    "value": "હબ",
+    "back": null
+   },
+   "gu-IN": {
+    "value": "હબ",
+    "back": null
+   },
+   "he": {
+    "value": "האב",
+    "back": null
+   },
+   "he-IL": {
+    "value": "האב",
+    "back": null
+   },
+   "hi": {
+    "value": "हब",
+    "back": null
+   },
+   "hy": {
+    "value": "ՀԱԲ",
     "back": null
    }
   },
@@ -398,6 +2082,66 @@
    "ar": {
     "value": "البطل",
     "back": null
+   },
+   "as": {
+    "value": "হিৰো",
+    "back": null
+   },
+   "be": {
+    "value": "Герой",
+    "back": null
+   },
+   "be-BY": {
+    "value": "Герой",
+    "back": null
+   },
+   "bg": {
+    "value": "Герой",
+    "back": null
+   },
+   "bg-BG": {
+    "value": "Герой",
+    "back": null
+   },
+   "bn": {
+    "value": "হিরো",
+    "back": null
+   },
+   "dv": {
+    "value": "ހީރޯއިކް",
+    "back": null
+   },
+   "el": {
+    "value": "Ηρωας",
+    "back": null
+   },
+   "fa": {
+    "value": "قهرمان",
+    "back": null
+   },
+   "gu": {
+    "value": "હીરો",
+    "back": null
+   },
+   "gu-IN": {
+    "value": "હીરો",
+    "back": null
+   },
+   "he": {
+    "value": "גיבור",
+    "back": null
+   },
+   "he-IL": {
+    "value": "גיבור",
+    "back": null
+   },
+   "hi": {
+    "value": "हीरो",
+    "back": null
+   },
+   "hy": {
+    "value": "Հերոս",
+    "back": null
    }
   },
   "Hotspot": {
@@ -408,6 +2152,66 @@
    "ar": {
     "value": "نقطة اتصال",
     "back": "Access Point"
+   },
+   "as": {
+    "value": "হটস্পট",
+    "back": "Hotspot"
+   },
+   "be": {
+    "value": "Хатспот",
+    "back": "Hotspot"
+   },
+   "be-BY": {
+    "value": "Хатспот",
+    "back": "Hotspot"
+   },
+   "bg": {
+    "value": "Хотспот",
+    "back": "Hotspot"
+   },
+   "bg-BG": {
+    "value": "Хотспот",
+    "back": "Hotspot"
+   },
+   "bn": {
+    "value": "হটস্পট",
+    "back": "Hotspot"
+   },
+   "dv": {
+    "value": "ހޯޓްސްޕޮޓް",
+    "back": "Hotspot"
+   },
+   "el": {
+    "value": "Σημείο Πρόσβασης",
+    "back": "Access Point"
+   },
+   "fa": {
+    "value": "نقطه دسترسی",
+    "back": "Access Point"
+   },
+   "gu": {
+    "value": "હોટસ્પોટ",
+    "back": "Hotspot"
+   },
+   "gu-IN": {
+    "value": "હોટસ્પોટ",
+    "back": "Hotspot"
+   },
+   "he": {
+    "value": "נקודת גישה",
+    "back": "Access Point"
+   },
+   "he-IL": {
+    "value": "נקודת גישה",
+    "back": "Access Point"
+   },
+   "hi": {
+    "value": "हॉटस्पॉट",
+    "back": "Hotspot"
+   },
+   "hy": {
+    "value": "Հոտսպոտ",
+    "back": "Hotspot"
    }
   },
   "Intro animation": {
@@ -418,6 +2222,42 @@
    "ar": {
     "value": "شاشة البداية",
     "back": "Home Screen"
+   },
+   "be": {
+    "value": "Увядзенне анімацыі",
+    "back": "Animation Fade"
+   },
+   "be-BY": {
+    "value": "Увядзенне анімацыі",
+    "back": "Animation Fade"
+   },
+   "bg": {
+    "value": "Въведение анимация",
+    "back": "Introduction Animation"
+   },
+   "bg-BG": {
+    "value": "Въведение анимация",
+    "back": "Introduction Animation"
+   },
+   "dv": {
+    "value": "އިންޓްރޯ އެނިމޭޝަން",
+    "back": "Intro Animation"
+   },
+   "fa": {
+    "value": "انیمیشن معرفی",
+    "back": "Introduction Animation"
+   },
+   "he": {
+    "value": "הנפשה בתחילת התוכנה",
+    "back": "Animation at software startup"
+   },
+   "he-IL": {
+    "value": "הנפשה בתחילת התוכנה",
+    "back": "Animation at software startup"
+   },
+   "hy": {
+    "value": "Ներածության անիմացիա",
+    "back": "Introduction animation"
    }
   },
   "Istanbul": {
@@ -427,6 +2267,66 @@
    },
    "ar": {
     "value": "إسطنبول",
+    "back": "Istanbul"
+   },
+   "as": {
+    "value": "ইস্তাম্বুল",
+    "back": "Istanbul"
+   },
+   "be": {
+    "value": "Стамбул",
+    "back": "Istanbul"
+   },
+   "be-BY": {
+    "value": "Стамбул",
+    "back": "Istanbul"
+   },
+   "bg": {
+    "value": "Истанбул",
+    "back": "Istanbul"
+   },
+   "bg-BG": {
+    "value": "Истанбул",
+    "back": "Istanbul"
+   },
+   "bn": {
+    "value": "ইস্তাম্বুল",
+    "back": "Istanbul"
+   },
+   "dv": {
+    "value": "އިސްތަންބޫލް",
+    "back": "Istanbul"
+   },
+   "el": {
+    "value": "Κωνσταντινούπολη",
+    "back": "Istanbul"
+   },
+   "fa": {
+    "value": "استانبول",
+    "back": "Istanbul"
+   },
+   "gu": {
+    "value": "ઇસ્તાંબુલ",
+    "back": "Istanbul"
+   },
+   "gu-IN": {
+    "value": "ઇસ્તાંબુલ",
+    "back": "Istanbul"
+   },
+   "he": {
+    "value": "איסטנבול",
+    "back": "Istanbul"
+   },
+   "he-IL": {
+    "value": "איסטנבול",
+    "back": "Istanbul"
+   },
+   "hi": {
+    "value": "इस्तांबुल",
+    "back": "Istanbul"
+   },
+   "hy": {
+    "value": "Ստամբուլ",
     "back": "Istanbul"
    }
   },
@@ -438,6 +2338,66 @@
    "ar": {
     "value": "جوهانسبرغ",
     "back": "Johannesburg"
+   },
+   "as": {
+    "value": "জোহানসবার্গ",
+    "back": "Johannesburg"
+   },
+   "be": {
+    "value": "Яганэсбург",
+    "back": "Johannesburg"
+   },
+   "be-BY": {
+    "value": "Яганэсбург",
+    "back": "Johannesburg"
+   },
+   "bg": {
+    "value": "Йоханесбург",
+    "back": "Johannesburg"
+   },
+   "bg-BG": {
+    "value": "Йоханесбург",
+    "back": "Johannesburg"
+   },
+   "bn": {
+    "value": "জোহানেসবার্গ",
+    "back": "Johannesburg"
+   },
+   "dv": {
+    "value": "ޖޯހަންނަސްބާގް",
+    "back": "Johannsborg"
+   },
+   "el": {
+    "value": "Ιοχάνεσμπουργκ",
+    "back": "Johannesburg"
+   },
+   "fa": {
+    "value": "ژوهانسبورگ",
+    "back": "Johannesburg"
+   },
+   "gu": {
+    "value": "જોહાનસબર્ગ",
+    "back": "Johannesburg"
+   },
+   "gu-IN": {
+    "value": "જોહાનસબર્ગ",
+    "back": "Johannesburg"
+   },
+   "he": {
+    "value": "יוהנסבורג",
+    "back": "Johannesburg"
+   },
+   "he-IL": {
+    "value": "יוהנסבורג",
+    "back": "Johannesburg"
+   },
+   "hi": {
+    "value": "जोहान्सबर्ग",
+    "back": "Johannesburg"
+   },
+   "hy": {
+    "value": "Յոհաննեսբուրգ",
+    "back": "Johannesburg"
    }
   },
   "Lagos": {
@@ -447,6 +2407,66 @@
    },
    "ar": {
     "value": "لاجوس",
+    "back": "Lagos"
+   },
+   "as": {
+    "value": "লাগোস",
+    "back": "Lagos"
+   },
+   "be": {
+    "value": "Лагас",
+    "back": "Log in"
+   },
+   "be-BY": {
+    "value": "Лагас",
+    "back": "Log in"
+   },
+   "bg": {
+    "value": "Лагос",
+    "back": "Lagos"
+   },
+   "bg-BG": {
+    "value": "Лагос",
+    "back": "Lagos"
+   },
+   "bn": {
+    "value": "লাগোস",
+    "back": "Lagos"
+   },
+   "dv": {
+    "value": "ލަގޮސް",
+    "back": "Logos"
+   },
+   "el": {
+    "value": "Λάγος",
+    "back": "Hare"
+   },
+   "fa": {
+    "value": "لاگوس",
+    "back": "Lagos"
+   },
+   "gu": {
+    "value": "લાગોસ",
+    "back": "Lagos"
+   },
+   "gu-IN": {
+    "value": "લાગોસ",
+    "back": "Lagos"
+   },
+   "he": {
+    "value": "לאגוס",
+    "back": "Lagos"
+   },
+   "he-IL": {
+    "value": "לאגוס",
+    "back": "Lagos"
+   },
+   "hi": {
+    "value": "लागोस",
+    "back": "Lagos"
+   },
+   "hy": {
+    "value": "Լագոս",
     "back": "Lagos"
    }
   },
@@ -458,6 +2478,66 @@
    "ar": {
     "value": "لب�وب",
     "back": null
+   },
+   "as": {
+    "value": "ল্যাপ",
+    "back": null
+   },
+   "be": {
+    "value": "Лапка",
+    "back": null
+   },
+   "be-BY": {
+    "value": "Лапка",
+    "back": null
+   },
+   "bg": {
+    "value": "Кръг",
+    "back": null
+   },
+   "bg-BG": {
+    "value": "Кръг",
+    "back": null
+   },
+   "bn": {
+    "value": "ল্যাপ",
+    "back": null
+   },
+   "dv": {
+    "value": "ލެޕްޓޮޕް",
+    "back": null
+   },
+   "el": {
+    "value": "Λαπτόπ",
+    "back": null
+   },
+   "fa": {
+    "value": "لپ‌تاپ",
+    "back": null
+   },
+   "gu": {
+    "value": "લેપટોપ",
+    "back": null
+   },
+   "gu-IN": {
+    "value": "લેપટોપ",
+    "back": null
+   },
+   "he": {
+    "value": "לפטופ",
+    "back": null
+   },
+   "he-IL": {
+    "value": "לפטופ",
+    "back": null
+   },
+   "hi": {
+    "value": "लैपटॉप",
+    "back": null
+   },
+   "hy": {
+    "value": "Լապտոպ",
+    "back": null
    }
   },
   "Lavender": {
@@ -468,6 +2548,66 @@
    "ar": {
     "value": "اللافندر",
     "back": "Lavender"
+   },
+   "as": {
+    "value": "লেভেন্ডার",
+    "back": "Lavender"
+   },
+   "be": {
+    "value": "Лаванда",
+    "back": "Lavender"
+   },
+   "be-BY": {
+    "value": "Лаванда",
+    "back": "Lavender"
+   },
+   "bg": {
+    "value": "Лавандула",
+    "back": "Lavender"
+   },
+   "bg-BG": {
+    "value": "Лавандула",
+    "back": "Lavender"
+   },
+   "bn": {
+    "value": "ল্যাভেন্ডার",
+    "back": "Lavender"
+   },
+   "dv": {
+    "value": "ލަވެންޑަރ",
+    "back": "Lavender"
+   },
+   "el": {
+    "value": "Λεβάντε",
+    "back": "Levante"
+   },
+   "fa": {
+    "value": "لاوندر",
+    "back": "Launcher"
+   },
+   "gu": {
+    "value": "લેવેન્ડર",
+    "back": "Lavender"
+   },
+   "gu-IN": {
+    "value": "લેવેન્ડર",
+    "back": "Lavender"
+   },
+   "he": {
+    "value": "לבנדר",
+    "back": "To Bender"
+   },
+   "he-IL": {
+    "value": "לבנדר",
+    "back": "To Bender"
+   },
+   "hi": {
+    "value": "लेवेंडर",
+    "back": "Lavender"
+   },
+   "hy": {
+    "value": "Լավանդ",
+    "back": "Favorite"
    }
   },
   "Light Frost": {
@@ -478,6 +2618,42 @@
    "ar": {
     "value": "صقيع خفيف",
     "back": "Light Frost"
+   },
+   "be": {
+    "value": "Лёгкі Мароз",
+    "back": "Frosty Morning"
+   },
+   "be-BY": {
+    "value": "Лёгкі Мароз",
+    "back": "Frosty Morning"
+   },
+   "bg": {
+    "value": "Слаба мъгла",
+    "back": "Light Fog"
+   },
+   "bg-BG": {
+    "value": "Слаба мъгла",
+    "back": "Light Fog"
+   },
+   "el": {
+    "value": "Λεπτός Πάγος",
+    "back": "Thin Ice"
+   },
+   "fa": {
+    "value": "یخ زدگی سبک",
+    "back": "Light Freeze"
+   },
+   "he": {
+    "value": "קירחון קל",
+    "back": "Light Frost"
+   },
+   "he-IL": {
+    "value": "קירחון קל",
+    "back": "Light Frost"
+   },
+   "hy": {
+    "value": "Մեղմ Սառնամանիք",
+    "back": "Mild Frost"
    }
   },
   "Links": {
@@ -488,6 +2664,62 @@
    "ar": {
     "value": "روابط",
     "back": "Links"
+   },
+   "be": {
+    "value": "Спасылкі",
+    "back": "Links"
+   },
+   "be-BY": {
+    "value": "Спасылкі",
+    "back": "Links"
+   },
+   "bg": {
+    "value": "Връзки",
+    "back": "Links"
+   },
+   "bg-BG": {
+    "value": "Връзки",
+    "back": "Links"
+   },
+   "bn": {
+    "value": "লিঙ্কসমূহ",
+    "back": "Links"
+   },
+   "dv": {
+    "value": "ލިންކސް",
+    "back": "Links"
+   },
+   "el": {
+    "value": "Σύνδεσμοι",
+    "back": "Links"
+   },
+   "fa": {
+    "value": "پیوندها",
+    "back": "Links"
+   },
+   "gu": {
+    "value": "લિંક્સ",
+    "back": "Links"
+   },
+   "gu-IN": {
+    "value": "લિંક્સ",
+    "back": "Links"
+   },
+   "he": {
+    "value": "קישורים",
+    "back": "Links"
+   },
+   "he-IL": {
+    "value": "קישורים",
+    "back": "Links"
+   },
+   "hi": {
+    "value": "लिंक्स",
+    "back": "Links"
+   },
+   "hy": {
+    "value": "Հղումներ",
+    "back": "References"
    }
   },
   "London": {
@@ -497,6 +2729,66 @@
    },
    "ar": {
     "value": "لندن",
+    "back": "London"
+   },
+   "as": {
+    "value": "লণ্ডন",
+    "back": "London"
+   },
+   "be": {
+    "value": "Лондан",
+    "back": "London"
+   },
+   "be-BY": {
+    "value": "Лондан",
+    "back": "London"
+   },
+   "bg": {
+    "value": "Лондон",
+    "back": "London"
+   },
+   "bg-BG": {
+    "value": "Лондон",
+    "back": "London"
+   },
+   "bn": {
+    "value": "লন্ডন",
+    "back": "London"
+   },
+   "dv": {
+    "value": "ލަންޑަން",
+    "back": "London"
+   },
+   "el": {
+    "value": "Λονδίνο",
+    "back": "London"
+   },
+   "fa": {
+    "value": "لندن",
+    "back": "London"
+   },
+   "gu": {
+    "value": "લંડન",
+    "back": "London"
+   },
+   "gu-IN": {
+    "value": "લંડન",
+    "back": "London"
+   },
+   "he": {
+    "value": "לונדון",
+    "back": "London"
+   },
+   "he-IL": {
+    "value": "לונדון",
+    "back": "London"
+   },
+   "hi": {
+    "value": "लंदन",
+    "back": "London"
+   },
+   "hy": {
+    "value": "Լոնդոն",
     "back": "London"
    }
   },
@@ -508,6 +2800,66 @@
    "ar": {
     "value": "لوس أنجلوس",
     "back": "Los Angeles"
+   },
+   "as": {
+    "value": "লস এঞ্জেলস",
+    "back": "Los Angeles"
+   },
+   "be": {
+    "value": "Лос-Анджэлес",
+    "back": "Los Angeles"
+   },
+   "be-BY": {
+    "value": "Лос-Анджэлес",
+    "back": "Los Angeles"
+   },
+   "bg": {
+    "value": "Лос Анджелис",
+    "back": "Los Angeles"
+   },
+   "bg-BG": {
+    "value": "Лос Анджелис",
+    "back": "Los Angeles"
+   },
+   "bn": {
+    "value": "লস অ্যাঞ্জেলেস",
+    "back": "Los Angeles"
+   },
+   "dv": {
+    "value": "ލޮސް އެންޖަލީސް",
+    "back": "Loss Angeles"
+   },
+   "el": {
+    "value": "Λος Άντζελες",
+    "back": "Los Angeles"
+   },
+   "fa": {
+    "value": "لس آنجلس",
+    "back": "Los Angeles"
+   },
+   "gu": {
+    "value": "લોસ એન્જલેસ",
+    "back": "Los Angeles"
+   },
+   "gu-IN": {
+    "value": "લોસ એન્જલેસ",
+    "back": "Los Angeles"
+   },
+   "he": {
+    "value": "לוס אנג'לס",
+    "back": "Los Angeles"
+   },
+   "he-IL": {
+    "value": "לוס אנג'לס",
+    "back": "Los Angeles"
+   },
+   "hi": {
+    "value": "लॉस एंजिल्स",
+    "back": "Los Angeles"
+   },
+   "hy": {
+    "value": "Լոս Անջելես",
+    "back": "Los Angeles"
    }
   },
   "Maghrib": {
@@ -518,6 +2870,62 @@
    "ar": {
     "value": "المغرب",
     "back": "Morocco"
+   },
+   "as": {
+    "value": "মাগরিব",
+    "back": "West"
+   },
+   "be": {
+    "value": "Магрыб",
+    "back": "Maghreb"
+   },
+   "be-BY": {
+    "value": "Магрыб",
+    "back": "Maghreb"
+   },
+   "bg": {
+    "value": "Магриб",
+    "back": "Maghreb"
+   },
+   "bg-BG": {
+    "value": "Магриб",
+    "back": "Maghreb"
+   },
+   "bn": {
+    "value": "মাগরিব",
+    "back": "West"
+   },
+   "el": {
+    "value": "Μαγκρίμπ",
+    "back": "Maghreb"
+   },
+   "fa": {
+    "value": "غرب",
+    "back": "West"
+   },
+   "gu": {
+    "value": "મગરિબ",
+    "back": "West"
+   },
+   "gu-IN": {
+    "value": "મગરિબ",
+    "back": "West"
+   },
+   "he": {
+    "value": "מערב אירופה",
+    "back": "Western Europe"
+   },
+   "he-IL": {
+    "value": "מערב אירופה",
+    "back": "Western Europe"
+   },
+   "hi": {
+    "value": "मग़रिब",
+    "back": "West"
+   },
+   "hy": {
+    "value": "Մաղրիբ",
+    "back": "Maghrib"
    }
   },
   "Mini games": {
@@ -527,6 +2935,58 @@
    },
    "ar": {
     "value": "ألعاب صغيرة",
+    "back": "Mini Games"
+   },
+   "be": {
+    "value": "Міні-гульні",
+    "back": "Mini-games"
+   },
+   "be-BY": {
+    "value": "Міні-гульні",
+    "back": "Mini-games"
+   },
+   "bg": {
+    "value": "Мини игри",
+    "back": "Mini Games"
+   },
+   "bg-BG": {
+    "value": "Мини игри",
+    "back": "Mini Games"
+   },
+   "bn": {
+    "value": "মিনি গেমস",
+    "back": "Mini Games"
+   },
+   "el": {
+    "value": "Μικρά παιχνίδια",
+    "back": "Mini Games"
+   },
+   "fa": {
+    "value": "بازی های کوچک",
+    "back": "Mini Games"
+   },
+   "gu": {
+    "value": "મિની ગેમ્સ",
+    "back": "Mini Games"
+   },
+   "gu-IN": {
+    "value": "મિની ગેમ્સ",
+    "back": "Mini Games"
+   },
+   "he": {
+    "value": "משחקים מיני",
+    "back": "Mini Games"
+   },
+   "he-IL": {
+    "value": "משחקים מיני",
+    "back": "Mini Games"
+   },
+   "hi": {
+    "value": "मिनी गेम्स",
+    "back": "Mini Games"
+   },
+   "hy": {
+    "value": "Մինի խաղեր",
     "back": "Mini Games"
    }
   },
@@ -538,6 +2998,66 @@
    "ar": {
     "value": "منعش النعناع",
     "back": "Peppermint Refresh"
+   },
+   "as": {
+    "value": "মিন্ট ফ্রেশ",
+    "back": "Mint Fresh"
+   },
+   "be": {
+    "value": "Свежасць мяты",
+    "back": "Mint Freshness"
+   },
+   "be-BY": {
+    "value": "Свежасць мяты",
+    "back": "Mint Freshness"
+   },
+   "bg": {
+    "value": "Мент Фреш",
+    "back": "Ment Fresh"
+   },
+   "bg-BG": {
+    "value": "Мент Фреш",
+    "back": "Ment Fresh"
+   },
+   "bn": {
+    "value": "মিন্ট ফ্রেশ",
+    "back": "Mint Fresh"
+   },
+   "dv": {
+    "value": "މިންޓް ފްރެޝް",
+    "back": "Mint Fresh"
+   },
+   "el": {
+    "value": "Άρωμα Δάφνης",
+    "back": "Laurel Scent"
+   },
+   "fa": {
+    "value": "تازه مینت",
+    "back": "Mint New"
+   },
+   "gu": {
+    "value": "મિન્ટ ફ્રેશ",
+    "back": "Mint Fresh"
+   },
+   "gu-IN": {
+    "value": "મિન્ટ ફ્રેશ",
+    "back": "Mint Fresh"
+   },
+   "he": {
+    "value": "רענן מנטה",
+    "back": "Refresh Menu"
+   },
+   "he-IL": {
+    "value": "רענן מנטה",
+    "back": "Refresh Menu"
+   },
+   "hi": {
+    "value": "ताज़ा मिंट",
+    "back": "Fresh Mint"
+   },
+   "hy": {
+    "value": "Մենթի հովանավորությամբ",
+    "back": "Powered by Mentis"
    }
   },
   "Model": {
@@ -547,6 +3067,66 @@
    },
    "ar": {
     "value": "نموذج",
+    "back": "Model"
+   },
+   "as": {
+    "value": "মডেল",
+    "back": "Model"
+   },
+   "be": {
+    "value": "Мадэль",
+    "back": "Model"
+   },
+   "be-BY": {
+    "value": "Мадэль",
+    "back": "Model"
+   },
+   "bg": {
+    "value": "Модел",
+    "back": "Model"
+   },
+   "bg-BG": {
+    "value": "Модел",
+    "back": "Model"
+   },
+   "bn": {
+    "value": "মডেল",
+    "back": "Model"
+   },
+   "dv": {
+    "value": "މޮޑެލް",
+    "back": "Model"
+   },
+   "el": {
+    "value": "Μοντέλο",
+    "back": "Model"
+   },
+   "fa": {
+    "value": "مدل",
+    "back": "Model"
+   },
+   "gu": {
+    "value": "મોડેલ",
+    "back": "Model"
+   },
+   "gu-IN": {
+    "value": "મોડેલ",
+    "back": "Model"
+   },
+   "he": {
+    "value": "דגם",
+    "back": "Model"
+   },
+   "he-IL": {
+    "value": "דגם",
+    "back": "Model"
+   },
+   "hi": {
+    "value": "मॉडल",
+    "back": "Model"
+   },
+   "hy": {
+    "value": "Մոդել",
     "back": "Model"
    }
   },
@@ -558,6 +3138,66 @@
    "ar": {
     "value": "حديث",
     "back": "Conversation"
+   },
+   "as": {
+    "value": "আধুনিক",
+    "back": "Modern"
+   },
+   "be": {
+    "value": "Сучасны",
+    "back": "Modern"
+   },
+   "be-BY": {
+    "value": "Сучасны",
+    "back": "Modern"
+   },
+   "bg": {
+    "value": "Модерен",
+    "back": "Modern"
+   },
+   "bg-BG": {
+    "value": "Модерен",
+    "back": "Modern"
+   },
+   "bn": {
+    "value": "আধুনিক",
+    "back": "Modern"
+   },
+   "dv": {
+    "value": "މޮޑަން",
+    "back": "Modern"
+   },
+   "el": {
+    "value": "Σύγχρονο",
+    "back": "Modern"
+   },
+   "fa": {
+    "value": "مدرن",
+    "back": "Modern"
+   },
+   "gu": {
+    "value": "આધુનિક",
+    "back": "Modern"
+   },
+   "gu-IN": {
+    "value": "આધુનિક",
+    "back": "Modern"
+   },
+   "he": {
+    "value": "מודרני",
+    "back": "Modern"
+   },
+   "he-IL": {
+    "value": "מודרני",
+    "back": "Modern"
+   },
+   "hi": {
+    "value": "आधुनिक",
+    "back": "Modern"
+   },
+   "hy": {
+    "value": "Ժամանակակից",
+    "back": "Modern"
    }
   },
   "Mumbai": {
@@ -567,6 +3207,62 @@
    },
    "ar": {
     "value": "مومباي",
+    "back": "Mumbai"
+   },
+   "as": {
+    "value": "মুম্বাই",
+    "back": "Mumbai"
+   },
+   "be": {
+    "value": "Мумбаі",
+    "back": "Mumbai"
+   },
+   "be-BY": {
+    "value": "Мумбаі",
+    "back": "Mumbai"
+   },
+   "bg": {
+    "value": "Мумбай",
+    "back": "Mumbai"
+   },
+   "bg-BG": {
+    "value": "Мумбай",
+    "back": "Mumbai"
+   },
+   "bn": {
+    "value": "মুম্বাই",
+    "back": "Mumbai"
+   },
+   "el": {
+    "value": "Μουμπάι",
+    "back": "Mumbai"
+   },
+   "fa": {
+    "value": "مومبای",
+    "back": "Mumbai"
+   },
+   "gu": {
+    "value": "મુંબઈ",
+    "back": "Mumbai"
+   },
+   "gu-IN": {
+    "value": "મુંબઈ",
+    "back": "Mumbai"
+   },
+   "he": {
+    "value": "מומבאי",
+    "back": "Mumbai"
+   },
+   "he-IL": {
+    "value": "מומבאי",
+    "back": "Mumbai"
+   },
+   "hi": {
+    "value": "मुंबई",
+    "back": "Mumbai"
+   },
+   "hy": {
+    "value": "Մումբայ",
     "back": "Mumbai"
    }
   },
@@ -578,6 +3274,62 @@
    "ar": {
     "value": "عالم الشبكات",
     "back": "Network World"
+   },
+   "as": {
+    "value": "নেটৱৰ্ক ওৱার্ল্ড",
+    "back": "Network World"
+   },
+   "be": {
+    "value": "СЕТКОВЫ СВЕТ",
+    "back": "NETWORK LIGHT"
+   },
+   "be-BY": {
+    "value": "СЕТКОВЫ СВЕТ",
+    "back": "NETWORK LIGHT"
+   },
+   "bg": {
+    "value": "Мрежови свят",
+    "back": "Network World"
+   },
+   "bg-BG": {
+    "value": "Мрежови свят",
+    "back": "Network World"
+   },
+   "bn": {
+    "value": "নেটওয়ার্ক ওয়ার্ল্ড",
+    "back": "Network World"
+   },
+   "dv": {
+    "value": "ނެޓްވާރކް ވާލްޑް",
+    "back": "Network World"
+   },
+   "fa": {
+    "value": "دنیای شبکه",
+    "back": "Network World"
+   },
+   "gu": {
+    "value": "નેટવર્ક વર્લ્ડ",
+    "back": "Network World"
+   },
+   "gu-IN": {
+    "value": "નેટવર્ક વર્લ્ડ",
+    "back": "Network World"
+   },
+   "he": {
+    "value": "עולם הרשת",
+    "back": "Network World"
+   },
+   "he-IL": {
+    "value": "עולם הרשת",
+    "back": "Network World"
+   },
+   "hi": {
+    "value": "नेटवर्क वर्ल्ड",
+    "back": "Network World"
+   },
+   "hy": {
+    "value": "ցանցի աշխարհ",
+    "back": "Network World"
    }
   },
   "Nebula": {
@@ -587,6 +3339,62 @@
    },
    "ar": {
     "value": "نيبولا",
+    "back": "Nebula"
+   },
+   "as": {
+    "value": "নেবুলা",
+    "back": "Nebula"
+   },
+   "be": {
+    "value": "Небула",
+    "back": "Nebula"
+   },
+   "be-BY": {
+    "value": "Небула",
+    "back": "Nebula"
+   },
+   "bg": {
+    "value": "Небула",
+    "back": "Nebula"
+   },
+   "bg-BG": {
+    "value": "Небула",
+    "back": "Nebula"
+   },
+   "bn": {
+    "value": "নেবুলা",
+    "back": "Nebula"
+   },
+   "el": {
+    "value": "Νέμπουλα",
+    "back": "Nebula"
+   },
+   "fa": {
+    "value": "نهبولا",
+    "back": "Nebula"
+   },
+   "gu": {
+    "value": "નેબ્યુલા",
+    "back": "Nebula"
+   },
+   "gu-IN": {
+    "value": "નેબ્યુલા",
+    "back": "Nebula"
+   },
+   "he": {
+    "value": "נבולה",
+    "back": "Nebula"
+   },
+   "he-IL": {
+    "value": "נבולה",
+    "back": "Nebula"
+   },
+   "hi": {
+    "value": "नेब्युला",
+    "back": "Nebula"
+   },
+   "hy": {
+    "value": "Նեբուլա",
     "back": "Nebula"
    }
   },
@@ -598,6 +3406,66 @@
    "ar": {
     "value": "نيويورك",
     "back": "New York"
+   },
+   "as": {
+    "value": "নিউ য়ৰ্ক",
+    "back": "New York"
+   },
+   "be": {
+    "value": "Нью-Ёрк",
+    "back": "New York"
+   },
+   "be-BY": {
+    "value": "Нью-Ёрк",
+    "back": "New York"
+   },
+   "bg": {
+    "value": "Ню Йорк",
+    "back": "New York"
+   },
+   "bg-BG": {
+    "value": "Ню Йорк",
+    "back": "New York"
+   },
+   "bn": {
+    "value": "নিউ ইয়র্ক",
+    "back": "New York"
+   },
+   "dv": {
+    "value": "ނިއުޔޯކް",
+    "back": "New York"
+   },
+   "el": {
+    "value": "Νέα Υόρκη",
+    "back": "New York"
+   },
+   "fa": {
+    "value": "نیویورک",
+    "back": "New York"
+   },
+   "gu": {
+    "value": "ન્યૂ યોર્ક",
+    "back": "New York"
+   },
+   "gu-IN": {
+    "value": "ન્યૂ યોર્ક",
+    "back": "New York"
+   },
+   "he": {
+    "value": "ניו יורק",
+    "back": "New York"
+   },
+   "he-IL": {
+    "value": "ניו יורק",
+    "back": "New York"
+   },
+   "hi": {
+    "value": "न्यू यॉर्क",
+    "back": "New York"
+   },
+   "hy": {
+    "value": "Նյու Յորք",
+    "back": "New York"
    }
   },
   "Numbers": {
@@ -607,6 +3475,66 @@
    },
    "ar": {
     "value": "الأرقام",
+    "back": "Numbers"
+   },
+   "as": {
+    "value": "সংখ্যা",
+    "back": "Number"
+   },
+   "be": {
+    "value": "Лічбы",
+    "back": "Numbers"
+   },
+   "be-BY": {
+    "value": "Лічбы",
+    "back": "Numbers"
+   },
+   "bg": {
+    "value": "Номера",
+    "back": "Numbers"
+   },
+   "bg-BG": {
+    "value": "Номера",
+    "back": "Numbers"
+   },
+   "bn": {
+    "value": "সংখ্যা",
+    "back": "Number"
+   },
+   "dv": {
+    "value": "ނަންބަރުތައް",
+    "back": "Numbers"
+   },
+   "el": {
+    "value": "Αριθμοί",
+    "back": "Numbers"
+   },
+   "fa": {
+    "value": "اعداد",
+    "back": "Settings"
+   },
+   "gu": {
+    "value": "સંખ્યાઓ",
+    "back": "Numbers"
+   },
+   "gu-IN": {
+    "value": "સંખ્યાઓ",
+    "back": "Numbers"
+   },
+   "he": {
+    "value": "מספרים",
+    "back": "Numbers"
+   },
+   "he-IL": {
+    "value": "מספרים",
+    "back": "Numbers"
+   },
+   "hi": {
+    "value": "संख्या",
+    "back": "Number"
+   },
+   "hy": {
+    "value": "Թվեր",
     "back": "Numbers"
    }
   },
@@ -618,6 +3546,66 @@
    "ar": {
     "value": "مفعل",
     "back": null
+   },
+   "as": {
+    "value": "বন্ধ",
+    "back": null
+   },
+   "be": {
+    "value": "Выключана",
+    "back": null
+   },
+   "be-BY": {
+    "value": "Выключана",
+    "back": null
+   },
+   "bg": {
+    "value": "Изкл.",
+    "back": null
+   },
+   "bg-BG": {
+    "value": "Изкл.",
+    "back": null
+   },
+   "bn": {
+    "value": "বন্ধ",
+    "back": null
+   },
+   "dv": {
+    "value": "ނެތްވުން",
+    "back": null
+   },
+   "el": {
+    "value": "ΑΠΕΝΕΡΓΟΠΟΙΗΜΕΝΟ",
+    "back": null
+   },
+   "fa": {
+    "value": "خاموش",
+    "back": null
+   },
+   "gu": {
+    "value": "બંધ",
+    "back": null
+   },
+   "gu-IN": {
+    "value": "બંધ",
+    "back": null
+   },
+   "he": {
+    "value": "כבוי",
+    "back": null
+   },
+   "he-IL": {
+    "value": "כבוי",
+    "back": null
+   },
+   "hi": {
+    "value": "बंद",
+    "back": null
+   },
+   "hy": {
+    "value": "ԱՐԹԻՎ",
+    "back": null
    }
   },
   "OFFLINE": {
@@ -628,6 +3616,66 @@
    "ar": {
     "value": "غير متصل",
     "back": "Disconnected"
+   },
+   "as": {
+    "value": "অফলাইন",
+    "back": "Offline"
+   },
+   "be": {
+    "value": "АФЛАЙН",
+    "back": "Offline"
+   },
+   "be-BY": {
+    "value": "АФЛАЙН",
+    "back": "Offline"
+   },
+   "bg": {
+    "value": "Извън мрежа",
+    "back": "Offline"
+   },
+   "bg-BG": {
+    "value": "Извън мрежа",
+    "back": "Offline"
+   },
+   "bn": {
+    "value": "অফলাইন",
+    "back": "Offline"
+   },
+   "dv": {
+    "value": "އޮފްލައިން",
+    "back": "Offline"
+   },
+   "el": {
+    "value": "Απενεργοποίηση σύνδεσης",
+    "back": "Disable connection"
+   },
+   "fa": {
+    "value": "آفلاین",
+    "back": "Offline"
+   },
+   "gu": {
+    "value": "ઑફલાઈન",
+    "back": "Offline"
+   },
+   "gu-IN": {
+    "value": "ઑફલાઈન",
+    "back": "Offline"
+   },
+   "he": {
+    "value": "לא מחובר",
+    "back": "Not connected"
+   },
+   "he-IL": {
+    "value": "לא מחובר",
+    "back": "Not connected"
+   },
+   "hi": {
+    "value": "ऑफ़लाइन",
+    "back": "Offline"
+   },
+   "hy": {
+    "value": "ԱՌԾԵՎԱՅԻՆ",
+    "back": "ONLINE"
    }
   },
   "Office Hub": {
@@ -638,6 +3686,66 @@
    "ar": {
     "value": "مركز المكتب",
     "back": "Office Center"
+   },
+   "as": {
+    "value": "অফিস হাব",
+    "back": "Office Hub"
+   },
+   "be": {
+    "value": "Офіс Хаб",
+    "back": "Office Hub"
+   },
+   "be-BY": {
+    "value": "Офіс Хаб",
+    "back": "Office Hub"
+   },
+   "bg": {
+    "value": "Офис Хаб",
+    "back": "Office Hub"
+   },
+   "bg-BG": {
+    "value": "Офис Хаб",
+    "back": "Office Hub"
+   },
+   "bn": {
+    "value": "অফিস হাব",
+    "back": "Office Hub"
+   },
+   "dv": {
+    "value": "އޮފިސް ހަބް",
+    "back": "Office Hub"
+   },
+   "el": {
+    "value": "Κεντρικό Γραφείο",
+    "back": "Head Office"
+   },
+   "fa": {
+    "value": "هاب آفیس",
+    "back": "Hub Office"
+   },
+   "gu": {
+    "value": "ઓફિસ હબ",
+    "back": "Office Hub"
+   },
+   "gu-IN": {
+    "value": "ઓફિસ હબ",
+    "back": "Office Hub"
+   },
+   "he": {
+    "value": "האב תוכנה",
+    "back": "Software Father"
+   },
+   "he-IL": {
+    "value": "האב תוכנה",
+    "back": "Software Father"
+   },
+   "hi": {
+    "value": "ऑफिस हब",
+    "back": "Office Hub"
+   },
+   "hy": {
+    "value": "Օֆիս Հաբ",
+    "back": "Office Hub"
    }
   },
   "Offline": {
@@ -648,6 +3756,66 @@
    "ar": {
     "value": "بدون اتصال",
     "back": "Offline"
+   },
+   "as": {
+    "value": "অফলাইন",
+    "back": "Offline"
+   },
+   "be": {
+    "value": "Афлайн",
+    "back": "Offline"
+   },
+   "be-BY": {
+    "value": "Афлайн",
+    "back": "Offline"
+   },
+   "bg": {
+    "value": "Извън мрежа",
+    "back": "Offline"
+   },
+   "bg-BG": {
+    "value": "Извън мрежа",
+    "back": "Offline"
+   },
+   "bn": {
+    "value": "অফলাইন",
+    "back": "Offline"
+   },
+   "dv": {
+    "value": "އޮފްލައިން",
+    "back": "Offline"
+   },
+   "el": {
+    "value": "Αποσύνδεση",
+    "back": "Disconnect"
+   },
+   "fa": {
+    "value": "آفلاین",
+    "back": "Offline"
+   },
+   "gu": {
+    "value": "ઑફલાઇન",
+    "back": "Offline"
+   },
+   "gu-IN": {
+    "value": "ઑફલાઇન",
+    "back": "Offline"
+   },
+   "he": {
+    "value": "באופן לא מקוון",
+    "back": "Offline"
+   },
+   "he-IL": {
+    "value": "באופן לא מקוון",
+    "back": "Offline"
+   },
+   "hi": {
+    "value": "ऑफ़लाइन",
+    "back": "Offline"
+   },
+   "hy": {
+    "value": "անլայն",
+    "back": "Narrow"
    }
   },
   "Online": {
@@ -657,6 +3825,66 @@
    },
    "ar": {
     "value": "عبر الإنترنت",
+    "back": "Online"
+   },
+   "as": {
+    "value": "অনলাইন",
+    "back": "Online"
+   },
+   "be": {
+    "value": "У сеціве",
+    "back": "On the network"
+   },
+   "be-BY": {
+    "value": "У сеціве",
+    "back": "On the network"
+   },
+   "bg": {
+    "value": "Онлайн",
+    "back": "Online"
+   },
+   "bg-BG": {
+    "value": "Онлайн",
+    "back": "Online"
+   },
+   "bn": {
+    "value": "অনলাইন",
+    "back": "Online"
+   },
+   "dv": {
+    "value": "އޮންލައިން",
+    "back": "Online"
+   },
+   "el": {
+    "value": "Σύνδεση",
+    "back": "Sign in"
+   },
+   "fa": {
+    "value": "آنلاین",
+    "back": "Online"
+   },
+   "gu": {
+    "value": "ઓનલાઇન",
+    "back": "Online"
+   },
+   "gu-IN": {
+    "value": "ઓનલાઇન",
+    "back": "Online"
+   },
+   "he": {
+    "value": "מקוון",
+    "back": "Online"
+   },
+   "he-IL": {
+    "value": "מקוון",
+    "back": "Online"
+   },
+   "hi": {
+    "value": "ऑनलाइन",
+    "back": "Online"
+   },
+   "hy": {
+    "value": "Օնլայն",
     "back": "Online"
    }
   },
@@ -668,6 +3896,66 @@
    "ar": {
     "value": "مدار",
     "back": "Circuit"
+   },
+   "as": {
+    "value": "অরবিট",
+    "back": "Orbit"
+   },
+   "be": {
+    "value": "Арбіта",
+    "back": "Orbit"
+   },
+   "be-BY": {
+    "value": "Арбіта",
+    "back": "Orbit"
+   },
+   "bg": {
+    "value": "Орбита",
+    "back": "Orbit"
+   },
+   "bg-BG": {
+    "value": "Орбита",
+    "back": "Orbit"
+   },
+   "bn": {
+    "value": "অরবিট",
+    "back": "Orbit"
+   },
+   "dv": {
+    "value": "އޮރބިޓް",
+    "back": "Orbit"
+   },
+   "el": {
+    "value": "Περιστροφή",
+    "back": "Rotation"
+   },
+   "fa": {
+    "value": "مدار",
+    "back": "Circuit"
+   },
+   "gu": {
+    "value": "કક્ષા",
+    "back": "Class"
+   },
+   "gu-IN": {
+    "value": "કક્ષા",
+    "back": "Class"
+   },
+   "he": {
+    "value": "מסלול",
+    "back": "Route"
+   },
+   "he-IL": {
+    "value": "מסלול",
+    "back": "Route"
+   },
+   "hi": {
+    "value": "ऑर्बिट",
+    "back": "Orbit"
+   },
+   "hy": {
+    "value": "Ուղեծիր",
+    "back": "Orbit"
    }
   },
   "PREVIEW 3D": {
@@ -678,6 +3966,66 @@
    "ar": {
     "value": "معاينة 3D",
     "back": "3D Preview"
+   },
+   "as": {
+    "value": "৩ডি পূৰ্বৰূপ",
+    "back": "3D Preview"
+   },
+   "be": {
+    "value": "ПЕРАГЛЯД 3D",
+    "back": "3D REVIEW"
+   },
+   "be-BY": {
+    "value": "ПЕРАГЛЯД 3D",
+    "back": "3D REVIEW"
+   },
+   "bg": {
+    "value": "ПРЕГЛЕД 3D",
+    "back": "3D Preview"
+   },
+   "bg-BG": {
+    "value": "ПРЕГЛЕД 3D",
+    "back": "3D Preview"
+   },
+   "bn": {
+    "value": "৩ডি পূর্বরূপ",
+    "back": "3D Preview"
+   },
+   "dv": {
+    "value": "ޕްރީވިއު 3D",
+    "back": "Preview 3D"
+   },
+   "el": {
+    "value": "Προεπισκόπηση 3D",
+    "back": "3D Preview"
+   },
+   "fa": {
+    "value": "پیش‌نمایش 3D",
+    "back": "3D Preview"
+   },
+   "gu": {
+    "value": "3D પૂર્વાવલોકન",
+    "back": "3D Preview"
+   },
+   "gu-IN": {
+    "value": "3D પૂર્વાવલોકન",
+    "back": "3D Preview"
+   },
+   "he": {
+    "value": "תצוגה מוקדמת 3D",
+    "back": "3D Preview"
+   },
+   "he-IL": {
+    "value": "תצוגה מוקדמת 3D",
+    "back": "3D Preview"
+   },
+   "hi": {
+    "value": "3D पूर्वावलोकन",
+    "back": "3D Preview"
+   },
+   "hy": {
+    "value": "ՆԱԽԱՀԱՐՔ 3D",
+    "back": "START 3D"
    }
   },
   "Paris": {
@@ -687,6 +4035,66 @@
    },
    "ar": {
     "value": "باريس",
+    "back": "Paris"
+   },
+   "as": {
+    "value": "পেৰিস",
+    "back": "Paris"
+   },
+   "be": {
+    "value": "Парыж",
+    "back": "Paris"
+   },
+   "be-BY": {
+    "value": "Парыж",
+    "back": "Paris"
+   },
+   "bg": {
+    "value": "Париж",
+    "back": "Paris"
+   },
+   "bg-BG": {
+    "value": "Париж",
+    "back": "Paris"
+   },
+   "bn": {
+    "value": "প্যারিস",
+    "back": "Paris"
+   },
+   "dv": {
+    "value": "ޕަރީސް",
+    "back": "Paris"
+   },
+   "el": {
+    "value": "Παρίσι",
+    "back": "Paris"
+   },
+   "fa": {
+    "value": "پاریس",
+    "back": "Paris"
+   },
+   "gu": {
+    "value": "પેરિસ",
+    "back": "Paris"
+   },
+   "gu-IN": {
+    "value": "પેરિસ",
+    "back": "Paris"
+   },
+   "he": {
+    "value": "פריז",
+    "back": "PRISM"
+   },
+   "he-IL": {
+    "value": "פריז",
+    "back": "PRISM"
+   },
+   "hi": {
+    "value": "पेरिस",
+    "back": "Paris"
+   },
+   "hy": {
+    "value": "Փարիզ",
     "back": "Paris"
    }
   },
@@ -698,6 +4106,66 @@
    "ar": {
     "value": "الصور",
     "back": "Images"
+   },
+   "as": {
+    "value": "ফটোসমূহ",
+    "back": "Photos"
+   },
+   "be": {
+    "value": "Фотаздымкі",
+    "back": "Photos"
+   },
+   "be-BY": {
+    "value": "Фотаздымкі",
+    "back": "Photos"
+   },
+   "bg": {
+    "value": "Снимки",
+    "back": "Screenshots"
+   },
+   "bg-BG": {
+    "value": "Снимки",
+    "back": "Screenshots"
+   },
+   "bn": {
+    "value": "ফটোসমূহ",
+    "back": "Photos"
+   },
+   "dv": {
+    "value": "ފޮޓޯސް",
+    "back": "Photos"
+   },
+   "el": {
+    "value": "Φωτογραφίες",
+    "back": "Photos"
+   },
+   "fa": {
+    "value": "عکس‌ها",
+    "back": "Photos"
+   },
+   "gu": {
+    "value": "ફોટાઓ",
+    "back": "Photos"
+   },
+   "gu-IN": {
+    "value": "ફોટાઓ",
+    "back": "Photos"
+   },
+   "he": {
+    "value": "תמונות",
+    "back": "Pictures"
+   },
+   "he-IL": {
+    "value": "תמונות",
+    "back": "Pictures"
+   },
+   "hi": {
+    "value": "फ़ोटो",
+    "back": "Photo"
+   },
+   "hy": {
+    "value": "Նկարներ",
+    "back": "Pictures"
    }
   },
   "Pixelate": {
@@ -708,6 +4176,66 @@
    "ar": {
     "value": "تجزئة البكسل",
     "back": "Pixelation"
+   },
+   "as": {
+    "value": "পিক্সেলেট করা",
+    "back": "Pixelate"
+   },
+   "be": {
+    "value": "Пікселізаваць",
+    "back": "Pixelate"
+   },
+   "be-BY": {
+    "value": "Пікселізаваць",
+    "back": "Pixelate"
+   },
+   "bg": {
+    "value": "Пикселизирай",
+    "back": "Pixelate"
+   },
+   "bg-BG": {
+    "value": "Пикселизирай",
+    "back": "Pixelate"
+   },
+   "bn": {
+    "value": "পিক্সেলেট করুন",
+    "back": "Pixelate"
+   },
+   "dv": {
+    "value": "ޕިކްސެލްކުރުން",
+    "back": "Pixelate"
+   },
+   "el": {
+    "value": "Πικσελίωση",
+    "back": "Pixelation"
+   },
+   "fa": {
+    "value": "پیکسل‌سازی",
+    "back": "Pixelation"
+   },
+   "gu": {
+    "value": "પિક્સેલાઈઝ",
+    "back": "Pixelate"
+   },
+   "gu-IN": {
+    "value": "પિક્સેલાઈઝ",
+    "back": "Pixelate"
+   },
+   "he": {
+    "value": "פיקסליישן",
+    "back": "Pixelation"
+   },
+   "he-IL": {
+    "value": "פיקסליישן",
+    "back": "Pixelation"
+   },
+   "hi": {
+    "value": "पिक्सेलेट करें",
+    "back": "Pixelate"
+   },
+   "hy": {
+    "value": "Փիքսելավորել",
+    "back": "Pixelate"
    }
   },
   "Planner": {
@@ -718,6 +4246,58 @@
    "ar": {
     "value": "مخطط",
     "back": "Chart"
+   },
+   "as": {
+    "value": "প্লানার",
+    "back": "Planner"
+   },
+   "be": {
+    "value": "Планавальнік",
+    "back": "Planner"
+   },
+   "be-BY": {
+    "value": "Планавальнік",
+    "back": "Planner"
+   },
+   "bg": {
+    "value": "Планинатор",
+    "back": "Planner"
+   },
+   "bg-BG": {
+    "value": "Планинатор",
+    "back": "Planner"
+   },
+   "bn": {
+    "value": "প্লানার",
+    "back": "Planner"
+   },
+   "dv": {
+    "value": "ޕްލެނަރ",
+    "back": "Planner"
+   },
+   "el": {
+    "value": "Σχέδιο",
+    "back": "Design"
+   },
+   "fa": {
+    "value": "برنامه‌ریز",
+    "back": "Scheduler"
+   },
+   "he": {
+    "value": "תוכניתן",
+    "back": "Programmer"
+   },
+   "he-IL": {
+    "value": "תוכניתן",
+    "back": "Programmer"
+   },
+   "hi": {
+    "value": "योजनाकार",
+    "back": "Planner"
+   },
+   "hy": {
+    "value": "Պլանավորող",
+    "back": "Planner"
    }
   },
   "Portfolio": {
@@ -728,6 +4308,66 @@
    "ar": {
     "value": "المحفظة",
     "back": "Wallet"
+   },
+   "as": {
+    "value": "পোর্টফোলিও",
+    "back": "Portfolio"
+   },
+   "be": {
+    "value": "Портфель",
+    "back": "Portfolio"
+   },
+   "be-BY": {
+    "value": "Портфель",
+    "back": "Portfolio"
+   },
+   "bg": {
+    "value": "Портфейл",
+    "back": "Portfolio"
+   },
+   "bg-BG": {
+    "value": "Портфейл",
+    "back": "Portfolio"
+   },
+   "bn": {
+    "value": "পোর্টফোলিও",
+    "back": "Portfolio"
+   },
+   "dv": {
+    "value": "ޕޯޓްފޯލިއޯ",
+    "back": "Portfolio"
+   },
+   "el": {
+    "value": "Πορτφόλιο",
+    "back": "Portfolio"
+   },
+   "fa": {
+    "value": "پورتفولیو",
+    "back": "Portfolio"
+   },
+   "gu": {
+    "value": "પોર્ટફોલિયો",
+    "back": "Portfolio"
+   },
+   "gu-IN": {
+    "value": "પોર્ટફોલિયો",
+    "back": "Portfolio"
+   },
+   "he": {
+    "value": "תיק השקעות",
+    "back": "Investment Portfolio"
+   },
+   "he-IL": {
+    "value": "תיק השקעות",
+    "back": "Investment Portfolio"
+   },
+   "hi": {
+    "value": "पोर्टफोलियो",
+    "back": "Portfolio"
+   },
+   "hy": {
+    "value": "Պորտֆելի",
+    "back": "Portfolio"
    }
   },
   "Pricing": {
@@ -738,6 +4378,62 @@
    "ar": {
     "value": "أسعار",
     "back": "Prices"
+   },
+   "as": {
+    "value": "মূল্য নির্ধাৰণ",
+    "back": "Pricing"
+   },
+   "be": {
+    "value": "Цэны",
+    "back": "Prices"
+   },
+   "be-BY": {
+    "value": "Цэны",
+    "back": "Prices"
+   },
+   "bg": {
+    "value": "Цени",
+    "back": "Ratings"
+   },
+   "bg-BG": {
+    "value": "Цени",
+    "back": "Ratings"
+   },
+   "bn": {
+    "value": "মূল্য নির্ধারণ",
+    "back": "Pricing"
+   },
+   "el": {
+    "value": "Τιμολόγηση",
+    "back": "Pricing"
+   },
+   "fa": {
+    "value": "قیمت گذاری",
+    "back": "Pricing"
+   },
+   "gu": {
+    "value": "કિંમત",
+    "back": "Price"
+   },
+   "gu-IN": {
+    "value": "કિંમત",
+    "back": "Price"
+   },
+   "he": {
+    "value": "מחירים",
+    "back": "Prices"
+   },
+   "he-IL": {
+    "value": "מחירים",
+    "back": "Prices"
+   },
+   "hi": {
+    "value": "मूल्य",
+    "back": "Value"
+   },
+   "hy": {
+    "value": "Գնային ցանկ",
+    "back": "Shopping list"
    }
   },
   "Redone.": {
@@ -748,6 +4444,58 @@
    "ar": {
     "value": "تم إعادة التشغيل",
     "back": "Restarted"
+   },
+   "as": {
+    "value": "পুনরায় করা হোৱা",
+    "back": "Redone"
+   },
+   "be": {
+    "value": "Перапрацавана",
+    "back": "Revised"
+   },
+   "be-BY": {
+    "value": "Перапрацавана",
+    "back": "Revised"
+   },
+   "bg": {
+    "value": "Преправено",
+    "back": "Converted"
+   },
+   "bg-BG": {
+    "value": "Преправено",
+    "back": "Converted"
+   },
+   "el": {
+    "value": "Επανεγγραφή",
+    "back": "Rewrite"
+   },
+   "fa": {
+    "value": "بازسازی شده",
+    "back": "Rebuilt"
+   },
+   "gu": {
+    "value": "ફરીથી કરવું",
+    "back": "Retry"
+   },
+   "gu-IN": {
+    "value": "ફરીથી કરવું",
+    "back": "Retry"
+   },
+   "he": {
+    "value": "עשוי מחדש",
+    "back": "Remade"
+   },
+   "he-IL": {
+    "value": "עשוי מחדש",
+    "back": "Remade"
+   },
+   "hi": {
+    "value": "पुनः किया गया",
+    "back": "Redone"
+   },
+   "hy": {
+    "value": "Վերածված",
+    "back": "Converted"
    }
   },
   "Reflex": {
@@ -758,6 +4506,54 @@
    "ar": {
     "value": "الاستجابة اللاارادية",
     "back": "Involuntary Response"
+   },
+   "as": {
+    "value": "প্ৰতিফলন",
+    "back": "Reflection"
+   },
+   "be": {
+    "value": "Рэфлекс",
+    "back": "Reflex"
+   },
+   "be-BY": {
+    "value": "Рэфлекс",
+    "back": "Reflex"
+   },
+   "bg": {
+    "value": "Рефлекс",
+    "back": "Reflex"
+   },
+   "bg-BG": {
+    "value": "Рефлекс",
+    "back": "Reflex"
+   },
+   "bn": {
+    "value": "রিফ্লেক্স",
+    "back": "Reflex"
+   },
+   "dv": {
+    "value": "ރިފްލެކްސް",
+    "back": "Reflections"
+   },
+   "el": {
+    "value": "Αντανακλαστικός",
+    "back": "Reflective"
+   },
+   "fa": {
+    "value": "بازتاب",
+    "back": "Reflection"
+   },
+   "he": {
+    "value": "ריפלקס",
+    "back": "Reflex"
+   },
+   "he-IL": {
+    "value": "ריפלקס",
+    "back": "Reflex"
+   },
+   "hy": {
+    "value": "Ռեֆլեքս",
+    "back": "Reflex"
    }
   },
   "Restore backup": {
@@ -768,6 +4564,58 @@
    "ar": {
     "value": "استعادة النسخة الاحتياطية",
     "back": "Restore Backup"
+   },
+   "be": {
+    "value": "Аднавіць рэзервную копію",
+    "back": "Restore backup"
+   },
+   "be-BY": {
+    "value": "Аднавіць рэзервную копію",
+    "back": "Restore backup"
+   },
+   "bg": {
+    "value": "Възстанови резервно копие",
+    "back": "Restore Backup"
+   },
+   "bg-BG": {
+    "value": "Възстанови резервно копие",
+    "back": "Restore Backup"
+   },
+   "bn": {
+    "value": "ব্যাকআপ পুনরুদ্ধার করুন",
+    "back": "Restore Backup"
+   },
+   "dv": {
+    "value": "ބޭކަޕް ރިސްޓޯރު ކުރުން",
+    "back": "Backup Restore"
+   },
+   "el": {
+    "value": "Επαναφορά αντίγραφου ασφαλείας",
+    "back": "Restore Backup"
+   },
+   "gu": {
+    "value": "બેકઅપ પુનઃસ્થાપિત કરો",
+    "back": "Restore Backup"
+   },
+   "gu-IN": {
+    "value": "બેકઅપ પુનઃસ્થાપિત કરો",
+    "back": "Restore Backup"
+   },
+   "he": {
+    "value": "שחזור גיבוי",
+    "back": "Restore Backup"
+   },
+   "he-IL": {
+    "value": "שחזור גיבוי",
+    "back": "Restore Backup"
+   },
+   "hi": {
+    "value": "बैकअप पुनर्स्थापित करें",
+    "back": "Restore Backup"
+   },
+   "hy": {
+    "value": "Վերականգնել պահուստը",
+    "back": "Restore backup"
    }
   },
   "Riyadh": {
@@ -778,6 +4626,66 @@
    "ar": {
     "value": "رياض",
     "back": "Sports"
+   },
+   "as": {
+    "value": "ৰিয়াদ",
+    "back": "Riyadh"
+   },
+   "be": {
+    "value": "Эр-Рыяд",
+    "back": "Riyadh"
+   },
+   "be-BY": {
+    "value": "Эр-Рыяд",
+    "back": "Riyadh"
+   },
+   "bg": {
+    "value": "Рияд",
+    "back": "Riyadh"
+   },
+   "bg-BG": {
+    "value": "Рияд",
+    "back": "Riyadh"
+   },
+   "bn": {
+    "value": "রিয়াদ",
+    "back": "Riyadh"
+   },
+   "dv": {
+    "value": "ރިޔާދު",
+    "back": "History"
+   },
+   "el": {
+    "value": "Ριάντ",
+    "back": "Riyadh"
+   },
+   "fa": {
+    "value": "ریاض",
+    "back": "Math"
+   },
+   "gu": {
+    "value": "રિયાદ",
+    "back": "Riyadh"
+   },
+   "gu-IN": {
+    "value": "રિયાદ",
+    "back": "Riyadh"
+   },
+   "he": {
+    "value": "ריאד",
+    "back": "Riyadh"
+   },
+   "he-IL": {
+    "value": "ריאד",
+    "back": "Riyadh"
+   },
+   "hi": {
+    "value": "रियाद",
+    "back": "Riyadh"
+   },
+   "hy": {
+    "value": "Ռիադ",
+    "back": "Riyadh"
    }
   },
   "Round": {
@@ -788,6 +4696,42 @@
    "ar": {
     "value": "دائري",
     "back": "Circular"
+   },
+   "be": {
+    "value": "Круглы",
+    "back": "Round"
+   },
+   "be-BY": {
+    "value": "Круглы",
+    "back": "Round"
+   },
+   "bg": {
+    "value": "Закръглен",
+    "back": "Rounded"
+   },
+   "bg-BG": {
+    "value": "Закръглен",
+    "back": "Rounded"
+   },
+   "el": {
+    "value": "Στρογγυλή",
+    "back": "Round"
+   },
+   "fa": {
+    "value": "دایره‌ای شکل",
+    "back": "Circular shape"
+   },
+   "he": {
+    "value": "עגול",
+    "back": "Circle"
+   },
+   "he-IL": {
+    "value": "עגול",
+    "back": "Circle"
+   },
+   "hi": {
+    "value": "गोल",
+    "back": "Circle"
    }
   },
   "Sakura": {
@@ -797,6 +4741,62 @@
    },
    "ar": {
     "value": "ساكورا",
+    "back": "Sakura"
+   },
+   "as": {
+    "value": "সাকুৰা",
+    "back": "Cherry Blossom"
+   },
+   "be": {
+    "value": "Сакура",
+    "back": "Cherry blossom"
+   },
+   "be-BY": {
+    "value": "Сакура",
+    "back": "Cherry blossom"
+   },
+   "bg": {
+    "value": "Сакура",
+    "back": "Sakura"
+   },
+   "bg-BG": {
+    "value": "Сакура",
+    "back": "Sakura"
+   },
+   "bn": {
+    "value": "সাকুরা",
+    "back": "Cherry Blossom"
+   },
+   "dv": {
+    "value": "ސަކުރާ",
+    "back": "Thank you"
+   },
+   "el": {
+    "value": "Σακούρα",
+    "back": "Sakura"
+   },
+   "fa": {
+    "value": "ساکورا",
+    "back": "Sakura"
+   },
+   "gu": {
+    "value": "સકુરા",
+    "back": "Sugar"
+   },
+   "gu-IN": {
+    "value": "સકુરા",
+    "back": "Sugar"
+   },
+   "he": {
+    "value": "סקורה",
+    "back": "Review it"
+   },
+   "he-IL": {
+    "value": "סקורה",
+    "back": "Review it"
+   },
+   "hi": {
+    "value": "साकुरा",
     "back": "Sakura"
    }
   },
@@ -808,6 +4808,46 @@
    "ar": {
     "value": "ساو باولو",
     "back": "Sao Paulo"
+   },
+   "be": {
+    "value": "Сан-Паўлу",
+    "back": "Sao Paulo"
+   },
+   "be-BY": {
+    "value": "Сан-Паўлу",
+    "back": "Sao Paulo"
+   },
+   "bg": {
+    "value": "Сао Пауло",
+    "back": "Sao Paulo"
+   },
+   "bg-BG": {
+    "value": "Сао Пауло",
+    "back": "Sao Paulo"
+   },
+   "bn": {
+    "value": "সাও পাওলো",
+    "back": "Sao Paulo"
+   },
+   "el": {
+    "value": "Σάο Πάολο",
+    "back": "Sao Paulo"
+   },
+   "fa": {
+    "value": "سائو پائولو",
+    "back": "Sao Paulo"
+   },
+   "he": {
+    "value": "סאו פאולו",
+    "back": "Sao Paulo"
+   },
+   "he-IL": {
+    "value": "סאו פאולו",
+    "back": "Sao Paulo"
+   },
+   "hi": {
+    "value": "साओ पाउलो",
+    "back": "Sao Paulo"
    }
   },
   "Sharp": {
@@ -817,6 +4857,46 @@
    },
    "ar": {
     "value": "شarp",
+    "back": "Sharp"
+   },
+   "as": {
+    "value": "শার্প",
+    "back": "Sharp"
+   },
+   "bg": {
+    "value": "Остро",
+    "back": "Sharp"
+   },
+   "bg-BG": {
+    "value": "Остро",
+    "back": "Sharp"
+   },
+   "bn": {
+    "value": "শার্প",
+    "back": "Sharp"
+   },
+   "dv": {
+    "value": "ޝާރޕް",
+    "back": "Sharp"
+   },
+   "el": {
+    "value": "Όξυνο",
+    "back": "Acidic"
+   },
+   "fa": {
+    "value": "شارپ",
+    "back": "Sharp"
+   },
+   "he": {
+    "value": "שארפ",
+    "back": "Sharp"
+   },
+   "he-IL": {
+    "value": "שארפ",
+    "back": "Sharp"
+   },
+   "hi": {
+    "value": "शार्प",
     "back": "Sharp"
    }
   },
@@ -828,6 +4908,50 @@
    "ar": {
     "value": "دش",
     "back": "Shower"
+   },
+   "as": {
+    "value": "বৃষ্টি",
+    "back": "Rain"
+   },
+   "be": {
+    "value": "Душы",
+    "back": "Souls"
+   },
+   "be-BY": {
+    "value": "Душы",
+    "back": "Souls"
+   },
+   "bg": {
+    "value": "Душове",
+    "back": "Shelves"
+   },
+   "bg-BG": {
+    "value": "Душове",
+    "back": "Shelves"
+   },
+   "bn": {
+    "value": "বৃষ্টির ফওয়ারা",
+    "back": "Rain Shower"
+   },
+   "el": {
+    "value": "Ντουζιέρες",
+    "back": "Showers"
+   },
+   "fa": {
+    "value": "دوش ها",
+    "back": "Showers"
+   },
+   "he": {
+    "value": "מקלחות",
+    "back": "Showers"
+   },
+   "he-IL": {
+    "value": "מקלחות",
+    "back": "Showers"
+   },
+   "hi": {
+    "value": "शॉवर",
+    "back": "Shower"
    }
   },
   "Slideshow": {
@@ -838,6 +4962,62 @@
    "ar": {
     "value": "عرض شرائح",
     "back": "Slide Show"
+   },
+   "as": {
+    "value": "স্লাইডশো",
+    "back": "Slideshow"
+   },
+   "be": {
+    "value": "Слайдшоу",
+    "back": "Slideshow"
+   },
+   "be-BY": {
+    "value": "Слайдшоу",
+    "back": "Slideshow"
+   },
+   "bg": {
+    "value": "Слайдшоу",
+    "back": "Slideshow"
+   },
+   "bg-BG": {
+    "value": "Слайдшоу",
+    "back": "Slideshow"
+   },
+   "bn": {
+    "value": "স্লাইডশো",
+    "back": "Slide Show"
+   },
+   "dv": {
+    "value": "ސްލައިޑްޝޯން",
+    "back": "Slide Show"
+   },
+   "el": {
+    "value": "Διασύνδεση εικόνων",
+    "back": "Image Interface"
+   },
+   "fa": {
+    "value": "نمایش اسلاید",
+    "back": "Slide Show"
+   },
+   "gu": {
+    "value": "સ્લાઇડશો",
+    "back": "Slide Show"
+   },
+   "gu-IN": {
+    "value": "સ્લાઇડશો",
+    "back": "Slide Show"
+   },
+   "he": {
+    "value": "מצגת",
+    "back": "Presentation"
+   },
+   "he-IL": {
+    "value": "מצגת",
+    "back": "Presentation"
+   },
+   "hi": {
+    "value": "स्लाइडशो",
+    "back": "Slideshow"
    }
   },
   "Soft": {
@@ -847,6 +5027,62 @@
    },
    "ar": {
     "value": "ناعم",
+    "back": null
+   },
+   "as": {
+    "value": "নমনীয়",
+    "back": null
+   },
+   "be": {
+    "value": "Мяксці",
+    "back": null
+   },
+   "be-BY": {
+    "value": "Мяксці",
+    "back": null
+   },
+   "bg": {
+    "value": "Меко",
+    "back": null
+   },
+   "bg-BG": {
+    "value": "Меко",
+    "back": null
+   },
+   "bn": {
+    "value": "নরম",
+    "back": null
+   },
+   "dv": {
+    "value": "ސޮފްޓް",
+    "back": null
+   },
+   "el": {
+    "value": "Λογισμικό",
+    "back": null
+   },
+   "fa": {
+    "value": "نرم‌افزار",
+    "back": null
+   },
+   "gu": {
+    "value": "સોફ્ટ",
+    "back": null
+   },
+   "gu-IN": {
+    "value": "સોફ્ટ",
+    "back": null
+   },
+   "he": {
+    "value": "אפשרות רכה",
+    "back": null
+   },
+   "he-IL": {
+    "value": "אפשרות רכה",
+    "back": null
+   },
+   "hi": {
+    "value": "मुलायम",
     "back": null
    }
   },
@@ -858,6 +5094,62 @@
    "ar": {
     "value": "حالة",
     "back": "Status"
+   },
+   "as": {
+    "value": "অবস্থা",
+    "back": "Status"
+   },
+   "be": {
+    "value": "Стан",
+    "back": "Status"
+   },
+   "be-BY": {
+    "value": "Стан",
+    "back": "Status"
+   },
+   "bg": {
+    "value": "Състояние",
+    "back": "Status"
+   },
+   "bg-BG": {
+    "value": "Състояние",
+    "back": "Status"
+   },
+   "bn": {
+    "value": "অবস্থা",
+    "back": "Status"
+   },
+   "dv": {
+    "value": "ސްޓޭޓަސް",
+    "back": "Status"
+   },
+   "el": {
+    "value": "Κατάσταση",
+    "back": "Status"
+   },
+   "fa": {
+    "value": "وضعیت",
+    "back": "Status"
+   },
+   "gu": {
+    "value": "સ્થિતિ",
+    "back": "Status"
+   },
+   "gu-IN": {
+    "value": "સ્થિતિ",
+    "back": "Status"
+   },
+   "he": {
+    "value": "סטטוס",
+    "back": "Status"
+   },
+   "he-IL": {
+    "value": "סטטוס",
+    "back": "Status"
+   },
+   "hi": {
+    "value": "स्थिति",
+    "back": "Status"
    }
   },
   "Steps": {
@@ -868,6 +5160,58 @@
    "ar": {
     "value": "خطوات",
     "back": "Steps"
+   },
+   "as": {
+    "value": "ধাপসমূহ",
+    "back": "Steps"
+   },
+   "be": {
+    "value": "Пасляпасяць",
+    "back": "Follow"
+   },
+   "be-BY": {
+    "value": "Пасляпасяць",
+    "back": "Follow"
+   },
+   "bg": {
+    "value": "Стъпки",
+    "back": "Steps"
+   },
+   "bg-BG": {
+    "value": "Стъпки",
+    "back": "Steps"
+   },
+   "bn": {
+    "value": "ধাপসমূহ",
+    "back": "Steps"
+   },
+   "el": {
+    "value": "Βήματα",
+    "back": "Steps"
+   },
+   "fa": {
+    "value": "مراحل",
+    "back": "Steps"
+   },
+   "gu": {
+    "value": "પગલાં",
+    "back": "Steps"
+   },
+   "gu-IN": {
+    "value": "પગલાં",
+    "back": "Steps"
+   },
+   "he": {
+    "value": "צעדים",
+    "back": "Steps"
+   },
+   "he-IL": {
+    "value": "צעדים",
+    "back": "Steps"
+   },
+   "hi": {
+    "value": "चरण",
+    "back": "Step"
    }
   },
   "Storm": {
@@ -877,6 +5221,62 @@
    },
    "ar": {
     "value": "عاصفة",
+    "back": "Storm"
+   },
+   "as": {
+    "value": "বজ্র",
+    "back": "Lightning"
+   },
+   "be": {
+    "value": "Бура",
+    "back": "Blind spot"
+   },
+   "be-BY": {
+    "value": "Бура",
+    "back": "Blind spot"
+   },
+   "bg": {
+    "value": "Буря",
+    "back": "Storm"
+   },
+   "bg-BG": {
+    "value": "Буря",
+    "back": "Storm"
+   },
+   "bn": {
+    "value": "ঝড়",
+    "back": "Storm"
+   },
+   "dv": {
+    "value": "ކުނބުނޑު",
+    "back": "Button"
+   },
+   "el": {
+    "value": "Θύελλα",
+    "back": "Storm"
+   },
+   "fa": {
+    "value": "توفان",
+    "back": "Storm"
+   },
+   "gu": {
+    "value": "તૂટીઓ",
+    "back": "Breakpoints"
+   },
+   "gu-IN": {
+    "value": "તૂટીઓ",
+    "back": "Breakpoints"
+   },
+   "he": {
+    "value": "סערה",
+    "back": "Storm"
+   },
+   "he-IL": {
+    "value": "סערה",
+    "back": "Storm"
+   },
+   "hi": {
+    "value": "तूफान",
     "back": "Storm"
    }
   },
@@ -888,6 +5288,62 @@
    "ar": {
     "value": "سيدني",
     "back": "Sydney"
+   },
+   "as": {
+    "value": "সিডনি",
+    "back": "Sydney"
+   },
+   "be": {
+    "value": "Сідней",
+    "back": "Sydney"
+   },
+   "be-BY": {
+    "value": "Сідней",
+    "back": "Sydney"
+   },
+   "bg": {
+    "value": "Сидней",
+    "back": "Sydney"
+   },
+   "bg-BG": {
+    "value": "Сидней",
+    "back": "Sydney"
+   },
+   "bn": {
+    "value": "সিডনি",
+    "back": "Sydney"
+   },
+   "dv": {
+    "value": "ސިޑްނީ",
+    "back": "Sydney"
+   },
+   "el": {
+    "value": "Σίδνεϊ",
+    "back": "Sydney"
+   },
+   "fa": {
+    "value": "سیدنی",
+    "back": "Sydney"
+   },
+   "gu": {
+    "value": "સિડની",
+    "back": "Sydney"
+   },
+   "gu-IN": {
+    "value": "સિડની",
+    "back": "Sydney"
+   },
+   "he": {
+    "value": "סידני",
+    "back": "Sydney"
+   },
+   "he-IL": {
+    "value": "סידני",
+    "back": "Sydney"
+   },
+   "hi": {
+    "value": "सिडनी",
+    "back": "Sydney"
    }
   },
   "Synthwave": {
@@ -898,6 +5354,62 @@
    "ar": {
     "value": "سينثويف",
     "back": "SYNTHWAVE"
+   },
+   "as": {
+    "value": "সিন্থওয়েভ",
+    "back": "Synthwave"
+   },
+   "be": {
+    "value": "Сінтвейв",
+    "back": "Synthwave"
+   },
+   "be-BY": {
+    "value": "Сінтвейв",
+    "back": "Synthwave"
+   },
+   "bg": {
+    "value": "Синтвейв",
+    "back": "Synthwave"
+   },
+   "bg-BG": {
+    "value": "Синтвейв",
+    "back": "Synthwave"
+   },
+   "bn": {
+    "value": "সিন্থওয়েভ",
+    "back": "Synthwave"
+   },
+   "dv": {
+    "value": "ސިންތްވޭވް",
+    "back": "Synthwave"
+   },
+   "el": {
+    "value": "Συνθγουέιβ",
+    "back": "Synthwave"
+   },
+   "fa": {
+    "value": "سنت‌ویو",
+    "back": "Sentrix View"
+   },
+   "gu": {
+    "value": "સિન્થવેવ",
+    "back": "Synthwave"
+   },
+   "gu-IN": {
+    "value": "સિન્થવેવ",
+    "back": "Synthwave"
+   },
+   "he": {
+    "value": "סינת'וואב",
+    "back": "Synthwave"
+   },
+   "he-IL": {
+    "value": "סינת'וואב",
+    "back": "Synthwave"
+   },
+   "hi": {
+    "value": "सिंथवेव",
+    "back": "Synthwave"
    }
   },
   "Testimonials": {
@@ -908,6 +5420,42 @@
    "ar": {
     "value": "أراء العملاء",
     "back": "Customer Reviews"
+   },
+   "as": {
+    "value": "সাক্ষরতা",
+    "back": "Literacy"
+   },
+   "be": {
+    "value": "Рэкамендацыі",
+    "back": "Recommendations"
+   },
+   "be-BY": {
+    "value": "Рэкамендацыі",
+    "back": "Recommendations"
+   },
+   "bg": {
+    "value": "Отзиви",
+    "back": "Reviews"
+   },
+   "bg-BG": {
+    "value": "Отзиви",
+    "back": "Reviews"
+   },
+   "el": {
+    "value": "Συστατικές αναφορές",
+    "back": "Recommendation reports"
+   },
+   "fa": {
+    "value": "گواهینامه‌ها",
+    "back": "Certificates"
+   },
+   "he": {
+    "value": "עדויות",
+    "back": "Testimonies"
+   },
+   "he-IL": {
+    "value": "עדויות",
+    "back": "Testimonies"
    }
   },
   "Tokyo": {
@@ -917,6 +5465,62 @@
    },
    "ar": {
     "value": "طوكيو",
+    "back": "Tokyo"
+   },
+   "as": {
+    "value": "টোকিও",
+    "back": "Tokyo"
+   },
+   "be": {
+    "value": "Токіё",
+    "back": "Tokyo"
+   },
+   "be-BY": {
+    "value": "Токіё",
+    "back": "Tokyo"
+   },
+   "bg": {
+    "value": "Токио",
+    "back": "Tokyo"
+   },
+   "bg-BG": {
+    "value": "Токио",
+    "back": "Tokyo"
+   },
+   "bn": {
+    "value": "টোকিও",
+    "back": "Tokyo"
+   },
+   "dv": {
+    "value": "ޓޯކިއޯ",
+    "back": "Tokyo"
+   },
+   "el": {
+    "value": "Τόκιο",
+    "back": "Tokyo"
+   },
+   "fa": {
+    "value": "توکیو",
+    "back": "Tokyo"
+   },
+   "gu": {
+    "value": "ટોક્યો",
+    "back": "Tokyo"
+   },
+   "gu-IN": {
+    "value": "ટોક્યો",
+    "back": "Tokyo"
+   },
+   "he": {
+    "value": "טוקיו",
+    "back": "Tokyo"
+   },
+   "he-IL": {
+    "value": "טוקיו",
+    "back": "Tokyo"
+   },
+   "hi": {
+    "value": "टोक्यो",
     "back": "Tokyo"
    }
   },
@@ -928,6 +5532,58 @@
    "ar": {
     "value": "غير متاح",
     "back": "Not Available"
+   },
+   "as": {
+    "value": "উপলব্ধ নয়",
+    "back": "Not available"
+   },
+   "be": {
+    "value": "Недаступна",
+    "back": "Unavailable"
+   },
+   "be-BY": {
+    "value": "Недаступна",
+    "back": "Unavailable"
+   },
+   "bg": {
+    "value": "Недостъпно",
+    "back": "Unavailable"
+   },
+   "bg-BG": {
+    "value": "Недостъпно",
+    "back": "Unavailable"
+   },
+   "bn": {
+    "value": "অনুপলব্ধ",
+    "back": "Unavailable"
+   },
+   "el": {
+    "value": "Μη διαθέσιμο",
+    "back": "Not available"
+   },
+   "fa": {
+    "value": "در دسترس نیست",
+    "back": "Not available"
+   },
+   "gu": {
+    "value": "ઉપલબ્ધ નથી",
+    "back": "Not available"
+   },
+   "gu-IN": {
+    "value": "ઉપલબ્ધ નથી",
+    "back": "Not available"
+   },
+   "he": {
+    "value": "אין בנמצא",
+    "back": "Not found"
+   },
+   "he-IL": {
+    "value": "אין בנמצא",
+    "back": "Not found"
+   },
+   "hi": {
+    "value": "अनुपलब्ध",
+    "back": "Unavailable"
    }
   },
   "Volume": {
@@ -938,6 +5594,62 @@
    "ar": {
     "value": "الحجم",
     "back": "Size"
+   },
+   "as": {
+    "value": "ভলিউম",
+    "back": "Volume"
+   },
+   "be": {
+    "value": "Гучнасць",
+    "back": "Volume"
+   },
+   "be-BY": {
+    "value": "Гучнасць",
+    "back": "Volume"
+   },
+   "bg": {
+    "value": "Обем",
+    "back": "Volume"
+   },
+   "bg-BG": {
+    "value": "Обем",
+    "back": "Volume"
+   },
+   "bn": {
+    "value": "ভলিউম",
+    "back": "Volume"
+   },
+   "dv": {
+    "value": "ވޮލިއަމް",
+    "back": "Volume"
+   },
+   "el": {
+    "value": "Ένταση",
+    "back": "Intensity"
+   },
+   "fa": {
+    "value": "حجم صدا",
+    "back": "Volume"
+   },
+   "gu": {
+    "value": "વોલ્યુમ",
+    "back": "Volume"
+   },
+   "gu-IN": {
+    "value": "વોલ્યુમ",
+    "back": "Volume"
+   },
+   "he": {
+    "value": "נפח",
+    "back": "Volume"
+   },
+   "he-IL": {
+    "value": "נפח",
+    "back": "Volume"
+   },
+   "hi": {
+    "value": "आयतन",
+    "back": "Volume"
    }
   },
   "Whoosh": {
@@ -948,6 +5660,50 @@
    "ar": {
     "value": "دفع سريع",
     "back": "Fast Payment"
+   },
+   "as": {
+    "value": "হুশ",
+    "back": "Alert"
+   },
+   "be": {
+    "value": "Шум",
+    "back": "Noise"
+   },
+   "be-BY": {
+    "value": "Шум",
+    "back": "Noise"
+   },
+   "bn": {
+    "value": "হুশ",
+    "back": "Alert"
+   },
+   "el": {
+    "value": "Φουσκούλα",
+    "back": "Bubble"
+   },
+   "fa": {
+    "value": "سوئیچ",
+    "back": "Switch"
+   },
+   "gu": {
+    "value": "હૂંફ",
+    "back": "Beep"
+   },
+   "gu-IN": {
+    "value": "હૂંફ",
+    "back": "Beep"
+   },
+   "he": {
+    "value": "וויש",
+    "back": "Wish"
+   },
+   "he-IL": {
+    "value": "וויש",
+    "back": "Wish"
+   },
+   "hi": {
+    "value": "हूश",
+    "back": "Hush"
    }
   },
   "Zap": {
@@ -957,6 +5713,62 @@
    },
    "ar": {
     "value": "زاب",
+    "back": null
+   },
+   "as": {
+    "value": "জাল দিয়া",
+    "back": null
+   },
+   "be": {
+    "value": "Запамяцьце",
+    "back": null
+   },
+   "be-BY": {
+    "value": "Запамяцьце",
+    "back": null
+   },
+   "bg": {
+    "value": "Запис",
+    "back": null
+   },
+   "bg-BG": {
+    "value": "Запис",
+    "back": null
+   },
+   "bn": {
+    "value": "জ্যাপ",
+    "back": null
+   },
+   "dv": {
+    "value": "ޒަޕް",
+    "back": null
+   },
+   "el": {
+    "value": "Βολίδα",
+    "back": null
+   },
+   "fa": {
+    "value": "شوک",
+    "back": null
+   },
+   "gu": {
+    "value": "ઝટકો",
+    "back": null
+   },
+   "gu-IN": {
+    "value": "ઝટકો",
+    "back": null
+   },
+   "he": {
+    "value": "זאפ",
+    "back": null
+   },
+   "he-IL": {
+    "value": "זאפ",
+    "back": null
+   },
+   "hi": {
+    "value": "ज़ैप",
     "back": null
    }
   },
@@ -968,6 +5780,42 @@
    "ar": {
     "value": "أنماط المزج",
     "back": "Blending Modes"
+   },
+   "be": {
+    "value": "Рэжымы змешвання",
+    "back": "Blending Modes"
+   },
+   "be-BY": {
+    "value": "Рэжымы змешвання",
+    "back": "Blending Modes"
+   },
+   "bg": {
+    "value": "Режими на смесване",
+    "back": "Blending Modes"
+   },
+   "bg-BG": {
+    "value": "Режими на смесване",
+    "back": "Blending Modes"
+   },
+   "dv": {
+    "value": "ބްލެންޑް މޯޑްސް",
+    "back": "Blend Modes"
+   },
+   "el": {
+    "value": "Τρόποι ανάμιξης",
+    "back": "Mixing Modes"
+   },
+   "fa": {
+    "value": "حالت های ترکیب",
+    "back": "Blending Modes"
+   },
+   "he": {
+    "value": "מצבי ערבוב",
+    "back": "Mixing Modes"
+   },
+   "he-IL": {
+    "value": "מצבי ערבוב",
+    "back": "Mixing Modes"
    }
   }
  },
@@ -976,10 +5824,186 @@
    "ar": "mixed_script"
   },
   "Download MP4": {
-   "ar": "untranslated_fragment"
+   "ar": "untranslated_fragment",
+   "be": "untranslated_fragment",
+   "be-BY": "untranslated_fragment",
+   "bg": "untranslated_fragment",
+   "bg-BG": "untranslated_fragment",
+   "el": "untranslated_fragment",
+   "fa": "untranslated_fragment",
+   "gu": "untranslated_fragment",
+   "gu-IN": "untranslated_fragment",
+   "he": "untranslated_fragment",
+   "he-IL": "untranslated_fragment",
+   "hy": "untranslated_fragment"
   },
   "Export manifest": {
-   "ar": "mixed_script"
+   "ar": "mixed_script",
+   "hi": "back_translation_drift"
+  },
+  "Bouncing dots": {
+   "as": "back_translation_drift",
+   "dv": "back_translation_drift",
+   "hi": "back_translation_drift"
+  },
+  "Crimson Arena": {
+   "as": "back_translation_drift"
+  },
+  "Digital Souk": {
+   "as": "back_translation_drift",
+   "bn": "back_translation_drift",
+   "dv": "back_translation_drift",
+   "gu": "back_translation_drift",
+   "gu-IN": "back_translation_drift",
+   "hi": "back_translation_drift"
+  },
+  "Federated messages": {
+   "as": "back_translation_drift"
+  },
+  "Intro animation": {
+   "as": "back_translation_drift",
+   "bn": "back_translation_drift",
+   "el": "mixed_script",
+   "gu": "back_translation_drift",
+   "gu-IN": "back_translation_drift",
+   "hi": "back_translation_drift"
+  },
+  "Light Frost": {
+   "as": "back_translation_drift",
+   "bn": "back_translation_drift",
+   "dv": "back_translation_drift",
+   "gu": "back_translation_drift",
+   "gu-IN": "back_translation_drift",
+   "hi": "back_translation_drift"
+  },
+  "Links": {
+   "as": "back_translation_drift"
+  },
+  "Mini games": {
+   "as": "back_translation_drift",
+   "dv": "back_translation_drift"
+  },
+  "Restore backup": {
+   "as": "back_translation_drift",
+   "fa": "back_translation_drift"
+  },
+  "Round": {
+   "as": "back_translation_drift",
+   "bn": "back_translation_drift",
+   "dv": "back_translation_drift",
+   "gu": "back_translation_drift",
+   "gu-IN": "back_translation_drift"
+  },
+  "Sao Paulo": {
+   "as": "back_translation_drift",
+   "dv": "back_translation_drift",
+   "gu": "back_translation_drift",
+   "gu-IN": "back_translation_drift"
+  },
+  "blendModes": {
+   "as": "back_translation_drift",
+   "bn": "back_translation_drift",
+   "gu": "back_translation_drift",
+   "gu-IN": "back_translation_drift",
+   "hi": "back_translation_drift"
+  },
+  "Creator Pro": {
+   "be": "identical",
+   "be-BY": "identical",
+   "bg": "identical",
+   "bg-BG": "identical",
+   "el": "identical",
+   "fa": "identical",
+   "hy": "untranslated_fragment"
+  },
+  "Genesis Plaza": {
+   "be": "identical",
+   "be-BY": "identical",
+   "bg": "identical",
+   "bg-BG": "identical",
+   "el": "identical"
+  },
+  "Sharp": {
+   "be": "identical",
+   "be-BY": "identical",
+   "gu": "back_translation_drift",
+   "gu-IN": "back_translation_drift"
+  },
+  "App Runtime": {
+   "bg": "back_translation_drift",
+   "bg-BG": "back_translation_drift"
+  },
+  "Whoosh": {
+   "bg": "too_long",
+   "bg-BG": "too_long",
+   "dv": "back_translation_drift"
+  },
+  "Avatar": {
+   "bn": "back_translation_drift"
+  },
+  "Redone.": {
+   "bn": "back_translation_drift",
+   "dv": "back_translation_drift"
+  },
+  "Testimonials": {
+   "bn": "back_translation_drift",
+   "dv": "back_translation_drift",
+   "gu": "back_translation_drift",
+   "gu-IN": "back_translation_drift",
+   "hi": "back_translation_drift"
+  },
+  "About": {
+   "dv": "back_translation_drift"
+  },
+  "Attach file": {
+   "dv": "back_translation_drift"
+  },
+  "Boing": {
+   "dv": "back_translation_drift"
+  },
+  "Maghrib": {
+   "dv": "back_translation_drift"
+  },
+  "Mumbai": {
+   "dv": "back_translation_drift"
+  },
+  "Nebula": {
+   "dv": "back_translation_drift"
+  },
+  "Pricing": {
+   "dv": "back_translation_drift"
+  },
+  "Showers": {
+   "dv": "back_translation_drift",
+   "gu": "back_translation_drift",
+   "gu-IN": "back_translation_drift"
+  },
+  "Steps": {
+   "dv": "back_translation_drift"
+  },
+  "UNAVAILABLE": {
+   "dv": "back_translation_drift"
+  },
+  "Cloud Identity": {
+   "el": "untranslated_fragment"
+  },
+  "Developer Studio": {
+   "el": "identical"
+  },
+  "Freemium": {
+   "el": "identical"
+  },
+  "NETWORK WORLD": {
+   "el": "identical"
+  },
+  "Planner": {
+   "gu": "back_translation_drift",
+   "gu-IN": "back_translation_drift"
+  },
+  "Reflex": {
+   "gu": "back_translation_drift",
+   "gu-IN": "back_translation_drift",
+   "hi": "back_translation_drift"
   }
  }
 }
