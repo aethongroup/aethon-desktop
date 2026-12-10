@@ -1,0 +1,985 @@
+{
+ "note": "Reviewed table of short labels. Read a row, not a cell. `rows` holds one entry per label with the value and its back-translation per locale; `refused` holds what the route would not produce.",
+ "labels": [
+  "About",
+  "App Runtime",
+  "Asr",
+  "Attach file",
+  "Aurora",
+  "Automatic",
+  "Avatar",
+  "Berlin",
+  "Boing",
+  "Bouncing dots",
+  "CPU cores",
+  "Cloud Identity",
+  "Contact",
+  "Creator Pro",
+  "Crimson Arena",
+  "Cyber Yellow",
+  "DEMO",
+  "DEMO WORLD",
+  "Developer Studio",
+  "Digital Souk",
+  "Download MP4",
+  "Dubai",
+  "Export manifest",
+  "FAQ",
+  "Features",
+  "Federated messages",
+  "Fog",
+  "Freemium",
+  "Galaxy",
+  "Genesis Plaza",
+  "HUB",
+  "Hero",
+  "Hotspot",
+  "Intro animation",
+  "Istanbul",
+  "Johannesburg",
+  "Lagos",
+  "Lap",
+  "Lavender",
+  "Light Frost",
+  "Links",
+  "London",
+  "Los Angeles",
+  "Maghrib",
+  "Mini games",
+  "Mint Fresh",
+  "Model",
+  "Modern",
+  "Mumbai",
+  "NETWORK WORLD",
+  "Nebula",
+  "New York",
+  "Numbers",
+  "OFF",
+  "OFFLINE",
+  "Office Hub",
+  "Offline",
+  "Online",
+  "Orbit",
+  "PREVIEW 3D",
+  "Paris",
+  "Photos",
+  "Pixelate",
+  "Planner",
+  "Portfolio",
+  "Pricing",
+  "Redone.",
+  "Reflex",
+  "Restore backup",
+  "Riyadh",
+  "Round",
+  "Sakura",
+  "Sao Paulo",
+  "Sharp",
+  "Showers",
+  "Slideshow",
+  "Soft",
+  "Status",
+  "Steps",
+  "Storm",
+  "Sydney",
+  "Synthwave",
+  "Testimonials",
+  "Tokyo",
+  "UNAVAILABLE",
+  "Volume",
+  "Whoosh",
+  "Zap",
+  "blendModes"
+ ],
+ "rows": {
+  "About": {
+   "am": {
+    "value": "ስለ",
+    "back": "About"
+   },
+   "ar": {
+    "value": "حول",
+    "back": "Rotate"
+   }
+  },
+  "App Runtime": {
+   "am": {
+    "value": "አፕሊኬሽን ጊዜ",
+    "back": "Application Time"
+   },
+   "ar": {
+    "value": "زمن تشغيل التطبيق",
+    "back": "Application Runtime"
+   }
+  },
+  "Asr": {
+   "am": {
+    "value": "አስር",
+    "back": null
+   },
+   "ar": {
+    "value": "عصر",
+    "back": null
+   }
+  },
+  "Attach file": {
+   "am": {
+    "value": "ፋይል ይስራል",
+    "back": "Save File"
+   },
+   "ar": {
+    "value": "أضف ملف",
+    "back": "Add File"
+   }
+  },
+  "Aurora": {
+   "am": {
+    "value": "ኦሮራ",
+    "back": "Dawn"
+   },
+   "ar": {
+    "value": "أورورا",
+    "back": "Aurora"
+   }
+  },
+  "Automatic": {
+   "am": {
+    "value": "አውቶማቲክ",
+    "back": "Automatic"
+   },
+   "ar": {
+    "value": "أوتوماتيكي",
+    "back": "Automatic"
+   }
+  },
+  "Avatar": {
+   "am": {
+    "value": "አቫታር",
+    "back": "Avatar"
+   },
+   "ar": {
+    "value": "الصورة الرمزية",
+    "back": "Avatar"
+   }
+  },
+  "Berlin": {
+   "am": {
+    "value": "በርሊን",
+    "back": "Berlin"
+   },
+   "ar": {
+    "value": "برلين",
+    "back": "Berlin"
+   }
+  },
+  "Boing": {
+   "am": {
+    "value": "ቦንግ",
+    "back": "Bell"
+   },
+   "ar": {
+    "value": "بونغ",
+    "back": "Bounce"
+   }
+  },
+  "Bouncing dots": {
+   "am": {
+    "value": "በሞላ የተንቀሳቀስ ነጥቦች",
+    "back": "Mola Mobile Notifications"
+   },
+   "ar": {
+    "value": "نقاط متحركة",
+    "back": "Moving Points"
+   }
+  },
+  "CPU cores": {
+   "am": {
+    "value": "ማህደረ ኤምኒ ኮርስ",
+    "back": "Master's Degree Course"
+   },
+   "ar": {
+    "value": "نواة المعالج",
+    "back": "Processor Core"
+   }
+  },
+  "Cloud Identity": {
+   "am": {
+    "value": "ክለውድ እንደነት",
+    "back": "Cloud Storage"
+   },
+   "ar": {
+    "value": "هوية السحابية",
+    "back": "Cloud Identity"
+   }
+  },
+  "Contact": {
+   "am": {
+    "value": "ምክር",
+    "back": "Advice"
+   },
+   "ar": {
+    "value": "اتصال",
+    "back": "Connection"
+   }
+  },
+  "Creator Pro": {
+   "am": {
+    "value": "ክሪየተር ፕሮ",
+    "back": "Create Project"
+   },
+   "ar": {
+    "value": "كريتور برو",
+    "back": "Creator Pro"
+   }
+  },
+  "Crimson Arena": {
+   "am": {
+    "value": "ክሪምሶን አረና",
+    "back": "Crimson Arena"
+   },
+   "ar": {
+    "value": "ميدان الكرمن",
+    "back": "Al-Karmen Square"
+   }
+  },
+  "Cyber Yellow": {
+   "am": {
+    "value": "ሳይበር ቢራቢሮ",
+    "back": "Cyber Security"
+   }
+  },
+  "DEMO": {
+   "am": {
+    "value": "የሙከራ",
+    "back": null
+   },
+   "ar": {
+    "value": "ديمو",
+    "back": null
+   }
+  },
+  "DEMO WORLD": {
+   "am": {
+    "value": "ደሞ ዓለም",
+    "back": "New World"
+   },
+   "ar": {
+    "value": "عالم تجريبي",
+    "back": "Sandbox Environment"
+   }
+  },
+  "Developer Studio": {
+   "am": {
+    "value": "የሚያደራጅ ስቱድዮ",
+    "back": "Recording Studio"
+   },
+   "ar": {
+    "value": "استوديو المطور",
+    "back": "Developer Studio"
+   }
+  },
+  "Digital Souk": {
+   "am": {
+    "value": "ዲጂታል ሱክ",
+    "back": "Digital Suck"
+   },
+   "ar": {
+    "value": "سوق رقمي",
+    "back": "Digital Market"
+   }
+  },
+  "Download MP4": {
+   "am": {
+    "value": "ኤምፒዬፎር ማውረድ",
+    "back": "Employ for more"
+   }
+  },
+  "Dubai": {
+   "am": {
+    "value": "ዑብ ኤል አራብ",
+    "back": "God is great"
+   },
+   "ar": {
+    "value": "دبي",
+    "back": "Dubai"
+   }
+  },
+  "Export manifest": {
+   "am": {
+    "value": "መንፈሳዊ ማስወጣት",
+    "back": "Spiritual Guidance"
+   }
+  },
+  "FAQ": {
+   "am": {
+    "value": "የተወሰነ ጥያቄዎች",
+    "back": null
+   },
+   "ar": {
+    "value": "أسئلة شائعة",
+    "back": null
+   }
+  },
+  "Features": {
+   "am": {
+    "value": "አቅራቸዎች",
+    "back": "Bookmarks"
+   },
+   "ar": {
+    "value": "الميزات",
+    "back": "Features"
+   }
+  },
+  "Federated messages": {
+   "am": {
+    "value": "ፌዴሬትድ መልእክቶች",
+    "back": "Federated Messages"
+   },
+   "ar": {
+    "value": "الرسائل الاتحادية",
+    "back": "Federal Messages"
+   }
+  },
+  "Fog": {
+   "am": {
+    "value": "ክፋት",
+    "back": null
+   },
+   "ar": {
+    "value": "ضباب",
+    "back": null
+   }
+  },
+  "Freemium": {
+   "am": {
+    "value": "ፍሪሚየም",
+    "back": "Premium"
+   },
+   "ar": {
+    "value": "فريميوم",
+    "back": "Freemium"
+   }
+  },
+  "Galaxy": {
+   "am": {
+    "value": "ጋሊክሲ",
+    "back": "Galaxy"
+   },
+   "ar": {
+    "value": "جالاكسي",
+    "back": "Galaxy"
+   }
+  },
+  "Genesis Plaza": {
+   "am": {
+    "value": "ጄኔሲስ ፕላዛ",
+    "back": "Genesis Plaza"
+   },
+   "ar": {
+    "value": "جينيسيز بلازا",
+    "back": "Genesis Plaza"
+   }
+  },
+  "HUB": {
+   "am": {
+    "value": "ሀብ",
+    "back": null
+   },
+   "ar": {
+    "value": "هاب",
+    "back": null
+   }
+  },
+  "Hero": {
+   "am": {
+    "value": "ሂሮ",
+    "back": null
+   },
+   "ar": {
+    "value": "البطل",
+    "back": null
+   }
+  },
+  "Hotspot": {
+   "am": {
+    "value": "ሆትስፖት",
+    "back": "Hotspot"
+   },
+   "ar": {
+    "value": "نقطة اتصال",
+    "back": "Access Point"
+   }
+  },
+  "Intro animation": {
+   "am": {
+    "value": "ኣባራ አኒሜሽን",
+    "back": "3D Animation"
+   },
+   "ar": {
+    "value": "شاشة البداية",
+    "back": "Home Screen"
+   }
+  },
+  "Istanbul": {
+   "am": {
+    "value": "ኢስታንቡል",
+    "back": "Istanbul"
+   },
+   "ar": {
+    "value": "إسطنبول",
+    "back": "Istanbul"
+   }
+  },
+  "Johannesburg": {
+   "am": {
+    "value": "ጆሃንስበርግ",
+    "back": "Johannesburg"
+   },
+   "ar": {
+    "value": "جوهانسبرغ",
+    "back": "Johannesburg"
+   }
+  },
+  "Lagos": {
+   "am": {
+    "value": "ላጎስ",
+    "back": "Lagos"
+   },
+   "ar": {
+    "value": "لاجوس",
+    "back": "Lagos"
+   }
+  },
+  "Lap": {
+   "am": {
+    "value": "ላፕ",
+    "back": null
+   },
+   "ar": {
+    "value": "لب�وب",
+    "back": null
+   }
+  },
+  "Lavender": {
+   "am": {
+    "value": "ላቨንደር",
+    "back": "Lavender"
+   },
+   "ar": {
+    "value": "اللافندر",
+    "back": "Lavender"
+   }
+  },
+  "Light Frost": {
+   "am": {
+    "value": "ብራታ ብርድ",
+    "back": "Brother Bird"
+   },
+   "ar": {
+    "value": "صقيع خفيف",
+    "back": "Light Frost"
+   }
+  },
+  "Links": {
+   "am": {
+    "value": "ሊንኮች",
+    "back": "Links"
+   },
+   "ar": {
+    "value": "روابط",
+    "back": "Links"
+   }
+  },
+  "London": {
+   "am": {
+    "value": "ለንደን",
+    "back": "To London"
+   },
+   "ar": {
+    "value": "لندن",
+    "back": "London"
+   }
+  },
+  "Los Angeles": {
+   "am": {
+    "value": "ሎስ አንጄሌስ",
+    "back": "Los Angeles"
+   },
+   "ar": {
+    "value": "لوس أنجلوس",
+    "back": "Los Angeles"
+   }
+  },
+  "Maghrib": {
+   "am": {
+    "value": "ማግሪብ",
+    "back": "Favorite"
+   },
+   "ar": {
+    "value": "المغرب",
+    "back": "Morocco"
+   }
+  },
+  "Mini games": {
+   "am": {
+    "value": "ሚኒ ጌሞች",
+    "back": "Mini Games"
+   },
+   "ar": {
+    "value": "ألعاب صغيرة",
+    "back": "Mini Games"
+   }
+  },
+  "Mint Fresh": {
+   "am": {
+    "value": "ማንት ፍሬሽ",
+    "back": "Refresh All"
+   },
+   "ar": {
+    "value": "منعش النعناع",
+    "back": "Peppermint Refresh"
+   }
+  },
+  "Model": {
+   "am": {
+    "value": "ሞዴል",
+    "back": "Model"
+   },
+   "ar": {
+    "value": "نموذج",
+    "back": "Model"
+   }
+  },
+  "Modern": {
+   "am": {
+    "value": "ማንነት",
+    "back": "Identity"
+   },
+   "ar": {
+    "value": "حديث",
+    "back": "Conversation"
+   }
+  },
+  "Mumbai": {
+   "am": {
+    "value": "ሙምባይ",
+    "back": "Mumbai"
+   },
+   "ar": {
+    "value": "مومباي",
+    "back": "Mumbai"
+   }
+  },
+  "NETWORK WORLD": {
+   "am": {
+    "value": "ነትወርክ ወርልድ",
+    "back": "Network World"
+   },
+   "ar": {
+    "value": "عالم الشبكات",
+    "back": "Network World"
+   }
+  },
+  "Nebula": {
+   "am": {
+    "value": "ነብዩላ",
+    "back": "Cloudy"
+   },
+   "ar": {
+    "value": "نيبولا",
+    "back": "Nebula"
+   }
+  },
+  "New York": {
+   "am": {
+    "value": "ኒው ዮርክ",
+    "back": "New York"
+   },
+   "ar": {
+    "value": "نيويورك",
+    "back": "New York"
+   }
+  },
+  "Numbers": {
+   "am": {
+    "value": "ቁጥሮች",
+    "back": "Bookmarks"
+   },
+   "ar": {
+    "value": "الأرقام",
+    "back": "Numbers"
+   }
+  },
+  "OFF": {
+   "am": {
+    "value": "አፈጸመ",
+    "back": null
+   },
+   "ar": {
+    "value": "مفعل",
+    "back": null
+   }
+  },
+  "OFFLINE": {
+   "am": {
+    "value": "ኦፍላይን",
+    "back": "Offline"
+   },
+   "ar": {
+    "value": "غير متصل",
+    "back": "Disconnected"
+   }
+  },
+  "Office Hub": {
+   "am": {
+    "value": "ኦፊስ ሃብ",
+    "back": "Home Page"
+   },
+   "ar": {
+    "value": "مركز المكتب",
+    "back": "Office Center"
+   }
+  },
+  "Offline": {
+   "am": {
+    "value": "በአይነት",
+    "back": "By Type"
+   },
+   "ar": {
+    "value": "بدون اتصال",
+    "back": "Offline"
+   }
+  },
+  "Online": {
+   "am": {
+    "value": "ኦንላይን",
+    "back": "Online"
+   },
+   "ar": {
+    "value": "عبر الإنترنت",
+    "back": "Online"
+   }
+  },
+  "Orbit": {
+   "am": {
+    "value": "ኦርቢት",
+    "back": "Orbit"
+   },
+   "ar": {
+    "value": "مدار",
+    "back": "Circuit"
+   }
+  },
+  "PREVIEW 3D": {
+   "am": {
+    "value": "ፕሪቭዩ 3D",
+    "back": "Preview 3D"
+   },
+   "ar": {
+    "value": "معاينة 3D",
+    "back": "3D Preview"
+   }
+  },
+  "Paris": {
+   "am": {
+    "value": "ፓሪስ",
+    "back": "Paris"
+   },
+   "ar": {
+    "value": "باريس",
+    "back": "Paris"
+   }
+  },
+  "Photos": {
+   "am": {
+    "value": "ፎቶዎች",
+    "back": "Photos"
+   },
+   "ar": {
+    "value": "الصور",
+    "back": "Images"
+   }
+  },
+  "Pixelate": {
+   "am": {
+    "value": "ፒክሴል አድርጎ",
+    "back": "Pick a pixel"
+   },
+   "ar": {
+    "value": "تجزئة البكسل",
+    "back": "Pixelation"
+   }
+  },
+  "Planner": {
+   "am": {
+    "value": "ፕላነር",
+    "back": "Planner"
+   },
+   "ar": {
+    "value": "مخطط",
+    "back": "Chart"
+   }
+  },
+  "Portfolio": {
+   "am": {
+    "value": "ፖርትፎሊዮ",
+    "back": "Portfolio"
+   },
+   "ar": {
+    "value": "المحفظة",
+    "back": "Wallet"
+   }
+  },
+  "Pricing": {
+   "am": {
+    "value": "ዋጋ",
+    "back": "Price"
+   },
+   "ar": {
+    "value": "أسعار",
+    "back": "Prices"
+   }
+  },
+  "Redone.": {
+   "am": {
+    "value": "ተጠናቀቀ",
+    "back": "Updated"
+   },
+   "ar": {
+    "value": "تم إعادة التشغيل",
+    "back": "Restarted"
+   }
+  },
+  "Reflex": {
+   "am": {
+    "value": "ሪፍሌክስ",
+    "back": "Reflexes"
+   },
+   "ar": {
+    "value": "الاستجابة اللاارادية",
+    "back": "Involuntary Response"
+   }
+  },
+  "Restore backup": {
+   "am": {
+    "value": "አስታየት አክሮፕ",
+    "back": "Show Acrop"
+   },
+   "ar": {
+    "value": "استعادة النسخة الاحتياطية",
+    "back": "Restore Backup"
+   }
+  },
+  "Riyadh": {
+   "am": {
+    "value": "ሪያድ",
+    "back": "Ready"
+   },
+   "ar": {
+    "value": "رياض",
+    "back": "Sports"
+   }
+  },
+  "Round": {
+   "am": {
+    "value": "ማዕዘን",
+    "back": "Save As"
+   },
+   "ar": {
+    "value": "دائري",
+    "back": "Circular"
+   }
+  },
+  "Sakura": {
+   "am": {
+    "value": "ሳኩራ",
+    "back": "Cherry Blossom"
+   },
+   "ar": {
+    "value": "ساكورا",
+    "back": "Sakura"
+   }
+  },
+  "Sao Paulo": {
+   "am": {
+    "value": "ሳን ፓውሎ",
+    "back": "San Paulo"
+   },
+   "ar": {
+    "value": "ساو باولو",
+    "back": "Sao Paulo"
+   }
+  },
+  "Sharp": {
+   "am": {
+    "value": "ሾፕ",
+    "back": "Shop"
+   },
+   "ar": {
+    "value": "شarp",
+    "back": "Sharp"
+   }
+  },
+  "Showers": {
+   "am": {
+    "value": "ሽወርስ",
+    "back": "Shower"
+   },
+   "ar": {
+    "value": "دش",
+    "back": "Shower"
+   }
+  },
+  "Slideshow": {
+   "am": {
+    "value": "ስላይድሾው",
+    "back": "Slide Show"
+   },
+   "ar": {
+    "value": "عرض شرائح",
+    "back": "Slide Show"
+   }
+  },
+  "Soft": {
+   "am": {
+    "value": "ማዕበል",
+    "back": null
+   },
+   "ar": {
+    "value": "ناعم",
+    "back": null
+   }
+  },
+  "Status": {
+   "am": {
+    "value": "ሁኔታ",
+    "back": "Status"
+   },
+   "ar": {
+    "value": "حالة",
+    "back": "Status"
+   }
+  },
+  "Steps": {
+   "am": {
+    "value": "እንቅስቃሴዎች",
+    "back": "Notifications"
+   },
+   "ar": {
+    "value": "خطوات",
+    "back": "Steps"
+   }
+  },
+  "Storm": {
+   "am": {
+    "value": "በረሃ",
+    "back": "Rest"
+   },
+   "ar": {
+    "value": "عاصفة",
+    "back": "Storm"
+   }
+  },
+  "Sydney": {
+   "am": {
+    "value": "ሲድኒ",
+    "back": "Sydney"
+   },
+   "ar": {
+    "value": "سيدني",
+    "back": "Sydney"
+   }
+  },
+  "Synthwave": {
+   "am": {
+    "value": "ስልተዌቭ",
+    "back": "Slide view"
+   },
+   "ar": {
+    "value": "سينثويف",
+    "back": "SYNTHWAVE"
+   }
+  },
+  "Testimonials": {
+   "am": {
+    "value": "ማስታወሻዎች",
+    "back": "Reminders"
+   },
+   "ar": {
+    "value": "أراء العملاء",
+    "back": "Customer Reviews"
+   }
+  },
+  "Tokyo": {
+   "am": {
+    "value": "ቶኪዮ",
+    "back": "Tokyo"
+   },
+   "ar": {
+    "value": "طوكيو",
+    "back": "Tokyo"
+   }
+  },
+  "UNAVAILABLE": {
+   "am": {
+    "value": "አልበቀለም",
+    "back": "I will not proceed"
+   },
+   "ar": {
+    "value": "غير متاح",
+    "back": "Not Available"
+   }
+  },
+  "Volume": {
+   "am": {
+    "value": "ድምጽ መጠን",
+    "back": "Volume level"
+   },
+   "ar": {
+    "value": "الحجم",
+    "back": "Size"
+   }
+  },
+  "Whoosh": {
+   "am": {
+    "value": "ውሾ",
+    "back": "Save"
+   },
+   "ar": {
+    "value": "دفع سريع",
+    "back": "Fast Payment"
+   }
+  },
+  "Zap": {
+   "am": {
+    "value": "ዛፕ",
+    "back": null
+   },
+   "ar": {
+    "value": "زاب",
+    "back": null
+   }
+  },
+  "blendModes": {
+   "am": {
+    "value": "መንገድ ማዕበል",
+    "back": "Route Planner"
+   },
+   "ar": {
+    "value": "أنماط المزج",
+    "back": "Blending Modes"
+   }
+  }
+ },
+ "refused": {
+  "Cyber Yellow": {
+   "ar": "mixed_script"
+  },
+  "Download MP4": {
+   "ar": "untranslated_fragment"
+  },
+  "Export manifest": {
+   "ar": "mixed_script"
+  }
+ }
+}
