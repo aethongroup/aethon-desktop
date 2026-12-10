@@ -75,6 +75,10 @@ while the capture lane's own frame check read `out/*.png`. Each lane followed it
 between them was never checked, and the run printed "the capture produced no PNG" beside eight PNGs
 sitting in the artifact. Copying the files up a level fixed that one script and taught nothing.
 
+The evidence in this section is a relay and the run's artifact, not something read in the checkout that
+produced it: the capture script lives in the private overdrive repository and nothing in this tree names
+`out/perms`. Whoever holds that checkout can add the file and line and this paragraph should go.
+
 Two conventions agreeing is not a path that exists. When one step writes a file and a later step judges
 it, the path is an input on both sides and gets the same proof as any other input:
 
