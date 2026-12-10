@@ -177,6 +177,56 @@ class NotUiWeTranslate(unittest.TestCase):
                                                    'div:nth-of-type(2)#panel>button:nth-of-type(1)', 'button')), [])
 
 
+class TheReadSaysWhyItWasEmpty(unittest.TestCase):
+    """A read that comes back empty prints its reason instead of one more NOT MEASURED.
+
+    Run 48495216100 read the post-switch page's 94 lines and got nothing from the node read in the same
+    breath; the surface pair said NOT MEASURED and nothing said why.
+    """
+
+    class Page(object):
+        """A devtools socket that answers with the given values in order."""
+        def __init__(self, answers):
+            self.answers = list(answers)
+            self.sent = []
+
+        def send(self, raw):
+            self.sent.append(raw)
+
+        def recv(self):
+            import json as _j
+            i = _j.loads(self.sent[-1])['id']
+            v = self.answers.pop(0)
+            if isinstance(v, Exception):
+                raise v
+            return _j.dumps({'id': i, 'result': {'result': {'value': v}}})
+
+    def test_a_second_read_gets_the_page_that_was_not_ready(self):
+        page = self.Page([None, u'[{"t": "Play", "sel": "#p", "tag": "button"}]'])
+        got = ac.lines_prov(page, tries=3, pause=0)
+        self.assertEqual(got, [{'t': 'Play', 'sel': '#p', 'tag': 'button'}])
+        self.assertEqual(len(page.sent), 2)
+
+    def test_an_empty_read_prints_why(self):
+        import contextlib, io
+        page = self.Page([None, None, None])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            got = ac.lines_prov(page, tries=3, pause=0)
+        self.assertEqual(got, [])
+        out = buf.getvalue()
+        self.assertIn('no readable line after 3 attempt(s)', out)
+        self.assertIn('nothing came back from the read', out)
+
+    def test_a_dead_socket_is_named_rather_than_silent(self):
+        import contextlib, io
+        page = self.Page([RuntimeError('socket closed'), RuntimeError('socket closed'), RuntimeError('socket closed')])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            ac.lines_prov(page, tries=3, pause=0)
+        self.assertIn('RuntimeError: socket closed', buf.getvalue())
+
+
 class PairRowExplainsItself(unittest.TestCase):
     """The pair row says which lines differ, or why it cannot name them - never nothing.
 

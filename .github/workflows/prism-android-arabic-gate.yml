@@ -100,6 +100,7 @@ jobs:
           path: |
             arabic.txt
             legalrow.txt
+            painted-${{ env.EXPECT_LANG }}.json
 
           retention-days: 7
       - name: The keys the phone painted are asked, and none of them is still English

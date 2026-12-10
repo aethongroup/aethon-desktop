@@ -132,12 +132,16 @@ def connect(p):
     return None
 
 
-def ev(ws, js, ident=[0]):
+def ev(ws, js, ident=[0], why=None):
     """Evaluate one expression in the page, or return None if the socket will not answer.
 
     A devtools socket that dies mid-read used to raise out of here and take a whole frames run with it
     (run 48429394468 took no captures at all). Every caller already treats an empty answer as "could not
     read", so a dead socket belongs there: a lost measurement, never a crash.
+
+    `why`, when given a list, receives the reason the answer was empty. Swallowing the exception made
+    "the socket died" and "the page carries no text" print the same NOT MEASURED, and run 48495216100
+    ended with a half-measured surface nobody could explain.
     """
     ident[0] += 1
     try:
@@ -147,8 +151,13 @@ def ev(ws, js, ident=[0]):
         while True:
             m = json.loads(ws.recv())
             if m.get('id') == ident[0]:
-                return (m.get('result') or {}).get('result', {}).get('value')
-    except Exception:
+                res = m.get('result') or {}
+                if res.get('exceptionDetails') and why is not None:
+                    why.append('the page raised: %s' % (res['exceptionDetails'].get('text') or 'no text'))
+                return res.get('result', {}).get('value')
+    except Exception as e:
+        if why is not None:
+            why.append('%s: %s' % (type(e).__name__, e))
         return None
 
 
@@ -252,20 +261,40 @@ LINES_JS = ("JSON.stringify((function(){"
 INTERACTIVE = ('button', 'a', 'input', 'select', 'textarea', 'label', 'summary')
 
 
-def lines_prov(ws):
+def lines_prov(ws, tries=3, pause=1.0):
     """Every visible line with the element it came from: [{t, sel, tag}], or [] when the page cannot say.
 
     A count answers "how many"; this answers "which", which is what a reader needs when two counts of the
     same page disagree or one line is left where none should be.
+
+    Read more than once, and say why when it stays empty. Run 48495216100 read the post-switch page's
+    lines fine (94 of them) and got nothing back from this call in the same breath, so the surface pair
+    printed NOT MEASURED with no cause: a page mid-reload and a socket that died both looked like "the
+    page painted no readable text nodes". Each attempt's reason is printed, so the next run says which.
     """
     if not ws:
+        print('lines_prov: no page to read, so no line was read')
         return []
-    try:
-        raw = ev(ws, LINES_JS)
-        got = json.loads(raw) if raw else []
-    except Exception:
-        return []
-    return [x for x in got if isinstance(x, dict) and x.get('t')]
+    why = []
+    for attempt in range(1, tries + 1):
+        raw = ev(ws, LINES_JS, why=why)
+        if raw:
+            try:
+                got = json.loads(raw)
+            except Exception as e:
+                why.append('attempt %d: the answer was not JSON (%s: %s)' % (attempt, type(e).__name__, e))
+                got = []
+            out = [x for x in got if isinstance(x, dict) and x.get('t')]
+            if out:
+                return out
+            why.append('attempt %d: %d node(s) came back and none of them carried text'
+                       % (attempt, len(got) if isinstance(got, list) else 0))
+        else:
+            why.append('attempt %d: nothing came back from the read' % attempt)
+        if attempt < tries:
+            time.sleep(pause)
+    print('lines_prov: no readable line after %d attempt(s) - %s' % (tries, '; '.join(why)))
+    return []
 
 
 def name_elements(prov, names):
