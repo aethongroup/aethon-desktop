@@ -18,7 +18,7 @@ PROJECT=cortex-datum
 BASE="https://${PROJECT}.pages.dev"
 fail() { echo "FAIL: $*"; exit 1; }
 
-echo "== 1/7 the tree is the build we mean to ship"
+echo "== 1/8 the tree is the build we mean to ship"
 [ -s "$OUT/wall-blur.png" ] || fail "the tree carries no wall-blur.png, so the wallpaper fix is not in it"
 grep -q 'wall-blur\.png' "$OUT/app.css" || fail "app.css does not reference wall-blur.png"
 V=$(jq -r .build "$OUT/version.json")
@@ -27,15 +27,15 @@ cmp -s "$OUT/auth.html" tools/release/datum-auth-page.html || fail "/auth is not
 [ -s "$SITE/functions/api/health.js" ] || fail "there is no Functions tree beside the site, and a deploy without it is a site with no API"
 echo "   build $V, wallpaper mask present, /auth is the template, Functions present"
 
-echo "== 2/7 the routes file decides whether a handler ever runs"
+echo "== 2/8 the routes file decides whether a handler ever runs"
 # Without it wrangler generates one, and on 2026-12-10 the generated one did not route the root
 # catch-all: a missing file answered the 404 page in text/html while the contract said JSON.
 node "$SITE/tools/gen-routes.mjs" --check || fail "public/_routes.json does not match the tree; run node $SITE/tools/gen-routes.mjs and commit it"
 
-echo "== 3/7 deploy the static build with its Functions"
+echo "== 3/8 deploy the static build with its Functions"
 ( cd "$SITE" && npx --yes wrangler@3 pages deploy public --project-name "$PROJECT" --branch main --commit-dirty=true | tail -3 )
 
-echo "== 4/7 the host serves these exact app.css bytes"
+echo "== 4/8 the host serves these exact app.css bytes"
 WANT=$(sha256sum "$OUT/app.css" | cut -d' ' -f1)
 GOT=""
 for i in $(seq 1 12); do
@@ -47,14 +47,14 @@ done
 [ "$GOT" = "$WANT" ] || fail "the host serves $GOT for app.css, not $WANT"
 echo "   app.css $GOT"
 
-echo "== 5/7 the mask answers as an image"
+echo "== 5/8 the mask answers as an image"
 MASK=$(curl -fsS -o /dev/null -w '%{http_code} %{content_type} %{size_download}' "$BASE/wall-blur.png") || MASK="000"
 case "$MASK" in
   "200 image/png 41955") echo "   wall-blur.png $MASK" ;;
   *) fail "wall-blur.png answered '$MASK', and it has to be a 200 image of 41,955 bytes" ;;
 esac
 
-echo "== 6/7 the build ids and /auth on the host"
+echo "== 6/8 the build ids and /auth on the host"
 # The host answers from an edge that switches its alias per location, so a deploy that has landed can
 # still be read as the previous build for a few seconds. On 2026-12-09 run 48297777051 reported itself
 # failed while the site was already serving the new id - a good deploy calling itself broken, which costs
@@ -76,7 +76,7 @@ WANT_AUTH=$(sha256sum tools/release/datum-auth-page.html | cut -d' ' -f1)
 echo "   version.json and sw.js agree on $V, /auth is the template"
 echo "done: $BASE serves build $V"
 
-echo "== 7/7 a path that cannot exist answers JSON, not the shell"
+echo "== 7/8 a path that cannot exist answers JSON, not the shell"
 # Status alone does not prove this: on 2026-12-10 every missing path answered 404 with the site's own
 # HTML page, so a caller that parses the body got a document it could not read. The check reads the
 # content type and the parsed body, and it has been seen red on this host.
@@ -96,5 +96,28 @@ while :; do
     fail "after $((tries * 5))s a missing path still answered with something other than a JSON 404"
   fi
   echo "   edge has not switched its routes yet (attempt $tries of 12)"
+  sleep 5
+done
+
+echo "== 8/8 the deployment can be named from outside"
+# A routes or Functions change ships no new build id: version.json and sw.js stay identical and the page
+# stamp does not move, so /api/health is the only thing an auditor can ask which deployment they are
+# reading. On 2026-12-10 it answered build:"" on a live deployment while the page stamp read va3e5016,
+# because it re-derived the id from sw.js with a regex for 8+ digits and ids had become va3e5016.
+# The route now imports public/version.json, the same file /version.json serves, and this step requires
+# /api/health, /version.json and the page's <meta name="build"> to agree on one non-empty id. Same bounded
+# retry as steps 6 and 7, for the same reason: the edge switches per location.
+tries=0
+while :; do
+  if OUT=$(node "$SITE/tools/check-build-handle.mjs" --base "$BASE" 2>&1); then
+    printf '%s\n' "$OUT"
+    break
+  fi
+  tries=$((tries + 1))
+  if [ "$tries" -ge 12 ]; then
+    printf '%s\n' "$OUT"
+    fail "after $((tries * 5))s a deployed build still cannot be named from outside"
+  fi
+  echo "   edge has not switched its Functions yet (attempt $tries of 12)"
   sleep 5
 done
