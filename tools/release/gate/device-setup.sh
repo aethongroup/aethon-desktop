@@ -12,6 +12,11 @@ set -uo pipefail
 # A gate that wraps adb (lucid uses adb_t for retries) passes its own command as $1.
 ADB="${1:-${ADB:-adb}}"
 
+# The emulator's own state goes on the page before anything is measured on it: RAM, cores, and what
+# it has already killed. One call site here reaches every product's gate, because this script runs
+# from the shared emulator action.
+bash "$(dirname "$0")/emulator-state.sh" start || echo "device setup: the emulator-state row could not be written"
+
 "$ADB" shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1
 V=$("$ADB" shell settings get secure immersive_mode_confirmations 2>/dev/null | tr -d '\r')
 echo "device setup: immersive_mode_confirmations=${V:-<unset>}"

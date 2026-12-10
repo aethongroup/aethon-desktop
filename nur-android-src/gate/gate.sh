@@ -16,7 +16,10 @@ LOG=/tmp/nur-gate.log
 cd "${GITHUB_WORKSPACE:-$(pwd)}" || exit 1
 mkdir -p ev
 echo "--- evidence directory: $(pwd)/ev"
-fail() { echo "FAIL: $1"; adb logcat -d -s ${TAG}:I 2>/dev/null | tail -40 || true; exit 1; }
+# The emulator's own state during this run, on its way out, whatever the exit: a red gate taken on a
+# machine that was killing processes has to say so, or the red is read as the app.
+emu_end() { bash tools/release/gate/emulator-state.sh end || true; }
+fail() { echo "FAIL: $1"; adb logcat -d -s ${TAG}:I 2>/dev/null | tail -40 || true; emu_end; exit 1; }
 note() { echo "$*"; }
 dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
 sig() { python3 nur-android-src/gate/screen.py --signature "$1" 2>/dev/null; }
@@ -433,6 +436,7 @@ fi
 adb shell screencap -p /sdcard/nur-final.png >/dev/null 2>&1 || true
 adb pull /sdcard/nur-final.png ev/nur-final.png >/dev/null 2>&1 || true
 # A row that could not be read is not a pass and not a failure: with nothing red, the run did not measure.
+emu_end
 if [ "${FOCUS_FAULT:-0}" = 1 ]; then
   echo "COULD-NOT-RUN: a window-list read failed, so the back-navigation row was not measured; this run is not a verdict on the app."
   exit 3

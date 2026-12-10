@@ -68,6 +68,21 @@ on:
         required: false
         default: ''
         type: string
+      audio:
+        description: Give the emulator an audio device. Off by default; on when the reading is about sound, because an emulator with no audio device cannot answer an audio question.
+        required: false
+        default: 'false'
+        type: string
+      cores:
+        description: Emulator cores. The shared gate action uses 4; the action's own default is 2, which is a smaller machine than the one the gate measures on.
+        required: false
+        default: '4'
+        type: string
+      memory:
+        description: Guest RAM in MB. The shared gate action uses 3072; this harness used to take the profile's default without saying so, which made it a different machine from the gate.
+        required: false
+        default: '3072'
+        type: string
 
 permissions:
   # contents: write is here for one reason: a draft release's asset cannot be read with read
@@ -217,8 +232,12 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: ${{ inputs.device_profile }}
+          cores: ${{ inputs.cores }}
           disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim -camera-back none -camera-front none
+          # -memory and the audio device are inputs, not constants: without them this harness was a
+          # 2-core, profile-RAM, silent machine while the gate measured on 4 cores, 3072 MB and an
+          # audio device, and a reading taken here was read as a reading about the gate's machine.
+          emulator-options: -no-window -no-snapshot ${{ inputs.audio != 'true' && '-noaudio' || '' }} -memory ${{ inputs.memory }} -no-boot-anim -no-metrics -camera-back none -camera-front none
           script: |
             set -u
             mkdir -p ev
@@ -228,6 +247,9 @@ jobs:
             adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
             adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
             echo "--- device: $(adb shell getprop ro.product.cpu.abi | tr -d '\r'), $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+            # The emulator's own state, before anything is measured on it. The drive's window row below
+            # pairs with this one; together they say whether a reading was taken on a clean machine.
+            bash tools/release/gate/emulator-state.sh start || echo "--- the emulator-state row could not be written"
             adb shell df -h /data | tail -1
 
             pwd
@@ -269,7 +291,10 @@ jobs:
             # this script its own shell, so a block written here is a syntax error in its last
             # line - which is how run 48426633220 went red after the app had already been
             # installed, started and captured.
-            bash tools/smoke/run-drive.sh
+            # The window row runs on the drive's way out, red or green, and the drive's own exit code is
+            # what the step fails on: rc is captured, the row is written, and only then does the line
+            # return non-zero.
+            rc=0; bash tools/smoke/run-drive.sh || rc=$?; bash tools/release/gate/emulator-state.sh end || true; [ "$rc" -eq 0 ]
 
             echo "--- what it wrote (its own data dir, if it is debuggable)"
             adb shell run-as "$PKG" ls -R /data/data/"$PKG" > ev/data-dir.txt 2>&1 || echo "(not readable: not debuggable)" | tee ev/data-dir.txt
