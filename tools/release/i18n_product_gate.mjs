@@ -266,6 +266,14 @@ for (const [name, build] of PRODUCTS) {
     } catch (e) { /* a broken origin record must not break the gate */ }
   }
   const { problems, info, slots } = judge(p);
+  /* The headline and the dump are two views of one loop, and they have disagreed before: the dump listed 204
+     cells for CORTEX while the headline said 182, and nobody noticed for weeks. Agreement is the assertion. */
+  {
+    const head = problems.find((x) => /slot\(s\) across/.test(x));
+    const counted = head ? Number(head.match(/^(\d+)/)[1]) : 0;
+    const dumped = Object.values(slots || {}).reduce((n, a) => n + a.length, 0);
+    if (counted !== dumped) { console.log(`${name.padEnd(12)} RED    headline says ${counted} slot(s) and its own dump says ${dumped} - the two views disagree, so neither can be quoted`); failed++; }
+  }
   dump[name] = slots;
   const verdict = problems.length ? 'RED' : 'PASS';
   if (problems.length) failed++;
