@@ -1,0 +1,35 @@
+'use strict';
+// Seeing the screen. Capture is a plain PNG; understanding it is LUCID's own
+// vision path (the same one that already reads images in chat), with local
+// Windows OCR as the fallback when the model is unavailable.
+const ps = require('./ps');
+const path = require('path');
+const os = require('os');
+
+async function capture(opts) {
+  const o = opts || {};
+  const out = o.out || path.join(os.tmpdir(), 'lucid-shot-' + Date.now() + '.png');
+  const r = await ps.run('capture.ps1', { Out: out }, { timeoutMs: 15000, signal: o.signal });
+  if (!r.ok) return { ok: false, reason: r.reason || 'capture_failed', detail: r };
+  return { ok: true, path: out, width: r.width, height: r.height, dpi: r.dpi };
+}
+
+async function ocr(imagePath, lang) {
+  const r = await ps.run('ocr.ps1', { Path: imagePath, Lang: lang || 'ar' }, { timeoutMs: 20000 });
+  if (!r.ok) return { ok: false, reason: r.reason, available: r.available || [] };
+  return { ok: true, lines: r.lines || [] };
+}
+
+// Ask LUCID's vision model what is on the screen and what can be pressed.
+async function understand(imagePath, goal, vision) {
+  if (!vision) return { ok: false, reason: 'no_vision' };
+  const schema = {
+    elements: [{ id: 'number', name_ar: 'string', role: 'button|field|link|text', x: 'number', y: 'number', disabled: 'bool' }],
+    text_ar: 'string'
+  };
+  const r = await vision({ imagePath, goal, schema });
+  if (!r || !Array.isArray(r.elements)) return { ok: false, reason: 'bad_vision_result' };
+  return { ok: true, elements: r.elements, text_ar: r.text_ar || '' };
+}
+
+module.exports = { capture, ocr, understand };

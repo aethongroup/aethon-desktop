@@ -1,0 +1,13 @@
+# Rows whose name is the claim.
+#
+# The verdict reader at the end of .github/workflows/windows-verify-desktop-agent.yml reads this
+# table and inverts the meaning of a failure: for a row listed here, "failed" means the machine
+# contradicts the claim the row's name makes, so the job goes red with it. A row that reports a
+# state and cannot affect the verdict is decoration, and the point of these rows is that they can.
+#
+# Adding one is a line here, not a conditional in the reader. The name must match the annotation
+# title exactly, after the VERDICT: prefix, and the step that emits it must be named in step_for()
+# in the reader so a missing notice can say whether its step ran.
+#
+# Format: <slug>|<the claim the row's name makes>
+unprovisioned-windows-cannot-ocr-arabic|an unprovisioned windows-latest cannot OCR Arabic

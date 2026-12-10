@@ -1,0 +1,192 @@
+'use strict';
+// Composition root. LUCID's desktop shell spawns this as one process and talks
+// to it over the pipe; the shell never imports the agent's internals.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { createBridge } = require('./bridge');
+const { defaultPipePath } = require('./pipe-path');
+const { Agent } = require('./agent');
+const { Permissions } = require('./permissions');
+const planner = require('./planner');
+const ps = require('./win/ps');
+const screen = require('./win/screen');
+const uia = require('./win/uia');
+const input = require('./win/input');
+const clipboard = require('./win/clipboard');
+const apps = require('./win/apps');
+const excel = require('./win/excel');
+const pdfBridge = require('./win/pdf');
+const composeMod = require('./compose');
+const winCompose = require('./win/compose');
+const contactsMod = require('./contacts');
+const { ContactStore } = require('./contactstore');
+const winContacts = require('./win/contacts');
+const hotkeyMod = require('./hotkey');
+const winHotkey = require('./win/hotkey');
+const notify = require('./win/notify');
+
+const VERSION = '0.1.0';
+const DEFAULT_PIPE = process.platform === 'win32' ? '\\\\.\\pipe\\lucid-agent-v1' : path.join(os.tmpdir(), 'lucid-agent-v1.sock');
+
+// Three sources, strongest first: the numbers he taught LUCID and confirmed,
+// then whatever Windows itself knows, then a JSON supplement for anything he
+// curates by hand. A taught name shadows an imported one on purpose.
+function makeContacts(config) {
+  const c = config || {};
+  const store = new ContactStore({ file: c.contactsFile, fs });
+  let winCache = null;
+  let winCacheAt = 0;
+  const winList = async () => {
+    if (!c.useWindowsContacts) return [];
+    const now = Date.now();
+    if (winCache && now - winCacheAt < 5 * 60 * 1000) return winCache;
+    try {
+      const r = await winContacts.list();
+      winCache = r && r.ok ? r.contacts : [];
+    } catch (e) {
+      winCache = [];
+    }
+    winCacheAt = now;
+    return winCache;
+  };
+  const supplement = async () => {
+    if (!c.contactsFile) return [];
+    try { return JSON.parse(await fs.promises.readFile(c.contactsFile, 'utf8')); }
+    catch { return []; }
+  };
+  const fn = async () => contactsMod.mergeSources([await store.all(), await winList(), await supplement()]);
+  fn.learn = (entry) => store.learn(entry);
+  fn.probe = async () => ({ store: await store.all(), windows: await winContacts.list() });
+  return fn;
+}
+
+// LibreOffice / Word conversion, through the same one-PowerShell-script path.
+function makeConverter() {
+  return async ({ path: p, to }) => {
+    const r = await ps.run('convert.ps1', { Path: p, To: to || 'pdf', OutDir: path.dirname(p) }, { timeoutMs: 120000 });
+    return r;
+  };
+}
+
+function createAgent(config) {
+  const c = config || {};
+  const emit = c.emit || (() => {});
+  const perms = new Permissions({ onRequest: () => {} });
+  if (c.grantsFile) {
+    try { perms.load(JSON.parse(fs.readFileSync(c.grantsFile, 'utf8'))); } catch {}
+  }
+  const deps = {
+    emit,
+    planner,
+    perms,
+    contacts: makeContacts(c),
+    workspace: c.workspace || process.cwd(),
+    downloadsFolder: c.downloadsFolder || path.join(os.homedir(), 'Downloads'),
+    defaultChannel: c.defaultChannel || 'compose',
+    llm: c.llm || null,
+    vision: c.vision || null,
+    convert: c.convert || makeConverter(),
+    // Compose-only sending is the default because it is the only one that needs
+    // nothing from the user's accounts. It opens the app with the approved words
+    // ready and stops; the last press is his. A missing opener is a failure, not
+    // a quiet success.
+    compose: c.compose || composeMod.makeComposer({ open: winCompose.open }),
+    summarize: c.summarize || null,
+    deck: c.deck || null,
+    telegramBotToken: c.telegramBotToken || null,
+    telegramSend: c.telegramSend || (async () => ({ ok: false, reason: 'no_telegram' })),
+    win: c.win || { screen, uia, input, clipboard, apps, excel, pdf: pdfBridge }
+  };
+  return new Agent(deps);
+}
+
+// The stop chord is the one control that has to work while a game owns the
+// screen. It is a global low-level hook, it lives in its own process, and a
+// chord that cannot be parsed is reported rather than silently left unbound.
+function startHotkeys(config) {
+  const c = config || {};
+  const agent = c.agent;
+  const broadcast = c.broadcast || (() => {});
+  const startListener = c.startListener || winHotkey.start;
+  const stopRaw = c.stopChord || process.env.LUCID_STOP_CHORD || 'ctrl+alt+s';
+  const stop = hotkeyMod.parseChord(stopRaw);
+  if (!stop.ok) {
+    const bad = { ok: false, reason: 'stop_chord_invalid', chord: stopRaw, detail: stop };
+    broadcast(Object.assign({ v: 1, event: 'hotkey' }, bad));
+    return Object.assign({ running: false }, bad);
+  }
+  const summon = hotkeyMod.parseChord(c.summonChord || process.env.LUCID_SUMMON_CHORD || 'ctrl+alt+l');
+  const listener = startListener({
+    args: hotkeyMod.toListenerArgs(stop, summon),
+    onEvent: (which, msg) => {
+      if (which === 'stop') {
+        if (agent) agent.handle({ op: 'stop' });
+        // Over a fullscreen game a card cannot be seen, so the stop is heard.
+        Promise.resolve(notify.stopHeard()).then(
+          (r) => broadcast({ v: 1, event: 'hotkey_stop', heard: Boolean(r && r.ok), reason: (r && r.reason) || null }),
+          (e) => broadcast({ v: 1, event: 'hotkey_stop', heard: false, reason: String((e && e.message) || e) })
+        );
+        return;
+      }
+      if (which === 'summon') { if (agent) agent.handle({ op: 'state' }); return; }
+      if (which === 'ready') {
+        broadcast({ v: 1, event: 'hotkey', ok: true, stop: stop.chord, summon: summon.ok ? summon.chord : null });
+        return;
+      }
+      if (which === 'error' || which === 'exit') {
+        broadcast({ v: 1, event: 'hotkey', ok: false, reason: (msg && msg.reason) || which, error: (msg && msg.error) || null });
+      }
+    }
+  });
+  return { ok: true, running: true, stop: stop.chord, summon: summon.ok ? summon.chord : null, listener };
+}
+
+function startServer(config) {
+  const c = config || {};
+  const pipePath = c.pipePath || DEFAULT_PIPE;
+  let agent;
+  const bridge = createBridge({
+    handshake: {
+      app: 'lucid-agent',
+      version: VERSION,
+      caps: ['plan', 'screen', 'input', 'files', 'clipboard', 'send', 'stop', 'permissions'],
+      protocol: 'ndjson',
+      surfaces: ['windows']
+    },
+    onMessage: (msg, reply) => agent.handle(msg)
+  });
+  agent = createAgent(Object.assign({}, c, { emit: (e) => bridge.broadcast(e) }));
+  return bridge.listen(pipePath).then(() => {
+    // The global hook is a long-lived child process. It is started only when the
+    // caller asks for it: a server that always started one kept every test
+    // process alive on Windows until the job timed out, because the hook never
+    // exits and the runner waits for it. The CLI below asks for it; a test does
+    // not.
+    let hotkeys = { ok: true, running: false, reason: 'not_requested' };
+    if (c.hotkeys) {
+      hotkeys = startHotkeys({ agent, broadcast: (e) => bridge.broadcast(e), stopChord: c.stopChord, summonChord: c.summonChord });
+    }
+    return { bridge, agent, pipePath, hotkeys };
+  });
+}
+
+if (require.main === module) {
+  const pipePath = process.env.LUCID_AGENT_PIPE || DEFAULT_PIPE;
+  startServer({
+    hotkeys: true,
+    pipePath,
+    workspace: process.env.LUCID_WORKSPACE || process.cwd(),
+    contactsFile: process.env.LUCID_CONTACTS || null,
+    useWindowsContacts: process.env.LUCID_WINDOWS_CONTACTS !== '0',
+    grantsFile: process.env.LUCID_GRANTS || null
+  }).then(({ pipePath }) => {
+    process.stdout.write('lucid-agent listening on ' + pipePath + '\n');
+  }).catch((e) => {
+    process.stderr.write('lucid-agent failed to start: ' + (e && e.message) + '\n');
+    process.exit(1);
+  });
+  process.on('SIGINT', () => process.exit(0));
+}
+
+module.exports = { createAgent, startServer, startHotkeys, VERSION, DEFAULT_PIPE, makeContacts };
