@@ -835,7 +835,11 @@ def main():
         except Exception:
             surf3 = {}
         lines3 = lines_of(st3 or {})
-        prov3 = lines_prov(ws)
+        # Launch 3 is a different session with its own websocket. Reading its provenance from launch 1's
+        # socket is what made the post-switch side of the comparison come back NOT MEASURED: the lines
+        # were counted from the right session and attributed from a dead one, so the gate could report
+        # 97 against 94 and could not say which lines differed.
+        prov3 = lines_prov(ws3)
         chrome3 = chrome_of(prov3, excluded, [s for s in lines3 if s not in names])
         ws3.close()
     if not st3:
