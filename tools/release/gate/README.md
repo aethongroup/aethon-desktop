@@ -150,3 +150,25 @@ being wired this way now.
 
 The rule for a reader who finds this later: if a product workflow here checks out another repository, the
 other repository is private, and the checkout token is the reason it works. Leave it here.
+
+## A product that cannot report what a gate needs is not measurable, and that is a product gap
+
+Three times on 10 December a gate row could not be measured because the app never said the thing the row
+reads, and each time the row was the honest one: it refused rather than guessed.
+
+| what the row needs | who must log it | what its absence looked like |
+| --- | --- | --- |
+| `insets status=` - the app's own safe-area insets | the app | `NOT MEASURED: ... the app reports no insets of its own`, and the row ends could-not-run even though the window and both system bars were read |
+| `webviewfirstframe` - the WebView's first drawn frame | the app | `NOT MEASURED: no webviewfirstframe marker (the app did not report the WebView's first drawn frame)` |
+| `appup nav=` / `pagepaint` - that the app was up, and when | the app | `NOT MEASURED: no appup nav= and no pagepaint marker (the app never reported being up)` |
+
+PRISM 1.0.68 logs none of the three. LUCID logs the timing pair but not its insets.
+
+The rule for a product lane: if a gate asks the app for a marker, the app has to print it, at a fixed name, on
+every cold start. A product that cannot say when it was up, or how far it was inset, cannot be measured - and
+the gate will spend the day discovering that the app was silent rather than that the app was broken. The two
+look identical in a red log and they are not the same finding.
+
+The rule for a gate: keep refusing. Do not infer an inset from the window frame, do not treat a missing marker
+as zero, and do not pass on a partial reading. A row that says could-not-run is doing its job; the fix belongs
+in the product, and the gate's job is to name the marker it was missing so the product lane knows what to log.
