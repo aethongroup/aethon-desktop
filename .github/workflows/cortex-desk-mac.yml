@@ -228,7 +228,11 @@ jobs:
               # program inside.
               grep '^bundle ' "/tmp/pub/CORTEX-$VERSION-mac.sha256" > /tmp/pub/bundles.txt || true
               grep '^bundle ' "CORTEX-$VERSION-mac.sha256" > bundles.txt || true
-              if [ -s /tmp/pub/bundles.txt ] && ! diff -q /tmp/pub/bundles.txt bundles.txt >/dev/null; then
+              if [ ! -s /tmp/pub/bundles.txt ]; then
+                # A sidecar written before this commit carries only container hashes. Say that, rather than
+                # falling through to a message that claims the bundle matched when nothing compared it.
+                echo "the release's sidecar for $VERSION carries no bundle line, so there is nothing here to compare with. The publisher below is what refuses different container bytes."
+              elif ! diff -q /tmp/pub/bundles.txt bundles.txt >/dev/null; then
                 echo "the release already carries a different program under $VERSION:"
                 echo "--- on the release"; cat /tmp/pub/bundles.txt
                 echo "--- this build"; cat bundles.txt
