@@ -407,3 +407,25 @@ confirmation the live feed already had.
 A second corollary, from the same hour: the freshness cron must not publish at all. It should dispatch the
 one workflow that generates with the check and deploys, because "one publisher, one path" is the only shape
 in which a guard on that path is a guard on the artifact. The cron stays cheap by asking, not by writing.
+
+## Verdicts withdrawn on 10 December, because the instrument was wrong
+
+A verdict is only worth the instrument that produced it. These were recorded as findings against a
+product and they are not: in each case the gate could not see the app, and reported that it was not
+there. They are withdrawn here so that nobody spends a week on a defect that never existed. Each one
+names the product and the run, so it can be checked rather than taken on trust.
+
+| product | run | what it said | why it is withdrawn |
+| --- | --- | --- | --- |
+| LUCID (`com.aethon.lucid`) | `47775257757` Opening screen gate, green | `NOT MEASURED: no window frame for 'com.aethon.lucid' and no insets log; nothing about the safe area was read` | the safe-area parser matched a window-dump format that dump no longer uses (`tools/release/safearea.py`); the app's window was there and unread. The green did not certify a safe-area measurement. |
+| PRISM (`dev.aethongroup.prism`) | `47775284641` Opening screen gate, red | `NOT MEASURED: no window frame for 'dev.aethongroup.prism'` | same parser, same cause. The red was the instrument, not the app. |
+| LUCID (`com.aethon.lucid`) | `48574533808` opening gate re-run, 10 Dec | nine strips, each ending `the strip has no frame of the app's own opening mark`; eight reported `39 of 40 frames are not the app's own window`, one `40 of 40` | `frames.py` decided ownership against an `APP_ACTIVITY` that defaulted to `com.aethon.almahdy/`, so every frame `com.aethon.lucid/.MainActivity` owned was dropped as another app's window and the one frame nobody claimed was judged. Fixed in `e86143c2`: the default is gone, an unset value is a harness fault at rc=3, and `opening.sh` passes the package it is testing. |
+
+Not withdrawn, because it is a real machine fault and it said so: the same 10 December run's
+`COULD-NOT-MEASURE: this strip cannot see a launch: one frame's own shutter was 3460 ms (allowed 2000)`.
+That strip could not photograph a launch, which is a fact about the emulator, and the gate classified it
+as such.
+
+The lesson these share is one line: a gate that does not know which app it is looking at will report
+that the app is missing. A default naming one product, inside a gate every product calls, is not
+configuration - it is an assumption that reads as configuration.
