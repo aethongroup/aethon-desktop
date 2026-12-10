@@ -327,3 +327,32 @@ jobs:
           # 1 is a measured failure, 3 is a run that measured nothing - an unreachable release, a manifest
           # that is not there - and 0 only when every asset the manifest names reads back with its hash.
           bash tools/release/payload-readback.sh "${{ inputs.tag }}" "$MANIFEST"
+
+      # PRISM's desktop installers follow a payload. prism-build-desktop.yml listens for the payload
+      # release, but a release can start no run (made by a workflow with GITHUB_TOKEN, measured 9 Dec), and
+      # then the desktop drifts with no failed run to show for it: it sat on 1.0.106 while the web went
+      # to 1.0.121. So this step looks for the run the release should have started and, when there is
+      # none, dispatches it. Either way a run exists for this payload or this step fails.
+      - name: PRISM desktop must have a run for this payload
+        if: ${{ inputs.product == 'prism' && inputs.site == '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -e
+          REPO="${{ github.repository }}"
+          TAG="${{ inputs.tag }}"
+          find_run() {
+            gh run list --repo "$REPO" --workflow prism-build-desktop.yml --limit 20 \
+              --json databaseId,displayTitle -q ".[]|select(.displayTitle|endswith(\" $TAG\"))|.databaseId" | head -1
+          }
+          ID=""
+          for i in $(seq 1 12); do ID=$(find_run); [ -n "$ID" ] && break; sleep 10; done
+          if [ -n "$ID" ]; then echo "the release started desktop run $ID for $TAG"; exit 0; fi
+          echo "the release started no desktop run for $TAG in two minutes; dispatching it"
+          gh workflow run prism-build-desktop.yml --repo "$REPO" --ref "${{ github.ref_name }}" \
+            -f payload_tag="$TAG" -f tag="prism-desktop-v${{ inputs.version }}" -f version="${{ inputs.version }}" -f publish=true \
+            || { echo "FAIL: could not dispatch the desktop build for $TAG"; exit 1; }
+          for i in $(seq 1 12); do ID=$(find_run); [ -n "$ID" ] && break; sleep 5; done
+          [ -n "$ID" ] || { echo "FAIL: dispatched the desktop build for $TAG and no run appeared"; exit 1; }
+          echo "dispatched desktop run $ID for $TAG"
