@@ -1301,6 +1301,14 @@ for (const product of Object.keys(PRODUCTS)) {
   }
   lines.push(`/version/${product} /version/${product}.json 200`);
   lines.push(`/dl/${product} /version/${product}.json 200`);
+  /* A product with no build still answers its platform routes, so each one needs the rule that maps
+     the extensionless path onto the JSON body written above. Without this line the files exist and
+     nothing serves them: on 2026-12-11 the generation at 22:44Z carried the bodies and
+     /version/orion-sim/windows still answered Pages' 404 page, because a rule is only written for a
+     platform that resolves. The rule is a 200 onto our own file, not a redirect to anything older. */
+  if (all[product] && all[product].no_builds) {
+    for (const os of PLATFORMS) lines.push(`/version/${product}/${os} /version/${product}/${os}.json 200`);
+  }
 }
 
 // Historical routes: three kinds of row, one table, because they fail the same way. A caller with an
