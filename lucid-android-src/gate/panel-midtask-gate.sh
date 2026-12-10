@@ -660,6 +660,24 @@ END_BASE=$(log_count "task ended" 2>/dev/null) || END_BASE=0
 case "$END_BASE" in ''|*[!0-9]*) END_BASE=0 ;; esac
 STEP_BASE=$(log_count "step " 2>/dev/null) || STEP_BASE=0
 case "$STEP_BASE" in ''|*[!0-9]*) STEP_BASE=0 ;; esac
+# The stall leg needs a task that is still running when Home lands, and a task that is already satisfied is
+# over in about a second. Run 48457803021 measured the other way twice: the emulator's Wi-Fi was already on
+# from the leg before, "turn the Wi-Fi on" finished before Home arrived, and the half this gate exists for
+# came back NOT MEASURED both times. So the task is given the work it exists to do - the Wi-Fi is turned off
+# first and read back - and the leg says plainly when it could not do that.
+STALL_WHY="the task finished before Home landed"
+adb_t shell svc wifi disable >/dev/null 2>&1
+WIFI_OFF=no
+for i in $(seq 1 10); do
+  if [ "$(adb_t shell settings get global wifi_on 2>/dev/null | tr -d '\r')" = "0" ]; then WIFI_OFF=yes; break; fi
+  sleep 1
+done
+if [ "$WIFI_OFF" = yes ]; then
+  note "Wi-Fi is off before the stall leg starts, so the task has its work to do (read back: wifi_on=$(adb_t shell settings get global wifi_on 2>/dev/null | tr -d '\r'))"
+else
+  note "Wi-Fi did not read off within ten seconds, so the task may be satisfied before it starts and the stall half may come back NOT MEASURED"
+  STALL_WHY="the Wi-Fi could not be turned off first, so the task had nothing to do and finished before Home landed"
+fi
 if tap_start stall; then
   adb_t shell input keyevent KEYCODE_HOME >/dev/null 2>&1
   note "took the screen away a second after Start (Home): the screen the task was working on is gone"
@@ -692,7 +710,7 @@ if [ "$AFTER" -eq 0 ]; then echo "NOT REACHED: the panel was never read after a 
 # and never saw a stalled task has measured half of what this gate is for, and calling that a pass is how a
 # green starts meaning less than its name.
 if [ "$LONE" -eq 0 ]; then
-  echo "NOT MEASURED: the panel after the task was measured and holds ($AFTER read(s), nothing failed), but the stall leg never observed a stalled task - the task finished before Home landed - so 'a task whose screen was taken away leaves the screen alone' was not measured this run. Exit 3."
+  echo "NOT MEASURED: the panel after the task was measured and holds ($AFTER read(s), nothing failed), but the stall leg never observed a stalled task - $STALL_WHY - so 'a task whose screen was taken away leaves the screen alone' was not measured this run. Exit 3."
   exit 3
 fi
 echo "PASS: after the task the panel was in front, it was the app's own window, it carried the task it just ran, and that task reported success - at 412 and 360 ($AFTER reads; $OBSERVED mid-task observation(s) recorded, not gated, each saying why in its own line above); and a task whose screen was taken away ended with its own sentence and left the screen alone ($LONE)"
