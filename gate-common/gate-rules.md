@@ -15,6 +15,62 @@ A lane README keeps what is specific to its lane: its device, its product, its o
 that is true of every gate belongs here, and is written here once, in the strongest form it was
 learned in. When a rule moves, it does not get softer.
 
+**The merge, later on 2026-12-10.** Creating the file was not enough: three lanes pointed at it and two
+kept their own numbered rule sets beside the pointer - `tools/release/gate/README.md` with seventeen rules
+and `almahdy-android-src/gate/README.md` with fourteen. Between them they held the founding rule of the
+whole sweep ("a check may not use a failed read as a verdict", now rule 15) and twelve others that the
+shared list had never carried, so the file was short as well as duplicated. Those rules were merged here in
+the strongest form either copy had, and both READMEs now keep only what their lane measures. The list went
+from 14 rules to 39.
+
+## What is in it
+
+1.   Plant the fault, watch the row go red, then plant a good input and watch it pass
+2.   Every could-not-measure branch gets its own planted input, and exit 3 means could-not-measure
+3.   Print the decision, not a sentence about it
+4.   A missing input never becomes a plausible value
+5.   A capture that overwrites another capture cannot prove a change
+6.   An instrument that could not see the thing it judged voids the row
+7.   A judgement that was made must not be swallowed by an unrelated refusal on the same row
+8.   A network failure is exit 3 with the reason, never a red about the product
+9.   A could-not-measure that repeats on every run since the row was written is a fault in the instrument until proven otherwise
+10.  Push, do not update a ref
+11.  Read the head and the blob before a write, refuse when the head is not what the commit was built on, and stop on a conflicted stash pop whatever the time is
+12.  A one-shot wake whose trigger is unmet is dropped, not deferred
+13.  A row named for a path it did not take is a row named for a thing it does not check
+14.  A notice behind authentication is not evidence
+15.  A check may not use a failed read as a verdict
+16.  Three endings, in this order: a red, then a blind run, then green
+17.  A workflow block's lines are separate processes
+18.  A pipeline's status is its last command's, so the guard decides the row
+19.  A check whose answer depends on when you ask is not a gate
+20.  Nothing a user can download becomes visible until every check on it has passed
+21.  A tag names the bytes, or the run fails
+22.  The version on the tin is a claim about the bytes inside
+23.  A probe is bounded, and the row says it was bounded
+24.  A path one step writes and another reads is a contract
+25.  An assertion names the read that establishes its premise
+26.  Match the row's value, not the label
+27.  A note goes inside the branch that passed
+28.  A row names its inputs before it judges, and a row without them is refused
+29.  A count names its surface
+30.  A state that is still changing has no verdict yet
+31.  A guard that looks for a derived value inside the tree that derives it can never pass
+32.  A comment between env assignments and the command ends the continuation
+33.  No exemptions
+34.  A gate that exists only inside a workflow is not a gate we have
+35.  A gate that runs only after the push teaches the fleet instead of the lane
+36.  A rule about one file is not a rule, it is a fix
+37.  A release is cut from a committed tree, and a build id prints beside its commit
+38.  A log grep that matches the echoed script body proves nothing
+39.  A published artifact is confirmed at the door, and a cached door is warmed before it is read
+40.  A built-in label carries a key, and the test for it is mechanical
+41.  A gate that overstates is not the safe gate
+
+Numbers are stable: the trees cite rules by number in their own comments, so a rule keeps its
+number when the list grows and a rule that is superseded says so in place rather than renumbering
+its neighbours.
+
 ---
 
 ## 1. Plant the fault, watch the row go red, then plant a good input and watch it pass
@@ -61,7 +117,10 @@ that reports it as a measurement is reporting a fact it never read.
 **Earned by:** Al-Mahdi's gate, 2026-12-10 (hygiene run 48538749907): `run.sh:609: SITE is guarded, runs
 exit 1 only when SITE is set, and nothing says the check did not run when it is not` - an unset input was
 a silent skip. The same day, Nur: `nur-android-gate/shoot-all.sh:11: MODE defaulted to 'discover', then
-feeds a comparison, a target (host, path or device)`. Both rows are the same shape.
+feeds a comparison, a target (host, path or device)`. Both rows are the same shape. A third face the same day, in a
+release step: a check that used `$NAME` and `$SHA`, which are set in the payload step and do not exist in
+the next one - a step is its own shell - so as written it would have curled an empty base and failed every
+run, naming nothing.
 
 ## 5. A capture that overwrites another capture cannot prove a change
 
@@ -151,9 +210,402 @@ run page rather than as the numbers the run produced.
 
 ---
 
+## 15. A check may not use a failed read as a verdict
+
+`dumpsys`, `logcat`, `pm`, `uiautomator dump` and every other probe are the instrument, not the app. When
+one of them cannot be read, the row says **NOT MEASURED** with the instrument's own words, and the run is
+not a verdict on the app either way.
+
+    adb shell dumpsys window 2>/dev/null | grep -qi "Application Not Responding" \
+      && fail "an ANR dialog is on screen" || note "no ANR"        # WRONG
+
+A dead adb takes the false branch and the gate prints "no ANR": the app is cleared by a probe that never
+looked. Read first, assert second, and let the read say whether it happened:
+
+    if read_out adb_t shell dumpsys window; then
+      printf '%s\n' "$READ_OUT" | grep -qi "Application Not Responding" && fail "..." || note "no ANR"
+    else
+      not_measured "the window list could not be read (${READ_ERR}), so whether an ANR was on screen is NOT MEASURED"
+    fi
+
+`read_out` keeps the probe's output and its exit status; `not_measured` prints the row and counts an
+instrument fault. Both live beside the gate that uses them, so copy the pair rather than inventing a
+third spelling.
+
+**Earned by:** the whole of 2026-12-10, which is the day this rule was found four times in four lanes. The
+Al-Mahdi gate gave it two more faces on a real device: a strip clock read through a shell that ate its
+quoting came back empty and every frame offset was then measured from zero, so fourteen launches read as
+53 to 281 seconds late; and the same run's poll loop counted fourteen refused strips as fourteen launches
+in which the mark did not paint, and went red on a fine build. Zero is a value; empty is not.
+
+## 16. Three endings, in this order: a red, then a blind run, then green
+
+1. any failed row -> `FAIL`, exit 1
+2. else any instrument fault -> `COULD-NOT-RUN`, exit 3
+3. else -> `PASS`, exit 0
+
+The order is the point. A row that failed outranks a row that could not be read, or a real defect hides
+behind an unrelated dead probe. When both happen the run is red and says both: the `RESULT:` line carries
+`checks_failed=N` and `read_faults=N` side by side, and a `NOT MEASURED:` line says the faults counted in
+neither direction and the failures stand on their own. The exit code carries the verdict and nothing else;
+a consumer that needs to know which kind of bad it was reads the numbers off the `RESULT:` line.
+
+**Earned by:** the ORION ANR split (02b877c9, 2026-12-10), where the camera row could not be run and the
+ANR it saw was still a product fact that needed its own row - see rule 7. And the release gates of the
+same day, whose reds and blindnesses had been arriving as one status code.
+
+## 17. A workflow block's lines are separate processes
+
+A `reactivecircus`-style `script:` block runs one `sh -c` per line: a variable set on one line is gone on
+the next, and a multi-line construct is rejected outright (`sh: 1: Syntax error: fi unexpected`). Carry
+state in files, keep every check on one line, and run `python3 tools/ci/lint-empty-verdict.py --rule
+script-lines` after editing. This is about the blocks in `.github/workflows/`, not the `.sh` files they
+call: inside a script a multi-line `if`/`fi` is fine.
+
+A block that opens with `set -e` is the same mistake wearing protection: the line sets it, its own process
+exits, and the lines after it run unprotected. `tools/ci/inert-set-e-baseline.json` holds the blocks that
+still stand that way, per file. Converting one lowers its entry in the same commit; a baseline that shrinks
+without a word fails as loudly as a new block, and a block that is gone because what it guarded went away
+gets a `retired` entry saying where that went.
+
+**Earned by:** `lucid-v50-runtime`, 2026-12-10. With a stub adb that fails the install, the script built
+out of the block exits 1 after a single adb call; the block itself, run the way the runner runs it, made
+all eleven of its adb calls - cleared logcat, launched with monkey, took two screenshots, pulled a
+uiautomator dump - and finished by printing "no fatal exception". A gate that never installed the app does
+not produce a weak result; it produces a confident false one. Also `set -o pipefail` written as its own
+line: the runner's dash answers `sh: 1: set: Illegal option -o pipefail` and that error's status is
+discarded like every other line's.
+
+## 18. A pipeline's status is its last command's, so the guard decides the row
+
+`| tee`, `| head` and `| wc -l` hand back the last stage's status, so a row named for a check can pass on
+`tee`'s exit code while the command that mattered failed. The pattern to look for is not the pipe, it is
+the guard: does anything in the row read the status of the thing being checked? `echo "$V" | grep -q X`
+is fine, because there grep's status is the answer. `make | tee log` is not, because tee's status is.
+
+**Earned by:** the update step of 2026-12-10, where `grep '^Success' update.txt` read a file that already
+held the previous build's `Success` line and the install line's status was taken by `| tee`, so a failed
+update matched the old build's own row and the step went green.
+
+## 19. A check whose answer depends on when you ask is not a gate
+
+If the thing being compared moves under the check - a site that redeploys, a cache that expires, a
+registry that lags - then the check's verdict is a fact about the moment it ran. Point the check at
+something immutable (the artifact, its manifest, its hash) and print the moving surface as a note. A
+timing-dependent comparison may still exist, but it cannot be the thing that decides whether a build ships.
+
+**Earned by:** the PRISM Arabic page parity rows, 2026-12-10. The step required the APK's `index.html` to
+hash equal to whatever `prism-axd.pages.dev` served at that instant; the site redeployed at least three
+times between 12:42Z and 13:29Z, twice with the same version string, so the requirement could not hold and
+1.0.119 was "behind the live page" before it finished publishing. It was replaced twice - `a6fc4a2d` for
+the payload row and `7398e8cf` for the read-back row - by comparing the artifact against the payload
+release asset the manifest already pins and against the tree the build assembled, with the site's answer
+printed as a note.
+
+## 20. Nothing a user can download becomes visible until every check on it has passed
+
+A check that runs after the artifact is public is a comment with an exit code. The order is: create the
+release as a draft, build and check, promote on green, prove the promoted artifact public by downloading
+it and matching the hash the release carries beside it, and only then let the door be read. On red, leave
+it a draft and put the reason on it.
+
+**Earned by:** PRISM Android, 2026-12-10 (`b9166339`). Three releases were downloadable from red runs:
+1.0.117 and 1.0.119 failed close-the-door after the APK was public, and 1.0.118's provenance read-back
+failed while the file it was reading stayed published. The ordering changed rather than the wording of the
+checks, and the door step, which waits out a 60-second redirect cache, became the thing that can pull a
+shipped build back to a draft instead of the thing that decides whether it ships (rule 19).
+
+## 21. A tag names the bytes, or the run fails
+
+A release tag is a claim about which commit produced the artifact. A re-run reuses the tag that already
+exists, so without a re-point the tag keeps naming an earlier attempt's commit while the assets are
+replaced. Point the tag at the commit the run built while the release is still a draft, read it back
+before anything is uploaded, and fail rather than publish under a name that lies. A release that is
+already public is never re-pointed - a public tag may be pinned somewhere - so that run fails with "cut a
+new tag for this build" instead. A draft carries no tag ref until it is published, so create the ref when
+it is absent and re-point it when it is present.
+
+**Earned by:** PRISM Android, 2026-12-10 (`3df59224`, `0e0bf603`). `prism-android-v1.0.118`'s tag named
+`9c84a2be` and `v1.0.117`'s named `96a47b94`, and no run that day built either commit: the APK inside them
+was real and the name on it pointed somewhere else. The first release after the fix, `prism-android-v1.0.120`,
+has a tag naming `a62fbb42`, the commit that run built.
+
+## 22. The version on the tin is a claim about the bytes inside
+
+A version typed as a dispatch input moves whether or not anything landed. Before a release is cut, the
+version inside the payload is compared with the version this run stamps, and with the previous published
+release read out of its own APK rather than taken from the tag. A run that would publish a payload
+identical to the last release must declare itself a repackage, and a repackage keeps the previous version:
+the number does not move for a re-cut. A repackage declared over a payload that did change is refused too -
+a new payload is a release, not a repackage.
+
+**Earned by:** PRISM Android, 2026-12-10 (`a9210f47`): 1.0.118 to 1.0.119 were byte-identical payloads
+differing only in `build-identity.json`'s own version name and run id, and `prism-payload-v157`'s manifest
+states 1.0.118 while the 1.0.119 APK was stamped 1.0.119 over it - the version on the tin disagreed with
+the version inside the payload at the exact point a user checks before updating.
+
+## 23. A probe is bounded, and the row says it was bounded
+
+`uiautomator dump` waits for the window to go idle before it writes, so a screen that updates itself - a
+monitor tab, a clock, a live counter - never goes idle and the dump blocks, sometimes indefinitely. A gate
+that hangs is worse than one that lies, because nobody reads a page that never finished. Put the dump
+under a hard timeout, prefer `uiautomator dump --compressed`, and say on the row that a timeout was in
+force so a truncated tree is not read as a small screen. A dump that times out is a missing dump: NOT
+MEASURED with the timeout named, never a failed row and never an empty tree read as an empty screen.
+
+**Earned by:** the device gates of 2026-12-10, whose self-updating screens blocked the dump past the job's
+own timeout.
+
+## 24. A path one step writes and another reads is a contract
+
+Two conventions agreeing is not a path that exists. When one step writes a file and a later step judges it,
+the path is an input on both sides and gets the same proof as any other input: name it on both sides in the
+same words, have the judging step refuse when the file that arrived is not the file it was told about, and
+report a missing file as NOT MEASURED naming the path - never "the step produced nothing", which is a claim
+about a step made from a fact about a directory.
+
+**Earned by:** REDLINE's capture, which wrote frames to `out/perms` because that is where the release lane
+looks for them, while the capture lane's own frame check read `out/*.png`; the run printed "the capture
+produced no PNG" beside eight PNGs in the artifact. And the Nur manifest address, which had to reach a
+third place neither lane had counted: `stage_upload.py` copies the manifest out of the tree, so a check on
+the file the two lanes were thinking about missed it (rule 36).
+
+## 25. An assertion names the read that establishes its premise
+
+Every assertion rests on a fact about the world: the task had finished, the screen was taken away, the
+window in front was the app's. If the row did not read that fact, it is guessing, and a guess against the
+app is a red the app did not earn. Read the premise in the same row, print the read, and make the row NOT
+MEASURED when the premise could not be read.
+
+Two corollaries: **a request is not a fact** - Home, a tap, a key event and an intent are things the system
+may ignore, delay or satisfy differently, so a row that needs the world changed reads it back; and **the
+app's own words beat the gate's inference** - when the product decides something and logs why, the row
+prints that line beside its own read, because a wrong decision and a right decision read wrongly are
+different fixes.
+
+**Earned by:** four rows in the release gate tree, each of which convicted a build: a stall judged from the
+word "done" in a task's ending line when the fact was when the task ended (6b279b82); a panel-after row
+reading a screen it had not judged (89eeb0ae); a press with no identity check (27f9e031); and a stall leg
+that pressed Home and assumed the screen was gone while the product kept it and finished its work
+(5888a1c1).
+
+## 26. Match the row's value, not the label
+
+A check that greps the screen for the sentence denying a thing fires on the apology printed beside it. The
+phrase that means "no permission dialog is showing" is also the phrase in the log line that says one was
+dismissed. Match the label and the value together on one line, with the bounds the row reports - "battery
+87%, 4.2V, 12C", not the word "battery" somewhere on the screen.
+
+The same shape one level up, on a runs list: a run id, a head sha and a status do not say which workflow
+ran. A claim that two runs are two runs of the same gate reads the workflow path.
+
+**Earned by:** the device gates of 2026-12-10, and a run list that turned a push-triggered
+`downloads-page.yml` on the same commit into what looked like a second, alarming copy of a gate dispatch -
+`.path` said in one call what it was.
+
+## 27. A note goes inside the branch that passed
+
+A note printed after an assertion, outside the branch that decided it, runs whatever the assertion found.
+The failing branch prints its red, nothing exits, and one line later the gate prints "no ANR" or "screen
+clear" beside its own contradiction; a reader sees the reassurance last and believes it. The passing note
+lives inside the branch that passed, and the failing branch ends the row. Where a row must continue after a
+failure, it continues without printing anything a reader could take as a pass.
+
+**Earned by:** the device gates of 2026-12-10, whose rows printed their pass notes after the assertion.
+
+## 28. A row names its inputs before it judges, and a row without them is refused
+
+A row's sentence says what it concluded. Without its inputs, a row that read nothing looks exactly like a
+row that read everything. Every row prints its inputs first, in one bracket, one `name:state` pair per
+input in the order it used them, with the state `read` or `refused` and nothing else - anything else prints
+as `?state?` rather than passing through as if it were a state:
+
+    PASS: [launch log: read] the opening ended on the page's own word: it said its shell was up at ...
+    COULD-NOT-RUN: [strip frames: refused, launch log: read] the strip came back ...
+
+A row called without a bracket prints no row, registers a red naming what it was called with, and says so
+on stderr, so it cannot be forgotten quietly. Long lists are named by group, because the summary prints
+every row's bracket and has to stay readable.
+
+**Earned by:** the Al-Mahdi gate, 2026-12-10, where the reader had to reconstruct each row's inputs from the
+echoes above it; `tests/row-inputs-test.sh` now proves both directions and a static count catches any new
+row that arrives without a bracket.
+
+## 29. A count names its surface
+
+Two numbers printed side by side invite a reader to add them, and the sum is nonsense when they count
+different things. Every count names what it counts, in the row, and a count that leaves elements out says
+what it left out. When the counts are not a partition - a mixed line counted twice, a node in none - the
+row says that too. The test a reader can run without the source: take the numbers on the row, add and
+subtract them, and see whether the result could be true.
+
+**Earned by:** the PRISM Arabic gate, 2026-12-10: 97 visible lines that contained 107 lines in Arabic
+script and 62 still in English, all from one run. Nothing was wrong with the page - the 97 came from
+`innerText` and the other two from per-node provenance.
+
+## 30. A state that is still changing has no verdict yet
+
+An instrument that stops looking exactly where the answer would have been looks like a reading. When a
+state is still changing, wait for it to settle before calling it: record when the state last changed and
+keep watching after the change that looks like the end, wait a bounded grace after that last change and
+print the grace so a reader can tell "settled" from "still moving", and fail loudly when the grace expires
+with the state still wrong.
+
+**Earned by:** the Windows installer run check, 2026-12-10, which read the install directory two seconds
+after the uninstaller exited, found it empty, and printed `STILL THERE` - a red for a build that was fine.
+FORGE 1.0.21 had just grown a `customUnInstall` hook that removes the folder from a detached command a few
+seconds later, and the check had been taught to stop waiting as soon as the folder held no files.
+
+## 31. A guard that looks for a derived value inside the tree that derives it can never pass
+
+If a value is stamped at deploy time, a check that greps the source tree for it is checking a tree where it
+cannot exist. Point the guard at the placeholder the tree actually carries, and put the derived-value check
+where the value exists - the built artifact, the served page, the release asset.
+
+**Earned by:** `67faebe9`, 2026-12-10: one change broke four scripts the same way, the fourth being
+`prism-web-deploy.yml` grepping the repo's `sw.js` for the derived id, which cannot match a placeholder
+tree.
+
+## 32. A comment between env assignments and the command ends the continuation
+
+    VAR=1 \
+    OTHER=2 \
+      python3 tool.py
+
+is one command. Put a comment line between the last assignment and `python3` and the continuation ends
+there: the assignments become their own commands and `python3` runs with nothing set, and nothing in the
+output says so. Comments go above the block, never inside it, and the block is proved by a stub that
+prints what it received, because a stub that echoes its environment is the only thing that can tell two
+identical-looking commands apart.
+
+**Earned by:** the Al-Mahdi gate, 2026-12-10 (run 48475119096), where the second launch's strip lost its
+launch label and its cap-ended state this way and the failure read as a product fault about frame colours.
+
+## 33. No exemptions
+
+An allowlist, a skip or an exemption is the wrong answer by default. A rule that flags a correct gate is
+fixed by fixing the rule or the gate, not by teaching the rule to ignore it. And an exclusion is a claim
+that the thing behind it is not a defect, so the claim has to come from the product's source, not from how
+the words read on the screen.
+
+**Earned by:** the PRISM Arabic gate, 2026-12-10, where ten text templates were briefly excluded from the
+Arabic gate as "project data" - which subtracted the two real keyless defects along with the eight correct
+translations. The same gate's picker was half-excluded by script and inflated a row by 34 lines on its own.
+
+## 34. A gate that exists only inside a workflow is not a gate we have
+
+On 2026-12-10 GitHub stopped starting runners for the private repositories on this account - a payment
+failure, not an outage - and every rule in a workflow kept existing and stopped being enforced. Nothing
+about a rule changes when the thing that runs it cannot start. The rules that can be checked without a
+runner are checked without one: `bash tools/ci/gates-local.sh [verdict-file]` runs the lint rules and their
+self-tests, `tree-check.sh` and the inert-`set -e` ratchet in a box with python3, node and git, one verdict
+line each. A rule that fails its own self-test is a red, because a rule that no longer catches its planted
+fault is worse than no rule. A rule that cannot run - no `android.jar` for a wrapper compile - is NOT
+MEASURED, exit 3, with what it needs in the line. Never PASS.
+
+**Earned by:** that day's runner outage, and the queue `gates-local.sh` prints per product so the number of
+uncounted verdicts shrinks where someone can see it.
+
+## 35. A gate that runs only after the push teaches the fleet instead of the lane
+
+The same rules are available before the commit: `bash tools/ci/pre-push-consistency.sh` (`--only <name>`,
+`--list`). It calls the gates' own scripts, so it does not restate a rule and may not grow one of its own;
+it is the cheap subset - no network, no emulator, no build - because a check that takes minutes is a check
+that gets skipped; and it fails the commit, not the fleet: exit 1 with the gate's own words, exit 3 if a
+tool it needs is absent. A check that needs the network (payload freshness) runs at pack time, where a
+stale copy would actually ship.
+
+**Earned by:** 10 Dec, when one family of gates went red on sixteen consecutive pushes - about 35 of 120
+failures in the day - because each push moved a string or a console copy without moving everything that
+has to agree with it. The gates were right and in the wrong place.
+
+## 36. A rule about one file is not a rule, it is a fix
+
+A rule that names a file has already assumed which file the next defect will be in. Put checks on the
+paths, not on the artifacts.
+
+**Earned by:** the Nur manifest address, 2026-12-10, which reached a third write path neither lane had
+counted (`stage_upload.py` copies the manifest out of the tree, and the tree copy is written before any
+address exists). The only reason anyone found it is that the check runs on every write path rather than on
+the file the lanes were thinking about.
+
+## 37. A release is cut from a committed tree, and a build id prints beside its commit
+
+A release built from a dirty tree is a release nobody can reproduce: the artifact exists and the tree it
+came from does not. Anything unfinished goes into a stash or a branch before the payload is cut. And when a
+row prints a build id, it prints the commit beside it: `466f61e` was a web build id, was read as a commit,
+and no such commit exists in this repository. A build id alone is a label; the commit is the thing that can
+be rebuilt.
+
+**Earned by:** the editor lane, 2026-12-10, which had 38 keys half-built in the working tree and stashed
+them rather than let a part-filled language pack into the release.
+
+## 38. A log grep that matches the echoed script body proves nothing
+
+A workflow step echoes its own script into the log before it runs, so a grep for a sentence the script
+contains matches the script whether or not the line was ever printed by the program. Match the line's own
+shape - the output of the run, without the command prefix - and print the number it carried, not the
+sentence it was wrapped in.
+
+**Earned by:** the PRISM 1.0.120 close-the-door job, 2026-12-10. A grep for `door agrees` returned the step's
+own `echo "door agrees on attempt $i"` at 13:53:38 and the program's `door agrees on attempt 1` at 13:56:58
+in the same result: one was the script and one was the reading, and the grep could not tell them apart.
+
+## 39. A published artifact is confirmed at the door, and a cached door is warmed before it is read
+
+The link a user is handed can name the previous build for up to ten minutes after a publish, because the
+site's `/dl/<os>` route answers 302 with a fixed `/latest/...` location and no query string, so a
+`?refresh=1` on it never reaches the worker and the 600 s feed cache answers instead. Confirm a publish by
+warming the worker directly and then reading the plain route, and require both to name the new tag.
+
+**Earned by:** LUCID 1.9.26, where `/dl/mac` answered `lucid-mac-v1.9.25` ten minutes after the release
+while `aethon-dl/latest/lucid/mac?refresh=1` already answered 1.9.26; and PRISM 1.0.120, whose door read
+`/latest/prism/android` and got a 302 to the new APK on the first attempt.
+
+---
+
+---
+
+## 40. A built-in label carries a key, and the test for it is mechanical
+
+A product's own label arrays - template galleries, preset menus, effect lists - are UI, and every entry in
+them is resolved through the product's dictionary. An entry that carries a literal name instead of a key is
+a defect in every language but the one it was typed in. Walk each built-in label array and count the
+entries with no key: any keyless entry is a finding regardless of what language its words happen to be in.
+
+**Earned by:** the PRISM Arabic gate, 2026-12-10: ten text templates, eight with keys and two with a
+literal Arabic name (`prism/desk-src/app/index.html:5224` the array, `:5233`-`:5234` the entries). On the
+Arabic page all ten read Arabic, so nothing looked wrong; it is the French and Japanese pages where the two
+have nothing to resolve to. This is why the check cannot be an eye.
+
+## 41. A gate that overstates is not the safe gate
+
+Every other rule here is about a gate that says nothing, or says a thing it did not measure. The other
+failure costs the same and is harder to notice, because it looks like diligence: a gate that reports a
+defect that is not there. Run 48495216100 of the PRISM Arabic gate reported 62 lines still painted in
+English on a page that had none; run 48496616184, same APK, same tag, same locale, reported 0. The 62 were
+key caps (`<kbd>`) and language-picker names - both correct UI - and the picker was half-excluded by script,
+which is the defect that inflated the row by 34 lines.
+
+A silent gate gets caught: the release goes out broken and someone traces it back. An overstating gate is
+caught only after it has spent people's time, and every time it is believed it teaches the reader to
+discount the row - the same end state as the silent gate, reached more slowly. An exclusion is decided by
+the element that carries the text, never by the words and never by the script they are written in, and
+everything left out prints its element and its reason. A list the verdict rests on prints every member: 40
+lines and "... and 22 more" is a count with an unread tail, and the tail is where the answer lives.
+
+**Earned by:** that pair of runs, 2026-12-10, and the four days of reports the 62 lines were carried in
+before anyone counted the list. The self-test for an exclusion is the planted one: put the wrong rule back
+and watch the test go red - the picker rule is held by a test that feeds it a Latin-script name and expects
+it left out, which with the old rule in place fails 0 != 1.
+
+---
+
 ## How this file is kept
 
 - A new rule lands here first, with its incident and the date, in the strongest form it was learned in.
 - A lane README points here and keeps only what is specific to that lane.
-- The hygiene workflow reads this file and reports which lane READMEs still restate a rule of their own,
-  so a copy that drifts is visible instead of silent.
+- A lane README that still carries its own numbered rule section is a ratchet entry, not a warning:
+  `tools/ci/lint-gate-rules.py` holds the baseline per file, fails on a new one, and fails when a
+  baselined one disappears without its rule arriving here.
+- The hygiene workflow runs that check, so a copy that drifts is visible instead of silent.
