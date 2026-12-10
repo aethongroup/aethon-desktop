@@ -607,8 +607,10 @@ GATE_ONLY=${GATE_ONLY:-}
 # names the host, and a run that names none says so and stops.
 SITE=${SITE:-}
 if [ -z "$SITE" ]; then
-  echo "FAIL: no SITE was given, so this run has no store to measure and will not guess one. Pass SITE=<url> (the workflow's 'site' input) and dispatch again."
-  exit 1
+  # Exit 3, not 1: nothing about the app was measured, so this is the run saying it could not look -
+  # not a red that names the product. The rule is the shared list's, gate-common/gate-rules.md 4.
+  echo "COULD-NOT-RUN: no SITE was given, so this run has no store to measure and will not guess one. Pass SITE=<url> (the workflow's 'site' input) and dispatch again."
+  exit 3
 fi
 SITE_HOST=${SITE#http://}; SITE_HOST=${SITE_HOST#https://}; SITE_HOST=${SITE_HOST%/}
 echo "site under test: $SITE_HOST"

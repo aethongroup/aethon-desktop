@@ -8,7 +8,15 @@
 # that renders no Arabic produces no Arabic set, and the run says so instead of shooting English again
 # under an Arabic file name.
 set -uo pipefail
-MODE=${MODE:-discover}
+# MODE is named by the caller and never defaulted: 'discover' and 'capture' write different things and
+# a comparison that ran on a defaulted mode is a comparison nobody chose (hygiene defaulted-inputs,
+# 2026-12-10; gate-common/gate-rules.md 4). No mode is a could-not-measure, not a pass.
+MODE=${MODE:-}
+if [ -z "$MODE" ]; then
+  echo "COULD-NOT-RUN: no MODE was given, so this run does not know whether it is discovering screens or capturing them. Pass MODE=discover or MODE=capture and run it again."
+  exit 3
+fi
+case "$MODE" in discover|capture) : ;; *) echo "COULD-NOT-RUN: MODE=$MODE is not a mode this script has (discover, capture), so nothing was done."; exit 3 ;; esac
 APKDIR=${APKDIR:-apk}
 OUTDIR=${OUTDIR:-screens}
 export APKDIR

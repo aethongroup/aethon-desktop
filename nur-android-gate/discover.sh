@@ -12,6 +12,8 @@
 set -uo pipefail
 OUT=${OUT:-ev/discover}
 APKDIR=${APKDIR:-apk}
+# defaulted-input-ok: the manifest is a file in this repository at a fixed path, not a value read off
+# anything - a caller overriding it is the exception, and this is the only path it has ever had.
 MANIFEST=${MANIFEST:-nur-android-gate/store-manifest.txt}
 mkdir -p "$OUT"
 say(){ echo "[$(date -u +%H:%M:%S)] $*"; }
