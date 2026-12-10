@@ -274,7 +274,17 @@ if (!gotLock) {
         show: () => { setVisible(true); return { visible: true }; },
         hide: () => { setVisible(false); return { visible: false }; },
         media: (msg) => media.command(msg.action, msg),
-        timer: (msg) => { island.timerAction(msg.action, msg.seconds); broadcast('timer', island.snapshot().timer); return island.snapshot().timer; },
+        timer: (msg) => {
+          // A shell thinks in minutes and the model thinks in seconds: take either, and say so when
+          // the action is one the model does not have, rather than returning a running timer with ok=true.
+          const known = ['start', 'stop', 'reset', 'pause', 'resume', 'pomodoro', 'pomodoro-off', 'add', 'sub'];
+          if (known.indexOf(msg.action) < 0) return { accepted: false, error: 'unknown_timer_action', action: msg.action, timer: island.snapshot().timer };
+          const secs = (msg.seconds !== undefined && msg.seconds !== null) ? msg.seconds
+            : ((msg.minutes !== undefined && msg.minutes !== null) ? Number(msg.minutes) * 60 : undefined);
+          island.timerAction(msg.action, secs);
+          broadcast('timer', island.snapshot().timer);
+          return { accepted: true, timer: island.snapshot().timer };
+        },
         notify: (msg) => { island.push({ source: msg.source || msg.app || 'LUCID', title: msg.title, body: msg.body, kind: 'push' }); broadcast('notify', { notifications: island.snapshot().notifications }); return { accepted: true }; },
         calendar: (msg) => { island.setCalendar(msg.events || []); broadcast('calendar', island.snapshot().calendar); return { accepted: true }; },
         view: (msg) => { if (win) win.webContents.send('island:view', { mode: msg.mode }); return { mode: msg.mode }; },

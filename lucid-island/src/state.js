@@ -133,6 +133,10 @@ class Island extends EventEmitter {
         if (t.status === 'paused' || t.status === 'done') { t.endsAt = now + (t.remainingMs || t.durationMs); t.status = 'running'; }
         break;
       case 'reset':
+      case 'stop':
+        // 'stop' and 'reset' are the same thing to a caller: cancel the timer and leave it idle.
+        // 'stop' used to fall through to default and return the still-running timer with ok=true,
+        // so a shell asking to stop a timer was told it had worked while nothing changed.
         t.status = 'idle'; t.remainingMs = 0; t.durationMs = 0; t.endsAt = null; t.label = null;
         t.phase = null; t.round = 0; this.pomodoro.on = false;
         break;

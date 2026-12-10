@@ -10,6 +10,7 @@
 const net = require('net');
 const fs = require('fs');
 const path = require('path');
+const Paths = require('./paths');
 
 const CAPS = ['media', 'timer', 'notify', 'calendar', 'assistant'];
 const VERSION = '1.0.0';
@@ -38,7 +39,22 @@ class Pipe {
     }
     this.server = net.createServer((sock) => this._onConnection(sock));
     this.server.on('error', (e) => this.onLog(`server error: ${e.message}`));
-    this.server.listen(addr, () => this.onLog(`listening on ${addr}`));
+    this.server.listen(addr, () => {
+      this.onLog(`listening on ${addr}`);
+      Paths.appendDiag(`listen ${addr}`);
+    });
+    // A line every five seconds whatever else happens, with the drift from when
+    // it was due. A gap means the main process stopped running its event loop,
+    // and the size of the drift says for how long: that is the one thing a silent
+    // pipe cannot tell apart from a crash on its own.
+    let lastBeat = Date.now();
+    this.heartbeat = setInterval(() => {
+      const now = Date.now();
+      const drift = now - lastBeat - 5000;
+      lastBeat = now;
+      Paths.appendDiag(`alive lag=${drift}ms`);
+    }, 5000);
+    if (this.heartbeat.unref) this.heartbeat.unref();
     this.addr = addr;
   }
 
@@ -50,11 +66,17 @@ class Pipe {
   }
 
   _send(sock, obj) {
-    try { sock.write(JSON.stringify(obj) + '\n'); } catch (_) {}
+    try {
+      sock.write(JSON.stringify(obj) + '\n');
+      if (obj && obj.id !== undefined) Paths.appendDiag(`reply id=${obj.id} ok=${obj.ok}`);
+      else if (obj && obj.event) Paths.appendDiag(`event ${obj.event}`);
+      else if (obj && obj.app) Paths.appendDiag('banner');
+    } catch (e) { Paths.appendDiag(`send failed: ${e && e.message}`); }
   }
 
   _onConnection(sock) {
     this.clients.add(sock);
+    Paths.appendDiag(`connect ${this.clients.size} client(s)`);
     sock.setEncoding('utf8');
     this._send(sock, { v: 1, app: 'lucid-island', version: VERSION, caps: CAPS });
     this._send(sock, { v: 1, event: 'state', data: this.island.snapshot() });
@@ -66,7 +88,7 @@ class Pipe {
       while ((idx = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, idx).trim();
         buf = buf.slice(idx + 1);
-        if (line) this._onLine(sock, line);
+            if (line) { Paths.appendDiag(`line ${line.length}b`); this._onLine(sock, line); }
       }
       if (buf.length > 1024 * 1024) buf = ''; // never grow without bound on junk
     });
@@ -81,6 +103,7 @@ class Pipe {
     if (msg.v !== undefined && msg.v !== 1) this._send(sock, { v: 1, id: msg.id, ok: false, error: 'unsupported_version' });
     const op = msg.op;
     const id = msg.id;
+    Paths.appendDiag(`op ${String(op)} id=${String(id)}`);
 
     if (op === 'state') {
       this._send(sock, { v: 1, id, ok: true, result: this.island.snapshot() });
