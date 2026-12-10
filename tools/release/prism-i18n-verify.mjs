@@ -16,6 +16,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { keptSourceWords } from './prism-i18n-value-rules.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -92,6 +93,19 @@ const rejectedList = [], fallbackList = [];
    each spending the worker's answers on strings that were already settled. --redo puts a key back
    through the judgement deliberately. */
 const REDO = args.includes('--redo');
+
+/* The older values, whose origin is recorded in prism-i18n-origin.json as machine-generated and NOT
+   verified, are not judged by a normal run. Judging them would not be bookkeeping: this script's rule is
+   that a value failing its back-translation test becomes a declared English fallback, so a routine
+   --write would move thousands of values across 96 locales from a phrase to English in one pass. That is
+   a visible change to what readers see and it is decided deliberately, never inherited from a default.
+   --redo-legacy is how somebody decides it. */
+const REDO_LEGACY = args.includes('--redo-legacy');
+const ORIGIN_PATH = path.resolve(opt('origin', 'tools/release/prism-i18n-origin.json'));
+let ORIGIN = null;
+if (fs.existsSync(ORIGIN_PATH)) ORIGIN = JSON.parse(fs.readFileSync(ORIGIN_PATH, 'utf8'));
+else console.log(`note: no origin record at ${ORIGIN_PATH}, so nothing is known about the values this run has not judged`);
+const coveredByOrigin = (code) => !!(ORIGIN && ORIGIN.counts && ORIGIN.counts[code] > 0);
 for (const f of files) {
   const code = f.replace(/\.json$/, '');
   if (LIMIT && requests >= LIMIT) break;
@@ -111,6 +125,10 @@ for (const f of files) {
   for (const { key, test } of CHECKS) {
     if (!REDO && sidecar[code] && sidecar[code][key]) continue;
     const value = pack[key];
+    /* A translated value with no record in a locale the origin file covers is one of the older, unverified
+       values. It is left exactly as it is. */
+    if (!REDO_LEGACY && !(sidecar[code] && sidecar[code][key]) && coveredByOrigin(code)
+        && typeof value === 'string' && value.trim() && value.trim() !== key) continue;
     if (!(typeof value === 'string' && value.trim())) {
       entry[key] = { source: 'fallback', reason: 'the model produced no value for this locale', at: AT };
       insert(key); fallbacks++; fallbackList.push(code + ':' + key);
@@ -122,14 +140,22 @@ for (const f of files) {
       continue;
     }
     requests++;
-    const back_en = await back(code, value);
-    if (!back_en || !test(back_en)) {
+    /* A value that keeps source-language words it should have translated is a fail on its own, whatever
+       the back-translation says: a half-English value back-translates close enough to score a pass. */
+    const keptWords = keptSourceWords(code, value);
+    const back_en = keptWords.length ? '' : await back(code, value);
+    if (keptWords.length || !back_en || !test(back_en)) {
       const esc = JSON.stringify(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const re = new RegExp(JSON.stringify(key) + '\\s*:\\s*' + esc);
       if (!re.test(text)) { rejected++; rejectedList.push(code + ':' + key + ' (not replaceable in place)'); continue; }
       text = text.replace(re, JSON.stringify(key) + ': ' + JSON.stringify(key));
-      entry[key] = { source: 'fallback', reason: back_en ? 'back-translation lost the meaning: ' + back_en : 'back-translation unavailable', at: AT };
-      rejected++; rejectedList.push(code + ':' + key + ' -> ' + (back_en || 'nothing'));
+      entry[key] = {
+        source: 'fallback',
+        reason: keptWords.length ? 'the value keeps source-language words it should have translated: ' + keptWords.join(', ')
+          : back_en ? 'back-translation lost the meaning: ' + back_en : 'back-translation unavailable',
+        at: AT,
+      };
+      rejected++; rejectedList.push(code + ':' + key + ' -> ' + (keptWords.length ? 'kept English: ' + keptWords.join(', ') : (back_en || 'nothing')));
       fallbacks++; fallbackList.push(code + ':' + key);
       continue;
     }

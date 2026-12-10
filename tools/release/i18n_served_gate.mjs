@@ -92,6 +92,14 @@ if (!fs.existsSync(legacyPath)) {
 }
 const LEGACY = new Set(JSON.parse(fs.readFileSync(legacyPath, 'utf8')).keys || []);
 
+/* Where the values that have no per-value record came from. This is an origin, not a verdict: the file
+   states that they are machine-generated and not verified, and the line below says so on every run. An
+   absent file is said out loud rather than treated as "no unrecorded values". */
+const originPath = 'tools/release/prism-i18n-origin.json';
+let ORIGIN = null;
+if (fs.existsSync(originPath)) ORIGIN = JSON.parse(fs.readFileSync(originPath, 'utf8'));
+else console.log(`note: no origin record at ${originPath}, so the values below that have no per-value record have no stated origin`);
+
 const rows = [];
 for (const code of offered) {
   if (code === 'en' || code === 'ar') continue;         // inline, measured above
@@ -146,7 +154,7 @@ const older = rows.filter((r) => r.englishIdentical).sort((a, b) => b.englishIde
 if (older.length) console.log(`carried English values outside this fill (not counted against the release): ${older.reduce((n, r) => n + r.englishIdentical, 0)} value(s) in ${older.length} locale(s) -> ${older.slice(0, 12).map((r) => r.code + ':' + r.englishIdentical).join(' ')}`);
 const withUnrecorded = rows.filter((r) => r.unrecorded > 0);
 const unrecordedCount = withUnrecorded.reduce((n, r) => n + r.unrecorded, 0);
-if (unrecordedCount) console.log(`LIMIT [not judged by this gate]: ${unrecordedCount} translated value(s) in ${withUnrecorded.length} locale(s) have no provenance record, so where they came from is unstated -> ${withUnrecorded.slice(0, 12).map((r) => r.code + ':' + r.unrecorded).join(' ')}${withUnrecorded.length > 12 ? ' ...' : ''}`);
+if (unrecordedCount) console.log(`LIMIT [not judged by this gate]: ${unrecordedCount} translated value(s) in ${withUnrecorded.length} locale(s) have no per-value record` + (ORIGIN ? `; ${originPath} records their origin as "${ORIGIN.origin}", so their meaning has not been checked by any test` : '') + ` -> ${withUnrecorded.slice(0, 12).map((r) => r.code + ':' + r.unrecorded).join(' ')}${withUnrecorded.length > 12 ? ' ...' : ''}`);
 const complete = rows.filter((r) => !r.error && !r.missing.length && !r.undeclared.length).length;
 console.log(`complete: ${complete}/${rows.length} file-backed locales, ${inlineShort.length === 0 ? 'both inline locales whole' : 'inline locales short'}`);
 if (short.length || inlineShort.length) {
