@@ -21,7 +21,9 @@ const load = (p) => {
   return k ? T[k] : null;
 };
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const only = (process.env.ONLY_LOCALES || '').split(',').filter(Boolean);
 for (const code of codes) {
+  if (only.length && !only.includes(code)) continue;
   const p = `${dir}/${code}.${kind}`;
   const pack = load(p);
   if (!pack) continue;

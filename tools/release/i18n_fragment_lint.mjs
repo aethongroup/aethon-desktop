@@ -67,7 +67,12 @@ function packs(dir, kind) {
   return out;
 }
 
-const selfTest = process.argv.includes('--self-test');
+// Only scan when this file is the program being run. Imported for check() by the fill, it must not
+// run the whole fleet scan and exit the importer - that is what a module-level main does.
+const isMain = process.argv[1] && process.argv[1].endsWith('i18n_fragment_lint.mjs');
+const selfTest = isMain && process.argv.includes('--self-test');
+if (!isMain) { /* imported: check() only */ }
+else {
 if (selfTest) {
   const cases = [
     ['Color', 'Color \nshould be \nColores', 'instruction-line'],           // the real leaked line
@@ -103,3 +108,4 @@ for (const [name, dir, kind] of PRODUCTS) {
 }
 console.log(failures ? `VERDICT FAIL [fragment lint]: ${failures} value(s)` : 'VERDICT PASS [fragment lint]: no fragments or captured menus in any pack');
 process.exit(failures ? 1 : 0);
+}
