@@ -79,7 +79,10 @@ function judge(product) {
     english += kept;
     if (kept) perLocale.push(`${o.code} ${kept}`);
   }
-  if (english) problems.push(`${english} slot(s) across ${perLocale.length} locale(s) show English that is not a brand (worst: ${perLocale.sort((a, b) => parseInt(b.split(' ')[1]) - parseInt(a.split(' ')[1])).slice(0, 6).join(', ')})`);
+  if (product.unverifiedSource) {
+    problems.push(`UNKNOWN slot count - ${product.unverifiedSource}`);
+    info.push(`${english} slot(s) would be counted on the identifier keys today (${perLocale.length} locale(s)); the figure is printed as UNKNOWN rather than as work until the source list exists`);
+  } else if (english) problems.push(`${english} slot(s) across ${perLocale.length} locale(s) show English that is not a brand (worst: ${perLocale.sort((a, b) => parseInt(b.split(' ')[1]) - parseInt(a.split(' ')[1])).slice(0, 6).join(', ')})`);
   /* Two kinds of English, and they mean different things: a locale declared English for a structural reason
      (no route exists) is finished as far as it can go, while English slots elsewhere are unfinished work.
      One note for both would blur a decision into a backlog. */
@@ -175,7 +178,7 @@ function forgeSite() {
     packs.set(f.replace('.json', ''), JSON.parse(fs.readFileSync(path.join(ROOT, dir, f), 'utf8')));
   }
   const sources = Object.keys(packs.get('ar') || packs.get('en') || {});
-  return { offered: [...packs.keys()].map((code) => ({ code, name: code })), packs, sources, dir, pickerNote: 'the picker is built from the pack directory' };
+  return { offered: [...packs.keys()].map((code) => ({ code, name: code })), packs, sources, dir, pickerNote: 'the picker is built from the pack directory', unverifiedSource: 'FORGE packs are keyed by section identifiers as well as by English source strings, so a slot count here measures identifiers it cannot translate. Its English source list has to come from the page templates before this row can be counted.' };
 }
 
 function cortexDesk() {
