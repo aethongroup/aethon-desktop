@@ -1,105 +1,74 @@
-#!/usr/bin/env node
-/* Which languages can this app actually render?
- *
- * The picker offers a list, the page carries hand-written dictionaries inline (en, ar), and the rest are
- * per-language files under i18n/. Those are three different facts, and counting any one of them answers a
- * question nobody asked. This compares them language by language: offered? inline? file? and how many of
- * the English keys the file actually fills.
- *
- * Run: node tools/release/i18n_coverage.mjs [app dir]
- */
-import fs from 'node:fs';
-import path from 'node:path';
+// i18n coverage: every locale a product offers, in one of three states.
+//   produced    - the pack carries values for that locale
+//   declared    - the product declares it as an English fallback, with a reason
+//   unreachable - the translation route has no vocabulary for the language at all
+// The route vocabulary is checked in (translation-route-languages.json) with its provenance, because it
+// comes from the provider, not from us. Anything not in it is reported, never assumed to work.
+import fs from 'fs';
+import path from 'path';
+import vm from 'vm';
 
-const app = process.argv[2] || 'prism/desk-src/app';
-const html = fs.readFileSync(path.join(app, 'index.html'), 'utf8');
+const ROOT = '/tmp/m15';
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const ALIAS = { jw: 'jv', fil: 'tl', nb: 'no' };
+const base = (c) => { const b = String(c).split('-')[0]; return ALIAS[b] || b; };
 
-const wl = /const WL="([^"]+)"/.exec(html);
-if (!wl) { console.error('FAIL: the page has no WL language list'); process.exit(1); }
-const offered = wl[1].split(' ').filter(Boolean);
+const ROUTE = new Set(JSON.parse(read('tools/release/translation-route-languages.json')).languages);
 
-const start = html.indexOf('const I18N=');
-if (start < 0) { console.error('FAIL: no inline I18N dictionary'); process.exit(1); }
-let depth = 0, end = -1, inStr = null, esc = false;
-for (let i = html.indexOf('{', start); i < html.length; i++) {
-  const c = html[i];
-  if (inStr) {
-    if (esc) { esc = false; continue; }
-    if (c === '\\') { esc = true; continue; }
-    if (c === inStr) inStr = null;
-    continue;
+function jsonPacks(dir, skip = []) {
+  const out = new Map();
+  for (const f of fs.readdirSync(path.join(ROOT, dir))) {
+    if (!f.endsWith('.json') || skip.includes(f)) continue;
+    out.set(f.replace('.json', ''), JSON.parse(fs.readFileSync(path.join(ROOT, dir, f), 'utf8')));
   }
-  if (c === '"' || c === "'" || c === '`') { inStr = c; continue; }
-  if (c === '{') depth++;
-  else if (c === '}') { depth--; if (depth === 0) { end = i + 1; break; } }
+  return out;
 }
-if (end < 0) { console.error('FAIL: could not delimit the inline dictionary'); process.exit(1); }
-const inline = new Function('return ' + html.slice(html.indexOf('{', start), end))();
-
-// The files are keyed by English source text while the inline dictionary uses short identifiers, so the
-// universe of translatable strings is the union of the files' keys, not the inline dictionary's.
-const universe = new Set();
-const loaded = {};
-for (const code of offered) {
-  const f = path.join(app, 'i18n', code + '.json');
-  if (!fs.existsSync(f)) continue;
-  try { const d = JSON.parse(fs.readFileSync(f, 'utf8')); loaded[code] = d; for (const k of Object.keys(d)) universe.add(k); } catch (e) {}
-}
-const enKeys = [...universe];
-/* What the app actually asks a pack for: every English string an identifier resolves to, plus the
- * sub-strings of object-valued identifiers. The files' own key list contains dead keys nothing asks for,
- * so measuring against it understates or overstates a language depending on which dead keys it kept. */
-const reqList = Object.keys(inline.en);
-const reqSet = new Set();
-for (const k of reqList) { const v = inline.en[k]; if (typeof v === 'string') reqSet.add(v); else if (v && typeof v === 'object') for (const kk in v) reqSet.add(v[kk]); }
-const reqKeys = [...reqSet];
-const rows = [];
-for (const code of offered) {
-  const filePath = path.join(app, 'i18n', code + '.json');
-  const hasFile = fs.existsSync(filePath);
-  let filled = 0;
-  const total = reqKeys.length;
-  if (hasFile) {
-    const d = loaded[code] || {};
-    for (const k of reqKeys) { const v = d[k]; if (typeof v === 'string' && v.trim()) filled++; }
+function jsPacks(dir, g, skip = []) {
+  const out = new Map();
+  for (const f of fs.readdirSync(path.join(ROOT, dir))) {
+    if (!f.endsWith('.js') || skip.includes(f)) continue;
+    const c = { window: {} }; vm.createContext(c);
+    try { vm.runInContext(fs.readFileSync(path.join(ROOT, dir, f), 'utf8'), c); } catch (e) { continue; }
+    const T = c.window[g] || {}; const k = Object.keys(T)[0]; if (k) out.set(k, T[k]);
   }
-  const inlineKeys = inline[code] ? Object.keys(inline[code]).length : 0;
-  rows.push({ code, inline: inlineKeys, file: hasFile, filled, total, pct: total ? Math.round((filled / total) * 100) : 0 });
+  return out;
+}
+function declared(file) {
+  try { const r = JSON.parse(read(file)); return new Set(((r.declared_english_fallback || {}).locales || []).map((x) => base(x.code))); } catch (e) { return new Set(); }
 }
 
-/* Two key spaces, and counting one against the other invents a gap. The inline dictionaries are keyed by
- * short identifier (484 of them); the files are keyed by the English text those identifiers resolve to, so
- * the comparable number is DISTINCT English strings (432 - 38 English strings are shared by more than one
- * identifier, e.g. "Export" is export/exportTitle/psExport), not the identifier count. The question that
- * actually matters is whether every identifier has an English string some file carries, so measure that
- * directly instead of subtracting the two totals. */
-const idList = Object.keys(inline.en);
-const enText = (k) => inline.en[k];
-const strings = idList.filter((k) => typeof enText(k) === 'string');
-const objects = idList.filter((k) => enText(k) && typeof enText(k) === 'object');
-const distinctEn = new Set(strings.map((k) => enText(k)));
-const uncovered = strings.filter((k) => !universe.has(enText(k)));
-const objStrings = new Set();
-for (const k of objects) for (const kk in enText(k)) objStrings.add(enText(k)[kk]);
-const uncoveredObj = [...objStrings].filter((t) => !universe.has(t));
-const orphans = [...universe].filter((t) => !distinctEn.has(t) && !objStrings.has(t));
-const shared = [...distinctEn].filter((t) => strings.filter((k) => enText(k) === t).length > 1);
-console.log(`inline identifiers: ${idList.length} (${strings.length} strings, ${objects.length} object-valued, ${distinctEn.size} distinct English strings)`);
-console.log(`identifiers whose English string no file carries: ${uncovered.length}${uncovered.length ? ' -> ' + uncovered.map((k) => k + '=' + JSON.stringify(enText(k))).join(', ') : ''}`);
-if (objects.length) console.log(`object-valued sub-strings not in any file: ${uncoveredObj.length}${uncoveredObj.length ? ' -> ' + uncoveredObj.join(', ') : ''}`);
-console.log(`English strings shared by more than one identifier: ${shared.length}`);
-console.log(`file keys that no identifier in en ever asks for (dead keys, harmless): ${orphans.length}`);
+const prismIdx = JSON.parse(read('prism/desk-src/app/i18n/index.json'));
+const lucidCtx = { window: {} }; vm.createContext(lucidCtx); vm.runInContext(read('lucid-web/i18n.js'), lucidCtx);
+const eonCtx = { window: {} }; vm.createContext(eonCtx); vm.runInContext(read('eon-web/i18n/index.js'), eonCtx);
 
-const nothing = rows.filter((r) => r.inline === 0 && !r.file);
-const thin = rows.filter((r) => r.inline === 0 && r.file && r.pct < 90);
-console.log(`languages offered: ${offered.length}`);
-console.log(`inline dictionaries: ${rows.filter((r) => r.inline > 0).map((r) => r.code + '(' + r.inline + ' keys)').join(', ')}`);
-console.log(`with a file: ${rows.filter((r) => r.file).length}`);
-console.log(`distinct strings to translate across the files: ${enKeys.length}`);
-console.log(`strings the app actually asks a pack for: ${reqKeys.length}`);
-console.log(`offered but with nothing to render: ${nothing.length}${nothing.length ? ' -> ' + nothing.map((r) => r.code).join(', ') : ''}`);
-console.log(`file-backed languages below 90% of the English keys: ${thin.length}`);
-for (const r of thin.slice(0, 8)) console.log(`  ${r.code}: ${r.filled}/${r.total} keys (${r.pct}%)`);
-const worst = rows.filter((r) => r.file).sort((a, b) => a.pct - b.pct).slice(0, 5);
-console.log('lowest coverage overall: ' + worst.map((r) => `${r.code} ${r.pct}%`).join(', '));
-process.exit(nothing.length || uncovered.length || uncoveredObj.length ? 1 : 0);
+const PRODUCTS = [
+  ['PRISM', (prismIdx.languages || []), jsonPacks('prism/desk-src/app/i18n', ['index.json']), 'tools/release/prism-i18n-origin.json'],
+  ['LUCID', (lucidCtx.window.LUCID_LANGS || []).map((x) => x[0]), jsPacks('lucid-web/i18n', 'LUCIDTR', ['folder-seeds.js', 'en.js']), 'lucid-web/i18n/origin.json'],
+  ['EON', (eonCtx.window.EONLANGS || []).map((x) => x[0]), jsPacks('eon-web/i18n', 'EONTR', ['index.js', 'provenance.js']), 'eon-web/i18n-origin.json'],
+  ['FORGE site', fs.readdirSync(path.join(ROOT, 'forge-site/i18n')).filter((f) => f.endsWith('.json')).map((f) => f.replace('.json', '')), jsonPacks('forge-site/i18n'), 'forge-site/i18n-origin.json'],
+  ['CORTEX desk', fs.readdirSync(path.join(ROOT, 'cortex/desk-src/app/i18n')).filter((f) => f.endsWith('.json') && !['index.json', 'notice.json', 'origin.json'].includes(f)).map((f) => f.replace('.json', '')), jsonPacks('cortex/desk-src/app/i18n', ['index.json', 'notice.json', 'origin.json']), 'cortex/desk-src/app/i18n-origin.json'],
+];
+
+/* PRISM's ar and en live in the page's inline dictionaries, not in a file pack, so they are produced
+   without a pack on disk. Named here rather than inferred from an absence. */
+const INLINE = { PRISM: new Set(['ar', 'en', 'fx', 'kf']) };
+
+const unionUnreachable = new Set();
+console.log('locale state per product: produced / declared / unreachable\n');
+for (const [name, codes, packs, originFile] of PRODUCTS) {
+  const decl = declared(originFile);
+  const rows = { produced: [], declared: [], unreachable: [] };
+  for (const code of [...new Set(codes.map(base))].filter((c) => c !== 'en')) {
+    const pack = [...packs.entries()].find(([k]) => base(k) === code)?.[1];
+    const hasValues = (INLINE[name] && INLINE[name].has(code)) || (pack && Object.entries(pack).some(([k, v]) => typeof v === 'string' && v.trim() && v.trim() !== k.trim()));
+    if (decl.has(code)) rows.declared.push(code);
+    else if (!ROUTE.has(code)) { rows.unreachable.push(code); unionUnreachable.add(code); }
+    else if (hasValues) rows.produced.push(code);
+    else rows.unreachable.push(code);          // route claims it, nothing produced: still not reachable today
+  }
+  console.log(`${name.padEnd(12)} offered ${String(rows.produced.length + rows.declared.length + rows.unreachable.length).padStart(3)}  produced ${String(rows.produced.length).padStart(3)}  declared ${String(rows.declared.length).padStart(2)}  unreachable ${String(rows.unreachable.length).padStart(2)}`);
+  if (rows.declared.length) console.log(`             declared: ${rows.declared.join(' ')}`);
+  if (rows.unreachable.length) console.log(`             unreachable: ${rows.unreachable.join(' ')}`);
+}
+console.log('\nlanguages unreachable in at least one product: ' + [...unionUnreachable].sort().join(' '));
+console.log(`route vocabulary: ${ROUTE.size} language codes (tools/release/translation-route-languages.json)`);

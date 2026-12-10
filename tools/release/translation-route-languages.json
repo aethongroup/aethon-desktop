@@ -1,0 +1,6 @@
+{
+ "note": "The language codes the datum-tr worker's model accepts. Taken from the provider's own refusal message, which prints the full list when given a code it does not know (observed 2026-12-10, target 'mt', model @cf/meta/m2m100-1.2b). This is the provider's vocabulary, not ours: a code absent here is a language the route cannot produce, and that is reported, never assumed.",
+ "observed": "2026-12-10",
+ "source": "POST https://datum-tr.aethongroup.workers.dev/translate with target=mt returns model_error 8006 listing the accepted codes",
+ "languages": ["af","am","ar","ast","az","ba","be","bg","bn","br","bs","ca","ceb","cs","cy","da","de","el","en","es","et","fa","ff","fi","fr","fy","ga","gd","gl","gu","ha","he","hi","hr","ht","hu","hy","id","ig","ilo","is","it","ja","jv","ka","kk","km","kn","ko","lb","lg","ln","lo","lt","lv","mg","mk","ml","mn","mr","ms","my","ne","nl","no","ns","oc","or","pa","pl","ps","pt","ro","ru","sd","si","sk","sl","so","sq","sr","ss","su","sv","sw","ta","th","tl","tn","tr","uk","ur","uz","vi","wo","xh","yi","yo","zh","zu"]
+}

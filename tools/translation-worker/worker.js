@@ -32,7 +32,17 @@ const SCRIPTS = {
 };
 
 // Product and company names stay as they are in every language, so they are not leftovers.
-const BRANDS = new Set(["datum", "aethon", "prism", "forge", "cortex", "lucid", "eon", "sentrix", "omniverse", "redline", "orion"]);
+const BRANDS = new Set([
+  // product and company names
+  "datum", "aethon", "prism", "forge", "cortex", "lucid", "eon", "sentrix", "omniverse", "redline", "orion",
+  // platforms, protocols and formats: a translation keeps these in Latin script on purpose, so a value
+  // that carries one is translated, not half-translated. Without them "No iOS build yet" read as English.
+  "ios", "iphone", "ipad", "ipados", "macos", "osx", "android", "windows", "linux", "ubuntu", "chrome", "safari",
+  "firefox", "edge", "web", "www", "http", "https", "url", "uri", "api", "apis", "apk", "ipa", "sdk", "sso",
+  "json", "xml", "html", "css", "js", "pdf", "csv", "png", "jpg", "jpeg", "svg", "gif", "webp", "mp3", "mp4",
+  "wav", "webm", "zip", "gpu", "cpu", "ram", "ssd", "usb", "wifi", "bluetooth", "nfc", "sms", "mms", "otp",
+  "pin", "id", "uuid", "rtmp", "obs", "ai", "llm", "ocr", "tts", "stt", "2fa", "qr", "vpn", "dns", "ssl", "tls",
+]);
 
 const IPA = /[\u0250-\u02FF\u1D00-\u1D7F]/;
 const BRACKETED_PHONETIC = /[[/][^\]/]{1,80}[\u02C8\u02CC\u0259\u0283\u0292\u03B8\u00F0\u014B\u00E6\u0251\u0254\u025B\u026A\u028A\u028C\u025C\u02D0][^\]/]{0,80}[\]/]/;
@@ -359,6 +369,8 @@ function json(obj, status) {
     },
   });
 }
+
+export { guard, BRANDS };
 
 export default {
   async fetch(request, env) {
