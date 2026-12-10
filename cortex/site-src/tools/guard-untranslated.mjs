@@ -9,7 +9,7 @@
 // inventing words here.
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 const dir = new URL('../public/i18n/', import.meta.url);
-const LATIN_LANGS = new Set(['af','az','bs','ca','ceb','co','cs','cy','da','de','en','eo','es','et','eu','fi','fr','fy','ga','gd','gl','ha','haw','hr','ht','hu','id','ig','is','it','jw','ku','la','lb','lt','lv','mg','mi','ms','mt','nl','no','ny','pl','pt','ro','rw','sk','sl','sm','sn','so','sq','su','sv','sw','tl','tr','uz','vi','xh','yo','zu']);
+const LATIN_LANGS = new Set(['af','az','bs','ca','ceb','co','cs','cy','da','de','en','eo','es','et','eu','fi','fr','fy','ga','gd','gl','ha','haw','hr','ht','hu','id','ig','is','it','jw','la','lb','lt','lv','mg','mi','ms','mt','nl','no','ny','pl','pt','ro','rw','sk','sl','sm','sn','so','sq','su','sv','sw','tl','tr','uz','vi','xh','yo','zu']);
 // Brand, protocol and product names stay as they are in every language.
 const BRANDY = /^(CORTEX|DATUM|AETHON|OMNIVERSE)\b/i;
 const isBrand = (k) => /^(VISUAL STUDIO|Bluetooth|Creator Pro|Freemium\.?)$/i.test(k.trim()) || /^https?:\/\//.test(k) || BRANDY.test(k) || /^[A-Z0-9]{2,6}$/.test(k.trim()) || /^(API|ID|URL|QR|PIN|OS|AI|PDF|JSON|HTML|CSS|JS)$/i.test(k.trim());

@@ -144,7 +144,7 @@ function foreignScript(allowedPattern, out, source) {
 
 function scriptOk(locale, out, src) {
   const pat = SCRIPTS[locale.toLowerCase().split(/[-_]/)[0]];
-  if (!pat) return !foreignScript(null, out, src) || locale.toLowerCase().split(/[-_]/)[0] === "ku" || locale.toLowerCase().startsWith("sr");
+  if (!pat) return !foreignScript(null, out, src) || locale.toLowerCase().startsWith("sr");
   return pat.test(out) && !foreignScript(pat, out, src);
 }
 

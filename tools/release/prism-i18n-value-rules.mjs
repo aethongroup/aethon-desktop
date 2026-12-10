@@ -38,7 +38,7 @@ const LATIN_SCRIPT = new Set([
   'fr', 'fy', 'ga', 'gd', 'gl', 'ha', 'haw', 'hr', 'ht', 'hu', 'id', 'ig', 'is', 'it', 'jv', 'la', 'lb',
   'lt', 'lv', 'mg', 'mi', 'ms', 'mt', 'nb', 'nl', 'nn', 'no', 'ny', 'pl', 'pt', 'rm', 'ro', 'rw', 'sk',
   'sl', 'sm', 'sn', 'so', 'sq', 'st', 'su', 'sv', 'sw', 'tl', 'tn', 'tr', 'ts', 'tk', 'uz', 'vi', 'wo',
-  'xh', 'yo', 'zu', 'ku',
+  'xh', 'yo', 'zu',
 ]);
 
 export const isLatinScript = (code) => LATIN_SCRIPT.has(String(code).toLowerCase().replace(/_/g, '-'));

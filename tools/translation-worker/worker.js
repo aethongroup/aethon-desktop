@@ -23,6 +23,7 @@ const CYR = /[\u0400-\u04FF]/;
 const ARABIC = /[\u0600-\u06FF]/;
 const SCRIPTS = {
   ar: ARABIC, fa: ARABIC, ur: ARABIC, ps: ARABIC, sd: ARABIC, ug: ARABIC,
+  ku: ARABIC, // Sorani. Kurmanji, which would be Latin, is not offered in any product.
   he: /[\u0590-\u05FF]/, yi: /[\u0590-\u05FF]/,
   ru: CYR, uk: CYR, bg: CYR, sr: CYR, mk: CYR, be: CYR, ky: CYR, tg: CYR, mn: CYR, kk: CYR, ba: CYR, ce: CYR,
   el: /[\u0370-\u03FF]/,
@@ -87,7 +88,7 @@ function guard(input, source, target, out) {
   if ((t.match(/[;,]/g) || []).length >= 4) return "synonym_list";
   const script = SCRIPTS[target];
   if (script && !script.test(t)) return "wrong_script";
-  if (target !== "ku" && foreignScript(script, t, input)) return "mixed_script";
+  if (foreignScript(script, t, input)) return "mixed_script";
   // A value that carries English words straight out of the input was not translated: "Save 変更" and
   // "サイン out" are the shape of that failure, and both are worse than English. This runs for every
   // target, not only the non-Latin ones: "No iOS build yet - lihat semua platform" is half English in
