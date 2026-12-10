@@ -1,9 +1,0 @@
-{
- "version": 1,
- "note": "Nur language packs. Key = the English sentence, whole, never a fragment. Arabic is the hand-written source of truth and is never machine-translated. A language that lacks a key shows the whole English sentence, and the key is recorded in census.json as a route gap.",
- "languages": [
-  {"code": "ar", "name": "العربية", "english": "Arabic", "dir": "rtl", "source": true},
-  {"code": "en", "name": "English", "english": "English", "dir": "ltr", "source": true},
-  {"code": "fr", "name": "Français", "english": "French", "dir": "ltr"}
- ]
-}

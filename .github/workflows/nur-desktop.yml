@@ -57,7 +57,10 @@ jobs:
       product: Nur
       slug: nur
       app_id: com.aethon.nur
-      site: https://merged.nur-bpc.pages.dev
+      # Production is the main branch's alias. This used to name merged.nur-bpc.pages.dev, the alias of
+      # a stale branch: on 10 Dec it served nur-web-v160 while production served v184, so every desktop
+      # package built from here shipped a payload 24 cuts behind the web and nothing said so.
+      site: https://nur-bpc.pages.dev
       tag: nur-desktop-v${{ inputs.version }}
       version: ${{ inputs.version }}
       expected_shell: ${{ inputs.expected_shell }}
