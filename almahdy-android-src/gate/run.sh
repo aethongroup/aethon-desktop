@@ -693,6 +693,89 @@ else
 fi
 sleep 4
 
+# --- the opening ends on the page's own word, and the cap covers it when that word never comes
+# The opening now waits for the page to say its first real render is on screen, not merely that it
+# painted: this page's first paint is its skeleton, which is what frame f07 of run 48451083426
+# photographed (#15191e, 219 colours, one frame after the mark, before the full page at #11161d,
+# 3382 colours). Two launches, because a hold that can only ever wait is the same fault as a check
+# that can only ever pass: one where the page signals, one where the signal is suppressed on the
+# device and the cap has to end it.
+echo "--- the opening: the page's own content signal, and the cap that covers it"
+CR_TAG=ALMAHDY:I
+
+# Direction one: the page signals. The reveal must follow the signal, not the cap.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" >/tmp/cr-start.txt 2>&1 || true
+CR_WAITS=0
+while [ "$CR_WAITS" -lt 60 ]; do
+  if adb logcat -d -s "$CR_TAG" 2>/dev/null | grep -qE 'platform splash is released ms=|cover fade starts ms='; then break; fi
+  CR_WAITS=$((CR_WAITS + 1))
+  sleep 0.25
+done
+adb logcat -d -s "$CR_TAG" >/tmp/cr-log.txt 2>/dev/null || true
+echo "content-ready: waited ${CR_WAITS} x 250 ms for the reveal line"
+grep -E 'pagepaint ms=|page painted ms=|content ready ms=|page shown at the cap|platform splash is released|cover fade starts|splash held until' /tmp/cr-log.txt | sed 's/^/content-ready: /' || true
+CR_NUM() { grep -m1 -oE "$1" /tmp/cr-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
+CR_READY=$(CR_NUM 'content ready ms=[0-9]+')
+CR_PAINT=$(CR_NUM 'pagepaint ms=[0-9]+')
+CR_REVEAL=$(CR_NUM '(platform splash is released|cover fade starts) ms=[0-9]+')
+# A count of the cap's own line in the log that was just read - never a default standing in for a
+# missing input. It is not consulted at all when the log could not be read: the first branch below
+# answers that case as could-not-measure, and says so.
+CR_CAP=0
+if grep -q 'page shown at the cap' /tmp/cr-log.txt 2>/dev/null; then CR_CAP=1; fi
+# What each number is called when it is not there. Written out in both directions rather than as a
+# shell fallback: a fallback prints a word that reads like a measurement, and the whole point of
+# these rows is that a value nothing measured must never look like one.
+if [ -z "$CR_PAINT" ]; then CR_PAINT_SHOW="no paint line"; else CR_PAINT_SHOW="$CR_PAINT ms"; fi
+if [ -z "$CR_READY" ]; then CR_READY_SHOW="no content line"; else CR_READY_SHOW="$CR_READY ms"; fi
+if [ -z "$CR_REVEAL" ]; then CR_REVEAL_SHOW="no reveal line"; else CR_REVEAL_SHOW="$CR_REVEAL ms"; fi
+echo "content-ready: painted ${CR_PAINT_SHOW}, the page said it had content at ${CR_READY_SHOW}, the opening ended at ${CR_REVEAL_SHOW}, the cap line appears ${CR_CAP} time(s)"
+if [ -z "$CR_REVEAL" ]; then
+  row COULD-NOT-MEASURE "the opening: the app's log carried no reveal line in 15 s, so nothing here says whether the opening ended at all (painted ${CR_PAINT_SHOW}, content ${CR_READY_SHOW})"
+elif [ -z "$CR_READY" ]; then
+  row FAIL "the opening: the page never said it had content, so the cap ended it at ${CR_REVEAL} ms and the skeleton is what shows behind the mark - the page's own signal did not reach the wrapper"
+elif [ "$CR_CAP" -gt 0 ]; then
+  row FAIL "the opening: the cap ended it at ${CR_REVEAL} ms although the page only said it had content at ${CR_READY} ms - the page is slower than the 2500 ms cap, so the skeleton still shows for $((CR_READY - CR_REVEAL)) ms"
+elif [ "$CR_REVEAL" -ge "$CR_READY" ]; then
+  row PASS "the opening ended on the page's own word: it said it had content at ${CR_READY} ms, the opening ended at ${CR_REVEAL} ms, $((CR_REVEAL - CR_READY)) ms later, before the 2500 ms cap (the page painted at ${CR_PAINT_SHOW}, and this row is the distance from the signal, not from the paint)"
+else
+  row FAIL "the opening ended at ${CR_REVEAL} ms, before the page said it had content at ${CR_READY} ms - something other than the page's signal ended it"
+fi
+
+# Direction two: the signal is suppressed on the device, so the cap has to end the opening. This is
+# the launch that fails if the hold can only ever wait.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" --ez aethon_ignore_content_ready true >/tmp/cr-cap-start.txt 2>&1 || true
+CR_CAP_WAITS=0
+while [ "$CR_CAP_WAITS" -lt 60 ]; do
+  if adb logcat -d -s "$CR_TAG" 2>/dev/null | grep -qE 'platform splash is released ms=|cover fade starts ms='; then break; fi
+  CR_CAP_WAITS=$((CR_CAP_WAITS + 1))
+  sleep 0.25
+done
+adb logcat -d -s "$CR_TAG" >/tmp/cr-cap-log.txt 2>/dev/null || true
+echo "content-ready cap: waited ${CR_CAP_WAITS} x 250 ms for the reveal line"
+grep -E 'content ready ignored by request|page shown at the cap|platform splash is released|cover fade starts' /tmp/cr-cap-log.txt | sed 's/^/content-ready cap: /' || true
+CP_NUM() { grep -m1 -oE "$1" /tmp/cr-cap-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
+CP_IGNORED=$(CP_NUM 'content ready ignored by request ms=[0-9]+')
+CP_REVEAL=$(CP_NUM '(platform splash is released|cover fade starts) ms=[0-9]+')
+CP_CAP=0
+if grep -q 'page shown at the cap' /tmp/cr-cap-log.txt 2>/dev/null; then CP_CAP=1; fi
+if [ -z "$CP_IGNORED" ]; then CP_IGNORED_SHOW="the signal never arrived"; else CP_IGNORED_SHOW="$CP_IGNORED ms"; fi
+if [ -z "$CP_REVEAL" ]; then CP_REVEAL_SHOW="no reveal line"; else CP_REVEAL_SHOW="$CP_REVEAL ms"; fi
+echo "content-ready cap: the signal arrived and was suppressed at ${CP_IGNORED_SHOW}, the opening ended at ${CP_REVEAL_SHOW}, the cap line appears ${CP_CAP} time(s)"
+if [ -z "$CP_REVEAL" ]; then
+  row FAIL "the cap: the opening never ended - no reveal line in 15 s with the page's signal suppressed, so a page that cannot say it has content leaves the splash up with nothing to stop it"
+elif [ "$CP_REVEAL" -lt 2000 ]; then
+  row FAIL "the cap: the opening ended at ${CP_REVEAL} ms with the page's signal suppressed, which is before the 2500 ms cap - so what ended it was not the cap, and this launch did not test what it says it tests (the suppression line arrived at ${CP_IGNORED_SHOW})"
+elif [ "$CP_REVEAL" -gt 4500 ]; then
+  row FAIL "the cap: the opening ended at ${CP_REVEAL} ms with the page's signal suppressed - the cap is 2500 ms and this run gave it 2000 ms of slack, so the wait outlived its own bound"
+else
+  row PASS "the cap ended the opening at ${CP_REVEAL} ms with the page's signal suppressed on the device (the suppression line arrived at ${CP_IGNORED_SHOW}): the hold cannot wait forever, and its bound is 2500 ms plus the launch's own main-thread work"
+fi
+
 # The fade, photographed at the instant the app says it starts. The strip above samples on a cadence,
 # so whether it lands inside a 180 ms fade is luck; this launch does not sample. The device blocks on
 # the app's own log stream and takes its frames the moment "cover fade starts" is written, and the
@@ -1648,88 +1731,6 @@ adb pull /sdcard/almahdy-home.png ev/almahdy-3-home.png || true
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 2
 
-# --- the opening ends on the page's own word, and the cap covers it when that word never comes
-# The opening now waits for the page to say its first real render is on screen, not merely that it
-# painted: this page's first paint is its skeleton, which is what frame f07 of run 48451083426
-# photographed (#15191e, 219 colours, one frame after the mark, before the full page at #11161d,
-# 3382 colours). Two launches, because a hold that can only ever wait is the same fault as a check
-# that can only ever pass: one where the page signals, one where the signal is suppressed on the
-# device and the cap has to end it.
-echo "--- the opening: the page's own content signal, and the cap that covers it"
-CR_TAG=ALMAHDY:I
-
-# Direction one: the page signals. The reveal must follow the signal, not the cap.
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" >/tmp/cr-start.txt 2>&1 || true
-CR_WAITS=0
-while [ "$CR_WAITS" -lt 60 ]; do
-  if adb logcat -d -s "$CR_TAG" 2>/dev/null | grep -qE 'platform splash is released ms=|cover fade starts ms='; then break; fi
-  CR_WAITS=$((CR_WAITS + 1))
-  sleep 0.25
-done
-adb logcat -d -s "$CR_TAG" >/tmp/cr-log.txt 2>/dev/null || true
-echo "content-ready: waited ${CR_WAITS} x 250 ms for the reveal line"
-grep -E 'pagepaint ms=|page painted ms=|content ready ms=|page shown at the cap|platform splash is released|cover fade starts|splash held until' /tmp/cr-log.txt | sed 's/^/content-ready: /' || true
-CR_NUM() { grep -m1 -oE "$1" /tmp/cr-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
-CR_READY=$(CR_NUM 'content ready ms=[0-9]+')
-CR_PAINT=$(CR_NUM 'pagepaint ms=[0-9]+')
-CR_REVEAL=$(CR_NUM '(platform splash is released|cover fade starts) ms=[0-9]+')
-# A count of the cap's own line in the log that was just read - never a default standing in for a
-# missing input. It is not consulted at all when the log could not be read: the first branch below
-# answers that case as could-not-measure, and says so.
-CR_CAP=0
-if grep -q 'page shown at the cap' /tmp/cr-log.txt 2>/dev/null; then CR_CAP=1; fi
-# What each number is called when it is not there. Written out in both directions rather than as a
-# shell fallback: a fallback prints a word that reads like a measurement, and the whole point of
-# these rows is that a value nothing measured must never look like one.
-if [ -z "$CR_PAINT" ]; then CR_PAINT_SHOW="no paint line"; else CR_PAINT_SHOW="$CR_PAINT ms"; fi
-if [ -z "$CR_READY" ]; then CR_READY_SHOW="no content line"; else CR_READY_SHOW="$CR_READY ms"; fi
-if [ -z "$CR_REVEAL" ]; then CR_REVEAL_SHOW="no reveal line"; else CR_REVEAL_SHOW="$CR_REVEAL ms"; fi
-echo "content-ready: painted ${CR_PAINT_SHOW}, the page said it had content at ${CR_READY_SHOW}, the opening ended at ${CR_REVEAL_SHOW}, the cap line appears ${CR_CAP} time(s)"
-if [ -z "$CR_REVEAL" ]; then
-  row COULD-NOT-MEASURE "the opening: the app's log carried no reveal line in 15 s, so nothing here says whether the opening ended at all (painted ${CR_PAINT_SHOW}, content ${CR_READY_SHOW})"
-elif [ -z "$CR_READY" ]; then
-  row FAIL "the opening: the page never said it had content, so the cap ended it at ${CR_REVEAL} ms and the skeleton is what shows behind the mark - the page's own signal did not reach the wrapper"
-elif [ "$CR_CAP" -gt 0 ]; then
-  row FAIL "the opening: the cap ended it at ${CR_REVEAL} ms although the page only said it had content at ${CR_READY} ms - the page is slower than the 2500 ms cap, so the skeleton still shows for $((CR_READY - CR_REVEAL)) ms"
-elif [ "$CR_REVEAL" -ge "$CR_READY" ]; then
-  row PASS "the opening ended on the page's own word: it said it had content at ${CR_READY} ms, the opening ended at ${CR_REVEAL} ms, $((CR_REVEAL - CR_READY)) ms later, before the 2500 ms cap (the page painted at ${CR_PAINT_SHOW}, and this row is the distance from the signal, not from the paint)"
-else
-  row FAIL "the opening ended at ${CR_REVEAL} ms, before the page said it had content at ${CR_READY} ms - something other than the page's signal ended it"
-fi
-
-# Direction two: the signal is suppressed on the device, so the cap has to end the opening. This is
-# the launch that fails if the hold can only ever wait.
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" --ez aethon_ignore_content_ready true >/tmp/cr-cap-start.txt 2>&1 || true
-CR_CAP_WAITS=0
-while [ "$CR_CAP_WAITS" -lt 60 ]; do
-  if adb logcat -d -s "$CR_TAG" 2>/dev/null | grep -qE 'platform splash is released ms=|cover fade starts ms='; then break; fi
-  CR_CAP_WAITS=$((CR_CAP_WAITS + 1))
-  sleep 0.25
-done
-adb logcat -d -s "$CR_TAG" >/tmp/cr-cap-log.txt 2>/dev/null || true
-echo "content-ready cap: waited ${CR_CAP_WAITS} x 250 ms for the reveal line"
-grep -E 'content ready ignored by request|page shown at the cap|platform splash is released|cover fade starts' /tmp/cr-cap-log.txt | sed 's/^/content-ready cap: /' || true
-CP_NUM() { grep -m1 -oE "$1" /tmp/cr-cap-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
-CP_IGNORED=$(CP_NUM 'content ready ignored by request ms=[0-9]+')
-CP_REVEAL=$(CP_NUM '(platform splash is released|cover fade starts) ms=[0-9]+')
-CP_CAP=0
-if grep -q 'page shown at the cap' /tmp/cr-cap-log.txt 2>/dev/null; then CP_CAP=1; fi
-if [ -z "$CP_IGNORED" ]; then CP_IGNORED_SHOW="the signal never arrived"; else CP_IGNORED_SHOW="$CP_IGNORED ms"; fi
-if [ -z "$CP_REVEAL" ]; then CP_REVEAL_SHOW="no reveal line"; else CP_REVEAL_SHOW="$CP_REVEAL ms"; fi
-echo "content-ready cap: the signal arrived and was suppressed at ${CP_IGNORED_SHOW}, the opening ended at ${CP_REVEAL_SHOW}, the cap line appears ${CP_CAP} time(s)"
-if [ -z "$CP_REVEAL" ]; then
-  row FAIL "the cap: the opening never ended - no reveal line in 15 s with the page's signal suppressed, so a page that cannot say it has content leaves the splash up with nothing to stop it"
-elif [ "$CP_REVEAL" -lt 2000 ]; then
-  row FAIL "the cap: the opening ended at ${CP_REVEAL} ms with the page's signal suppressed, which is before the 2500 ms cap - so what ended it was not the cap, and this launch did not test what it says it tests (the suppression line arrived at ${CP_IGNORED_SHOW})"
-elif [ "$CP_REVEAL" -gt 4500 ]; then
-  row FAIL "the cap: the opening ended at ${CP_REVEAL} ms with the page's signal suppressed - the cap is 2500 ms and this run gave it 2000 ms of slack, so the wait outlived its own bound"
-else
-  row PASS "the cap ended the opening at ${CP_REVEAL} ms with the page's signal suppressed on the device (the suppression line arrived at ${CP_IGNORED_SHOW}): the hold cannot wait forever, and its bound is 2500 ms plus the launch's own main-thread work"
-fi
 
 echo "--- anr sweep for the whole session"
 # Same shape as the cold-start check: both buffers print the exit code and line count they were
