@@ -9,7 +9,9 @@ Exit 0: the previous completed run was not quarantined, so this run may quaranti
 Exit 1: it was, so this one may not. Also exit 1 when the answer cannot be read at all - a check that
         cannot run must not quietly keep the state alive.
 """
+import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -64,11 +66,30 @@ except Exception as e:                                  # noqa: BLE001
           'row goes red' % e)
     sys.exit(1)
 
+def printed_quarantine(text):
+    """Was QUARANTINED printed as this run's verdict, rather than sitting in the script the log echoes?
+
+    GitHub's log carries the step's own script source as well as its output, and that source contains
+    the words "VERDICT: QUARANTINED" - so a substring search found a quarantine in every run, including
+    runs that failed outright, and refused the quarantine every time (run 48439354709, which never
+    quarantined anything). The echoed source is printed with colour codes and the output is not, and a
+    verdict is a line that begins with it, so both are required.
+    """
+    for line in text.splitlines():
+        if '\x1b' in line:
+            continue
+        m = re.match(r'^\S+Z\s+(.*)$', line)
+        body = (m.group(1) if m else line).strip()
+        if body.startswith('VERDICT: QUARANTINED'):
+            return True
+    return False
+
+
 for run in runs.get('workflow_runs', []):
     if str(run.get('id')) == str(cur):
         continue
     text = log_text(run.get('id'))
-    if 'VERDICT: QUARANTINED' in text:
+    if printed_quarantine(text):
         print('quarantine: the previous completed run %s was quarantined too, so this row goes back to '
               'being a failure - two in a row means the threshold is wrong or this machine cannot '
               'measure timing' % run.get('id'))

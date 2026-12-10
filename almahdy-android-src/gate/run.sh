@@ -422,7 +422,7 @@ FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAM
 # says is printed and kept with the frames; the verdict is the main thread below.
 STRIP_NOTE=""
 if [ "$FRAME_RC" = "3" ]; then
-  STRIP_NOTE="the strip could not settle the launch surface (frames.py exit 3)"
+  STRIP_NOTE="the strip could not settle the launch surface (frames.py exit 3); its own lines above say whether the instrument or the launch is why"
   row COULD-NOT-RUN "$STRIP_NOTE"
 elif [ "$FRAME_RC" = "4" ]; then
   if quarantine_allowed; then

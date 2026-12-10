@@ -220,7 +220,12 @@ if not frames and dropped:
           'app\'s held the focus (%s), so this strip never saw the app and says nothing about the '
           'launch either way' % (len(dropped), '; '.join(owners) or 'focus unreadable'))
     print('HARNESS FAULT: what failed here is the strip, not the app')
-    sys.exit(4)
+    # Exit 3, not 4. Four is the quarantine: a timing row this machine was too starved to judge, which
+    # the next quiet run is meant to decide. A strip whose every frame was somebody else's window was
+    # not starved, it never saw the app - run 48439354709 had all 40 frames held by the permission
+    # controller - and handing that to the quarantine path asked the next quiet run to decide a launch
+    # this strip never reached. The repository's spelling for "could not be measured" is 3.
+    sys.exit(3)
 
 rows = []
 strict = {}
