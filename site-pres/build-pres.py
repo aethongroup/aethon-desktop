@@ -221,7 +221,7 @@ def rewrite(s, v):
     s = s.replace(FUNC, FUNC_ABS)
     def sub(m):
         url = m.group(1)
-        bare = url.rstrip('/')
+        bare = url.split('#')[0].rstrip('/')
         if bare == '':
             # "/" and "/#p/download/sentrix": the brand and the IDENT page's own deep link, both of which
             # sent a visitor back to the plain site from inside a variant.
