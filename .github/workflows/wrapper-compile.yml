@@ -6,6 +6,15 @@ name: Wrapper compile check
 # wrapper at 14:08 and the tree did not compile again until 16:47, when someone
 # happened to need an APK. A broken main is the branch's problem, not the next
 # person's.
+#
+# Three endings, and the job's exit code keeps them apart:
+#   PASS           the wrapper compiles
+#   FAIL (1)       a compiler diagnostic - the wrapper is broken, and the first one is printed on its own
+#                  line
+#   COULD-NOT-RUN  (3) a dependency the network did not deliver, after one retry with backoff. Two rows
+#                  on 10 Dec went red as "does not compile" and were Maven Central answering 429; a lane
+#                  can lose a night chasing a Java error that does not exist. GitHub shows both as a
+#                  failed job, so the log's first word is what tells them apart.
 on:
   push:
     branches: [main]
