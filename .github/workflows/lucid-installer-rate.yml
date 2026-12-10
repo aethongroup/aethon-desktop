@@ -1,0 +1,114 @@
+name: LUCID installer rate - how often does the published setup.exe fail on windows-2025
+# 10 Dec: the install probe measured LUCID 1.9.97 - the installer on the download page - at 4 of 4 clean on
+# windows-latest and 3 of 4 on windows-2025, with one run at 0xC0000005 and nothing installed. One in four
+# is not noise, and windows-2025 is the closer of the two images to a machine a person actually runs. So
+# this measures the rate instead of carrying the word "intermittent".
+#
+# Ten runs, the same asset, the same instrument (tools/release/install-measure.ps1), and a count at the end.
+# Nothing here builds or publishes anything.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag whose setup.exe is measured (default: the published Windows installer)'
+        required: false
+        default: 'lucid-desktop-v1.9.97'
+        type: string
+      asset:
+        description: 'Asset name inside that release'
+        required: false
+        default: 'LUCID.Setup.1.9.97.exe'
+        type: string
+      runs:
+        description: 'How many runs'
+        required: false
+        default: '10'
+        type: string
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the published installer, and prove its bytes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path installer | Out-Null
+          gh release download "${{ inputs.tag }}" --repo "$env:GITHUB_REPOSITORY" --pattern "${{ inputs.asset }}" --dir installer --clobber
+          $f = Get-ChildItem installer -Filter *.exe | Select-Object -First 1
+          if (-not $f) { Write-Host "COULD-NOT-MEASURE: ${{ inputs.asset }} is not in ${{ inputs.tag }}"; exit 3 }
+          $sha = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+          Write-Host "installer: $($f.Name) $($f.Length) bytes sha256 $sha (run ${{ matrix.run }} of 10 on windows-2025)"
+          "INSTALLER_PATH=installer\$($f.Name)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "INSTALLER_SHA=$sha" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Install it and record what happened, in one line
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $out = & pwsh -NoProfile -File tools/release/install-measure.ps1 -Installer $env:INSTALLER_PATH -ExeName 'LUCID.exe' -ProductName 'lucid' 2>&1
+          $out | ForEach-Object { Write-Host $_ }
+          $text = ($out | Out-String)
+          $line = ($text -split "`n" | Where-Object { $_ -match '^INSTALL installer=' } | Select-Object -First 1)
+          if (-not $line) {
+            "COULD-NOT-MEASURE" | Out-File -FilePath result.txt -Encoding utf8
+            Write-Host "COULD-NOT-MEASURE: install-measure.ps1 never reached its INSTALL line"
+            exit 3
+          }
+          $verdict = if ($line -match 'exit_code=0x0*0?\b' -and $line -match 'exe_found=True') { 'PASS' } else { 'FAIL' }
+          # The whole line, so the count at the end can be checked against the values rather than trusted.
+          "$verdict $($line.Trim())" | Out-File -FilePath result.txt -Encoding utf8
+          Write-Host "RESULT run ${{ matrix.run }}: $verdict"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: install-result-${{ matrix.run }}
+          path: result.txt
+          if-no-files-found: warn
+          retention-days: 7
+
+  count:
+    needs: install
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: install-result-*
+          path: results
+      - name: Count the crashes, and name each run's outcome
+        run: |
+          set -euo pipefail
+          # Every artifact lands in its own directory, so ten runs are ten files and not one overwritten
+          # ten times - merging them would have produced a rate computed from whichever run finished last.
+          pass=0; fail=0; could=0; seen=0
+          for f in $(find results -name result.txt | sort); do
+            seen=$((seen+1))
+            line=$(head -1 "$f")
+            case "$line" in
+              PASS*) pass=$((pass+1));;
+              FAIL*) fail=$((fail+1));;
+              COULD-NOT-MEASURE*) could=$((could+1));;
+            esac
+            echo "  $line"
+          done
+          if [ "$seen" -eq 0 ]; then echo "FAIL: no result files were downloaded, so no rate was measured"; exit 3; fi
+          total=$((pass + fail + could))
+          echo "rate on windows-2025: $pass passed, $fail failed, $could could-not-measure, of $total"
+          if [ "$fail" -gt 0 ]; then
+            echo "FAIL: the published installer failed $fail of $total runs on windows-2025"
+            exit 1
+          fi
+          echo "PASS: the published installer passed all $pass measurable runs on windows-2025"
