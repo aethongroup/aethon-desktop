@@ -901,7 +901,7 @@ while [ "$CR_WAITS" -lt 60 ]; do
 done
 adb logcat -d -s "$CR_TAG" >/tmp/cr-log.txt 2>/dev/null || true
 echo "content-ready: waited ${CR_WAITS} x 250 ms for the reveal line"
-grep -E 'pagepaint ms=|page painted ms=|shell ready ms=|data ready ms=|page shown at the cap|platform splash is released|cover fade starts|splash held until' /tmp/cr-log.txt | sed 's/^/content-ready: /' || true
+grep -E 'pagepaint ms=|page painted ms=|shell ready ms=|data ready ms=|page shown at the cap|platform splash is released|cover fade starts|splash held until|probe=page build|probe=shellReady|probe=shell signal|probe=drawShell' /tmp/cr-log.txt | sed 's/^/content-ready: /' || true
 CR_NUM() { grep -m1 -oE "$1" /tmp/cr-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
 # The page now signals twice: the shell (its own frame on screen, which is what the wrapper reveals
 # on) and the data (the state rendered). The opening is judged by the shell, because that is what a
@@ -1003,7 +1003,7 @@ while [ "$CR_CAP_WAITS" -lt 60 ]; do
 done
 adb logcat -d -s "$CR_TAG" >/tmp/cr-cap-log.txt 2>/dev/null || true
 echo "content-ready cap: waited ${CR_CAP_WAITS} x 250 ms for the reveal line"
-grep -E 'shell ready ignored by request|data ready ms=|page shown at the cap|platform splash is released|cover fade starts' /tmp/cr-cap-log.txt | sed 's/^/content-ready cap: /' || true
+grep -E 'shell ready ignored by request|data ready ms=|page shown at the cap|platform splash is released|cover fade starts|probe=page build|probe=shellReady|probe=shell signal|probe=drawShell' /tmp/cr-cap-log.txt | sed 's/^/content-ready cap: /' || true
 CP_NUM() { grep -m1 -oE "$1" /tmp/cr-cap-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
 CP_IGNORED=$(CP_NUM 'shell ready ignored by request ms=[0-9]+')
 CP_REVEAL=$(CP_NUM '(platform splash is released|cover fade starts) ms=[0-9]+')
