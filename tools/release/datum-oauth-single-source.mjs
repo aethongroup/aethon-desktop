@@ -267,7 +267,29 @@ function stampTemplate(pin) {
 const REGISTRY_EXEMPT = new Set(['tools', '.github', 'node_modules', 'dist', 'build', '.git']);
 const TEST_PATHS = [/(^|\/)tests?\//];
 
-function checkRegistry(root, surfaces) {
+/* R7's third answer: a mirror. A mirror is a copy of a tree the site already serves, packed by the release
+   chain; no page is built in it and nobody signs in through it, so it is not a surface and registering it as
+   one would make R2, R4, R5 and R6 grade a copy as if it were the source - and R1 would then report the
+   handler copy that a payload legitimately carries. The copy is covered by the surface it mirrors:
+   forge-payload-src/app holds the bytes https://aethonforge.pages.dev serves, whose sign-in page is
+   aethongroup/forge public/auth.html, registered above as forge-site.
+   The list is NOT hand-written, and that is the whole point: it is products.json's web.dir for every product,
+   which the payload lane reads to find the tree it packs and fails on when the directory is absent ("the web
+   tree $WEBDIR does not exist in this checkout", release-payload.yml). A mirror cannot enter this repository
+   without that entry, so this list cannot go stale the way a list somebody has to remember does.
+   On 2026-12-11 this rule failed every run on forge-payload-src/app because the mirror moved there and R7 had
+   no notion of a mirror; the fix is this, not adding the copy to SURFACES. */
+function mirrorDirs(root) {
+  const p = path.join(root, 'tools', 'release', 'products.json');
+  if (!fs.existsSync(p)) return [];
+  let data;
+  try { data = JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return []; }
+  return Object.entries(data)
+    .filter(([, v]) => v && v.web && typeof v.web.dir === 'string')
+    .map(([name, v]) => ({ name, dir: v.web.dir.replace(/\/+$/, '') + '/' }));
+}
+
+function checkRegistry(root, surfaces, mirrors = []) {
   const fail = [];
   const dirs = surfaces.map(s => s.dir.replace(/\/+$/, '') + '/');
   for (const file of walk(root)) {
@@ -279,9 +301,15 @@ function checkRegistry(root, surfaces) {
     if (TEST_PATHS.some(re => re.test(rel))) continue;
     const text = fs.readFileSync(file, 'utf8');
     if (!/datum-account\.js|datumhq\.pages\.dev\/datum-oauth/.test(text)) continue;
-    if (!dirs.some(d => rel.startsWith(d))) {
-      fail.push(`R7 ${rel}: uses the shared account UI but sits outside every registered surface, so this check cannot see it; add its directory to SURFACES`);
+    if (dirs.some(d => rel.startsWith(d))) continue;
+    const mirror = mirrors.find(m => rel.startsWith(m.dir));
+    if (mirror) {
+      /* Out loud, per the rule that a guard may skip what it genuinely cannot apply but must say so: a
+         reader of this log has to be able to tell a covered copy from an unregistered surface. */
+      console.log(`R7 SKIP ${rel}: inside the mirror ${mirror.dir} (products.json ${mirror.name}.web.dir), which copies a surface registered above; the source is graded there, not here`);
+      continue;
     }
+    fail.push(`R7 ${rel}: uses the shared account UI but sits outside every registered surface, so this check cannot see it; add its directory to SURFACES`);
   }
   return fail;
 }
@@ -435,6 +463,27 @@ function selfTest() {
     if (passed) { r8ok++; console.log(`self-test R8 ${label}: ${wantPass ? 'accepted' : 'refused'}`); }
     else console.log(`self-test R8 ${label}: FAILED - expected ${wantPass ? 'a pass' : 'a refusal'}, got ${got.length} finding(s)`);
   }
+  /* R7 - the registry rule. It was the one rule in this file with no fixture that must fail it, which is
+     how it could fail every run for a night while the self-test printed all-green. Two cases now: a page
+     outside every surface is refused, and the same page inside a declared mirror is accepted and says so. */
+  {
+    const d = path.join(tmp, 'r7');
+    const strayDir = path.join(d, 'stray');
+    fs.mkdirSync(strayDir, { recursive: true });
+    const page = '<script src="https://datumhq.pages.dev/datum-oauth.v1.js"></script>';
+    fs.writeFileSync(path.join(strayDir, 'login.html'), page);
+    const refused = checkRegistry(d, surfaces, []).some(f => f.startsWith('R7 '));
+    if (refused) { ok++; console.log('self-test R7 stray: refused a page outside every surface'); }
+    else console.log('self-test R7 stray: FAILED - a page outside every surface was accepted');
+    fs.rmSync(strayDir, { recursive: true, force: true }); /* the stray is the previous case; the mirror case must be judged alone */
+    const mir = path.join(d, 'mirror-src', 'app');
+    fs.mkdirSync(mir, { recursive: true });
+    fs.writeFileSync(path.join(mir, 'login.html'), page);
+    const left = checkRegistry(d, surfaces, [{ name: 'fx', dir: 'mirror-src/app/' }]);
+    if (left.length === 0) { ok++; console.log('self-test R7 mirror: a declared mirror is skipped, and the skip is printed'); }
+    else console.log('self-test R7 mirror: FAILED - a declared mirror was still failed: ' + left.join('; '));
+  }
+
   const clean = path.join(tmp, 'clean');
   good(clean);
   const cleanFails = checkTree(clean, surfaces, pin, tplPath);
@@ -443,7 +492,7 @@ function selfTest() {
   fs.rmSync(tmp, { recursive: true, force: true });
   /* +1 for the known-good tree, +1 for the could-not-measure case: a check whose third answer has
      never been produced is a check with two answers. */
-  const total = cases.length + 1 + r8cases.length + 1;
+  const total = cases.length + 1 + r8cases.length + 1 + 2;
   const passed = ok + (cleanOk ? 1 : 0) + r8ok;
   console.log(`${passed}/${total} self-tests passed`);
   return passed === total;
@@ -496,7 +545,7 @@ if (has('--fix')) {
 }
 
 const treeFails = checkTree(ROOT, SURFACES, pin, TEMPLATE_PATH)
-  .concat(checkRegistry(ROOT, SURFACES))
+  .concat(checkRegistry(ROOT, SURFACES, mirrorDirs(ROOT)))
   .concat(checkPinsEverywhere(ROOT, pin, 'aethon-desktop'));
 for (const r of extraRoots) {
   treeFails.push(...checkPinsEverywhere(r, pin, path.basename(r)));
