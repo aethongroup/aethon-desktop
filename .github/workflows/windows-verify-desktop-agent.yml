@@ -641,6 +641,10 @@ jobs:
           if JOBS=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs" 2>&1); then
             JOB=$(printf '%s' "$JOBS" | jq -r '.jobs[] | select(.name=="verify") | .id' 2>/dev/null | head -1)
             JOBSTEPS=$(printf '%s' "$JOBS" | jq -r '.jobs[] | select(.name=="verify") | .steps[]? | .name + "=" + (.conclusion // "unknown")' 2>/dev/null)
+            # The provision job's steps too: the baseline row is measured there, and asking this job's steps
+            # about it answered with a step that is not the row's - the same fault as a probe in the wrong
+            # host, one layer up. A skipped provision job is NOT MEASURED, not a red.
+            JOBSTEPS_P=$(printf '%s' "$JOBS" | jq -r '.jobs[] | select(.name=="provision-ocr") | .steps[]? | .name + "=" + (.conclusion // "unknown")' 2>/dev/null)
           else
             echo "  the job list could not be read ($JOBS), so a missing verdict cannot say whether its step ran"
           fi
@@ -654,6 +658,10 @@ jobs:
               contacts) echo "Windows contacts store (read-only)" ;;
               *) echo "" ;;
             esac
+          }
+          step_state_p() {
+            if [ -z "${1:-}" ] || [ -z "${JOBSTEPS_P:-}" ]; then echo ""; return; fi
+            printf '%s\n' "$JOBSTEPS_P" | grep -F "$1=" | head -1 | sed 's/.*=//'
           }
           step_state() {
             if [ -z "${1:-}" ] || [ -z "$JOBSTEPS" ]; then echo ""; return; fi
@@ -674,6 +682,21 @@ jobs:
           # No file for a slug: either its step was skipped, which is not measured, or the step ran and wrote
           # nothing, which is a silence and a failure.
           notice_missing() {
+            # One row is measured in the other job, so its step state is read there and its absence is graded
+            # by why it is absent: a provision job that never ran is not measured, a provision job that ran
+            # and whose file did not arrive is a broken artifact chain and the row is still not passed.
+            if [ "$1" = "unprovisioned-windows-cannot-ocr-arabic" ]; then
+              STP=$(step_state_p "Install the Arabic OCR capability")
+              case "$STP" in
+                skipped|cancelled|"")
+                  echo "  NOT RUN: $1 is measured in the provision job, whose install step concluded ${STP:-unknown}, so its verdict file was never written. That is NOT MEASURED here, not a failed row."
+                  NOTMEASURED=$((NOTMEASURED+1)) ;;
+                *)
+                  echo "  MISSING: $1 is measured in the provision job (its install step concluded $STP) and its verdict file did not arrive in this job's verdicts directory: the artifact was not published, or the download above failed. The row's state is unknown, so it is not passed."
+                  MISSING=$((MISSING+1)) ;;
+              esac
+              return
+            fi
             ST=$(step_state "$(step_for "$1")")
             if [ "$ST" = "skipped" ]; then
               echo "  NOT RUN: $1 wrote no verdict because its step never ran ($(step_for "$1"))"
