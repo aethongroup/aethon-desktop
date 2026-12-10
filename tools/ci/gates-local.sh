@@ -52,12 +52,16 @@ done
 
 rule "tree-check.sh" bash tools/ci/tree-check.sh
 rule "lint-empty-verdict.py inert-set-e (ratchet)" python3 tools/ci/lint-empty-verdict.py --rule inert-set-e
+# A release is published when every asset its manifest names reads back with the declared hash, not when
+# the upload returned. The rule was 24 lines of shell inline in release-payload.yml, where it could only
+# be read by a runner and where a manifest naming no assets fell through the loop and exited 0.
+rule "payload-readback.sh self-test" bash tools/release/payload-readback.sh --self-test
 
 say ""
 # The queue, per product. A number that shrinks in front of whoever reads it is the difference between a
 # backlog and a permanent fixture, and it is the honest answer to "do we have this gate" on a day when
 # GitHub starts nothing. Five columns, each one a fact read from the workflows:
-#   steps        verdict steps (a block that can print FAIL or exit 1/3)
+#   steps        verdict steps (a block that can print FAIL or exit 1/3, or calls a tools/ script that does)
 #   in a box     the step calls a tools/ script, so the rule itself runs here
 #   device       needs a phone, an emulator, a macOS runner or the Android SDK - not green here
 #   advisory     inline, and marked `advisory:` with a reason: prints, does not gate a release
@@ -66,6 +70,27 @@ QUEUE=$(python3 - <<'PYQUEUE'
 import glob, os, re, yaml
 DEV = re.compile(r'\b(adb|emulator|screencap|uiautomator|xcrun|simctl|hdiutil|openbox|xdpyinfo|Xvfb|xvfb-run)\b')
 TOOL = re.compile(r'(?:python3|bash|sh|node)\s+((?:tools|\.github)/[\w./-]+\.(?:py|sh|mjs|js))')
+# A step that hands its verdict to a tools/ script is still a verdict step: the block no longer prints
+# FAIL itself, the script it calls does. Counting only the blocks that print FAIL made the queue look
+# smaller every time one was converted - the estate shrank in front of the reader while the work stood
+# still. So a call to a script that carries verdict vocabulary counts.
+_verdict_script_cache = {}
+def verdict_script(path):
+    if path not in _verdict_script_cache:
+        try:
+            src = open(path, encoding='utf-8', errors='replace').read()
+        except Exception:
+            _verdict_script_cache[path] = False
+        else:
+            # A verdict is something the script PRINTS or EXITS with, not the word FAIL in a comment:
+            # a comment is how a script explains a rule it does not implement.
+            _verdict_script_cache[path] = bool(re.search(
+                r'echo\s+"?FAIL|printf[^\n]*FAIL|gate_fail|gate_could_not_run|gate_row|exit\s+[13]\b', src))
+    return _verdict_script_cache[path]
+def is_verdict_step(blk):
+    if re.search(r'exit\s+[13]\b|\bFAIL\b|VERDICT', blk):
+        return True
+    return any(verdict_script(m.group(1)) for m in TOOL.finditer(blk))
 rows = {}
 for path in sorted(glob.glob('.github/workflows/*.y*ml')):
     product = os.path.basename(path).split('-')[0].replace('.yml', '').replace('.yaml', '')
@@ -80,7 +105,7 @@ for path in sorted(glob.glob('.github/workflows/*.y*ml')):
             if not isinstance(st, dict):
                 continue
             blk = st.get('run') if isinstance(st.get('run'), str) else st.get('script')
-            if not isinstance(blk, str) or not re.search(r'exit\s+[13]\b|\bFAIL\b|VERDICT', blk):
+            if not isinstance(blk, str) or not is_verdict_step(blk):
                 continue
             r = rows.setdefault(product, {'steps': 0, 'box': 0, 'device': 0, 'advisory': 0, 'queue': 0})
             r['steps'] += 1
