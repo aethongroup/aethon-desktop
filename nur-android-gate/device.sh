@@ -95,6 +95,49 @@ else
   esac
 fi
 shot 01-installed-and-open
+# The first screen as it settles, not only at the moment it reported itself shown: a page that
+# paints and then collapses looks identical in the 01 shot.
+sleep 4
+shot 01b-home-settled
+
+# ---- 1b. no error or fatal line from our own process, from start to first screen -----------
+echo "=== 1b. logcat from process start to the first screen, read for red"
+# The buffer was cleared immediately before the launch, so everything in it is this process's life
+# so far. The pid decides what "our own" means; a tag name can be copied by any library.
+PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+if [ -z "$PID" ]; then
+  fail "the device did not name a pid for $PKG, so nothing could be attributed to our process and the red-line check did not run"
+else
+  note "our process: pid $PID"
+  adb logcat -d --pid="$PID" > /tmp/nur-pid.log 2>/dev/null || true
+  LINES=$(grep -c . /tmp/nur-pid.log 2>/dev/null || echo 0)
+  note "log lines from that pid since the launch: $LINES"
+  RED=$(grep -E '^[0-9]{2}-[0-9]{2} [0-9:.]+ +[0-9]+ +[0-9]+ [EF] ' /tmp/nur-pid.log 2>/dev/null || true)
+  OWN_RED=$(printf '%s\n' "$RED" | grep -E ' [EF] (NUR|AndroidRuntime|ActivityManager) *:' | grep -v '^$' || true)
+  OTHER_RED=$(printf '%s\n' "$RED" | grep -vE ' [EF] (NUR|AndroidRuntime|ActivityManager) *:' | grep -v '^$' || true)
+  if [ "$LINES" -eq 0 ]; then
+    unmeasured "the process printed nothing that logcat kept, so the absence of red is not a measurement"
+  elif [ -n "$OWN_RED" ]; then
+    fail "our own process logged error or fatal lines before the first screen:"
+    printf '%s\n' "$OWN_RED" | head -20 | sed 's/^/    /'
+  else
+    note "PASS: no error or fatal line from our own tags (NUR, AndroidRuntime, ActivityManager) in $LINES line(s) of our process's log"
+  fi
+  if [ -n "$OTHER_RED" ]; then
+    note "error or fatal lines from our process under other tags, printed and not failed by this check ($(printf '%s\n' "$OTHER_RED" | grep -c .) line(s)):"
+    printf '%s\n' "$OTHER_RED" | head -15 | sed 's/^/    /'
+  fi
+  CRASH=$(adb logcat -d -b crash 2>/dev/null | grep -c "$PKG" || true)
+  note "lines naming $PKG in the crash buffer: ${CRASH:-unread}"
+  if [ -z "$CRASH" ]; then
+    unmeasured "the crash buffer could not be read, so a native crash during startup was not ruled out"
+  elif [ "$CRASH" -gt 0 ]; then
+    fail "the crash buffer names $PKG $CRASH time(s) after the launch:"
+    adb logcat -d -b crash 2>/dev/null | grep "$PKG" | head -10 | sed 's/^/    /'
+  else
+    note "PASS: the crash buffer does not name $PKG"
+  fi
+fi
 
 # ---- 2. airplane mode, then a cold start ---------------------------------------------------
 echo "=== 2. no network at all, then a cold start"
@@ -184,6 +227,72 @@ else
 fi
 shot 03-audio
 
+# ---- 4. closed from recents, then opened again ---------------------------------------------
+# The failure this replaces: he closed 1.0.2 from recents and it never came back. A force-stop is
+# not that test - it kills the process and leaves the task - so this removes the task the way the
+# recents screen does and then opens the app the way the launcher does.
+echo "=== 4. closed from recents, then opened again"
+SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: *\([0-9]*\)x\([0-9]*\)/\1 \2/p')
+W=$(printf '%s' "$SIZE" | cut -d' ' -f1); H=$(printf '%s' "$SIZE" | cut -d' ' -f2)
+if [ -z "$W" ] || [ -z "$H" ]; then
+  unmeasured "the device did not report its screen size ($SIZE), so the recents card could not be swiped and the reopen was not measured"
+else
+  CX=$(( W / 2 )); FROM=$(( H * 3 / 4 )); TO=$(( H / 6 ))
+  note "screen ${W}x${H}, swiping the recents card from $CX,$FROM to $CX,$TO"
+  adb shell input keyevent KEYCODE_APP_SWITCH >/dev/null 2>&1 || true
+  sleep 3
+  shot 04-recents
+  adb shell input swipe "$CX" "$FROM" "$CX" "$TO" 250 >/dev/null 2>&1 || true
+  sleep 3
+  # The task being gone is the precondition for this row meaning anything. If it is still listed,
+  # the app was never closed from recents and the reopen below would only be a focus change.
+  GONE=''
+  for _i in 1 2 3; do
+    RECENT=$(adb shell dumpsys activity recents 2>/dev/null | grep -c "$PKG" || true)
+    if [ "${RECENT:-unread}" = "0" ]; then GONE=1; break; fi
+    adb shell input swipe "$CX" "$FROM" "$CX" "$TO" 250 >/dev/null 2>&1 || true
+    sleep 2
+  done
+  if [ -z "$GONE" ]; then
+    unmeasured "the recents list still names $PKG after the swipe (count ${RECENT:-unread}), so the app was not closed from recents and the reopen was not measured"
+  else
+    note "PASS: the task is gone from recents, so what follows is a reopen and not a focus change"
+    adb logcat -c >/dev/null 2>&1 || true
+    # The launcher's own intent, the way a tap on the icon arrives, rather than am start -n.
+    adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+    SHOWN4=''
+    for i in $(seq 1 40); do
+      adb logcat -d -s ${TAG}:I > /tmp/nur-reopen.log 2>/dev/null || true
+      if grep -q 'page shown' /tmp/nur-reopen.log; then SHOWN4=1; break; fi
+      sleep 2
+    done
+    grep -E 'loaded=|page shown|pagepaint|build stamp' /tmp/nur-reopen.log | tail -4 | sed 's/^/  /' || true
+    if [ -n "$SHOWN4" ]; then
+      note "PASS: after being closed from recents, the app opened again and its page reported itself shown"
+    else
+      fail "after being closed from recents the app did not come back: its page never reported itself shown in 80 s"
+      note "the log from that attempt, printed for the failure:"
+      grep -vE '^-----' /tmp/nur-reopen.log | tail -25 | sed 's/^/    /'
+    fi
+    FRONT4=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity' | sed 's/^ *//')
+    if [ -z "$FRONT4" ]; then
+      fail "after the reopen the device did not name the activity in front, so whether the app came back is unknown"
+    else
+      note "in front after the reopen: $FRONT4"
+      case "$FRONT4" in
+        *"$PKG"*) note "PASS: the app is the activity in front after the reopen" ;;
+        *) fail "after the reopen the app is not the resumed activity: $FRONT4" ;;
+      esac
+    fi
+    sleep 3
+    shot 05-reopened
+    if [ -s ev/01b-home-settled.png ] && [ -s ev/05-reopened.png ]; then
+      A=$(stat -c%s ev/01b-home-settled.png); B=$(stat -c%s ev/05-reopened.png)
+      note "first screen ${A} bytes, reopened screen ${B} bytes - a size is not a verdict, look at both"
+    fi
+  fi
+fi
+
 echo "=== summary: $FAILS failed, $UNMEASURED not measured"
 if [ "$FAILS" -eq 0 ] && [ "$UNMEASURED" -eq 0 ]; then
   echo "what this proved: the APK installs and opens, opens with no network, and plays a recitation whose clock advances. What it did not prove: that any of it behaves the same on his phone - this is an emulator with no vendor skin, no battery saver and no OEM WebView."
@@ -192,4 +301,4 @@ else
 fi
 [ "$FAILS" -eq 0 ] || exit 1
 [ "$UNMEASURED" -eq 0 ] || { echo "the run did not answer every question it asked; the NOT MEASURED lines above say which"; exit 1; }
-echo "PASS: all three answered on the emulator"
+echo "PASS: every row answered on the emulator, including the reopen"

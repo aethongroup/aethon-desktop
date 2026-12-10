@@ -3,8 +3,10 @@ name: Nur Android device gate - install, open with no network, and play
 # the published release, downloaded the way anybody's phone would download it: no token, straight
 # from the release URL. The Nur agent has no adb, no SDK and no KVM, so this runs here.
 #
-# What a green run means, and no more: it installs and opens, it opens with no network at all, and a
-# recitation plays with its clock advancing against the wall clock. It does not mean the app works on
+# What a green run means, and no more: it installs and opens, it opens with no network at all, a
+# recitation plays with its clock advancing against the wall clock, and it comes back after being
+# closed from recents. The reopen is the failure being replaced: 1.0.2 was closed from recents and
+# never came back. It does not mean the app works on
 # his phone - an emulator has no vendor skin, no battery saver and no OEM WebView.
 on:
   workflow_dispatch:
@@ -63,7 +65,7 @@ jobs:
               *) echo "FAIL: the APK is $GOT, not $WANT"; exit 1 ;; esac
           fi
 
-      - name: Install, open, go offline, and play
+      - name: Install, open, read the log for red, go offline, play, then close from recents and reopen
         uses: ./.github/actions/android-emu
         env:
           WANT_STAMP: ${{ inputs.want_stamp }}
