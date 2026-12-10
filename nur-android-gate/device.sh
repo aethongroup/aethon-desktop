@@ -168,6 +168,16 @@ shot 01-at-commit
 mark_row 01-at-commit "the page's own splash"
 settle_shot 01b-home-settled 60
 SETTLE=$(cat /tmp/01b-home-settled.ms 2>/dev/null || echo none)
+# The phone's own answer about its theme, read before the page's claim is judged, so the page is
+# held to the phone and not to itself. The page printing system=dark is the page's view of the
+# system, not the system: a page that reads the media query wrong agrees with itself every time.
+DEVNIGHT=$(adb shell cmd uimode night 2>/dev/null | tr -d '\r')
+UISET=$(adb shell settings get secure ui_night_mode 2>/dev/null | tr -d '\r')
+DEVTHEME=""
+case "$DEVNIGHT" in
+  *yes*) DEVTHEME=dark ;;
+  *no*) DEVTHEME=light ;;
+esac
 # The page's own account, which is stronger than any picture: how many cards it painted, and
 # whether the theme it chose is the theme the system reports. A screenshot can show a dark screen;
 # only this line says the page and the phone agree about why.
@@ -184,12 +194,19 @@ else
   else
     fail "the page reported cards='${PCARDS:-nothing}', so the home screen was empty when it painted"
   fi
-  if [ -z "$PTHEME" ] || [ -z "$PSYS" ]; then
-    unmeasured "the report named theme='${PTHEME:-nothing}' and system='${PSYS:-nothing}', so agreement could not be read"
-  elif [ "$PTHEME" = "$PSYS" ]; then
-    note "PASS: the page's theme ($PTHEME) is the theme the system reports ($PSYS)"
+  if [ -z "$PTHEME" ]; then
+    unmeasured "the report named theme='nothing', so whether the page matches the phone could not be read"
+  elif [ -z "$DEVTHEME" ]; then
+    unmeasured "the page says theme=$PTHEME and the phone said '${DEVNIGHT:-nothing}' about its night mode, so the page was not held to the phone's theme (its own line reports system=$PSYS for itself, which is the page agreeing with the page)"
+  elif [ "$PTHEME" = "$DEVTHEME" ]; then
+    note "PASS: the page's theme ($PTHEME) is the theme the phone reports ($DEVNIGHT, ui_night_mode=${UISET:-unset})"
   else
-    fail "the page chose $PTHEME while the system reports $PSYS, so the app and the phone disagree about the theme"
+    fail "the page chose $PTHEME while the phone reports $DEVNIGHT (ui_night_mode=${UISET:-unset}), so the app and the phone disagree about the theme"
+  fi
+  # The page's two numbers agreeing is a weaker claim than the phone agreeing with the page, and
+  # on its own it passes a page that disagrees with the phone. Recorded, never carrying the row.
+  if [ -n "$PSYS" ] && [ -n "$DEVTHEME" ] && [ "$PSYS" != "$DEVTHEME" ]; then
+    note "NOTE: the page reads the system as $PSYS while the phone reports $DEVNIGHT; the page's view of the system is not the phone's"
   fi
 fi
 PAINT=$(grep -oE 'pagepaint ms=[0-9]+' "$LOG" | tail -1 | sed 's/.*ms=//')
@@ -201,8 +218,8 @@ fi
 
 # ---- 1a. what the device says the theme is, before anything is blamed on a surface ----------
 echo "=== 1a. the theme the device reports"
-NIGHT=$(adb shell cmd uimode night 2>/dev/null | tr -d '\r')
-UISET=$(adb shell settings get secure ui_night_mode 2>/dev/null | tr -d '\r')
+NIGHT=${DEVNIGHT:-$(adb shell cmd uimode night 2>/dev/null | tr -d '\r')}
+UISET=${UISET:-$(adb shell settings get secure ui_night_mode 2>/dev/null | tr -d '\r')}
 note "cmd uimode night: ${NIGHT:-the device did not answer}"
 note "secure ui_night_mode: ${UISET:-the device did not answer}"
 COVER_BG=$(grep -oE 'bg=#[0-9a-fA-F]+' "$LOG" 2>/dev/null | tail -1 | sed 's/bg=//')
