@@ -189,3 +189,39 @@ jobs:
             ForEach-Object { Write-Host ("  " + $_.ProviderName + ": " + ($_.Message -replace "`r?`n", ' | ')) }
           $u = Get-ChildItem "$env:LOCALAPPDATA\Programs","$env:ProgramFiles","${env:ProgramFiles(x86)}" -Filter 'Uninstall*.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 3
           Write-Host ("UNINSTALLERS " + (($u | ForEach-Object { $_.FullName }) -join ';'))
+
+  # Which Windows is not one question but three: `windows-latest` is a label, not a build, and two
+  # labels can sit on different image builds. LUCID's installer installs on 20261129.326 and crashes
+  # with 0xC0000005 in System.dll on 20261207.335, so the label each runner serves has to be on the
+  # record beside the result. Same hash-checked file on every label.
+  image-label:
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        label: [windows-latest, windows-2025, windows-2022]
+    steps:
+      - name: Which image, and does LUCID install on it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $rel = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue).CurrentBuildNumber
+          Write-Host ("LABEL ${{ matrix.label }} os_build=$rel")
+          $asset = 'LUCID.Setup.1.9.97.exe'
+          $want = 'f68ccbdf0f388040f26ff5c15176e960f4a2ed0ec5c992bda6e1debc6f0c02b7'
+          $inst = "$env:RUNNER_TEMP\$asset"
+          curl.exe -fL --retry 3 -o $inst "https://github.com/aethongroup/aethon-desktop/releases/download/lucid-desktop-v1.9.97/$asset"
+          $hash = (Get-FileHash $inst -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne $want) { Write-Host "FAIL: not the published file"; exit 1 }
+          $p = Start-Process -FilePath $inst -ArgumentList '/S','/currentuser' -PassThru
+          $exited = $false
+          try { $null = $p | Wait-Process -Timeout 300 -ErrorAction Stop; $exited = $true } catch {}
+          $code = if ($exited) { ('0x{0:X8}' -f $p.ExitCode) } else { 'still running' }
+          Start-Sleep -Seconds 5
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs","$env:ProgramFiles","${env:ProgramFiles(x86)}" -Filter 'LUCID.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          $t0 = (Get-Date).AddMinutes(-5)
+          Write-Host ("RESULT label=${{ matrix.label }} exited=$exited exit_code=$code exe_found=" + [bool]$exe)
+          Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$t0} -ErrorAction SilentlyContinue |
+            Where-Object { $_.LevelDisplayName -eq 'Error' } | Select-Object -First 4 |
+            ForEach-Object { Write-Host ("  ERR " + $_.ProviderName + ": " + ($_.Message -replace "`r?`n", ' | ')) }
