@@ -18,6 +18,11 @@ list. The copy that drifts is the one that is still there, so this is a ratchet 
   so does a baselined one that disappears unless the rule it named is in the shared list - a merge that
   drops a rule is the same defect as a copy that keeps it.
 
+The baseline may only shrink, and that is not tidiness: a frozen entry left behind after its finding is
+fixed is an amnesty, because a revert would match it again and pass silently. The same is true of every
+baseline in tools/ci - the one that taught it was pipe-status, where five entries outlived their findings
+and a revert of any of the five would have gone green.
+
 It reads headings, not prose: a rule is a claim, and a claim gets a heading. A lane README that restates a
 rule in a paragraph is a lane README that has hidden it, and no check here will find that.
 
