@@ -107,10 +107,14 @@ say "booted: android $(adb shell getprop ro.build.version.release | tr -d '\r') 
 # then stopped, because a command in the loop body (adb) read the rest of the manifest off stdin. The loop
 # still read the same file, it just read an empty one after the first line, and three apps went unmeasured
 # while the run reported success.
+WANT=$(grep -vc '^#' "$MANIFEST")
+SEEN=0
+echo "  the manifest names $WANT app(s)"
 say "=== 1. install each build, and hash it again off the device"
 while IFS='|' read -r app pkg tag asset sha <&3; do
   case "$app" in ''|\#*) continue ;; esac
   F="$APKDIR/$asset"
+  SEEN=$((SEEN+1))
   echo "--- $app ($pkg) from $tag"
   if [ ! -f "$F" ]; then echo "  NOT MEASURED: $F is not here, so $app was not installed"; continue; fi
   GOT=$(sha256sum "$F" | cut -d' ' -f1)
@@ -161,3 +165,12 @@ done 3< "$MANIFEST"
 say "=== 4. the device is put back to English, so a later run starts where this one did"
 set_locale en-US
 say "done: $(ls -1 "$OUT"/*.png 2>/dev/null | wc -l) frame(s) and $(ls -1 "$OUT"/*.txt 2>/dev/null | wc -l) window dump(s) in $OUT"
+
+# The check the 10 Dec pass needed and did not have: the manifest named four apps, the loop processed one,
+# and the run was green because nothing compared the two numbers. A pass that skips an app is not a pass.
+if [ "$SEEN" -ne "$WANT" ]; then
+  echo "FAIL: the manifest names $WANT app(s) and this pass reached $SEEN of them - the loop stopped early."
+  echo "NOT MEASURED: the apps it never reached have no frame and no window dump, and this run proves nothing about them. Exit 3."
+  exit 3
+fi
+echo "PASS: every app the manifest names was reached ($SEEN of $WANT)"

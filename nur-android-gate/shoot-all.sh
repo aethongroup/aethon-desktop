@@ -43,10 +43,13 @@ walk(){ # walk <app> <pkg> <asset> <sha> <walk file>
 # fd 3, not stdin: a command in the loop body can read the manifest off stdin and end the loop after the
 # first app, which is what happened to the discovery pass on 10 Dec.
 FAILED=0
-echo "=== English pass"
+WANT=$(grep -vc '^#' nur-android-gate/store-manifest.txt)
+SEEN=0
+echo "=== English pass: the manifest names $WANT app(s)"
 while IFS='|' read -r app pkg tag asset sha <&3; do
   case "$app" in ''|\#*) continue ;; esac
   echo "================ $app"
+  SEEN=$((SEEN+1))
   walk "$app" "$pkg" "$asset" "$sha" "nur-android-gate/walks/$app.walk" || FAILED=$((FAILED+1))
   adb uninstall "$pkg" >/dev/null 2>&1 || true
 done 3< nur-android-gate/store-manifest.txt
@@ -65,5 +68,13 @@ else
   echo "=== Arabic pass: NOT MEASURED - no walk file carries shot lines yet (walks/<app>-ar.walk)"
 fi
 
-echo "=== session: $FAILED app pass(es) without a set"
+echo "=== session: $SEEN of $WANT app(s) reached, $FAILED pass(es) without a set"
+# Two separate failures, and the count is the one that hid on 10 Dec: an app the loop never reached looks
+# exactly like an app that passed, because nothing compared the manifest with what was processed.
+if [ "$SEEN" -ne "$WANT" ]; then
+  echo "FAIL: the manifest names $WANT app(s) and this pass reached $SEEN of them - the loop stopped early."
+  echo "NOT MEASURED: the apps it never reached have no set. Exit 3."
+  exit 3
+fi
 [ "$FAILED" -eq 0 ] || { echo "NOT MEASURED: at least one app has no set; see its block above. Exit 3."; exit 3; }
+echo "PASS: every app the manifest names was reached ($SEEN of $WANT)"
