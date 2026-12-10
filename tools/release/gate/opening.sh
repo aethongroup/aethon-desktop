@@ -83,10 +83,16 @@ esac
 # package that reports another version is a phone running a different build.
 WANT_VER=$(python3 "$HERE/../apk-version.py" "$APK" 2>/dev/null | sed -n 's/.*versionName //p' | head -1)
 GOT_VER=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/^ *versionName=//p' | head -1)
+# Two readings a second apart. One dumpsys call can catch the package list mid-write, and the row
+# would then say the phone is running a different build; the row speaks only when the two agree.
+sleep 1
+GOT_VER2=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/^ *versionName=//p' | head -1)
 adb shell dumpsys package "$PKG" | tr -d '\r' | grep -E "versionCode|versionName" | head -2 | sed 's/^/  /'
-echo "  the APK file says versionName ${WANT_VER:-<unread>}; the phone says ${GOT_VER:-<unread>}"
-if [ -z "${WANT_VER:-}" ] || [ -z "${GOT_VER:-}" ]; then
+echo "  the APK file says versionName ${WANT_VER:-<unread>}; the phone says ${GOT_VER:-<unread>} then ${GOT_VER2:-<unread>}"
+if [ -z "${WANT_VER:-}" ] || [ -z "${GOT_VER:-}" ] || [ -z "${GOT_VER2:-}" ]; then
   unmeasured "the version in the APK or on the phone could not be read, so 'the phone is running the file named above' is not proved"
+elif [ "$GOT_VER" != "$GOT_VER2" ]; then
+  unmeasured "the phone answered two different versionNames a second apart ('$GOT_VER' then '$GOT_VER2'), so which build is installed was not measured"
 elif [ "$WANT_VER" != "$GOT_VER" ]; then
   fail "the phone answers versionName $GOT_VER and the APK is $WANT_VER, so the launch below is not the file named above"
   exit 1

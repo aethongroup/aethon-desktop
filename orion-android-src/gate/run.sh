@@ -58,12 +58,17 @@ wait_layout() {  # the first layout line after a (re)start, or nothing
 # "ev/fit-844x390-dark.json did not parse" for exactly that, after the fit row had already passed on
 # the same file. So the chatter stays on the console, only the object is written, and a probe that
 # answers without one stops the row naming what arrived instead of leaving a file behind.
+# The third verdict, beside verdict_fail: a row that could not measure claims nothing either way, so it
+# exits 3 and not 1, and the EXIT trap still asks the ANR question on the way out.
+verdict_could_not_run() { # <why>
+  echo "COULD-NOT-RUN: $1"
+  exit 3
+}
 evidence() {  # evidence <path> <captured output> <what was asked>
   local json
   json=$(printf '%s\n' "$2" | grep -m1 '^{.*}$' || true)
   if [ -z "$json" ]; then
-    echo "COULD-NOT-RUN: $3 returned no JSON reading, so nothing was measured; what arrived was: $(printf '%s' "$2" | head -3 | tr '\n' '|')"
-    exit 3
+    verdict_could_not_run "$3 returned no JSON reading, so nothing was measured; what arrived was: $(printf '%s' "$2" | head -3 | tr '\n' '|')"
   fi
   printf '%s' "$json" > "$1"
 }
