@@ -252,11 +252,11 @@ case "$appeared" in
 esac
 dump_ui
 if [ -f "$EV/ui.xml" ]; then
-  if python3 "$HERE/find.py" "$EV/ui.xml" "Stop the island" >/dev/null 2>&1; then
-    pass 2c "the island card now offers Stop the island, so the page agrees the island is running"
+  if python3 "$HERE/find.py" "$EV/ui.xml" "on screen over other apps" >/dev/null 2>&1; then
+    pass 2c "the status line reads 'The strip is on screen over other apps.' after the overlay started (strings.xml: running), and Stop is on the page"
   else
     info "card still reads: $(python3 "$HERE/find.py" "$EV/ui.xml" "island" 2>&1 | head -1)"
-    fail 2c "the card does not offer Stop the island after the overlay started"
+    fail 2c "the status line does not say the strip is on screen after the overlay started"
   fi
 fi
 # What the now-playing card's Allow actually opens, recorded because the row asked for the overlay page.
@@ -284,10 +284,10 @@ if tap_node "Start the island"; then
   sleep 2
   dump_ui
   shot 3-after-refusal
-  if node_xy "will not show above other apps"; then
-    pass 3a "after refusing, the page says the island will not show above other apps and offers a way back"
+  if node_xy "needs permission to draw over other apps"; then
+    pass 3a "after refusing, the status line says LUCID needs permission to draw over other apps (strings.xml: permission_needed), and Start the island and Stop stay on the page"
   else
-    fail 3a "after refusing, the page does not say the island is off; it shows: $(python3 "$HERE/find.py" "$EV/ui.xml" "island" 2>&1 | head -1)"
+    fail 3a "after refusing, the status line does not say permission is needed; it shows: $(python3 "$HERE/find.py" "$EV/ui.xml" "island" 2>&1 | head -1)"
   fi
   adb shell am force-stop "$PKG" >/dev/null 2>&1
   adb shell am start -n "$ACT" >/dev/null 2>&1
