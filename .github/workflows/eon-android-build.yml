@@ -432,8 +432,17 @@ jobs:
           # asset URLs the packaged page asks for. A worker that precaches nothing the page
           # loads leaves the offline fallback empty and the app depends on the HTTP cache.
           unzip -p "$APK" assets/public/sw.js > /tmp/apk-sw.js
-          grep -qE "var CACHE = 'eon-[0-9.]+-[0-9a-f]{8}';" /tmp/apk-sw.js \
-            || { echo "FAIL: the packaged worker has no content-hash cache name"; exit 1; }
+          WANTCACHE=$(python3 -c "import json;print(json.load(open('/tmp/apk-version.json')).get('cache',''))")
+          test -n "$WANTCACHE" || { echo "FAIL: the packaged version.json names no cache, so the worker cannot be held to its payload"; exit 1; }
+          PKGCACHE=$(grep -o "var CACHE = '[^']*'" /tmp/apk-sw.js | sed "s/.*'\(.*\)'/\1/")
+          test -n "$PKGCACHE" || { echo "FAIL: the packaged worker has no cache name"; exit 1; }
+          test "$PKGCACHE" = "$WANTCACHE" \
+            || { echo "FAIL: the packaged worker caches as '$PKGCACHE' and the payload it ships says '$WANTCACHE' - same bytes, two names"; exit 1; }
+          LIVECACHE=$(curl -fsS --max-time 30 https://aethon-eon.pages.dev/sw.js | grep -o "var CACHE = '[^']*'" | sed "s/.*'\(.*\)'/\1/")
+          test -n "$LIVECACHE" || { echo "FAIL: could not read the live worker's cache name, so the payload could not be held to the site"; exit 1; }
+          test "$PKGCACHE" = "$LIVECACHE" \
+            || { echo "FAIL: the packaged worker caches as '$PKGCACHE' and the site caches as '$LIVECACHE' - the APK would start with an empty cache for bytes it already ships"; exit 1; }
+          echo "worker: caches as $PKGCACHE, the payload's own and the site's"
           for A in eon.js eon.css eon-open.js federation-crypto.js; do
             WANT=$(unzip -p "$APK" assets/public/index.html | grep -oE "$A\?v=[0-9a-f]{8}" | head -1)
             test -n "$WANT" || { echo "FAIL: the packaged index does not load $A"; exit 1; }

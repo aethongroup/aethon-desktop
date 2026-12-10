@@ -50,7 +50,7 @@ const SHELL = [...new Set([...html0.matchAll(/(?:src|href)\s*=\s*"([^"?#]+\.[a-z
   .map((m) => m[1])
   .filter((n) => !/^(?:[a-z]+:|\/\/|\/)/i.test(n) && /\.(?:js|css)$/i.test(n))
   .map((n) => n.replace(/^\.\//, ""))
-  .filter((n) => !SKIP.has(n)))].sort();
+  .filter((n) => !SKIP.has(n)))];
 if (!SHELL.length) {
   console.error("FAIL: index.html names no script or style, so there is nothing to stamp");
   process.exit(1);
@@ -89,6 +89,10 @@ for (const name of SHELL) {
 }
 const shippedHashes = SHIPPED.map((n) => `${n}:${sha8(readFileSync(join(ROOT, n)))}`);
 
+// The page's build identity is the app's, not the payload's: <app version>+<hash of what this APK
+// packages>. It is the one stamp allowed to differ from the site.
+const nameHash = sha8(Buffer.from(build + "|" + shippedHashes.join(","), "utf8"));
+
 // 1. index.html versions
 let stamped = html;
 for (const name of SHELL) {
@@ -114,17 +118,22 @@ if (!currentPrecache) {
   if (currentPrecache[0] !== listLine) problems.push(`sw.js precaches ${currentPrecache[0].slice(0, 90)}..., the stamped list is ${precache}`);
 }
 
-// 3. cache name
-// The cache name and the page's build identity come from the build version and
-// the shell hashes only - never from the index text, which itself carries the
-// identity. Including the index would make the name depend on whether the meta
-// line was already there, so a second run would produce a different name.
-const nameHash = sha8(Buffer.from(build + "|" + shippedHashes.join(","), "utf8"));
-const cacheName = `eon-${build}-${nameHash}`;
+// 3. cache name - the payload's own, read from the payload's version.json
+// The name identifies the bytes being cached, so it is a property of the payload and not of the
+// app that packages it. 1.12.15 shipped 'eon-1.12.15-5aef45ab' around a payload whose own
+// version.json said 'eon-0.88-854a9f61', which is what the site serves: same bytes, two names.
+// Reading it also removes the need to reproduce the build's file set, which is not the packaged
+// file set - Capacitor adds cordova.js and cordova_plugins.js after this script runs, so a name
+// recomputed from the packaged tree can never equal the one the payload already carries.
+const payloadVersion = JSON.parse(readFileSync(join(ROOT, "version.json"), "utf8"));
+const cacheName = payloadVersion.cache || "";
+if (!/^eon-[0-9.]+-[0-9a-f]{8}$/.test(cacheName)) {
+  problems.push(`version.json names no usable cache ('${cacheName}'), so the worker cannot be named for its payload`);
+}
 const cacheRe = /var CACHE = '[^']*';/;
 const currentCache = sw.match(cacheRe);
 if (!currentCache) problems.push("sw.js has no var CACHE");
-else if (currentCache[0] !== `var CACHE = '${cacheName}';`) problems.push(`sw.js cache name is ${currentCache[0]}, the stamped name is '${cacheName}'`);
+else if (cacheName && currentCache[0] !== `var CACHE = '${cacheName}';`) problems.push(`sw.js cache name is ${currentCache[0]}, the payload's own is '${cacheName}'`);
 
 // 4. the build identity in the page
 const buildId = `${build}+${nameHash}`;

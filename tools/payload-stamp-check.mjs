@@ -40,15 +40,18 @@ const CACHE_RE = /var CACHE = '([^']*)'/;
    build). It is listed anyway, because a list that hides the difference it inherits is the same lie as
    one that grows quietly.
 
-   If a sixth is ever needed: stop. Change the build. */
+   The worker left this list on 2026-12-10. Its cache name identifies the payload it caches, so the
+   package's sw.js is now the payload's sw.js, compared byte for byte. The list used to allow the
+   name and the precache order to differ, which is how 1.12.15 shipped a worker named for the app
+   version (eon-1.12.15-5aef45ab) around a payload that names itself eon-0.88-854a9f61.
+
+   If a fourth is ever needed: stop. Change the build. */
 export const SUBSTITUTIONS = [
   'index.html: the fingerprint meta value (inherited from the original parity tool)',
   'index.html: the build meta value',
-  'index.html and sw.js: the ?v= values',
-  'sw.js: the worker cache name',
-  'sw.js: the order of the precache entries (never their contents)',
+  'index.html: the ?v= values',
 ];
-const SUBSTITUTION_CEILING = 5;
+const SUBSTITUTION_CEILING = 3;
 
 function walk(dir, base = dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -71,21 +74,13 @@ export function unstamp(rel, buf) {
     // 48321447281: tree "0.85", package "1.12.12+64e3f187"), so it is a stamp, not content.
     s = s.replace(/<meta name="build" content="[^"]*">/, '<meta name="build" content="*">');
   }
-  if (rel === 'index.html' || rel === 'sw.js') {
-    s = s.replace(CACHE_RE, "var CACHE = '<stamp>'");
+  if (rel === 'index.html') {
     s = s.replace(/\?v=[0-9a-fA-F]*/g, '?v=<hash>');
   }
-  if (rel === 'sw.js') {
-    // The worker precaches a list the build writes in its own order (tree: ['./', 'eon.css', ...],
-    // package: ['./', 'eon-open.js', ...]). Order is not content, so the list is sorted before the
-    // comparison - but every entry is still compared, so a dropped or renamed file still fails.
-    // The list is followed by .map(...) in the real worker, so the closing bracket is matched on its
-    // own: run 48322718959 went red here because the first version of this line required "])".
-    s = s.replace(/Promise\.all\(\[([^\]]*)\]/g, (m, list) => {
-      const items = list.split(',').map((x) => x.trim()).filter(Boolean).sort();
-      return `Promise.all([${items.join(', ')}]`;
-    });
-  }
+  // sw.js is deliberately not touched here. Its cache name and its precache list are the payload's
+  // own, so the package's worker must be the payload's worker, byte for byte. The two assertions
+  // that used to live here - the name is stamped, and the name is not the tree's - were the defect.
+
   return Buffer.from(s, 'utf8');
 }
 
@@ -146,14 +141,30 @@ export function stampPresent(tree, pkg, version) {
       return null;
     }
   };
-  const want = new RegExp('^eon-' + version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '-[0-9a-f]{8}$');
+  const payloadCache = (() => {
+    try { return JSON.parse(fs.readFileSync(path.join(pkg, 'version.json'), 'utf8')).cache || ''; } catch { return ''; }
+  })();
   const tc = cacheOf(tree);
   const pc = cacheOf(pkg);
   if (!pc) {
-    problems.push('the packaged sw.js carries no CACHE name at all, so the build stamp never reached the worker');
+    problems.push('the packaged sw.js carries no CACHE name at all');
+  } else if (!payloadCache) {
+    problems.push('the packaged version.json names no cache, so the worker cannot be held to its payload');
   } else {
-    if (!want.test(pc)) problems.push(`the packaged sw.js CACHE is '${pc}', not eon-${version}-<8 hex>: the build stamp did not reach the worker`);
-    if (tc && pc === tc) problems.push(`the packaged CACHE '${pc}' is the tree's own, so nothing was stamped`);
+    // The name belongs to the payload, so all three must be one: the packaged worker, the packaged
+    // version.json, and the tree the payload came from. Two names for one set of bytes is the
+    // defect this replaced.
+    if (pc !== payloadCache) problems.push(`the packaged sw.js CACHE is '${pc}', the packaged payload says '${payloadCache}'`);
+    if (tc && pc !== tc) problems.push(`the packaged CACHE '${pc}' is not the payload's own '${tc}'`);
+  }
+  // The page's identity is the app's, so it does carry this release.
+  const wantMeta = new RegExp('^<meta name="build" content="' + version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\+[0-9a-f]{8}">$');
+  try {
+    const page = fs.readFileSync(path.join(pkg, 'index.html'), 'utf8');
+    const meta = (page.match(/<meta name="build"[^>]*>/) || [''])[0];
+    if (!wantMeta.test(meta)) problems.push(`the packaged page's build meta is ${meta || '(missing)'}, not ${version}+<8 hex>`);
+  } catch {
+    problems.push('the package has no index.html, so its build identity cannot be read');
   }
   for (const rel of ['index.html', 'sw.js']) {
     let s;
@@ -193,12 +204,15 @@ if (process.argv.includes('--self-test')) {
   const tree = {
     'index.html': '<meta name="build" content="0.85">\n<meta name="fingerprint" content="9e2f3739">\n<script src="eon.js?v=11111111"></script>\n',
     'sw.js': "var CACHE = 'eon-0.85-d25d5317';\nPromise.all(['./', 'eon.css?v=11111111', 'eon.js?v=11111111'].map(function (u) { return u; }));\n",
+    'version.json': '{"version":"0.85","build":"0.85","cache":"eon-0.85-d25d5317"}',
     'eon.js': 'body',
     'eon.css': 'css',
   };
+  // The package carries the payload's own worker and version.json; only the page is stamped.
   const stamped = {
     'index.html': '<meta name="build" content="1.12.12+64e3f187">\n<meta name="fingerprint" content="64e3f187">\n<script src="eon.js?v=22222222"></script>\n',
-    'sw.js': "var CACHE = 'eon-1.12.12-64e3f187';\nPromise.all(['./', 'eon.js?v=22222222', 'eon.css?v=22222222'].map(function (u) { return u; }));\n",
+    'sw.js': tree['sw.js'],
+    'version.json': tree['version.json'],
     'eon.js': 'body',
     'eon.css': 'css',
   };
@@ -220,7 +234,11 @@ if (process.argv.includes('--self-test')) {
     console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name}${problems.length ? ' -> ' + problems[0] : ''}`);
   };
   check('a stamped package passes', stamped, false);
-  check('a package the stamp never reached fails', { ...stamped, 'sw.js': tree['sw.js'] }, true);
+  // The defect that shipped on 1.12.15: a worker named for the app version around a payload that
+  // names itself. This must be red, and it was green until 2026-12-10.
+  check('a worker named for the app version, not the payload, fails', { ...stamped, 'sw.js': "var CACHE = 'eon-1.12.12-64e3f187';\nPromise.all(['./', 'eon.css?v=11111111', 'eon.js?v=11111111'].map(function (u) { return u; }));\n" }, true);
+  check('a packaged version.json that disagrees with its worker fails', { ...stamped, 'version.json': '{"cache":"eon-0.85-00000000"}' }, true);
+  check('a page whose build meta lost the release stamp fails', { ...stamped, 'index.html': stamped['index.html'].replace('1.12.12+64e3f187', '0.85') }, true);
   check('a stamp under the wrong version fails', stamped, true, '1.12.11');
   check('a ?v= that is not eight hex fails', { ...stamped, 'index.html': stamped['index.html'].replace('v=22222222', 'v=9') }, true);
   check('a byte changed outside the stamp fails', { ...stamped, 'eon.js': 'body2' }, true);
@@ -230,7 +248,7 @@ if (process.argv.includes('--self-test')) {
   // The stamp also writes the page's build meta and the worker's precache order. Both are stamp
   // effects, so both pass; a precache list that loses an entry is not.
   check('the build meta and a reordered precache list are the stamp, not drift', stamped, false);
-  check('a precache list that lost an entry fails', { ...stamped, 'sw.js': stamped['sw.js'].replace(", 'eon.css?v=22222222'", '') }, true);
+  check('a precache list that lost an entry fails', { ...stamped, 'sw.js': tree['sw.js'].replace(", 'eon.css?v=11111111'", '') }, true);
   check('a build meta is still required to be a build meta', { ...stamped, 'index.html': stamped['index.html'].replace('<meta name="build" content="1.12.12+64e3f187">', '') }, true);
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(failures === 0 ? `self-test: ${cases} cases, 0 failed` : `self-test: ${failures} of ${cases} case(s) FAILED`);
@@ -258,7 +276,7 @@ if (problems.length) {
   console.error(`The package would carry something other than the tree plus its build stamp:`);
   for (const p of problems.slice(0, 40)) console.error('  ' + p);
   if (problems.length > 40) console.error(`  ... and ${problems.length - 40} more`);
-  console.error('\nThe only permitted differences are the worker cache name, the ?v= values and the fingerprint meta. Run: node tools/sync-builds.mjs');
+  console.error('\nThe only permitted differences are the ?v= values and the build and fingerprint metas in index.html. The worker is the payload worker, byte for byte. Run: node tools/sync-builds.mjs');
   process.exit(1);
 }
 console.log(`${label} parity: ${walk(tree).length} files compared against the tree, 0 differ outside the build stamp, stamp present (eon-${version}-*); ${SUBSTITUTIONS.length} allowed substitutions of ${SUBSTITUTION_CEILING}`);
