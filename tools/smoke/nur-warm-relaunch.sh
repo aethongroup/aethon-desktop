@@ -61,7 +61,12 @@ why_gone() { # <label> - the lines that say who took the app away, from this lau
   adb logcat -d > "$OUT-$1.logcat.txt" 2>/dev/null || true
   adb logcat -d 2>/dev/null | grep -m1 "tile memory limits exceeded" | sed 's/^/      renderer: /'
   adb logcat -d 2>/dev/null | grep -m1 -E "unbinding service .*SandboxedProcessService0|Killing [0-9]+:.*sandboxed_process0" | sed 's/^/      sandbox: /'
-  adb logcat -d 2>/dev/null | grep -m1 -E "Killing [0-9]+:$PKG|ANR in $PKG|FATAL EXCEPTION|lowmemorykiller|am_kill.*$PKG" | sed 's/^/      killed: /'
+  # "FATAL EXCEPTION" names no package, so on its own it can be another process's crash printed as this
+  # app's. The patterns that name $PKG stay; the unscoped exception is looked for in the app's own lines.
+  . "$(dirname "$0")/../release/gate/logcat-attribution.sh"
+  app_lines "$OUT-$1.logcat.txt" "$OUT-$1.app-lines.txt" "$PKG" "${ADB:-adb}"
+  { grep -m1 -E "Killing [0-9]+:$PKG|ANR in $PKG|lowmemorykiller|am_kill.*$PKG" "$OUT-$1.logcat.txt" 2>/dev/null \
+      || grep -m1 -E "FATAL EXCEPTION" "$OUT-$1.app-lines.txt" 2>/dev/null; } | sed 's/^/      killed: /'
   echo "      focus at that point: $(focus)"
 }
 
