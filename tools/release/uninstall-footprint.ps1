@@ -2,8 +2,10 @@
 # Snapshots the machine BEFORE install, AFTER install + a 15 s launch, and AFTER the uninstaller, then prints
 # what the uninstall did not take back: files and folders, shortcuts, services, scheduled tasks, autostart
 # (Run keys), uninstall registry entries, and still-running processes. The answer is the diff, with every
-# leftover printed in full and counted per root, never a capped list and never only a verdict.
-# Exit 0 nothing left, 1 something left, 3 nothing could be measured.
+# leftover printed in full, counted per root and graded in three categories (see Classify-Path): program files,
+# the updater's cached setup and anything unclassified must not survive and fail the row; the user-data tree is
+# listed and never fails it. Exit 0 nothing that must not survive is left, 1 something that must not survive is,
+# 3 nothing could be measured.
 # -SelfTest plants more leftovers than the old 40-line cap and checks the report prints all of them.
 param([string]$Installer, [string]$Product = 'LUCID', [string]$ExeName = 'LUCID.exe', [switch]$SelfTest)
 $ErrorActionPreference = 'Continue'
@@ -49,11 +51,41 @@ function Get-Root([string]$p) {
   return 'other'
 }
 
+# Three categories, and only two of them can fail the row.
+#  - program: program files, the empty product directory, shortcuts, services, scheduled tasks, autostart, the
+#    uninstall registry entry, running processes. The uninstall must take all of this back.
+#  - updater-cache: the updater's own copy of the setup left in the user's profile. An 82 MB installer nobody can
+#    use once the app is gone, so it goes too.
+#  - user-data: %APPDATA%\<Product>. Settings, cache and history. No Electron app removes it, deleting it would
+#    destroy the user's own data, and a row that demanded its removal could never pass.
+#  - unclassified: anything that fits none of the above. Listed and failed, so it gets a decision instead of
+#    passing by default.
+function Classify-Path([string]$p) {
+  if ($p -like "$env:APPDATA\Microsoft\Windows\Start Menu\*") { return 'program' }
+  if ($p -like "$env:ProgramData\Microsoft\Windows\Start Menu\*") { return 'program' }
+  if ($p -like "$env:USERPROFILE\Desktop\*") { return 'program' }
+  if ($p -like "$env:PUBLIC\Desktop\*") { return 'program' }
+  if ($p -like "$env:APPDATA\$Product*") { return 'user-data' }
+  if ($p -like "$env:LOCALAPPDATA\Programs\*") { return 'program' }
+  if ($p -like "$env:ProgramFiles\*") { return 'program' }
+  if ($p -like "${env:ProgramFiles(x86)}\*") { return 'program' }
+  if ($p -like "$env:LOCALAPPDATA\*updater*") { return 'updater-cache' }
+  return 'unclassified'
+}
+
 # The diff and its printout, in one place so the self-test drives the same code the run drives.
 # Returns the lines to print plus the counts the verdict needs. Prints every leftover: no cap.
 function Report-Footprint($before, $mid, $after, [string]$exePath) {
   $lines = New-Object System.Collections.Generic.List[string]
-  $left = $false
+  $cat = [ordered]@{ program = 0; 'updater-cache' = 0; 'user-data' = 0; unclassified = 0 }
+  $newFiles = @($after.files | Where-Object { $before.files -notcontains $_ })
+  foreach ($f in $newFiles) { $cat[(Classify-Path $f)]++ }
+  foreach ($k in 'services', 'tasks', 'autostart', 'uninstall_entries', 'processes') {
+    $n = @($after[$k] | Where-Object { $before[$k] -notcontains $_ }).Count
+    $cat['program'] += $n
+  }
+  if ($exePath -and (Test-Path $exePath)) { $cat['program']++ }
+
   foreach ($k in 'files', 'services', 'tasks', 'autostart', 'uninstall_entries', 'processes') {
     $new = @($after[$k] | Where-Object { $before[$k] -notcontains $_ })
     $created = @($mid[$k] | Where-Object { $before[$k] -notcontains $_ })
@@ -62,21 +94,25 @@ function Report-Footprint($before, $mid, $after, [string]$exePath) {
       $created | Select-Object -First 25 | ForEach-Object { $lines.Add("   created: $_") }
       if ($created.Count -gt 25) { $lines.Add(("   created list truncated here: showed 25 of {0}; the leftover list below is complete" -f $created.Count)) }
     }
-    if ($new.Count -gt 0) {
-      $left = $true
-      foreach ($item in $new) { $lines.Add("   LEFT BEHIND: $item") }
-    }
   }
-  if ($exePath) {
-    if (Test-Path $exePath) { $left = $true; $lines.Add("   LEFT BEHIND: $exePath (the installed exe itself)") }
-    else { $lines.Add("exe after uninstall: absent ($exePath)") }
-  }
-  $newFiles = @($after.files | Where-Object { $before.files -notcontains $_ })
+  # every leftover, grouped by what it is, so the verdict and the list agree by construction
   if ($newFiles.Count -gt 0) {
+    $byCat = $newFiles | Group-Object { Classify-Path $_ } | Sort-Object Name
+    $lines.Add(("leftover files by category: {0}" -f (($byCat | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ' ')))
     $byRoot = $newFiles | Group-Object { Get-Root $_ } | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Count)" }
     $lines.Add(("leftover files by root: {0}" -f ($byRoot -join ' ')))
+    foreach ($g in $byCat) { foreach ($item in $g.Group) { $lines.Add(("   LEFT BEHIND ({0}): {1}" -f $g.Name, $item)) } }
   }
-  return [pscustomobject]@{ Lines = $lines.ToArray(); LeftBehind = $left; LeftoverFiles = $newFiles.Count }
+  foreach ($k in 'services', 'tasks', 'autostart', 'uninstall_entries', 'processes') {
+    foreach ($item in @($after[$k] | Where-Object { $before[$k] -notcontains $_ })) { $lines.Add(("   LEFT BEHIND (program): {0} {1}" -f $k, $item)) }
+  }
+  if ($exePath) {
+    if (Test-Path $exePath) { $lines.Add("   LEFT BEHIND (program): $exePath (the installed exe itself)") }
+    else { $lines.Add("exe after uninstall: absent ($exePath)") }
+  }
+  $mustNotSurvive = $cat['program'] + $cat['updater-cache'] + $cat['unclassified']
+  $lines.Add(("verdict by category: program={0} updater-cache={1} unclassified={2} (these must not survive); user-data={3} (allowed to stay)" -f $cat['program'], $cat['updater-cache'], $cat['unclassified'], $cat['user-data']))
+  return [pscustomobject]@{ Lines = $lines.ToArray(); LeftBehind = ($mustNotSurvive -gt 0); MustNotSurvive = $mustNotSurvive; LeftoverFiles = $newFiles.Count; Categories = $cat }
 }
 
 if ($SelfTest) {
@@ -87,6 +123,7 @@ if ($SelfTest) {
   for ($i = 1; $i -le 55; $i++) { $planted.Add("$env:APPDATA\$Product\planted-$i.tmp") }
   for ($i = 1; $i -le 3; $i++) { $planted.Add("$env:LOCALAPPDATA\Programs\$Product\planted-$i.dll") }
   for ($i = 1; $i -le 2; $i++) { $planted.Add("$env:LOCALAPPDATA\lucid-desktop-updater\planted-$i.exe") }
+  $planted.Add("$env:USERPROFILE\Documents\$Product\stray.txt")
   $after.files = @($planted)
   $r = Report-Footprint $before $mid $after ''
   $printed = @($r.Lines | Where-Object { $_ -like '*LEFT BEHIND:*' }).Count
@@ -99,6 +136,17 @@ if ($SelfTest) {
   if (-not ($rootLine -match "localappdata-programs=3") -or -not ($rootLine -match "appdata-roaming=55")) {
     Say "SELFTEST FAIL: the per-root counts do not match what was planted ($rootLine)"; exit 1
   }
+  # categories: 3 program + 2 updater-cache + 1 unclassified must fail the row; 55 user-data must not
+  if ($r.Categories['program'] -ne 3 -or $r.Categories['updater-cache'] -ne 2 -or $r.Categories['unclassified'] -ne 1 -or $r.Categories['user-data'] -ne 55) {
+    Say ("SELFTEST FAIL: categories are program={0} updater-cache={1} unclassified={2} user-data={3}, planted 3/2/1/55" -f $r.Categories['program'], $r.Categories['updater-cache'], $r.Categories['unclassified'], $r.Categories['user-data']); exit 1
+  }
+  if ($r.MustNotSurvive -ne 6 -or -not $r.LeftBehind) { Say "SELFTEST FAIL: must-not-survive counted $($r.MustNotSurvive), expected 6, LeftBehind=$($r.LeftBehind)"; exit 1 }
+  # user data alone must not fail the row
+  $onlyUser = @{ files = @(); services = @(); tasks = @(); autostart = @(); uninstall_entries = @(); processes = @() }
+  $onlyUser.files = @("$env:APPDATA\$Product\Cache\data_0", "$env:APPDATA\$Product\Preferences")
+  $u = Report-Footprint @{ files = @(); services = @(); tasks = @(); autostart = @(); uninstall_entries = @(); processes = @() } @{ files = @(); services = @(); tasks = @(); autostart = @(); uninstall_entries = @(); processes = @() } $onlyUser ''
+  if ($u.LeftBehind -or $u.MustNotSurvive -ne 0) { Say "SELFTEST FAIL: user data alone failed the row (LeftBehind=$($u.LeftBehind) mustNotSurvive=$($u.MustNotSurvive))"; exit 1 }
+  Say "selftest: user data alone leaves the row green, as it must"
   Say "SELFTEST PASS: every planted leftover was printed and counted"
   exit 0
 }
@@ -126,6 +174,6 @@ $after = Snapshot 'after-uninstall'
 $r = Report-Footprint $before $mid $after $exe.FullName
 foreach ($line in $r.Lines) { Say $line }
 if ($after.services.Count -gt 0) { foreach ($sv in $after.services) { if ($sv -match 'state=Running') { Say "DEFECT: a service is still RUNNING after uninstall: $sv" } } }
-if ($r.LeftBehind) { Say "RESULT: the uninstall left something behind (lists above)"; exit 1 }
-Say "RESULT: nothing created by install+launch is still present after uninstall"
+if ($r.LeftBehind) { Say ("RESULT: the uninstall left {0} entr(ies) that must not survive (lists above)" -f $r.MustNotSurvive); exit 1 }
+Say ("RESULT: nothing that must not survive is left behind; {0} user-data entr(ies) remain and are allowed to stay" -f $r.Categories['user-data'])
 exit 0
