@@ -248,10 +248,35 @@ jobs:
           bash "$GITHUB_WORKSPACE/gate-common/release-notes.sh" write "$TAG" "$PRODUCT" "$VERSION" "${FETCHED_FROM:-$SITE}" '*.deb' '*.AppImage'
 
   windows:
-    runs-on: windows-latest
+    # Pinned to the label that served win22/20261129.381, and the step below checks the build itself:
+    # the label is a moving target and the build is the fact. Measured on 10 Dec (run 48521390340, 24
+    # legs, four repeats per app per label): 2 of 24 installs crashed with 0xC0000005 inside System.dll
+    # on win25-vs2026/20261129.326 - one LUCID, one EON, same offset - and none of 8 did on
+    # win22/20261129.381. The machine is part of what was tested, so it is part of the release.
+    runs-on: windows-2022
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
+      - name: The machine this installer is built on is the pinned one
+        shell: bash
+        run: |
+          set -e
+          # The pin is written here, inline, so that a missing or renamed env var cannot quietly empty it
+          # and make the comparison pass by comparing nothing to nothing.
+          PIN_OS=win22
+          PIN_VERSION=20261129.381
+          GOT_OS="${ImageOS:-}"
+          GOT_VERSION="${ImageVersion:-}"
+          echo "runner image: ${GOT_OS:-<unset>}/${GOT_VERSION:-<unset>}; pinned ${PIN_OS}/${PIN_VERSION}"
+          if [ -z "$GOT_OS" ] || [ -z "$GOT_VERSION" ]; then
+            echo "FAIL: this runner reported no ImageOS/ImageVersion, so it cannot be shown to be the pinned machine. A release is built on the machine that was tested or it is not built."
+            exit 1
+          fi
+          if [ "$GOT_OS" != "$PIN_OS" ] || [ "$GOT_VERSION" != "$PIN_VERSION" ]; then
+            echo "FAIL: this release is pinned to ${PIN_OS}/${PIN_VERSION} and this runner is ${GOT_OS:-<unset>}/${GOT_VERSION:-<unset>}. An installer matrix on a different image build crashed inside System.dll, so a release built on an untested machine is not the build that was tested. Move the pin here, in this one place, after a matrix run on the new build - do not widen it to a label."
+            exit 1
+          fi
+          echo "IMAGE_BUILD=${GOT_OS}/${GOT_VERSION}" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Fetch the live shell, then assemble the app from the shared shell
@@ -375,7 +400,11 @@ jobs:
         run: |
           set -e
           cd work/app/dist
-          sha256sum *.exe > "$PRODUCT-$VERSION-windows.sha256"
+          # The machine and the commit travel with the hash: a crash report six weeks from now has to be
+          # traceable to the build machine that made the file, and the image build is the only name for
+          # it that does not move. `sha256sum -c` skips the comment line.
+          { echo "# built on ${IMAGE_BUILD:-unknown} at commit $GITHUB_SHA"
+            sha256sum *.exe; } > "$PRODUCT-$VERSION-windows.sha256"
           cat "$PRODUCT-$VERSION-windows.sha256"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"

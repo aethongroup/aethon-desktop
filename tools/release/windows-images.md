@@ -64,3 +64,18 @@ Two things this settles:
    per label-and-app cell; "installs 4 of 4 on .326" is true of a single run, not of the build.
 2. A single leg proves nothing on this image. Four repeats per cell is the smallest number that
    separated a crash from a pass in this matrix, which is why the repeats exist.
+
+## Standing rules from 10 Dec 2026
+
+1. **The release path is pinned to an image build, not a label.** `desktop-release.yml`'s Windows job runs
+   on `windows-2022` and its first step refuses the run unless `ImageOS`/`ImageVersion` are exactly
+   `win22`/`20261129.381`. A label is a moving target; the build is the fact. Moving the pin is one line in
+   that step, and it is moved only after a matrix run on the new build.
+2. **The probe never publishes.** `install-probe-win.yml` runs the same hash-checked installer on
+   `windows-latest`, `windows-2025` and `windows-2022` and has no release step and no write permission. A
+   probe that can publish is not a probe.
+3. **One leg is one leg.** No gate may call a label clean from a single run. Counts, with the image build
+   named, or nothing. Four repeats per cell is the smallest number that separated a crash from a pass here.
+4. **The machine travels with the file.** The Windows release's `.sha256` sidecar opens with
+   `# built on <ImageOS>/<ImageVersion> at commit <sha>`, so a crash report six weeks from now names the
+   machine that made the installer.
