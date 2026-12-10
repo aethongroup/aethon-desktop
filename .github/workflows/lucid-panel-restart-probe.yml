@@ -1,0 +1,85 @@
+name: LUCID panel restart probe
+# Measures one product question, on purpose: if the app's process is killed while a task is running,
+# does the panel come back on its own, and if it does not, what does a person's own tap get?
+#
+# Why it exists: run 48488366780 had the control build press the Wi-Fi switch correctly and then fail
+# every row after the task because the panel did not return, with the app's process replaced twice under
+# that task (pids 4158 -> 7140 -> 7302). A phone under memory pressure does exactly that, and nobody had
+# measured whether the panel survives it.
+#
+# Diagnostic only. It publishes nothing, gates nothing, and its exit code is 0 when it measured and 3
+# when it could not look - the answer itself is data, not a pass.
+permissions:
+  contents: read
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to install from
+        required: true
+        type: string
+      asset:
+        description: The asset name to install
+        required: true
+        type: string
+      sha256:
+        description: The sha256 that asset must have, so this probe cannot measure a different file
+        required: true
+        type: string
+      api_level:
+        description: Android API level. Default 33, the image the control gate runs on, so the two are comparable.
+        required: false
+        default: '33'
+        type: string
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the asset, and refuse anything that is not the file this run was told to test
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/dl"
+          gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/dl" --clobber
+          GOT=$(sha256sum "$RUNNER_TEMP/dl/${{ inputs.asset }}" | cut -d' ' -f1)
+          echo "downloaded ${{ inputs.asset }} from ${{ inputs.tag }}: $(stat -c%s "$RUNNER_TEMP/dl/${{ inputs.asset }}") bytes, sha256 $GOT"
+          test "$GOT" = "${{ inputs.sha256 }}" || {
+            echo "FAIL: ${{ inputs.asset }} is $GOT, not the ${{ inputs.sha256 }} this probe was told to measure, so it would be measuring a different file"; exit 1; }
+          cp "$RUNNER_TEMP/dl/${{ inputs.asset }}" "$GITHUB_WORKSPACE/release.apk"
+
+      - name: Start the task, kill the process mid-task, and read what the phone does
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ github.workspace }}/release.apk
+          OUT: ${{ github.workspace }}/restart-evidence
+        with:
+          api-level: ${{ inputs.api_level }}
+          script: "set +e; timeout 1800 bash lucid-android-src/gate/panel-restart-probe.sh; rc=$?; echo \"PROBE_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit \"$rc\""
+
+      - name: What this run measured
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### LUCID panel restart probe"
+            echo
+            echo "The question: when the app's process is killed while a task runs, does the panel come back by itself?"
+            echo
+            echo "The answer is in the RESULT line in the log of the step above, and in the screenshots. This run publishes nothing and is not a verdict on the build: a build whose panel does not return is a finding to report, not a release decision taken here."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lucid-panel-restart-evidence-${{ inputs.tag }}-${{ github.run_id }}
+          path: |
+            restart-evidence
+            restart-evidence/**
+          if-no-files-found: warn
