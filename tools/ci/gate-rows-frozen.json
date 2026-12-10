@@ -28,9 +28,6 @@
     "tools/release/gate/prism-device.sh|one-sample|in alive(): dumpsys is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
     "tools/release/gate/prism-parity.sh|one-sample|in bring_back(): dumpsys is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
     "tools/release/gate/prism-parity.sh|one-sample|in saved_ok(): pidof is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
-    "tools/smoke/lucid-island-params.sh|one-sample|in dump(): pidof is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
-    "tools/smoke/lucid-island-touch.sh|one-sample|in tap_node(): dumpsys is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
-    "tools/smoke/lucid-island-touch.sh|one-sample|in tap_node(): pidof is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
-    "tools/smoke/lucid-island-touch.sh|one-sample|in tap_node(): wm size is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first"
+    "tools/smoke/lucid-island-params.sh|one-sample|in dump(): pidof is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first"
   ]
 }
