@@ -14,6 +14,10 @@ What this finds: inside a workflow `run:` block that does not set pipefail, a pi
 of those commands, where the pipeline is used as a check - it carries `||`, or it sits in an `if`, or the block
 sets -e (so its status is meant to stop the step).
 
+A frozen finding is matched on its file and its text, with the line only a hint: a baseline keyed on
+file:line turns every line inserted above a finding into a NEW plus a GONE, which is the lint reporting the
+tree's bookkeeping instead of the code. A finding whose line moved is printed as MOVED and does not fail.
+
 Two endings, from tools/gate/codes.json: 0 nothing new, 1 a finding that is not in the baseline, 3 the files
 could not be read. The baseline may only shrink: a frozen finding that has gone is reported, so the list cannot
 rot into a wall of things nobody is fixing.
@@ -114,7 +118,61 @@ def findings_in(path):
     return out
 
 
+def tkey(f):
+    """What a finding is, for matching purposes: the file it is in and the line, not where the line sits."""
+    return '%s\n%s' % (f['file'], ' '.join(f['text'].split()))
+
+
+def compare(found, frozen):
+    """Match on file plus text, in line order within a key. Returns (new, gone, moved)."""
+    cur, old = {}, {}
+    for f in sorted(found, key=lambda f: (f['file'], f['line'])):
+        cur.setdefault(tkey(f), []).append(f)
+    for f in sorted(frozen, key=lambda f: (f['file'], f['line'])):
+        old.setdefault(tkey(f), []).append(f)
+    new, gone, moved = [], [], []
+    for k in set(cur) | set(old):
+        c, o = cur.get(k, []), old.get(k, [])
+        for a, b in zip(c, o):
+            if a['line'] != b['line']:
+                moved.append((b, a))
+        new.extend(c[len(o):])
+        gone.extend(o[len(c):])
+    return new, gone, moved
+
+
+def self_test():
+    """Plant each fault in the matching and watch it be reported as that fault, not as another."""
+    f = lambda line, text, file='.github/workflows/a.yml': {'file': file, 'line': line, 'text': text, 'why': 'x'}
+    cases = [
+        ('moved line is not a new finding',
+         [f(197, 'X=$(foo | tee out.txt)')], [f(149, 'X=$(foo | tee out.txt)')], 0, 0, 1),
+        ('a new pipeline is a new finding',
+         [f(10, 'A=$(a | tee a.txt)'), f(20, 'B=$(b | tee b.txt)')],
+         [f(10, 'A=$(a | tee a.txt)')], 1, 0, 0),
+        ('a frozen finding that went is gone',
+         [f(10, 'A=$(a | tee a.txt)')], [f(10, 'A=$(a | tee a.txt)'), f(30, 'C=$(c | tee c.txt)')], 0, 1, 0),
+        ('two identical lines, one removed, is one gone',
+         [f(10, 'X=$(foo | tee o.txt)')], [f(10, 'X=$(foo | tee o.txt)'), f(20, 'X=$(foo | tee o.txt)')], 0, 1, 0),
+        ('the same text in another file is new, and the old one is gone',
+         [f(10, 'X=$(foo | tee o.txt)', '.github/workflows/b.yml')],
+         [f(10, 'X=$(foo | tee o.txt)', '.github/workflows/a.yml')], 1, 1, 0),
+    ]
+    failures = 0
+    for name, found, frozen, want_new, want_gone, want_moved in cases:
+        new, gone, moved = compare(found, frozen)
+        got = (len(new), len(gone), len(moved))
+        ok = got == (want_new, want_gone, want_moved)
+        print('  %-58s %s%s' % (name, got, '' if ok else '  FAILED (wanted %s)' % ((want_new, want_gone, want_moved),)))
+        failures += 0 if ok else 1
+    print('')
+    print('self-test: %s' % ('all cases behaved' if not failures else 'FAILED on %d case(s)' % failures))
+    return FAIL if failures else PASS
+
+
 def main(argv):
+    if '--self-test' in argv:
+        return self_test()
     workflows = os.path.join(ROOT, '.github', 'workflows')
     if not os.path.isdir(workflows):
         print('COULD-NOT-RUN: no .github/workflows here, so no pipeline was read')
@@ -123,30 +181,28 @@ def main(argv):
     for name in sorted(os.listdir(workflows)):
         if name.endswith(('.yml', '.yaml')):
             found.extend(findings_in(os.path.join(workflows, name)))
-    key = lambda f: '%s:%d' % (f['file'], f['line'])
-    current = {key(f): f for f in found}
-
     if '--write' in argv:
-        json.dump({'note': 'Frozen findings for lint-pipe-status.py. This list may only shrink.',
-                   'findings': [current[k] for k in sorted(current)]},
+        json.dump({'note': 'Frozen findings for lint-pipe-status.py, matched on file and text with the line as a hint. This list may only shrink.',
+                   'findings': sorted(found, key=lambda f: (f['file'], f['line']))},
                   open(BASE, 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
-        print('wrote %d frozen finding(s) to %s' % (len(current), os.path.relpath(BASE, ROOT)))
+        print('wrote %d frozen finding(s) to %s' % (len(found), os.path.relpath(BASE, ROOT)))
         return PASS
 
     if not os.path.isfile(BASE):
         print('COULD-NOT-RUN: the baseline %s is missing, so nothing was compared' % os.path.relpath(BASE, ROOT))
         return COULD_NOT_RUN
-    frozen = {key(f): f for f in json.load(open(BASE, encoding='utf-8'))['findings']}
-    new = [current[k] for k in sorted(current) if k not in frozen]
-    gone = [frozen[k] for k in sorted(frozen) if k not in current]
+    frozen = json.load(open(BASE, encoding='utf-8'))['findings']
+    new, gone, moved = compare(found, frozen)
+    for b, a in moved:
+        print('MOVED %s:%d -> %d  the same finding, with lines inserted above it; the baseline may keep its line or --write re-points it' % (a['file'], b['line'], a['line']))
     for f in new:
         print('NEW   %s:%d  %s\n      %s' % (f['file'], f['line'], f['why'], f['text']))
     for f in gone:
         print('GONE  %s:%d  a frozen finding is no longer there - remove it from the baseline so the list keeps shrinking' % (f['file'], f['line']))
     if new or gone:
-        print('RESULT: FAIL - %d new, %d stale, %d frozen' % (len(new), len(gone), len(frozen)))
+        print('RESULT: FAIL - %d new, %d stale, %d frozen, %d moved' % (len(new), len(gone), len(frozen), len(moved)))
         return FAIL
-    print('RESULT: PASS - %d frozen finding(s), none new, none stale. A pipeline whose status is used as a verdict names the command it is reading, or the step sets pipefail.' % len(frozen))
+    print('RESULT: PASS - %d frozen finding(s), none new, none stale, %d moved. A pipeline whose status is used as a verdict names the command it is reading, or the step sets pipefail.' % (len(frozen), len(moved)))
     return PASS
 
 
