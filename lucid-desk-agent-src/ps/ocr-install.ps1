@@ -26,7 +26,12 @@ function Probe {
     if ($engine) { $engineLang = [string]$engine.RecognizerLanguage.LanguageTag }
     return [ordered]@{ ok = [bool]($engine -ne $null -and $engineLang -eq $tag); create_ar = [bool]($engine -ne $null); engine_lang = $engineLang; available = $available; engine_error = $err }
   } catch {
-    return [ordered]@{ ok = $false; reason = 'probe_failed'; error = $_.Exception.Message }
+    # Which host could not load the engine is part of the finding: PowerShell 7 has no WinRT projection
+    # for [Windows.Media.Ocr.OcrEngine], so "probe_failed" under pwsh says nothing about the machine.
+    $psv = try { $PSVersionTable.PSVersion.ToString() } catch (e) { 'unknown' }
+    $edn = try { $PSVersionTable.PSEdition } catch (e) { 'unknown' }
+    $reason = if ("$edn" -eq 'Core') { 'winrt_unavailable_in_pwsh' } else { 'probe_failed' }
+    return [ordered]@{ ok = $false; reason = $reason; ps_version = $psv; ps_edition = $edn; error = $_.Exception.Message }
   }
 }
 

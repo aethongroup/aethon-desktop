@@ -65,7 +65,13 @@ jobs:
           git fetch --depth=1 origin main
           git checkout origin/main -- lucid-desk-agent-src
           $probe = 'lucid-desk-agent-src/ps/ocr-install.ps1'
-          $before = (pwsh -NoProfile -File $probe -Check | ConvertFrom-Json)
+          # Windows PowerShell 5.1, not pwsh. The probe reads the OCR engine through the WinRT type
+          # [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime], and PowerShell 7
+          # has no WinRT projection for it: on run 48667566933 the probe answered
+          # "Unable to find type [...OcrEngine...]" both before AND after Add-WindowsCapability exited 0, so
+          # the row could not say whether the pack was there. A probe that cannot load its own engine is a
+          # probe that cannot look, and it must not be mistaken for a machine without the pack.
+          $before = (powershell.exe -NoProfile -ExecutionPolicy Bypass -File $probe -Check | ConvertFrom-Json)
           Write-Host "ocr probe before: $($before | ConvertTo-Json -Compress)"
           if (-not $before.ok) {
             $cap = 'Language.OCR~~~ar-SA~0.0.1.0'
@@ -73,7 +79,7 @@ jobs:
             Add-WindowsCapability -Online -Name $cap
             Write-Host "Add-WindowsCapability exit: $LASTEXITCODE (printed, not trusted)"
           }
-          $after = (pwsh -NoProfile -File $probe -Check | ConvertFrom-Json)
+          $after = (powershell.exe -NoProfile -ExecutionPolicy Bypass -File $probe -Check | ConvertFrom-Json)
           Write-Host "ocr probe after: $($after | ConvertTo-Json -Compress)"
           # The row needs to know whether this machine could read at all, so it can say NOT MEASURED rather
           # than green or red about a thing it could not look at.
