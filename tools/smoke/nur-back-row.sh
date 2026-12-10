@@ -29,9 +29,13 @@ in_front() { adb shell dumpsys window 2>/dev/null | grep -q "$PKG/$PKG.MainActiv
 wait_for_text() { # <dump> <label>
   local out=$1 label=$2 waited=0 n=0
   while [ "$waited" -lt "$MAX_WAIT" ]; do
-    dump_ui "$out"
-    n=$(nodes "$out"); n=${n:-0}
-    if [ "$n" -ge 5 ]; then
+    # The app must be in front as well as have text: the launcher's own home screen is full of text,
+    # so a count alone would call a launcher a page.
+    if in_front; then
+      dump_ui "$out"
+      n=$(nodes "$out"); n=${n:-0}
+    fi
+    if [ "$n" -ge 5 ] && in_front; then
       echo "    $label: the page drew - $n text node(s) after ${waited}s"
       return 0
     fi

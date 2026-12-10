@@ -150,20 +150,30 @@ adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$ACT" >/dev/null 2>&1 || true
 # Wait for the page to have text in the tree, not for a clock: on 10 Dec a fixed ten-second sleep
 # dumped an empty page and the row reported NOT MEASURED for a wait that had simply expired.
-PAGE_WAIT=0
+# The wait has to require the app AND text. The launcher's home screen is full of text, so a dump
+# taken while the launcher is in front passes any text count - which is exactly how the first
+# version of this row reported a pass on a relaunch that had not happened.
+PAGE_WAIT=0; PAGE_OK=0; N=0
 while [ "$PAGE_WAIT" -lt 40 ]; do
-  dump_ui ev/home.xml
-  N=$(sig ev/home.xml | sed -n 's/^n=\([0-9]*\).*/\1/p')
-  [ "${N:-0}" -ge 5 ] && { echo "    the home page drew: ${N} text node(s) after ${PAGE_WAIT}s"; break; }
+  if in_front; then
+    dump_ui ev/home.xml
+    N=$(sig ev/home.xml | sed -n 's/^n=\([0-9]*\).*/\1/p')
+    if [ "${N:-0}" -ge 5 ]; then
+      PAGE_OK=1; echo "    the home page drew: ${N} text node(s) after ${PAGE_WAIT}s"; break
+    fi
+  fi
   sleep 2; PAGE_WAIT=$((PAGE_WAIT+2))
 done
-[ "${N:-0}" -ge 5 ] || echo "    NO TEXT after ${PAGE_WAIT}s in ev/home.xml (last dump had ${N:-0} text node(s)) - waited for the page, not for a clock"
+if [ "$PAGE_OK" = 0 ]; then
+  if in_front; then FRONT=yes; else FRONT=no; fi
+  echo "    NO PAGE after ${PAGE_WAIT}s: the app in front=$FRONT, last dump had ${N:-0} text node(s) - waited for the page, not for a clock"
+fi
 adb logcat -d > /tmp/nur-relaunch.log 2>/dev/null || true
 RELAUNCH_OK=1
 if [ "$FOCUS_READ" = no ]; then
   RELAUNCH_OK=0; NM=1
   echo "  NOT MEASURED: the window list could not be read after the relaunch (${FOCUS_WHY})"
-elif ! in_front; then
+elif [ "$PAGE_OK" = 0 ]; then
   # The relaunch itself did not come back. On 10 Dec the app's process went away about six seconds
   # into a second launch, with chromium's "tile memory limits exceeded" in the log and its WebView
   # sandbox process unbound straight after. That is the emulator running out of room for the page,
@@ -179,6 +189,10 @@ dump_ui ev/home.xml
 HOME_SIG=$(sig ev/home.xml)
 echo "    home page: $HOME_SIG"
 BACK_RC=0
+# A loop that breaks before its first round leaves BACK_RC at 0, and 0 is the pass code: the first
+# version of this row printed "PASS: two round trips" for a relaunch that never came back and zero
+# round trips taken. The state is set here, not left to the loop.
+[ "$RELAUNCH_OK" = 1 ] || BACK_RC=5
 for round in 1 2; do
   [ "$RELAUNCH_OK" = 1 ] || break
   CARD=$(python3 nur-android-src/gate/screen.py --first-card ev/home.xml 2>/dev/null)
