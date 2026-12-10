@@ -1,8 +1,6 @@
 {
   "_doc": "Every line in this tree that sets -e/-u/pipefail inside a script: block the runner splits into one sh -c per line, as they stood on 2026-12-10. This file may only shrink, and only in the commit that converts or deletes the block: a count below the baseline fails unless the drop is recorded, a `retired` entry says what the block guarded and where that thing went, and any line above the baseline fails as new. Rule 4 of tools/ci/lint-empty-verdict.py owns it.",
-  "files": {
-    ".github/workflows/sentrix-android-229-gate.yml": 1
-  },
+  "files": {},
   "retired": {
     ".github/workflows/apk-smoke-test.yml": "the emulator step's script: block, which carried set -u as its first line; its work is tools/device/apk_smoke_run.sh now, which runs under set -euo pipefail of its own and exits 3 when an input is missing",
     ".github/workflows/sentrix-android-src-gate.yml": "the emulator step's script: block, which carried two set -e lines 87 apart; its work is tools/device/sentrix_src_gate_run.sh now, under set -euo pipefail of its own, with VN, VC and the two keystore secrets read from the step env",
@@ -18,6 +16,7 @@
     ".github/workflows/sentrix-android-225-gate.yml": "the emulator step's script: block, which carried set -e as its first line; its work is tools/device/sentrix_225_run.sh now, under set -euo pipefail of its own",
     ".github/workflows/sentrix-android-226-gate.yml": "the emulator step's script: block, which carried set -e as its first line; its work is tools/device/sentrix_226_run.sh now, under set -euo pipefail of its own",
     ".github/workflows/sentrix-android-227-gate.yml": "the emulator step's script: block, which carried set -e as its first line; its work is tools/device/sentrix_227_run.sh now, under set -euo pipefail of its own",
-    ".github/workflows/sentrix-android-228-gate.yml": "the emulator step's script: block, which carried set -e as its first line; its work is tools/device/sentrix_228_run.sh now, under set -euo pipefail of its own"
+    ".github/workflows/sentrix-android-228-gate.yml": "the emulator step's script: block, which carried set -e as its first line; its work is tools/device/sentrix_228_run.sh now, under set -euo pipefail of its own",
+    ".github/workflows/sentrix-android-229-gate.yml": "the emulator step's script: block, which carried set -e as its first line; its work is tools/device/sentrix_229_run.sh now, under set -euo pipefail of its own"
   }
 }
