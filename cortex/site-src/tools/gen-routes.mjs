@@ -19,7 +19,9 @@ const pub = process.argv.includes('--check') ? 'public' : (process.argv[2] && !p
 const out = path.join(pub, '_routes.json');
 
 const exclude = ['/'];
-for (const e of fs.readdirSync(pub, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+// byte order, not localeCompare: the sort has to give the same answer on every machine, and a
+// locale-dependent one gave CI a different file from the one committed.
+for (const e of fs.readdirSync(pub, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
   if (e.name === '_routes.json' || e.name === '_headers') continue; // host config, not a served path
   exclude.push(e.isDirectory() ? `/${e.name}/*` : `/${e.name}`);
 }
@@ -31,8 +33,10 @@ if (routes.include.length + routes.exclude.length > 100) {
 }
 
 if (process.argv.includes('--check')) {
-  const have = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : '';
-  if (have !== text) {
+  let have = null;
+  try { have = JSON.parse(fs.readFileSync(out, 'utf8')); } catch { have = null; }
+  const same = have && JSON.stringify(have) === JSON.stringify(routes);
+  if (!same) {
     console.error(`FAIL: ${out} is not what the tree produces. Run: node tools/gen-routes.mjs`);
     process.exit(1);
   }
