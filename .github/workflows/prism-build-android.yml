@@ -40,6 +40,10 @@ on:
         description: versionCode the APK must carry (a whole number, higher than the last published)
         required: true
         type: string
+      repackage:
+        description: "true only when re-cutting the same payload. A repackage keeps the same version and is the only case where the version may repeat."
+        required: true
+        type: string
       publish:
         description: "Attach the built installers to the release. true publishes, false keeps them as artifacts only."
         required: true
@@ -139,6 +143,50 @@ jobs:
           [ -n "${SHA:-}" ] || { echo "FAIL: nothing was compared: SHA is empty, so /tmp/payload.tar.gz had nothing to be compared against"; exit 1; }
           test "$_got_tmp_payload_tar_gz" = "$SHA" || { echo "FAIL: the payload bytes on disk are not the ones the manifest names"; exit 1; }
 
+      - name: A release must carry something that changed, and a repackage keeps its version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          V="${{ inputs.version }}"
+          PAYLOAD="${{ inputs.payload_tag }}"
+          REPACK="${{ inputs.repackage }}"
+          MANIFEST_VERSION=$(jq -r '.version // empty' /tmp/manifest.json)
+          test -n "$MANIFEST_VERSION" || { echo "FAIL: the payload manifest states no version, so nothing can be compared"; exit 1; }
+          PREV=$(gh release list --repo ${{ github.repository }} --limit 500 --json tagName,createdAt,isDraft \
+                 --jq '[.[] | select(.tagName|test("^prism-android-v")) | select(.isDraft==false)] | sort_by(.createdAt) | last | .tagName // ""')
+          if [ -z "$PREV" ]; then echo "no previous published PRISM Android release; nothing to compare"; exit 0; fi
+          rm -rf /tmp/prev && mkdir -p /tmp/prev
+          gh release download "$PREV" --repo ${{ github.repository }} --pattern '*.apk' --dir /tmp/prev --clobber
+          PREV_APK=$(ls /tmp/prev/*.apk | head -1)
+          unzip -p "$PREV_APK" assets/build-identity.json > /tmp/prev-ident.json
+          PREV_PAYLOAD=$(jq -r '.payload // empty' /tmp/prev-ident.json)
+          PREV_VERSION=$(jq -r '.versionName // empty' /tmp/prev-ident.json)
+          test -n "$PREV_PAYLOAD" -a -n "$PREV_VERSION" || { echo "FAIL: $PREV carries no readable build-identity.json, so this run cannot tell whether anything changed"; exit 1; }
+          echo "previous published: $PREV payload $PREV_PAYLOAD version $PREV_VERSION"
+          echo "this run:           $PAYLOAD version $V (the payload's manifest says $MANIFEST_VERSION)"
+          if [ "$MANIFEST_VERSION" != "$V" ] && [ "$REPACK" != "true" ]; then
+            echo "FAIL: the payload is version $MANIFEST_VERSION and this run would stamp $V. A number that moves without a payload is a repackage; declare repackage=true, or cut a payload that carries $V."
+            exit 1
+          fi
+          if [ "$PAYLOAD" = "$PREV_PAYLOAD" ]; then
+            if [ "$REPACK" != "true" ]; then
+              echo "FAIL: this run would publish payload $PAYLOAD again, byte-identical to $PREV. Nothing changed, so the version must not move. Land a payload, or declare repackage=true."
+              exit 1
+            fi
+            if [ "$V" != "$PREV_VERSION" ]; then
+              echo "FAIL: a repackage is the same product, so it keeps version $PREV_VERSION; this run would stamp $V."
+              exit 1
+            fi
+            echo "declared repackage of $PAYLOAD at $PREV_VERSION - allowed, and the version does not move"
+          else
+            if [ "$REPACK" = "true" ]; then
+              echo "FAIL: repackage=true was declared but the payload changed ($PREV_PAYLOAD -> $PAYLOAD). A new payload is a release, not a repackage."
+              exit 1
+            fi
+            echo "payload changed: $PREV_PAYLOAD -> $PAYLOAD"
+          fi
       - name: Put the payload's app/ into the wrapper and check what landed
         shell: bash
         run: |
@@ -187,30 +235,26 @@ jobs:
           # The build stamp has to be visible inside the app, not only in the manifest: the About surface
           # reads this meta tag, so a payload without it ships an app that cannot say what it is.
           grep -q "name=\"build\" content=\"$BUNDLED\"" prism-android-src/app/src/main/assets/index.html || { echo "FAIL: the bundled index.html does not carry <meta name=\"build\" content=\"$BUNDLED\">, so the app cannot show which web build it is"; exit 1; }
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 4 -o /tmp/site.html "$SITE/" || { echo "FAIL: could not read $SITE to compare builds"; exit 1; }
-          # A content id (v1ea339d) is letters as well as digits; the counter ids this once read were all
-          # digits. Both shapes are read here, and the comparison below keeps ordering for counters.
-          LIVE=$(grep -oE 'name="build" content="v[0-9a-z]+"' /tmp/site.html | head -1 | grep -oE 'v[0-9a-z]+')
-          test -n "$LIVE" || { echo "FAIL: $SITE carries no build stamp, so this build cannot be shown to match it"; exit 1; }
-          echo "payload web build: $BUNDLED; site build: $LIVE"
-          BN=$(echo "${BUNDLED#v}" | grep -E '^[0-9]+$' || true)
-          LN2=$(echo "${LIVE#v}" | grep -E '^[0-9]+$' || true)
-          if [ -n "$BN" ] && [ -n "$LN2" ]; then
-            if [ "$BN" -lt "$LN2" ]; then
-              echo "FAIL: this APK would carry web build $BUNDLED while $SITE serves $LIVE, so the app would be older than the site. Cut a payload from the current web tree."
-              exit 1
-            fi
-          else
-            # Content ids are the tree's own bytes, so there is no older or newer between them: a payload
-            # packed from a different tree than the one the site serves is simply not this site.
-            test "$BUNDLED" = "$LIVE" || { echo "FAIL: this APK would carry web build $BUNDLED while $SITE serves $LIVE, so the app would not be the page the site is serving. Cut a payload from the current web tree."; exit 1; }
-          fi
-          # A build number is a claim; the bytes are the page. The app must carry the file the site is
-          # serving right now, not a page that merely says the same version number.
-          SITE_SHA=$(sha256sum /tmp/site.html | cut -d' ' -f1)
-          APP_SHA=$(sha256sum prism-android-src/app/src/main/assets/index.html | cut -d' ' -f1)
-          test "$APP_SHA" = "$SITE_SHA" || { echo "FAIL: the page inside this APK is not the page $SITE serves ($APP_SHA vs $SITE_SHA), so the app would ship a different app than the site"; exit 1; }
-          echo "parity ok: the app carries the web build the site serves, page sha256 $SITE_SHA, and says so in its own About surface"
+          # Parity is retrievability, not currency (ruling 15:30, 10 Dec 2026). A site deploy after the
+          # cut must not invalidate a shipped APK, and an APK must not carry a payload nobody can fetch.
+          # The payload's immutable address is its release asset, hash-pinned in the manifest proven above.
+          # NAME and SHA are read from the manifest here rather than inherited from the payload step: a
+          # step is its own shell, so the block as specified would have curled $BASE/ with both empty and
+          # failed every run. Same two expressions the payload step uses, in the step that needs them.
+          NAME=$(jq -r '.assets.desktop.name // .assets.android.name // .assets.source.name // empty' /tmp/manifest.json)
+          SHA=$(jq -r '.assets.desktop.sha256 // .assets.android.sha256 // .assets.source.sha256 // empty' /tmp/manifest.json)
+          test -n "$NAME" -a -n "$SHA" || { echo "FAIL: the manifest names no payload tarball, so nothing can be proved retrievable"; exit 1; }
+          BASE="https://github.com/${{ github.repository }}/releases/download/${{ inputs.payload_tag }}"
+          rm -f /tmp/payload-again.tar.gz
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 4 -o /tmp/payload-again.tar.gz "$BASE/$NAME" \
+            || { echo "FAIL: the payload is not retrievable at $BASE/$NAME, so this APK would carry a page nobody can fetch"; exit 1; }
+          AGAIN=$(sha256sum /tmp/payload-again.tar.gz | cut -d' ' -f1)
+          test "$AGAIN" = "$SHA" || { echo "FAIL: the payload at its immutable address hashes to $AGAIN, not the manifest's $SHA"; exit 1; }
+          echo "payload $BUNDLED is retrievable at $BASE/$NAME, sha256 $AGAIN"
+          # Recorded, not gated: what the site happened to be serving when this was cut. A site deploy
+          # afterwards is a deploy, not a defect in this APK.
+          LIVE=$(curl -fsSL "$SITE/" 2>/dev/null | grep -oE 'name="build" content="v[0-9a-z]+"' | head -1 | grep -oE 'v[0-9a-z]+' || true)
+          echo "note: the site was serving ${LIVE:-unreadable} at cut time; the APK is pinned to $BUNDLED at its own address"
 
       - name: The versionCode must be higher than anything already published
         shell: bash
@@ -486,7 +530,15 @@ jobs:
           # APK this run built - not from the workflow's inputs, which can disagree with it.
           python3 tools/check-versioncode.py --apk "$APK"
           python3 tools/release/apk-signing-audit.py --require-installable "$APK"
-          gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create "${{ inputs.tag }}" --repo ${{ github.repository }} --target "${{ github.sha }}" --title "PRISM Android ${{ inputs.version }}" --notes "PRISM ${{ inputs.version }} for Android, built from ${{ inputs.payload_tag }}."
+          # A release is created as a draft and stays one until every check has passed (job promote).
+          # 1.0.117 and 1.0.119 were published and then failed close-the-door; 1.0.118 was published
+          # with its own provenance step red. A check that runs after the artefact is public is not a gate.
+          # A re-run re-drafts the tag first, so the file at the public URL is never an older attempt's.
+          if gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} >/dev/null 2>&1; then
+            gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft
+          else
+            gh release create "${{ inputs.tag }}" --repo ${{ github.repository }} --draft --target "${{ github.sha }}" --title "PRISM Android ${{ inputs.version }}" --notes "PRISM ${{ inputs.version }} for Android, built from ${{ inputs.payload_tag }}."
+          fi
           # --target pins the tag to the commit this run built. Without it the tag lands on whatever the
           # default branch is at the moment the release is created, and main moves during a six minute
           # build: 1.0.118's tag named 9c84a2be while the APK inside it said it was built from 5f39fee1,
@@ -541,8 +593,38 @@ jobs:
   # cut by a workflow does not start the `release: published` chain that would regenerate it, so the
   # publish job asks for it here and refuses to go green until the door agrees. Measured 2026-12-10:
   # prism-android v1.0.113 was published and the door served 1.0.112 until it was dispatched by hand.
-  close-the-door:
+  # The artefact is invisible until this job runs, and this job only runs when every check in `android`
+  # passed. Red run, no downloadable build - that is the whole point of a gate.
+  promote:
     needs: android
+    if: ${{ inputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Promote the draft, then prove the public file is the built file
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft=false
+          DRAFT=$(gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} --json isDraft --jq .isDraft)
+          test "$DRAFT" = "false" || { echo "FAIL: the release is still a draft after promotion"; exit 1; }
+          rm -rf /tmp/pub && mkdir -p /tmp/pub
+          gh release download "${{ inputs.tag }}" --repo ${{ github.repository }} \
+            --pattern '*.apk' --pattern '*.apk.sha256' --dir /tmp/pub --clobber
+          PUB=$(ls /tmp/pub/*.apk | head -1)
+          SUMF=$(ls /tmp/pub/*.apk.sha256 | head -1)
+          test -n "$PUB" -a -n "$SUMF" || { echo "FAIL: the public release carries no APK or no .sha256 beside it"; exit 1; }
+          WANT=$(cut -d' ' -f1 "$SUMF" | head -1)
+          GOT=$(sha256sum "$PUB" | cut -d' ' -f1)
+          test -n "$WANT" || { echo "FAIL: nothing was compared: the .sha256 asset is empty"; exit 1; }
+          test "$GOT" = "$WANT" || { echo "FAIL: the public APK ($GOT) is not the file the release's own sha256 names ($WANT)"; exit 1; }
+          echo "promoted and proved public: $(basename "$PUB") $GOT"
+  close-the-door:
+    needs: promote
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -556,6 +638,25 @@ jobs:
         with:
           node-version: 22
       - name: The door hands out the build that was just published
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node tools/release/door-reconcile.mjs --fix --expect prism/android=${{ inputs.tag }}
+        run: |
+          set -e
+          # The redirect carries a 60-second cache, and the door page is regenerated by a separate
+          # workflow. A single read a few seconds after promotion is a race, not a check: 1.0.117 and
+          # 1.0.119 both failed here while /latest/prism/android already answered the new tag when read
+          # two minutes later. So wait for the cache rather than downgrading the check.
+          for i in 1 2 3 4 5 6 7 8; do
+            if node tools/release/door-reconcile.mjs --fix --expect prism/android=${{ inputs.tag }}; then
+              echo "door agrees on attempt $i"
+              exit 0
+            fi
+            echo "  door has not caught up yet (attempt $i of 8) - the redirect is cached for 60s, waiting"
+            sleep 60
+          done
+          # A public build whose door points somewhere else is worse than no release: the page a user
+          # lands on hands them a different version than the one just cut. Put it back out of sight.
+          echo "FAIL: the door still does not hand out ${{ inputs.tag }}; demoting the release to a draft so no public build has a broken door"
+          gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft
+          exit 1
