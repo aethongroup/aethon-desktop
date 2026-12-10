@@ -23,8 +23,15 @@ read_route() {  # os -> the route's JSON on stdout, empty when it does not answe
   curl -fsS -m 20 "$H/version/cortex/$1" 2>/dev/null || true
 }
 
+# Windows publishes one tag per build, so its route says "<version>-r<N>" on cortex-desktop-v<version>-r<N>.
+# WIN_TAG is the exact tag the gate verified; an older -r build of the same version is not accepted.
+WIN_TAG="${WIN_TAG:-}"
+test -n "$WIN_TAG" || { echo "FAIL: WIN_TAG is required: the route check has to know which Windows build the gate verified"; exit 1; }
+WIN_VERSION="$VERSION-r${WIN_TAG##*-r}"
 fail=0
 for os in windows linux mac; do
+  want_v="$VERSION"; want_t="$TAG"
+  [ "$os" = windows ] && { want_v="$WIN_VERSION"; want_t="$WIN_TAG"; }
   expect="present"
   [ "$os" = "$ALLOW" ] && expect="absent"
   got=""; ok=0
@@ -34,7 +41,7 @@ for os in windows linux mac; do
     t=$(echo "$got" | jq -r '.tag // empty' 2>/dev/null || true)
     f=$(echo "$got" | jq -r '.file // empty' 2>/dev/null || true)
     if [ "$expect" = "present" ]; then
-      if [ "$v" = "$VERSION" ] && [ "$t" = "$TAG" ] && [ -n "$f" ]; then ok=1; break; fi
+      if [ "$v" = "$want_v" ] && [ "$t" = "$want_t" ] && [ -n "$f" ]; then ok=1; break; fi
       echo "$os check $i: $H/version/cortex/$os -> ${v:-<no answer>} ${t:-} ${f:-}"
     else
       # Absent: settled as soon as the route answers something that is not this version.
@@ -45,9 +52,9 @@ for os in windows linux mac; do
   done
   if [ "$expect" = "present" ]; then
     if [ "$ok" = 1 ]; then
-      echo "PASS: /version/cortex/$os hands out $f for $VERSION ($TAG)"
+      echo "PASS: /version/cortex/$os hands out $f for $want_v ($want_t)"
     else
-      echo "FAIL: /version/cortex/$os never reported $VERSION on $TAG; last answer was ${v:-<none>} ${t:-} ${f:-}"
+      echo "FAIL: /version/cortex/$os never reported $want_v on $want_t; last answer was ${v:-<none>} ${t:-} ${f:-}"
       fail=1
     fi
   else

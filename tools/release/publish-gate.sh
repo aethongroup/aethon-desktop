@@ -46,10 +46,13 @@ echo "on $TAG:"; cat assets.txt
 winpats=( '\.exe$' '\.exe\.sha256$' )
 linuxpats=( '\.AppImage$' '\.AppImage\.sha256$' '\.deb$' '\.deb\.sha256$' )
 macpats=( '\.dmg$' '-mac\.sha256$' )
+# Windows is not on the version tag: its workflow publishes one tag per build, cortex-desktop-v<version>-r<N>,
+# and that tag is the source of truth for the Windows binary. It is verified on its own below, never copied
+# onto this tag, because a copy could name a different commit than the build it came from.
 if [ "$ALLOW" = "mac" ]; then
-  required=( "${winpats[@]}" "${linuxpats[@]}" )
+  required=( "${linuxpats[@]}" )
 else
-  required=( "${winpats[@]}" "${linuxpats[@]}" "${macpats[@]}" )
+  required=( "${linuxpats[@]}" "${macpats[@]}" )
 fi
 
 # Before asking whether an asset is there, ask whether the question can ever be answered yes. A
@@ -69,7 +72,7 @@ done < <(gh release list --repo "$REPO" --limit 400 --json tagName,isDraft \
            --jq '[.[]|select(.isDraft==false)|.tagName|select(startswith("cortex-desktop-v"))]|.[0:12][]' || true)
 if [ "$nsample" -gt 0 ]; then
   echo "checked $nsample published releases for the names this product writes"
-  for pat in "${required[@]}"; do
+  for pat in "${required[@]}" "${winpats[@]}"; do
     if ! grep -qE -- "$pat" sample.txt; then
       echo "--- names those releases carry:"; sort -u sample.txt
       echo "FAIL: no release this product has published carries a name matching '$pat'. This gate can never pass: it would leave every release a draft however many legs publish. Nothing is published on a gate that cannot pass."
@@ -90,12 +93,53 @@ if [ "$ALLOW" = "mac" ]; then
   done
 fi
 
+# --- Windows: the exact per-build tag, its source commit, and its asset against its sidecar.
+# Only the newest -r tag for this version is accepted. An older build of the same version is a different
+# binary and is not what this release is finishing.
+vre=$(printf '%s' "$VERSION" | sed 's/\./\\./g')
+WTAGS=$(gh release list --repo "$REPO" --limit 400 --json tagName,isDraft \
+  --jq '.[]|select(.isDraft==false)|.tagName' | grep -E "^cortex-desktop-v${vre}-r[0-9]+\$" || true)
+WTAG=""
+if [ -n "$WTAGS" ]; then
+  WTAG=$(printf '%s\n' "$WTAGS" | sed -E 's/.*-r([0-9]+)$/\1 &/' | sort -n | tail -1 | cut -d' ' -f2)
+  [ "$(printf '%s\n' "$WTAGS" | wc -l | tr -d ' ')" -gt 1 ] && echo "older Windows builds of $VERSION exist and are not accepted: $(printf '%s\n' "$WTAGS" | grep -vxF "$WTAG" | tr '\n' ' ')"
+fi
+winfail=""
+if [ -z "$WTAG" ]; then
+  winfail=waiting
+  echo "WAITING: no published Windows release cortex-desktop-v$VERSION-r<N> yet"
+else
+  WN="${WTAG##*-r}"
+  gh release view "$WTAG" --repo "$REPO" --json assets,body,isDraft --jq '.assets[].name' > wassets.txt
+  exe="CORTEX-Setup-$VERSION-$WN.exe"
+  grep -qxF "$exe" wassets.txt && grep -qxF "$exe.sha256" wassets.txt || {
+    echo "FAIL: $WTAG does not carry exactly $exe and $exe.sha256 (it carries: $(tr '\n' ' ' < wassets.txt))"; exit 1; }
+  mkdir -p wdl
+  gh release download "$WTAG" --repo "$REPO" --pattern "$exe" --pattern "$exe.sha256" -D wdl --clobber
+  want=$(awk '{print $1}' "wdl/$exe.sha256" | head -1)
+  got=$(sha256sum "wdl/$exe" | awk '{print $1}')
+  [ -n "$want" ] && [ "$want" = "$got" ] || { echo "FAIL: $exe hashes to $got and its sidecar says ${want:-nothing}"; exit 1; }
+  # Source commit: the commit the tag points at must carry this version and the same web build the
+  # release says it packaged. Read from the tag's own commit, not from main.
+  WC=$(gh api "repos/$REPO/git/ref/tags/$WTAG" --jq .object.sha) || { echo "FAIL: cannot read the commit $WTAG points at"; exit 1; }
+  WTYPE=$(gh api "repos/$REPO/git/ref/tags/$WTAG" --jq .object.type)
+  [ "$WTYPE" = "commit" ] || { echo "FAIL: $WTAG points at a $WTYPE, not a commit"; exit 1; }
+  CV=$(git -C "$HERE/../.." show "$WC:cortex/desk-src/package.json" 2>/dev/null | jq -r .version) || CV=""
+  [ "$CV" = "$VERSION" ] || { echo "FAIL: the commit $WC behind $WTAG carries CORTEX desktop ${CV:-<unreadable>}, not $VERSION"; exit 1; }
+  CB=$(git -C "$HERE/../.." show "$WC:cortex/site-src/public/version.json" 2>/dev/null | jq -r .build) || CB=""
+  RB=$(gh release view "$WTAG" --repo "$REPO" --json body --jq .body | grep -oE 'packages live web build `[^`]+`' | head -1 | sed -E 's/.*`([^`]+)`.*/\1/')
+  [ -n "$RB" ] || { echo "FAIL: $WTAG's notes do not say which web build the installer packages"; exit 1; }
+  [ "$CB" = "$RB" ] || { echo "FAIL: $WTAG packages web build $RB but its commit's site tree is $CB"; exit 1; }
+  echo "Windows: $WTAG, commit $WC, $exe matches its sidecar ($got), version $CV, web build $RB"
+  [ -z "${GITHUB_OUTPUT:-}" ] || echo "windows_tag=$WTAG" >> "$GITHUB_OUTPUT"
+fi
+
 missing=()
 for pat in "${required[@]}"; do
   grep -qE -- "$pat" assets.txt || missing+=( "$pat" )
 done
-if [ "${#missing[@]}" -gt 0 ]; then
-  echo "WAITING: $TAG carries no asset matching: ${missing[*]}"
+if [ "${#missing[@]}" -gt 0 ] || [ -n "$winfail" ]; then
+  echo "WAITING: $TAG carries no asset matching: ${missing[*]:-<none>}${winfail:+; Windows is not published}"
   echo "Nothing is published and nothing is wrong with this gate: every pattern above names a file this product has published before, so a leg has simply not published to $TAG yet. Re-run this when it has."
   exit 3
 fi

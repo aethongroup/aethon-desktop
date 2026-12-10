@@ -38,8 +38,11 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the gate reads the commit each platform tag points at
 
       - name: Publish the tag only when every required platform is on it
+        id: gate
         shell: bash
         env:
           ALLOW: ${{ inputs.allow_missing }}
@@ -56,6 +59,7 @@ jobs:
         shell: bash
         env:
           ALLOW: ${{ inputs.allow_missing }}
+          WIN_TAG: ${{ steps.gate.outputs.windows_tag }}
         run: |
           set -euo pipefail
           VERSION="${{ inputs.version }}"
