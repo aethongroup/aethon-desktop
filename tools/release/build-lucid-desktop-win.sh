@@ -190,6 +190,13 @@ echo "electron-builder: $EB_FLAGS"
 for a in 1 2 3; do (npx --yes electron-builder@25.1.8 $EB_FLAGS) && break; echo "retry $a"; sleep 15; done
 ls -l dist
 ls dist/*.exe >/dev/null || { echo 'FAIL: no installer was built'; exit 1; }
+# The packaged app, not the tree that fed it: agent-client.js spawns the desk agent from
+# resources/agent, and extraResources is what puts the copy made above there. electron-builder treats a
+# missing extraResources source as a warning, so a shell that ships without its hands looks like a
+# successful build. Name the missing directory here, where the packaging step is still the suspect,
+# instead of leaving the drain row below to report it as an app that will not answer.
+test -f work/dist/win-unpacked/resources/agent/src/index.js || { echo "FAIL: the packaged app has no resources/agent/src/index.js, so the shell would start with no agent to operate the machine"; exit 1; }
+echo "PASS: the packaged app carries its desk agent at resources/agent/src/index.js"
 cd ..
 mkdir -p ev
 npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
