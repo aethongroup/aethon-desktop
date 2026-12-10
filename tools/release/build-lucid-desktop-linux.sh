@@ -52,6 +52,17 @@ test "$_ver_lucid_build_linux" = "$VERSION" || { echo "FAIL: the payload's packa
 # The shell must come from the same payload as the web tree. The gate on the updater's test
 # hooks lives in main.js; a shell taken from the gate branch would ship the ungated one.
 cp /tmp/p/main.js work/main.js && cp /tmp/p/preload.js work/preload.js
+# agent-client.js is required by main.js at its first line of work, and nothing copied it here. Run
+# 48674949067 died with "Cannot find module './agent-client'" from resources/app.asar/main.js, so the
+# main process threw before any window existed and the row read "no app window" - the same failure the
+# Windows script fixed in 48669826387. The packaged app is checked for it below as well, because a copy
+# that does not reach the asar is the same defect one step later.
+cp /tmp/p/agent-client.js work/agent-client.js || { echo "FAIL: the payload carries no agent-client.js, so the shell would require a file that is not there"; exit 1; }
+_got_work_agent_client_js="$(sha256sum work/agent-client.js | cut -d' ' -f1 || true)"
+_want_work_agent_client_js="$(jqr '.desktop_files["agent-client.js"]' /tmp/manifest.json || true)"
+[ -n "${_got_work_agent_client_js}" ] || { echo "FAIL: nothing was compared: work/agent-client.js gave no hash (it was missing or unreadable)"; exit 1; }
+[ -n "${_want_work_agent_client_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for work/agent-client.js"; exit 1; }
+test "$_got_work_agent_client_js" = "$_want_work_agent_client_js" || { echo "FAIL: work/agent-client.js is not the payload's agent-client.js"; exit 1; }
 _got_work_main_js="$(sha256sum work/main.js | cut -d' ' -f1 || true)"
 _want_work_main_js="$(jqr '.desktop_files["main.js"]' /tmp/manifest.json || true)"
 [ -n "${_got_work_main_js}" ] || { echo "FAIL: nothing was compared: work/main.js gave no hash (it was missing or unreadable)"; exit 1; }
@@ -129,6 +140,10 @@ ls work/dist/*.deb >/dev/null || { echo 'FAIL: the deb was not built'; exit 1; }
 # report it as an app that will not answer.
 test -f work/dist/linux-unpacked/resources/agent/src/index.js || { echo "FAIL: the packaged app has no resources/agent/src/index.js, so the shell would start with no agent to operate the machine"; exit 1; }
 echo "PASS: the packaged app carries its desk agent at resources/agent/src/index.js"
+# The module main.js requires has to be inside the asar, not only in work/: a file that is copied into
+# the build directory and then left out of the package is exactly what "no app window" looked like.
+npx --yes asar list work/dist/linux-unpacked/resources/app.asar 2>/dev/null | grep -qx '/agent-client.js' || { echo "FAIL: the packaged app.asar has no agent-client.js, so main.js would die at require('./agent-client') before any window exists"; exit 1; }
+echo "PASS: the packaged app.asar carries agent-client.js, the module main.js requires"
 sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils libfuse2 openbox || true
 Xvfb :99 -screen 0 1280x800x24 > /tmp/xvfb.log 2>&1 &
 export DISPLAY=:99
