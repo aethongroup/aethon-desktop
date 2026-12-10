@@ -27,7 +27,10 @@ log_alive() {
 set -euo pipefail
 mkdir -p ev
 
-APK=$(ls CORTEX-Android-*.apk | head -1)
+# `|| true` because `ls` exits 2 when nothing matched, and under set -e with pipefail that killed the gate
+# here - before anything could say there was no APK to install, which is the only thing that happened.
+APK=$(ls CORTEX-Android-*.apk 2>/dev/null | head -1 || true)
+[ -n "$APK" ] || { echo "FAIL: no CORTEX-Android-*.apk in $(pwd), so there is nothing to install and nothing below is about the app"; exit 1; }
 # The package is the APK's own, read from its binary manifest by gate-port/apk-package.py and passed in.
 # A hardcoded id is a default with the evidence removed: the install, the launch, the grants and every
 # comparison below would be about a package that may not be the one under test, and the run would still
