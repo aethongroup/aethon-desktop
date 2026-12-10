@@ -727,11 +727,16 @@ STRIP_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/n
 # be judged at that rate, only blamed. So the launch rows refuse with the rate in the reason instead
 # of going red: a red must mean the product failed, never that the box was busy.
 LAUNCH_RATE_MAX=800
-LAUNCH_MACHINE=unread
-case "${STRIP_RATE:-}" in
-  ''|*[!0-9]*) LAUNCH_MACHINE=unread ;;
-  *) if [ "$STRIP_RATE" -gt "$LAUNCH_RATE_MAX" ]; then LAUNCH_MACHINE=starved; else LAUNCH_MACHINE=ok; fi ;;
-esac
+# No default stands in for a rate that was not read: an empty read is its own state, `unread`, and the
+# launch rows refuse on it. A fallback here would be a plausible number nobody measured.
+if [ -z "$STRIP_RATE" ]; then
+  LAUNCH_MACHINE=unread
+else
+  case "$STRIP_RATE" in
+    *[!0-9]*) LAUNCH_MACHINE=unread ;;
+    *) if [ "$STRIP_RATE" -gt "$LAUNCH_RATE_MAX" ]; then LAUNCH_MACHINE=starved; else LAUNCH_MACHINE=ok; fi ;;
+  esac
+fi
 echo "machine: the strip sampled at ${STRIP_RATE:-unread} ms/frame (bound for judging a launch: ${LAUNCH_RATE_MAX} ms), so the launch rows are ${LAUNCH_MACHINE}" 
 echo "--- cold start, measured on the app's own main thread"
 bash almahdy-android-src/gate/mainthread-start.sh | tee /tmp/mainthread-start.out || true
@@ -739,7 +744,7 @@ MAINTHREAD_MS=$(sed -n 's/^MAINTHREAD_MS=//p' /tmp/mainthread-start.out 2>/dev/n
 CS_RC=0
 python3 almahdy-android-src/gate/coldstart-verdict.py \
   --mainthread-ms "${MAINTHREAD_MS:-}" --ceiling-ms "${COLDSTART_CEILING_MS:-4000}" \
-  --strip-ms-per-frame "${STRIP_RATE:-}" --strip-frames "$STRIP_FRAMES" || CS_RC=$?
+  --strip-ms-per-frame "$STRIP_RATE" --strip-frames "$STRIP_FRAMES" || CS_RC=$?
 case "$CS_RC" in
   0) : ;;
   1) fail "the app's main thread was blocked past the ${COLDSTART_CEILING_MS:-4000} ms cold-start ceiling" ;;
