@@ -100,6 +100,23 @@ adb shell am start -n "$ACT" --ez aethon_console_probe true --ez nur_audio_probe
 # that, and this is the only moment it is on the glass.
 sleep 0.4
 shot 00-cover-before-commit
+# A mark that is drawn in its own background's colour, or not drawn at all, passes every check that
+# only asks whether the element exists. This asks the pixels, and says which of the two happened.
+mark_row() { # $1 shot name, $2 what it is
+  if [ ! -s "ev/$1.png" ]; then
+    unmeasured "no screenshot to read for $2, so whether its mark is visible was not measured"
+    return
+  fi
+  OUT=$(python3 nur-android-gate/pxmark.py "ev/$1.png" 2>&1); RC=$?
+  note "$2: $(printf '%s' "$OUT" | head -1)"
+  case "$RC" in
+    0) note "PASS: $2 shows a mark that is not its own field colour" ;;
+    3) fail "$2 has nothing drawn in the middle: $(printf '%s' "$OUT" | tail -1)" ;;
+    1) fail "$2 draws its mark in the field's own colour: $(printf '%s' "$OUT" | tail -1)" ;;
+    *) unmeasured "$2 could not be read from the screenshot: $(printf '%s' "$OUT" | tail -1)" ;;
+  esac
+}
+mark_row 00-cover-before-commit "the launch cover"
 SHOWN=''
 for i in $(seq 1 80); do
   adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true
@@ -148,6 +165,7 @@ else
   esac
 fi
 shot 01-at-commit
+mark_row 01-at-commit "the page's own splash"
 settle_shot 01b-home-settled 60
 SETTLE=$(cat /tmp/01b-home-settled.ms 2>/dev/null || echo none)
 PAINT=$(grep -oE 'pagepaint ms=[0-9]+' "$LOG" | tail -1 | sed 's/.*ms=//')
