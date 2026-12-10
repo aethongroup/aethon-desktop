@@ -22,6 +22,14 @@
  *     --product sentrix --os windows,linux,mac
  *   node tools/release/updater-host-check.mjs --state '{"available":false,"current":"2.2.24","latest":"2.2.13"}'
  *
+ * Known absences, noted 2026-12-10 so they read as gaps rather than oversights. There is no
+ * in-app half for Android: ident-android.yml asserts the route (version and sha256) at workflow
+ * level, but nothing drives the installed app's own update check, and that needs an emulator
+ * flow rather than a predicate. And the two Android hosts are not the same host: the app asks
+ * datum-dl.pages.dev (android/sentrix/src/app/sentrix/AethonUpdate.java:33), the static feed,
+ * while the workflow reads aethon-dl first with pages.dev as its fallback. Both answer today;
+ * only one of them is what the app asks.
+ *
  * Exit: 0 every route answered with a version; 1 the host or a route did not answer (the
  * message names the host, the URL and what came back); 2 the host could not be read out
  * of the source. 2 is never 0: a check that cannot tell "not named" from "no host" is the
