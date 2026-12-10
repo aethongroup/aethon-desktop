@@ -6,7 +6,6 @@
     ".github/workflows/prism-android-1051-gate.yml": 1,
     ".github/workflows/prism-android-1052-gate.yml": 1,
     ".github/workflows/retired-eon-android-1123b-gate.yml": 1,
-    ".github/workflows/retired-eon-android-1127-gate.yml": 1,
     ".github/workflows/retired-eon-android-124-gate.yml": 1,
     ".github/workflows/sentrix-android-2211-cover.yml": 1,
     ".github/workflows/sentrix-android-222-gate.yml": 1,
