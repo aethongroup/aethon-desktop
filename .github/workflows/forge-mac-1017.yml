@@ -32,7 +32,18 @@ jobs:
         run: |
           set -e
           mkdir -p work && cp -r forge-desk-src/. work/
-          gh release download packs-forge-1.0.17 --repo "$GITHUB_REPOSITORY" --pattern 'packs.tar.gz' --pattern 'packs.tar.gz.sha256' --pattern 'manifest.json' --dir /tmp/pk --clobber
+          # Which pack release to build with is one value, in products.json, read here rather than typed.
+          # Packs move on their own version, so this is not the app version and must not follow it; but a pin
+          # that only exists on this line turns a pack bump into an edit here and a wrong pin into a 404 in
+          # the middle of a build. A missing release now fails before anything is downloaded, and names it.
+          PACKS=$(node -e "const p=require('./tools/release/products.json');const v=p.forge&&p.forge.packs_release;if(!v){console.error('FAIL: tools/release/products.json has no forge.packs_release, so this build does not know which pack release to use');process.exit(1)}process.stdout.write(v)")
+          gh release view "$PACKS" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || {
+            echo "FAIL: the pack release $PACKS does not exist in $GITHUB_REPOSITORY."
+            echo "      Packs are versioned on their own. Point forge.packs_release in tools/release/products.json at a release that exists."
+            exit 1
+          }
+          echo "building with $PACKS"
+          gh release download "$PACKS" --repo "$GITHUB_REPOSITORY" --pattern 'packs.tar.gz' --pattern 'packs.tar.gz.sha256' --pattern 'manifest.json' --dir /tmp/pk --clobber
           (cd /tmp/pk && shasum -a 256 -c packs.tar.gz.sha256)
           rm -rf /tmp/pkx && mkdir -p /tmp/pkx && tar xzf /tmp/pk/packs.tar.gz -C /tmp/pkx
           rm -rf work/app/i18n && mkdir -p work/app/i18n && cp -a /tmp/pkx/. work/app/i18n/
