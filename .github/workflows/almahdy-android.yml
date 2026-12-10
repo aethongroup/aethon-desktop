@@ -174,6 +174,16 @@ jobs:
           # transparent corner on each of them, and one solid tone with no second
           # tone anywhere.
           bash almahdy-android-src/gate/mark.sh /tmp/mark.png almahdy-android-src/app/src/main/res 83 288
+          # The adaptive icon's foreground and monochrome layers are committed as plain grey
+          # placeholders so the tree compiles without a network fetch and without this generator -
+          # that is what the wrapper compile check compiles. The placeholder must not be what ships,
+          # so every one of them has to differ from its committed copy after mark.sh has run.
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            for n in ic_launcher_foreground ic_launcher_monochrome; do
+              echo "almahdy-android-src/app/src/main/res/mipmap-$d/$n.png"
+            done
+          done > /tmp/almahdy-regenerated.txt
+          bash tools/ci/assert-regenerated.sh $(cat /tmp/almahdy-regenerated.txt)
           # The opening mark and the cover are cut from the same file the launcher tile is cut from, so
           # the system splash, the app's cover and the page carry one mark. No fifth argument: that one
           # asked this step to fail when the cover matched the old one-tone mark, and the old one-tone

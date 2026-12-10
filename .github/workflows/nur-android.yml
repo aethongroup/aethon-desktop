@@ -139,6 +139,15 @@ jobs:
             "$WWW/icons/icon-512.png" \
             nur-android-src/app/src/main/res 83 288 \
             "$WWW/icons/mark.svg" "$WWW/icons/mark-dark.svg"
+          # splash_mark and splash_icon are committed as plain grey placeholders so the tree compiles
+          # on its own; the opening screen must be the site's own mark, so every one of them has to
+          # differ from its committed copy once icon.sh has run.
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            for n in splash_mark splash_icon; do
+              echo "nur-android-src/app/src/main/res/drawable-$d/$n.png"
+            done
+          done > /tmp/nur-regenerated.txt
+          bash tools/ci/assert-regenerated.sh $(cat /tmp/nur-regenerated.txt)
           # The launcher icon is the designer's own adaptive pair, not the site's flat 512: a
           # transparent foreground the launcher masks and a solid cream background under it, so the
           # home screen shows the arches on cream in any mask shape instead of a white box.
