@@ -115,6 +115,33 @@ newmedia() { # $1 = a listing file -> media files it has that the before-listing
   grep -v '^device-exit=' ev/download-before.txt 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u > ev/download-before.clean
   comm -13 ev/download-before.clean "$f.clean" 2>/dev/null | grep -icE '\.(mp4|mkv|webm|m4a|mp3)$' || true
 }
+repaint_by_view() { # $1 = label -> names the views whose draw count grew, so the view is read, not guessed
+  # A screen that never goes idle is a fact about the window. Which view is repainting is a fact about the
+  # views, and dumpsys gfxinfo counts draws per view: two dumps three seconds apart, paired by the view's
+  # own id, name the ones whose count grew. That is evidence for the fix instead of a guess from how the
+  # screen behaves, and it is not a longer wait - the row still fails either way.
+  local label="$1" a b
+  adb shell dumpsys gfxinfo "$PKG" view-hierarchy 2>/dev/null | tr -d '\r' > "ev/ui-$label.gfx1.txt"
+  sleep 3
+  adb shell dumpsys gfxinfo "$PKG" view-hierarchy 2>/dev/null | tr -d '\r' > "ev/ui-$label.gfx2.txt"
+  a=$(stat -c%s "ev/ui-$label.gfx1.txt" 2>/dev/null || echo 0)
+  b=$(stat -c%s "ev/ui-$label.gfx2.txt" 2>/dev/null || echo 0)
+  if [ "${a:-0}" -lt 200 ] || [ "${b:-0}" -lt 200 ]; then
+    note "  the per-view render dump came back $a and $b bytes, which is not a view hierarchy, so no view was named"
+    return 0
+  fi
+  awk '
+    FNR==NR { if (match($0, /\{[0-9a-f]+ /)) { id=substr($0,RSTART+1,RLENGTH-2); if (match($0,/Draw: *[0-9]+/)) { first[id]=substr($0,RSTART+6,RLENGTH-6)+0 } } next }
+    { if (match($0, /\{[0-9a-f]+ /)) { id=substr($0,RSTART+1,RLENGTH-2); if ((id in first) && match($0,/Draw: *[0-9]+/)) { d=substr($0,RSTART+6,RLENGTH-6)+0; if (d-first[id] > 0) { line=$0; gsub(/^ +/,"",line); printf "  repainting: %d draws in 3 s: %.150s\n", d-first[id], line } } } }
+  ' "ev/ui-$label.gfx1.txt" "ev/ui-$label.gfx2.txt" > "ev/ui-$label.repaint.txt"
+  if [ -s "ev/ui-$label.repaint.txt" ]; then
+    note "  the views whose draw count grew in three seconds at $label:"
+    while IFS= read -r line; do note "$line"; done < "ev/ui-$label.repaint.txt"
+  else
+    note "  no view's draw count grew in three seconds at $label, so the drawing is not in the app's own view tree"
+  fi
+}
+
 ui_settle() { # $1 = label. Block until the app's frame counter reads the same twice, or six seconds.
   local label="$1" i prev f same=0
   prev=$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/^Total frames rendered: *//p' | head -1)
@@ -216,6 +243,7 @@ ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
   if [ "$UI_DUMP_TRUSTED" != "1" ]; then
     adb shell dumpsys activity top 2>/dev/null | tr -d '\r' > "ev/ui-$label.hierarchy.txt"
     note "  fell back to the top activity's view hierarchy: ev/ui-$label.hierarchy.txt ($(stat -c%s "ev/ui-$label.hierarchy.txt" 2>/dev/null || echo 0) bytes)"
+    repaint_by_view "$label"
     if [ "$SHOT_LABEL" = "$label" ] && [ -n "$SHOT_DEV_SHA" ]; then
       UI_DUMP_TRUSTED=2; UI_DUMP_KIND="screenshot"; sha="$SHOT_DEV_SHA"
       note "  the photograph for $label is the capture: device-sha $SHOT_DEV_SHA"
