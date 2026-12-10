@@ -114,7 +114,7 @@ async function digest(key) {
 
 // The guard version is part of the key: a stricter guard has to be able to replace answers that
 // were cached under a looser one, otherwise tightening the rules changes nothing for a month.
-const GUARD_VERSION = "v5";
+const GUARD_VERSION = "v6";
 
 function cacheKey(source, target, text) {
   return "https://datum-tr.edge-cache/" + GUARD_VERSION + "/" + source + "/" + target + "/" + encodeURIComponent(text);
@@ -278,6 +278,16 @@ function senseKept(src, back) {
 // OFF (0.63), so cosine cannot separate a synonym from a wrong sense at label length.
 // Short labels only: a long sentence back-translates with its own drift and would be rejected for
 // being reworded. Single short tokens (ON, OFF, PDF) have no stable back-translation either.
+// Short labels do not round-trip. "Video" comes back as something else and "Lineage" as a synonym,
+// and a gate that demands a round trip refuses correct work forever. The owner's rule: drift is
+// accepted only when the source is two words or fewer AND the answer is three words or fewer. Every
+// string that takes this path is reported with its back-translation so the list can be read.
+function shortLabel(input, out) {
+  const src = senseWords(input).length;
+  const ans = senseWords(out == null ? "" : out).length;
+  return src > 0 && src <= 2 && ans > 0 && ans <= 3;
+}
+
 function needsBackcheck(input) {
   const t = String(input).trim();
   if (t.length > 48) return false;
@@ -303,13 +313,14 @@ async function instructOne(env, modelId, source, target, input, maxTokens, opts)
   if (hit) {
     try {
       const b = await hit.json();
-      return { in: input, out: b.out, raw: b.raw, back: b.back, repaired: b.repaired, cached: true, rejected: b.rejected || undefined };
+      return { in: input, out: b.out, raw: b.raw, back: b.back, repaired: b.repaired, short_label: b.short_label || undefined, cached: true, rejected: b.rejected || undefined };
     } catch (e) {}
   }
   let raw = null;
   let out = null;
   let back = null;
   let why = null;
+  let shortLabelBack = null;
   try {
     raw = await instructRaw(env, modelId, useLabel ? instructionFor(source, target, input) : instruction(source, target), input, maxTokens);
     out = raw == null ? null : cleanInstruct(raw);
@@ -325,7 +336,10 @@ async function instructOne(env, modelId, source, target, input, maxTokens, opts)
       back = null;
     }
     if (back == null) why = "back_translation_failed";
-    else if (!senseKept(input, back)) why = "back_translation_drift";
+    else if (!senseKept(input, back)) {
+      if (shortLabel(input, out)) shortLabelBack = back;
+      else why = "back_translation_drift";
+    }
   }
   // Repair pass: the model translated the sentence but left an English word inside it. That is the
   // cheapest failure to fix, so it gets one extra call that shows the model its own answer, and the
@@ -347,7 +361,8 @@ async function instructOne(env, modelId, source, target, input, maxTokens, opts)
               const b2 = await instructRaw(env, modelId, instruction(target, source), cand, maxTokens);
               back2 = b2 == null ? null : cleanInstruct(b2);
             } catch (e) { back2 = null; }
-            ok = back2 != null && senseKept(input, back2);
+            ok = back2 != null && (senseKept(input, back2) || shortLabel(input, cand));
+            if (ok && back2 != null && !senseKept(input, back2)) shortLabelBack = back2;
           }
           if (ok) { out = cand; raw = cand; why = null; repaired = true; if (back2) back = back2; }
         }
@@ -356,11 +371,11 @@ async function instructOne(env, modelId, source, target, input, maxTokens, opts)
   }
   if (why) out = null;
   try {
-    await caches.default.put(key, new Response(JSON.stringify({ out, raw, back, repaired, rejected: why }), {
+    await caches.default.put(key, new Response(JSON.stringify({ out, raw, back, repaired, short_label: shortLabelBack, rejected: why }), {
       headers: { "content-type": "application/json", "cache-control": "public, max-age=" + CACHE_TTL },
     }));
   } catch (e) {}
-  return { in: input, out, raw: raw == null ? undefined : raw, back: back == null ? undefined : back, repaired: repaired || undefined, rejected: why || undefined };
+  return { in: input, out, raw: raw == null ? undefined : raw, back: back == null ? undefined : back, repaired: repaired || undefined, short_label: shortLabelBack || undefined, rejected: why || undefined };
 }
 
 async function pool(items, limit, fn) {
@@ -388,7 +403,7 @@ function json(obj, status) {
   });
 }
 
-export { guard, BRANDS };
+export { guard, BRANDS, shortLabel };
 
 // How many model calls run at once. Two is a safe default; a large pack is mostly latency, so the
 // caller may ask for more. Clamped so one request cannot open a hundred calls on the account.
@@ -495,6 +510,9 @@ async function handleInstruct(request, env) {
     source, target, model: modelId, model_alias: want,
     requested: clean.length, translated, concurrency: conc,
     gate: "script+identical+back_translation(short labels)+repair(untranslated_fragment)",
+    // Every string that was accepted despite a drifted back-translation, with what came back, so a
+    // caller can record it per language and a bad one can be caught by reading the list.
+    short_label_path: results.filter((r) => r.short_label).map((r) => ({ in: r.in, out: r.out, back: r.short_label })),
     options: opts,
     results,
   });
