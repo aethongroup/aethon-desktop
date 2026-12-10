@@ -60,6 +60,15 @@ public class HomeScreen {
         in.setBackgroundColor(Color.TRANSPARENT);
         in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         in.setSingleLine(true);
+        // Who holds the cursor is the one fact the gate could not read: a focused field blinks about
+        // twice a second, a window that keeps drawing is a window accessibility services refuse to dump,
+        // and "could not get idle state" was all the gate could say about it. So the field says so itself,
+        // in the log the gate already reads, instead of the fix being guessed from how the screen behaves.
+        in.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            public void onFocusChange(View v, boolean hasFocus) {
+                android.util.Log.d("STASH", "url field focus=" + hasFocus);
+            }
+        });
         in.setPadding(0, UI.dp(4), 0, UI.dp(8));
         if (a.pendingLink != null && a.pendingLink.length() > 0) in.setText(a.pendingLink);
         a.pendingLink = null;
