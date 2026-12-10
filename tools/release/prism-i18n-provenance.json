@@ -34,6 +34,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "am": {
@@ -63,6 +70,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Feeled photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Watch the phone.",
+   "at": "2026-12-10"
   }
  },
  "az": {
@@ -92,6 +106,11 @@
    "source": "fallback",
    "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "be": {
@@ -123,6 +142,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Tagged photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Go to Telephone",
+   "at": "2026-12-10"
   }
  },
  "bg": {
@@ -160,6 +184,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone",
+   "at": "2026-12-10"
   }
  },
  "bn": {
@@ -197,6 +228,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The sample photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "bs": {
@@ -234,6 +272,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow your phone",
+   "at": "2026-12-10"
   }
  },
  "ca": {
@@ -269,6 +314,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Image of Exhibition",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "ceb": {
@@ -298,6 +350,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The sample photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: by phone",
+   "at": "2026-12-10"
   }
  },
  "cs": {
@@ -335,6 +392,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Demonstration photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Watch the phone",
+   "at": "2026-12-10"
   }
  },
  "cy": {
@@ -364,6 +428,11 @@
    "source": "fallback",
    "reason": "back-translation lost the meaning: Tagged with",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Telephone monitoring",
+   "at": "2026-12-10"
   }
  },
  "da": {
@@ -399,6 +468,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Test photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone",
+   "at": "2026-12-10"
   }
  },
  "de": {
@@ -434,6 +510,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example image",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone",
+   "at": "2026-12-10"
   }
  },
  "el": {
@@ -469,6 +552,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample of Photography",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "eo": {
@@ -496,6 +586,11 @@
    "source": "fallback",
    "reason": "back-translation unavailable",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "es": {
@@ -531,6 +626,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photo of example",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone",
+   "at": "2026-12-10"
   }
  },
  "et": {
@@ -568,6 +670,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "eu": {
@@ -595,6 +704,11 @@
    "source": "fallback",
    "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "fa": {
@@ -630,6 +744,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "fi": {
@@ -667,6 +788,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example of picture",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone",
+   "at": "2026-12-10"
   }
  },
  "fr": {
@@ -702,6 +830,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The photo sample",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "fy": {
@@ -733,6 +868,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photographer",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "ga": {
@@ -760,6 +902,11 @@
    "source": "fallback",
    "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: The phone",
+   "at": "2026-12-10"
   }
  },
  "gl": {
@@ -795,6 +942,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photo of show",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone",
+   "at": "2026-12-10"
   }
  },
  "gu": {
@@ -826,6 +980,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
+   "at": "2026-12-10"
   }
  },
  "ha": {
@@ -857,6 +1016,11 @@
    "source": "fallback",
    "reason": "back-translation lost the meaning: Toughened Meat",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Contact by Phone",
+   "at": "2026-12-10"
   }
  },
  "haw": {
@@ -884,6 +1048,11 @@
    "source": "fallback",
    "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "he": {
@@ -921,6 +1090,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example of Picture",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "hi": {
@@ -954,6 +1130,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "hr": {
@@ -991,6 +1174,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "sample photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "ht": {
@@ -1026,6 +1216,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "A sample photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Return to Phone",
+   "at": "2026-12-10"
   }
  },
  "hu": {
@@ -1061,6 +1256,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example of photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "hy": {
@@ -1090,6 +1292,13 @@
    "source": "fallback",
    "reason": "back-translation unavailable",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone",
+   "at": "2026-12-10"
   }
  },
  "id": {
@@ -1127,6 +1336,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photo Example",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "ig": {
@@ -1158,6 +1374,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photographs",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Click on phone",
+   "at": "2026-12-10"
   }
  },
  "is": {
@@ -1195,6 +1416,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample picture",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone",
+   "at": "2026-12-10"
   }
  },
  "it": {
@@ -1230,6 +1458,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photo of Example",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "ja": {
@@ -1267,6 +1502,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The sample photo.",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "ka": {
@@ -1302,6 +1544,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photographed",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "kk": {
@@ -1333,6 +1580,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photographer",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Tagged telephone",
+   "at": "2026-12-10"
   }
  },
  "km": {
@@ -1364,6 +1616,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photographer",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: After the phone",
+   "at": "2026-12-10"
   }
  },
  "kn": {
@@ -1393,6 +1650,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Featured photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker returned a mixed string that kept the English words and appended a Kannada word: Follow The Phone ಆನಂದ",
+   "at": "2026-12-10"
   }
  },
  "ko": {
@@ -1430,6 +1692,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The sample photo.",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "ku": {
@@ -1457,6 +1726,11 @@
    "source": "fallback",
    "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "ky": {
@@ -1484,6 +1758,11 @@
    "source": "fallback",
    "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "la": {
@@ -1511,6 +1790,11 @@
    "source": "fallback",
    "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "lb": {
@@ -1546,6 +1830,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photo by",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "lo": {
@@ -1575,6 +1866,11 @@
    "source": "fallback",
    "reason": "back-translation lost the meaning: 2nd",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: thanks",
+   "at": "2026-12-10"
   }
  },
  "lt": {
@@ -1612,6 +1908,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "lv": {
@@ -1647,6 +1950,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example Photography",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone",
+   "at": "2026-12-10"
   }
  },
  "mg": {
@@ -1680,6 +1990,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Examples of",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Follow the call",
+   "at": "2026-12-10"
   }
  },
  "mk": {
@@ -1715,6 +2030,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "ml": {
@@ -1750,6 +2072,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The sample photo.",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "mn": {
@@ -1783,6 +2112,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photographs",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Mobile phones",
+   "at": "2026-12-10"
   }
  },
  "mr": {
@@ -1818,6 +2152,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "No photographs",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "ms": {
@@ -1853,6 +2194,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photo Example",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Following the phone.",
+   "at": "2026-12-10"
   }
  },
  "mt": {
@@ -1880,6 +2228,11 @@
    "source": "fallback",
    "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "my": {
@@ -1907,6 +2260,11 @@
    "source": "fallback",
    "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "ne": {
@@ -1942,6 +2300,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Do not take pictures",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "nl": {
@@ -1979,6 +2344,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "no": {
@@ -2016,6 +2388,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example image",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone",
+   "at": "2026-12-10"
   }
  },
  "ny": {
@@ -2043,6 +2422,11 @@
    "source": "fallback",
    "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "pa": {
@@ -2080,6 +2464,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Mobile phones",
+   "at": "2026-12-10"
   }
  },
  "pl": {
@@ -2115,6 +2504,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow Phone",
+   "at": "2026-12-10"
   }
  },
  "ps": {
@@ -2150,6 +2546,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Phone Tracking",
+   "at": "2026-12-10"
   }
  },
  "pt": {
@@ -2185,6 +2588,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photo of Example",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone",
+   "at": "2026-12-10"
   }
  },
  "ro": {
@@ -2220,6 +2630,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photography for example",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "ru": {
@@ -2255,6 +2672,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example of photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Watch the phone.",
+   "at": "2026-12-10"
   }
  },
  "rw": {
@@ -2282,6 +2706,11 @@
    "source": "fallback",
    "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "sd": {
@@ -2317,6 +2746,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Nemo Photographer",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Telephone calls",
+   "at": "2026-12-10"
   }
  },
  "si": {
@@ -2352,6 +2786,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The peaceful photo.",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "sk": {
@@ -2389,6 +2830,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example Photography",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Watch the phone",
+   "at": "2026-12-10"
   }
  },
  "sl": {
@@ -2424,6 +2872,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Exemplary photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone",
+   "at": "2026-12-10"
   }
  },
  "sm": {
@@ -2451,6 +2906,11 @@
    "source": "fallback",
    "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "sn": {
@@ -2478,6 +2938,11 @@
    "source": "fallback",
    "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "so": {
@@ -2509,6 +2974,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photographer",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Tagged with:",
+   "at": "2026-12-10"
   }
  },
  "sq": {
@@ -2546,6 +3016,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photo for example",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "sr": {
@@ -2581,6 +3058,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Picture of Oracle",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "sv": {
@@ -2618,6 +3100,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample image",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone",
+   "at": "2026-12-10"
   }
  },
  "sw": {
@@ -2653,6 +3142,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photo of sample",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow by phone",
+   "at": "2026-12-10"
   }
  },
  "ta": {
@@ -2680,6 +3176,11 @@
    "source": "fallback",
    "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "te": {
@@ -2707,6 +3208,11 @@
    "source": "fallback",
    "reason": "back-translation unavailable",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "tg": {
@@ -2734,6 +3240,11 @@
    "source": "fallback",
    "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
   }
  },
  "th": {
@@ -2771,6 +3282,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample model",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Phone Tracking",
+   "at": "2026-12-10"
   }
  },
  "tl": {
@@ -2806,6 +3324,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample of Sample",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Show the phone.",
+   "at": "2026-12-10"
   }
  },
  "tr": {
@@ -2841,6 +3364,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example of photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "uk": {
@@ -2876,6 +3406,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Example Photography",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Watch the phone.",
+   "at": "2026-12-10"
   }
  },
  "ur": {
@@ -2911,6 +3448,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Model photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Follow the phone.",
+   "at": "2026-12-10"
   }
  },
  "uz": {
@@ -2942,6 +3486,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample photos",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Telephone or",
+   "at": "2026-12-10"
   }
  },
  "vi": {
@@ -2979,6 +3528,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Model of photo.",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Tracking the phone.",
+   "at": "2026-12-10"
   }
  },
  "xh": {
@@ -3010,6 +3566,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample photos",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Contact Telephone",
+   "at": "2026-12-10"
   }
  },
  "yi": {
@@ -3039,6 +3600,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Tagged  photography",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Order by telephone.",
+   "at": "2026-12-10"
   }
  },
  "yo": {
@@ -3068,6 +3634,11 @@
    "source": "fallback",
    "reason": "back-translation lost the meaning: Tagged with",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Tagged phones",
+   "at": "2026-12-10"
   }
  },
  "zh-CN": {
@@ -3105,6 +3676,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Examples of photos",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Tracking the phone.",
+   "at": "2026-12-10"
   }
  },
  "zh-TW": {
@@ -3142,6 +3720,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Examples of photos",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Tracking the phone.",
+   "at": "2026-12-10"
   }
  },
  "zu": {
@@ -3173,6 +3758,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample photo",
    "at": "2026-12-09"
+  },
+  "Follow the phone": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Contact Telephone",
+   "at": "2026-12-10"
   }
  },
  "index": {
