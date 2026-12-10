@@ -133,3 +133,20 @@ Shared rule 35.
 `payload-freshness.sh` is deliberately not in it: it compares the tree against a live deployment, and a
 pre-push check that needs the network is the slow check that rule exists to avoid. It runs at pack time,
 where a stale copy would actually ship.
+
+## Why some product workflows live in this repository and must not be moved back
+
+Private repositories in this org cannot start a job. The job does not fail: it never starts, and the
+annotation reads "the job was not started because recent account payments have failed or your spending limit
+needs to be increased". `aethongroup/aethon-desktop` is public and its runners are free, so it is the only
+place a job can start.
+
+So any product whose own repository is private builds from a workflow here that checks out the private tree
+with `RELEASE_TOKEN`. That is why LUCID's, PRISM's, Cortex's and Almahdy's workflows sit in a repository that
+is not the product's own, and it is why a workflow that looks like it belongs beside its product does not.
+Moving one "back where it belongs" does not tidy the tree: it stops that product's gate from starting, and
+the failure reads as an account problem rather than as a moved file. LUCID's island and ORION's shell are
+being wired this way now.
+
+The rule for a reader who finds this later: if a product workflow here checks out another repository, the
+other repository is private, and the checkout token is the reason it works. Leave it here.
