@@ -3788,6 +3788,19 @@ window.__forgeStore={open:draw,products:prods,orders:orders};
 #cxapps .chip{flex:0 1 auto;max-width:100%;white-space:normal;overflow:visible;text-overflow:clip;
   text-align:start;font-size:12.5px;line-height:1.35;height:auto;min-height:32px;padding:6px 10px;
   overflow-wrap:anywhere;background:transparent!important;color:inherit!important;border:1px solid currentColor}
+
+/* --- Arabic is cursive: tracking breaks the joins -------------------------------------------
+   letter-spacing puts a gap between two letters that are supposed to be joined, so the reader sees
+   broken text while every letter is correct. It is the same class of defect as an English string
+   sitting inside an RTL page: right content, wrong rendering. Scoped rather than deleted, because
+   the Latin labels want their tracking and Arabic must have none. Urdu, Persian and Hebrew are in
+   the same direction and get the same treatment. Measured by a rendered width, not a screenshot:
+   the difference is a few pixels of gap that a picture will not show.
+   Added 2026-12-11 with tools/release/i18n_arabic_tracking.mjs as the fixture. */
+html[lang^="ar"] *, html[dir="rtl"] *, [lang^="ar"] *, [dir="rtl"] * {
+  letter-spacing: normal !important;
+  word-spacing: normal !important;
+}
 </style>
 <script id="cxappsRow">(function(){
  /* One picker, in the shell people actually get: under the greeting, on an empty project, with the

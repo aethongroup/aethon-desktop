@@ -8037,6 +8037,19 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
 #ndTst{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + var(--sab,0px));z-index:141;background:var(--panel,#100c12);color:var(--txt,#f4eef8);border:1px solid var(--line,#2e2530);padding:10px 14px;font-size:12.5px;max-width:88vw;pointer-events:none;opacity:0;transition:opacity .18s}
 #ndTst.on{opacity:1}
 @media(min-width:900px){#ndSc{align-items:center}}
+
+/* --- Arabic is cursive: tracking breaks the joins -------------------------------------------
+   letter-spacing puts a gap between two letters that are supposed to be joined, so the reader sees
+   broken text while every letter is correct. It is the same class of defect as an English string
+   sitting inside an RTL page: right content, wrong rendering. Scoped rather than deleted, because
+   the Latin labels want their tracking and Arabic must have none. Urdu, Persian and Hebrew are in
+   the same direction and get the same treatment. Measured by a rendered width, not a screenshot:
+   the difference is a few pixels of gap that a picture will not show.
+   Added 2026-12-11 with tools/release/i18n_arabic_tracking.mjs as the fixture. */
+html[lang^="ar"] *, html[dir="rtl"] *, [lang^="ar"] *, [dir="rtl"] * {
+  letter-spacing: normal !important;
+  word-spacing: normal !important;
+}
 </style>
 <script>
 /* ---------- Shell dialogs, in the web layer ----------
