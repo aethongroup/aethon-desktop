@@ -627,6 +627,54 @@ echo "--- the cover fade, from the app's own line"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell rm -rf /sdcard/frames-fade >/dev/null 2>&1 || true
+# --- the launch recorded at the device's own rate
+# The strip's screencap loop costs 300 to 1200 ms a frame on this emulator, which is longer than a
+# launch is: run 48436861578 sampled at 1187 ms/frame and could only say UNMEASURED about the launch
+# surface, and the cover's fade was never photographed at all. screenrecord encodes on the device's own
+# display path and stamps every frame with its own time, so the same launch arrives as 20 to 40 frames
+# instead of one guess, and reading them costs nothing on the host.
+# It is a launch of its own, with the screencap loop stopped, because that loop's cost is what made the
+# launch unmeasurable in the first place. It runs after the first-launch dialogs are answered, so a
+# system dialog is not sitting over the pixels being measured, and the package data is left alone: the
+# grants are what keep that dialog away, and a force-stop is still a cold start.
+REC_RC=0
+REC_PAINT=""
+REC_HAND=""
+RECORD_SECONDS=${RECORD_SECONDS:-25}
+echo "--- the launch recorded at the device's own rate"
+adb push "$(dirname "$0")/screenrecord-start.sh" /sdcard/screenrecord-start.sh >/dev/null 2>&1 || true
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell "rm -f /sdcard/start.mp4 /sdcard/sr.txt" >/dev/null 2>&1 || true
+timeout 20 adb shell "sh /sdcard/screenrecord-start.sh $RECORD_SECONDS >/dev/null 2>&1 &" >/dev/null 2>&1 || true
+sleep 3
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" > /tmp/rec-start.txt 2>&1 || true
+sleep 6
+adb shell "pkill -INT screenrecord" >/dev/null 2>&1 || true
+sleep 3
+adb shell cat /sdcard/sr.txt 2>/dev/null | tr -d '\r' | sed 's/^/record: /' || true
+adb pull /sdcard/start.mp4 /tmp/start.mp4 > /tmp/rec-pull.txt 2>&1 || true
+tr -d '\r' < /tmp/rec-pull.txt | sed 's/^/record: /' || true
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-rec-log.txt 2>/dev/null || true
+mkdir -p /tmp/rec
+rm -f /tmp/rec/*.png /tmp/rec/pts.txt 2>/dev/null || true
+if [ -s /tmp/start.mp4 ]; then
+  ffprobe -v error -select_streams v -show_entries frame=pts_time -of csv=p=0 /tmp/start.mp4 > /tmp/rec/pts.txt 2>/tmp/rec/ffprobe.txt || true
+  ffmpeg -loglevel error -i /tmp/start.mp4 -vsync 0 -y /tmp/rec/f%04d.png >/tmp/rec/ffmpeg.txt 2>&1 || true
+  echo "record: $(ls /tmp/rec/f*.png 2>/dev/null | wc -l | tr -d ' ') frame(s) read out of $(stat -c%s /tmp/start.mp4) bytes of recording"
+  python3 almahdy-android-src/gate/launch-record.py /tmp/rec /tmp/rec/pts.txt /tmp/almahdy-rec-log.txt --evidence ev > /tmp/rec-out.txt 2>&1 || REC_RC=$?
+  cat /tmp/rec-out.txt
+  REC_PAINT=$(sed -n 's/.*RESULT paint_ms=\([-0-9]*\).*/\1/p' /tmp/rec-out.txt | tail -1)
+  REC_HAND=$(sed -n 's/.*RESULT hand_ms=\([-0-9]*\).*/\1/p' /tmp/rec-out.txt | tail -1)
+  case "$REC_RC" in
+    0) row PASS "the recorded launch: the page's content arrives ${REC_PAINT} ms after the launch surface, and the cover's hand-over spans ${REC_HAND} ms in the pixels" ;;
+    1) row FAIL "the recorded launch measured a launch surface to page of ${REC_PAINT} ms and a cover hand-over of ${REC_HAND} ms in the pixels; the lines above say which of the two is out" ;;
+    *) row COULD-NOT-RUN "the recording could not settle the launch: the reason is printed above, and the strip's own rows stay as the record of what was on screen" ;;
+  esac
+else
+  row COULD-NOT-RUN "no recording came back from the device, so the launch surface and the fade were not measured at the device's own frame rate"
+fi
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb push "$(dirname "$0")/fadeburst.sh" /sdcard/fadeburst.sh >/dev/null 2>&1 || true
 # Bounded from the outside as well as from inside the script: run 48302628976 hung here for
 # twenty-two minutes and had to be cancelled, which costs a run and teaches nothing.
@@ -1326,7 +1374,8 @@ if [ "$QUARANTINE" = "1" ]; then
   exit 4
 fi
 verdict auto 0
-if [ "$VERDICT_STATE" = "COULD-NOT-RUN" ]; then
-  exit 3
-fi
-exit 0
+case "$VERDICT_STATE" in
+  FAILED) exit 1 ;;
+  COULD-NOT-RUN) exit 3 ;;
+  *) exit 0 ;;
+esac
