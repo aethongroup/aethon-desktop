@@ -137,7 +137,8 @@ for (const code of offered) {
      class, not an unmeasured one. Printing it as a LIMIT made a counted surface look unsized, and a limit
      nobody can size is how 57,697 values went unremarked. What exceeds the count is the real limit. */
   const covered = Math.min(unrecorded, (ORIGIN && ORIGIN.counts && Number(ORIGIN.counts[code])) || 0);
-  rows.push({ code, missing, undeclared, fallback, englishIdentical, unrecorded, covered, retro, unexplained: unrecorded - covered, total: askedKeys.length, keys: Object.keys(pack).length });
+  const fallbackReasons = [...new Set(fallback.map((k) => (prov[code][k] && prov[code][k].reason) || 'no reason recorded'))];
+  rows.push({ code, missing, undeclared, fallback, fallbackReasons, englishIdentical, unrecorded, covered, retro, unexplained: unrecorded - covered, total: askedKeys.length, keys: Object.keys(pack).length });
 }
 
 const short = rows.filter((r) => r.error || r.missing.length || r.undeclared.length);
@@ -169,8 +170,29 @@ const retroCount = rows.reduce((n, r) => n + (r.retro || 0), 0);
 if (retroCount) console.log(`STAMPED [origin not recorded at write time]: ${retroCount} translated value(s) in ${rows.filter((r) => r.retro).length} locale(s) carry a record that says so - written before the fill recorded provenance. Known, not verified, and not a guess: no route is claimed for them`);
 if (unexplainedCount) console.log(`LIMIT [not judged by this gate]: ${unexplainedCount} translated value(s) in ${withUnrecorded.filter((r) => r.unexplained).length} locale(s) have neither a per-value record nor a stated origin`);
 if (false) console.log(`LIMIT [not judged by this gate]: ${unrecordedCount} translated value(s) in ${withUnrecorded.length} locale(s) have no per-value record` + (ORIGIN ? `; ${originPath} records their origin as "${ORIGIN.origin}", so their meaning has not been checked by any test` : '') + ` -> ${withUnrecorded.slice(0, 12).map((r) => r.code + ':' + r.unrecorded).join(' ')}${withUnrecorded.length > 12 ? ' ...' : ''}`);
+/* Two numbers, never one. "Complete" used to mean "nothing missing and nothing undeclared", which counts
+ * a locale that answered English for a string as finished. On 2026-12-11 that read 96/96 while all 96
+ * locales were English on a new string, because the translate worker was out of its daily allocation and
+ * every cell was recorded as a declared fallback. A quota is not the product's fault, so a declared
+ * fallback still passes - but it must never pass silently, and the count has to be visible until it is
+ * zero. complete-translated counts locales with no fallback at all; complete-by-fallback names them. */
 const complete = rows.filter((r) => !r.error && !r.missing.length && !r.undeclared.length).length;
+const translated = rows.filter((r) => !r.error && !r.missing.length && !r.undeclared.length && !r.fallback.length).length;
+const byFallback = rows.filter((r) => !r.error && !r.missing.length && !r.undeclared.length && r.fallback.length);
 console.log(`complete: ${complete}/${rows.length} file-backed locales, ${inlineShort.length === 0 ? 'both inline locales whole' : 'inline locales short'}`);
+console.log(`complete-translated: ${translated}/${rows.length} file-backed locales carry no declared English fallback`);
+if (byFallback.length) {
+  const reasons = new Map();
+  for (const r of byFallback) for (const why of (r.fallbackReasons || [])) reasons.set(why, (reasons.get(why) || 0) + 1);
+  /* Reasons are long sentences written for a person, so the line names the top few and counts the rest.
+     A full dump belongs in the per-locale rows above, not in a summary line nobody can scan. */
+  const top = [...reasons].sort((a, b) => b[1] - a[1]);
+  const why = top.length
+    ? top.slice(0, 4).map(([k, n]) => `${n} x ${k.length > 120 ? k.slice(0, 117) + '...' : k}`).join('; ') + (top.length > 4 ? `; and ${top.length - 4} more reason(s)` : '')
+    : 'no reason recorded';
+  console.log(`complete-by-declared-fallback: ${byFallback.length}/${rows.length} file-backed locales read English on ${byFallback.reduce((n, r) => n + r.fallback.length, 0)} string(s) - ${why}`);
+  console.log('  those locales are complete by record, not translated: re-run the fill and this line should shrink to 0');
+}
 if (short.length || inlineShort.length) {
   console.error(`FAIL [i18n served]: ${short.length + inlineShort.length} offered locale(s) short of the asked list - a release must not ship them`);
   process.exit(1);
