@@ -150,6 +150,9 @@ for (const [name, rel] of SHEETS) {
     for (let i = 0; i < lines.length; i++) {
       const at = offset; offset += lines[i].length + 1;
       if (!/monospace/i.test(lines[i])) continue;
+      /* A surface is a declaration, not prose. A comment that explains why a face was replaced must not be
+         read as an unclassified surface, or the instrument punishes its own documentation. */
+      if (/^\s*(\/\*|\*|\/\/)/.test(lines[i])) continue;
       if (spans.some(([a, b]) => at >= a && at < b)) continue;
       const cover = entries.find((e) => e.injected && e.match && e.match.test(lines[i]));
       if (!cover) { failed++; console.log(`${name.padEnd(14)} line ${i + 1}: monospace outside <style> that no injected surface covers - classify it`); }
