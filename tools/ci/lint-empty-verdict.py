@@ -63,14 +63,29 @@ The fix for both: keep the capture and its use on one line
 and read it back (`printf '%s' "$APK" > ev/apk.path`, then `$(cat ev/apk.path)`), or put the whole
 construct on one line.
 
+RULE 4, inert protection: a `script:` block the runner splits into one sh -c per line opens with
+`set -e`, or `set -u`, or `set -euo pipefail`. The line runs in its own shell and exits, so nothing is
+set for the lines that follow: the block reads as protected and is not. Twenty-one blocks in this tree
+stood that way on 2026-12-10. The fix is to move the body into a script under tools/device/ with
+`set -euo pipefail` at its top and call it with `script: bash tools/device/<gate>_run.sh`.
+
+The rule is a ratchet, in tools/ci/inert-set-e-baseline.json, per file:
+  - a block above the baseline fails: the twenty-second one cannot be written;
+  - a count below the baseline fails unless the drop is written down, because a baseline that shrinks
+    without a word is how the whole class comes back - either lower the entry in the same commit as the
+    conversion, or add a `retired` entry saying what the block guarded and where that thing went. A
+    retired entry with no reason is refused, and so is one for a file that still sets -e.
+
 Usage:
   python3 tools/ci/lint-empty-verdict.py                 # both rules over the repo
   python3 tools/ci/lint-empty-verdict.py --rule empty-read
   python3 tools/ci/lint-empty-verdict.py --rule script-lines
   python3 tools/ci/lint-empty-verdict.py --rule count-to-flag
+  python3 tools/ci/lint-empty-verdict.py --rule inert-set-e
   python3 tools/ci/lint-empty-verdict.py --self-test     # prove both rules still catch a planted case
 """
 import glob
+import json
 import os
 import re
 import subprocess
@@ -339,17 +354,65 @@ def findings(paths):
     return out
 
 
-def inert_set_e(paths):
-    """Per-line script: blocks that open with `set -e`, which does nothing when each line is its own
-    process. Reported once, as a note: it is not a defect, it is a line that reads as protection."""
-    n = 0
+INERT_BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              'inert-set-e-baseline.json')
+# set -e, set -u, set -euo pipefail, set -o pipefail: every one of them is a line that ends with its
+# own process when the runner gives each line its own shell.
+SET_OPTS = re.compile(r'^[ \t]*set[ \t]+(?:-[a-z]*[eu]|-o[ \t]+pipefail)')
+RETIRED_REASON = 20
+
+
+def inert_set_e_blocks(paths):
+    """{path: [line, ...]}, one entry per line that sets -e/-u/pipefail in a one-shell-per-line block.
+
+    Lines, not blocks: a block that already sets -u and then gains a `set -e` reads as twice protected
+    and is twice inert, and a count of blocks cannot see the second line.
+    """
+    out = {}
     for path in paths:
         for _start, body in per_line_blocks(path):
-            for _n, line in body:
-                if re.match(r'^[ \t]*set[ \t]+-[a-z]*e', line):
-                    n += 1
-                    break
-    return n
+            for n, line in body:
+                if SET_OPTS.match(line):
+                    out.setdefault(path, []).append(n)
+    return out
+
+
+def load_inert_baseline(path=None):
+    with open(path or INERT_BASELINE, encoding='utf-8') as fh:
+        doc = json.load(fh)
+    return doc.get('files', {}), doc.get('retired', {})
+
+
+def inert_set_e_findings(paths, baseline=None):
+    """The ratchet: no new inert block, and no baselined block that quietly stopped existing."""
+    files, retired = baseline if baseline is not None else load_inert_baseline()
+    found = inert_set_e_blocks(paths)
+    out = []
+    for path in sorted(set(found) | set(files) | set(retired)):
+        lines = found.get(path, [])
+        have, want = len(lines), files.get(path, 0)
+        if have > want:
+            out.append((path, lines[want], 'inert-set-e',
+                        f'{have} line(s) here set -e/-u in a block the runner splits into one sh -c '
+                        f'per line and the baseline has {want}: the one at line {lines[want]} is new, '
+                        f'and it protects nothing'))
+        elif have < want and path not in retired:
+            out.append((path, 0, 'inert-set-e',
+                        f'the baseline says {want} line(s) and {have} is left: if you converted one, '
+                        f'lower this entry in the same commit; if the block is gone because what it '
+                        f'guarded went away, add a retired entry saying where that went'))
+        if path in retired:
+            reason = (retired[path] or '').strip()
+            if have:
+                out.append((path, lines[0], 'inert-set-e',
+                            f'a retired entry only covers a file with no inert line left, and line '
+                            f'{lines[0]} still sets -e in a one-shell-per-line block: lower this entry '
+                            f'instead'))
+            elif len(reason) < RETIRED_REASON:
+                out.append((path, 0, 'inert-set-e',
+                            'the retired entry does not say why the block went away: name what it '
+                            'guarded and where that thing went'))
+    return out
 
 
 def targets():
@@ -481,6 +544,37 @@ def self_test():
     if caught_count != [4, 17]:
         problems.append(f'rule 3 should catch the unguarded count at line 4 and the reasonless marker at '
                         f'line 17 of its planted file, it caught {caught_count}')
+    # rule 4, the inert set -e ratchet: both directions, and a shrink that carries its reason
+    with tempfile.NamedTemporaryFile('w', suffix='.yml', delete=False) as fh:
+        fh.write(SELF_TEST_INERT)
+        ipath = fh.name
+    with tempfile.NamedTemporaryFile('w', suffix='.yml', delete=False) as fh:
+        fh.write(SELF_TEST_NOINERT)
+        npath = fh.name
+    try:
+        def r4(baseline, paths):
+            return [d for _p, _n, rule, d in inert_set_e_findings(paths, baseline)
+                    if rule == 'inert-set-e']
+
+        if r4(({ipath: 1}, {}), [ipath, npath]):
+            problems.append('rule 4 flagged a file whose count matches its baseline, or the run: block '
+                            'that sets -e, which is one shell and is not this rule\'s subject')
+        if not r4(({}, {}), [ipath]):
+            problems.append('rule 4 missed a block with no baseline entry')
+        if not r4(({ipath: 2}, {}), [ipath]):
+            problems.append('rule 4 missed a baseline higher than the tree: a block disappeared and '
+                            'nothing was said about it')
+        if r4(({npath: 1}, {npath: 'the workflow went away with the product it gated'}), [npath]):
+            problems.append('rule 4 flagged a shrink that carries a retired reason')
+        if not r4(({}, {npath: 'gone'}), [npath]):
+            problems.append('rule 4 accepted a retired entry with no reason behind it')
+        if r4(({}, {npath: 'the workflow was deleted with the product it gated'}), [npath]):
+            problems.append('rule 4 refused a retired entry that says where the block went')
+        if not r4(({ipath: 1}, {ipath: 'the workflow was deleted with the product it gated'}), [ipath]):
+            problems.append('rule 4 accepted a retired entry for a file that still sets -e')
+    finally:
+        os.unlink(ipath)
+        os.unlink(npath)
 
     if problems:
         print('FAIL: a rule of the gate check no longer works:')
@@ -490,6 +584,9 @@ def self_test():
     print('PASS: rule 3 still catches a count handed to a flag with no zero check and a count-ok: marker '
           'with no reason behind it, and still allows a zero-checked one, a marked one with its reason, '
           'and a value that is not a count')
+    print('PASS: rule 4 still catches a new inert set -e and a baseline that dropped without a word, '
+          'and still allows a count that matches, a shrink with a retired reason, and a run: block '
+          'where set -e does what it says')
     print('PASS: rule 1 still catches an unasserted read on either side and in both bracket forms, '
           'and still ignores counters, arithmetic and the captured-value idiom; rule 2 still catches '
           'a variable that crosses a line and a construct that spans lines in a one-shell-per-line '
@@ -573,6 +670,32 @@ WARNS=$(ls /tmp/warn/*.txt 2>/dev/null | wc -l)  # count-ok:
 report.py --warnings "$WARNS"
 """
 
+SELF_TEST_INERT = """jobs:
+  planted:
+    steps:
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          script: |
+            set -e
+            echo one
+      - run: |
+          set -e
+          echo two
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          script: |
+            echo three
+"""
+
+# No inert block at all: the file a retired entry can legitimately be about.
+SELF_TEST_NOINERT = """jobs:
+  planted:
+    steps:
+      - run: |
+          set -e
+          echo only a run: block, which is one shell
+"""
+
 
 def main(argv):
     if '--self-test' in argv:
@@ -581,8 +704,7 @@ def main(argv):
     if '--rule' in argv:
         only = argv[argv.index('--rule') + 1]
     paths = targets()
-    bad = findings(paths) + count_findings(paths)
-    inert = inert_set_e(paths)
+    bad = findings(paths) + count_findings(paths) + inert_set_e_findings(paths)
     if only:
         bad = [b for b in bad if b[2] == only]
     if bad:
@@ -618,9 +740,19 @@ def main(argv):
                 if rule != 'count-to-flag':
                     continue
                 print(f'  {path}:{n}  {detail}')
-        if inert:
-            print(f'note: {inert} one-shell-per-line script block(s) begin with set -e, which is '
-                  f'inert under this runner: each line is its own process')
+        n_inert = sum(1 for b in bad if b[2] == 'inert-set-e')
+        if n_inert:
+            print(f'FAIL: {n_inert} one-shell-per-line script block(s) set -e/-u where the runner '
+                  f'gives every line its own shell, or the baseline holding the rest has drifted.')
+            print('      A line that sets -e and exits sets it for nothing: the line that fails is its')
+            print('      own process. Move the body into tools/device/<gate>_run.sh with')
+            print('      set -euo pipefail at the top, call it with `script: bash ...`, and lower its')
+            print('      baseline entry in the same commit. A block that is gone because what it')
+            print('      guarded went away gets a retired entry saying where that went.')
+            for path, n, rule, detail in bad:
+                if rule != 'inert-set-e':
+                    continue
+                print(f'  {path}:{n}  {detail}')
         return 1
     read_ok = ('PASS: every comparison with a command substitution for an operand is preceded by a '
                'non-empty assertion of that same read')
@@ -630,15 +762,17 @@ def main(argv):
         print(read_ok)
     elif only == 'script-lines':
         print(line_ok)
+    elif only in ('count-to-flag', 'inert-set-e'):
+        pass
     else:
         print(read_ok + ', and no one-shell-per-line script: block reads a variable set on another '
               'line or contains a line that cannot run on its own')
     if only in (None, 'count-to-flag'):
         print('PASS: no count taken from a read that prints 0 on failure is handed to a flag as a '
               'measurement without a zero check or a count-ok: marker')
-    if inert:
-        print(f'note: {inert} one-shell-per-line script block(s) begin with set -e, which is inert '
-              f'under this runner: each line is its own process')
+    if only in (None, 'inert-set-e'):
+        print('PASS: every one-shell-per-line block that sets -e is in the baseline, none was added, '
+              'and no baselined block has quietly disappeared')
     return 0
 
 

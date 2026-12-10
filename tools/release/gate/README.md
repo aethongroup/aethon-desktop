@@ -56,6 +56,12 @@ script-lines after editing.
 This applies to the `script:` blocks in `.github/workflows/`, not to the `.sh` files those blocks call:
 inside a script, a multi-line `if`/`fi` is fine.
 
+A block that opens with `set -e` is the same mistake wearing protection: the line sets it, its own
+process exits, and the lines after it are unprotected. Twenty-one blocks in this tree stood that way on
+2026-12-10 and `tools/ci/inert-set-e-baseline.json` holds them per file. Converting one lowers its entry
+in the same commit; a baseline that shrinks without a word fails as loudly as a new block, and a block
+that is gone because what it guarded went away gets a `retired` entry saying where that went.
+
 ## 4. Every dump is bounded, and says so
 
 `uiautomator dump` waits for the window to go idle before it writes. A screen that updates itself - a
