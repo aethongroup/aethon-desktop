@@ -20,6 +20,7 @@ import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
+import android.webkit.GeolocationPermissions;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -108,6 +109,9 @@ public class MainActivity extends Activity {
     private static final int REQ_PAGE_PERMISSIONS = 4001;
     private static final int REQ_FILE_CHOOSER = 4002;
     private static final int REQ_CAMERA = 4003;
+    private static final int REQ_GEO = 4011;
+    private String pendingGeoOrigin;
+    private GeolocationPermissions.Callback pendingGeoCallback;
 
     /**
      * The store page's own background (its --bg). The window, the root view and
@@ -505,6 +509,24 @@ public class MainActivity extends Activity {
     private class Chrome extends WebChromeClient {
 
         /**
+         * The prayer screen asks the device for a coarse fix only when the device's timezone does not
+         * name a city, and only when the person has that screen open. The page decides when to ask;
+         * this answers the page's request with Android's own permission dialog, coarse only.
+         */
+        @Override
+        public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+            if (androidx.core.content.ContextCompat.checkSelfPermission(MainActivity.this,
+                    Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                callback.invoke(origin, true, false);
+                return;
+            }
+            pendingGeoOrigin = origin;
+            pendingGeoCallback = callback;
+            Log.i(TAG, "page asked for the device location; asking Android for coarse location");
+            requestPermissions(new String[] { Manifest.permission.ACCESS_COARSE_LOCATION }, REQ_GEO);
+        }
+
+        /**
          * A page asked for the microphone or the camera. This app declares neither permission, so
          * there is nothing to grant and nothing to ask for: it denies and logs why.
          */
@@ -684,6 +706,16 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         goFullScreen();
+        if (requestCode == REQ_GEO) {
+            boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            Log.i(TAG, "android permission ACCESS_COARSE_LOCATION granted=" + ok);
+            if (pendingGeoCallback != null) {
+                pendingGeoCallback.invoke(pendingGeoOrigin, ok, false);
+            }
+            pendingGeoCallback = null;
+            pendingGeoOrigin = null;
+            return;
+        }
         if (requestCode != REQ_PAGE_PERMISSIONS) {
             return;
         }

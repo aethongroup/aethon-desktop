@@ -10,8 +10,11 @@
 #   ACTION_IMAGE_CAPTURE, which holds its own permission. Both were asked for at first launch, which
 #   put a camera-and-microphone prompt in front of a Qur'an player before its page was on screen.
 # RECEIVE_BOOT_COMPLETED, WAKE_LOCK, FOREGROUND_SERVICE and the DYNAMIC_RECEIVER permission are library-merged; the app asks for the rest itself.
+# 2026-12-11: ACCESS_COARSE_LOCATION added for the prayer screen. The timezone names the city first, with no
+#   permission; a coarse fix is asked for only when the zone names none, and only on that screen.
 # package: com.aethon.nur
 
+android.permission.ACCESS_COARSE_LOCATION
 android.permission.FOREGROUND_SERVICE
 android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK
 android.permission.INTERNET

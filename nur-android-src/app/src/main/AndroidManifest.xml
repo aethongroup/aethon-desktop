@@ -13,6 +13,8 @@
          that never shows a dialog. That is a permission the app asked for and
          could never be granted. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Coarse only, asked at the moment the prayer screen needs it and the device's timezone names no city. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- The adhan has to arrive at the minute it is due, from a device that may be asleep, and
          survive a reboot. Exact alarms and a foreground service are what that takes; both are
          requested when the user turns the adhan on, never on first launch. -->
