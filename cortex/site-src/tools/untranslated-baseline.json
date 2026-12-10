@@ -2,13 +2,6 @@
  "am": [
   "☁️ CORTEX Cloud Identity & Sync"
  ],
- "ar": [
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm"
- ],
  "bn": [
   "Enter CORTEX"
  ],
@@ -17,32 +10,11 @@
   "DEMO WORLD",
   "Developer Studio"
  ],
- "fa": [
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm"
- ],
  "gu": [
   "Showers"
  ],
  "he": [
   "DEMO WORLD"
- ],
- "hi": [
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm"
- ],
- "ja": [
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm"
  ],
  "ka": [
   "NETWORK WORLD"
@@ -61,13 +33,6 @@
  ],
  "kn": [
   "Notifications from CORTEX and your apps appear here.",
-  "Storm"
- ],
- "ko": [
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
   "Storm"
  ],
  "ky": [
@@ -112,47 +77,19 @@
  "pa": [
   "☁️ CORTEX Cloud Identity & Sync"
  ],
- "ps": [
-  "Developer Studio",
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm"
- ],
- "ru": [
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm"
- ],
  "si": [
   "CPU cores",
   "Developer Studio",
   "Showers"
  ],
  "sr": [
-  "Developer Studio",
-  "Enter CORTEX",
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm"
+  "Showers"
  ],
  "ta": [
   "Showers"
  ],
  "tg": [
   "Cloud Identity & Sync"
- ],
- "th": [
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm"
  ],
  "ug": [
   "App Runtime",
@@ -249,26 +186,5 @@
  ],
  "uk": [
   "OFFLINE"
- ],
- "ur": [
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm"
- ],
- "zh-CN": [
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm"
- ],
- "zh-TW": [
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm"
  ]
 }
