@@ -44,6 +44,14 @@ import re
 import subprocess
 import sys
 
+# The gate exit codes come from one file, so this judge cannot invent its own: 1 is a measured failure,
+# 3 is could-not-run. Every "return COULD_NOT_RUN" below was a could-not-run wearing the argument-error code, which
+# also meant eight distinct reasons all arrived at the caller as the same row.
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..', 'tools', 'gate'))
+from verdict import COULD_NOT_RUN  # noqa: E402
+
+
 DENSITY = float(os.environ.get('FRAME_DENSITY', '2.625'))
 LOG = os.environ.get('FADE_LOG', '/tmp/almahdy-fade-log.txt')
 
@@ -251,7 +259,7 @@ def main():
               'inside it; the burst is slower than the fade, so whether the cover was visible is '
               'unproven rather than failed' % (win_end - start))
         print('FADE_BLEND=none')
-        return 2
+        return COULD_NOT_RUN
 
     # The bare page, from the same burst: the frames that began after the app logged the cover gone.
     after = [(j, u) for j, u, _ in frames if u > win_end]
@@ -259,7 +267,7 @@ def main():
         print('NOT MEASURED: no frame of this burst was taken after the cover was gone, so there is no '
               'bare page from the same launch to measure against')
         print('FADE_BLEND=none')
-        return 2
+        return COULD_NOT_RUN
 
     # The patch judge. One corner of the screen is one colour on the cover and another on the page,
     # and it is the same 40x40 pixels in every frame of the burst, so the page's own moving content
@@ -279,7 +287,7 @@ def main():
               '(bg=#rrggbb) from res/values/colors.xml splash_bg; a literal here would be a second copy '
               'that kept measuring the old colour after a theme change' % cover_raw)
         print('FADE_BLEND=none')
-        return 2
+        return COULD_NOT_RUN
     print('cover fill: %s, from the app\'s own firstframe line' % cover_raw)
 
     # Every frame once, as a grid, and then the patch is chosen from what the frames actually show.
@@ -293,20 +301,20 @@ def main():
         print('NOT MEASURED: %d frame(s) taken after the cover was gone could be read as a grid, and '
               'the page needs two to be told from its own movement' % len(after_ids))
         print('FADE_BLEND=none')
-        return 2
+        return COULD_NOT_RUN
     first_id = inside[0][0]
     if first_id not in grids:
         print('NOT MEASURED: the first frame inside the window could not be read, so there is no frame '
               'at the cover end to anchor the coordinate')
         print('FADE_BLEND=none')
-        return 2
+        return COULD_NOT_RUN
     pinned = os.environ.get('FADE_PATCH')
     if pinned:
         m = re.match(r'^(\d+)x(\d+)\+([0-9]+)\+([0-9]+)$', pinned)
         if not m:
             print('NOT MEASURED: FADE_PATCH %r is not a WxH+X+Y patch' % pinned)
             print('FADE_BLEND=none')
-            return 2
+            return COULD_NOT_RUN
         cell = None
         px, py = int(m.group(3)), int(m.group(4))
         print('patch: pinned to %s by FADE_PATCH' % pinned)
@@ -316,7 +324,7 @@ def main():
         if len(page_vals) < 1:
             print('NOT MEASURED: the pinned patch could not be read from the frames after the cover')
             print('FADE_BLEND=none')
-            return 2
+            return COULD_NOT_RUN
         page_rgb = tuple(sum(v[i] for v in page_vals) / len(page_vals) for i in range(3))
         span = dist(page_rgb, cover_rgb)
         noise = max([dist(a, b) for a in page_vals for b in page_vals] or [0.0])
@@ -326,7 +334,7 @@ def main():
         if best is None:
             print('NOT MEASURED: no cell of the grid could be read from the frames')
             print('FADE_BLEND=none')
-            return 2
+            return COULD_NOT_RUN
         _score, cell, page_rgb, span, noise, cover_like = best
         col, row = cell
         where = 'cell %d,%d of an %dx%d grid' % (col, row, GRID_W, GRID_H)
@@ -350,7 +358,7 @@ def main():
               'needs to tell them apart - every frame would read the same value there, so a cut could '
               'not be seen either' % (span, where, MIN_SPAN))
         print('FADE_BLEND=none')
-        return 2
+        return COULD_NOT_RUN
     band = 1.0 - 2.0 * (noise / span) - 2.0 * MARGIN
     print('band: the page varies %.1f of the %.1f between the ends, leaving %.2f of the coordinate in '
           'which a blend can be told from either end' % (noise, span, band))
@@ -360,7 +368,7 @@ def main():
               'coordinate, so nothing in these frames could be told from either end'
               % (noise, where, 100.0 * noise / span, span, band))
         print('FADE_BLEND=none')
-        return 2
+        return COULD_NOT_RUN
 
     seen = []
     for k, ub, _ua in inside:
@@ -401,7 +409,7 @@ def main():
           '+%d ms, is %.2f of the way to the page - so the fade had not begun, or had not advanced, '
           'when those frames were taken. That is not a pass.' % (win_end - start, k, at, frac))
     print('FADE_BLEND=full')
-    return 2
+    return COULD_NOT_RUN
 
 
 if __name__ == '__main__':

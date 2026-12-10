@@ -1018,8 +1018,7 @@ if [ "$NO_COVER" = "1" ]; then
 else
 case "$FADE_VERDICT" in
   0) row PASS "the cover faded, and a frame of the burst began its capture inside the fade on the app's own clock" ;;
-  2) row COULD-NOT-RUN "the app's fade lasted longer than 0 ms, but the burst's frames cost more than the fade did, so no frame could land inside it - the fade's existence is the app's own log, its visibility is not measured" ;;
-  3) row COULD-NOT-RUN "the app never logged both ends of the fade, so there was nothing to time" ;;
+  2|3) row COULD-NOT-RUN "the fade was not measured, and the NOT MEASURED line fadecheck printed above says why - the burst was slower than the fade, a frame could not be read, or the app never logged both ends of it. Two codes for one fact until 10 Dec; fadecheck speaks the repo's 3 now and 2 is still accepted so an older judge is not read as a regression" ;;
   *) fail "the cover was cut instead of faded: the app's own two log lines put the fade at 0 ms or less" ;;
 esac
 fi
