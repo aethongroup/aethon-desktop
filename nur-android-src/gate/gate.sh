@@ -148,7 +148,16 @@ echo "--- back: from a story, twice, and then at the root"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$ACT" >/dev/null 2>&1 || true
-sleep 10
+# Wait for the page to have text in the tree, not for a clock: on 10 Dec a fixed ten-second sleep
+# dumped an empty page and the row reported NOT MEASURED for a wait that had simply expired.
+PAGE_WAIT=0
+while [ "$PAGE_WAIT" -lt 40 ]; do
+  dump_ui ev/home.xml
+  N=$(sig ev/home.xml | sed -n 's/^n=\([0-9]*\).*/\1/p')
+  [ "${N:-0}" -ge 5 ] && { echo "    the home page drew: ${N} text node(s) after ${PAGE_WAIT}s"; break; }
+  sleep 2; PAGE_WAIT=$((PAGE_WAIT+2))
+done
+[ "${N:-0}" -ge 5 ] || echo "    NO TEXT after ${PAGE_WAIT}s in ev/home.xml (last dump had ${N:-0} text node(s)) - waited for the page, not for a clock"
 adb logcat -d > /tmp/nur-relaunch.log 2>/dev/null || true
 RELAUNCH_OK=1
 if [ "$FOCUS_READ" = no ]; then
