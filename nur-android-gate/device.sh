@@ -21,6 +21,35 @@ unmeasured() { echo "NOT MEASURED: $1"; UNMEASURED=$((UNMEASURED+1)); }
 note() { echo "  $*"; }
 shot() { adb exec-out screencap -p > "ev/$1.png" 2>/dev/null; note "shot ev/$1.png ($(stat -c%s "ev/$1.png" 2>/dev/null || echo 0) bytes)"; }
 
+# A screenshot taken the instant the page reports itself shown is the splash, not the app: the
+# wrapper keeps a cover over the WebView until the page commits and the page keeps its own mark up
+# for another 780 ms, and on a cold start the content itself takes longer than either. This waits
+# for a frame that is not the splash and that holds still, and says how long that took.
+# The test is a byte comparison against the frame taken at the commit, not a judgement about what
+# the screen looks like: two consecutive identical frames that differ from the splash frame.
+settle_shot() { # $1 name, $2 timeout seconds
+  local name="$1" limit="${2:-60}" base="" prev="" cur="" waited=0 stable=0
+  adb exec-out screencap -p > /tmp/splash-frame.png 2>/dev/null || true
+  base=$(sha256sum /tmp/splash-frame.png 2>/dev/null | cut -d' ' -f1)
+  note "frame at the commit: $(stat -c%s /tmp/splash-frame.png 2>/dev/null || echo 0) bytes, sha256 ${base:0:12}"
+  while [ "$waited" -lt "$limit" ]; do
+    sleep 2; waited=$((waited+2))
+    adb exec-out screencap -p > /tmp/frame.png 2>/dev/null || true
+    cur=$(sha256sum /tmp/frame.png 2>/dev/null | cut -d' ' -f1)
+    if [ "$cur" != "$base" ] && [ -n "$prev" ] && [ "$cur" = "$prev" ]; then stable=1; break; fi
+    prev="$cur"
+  done
+  if [ "$stable" -eq 1 ]; then
+    cp /tmp/frame.png "ev/$name.png" 2>/dev/null || true
+    note "PASS: the screen left the splash and held still after ${waited}s (sha256 ${cur:0:12}, $(stat -c%s "ev/$name.png" 2>/dev/null || echo 0) bytes)"
+    echo "$waited" > "/tmp/$name.seconds"
+  else
+    cp /tmp/frame.png "ev/$name.png" 2>/dev/null || true
+    fail "the screen was still the splash frame after ${limit}s (last sha256 ${cur:0:12}), so the app's first screen never appeared"
+    echo "none" > "/tmp/$name.seconds"
+  fi
+}
+
 # The directory is an input, not a guess: falling back to the current directory would install
 # whichever APK happened to be lying beside the script.
 [ -n "${GITHUB_WORKSPACE:-}" ] || { echo "FAIL: GITHUB_WORKSPACE is not set, so there is no directory to look for the APK in"; exit 1; }
@@ -94,11 +123,8 @@ else
     *) fail "the app is not the resumed activity after launch: $FRONT" ;;
   esac
 fi
-shot 01-installed-and-open
-# The first screen as it settles, not only at the moment it reported itself shown: a page that
-# paints and then collapses looks identical in the 01 shot.
-sleep 4
-shot 01b-home-settled
+shot 01-at-commit
+settle_shot 01b-home-settled 60
 
 # ---- 1b. no error or fatal line from our own process, from start to first screen -----------
 echo "=== 1b. logcat from process start to the first screen, read for red"
@@ -284,15 +310,14 @@ else
         *) fail "after the reopen the app is not the resumed activity: $FRONT4" ;;
       esac
     fi
-    sleep 3
-    shot 05-reopened
-    if [ -s ev/01b-home-settled.png ] && [ -s ev/05-reopened.png ]; then
-      A=$(stat -c%s ev/01b-home-settled.png); B=$(stat -c%s ev/05-reopened.png)
-      note "first screen ${A} bytes, reopened screen ${B} bytes - a size is not a verdict, look at both"
-    fi
+    shot 05-at-commit
+    settle_shot 05b-reopened 60
+    note "first screen took $(cat /tmp/01b-home-settled.seconds 2>/dev/null || echo unknown)s after the commit, the reopen took $(cat /tmp/05b-reopened.seconds 2>/dev/null || echo unknown)s"
   fi
 fi
 
+cp /tmp/nur-pid.log ev/startup-logcat.txt 2>/dev/null || true
+cp /tmp/nur-reopen.log ev/reopen-logcat.txt 2>/dev/null || true
 echo "=== summary: $FAILS failed, $UNMEASURED not measured"
 if [ "$FAILS" -eq 0 ] && [ "$UNMEASURED" -eq 0 ]; then
   echo "what this proved: the APK installs and opens, opens with no network, and plays a recitation whose clock advances. What it did not prove: that any of it behaves the same on his phone - this is an emulator with no vendor skin, no battery saver and no OEM WebView."
