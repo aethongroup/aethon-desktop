@@ -401,3 +401,22 @@ earlier.
 
 Record `main`'s sha immediately before the push and immediately after it, in the commit message or
 in the report. A drop then shows up in the same minute instead of at the next checkpoint.
+
+## Rule nine: a could-not-measure that repeats on every run is a fault in the instrument
+
+Run 48472058968 reported "status bar not read" on the mark's centring row. Every run since fix 1
+landed had said the same thing, and it read as honest caution. It was not: the gate grepped the app's
+log for `padTop=`, and the app's own insets line had never printed a `padTop` at all - only the
+cutout (0 on that device) and the bottom padding. The read could not match on any device, and the
+dumpsys fallback's pattern did not match that image either. The row had been measuring nothing since
+it was written, while looking like a row that knew better than to guess.
+
+So: a row that has been exit 3 on every run since it was written is either measuring something the
+product never produces, or reading a value that does not exist. Both are the instrument's fault. The
+instrument gets looked at, not the product, and a repeated could-not-measure is a bug report against
+the gate itself.
+
+The same insight one level down: a judgement that was made must not be swallowed by an unrelated
+refusal on the same row. The strip can be could-not-measure for one reading and still have measured
+another, so a judgement that was made prints its own marker (`GAP JUDGED: PASS ...`) and the run
+reports it, instead of the row collapsing into could-not-measure and losing what it knew.
