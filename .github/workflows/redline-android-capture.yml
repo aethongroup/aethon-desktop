@@ -181,8 +181,27 @@ jobs:
             exit 1
           fi
 
-      # The frames are not uploaded. An artifact in a public repository is downloadable by anyone with read
-      # access, which for a public repository is everyone, and these are frames of an unreleased product. The
-      # step above already prints every frame's name and size into the log, so a run still says what it saw and
-      # still fails when it saw nothing; the pictures themselves stay on the runner. If they need keeping, they
-      # belong in the private repository through a write token, which this workflow does not hold.
+      # The frames leave the runner. A run that photographs the app and then tears the runner down publishes
+      # nothing, and evidence nobody can open is not evidence: on 2026-12-10 the Settings frame was taken, listed
+      # in the log, and lost with the runner. The name carries the capture, the source commit and the api level so
+      # two runs never overwrite each other; if-no-files-found makes a run that captured nothing fail here rather
+      # than pass with an empty artifact; and the retention is one day, because these are frames of an unreleased
+      # product and this repository is public.
+      - name: Name the artifact from what was built and what was captured
+        if: always()
+        id: artifact
+        shell: bash
+        run: |
+          sha=$(git -C redline rev-parse --short=12 HEAD 2>/dev/null || echo no-source)
+          name="redline-capture-${{ inputs.capture }}-${sha}-api33"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "the frames will be published as $name, kept for one day"
+
+      - name: Upload the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.artifact.outputs.name }}
+          path: redline/out/*.png
+          if-no-files-found: error
+          retention-days: 1
