@@ -138,10 +138,20 @@ check_fit() {  # check_fit <label> <reading file>: the grid has to fit this phon
   # never built must be distinguishable in the log afterwards, not only at the moment.
   echo "  grid found on attempt $i of 10 after $(( $(date +%s) - t0 ))s" 
   echo "  fit at $1: ${FIT:-no answer}"
-  printf '%s' "$FIT" > "$2"
-  printf '%s' "$FIT" | python3 "$(dirname "$0")/fit.py" | sed 's/^/  /'
-  if ! printf '%s' "$FIT" | python3 "$(dirname "$0")/fit.py" >/dev/null 2>&1; then
-    echo "FAIL: at $1 the launcher grid does not fit the phone: ${FIT:-the page did not answer}"
+  # Only the object is written, the same rule evidence() follows. bridges.py prints how long the app
+  # took to appear before the reading, fit.py scans lines for the object, and dock-compare.py
+  # json.load()s the whole file and refuses anything else. Run 48537072484 wrote the chatter into
+  # ev/fit-native.json because the app had just been restarted, and six minutes later dock-compare.py
+  # said "could not read the fit reading ev/fit-native.json: Expecting value: line 1 column 1 (char 0)"
+  # - a row red for a line the probe printed, not for anything about the page.
+  FIT_JSON=$(printf '%s\n' "$FIT" | grep -m1 '^{.*}$' || true)
+  if [ -z "$FIT_JSON" ]; then
+    verdict_could_not_run "the fit probe at $1 returned no JSON reading, so nothing was measured; what arrived was: $(printf '%s' "$FIT" | head -3 | tr '\n' '|')"
+  fi
+  printf '%s' "$FIT_JSON" > "$2"
+  printf '%s' "$FIT_JSON" | python3 "$(dirname "$0")/fit.py" | sed 's/^/  /'
+  if ! printf '%s' "$FIT_JSON" | python3 "$(dirname "$0")/fit.py" >/dev/null 2>&1; then
+    echo "FAIL: at $1 the launcher grid does not fit the phone: ${FIT_JSON}"
     exit 1
   fi
 }
