@@ -38,5 +38,15 @@ grep -q 'cardgap.first_card_and_gap' "$G/frames.py" \
 grep -q 'SITE=${SITE:-}' "$G/run.sh" \
   || { echo "FAIL: run.sh defaults SITE again - a gate with a fallback host measures a store the caller never named"; fail=1; }
 
+# The card box the rule measures inside is printed by the page, and the page is checked for it before
+# the emulator ever boots: a page that stops printing it turns every strip into a could-not-measure.
+W="$(cd "$(dirname "$0")/../../.." && pwd)/.github/workflows/almahdy-android.yml"
+if [ -f "$W" ]; then
+  grep -q "shell card at " "$W" \
+    || { echo "FAIL: the workflow does not check that the page prints its card box, so a rebuild can drop the ink probe unnoticed"; fail=1; }
+  grep -q "opening-ground" "$W" \
+    || { echo "FAIL: the workflow does not check that the page carries the opening ground under the shell"; fail=1; }
+fi
+
 [ "$fail" = "0" ] && echo "PASS: a frame between the mark and the card with neither on it is red, the mark held over it is clean, and the strip judges by this rule"
 exit "$fail"

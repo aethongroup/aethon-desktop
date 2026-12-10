@@ -214,6 +214,18 @@ jobs:
           echo "remaining #2f8bff / #0f3b8c, each one printed with its line:"
           grep -n -o '.\{0,60\}\(2f8bff\|0f3b8c\).\{0,30\}' /tmp/page.html || echo "  (none)"
 
+          # Two things the strip needs from the page itself, checked here so a rebuild that loses one
+          # fails in two seconds instead of at the end of a twenty-minute emulator run. Both were lost
+          # exactly that way: the card box is what frames.py measures the ink inside ("the page printed
+          # no card box for the ink probe to look inside" - run 48536201387), and the opening ground is
+          # what stops a third colour appearing between the mark and the store (t229c, rebuilt away by
+          # t230 and recovered in t231).
+          grep -q 'shell card at ' /tmp/page.html \
+            || { echo "FAIL: the page does not print its card box ('shell card at x,y,w,h vw= vh='), so no strip can measure whether the card is drawn"; exit 1; }
+          grep -q 'opening-ground' /tmp/page.html \
+            || { echo "FAIL: the page no longer carries the opening's own ground under the shell, so the frame after the mark can be a third colour again"; exit 1; }
+          echo "page carries the card box for the ink probe and the opening ground under the shell"
+
           # mark-512.png is the mark: one solid tone, transparent at the corner. Every surface in the
           # APK is cut from it now - the launcher tile, the round icon, the opening mark and the cover -
           # because the app carried two marks until now (a blue plated tile for the launcher and a brown
