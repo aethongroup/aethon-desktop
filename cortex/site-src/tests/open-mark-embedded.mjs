@@ -127,6 +127,29 @@ try {
   fails.push('tools/make-open-mark.py --check failed: ' + String(e.stdout || e.message).trim().split('\n').slice(0, 3).join(' | '));
 }
 
+// The opening screen's motions move the mark's own blades, so the blade geometry is a copy of
+// icon.svg's three paths. A copy drifts: a mark redrawn in the icon and not in the opening is a
+// screen showing last month's product. Checked here, the same way the embedded webp is.
+{
+  const co = readFileSync(path.join(ROOT, 'public/cortex-open.js'), 'utf8');
+  const icon = readFileSync(path.join(ROOT, 'public/icon.svg'), 'utf8');
+  const iconPaths = [...icon.matchAll(/<path d="([^"]+)" fill="([^"]+)"/g)].map((m) => ({ d: m[1], fill: m[2].toLowerCase() }));
+  const bm = co.match(/var BLADES = \[([\s\S]*?)\];/);
+  const fm = co.match(/var FILLS = \[([^\]]*)\];/);
+  if (!bm || !fm) {
+    fails.push('cortex-open.js: the blade geometry or its fills are gone, so the four motions have nothing to move');
+  } else {
+    const ds = [...bm[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    const fills = [...fm[1].matchAll(/'([^']+)'/g)].map((m) => m[1].toLowerCase());
+    if (iconPaths.length !== 3) fails.push(`icon.svg carries ${iconPaths.length} filled blades, not 3: the opening cannot be checked against it`);
+    if (ds.length !== 3 || fills.length !== 3) fails.push(`cortex-open.js carries ${ds.length} blades and ${fills.length} fills, not 3 of each`);
+    ds.forEach((d, i) => { if (!iconPaths.some((p) => p.d === d)) fails.push(`cortex-open.js blade ${i} is not a path from icon.svg`); });
+    fills.forEach((f, i) => { if (!iconPaths.some((p) => p.fill === f)) fails.push(`cortex-open.js blade ${i} is filled ${f}, which is not a blade colour in icon.svg`); });
+    if (!/box\.appendChild\(svg\)/.test(co)) fails.push('cortex-open.js builds the blades but never puts them on screen');
+    if (!/translate\(5 5\) scale\(0\.9\)/.test(co)) fails.push('cortex-open.js drops the group transform icon.svg draws its blades inside, which paints them 11% too large');
+  }
+}
+
 if (fails.length) {
   console.error('open mark regression:');
   for (const f of fails) console.error(' - ' + f);
