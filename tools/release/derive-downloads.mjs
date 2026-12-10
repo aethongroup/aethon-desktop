@@ -19,6 +19,7 @@
 //   versions.json                   every product at once
 //
 // Usage: node tools/release/derive-downloads.mjs --out downloads [--token PATH] [--check-links]
+//   [--allow-dropped-fields]  write a feed that carries fewer fields than the live one (a probe, never deployed)
 
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -824,6 +825,50 @@ for (const product of Object.keys(PRODUCTS)) {
     platforms
   };
   all[product] = body;
+}
+
+// ---- a generation may not silently lose a field the live feed carries --------------------------
+// 2026-12-10, between 11:22:58Z and 11:31Z: 63 of 63 rows carried checkedAt and checkedSha256, then
+// none did. feed-freshness.yml had generated this directory without --check-links and deployed it
+// over the live feed after a release landed. The generator hash could not see it - same generator,
+// same hash, fewer fields - so the comparison is now field by field against the feed that is live,
+// and a drop stops the run before a row is written.
+//
+// A caller that means to write a feed without those fields says so with --allow-dropped-fields and
+// the line it prints is the record. The freshness cron is the one caller that does: its generation
+// is a staleness probe that is never deployed (it dispatches downloads-page.yml instead), and it
+// cannot afford --check-links 96 times a day.
+const DROPPED_OK = process.argv.includes('--allow-dropped-fields');
+const droppedFields = [];
+if (previousFeed && previousFeed.products) {
+  for (const [product, prevBody] of Object.entries(previousFeed.products)) {
+    const nextBody = all[product];
+    if (!nextBody) continue;   // a product that left the table is a change of shape, not a dropped field
+    for (const [os, prevRow] of Object.entries((prevBody && prevBody.platforms) || {})) {
+      const nextRow = (nextBody.platforms || {})[os];
+      if (!nextRow) continue;  // a row that disappeared is the order guard's subject, not this one's
+      for (const field of Object.keys(prevRow || {})) {
+        if (!(field in nextRow)) droppedFields.push(`${product}/${os}.${field}`);
+      }
+    }
+  }
+}
+if (droppedFields.length) {
+  const shown = droppedFields.slice(0, 12).join(', ') + (droppedFields.length > 12 ? ` and ${droppedFields.length - 12} more` : '');
+  if (!DROPPED_OK) {
+    console.error(`FAIL: this generation drops ${droppedFields.length} field(s) the live feed carries: ${shown}`);
+    console.error(`      The live feed is ${PREVIOUS}. Rows written now would claim less than the rows they replace.`);
+    console.error('      Re-run with --check-links to write those fields, or pass --allow-dropped-fields if this');
+    console.error('      generation is a probe that will not be deployed.');
+    process.exit(1);
+  }
+  console.log(`dropped fields, allowed by --allow-dropped-fields: ${droppedFields.length} (${shown})`);
+}
+
+// Written here rather than inside the loop above, so no feed row reaches the output directory
+// before the guard has looked at it. Byte for byte what the loop used to write.
+for (const [product, body] of Object.entries(all)) {
+  const platforms = body.platforms || {};
   writeFileSync(join(versionDir, `${product}.json`), JSON.stringify(body, null, 2) + '\n');
   // The desktop shell asks one short URL for its own update: /<product>/latest.json. Same body as
   // this product's entry in the fleet feed, generated from the same release data, so an app that

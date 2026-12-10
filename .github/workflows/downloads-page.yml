@@ -67,6 +67,15 @@ on:
         type: string
 permissions:
   contents: read
+# Every writer of the datum-dl project shares one group: a release-triggered run, the freshness cron's
+# dispatch and a person can all ask for a deploy within the same minute, and two deploys racing the
+# same project is the 8 December shape (the second one replaced the first with a directory that had
+# no _redirects, and every download route answered 200 with the page). Serialising is enough; none of
+# them needs to cancel another, because each one deploys what the releases say at its own start.
+concurrency:
+  group: datum-dl-feed
+  cancel-in-progress: false
+
 env:
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
   PROJECT: datum-dl

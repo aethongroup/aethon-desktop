@@ -10,9 +10,17 @@ name: Update feeds stay fresh
 # A stale feed is worse than a missing one: /dl/almahdy/android answers a real APK, just the wrong
 # version, and an app reading the feed is told it is up to date.
 #
-# This runs on a clock and deploys ONLY when the live feed is actually behind the release feed.
-# Deploying every quarter hour regardless would spend the project's deployment allowance on nothing;
-# a deploy here means a release was published, a release was pulled, or the generator changed.
+# This runs on a clock and PUBLISHES NOTHING. It asks downloads-page.yml to regenerate and deploy,
+# and only when the live feed is actually behind the release feed or has lost a link check. Running
+# the publisher every quarter hour regardless would spend the project's deployment allowance on
+# nothing; a dispatch here means a release was published, a release was pulled, the generator
+# changed, or the live feed lost a field.
+#
+# It used to deploy its own generation, and on 2026-12-10 that is exactly what went wrong: it
+# generated without --check-links, found the live feed behind a release, and deployed 63 rows over
+# 63 rows that had carried checkedAt and checkedSha256, between 11:22:58Z and 11:31Z. The generator
+# now refuses to write a feed that drops a field the live one carries, and this job - the one caller
+# that means to write such a feed - says so with --allow-dropped-fields and throws it away.
 on:
   schedule:
     - cron: '*/15 * * * *'
@@ -20,6 +28,8 @@ on:
 
 permissions:
   contents: read
+  # Asking the publisher to run is an Actions write. Reading the releases and the live feed is not.
+  actions: write
 
 concurrency:
   # A cron, a dispatch from the desktop release and a person can all ask for this within the same minute.
@@ -56,7 +66,11 @@ jobs:
       - name: Generate the feeds from the release feed
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA"
+        # --allow-dropped-fields because this generation is a probe, never a publish: it exists to
+        # answer "is the live feed behind", and the answer is thrown away. The publisher writes the
+        # feed that anyone reads. Do not add --check-links here: this runs 96 times a day and the
+        # check hashes about 2 GB a run.
+        run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields
 
       - name: Is the live feed behind the release feed?
         id: behind
@@ -64,10 +78,23 @@ jobs:
           set -euo pipefail
           # `generated` is a timestamp, not content. Comparing it would say "different" on every run
           # and turn this into an unconditional deploy every quarter hour.
-          strip() { jq -S 'walk(if type == "object" then del(.generated) else . end)'; }
+          #
+          # checkedAt and checkedSha256 are the record of one link check, not part of the build list:
+          # this probe cannot write them without paying for --check-links, so comparing them would say
+          # "different" on every run and dispatch the publisher every quarter hour. They are used for
+          # the opposite question, below.
+          strip() { jq -S 'walk(if type == "object" then del(.generated, .checkedAt, .checkedSha256) else . end)'; }
+          live=$(curl -sS --max-time 20 "$SITE/versions.json" || echo '{}')
           want=$(strip < downloads/versions.json)
-          got=$(curl -sS --max-time 20 "$SITE/versions.json" | strip 2>/dev/null || echo '{}')
-          if [ "$want" = "$got" ]; then
+          got=$(printf '%s' "$live" | strip 2>/dev/null || echo '{}')
+          # A row that states a sha256 and carries no checkedAt is a row whose link check was lost, not
+          # a row that was never checked: on 2026-12-10 every one of the 63 rows had both, then none
+          # did. The publisher's decide step refuses to skip while this is true, so ask it to run.
+          unchecked=$(printf '%s' "$live" | jq '[.. | objects | select(has("sha256")) | select(has("checkedAt") | not)] | length' 2>/dev/null || echo 0)
+          if [ "${unchecked:-0}" != "0" ]; then
+            echo "behind=true" >> "$GITHUB_OUTPUT"
+            echo "the live feed has $unchecked row(s) that state a sha256 and carry no checkedAt: their link check is missing"
+          elif [ "$want" = "$got" ]; then
             echo "behind=false" >> "$GITHUB_OUTPUT"
             echo "the live feed already names every published build"
           else
@@ -75,35 +102,15 @@ jobs:
             echo "the live feed does not match the release feed"
           fi
 
-      - name: Deploy the feeds
+      - name: Ask the download page to regenerate and deploy
         if: steps.behind.outputs.behind == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@4 pages deploy downloads --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
-          grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || { echo "FAIL: the deploy did not report success"; exit 1; }
-
-      - name: The routes still answer, and the feed still parses
-        if: steps.behind.outputs.behind == 'true'
-        run: |
-          set -euo pipefail
-          # A deploy that lands without _redirects answers 200 with the download page. A status code
-          # alone calls that healthy, so the check is the redirect itself. Until 2026-12-09 that
-          # redirect named github.com; the router now answers every /dl path with its own /gh URL, so
-          # the assertion moved with the contract. It was still expecting github.com and went red on
-          # 9 Dec for ten routes that were all correct - the same false red as the route watch, and the
-          # fix is the same: say what the contract is now instead of widening anything.
-          sleep 10
-          bad=0
-          for pair in forge:windows eon:linux lucid:android ident:android prism:mac cortex:windows redline:android almahdy:android orion:android; do
-            p=${pair%%:*}; o=${pair##*:}
-            out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/dl/$p/$o" || echo "000 ")
-            case "$out" in
-              "302 https://aethon-dl.aethongroup.workers.dev/gh/"*) echo "ok /dl/$p/$o -> ${out#302 }" ;;
-              *) echo "FAIL /dl/$p/$o answered $out"; bad=1 ;;
-            esac
-          done
-          curl -sS --max-time 20 "$SITE/versions.json" | jq -e '.products | length > 0' > /dev/null || { echo "FAIL: the feed does not parse"; bad=1; }
-          exit $bad
+          # One publisher, one path. downloads-page.yml generates with --check-links, gates the result,
+          # deploys it and reads it back - and it is too expensive to run 96 times a day, so this cheap
+          # check asks for it only when the answer is that something changed. Nothing here touches the
+          # project, so no unchecked generation can reach it from this job.
+          gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" --ref main
+          echo "dispatched downloads-page.yml; this run deploys nothing"
