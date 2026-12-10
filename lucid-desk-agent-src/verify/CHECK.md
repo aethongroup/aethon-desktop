@@ -21,7 +21,7 @@ fails the job unless every check passed.
 | `system` | which OS, build, PowerShell, session id, and whether the session is interactive | - |
 | `capture` | `capture.ps1` returns a real PNG of the desktop, with width, height and DPI scale | `01-desktop` |
 | `launch-and-foreground` | `apps.ps1` opens Notepad the way a person does and reports the window in front | `02-notepad` |
-| `uia-dump` | UI Automation returns a control tree that carries names, read from a window this row draws itself - a tree with elements but no names is a failure, which it was not before run 48460538130 passed with an empty sample | `03-uia` |
+| `uia-dump` | UI Automation returns a control tree that carries names, read from a window this row draws itself. A tree with elements and no names is a failure now. The pair that shows why: runs 48460538130 and 48464421810 both passed this row with `sample=` empty, and run 48467727786 at 27f9e031 passed it with `sample=Save` | `03-uia` |
 | `type-arabic-and-read-back` | an Arabic sentence typed with SendInput unicode arrives intact: typed, copied and read back out of the clipboard | `04-arabic-typed` |
 | `ocr-call-returns-text` | the app's own OCR call returns text from a screenshot - any text; whether the text is right is the drawn-word row's claim, not this one | reuses `04` |
 | `converters` | Word COM or LibreOffice is present, which is what docx to PDF needs | - |

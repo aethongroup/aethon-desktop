@@ -48,6 +48,30 @@ $label = $null
 # the verdict says the number rather than leaving the difference invisible.
 $script:presses = 0
 $script:pressesNoRect = 0
+# What the row actually saw, for the notice. A reader without a login sees the annotations and nothing
+# else: the artifact and the log are behind authentication, so a verdict that says "passed" and no more
+# asks the reader to take the row's word for the three things it was written to prove.
+#
+# Every field starts as "the case did not run", and a case that ran but produced nothing says that
+# instead. A field that could only ever be filled in by a pass would be decoration, and a blank would
+# read as a value.
+$script:ev = [ordered]@{
+  pressed = '(the case did not run)'
+  element = '(the case did not run)'
+  automationId = '(the case did not run)'
+  label = '(the case did not run)'
+  effect_visible = '(the case did not run)'
+  not_found = '(the case did not run)'
+  past_end = '(the case did not run)'
+  stale = '(the case did not run)'
+  would_have_read = '(the case did not run)'
+  menu = '(the case did not run)'
+}
+function Set-Ev($key, $value) {
+  $s = [string]$value
+  if ([string]::IsNullOrEmpty($s)) { $s = '(the case ran and produced nothing for this)' }
+  $script:ev[$key] = $s
+}
 
 function Invoke-Uia {
   param([hashtable]$Params)
@@ -152,6 +176,11 @@ if ($drawn) {
     $after = $label.Text
     $dump2 = Invoke-Uia @{ Mode = 'dump'; Handle = $h; Max = 200 }
     $effectSeen = @($dump2.elements | Where-Object { $_.name -eq 'اتحفظ' }).Count -gt 0
+    Set-Ev 'pressed' [string]$press.pressed
+    Set-Ev 'element' [string]$press.element.name
+    Set-Ev 'automationId' [string]$press.element.automationId
+    Set-Ev 'label' (([string]$before) + ' -> ' + ([string]$after))
+    Set-Ev 'effect_visible' [string]$effectSeen
     Note 'press-by-its-arabic-name' (($press.ok -eq $true) -and ($press.pressed -eq 'invoke') -and ($after -eq 'اتحفظ') -and $effectSeen) ([pscustomobject]@{
       before = $before
       after = $after
@@ -163,6 +192,7 @@ if ($drawn) {
 
     # 3. A name that is not there presses nothing.
     $miss = Invoke-Uia @{ Mode = 'invoke'; Handle = $h; Name = 'zz-لا-يوجد' }
+    Set-Ev 'not_found' [string]$miss.reason
     Note 'a-name-that-is-not-there' ((($miss.ok -ne $true) -and ($miss.reason -eq 'not_found')) -and ($label.Text -eq 'اتحفظ')) ([pscustomobject]@{
       reason = $miss.reason
       label_after = $label.Text
@@ -170,6 +200,7 @@ if ($drawn) {
 
     # 4. An index past the end presses nothing. It used to press the last element and call that success.
     $past = Invoke-Uia @{ Mode = 'invoke'; Handle = $h; Name = 'احفظ'; Index = 9 }
+    Set-Ev 'past_end' (([string]$past.reason) + ' count=' + ([string]$past.count))
     Note 'an-index-past-the-end' ((($past.ok -ne $true) -and ($past.reason -eq 'index_out_of_range') -and ($past.count -eq 2)) -and ($label.Text -eq 'اتحفظ')) ([pscustomobject]@{
       reason = $past.reason
       index = $past.index
@@ -182,6 +213,8 @@ if ($drawn) {
     $goodEl = $dump2.elements | Where-Object { $_.automationId -eq 'saveGood' } | Select-Object -First 1
     $rect = "$($goodEl.x),$($goodEl.y),$($goodEl.width),$($goodEl.height)"
     $race = Invoke-Uia @{ Mode = 'invoke'; Handle = $h; Name = 'احفظ'; Index = 1; ExpectAutomationId = 'saveGood'; ExpectRect = $rect }
+    Set-Ev 'stale' (([string]$race.reason) + ' differs=' + ((@($race.differs)) -join ','))
+    Set-Ev 'would_have_read' 'غلط'
     Note 'a-stale-index-is-refused' ((($race.ok -ne $true) -and ($race.reason -eq 'tree_changed')) -and ($label.Text -eq 'اتحفظ')) ([pscustomobject]@{
       reason = $race.reason
       differs = $race.differs
@@ -195,6 +228,7 @@ if ($drawn) {
     $open = Invoke-Uia @{ Mode = 'invoke'; Handle = $h; Name = 'ملف' }
     $dump3 = Invoke-Uia @{ Mode = 'dump'; Handle = $h; Max = 200 }
     $fileNow = $dump3.elements | Where-Object { $_.name -eq 'ملف' } | Select-Object -First 1
+    Set-Ev 'menu' (([string]$open.pressed) + ' expand=' + ([string]$fileNow.expandState))
     Note 'a-menu-opened-by-its-name' (($open.ok -eq $true) -and ($fileNow.expandState -eq 'Expanded')) ([pscustomobject]@{
       pressed = $open.pressed
       expandState = $fileNow.expandState
@@ -233,7 +267,9 @@ foreach ($k in $cases.Keys) {
   $md += ('- ' + $(if ($c.ok) { 'pass' } else { 'FAIL' }) + ' `' + $k + '` ' + ($c.detail | ConvertTo-Json -Compress -Depth 4))
 }
 Write-Output ($md -join "`n")
-Write-Output ('::notice title=VERDICT:uia-press::' + $state + ' | ' + $why + ' | presses=' + $script:presses + ' without_rect=' + $script:pressesNoRect + ' (a press checked without the rectangle was checked by name, index, automation id and control type only)')
+$evidence = @()
+foreach ($k in $script:ev.Keys) { $evidence += ($k + '=' + [string]$script:ev[$k]) }
+Write-Output ('::notice title=VERDICT:uia-press::' + $state + ' | ' + $why + ' | ' + ($evidence -join ' | ') + ' | presses=' + $script:presses + ' without_rect=' + $script:pressesNoRect)
 
 $verdictRoot = $env:RUNNER_TEMP
 if (-not $verdictRoot) { $verdictRoot = $env:TEMP }

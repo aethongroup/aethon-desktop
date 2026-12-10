@@ -178,6 +178,11 @@ Check 'uia-dump' {
   # so the answer is about the call and not about whatever the console happened to be showing: the
   # earlier version dumped the foreground window and passed on any element at all, and on run
   # 48460538130 it passed with an empty sample - elements came back, none of them carried a name.
+  #
+  # The pair belongs beside the row, not in a report: the failing observation is that run, and the
+  # passing half is the sample field this row now returns - a run of this row is only evidence when its
+  # notice carries sample=<a name>, because a dump that returns elements without names is the defect the
+  # row exists to catch and it used to pass.
   Add-Type -AssemblyName System.Windows.Forms
   Add-Type -AssemblyName System.Drawing
   $form = New-Object System.Windows.Forms.Form
