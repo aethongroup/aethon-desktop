@@ -195,7 +195,7 @@ window.LUCIDTR["is-IS"] = {
  "Sound is blocked. Tap the screen and try again": "Hljóð er lokað. Ýttu á skjáinn og reyndu aftur",
  "Download app": "Sækja forrit",
  "Install app": "Setja upp forrit",
- "Code Canvas": "Kóðasvæði",
+ "Code Canvas": "Code Canvas",
  "Code": "Kóði",
  "Split": "Skipting",
  "Run": "Keyra",

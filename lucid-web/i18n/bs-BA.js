@@ -194,7 +194,7 @@ window.LUCIDTR["bs-BA"] = {
  "Sound is blocked. Tap the screen and try again": "Zvuk je blokiran. Dodirnite ekran i pokušajte ponovo",
  "Download app": "Preuzmi aplikaciju",
  "Install app": "Instaliraj aplikaciju",
- "Code Canvas": "Platno za kod",
+ "Code Canvas": "Code Canvas",
  "Code": "Kod",
  "Split": "Podijeli",
  "Run": "Pokreni",

@@ -195,7 +195,7 @@ window.LUCIDTR["lt-LT"] = {
  "Sound is blocked. Tap the screen and try again": "Garsas užblokuotas. Bakstelėkite ekraną ir bandykite dar kartą",
  "Download app": "Atsisiųsti programą",
  "Install app": "Įdiegti programą",
- "Code Canvas": "Kodo drobė",
+ "Code Canvas": "Code Canvas",
  "Code": "Kodas",
  "Split": "Skiltis",
  "Run": "Vykdyti",

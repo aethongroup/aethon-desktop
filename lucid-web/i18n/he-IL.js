@@ -195,7 +195,7 @@ window.LUCIDTR["he-IL"] = {
  "Sound is blocked. Tap the screen and try again": "הקול חסום. הקש על המסך ונסה שוב",
  "Download app": "הורד אפליקציה",
  "Install app": "התקן אפליקציה",
- "Code Canvas": "קנבס קוד",
+ "Code Canvas": "Code Canvas",
  "Code": "קוד",
  "Split": "פיצול",
  "Run": "הרץ",

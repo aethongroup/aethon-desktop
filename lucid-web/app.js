@@ -352,13 +352,36 @@ function entriesFor(code) {
   return packEntries.get(code);
 }
 function hasPack(code) { return Object.keys(packOf(code || S.lang)).length > 0; }
+/* Proper names are never substituted, whatever a pack says about them. A pack that translated one used
+   to rewrite the Latin name inside sentences that were already correct ("Begin een in Code Canvas"
+   became "Begin een in Kode-doek"), so the brand was safe only as long as nobody translated it. The
+   packs are fixed, and this is the net under them. */
+const PROPER_NAME = /^(LUCID|Lucid|DATUM|PRISM|FORGE|EON|STASH|SENTRIX|IDENT|NUR|CORTEX|Code Canvas)$/;
+const packSubs = new Map();
+function subsFor(code) {
+  if (packSubs.has(code)) return packSubs.get(code);
+  const p = packOf(code);
+  const keys = Object.keys(p).filter(k => k.length >= 5 && !PROPER_NAME.test(k));
+  let re = null;
+  if (keys.length) {
+    const esc = k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    /* Whole words only: a key that happens to sit inside a longer word is not that key, and replacing
+       it there is how a translated sentence gets a fragment of another key dropped into the middle.
+       The middle dot is a letter in Catalan (l·l), so "Cancel·lat" is one word and not "Cancel". */
+    re = new RegExp('(?<![\\p{L}\\p{N}\\u00B7])(' + keys.sort((a, b) => b.length - a.length).map(esc).join('|') + ')(?![\\p{L}\\p{N}\\u00B7])', 'gu');
+  }
+  const v = { re: re, map: p };
+  packSubs.set(code, v);
+  return v;
+}
 function packText(s) {
   if (s.length > 400) return s;
   const tr = s.trim(); if (!tr) return s;
   const p = packOf(S.lang);
   const ex = p[tr]; if (ex) return s.replace(tr, ex);
-  for (const [k, v] of entriesFor(S.lang)) { if (s.includes(k)) s = s.split(k).join(v); }
-  return s;
+  const sub = subsFor(S.lang);
+  if (!sub.re) return s;
+  return s.replace(sub.re, m => (sub.map[m] || m));
 }
 /* Bidi isolation: a Latin run (URL, protocol, version, file name, English word) inside a
    right-to-left sentence is reordered by the bidi algorithm unless it is isolated. The protocol
@@ -1607,7 +1630,7 @@ function applyLang(code, done) {
   const rtl = /^(ar|fa|he|ur|ps|sd|ug|ku|yi)(-|$)/i.test(S.lang);
   document.documentElement.lang = S.lang;
   document.documentElement.dir = rtl ? 'rtl' : 'ltr';
-  packEntries.delete(S.lang);
+  packEntries.delete(S.lang); packSubs.delete(S.lang);
   /* Placeholders are set from data-i18n-ph, and a pack that arrives after the first paint left the
      composer reading "Message Lucid…" in an Arabic interface. Re-apply them with the pack in hand. */
   const finish = () => { try { renderAll(); $$('[data-i18n-ph]').forEach(n => { n.placeholder = phFit(n, trText(t(n.dataset.i18nPh))); }); syncSettings(); startTranslator(); } catch (e) {} if (done) done(); };

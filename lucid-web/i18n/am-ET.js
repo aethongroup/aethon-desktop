@@ -192,7 +192,7 @@ window.LUCIDTR["am-ET"] = {
  "Sound is blocked. Tap the screen and try again": "ድምፅ ታግዷል። ማያ ገጹን መታ ያድርጉ እና እንደገና ይሞክሩ",
  "Download app": "መተግበሪያውን አውርድ",
  "Install app": "መተግበሪያውን ጫን",
- "Code Canvas": "የኮድ ካንቫስ",
+ "Code Canvas": "Code Canvas",
  "Code": "ኮድ",
  "Split": "ክፍፍል",
  "Run": "አሂድ",

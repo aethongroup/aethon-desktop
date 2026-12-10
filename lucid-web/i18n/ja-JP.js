@@ -197,7 +197,7 @@ window.LUCIDTR["ja-JP"] = {
  "Sound is blocked. Tap the screen and try again": "音がブロックされています。画面をタップしてもう一度お試しください",
  "Download app": "アプリをダウンロード",
  "Install app": "アプリをインストール",
- "Code Canvas": "コードキャンバス",
+ "Code Canvas": "Code Canvas",
  "Code": "コード",
  "Split": "分割",
  "Run": "実行",

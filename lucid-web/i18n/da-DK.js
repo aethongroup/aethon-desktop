@@ -195,7 +195,7 @@ window.LUCIDTR["da-DK"] = {
  "Sound is blocked. Tap the screen and try again": "Lyden er blokeret. Tryk på skærmen, og prøv igen",
  "Download app": "Hent app",
  "Install app": "Installer app",
- "Code Canvas": "Kodelærred",
+ "Code Canvas": "Code Canvas",
  "Code": "Kode",
  "Split": "Del",
  "Run": "Kør",

@@ -195,7 +195,7 @@ window.LUCIDTR["fil-PH"] = {
  "Sound is blocked. Tap the screen and try again": "Naka-block ang tunog. Pindutin ang screen at subukan ulit",
  "Download app": "I-download ang app",
  "Install app": "I-install ang app",
- "Code Canvas": "Code canvas",
+ "Code Canvas": "Code Canvas",
  "Code": "Code",
  "Split": "Hati",
  "Run": "Patakbuhin",

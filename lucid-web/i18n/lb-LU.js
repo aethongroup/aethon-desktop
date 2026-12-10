@@ -195,7 +195,7 @@ window.LUCIDTR["lb-LU"] = {
  "Sound is blocked. Tap the screen and try again": "Stëmm blockéiert. Tipp op de Bildschierm a probéier nach eng Kéier",
  "Download app": "App eroflueden",
  "Install app": "App installéieren",
- "Code Canvas": "Code-Fläch",
+ "Code Canvas": "Code Canvas",
  "Code": "Code",
  "Split": "Deelen",
  "Run": "Ausféieren",

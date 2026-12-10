@@ -192,7 +192,7 @@ window.LUCIDTR["yo-NG"] = {
  "Sound is blocked. Tap the screen and try again": "Ohun ti wa ni dina. Fọwọ ba iboju ki o tun gbiyanju lẹẹkansi",
  "Download app": "Ṣe igbasilẹ ohun elo",
  "Install app": "Fi sori ẹrọ app",
- "Code Canvas": "Kanfasi koodu",
+ "Code Canvas": "Code Canvas",
  "Code": "Koodu",
  "Split": "Pin",
  "Run": "Ṣiṣe",

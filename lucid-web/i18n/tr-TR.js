@@ -197,7 +197,7 @@ window.LUCIDTR["tr-TR"] = {
  "Sound is blocked. Tap the screen and try again": "Ses engellendi. Ekrana dokunup tekrar dene",
  "Download app": "Uygulamayı indir",
  "Install app": "Uygulamayı yükle",
- "Code Canvas": "Kod Tuvali",
+ "Code Canvas": "Code Canvas",
  "Code": "Kod",
  "Split": "Böl",
  "Run": "Çalıştır",

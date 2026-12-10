@@ -195,7 +195,7 @@ window.LUCIDTR["ht-HT"] = {
  "Sound is blocked. Tap the screen and try again": "Son bloke. Tape sou ekran an epi eseye ankò",
  "Download app": "Telechaje aplikasyon an",
  "Install app": "Enstale aplikasyon an",
- "Code Canvas": "Kanva kòd",
+ "Code Canvas": "Code Canvas",
  "Code": "Kòd",
  "Split": "Divize",
  "Run": "Kouri",

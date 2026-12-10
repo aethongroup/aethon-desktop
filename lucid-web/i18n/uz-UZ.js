@@ -193,7 +193,7 @@ window.LUCIDTR['uz-UZ'] = {
   "Sound is blocked. Tap the screen and try again": "Ovoz bloklangan. Ekranga teging va qaytadan urining",
   "Download app": "Ilovani yuklab oling",
   "Install app": "Ilovani o'rnating",
-  "Code Canvas": "Kanvas kodlari",
+  "Code Canvas": "Code Canvas",
   "Code": "Kod",
   "Split": "Split",
   "Run": "Yugurish",

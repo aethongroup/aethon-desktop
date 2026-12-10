@@ -195,7 +195,7 @@ window.LUCIDTR["ms-MY"] = {
  "Sound is blocked. Tap the screen and try again": "Bunyi disekat. Ketik skrin dan cuba lagi",
  "Download app": "Muat turun apl",
  "Install app": "Pasang apl",
- "Code Canvas": "Kanvas kod",
+ "Code Canvas": "Code Canvas",
  "Code": "Kod",
  "Split": "Pisah",
  "Run": "Jalankan",

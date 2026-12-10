@@ -192,7 +192,7 @@ window.LUCIDTR["zu-ZA"] = {
  "Sound is blocked. Tap the screen and try again": "Umsindo uvinjelwe. Thepha isikrini bese uzama futhi",
  "Download app": "Landa uhlelo lokusebenza",
  "Install app": "Faka uhlelo lokusebenza",
- "Code Canvas": "Ikhanvasi yekhodi",
+ "Code Canvas": "Code Canvas",
  "Code": "Ikhodi",
  "Split": "Hlukanisa",
  "Run": "Gijima",

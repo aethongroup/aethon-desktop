@@ -195,7 +195,7 @@ window.LUCIDTR["fi-FI"] = {
  "Sound is blocked. Tap the screen and try again": "Ääni on estetty. Napauta näyttöä ja yritä uudelleen",
  "Download app": "Lataa sovellus",
  "Install app": "Asenna sovellus",
- "Code Canvas": "Koodikangas",
+ "Code Canvas": "Code Canvas",
  "Code": "Koodi",
  "Split": "Jaa",
  "Run": "Suorita",

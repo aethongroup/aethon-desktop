@@ -192,7 +192,7 @@ window.LUCIDTR["sw-KE"] = {
  "Sound is blocked. Tap the screen and try again": "Sauti imezuiwa. Gusa skrini na ujaribu tena",
  "Download app": "Pakua programu",
  "Install app": "Weka programu",
- "Code Canvas": "Canvas ya Msimbo",
+ "Code Canvas": "Code Canvas",
  "Code": "Msimbo",
  "Split": "Gawanya",
  "Run": "Endesha",

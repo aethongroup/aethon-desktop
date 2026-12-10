@@ -192,7 +192,7 @@ window.LUCIDTR["su-ID"] = {
  "Sound is blocked. Tap the screen and try again": "Sora dipeungpeuk. Ketok layar teras cobian deui",
  "Download app": "Unduh aplikasi",
  "Install app": "Pasang aplikasi",
- "Code Canvas": "Kode Kanvas",
+ "Code Canvas": "Code Canvas",
  "Code": "Kodeu",
  "Split": "Beulah",
  "Run": "Lumpat",

@@ -194,7 +194,7 @@ window.LUCIDTR["pt-BR"] = {
  "Sound is blocked. Tap the screen and try again": "O som está bloqueado. Toque na tela e tente novamente",
  "Download app": "Baixar aplicativo",
  "Install app": "Instalar aplicativo",
- "Code Canvas": "Tela de Código",
+ "Code Canvas": "Code Canvas",
  "Code": "Código",
  "Split": "Dividir",
  "Run": "Executar",

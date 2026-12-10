@@ -195,7 +195,7 @@ window.LUCIDTR["hu-HU"] = {
  "Sound is blocked. Tap the screen and try again": "A hang le van tiltva. Koppints a képernyőre, és próbáld újra",
  "Download app": "Alkalmazás letöltése",
  "Install app": "Alkalmazás telepítése",
- "Code Canvas": "Kódvászon",
+ "Code Canvas": "Code Canvas",
  "Code": "Kód",
  "Split": "Osztás",
  "Run": "Futtatás",

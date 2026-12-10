@@ -200,7 +200,7 @@ window.LUCIDTR["sv-SE"] = {
  "Sound is blocked. Tap the screen and try again": "Ljudet är blockerat. Tryck på skärmen och försök igen",
  "Download app": "Ladda ner appen",
  "Install app": "Installera appen",
- "Code Canvas": "Kodduk",
+ "Code Canvas": "Code Canvas",
  "Code": "Kod",
  "Split": "Dela",
  "Run": "Kör",

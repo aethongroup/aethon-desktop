@@ -195,7 +195,7 @@ window.LUCIDTR["et-EE"] = {
  "Sound is blocked. Tap the screen and try again": "Heli on blokeeritud. Puuduta ekraani ja proovi uuesti",
  "Download app": "Laadi rakendus alla",
  "Install app": "Paigalda rakendus",
- "Code Canvas": "Koodilõuend",
+ "Code Canvas": "Code Canvas",
  "Code": "Kood",
  "Split": "Jaotus",
  "Run": "Käivita",

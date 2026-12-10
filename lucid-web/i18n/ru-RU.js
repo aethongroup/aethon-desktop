@@ -194,7 +194,7 @@ window.LUCIDTR["ru-RU"] = {
  "Sound is blocked. Tap the screen and try again": "Звук заблокирован. Коснитесь экрана и попробуйте снова",
  "Download app": "Скачать приложение",
  "Install app": "Установить приложение",
- "Code Canvas": "Холст кода",
+ "Code Canvas": "Code Canvas",
  "Code": "Код",
  "Split": "Разделить",
  "Run": "Запустить",

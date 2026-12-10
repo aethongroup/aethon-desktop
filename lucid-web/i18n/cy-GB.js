@@ -195,7 +195,7 @@ window.LUCIDTR["cy-GB"] = {
  "Sound is blocked. Tap the screen and try again": "Mae sain wedi'i rwystro. Tapa'r sgrin a rho gynnig arall",
  "Download app": "Llwytho'r ap i lawr",
  "Install app": "Gosod yr ap",
- "Code Canvas": "Cynfas cod",
+ "Code Canvas": "Code Canvas",
  "Code": "Cod",
  "Split": "Hollt",
  "Run": "Rhedeg",

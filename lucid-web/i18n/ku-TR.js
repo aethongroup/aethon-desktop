@@ -195,7 +195,7 @@ window.LUCIDTR["ku-TR"] = {
  "Sound is blocked. Tap the screen and try again": "Deng hat astengkirin. Ekranê bitikîne û dîsa biceribîne",
  "Download app": "Sepanê daxe",
  "Install app": "Sepanê saz bike",
- "Code Canvas": "Tabloya kodê",
+ "Code Canvas": "Code Canvas",
  "Code": "Kod",
  "Split": "Ji hev veqetîne",
  "Run": "Bimeşîne",

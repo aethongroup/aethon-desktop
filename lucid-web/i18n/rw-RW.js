@@ -192,7 +192,7 @@ window.LUCIDTR["rw-RW"] = {
  "Sound is blocked. Tap the screen and try again": "Ijwi rirahagaritswe. Kanda kuri ecran hanyuma ugerageze",
  "Download app": "Kuramo porogaramu",
  "Install app": "Shyiramo porogaramu",
- "Code Canvas": "Kode ya Canvas",
+ "Code Canvas": "Code Canvas",
  "Code": "Kode",
  "Split": "Gutandukanya",
  "Run": "Iruka",

@@ -195,7 +195,7 @@ window.LUCIDTR["ceb-PH"] = {
  "Sound is blocked. Tap the screen and try again": "Gi-block ang tingog. Pindota ang screen ug sulayi pag-usab",
  "Download app": "I-download ang app",
  "Install app": "I-install ang app",
- "Code Canvas": "Code canvas",
+ "Code Canvas": "Code Canvas",
  "Code": "Code",
  "Split": "Hati",
  "Run": "Padagana",

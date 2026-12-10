@@ -192,7 +192,7 @@ window.LUCIDTR["tk-TM"] = {
  "Sound is blocked. Tap the screen and try again": "Ses petiklenýär. Ekrana basyň we gaýtadan synanyşyň",
  "Download app": "Programmany göçürip alyň",
  "Install app": "Programma guruň",
- "Code Canvas": "Kanwas kody",
+ "Code Canvas": "Code Canvas",
  "Code": "Kod",
  "Split": "Bölün",
  "Run": "Ylga",

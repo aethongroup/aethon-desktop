@@ -195,7 +195,7 @@ window.LUCIDTR["mg-MG"] = {
  "Sound is blocked. Tap the screen and try again": "Voasakana ny feo. Tsindrio ny efijery dia andramo indray",
  "Download app": "Alaina ny rindranasa",
  "Install app": "Apetraho ny rindranasa",
- "Code Canvas": "Lamba kaody",
+ "Code Canvas": "Code Canvas",
  "Code": "Kaody",
  "Split": "Zaraina",
  "Run": "Alefa",

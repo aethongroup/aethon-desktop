@@ -192,7 +192,7 @@ window.LUCIDTR["my-MM"] = {
  "Sound is blocked. Tap the screen and try again": "အသံကို ပိတ်ဆို့ထားသည်။ မျက်နှာပြင်ကို တို့ပြီး ထပ်စမ်းကြည့်ပါ။",
  "Download app": "အက်ပ်ကို ဒေါင်းလုဒ်လုပ်ပါ။",
  "Install app": "အက်ပ်ကို ထည့်သွင်းပါ။",
- "Code Canvas": "ကုဒ် Canvas",
+ "Code Canvas": "Code Canvas",
  "Code": "ကုတ်",
  "Split": "ကွဲ",
  "Run": "ပြေး",
