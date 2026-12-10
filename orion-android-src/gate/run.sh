@@ -630,6 +630,62 @@ adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
 sleep 6
 adb logcat -c >/dev/null 2>&1 || true
 
+# --- an ANR is a product fact, not the harness ---------------------------------------------------
+# Run 48451692378: the camera probe printed "Android's permission dialog was still on screen when the
+# camera grant was expected", and the window dump underneath that line read
+# mCurrentFocus=Window{... Application Not Responding: com.aethon.orion}. That is the app not
+# answering while Android waited for it. It must not be absorbed into the camera row's
+# could-not-run: a harness that files its own subject's hang as a "harness" fact closes a real defect
+# and tells the product lane there is nothing to look at. So the ANR gets its own row, its own trace
+# and its own reproduction attempt, printed before the camera row is allowed to say it measured
+# nothing, and the run goes red on it rather than could-not-run.
+anr_present() { adb shell dumpsys window 2>/dev/null | grep -q 'Application Not Responding'; }
+anr_evidence() { # <label> - everything the phone will say about it, into ev/anr/
+  local d=ev/anr; mkdir -p "$d"
+  adb shell dumpsys window > "$d/$1-window.txt" 2>/dev/null || true
+  adb shell dumpsys activity lastanr > "$d/$1-lastanr.txt" 2>/dev/null || true
+  adb logcat -d > "$d/$1-logcat.txt" 2>/dev/null || true
+  adb shell wm size > "$d/$1-size.txt" 2>/dev/null || true
+  echo "  the phone's own words, kept under $d/$1-*.txt"
+  echo "    window: $(grep -m1 'mCurrentFocus' "$d/$1-window.txt" 2>/dev/null | tr -d '\r' || true)"
+  echo "    size at the time: $(tr -d '\r' < "$d/$1-size.txt" 2>/dev/null | tr '\n' ' ' || true)"
+  echo "  why Android said it:"
+  grep -m3 -E 'ANR in com\.aethon\.orion|Reason:|Input dispatching timed out' "$d/$1-logcat.txt" 2>/dev/null | sed 's/^/    /' || true
+  echo "  what the app last said before it stopped answering:"
+  grep -E 'ORION:' "$d/$1-logcat.txt" 2>/dev/null | tail -5 | sed 's/^/    /' || true
+  echo "  the main thread, from the trace the phone wrote:"
+  awk '/"main"/{f=1} f{print} f&&/^$/{exit}' "$d/$1-lastanr.txt" 2>/dev/null | head -22 | sed 's/^/    /' || true
+  if grep -qiE 'getUserMedia|CameraBridge|camera|WebView|onPermissionRequest' "$d/$1-lastanr.txt" 2>/dev/null; then
+    echo "  the trace names the camera or WebView path, so the main thread was in the bridge work when it stopped answering:"
+    grep -m6 -iE 'getUserMedia|CameraBridge|camera|onPermissionRequest' "$d/$1-lastanr.txt" | sed 's/^/    /' || true
+  else
+    echo "  the trace names neither the camera nor the bridge, so whether this is the camera-bridge work is not established by the trace alone"
+  fi
+}
+anr_row() { # <label> - the row itself: what happened, the trace, and whether it repeats
+  ANR=1
+  echo "--- row: the app stopped answering (ANR)"
+  echo "  FAIL: com.aethon.orion put up its own 'Application Not Responding' window while Android's camera permission dialog was up: the app did not answer the system, so the tap below never reached the dialog and this is a fact about the app, not about the harness"
+  anr_evidence "$1"
+  # "It happened once" is a fact about this run; "it happens on every ask" is a fact about the app.
+  # So: dismiss the window, ask for the camera once more, and say which of the two this is.
+  python3 "$(dirname "$0")/tap.py" 'Wait|انتظار|Close app|إغلاق التطبيق' >/dev/null 2>&1 || true
+  sleep 3
+  adb logcat -c >/dev/null 2>&1 || true
+  python3 "$(dirname "$0")/bridges.py" ask-cam >/dev/null 2>&1 || true
+  local again=no i
+  for i in $(seq 1 10); do
+    if anr_present; then again=yes; break; fi
+    sleep 3
+  done
+  if [ "$again" = yes ]; then
+    echo "  REPRODUCED: a second camera ask put the same ANR window back (2 of 2 asks)"
+    anr_evidence "$1-again"
+  else
+    echo "  NOT REPRODUCED: a second camera ask did not bring the ANR back within 30s (1 of 2 asks)"
+  fi
+}
+
 echo "--- bridge 1a: camera"
 # One track per probe, split on 2026-12-09. The page used to ask for camera and microphone in a single
 # getUserMedia call, so on a device with a camera and no audio source the camera proof failed with an
@@ -672,13 +728,23 @@ if [ "$ANSWERED" != yes ]; then
   adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission|page getUserMedia' | tail -12 || true
   echo "--- the page's own answer"
   python3 "$(dirname "$0")/bridges.py" read-av 2>&1 | sed 's/^/  /' || true
-  if adb shell dumpsys window 2>/dev/null | grep -q 'GrantPermissionsActivity'; then
+  if anr_present; then
+    # The app's own ANR window sits over everything, so the taps could not reach Android's dialog.
+    # That is the app failing to answer, printed as its own failed row above; the camera row is
+    # could-not-run because it measured nothing, and the run is red because the ANR row is a verdict.
+    anr_row camera
+    echo "  COULD-NOT-RUN: the camera row - the app's own ANR window was in front, so the tap could not reach Android's dialog and the camera bridge was not measured"
+    NM=1
+  elif adb shell dumpsys window 2>/dev/null | grep -q 'GrantPermissionsActivity'; then
     echo "FAIL: Android's permission dialog was still on screen when the camera grant was expected, so the tap never answered it"
+    exit 1
   else
     echo "FAIL: the page asked for the camera and no dialog was left on screen, so the wrapper never answered the request"
+    exit 1
   fi
-  exit 1
 fi
+CAM=""
+if [ "${ANR:-0}" = 0 ]; then
 CAM=$(python3 "$(dirname "$0")/bridges.py" read-av)
 echo "  page's answer: $CAM"
 # Every verdict below reads its own field out of the answer. A camera error carrying a microphone
@@ -697,6 +763,7 @@ case "$CAM" in
     echo "FAIL: the answer carries no camera result at all: $CAM"
     exit 1 ;;
 esac
+fi
 adb shell screencap -p /sdcard/orion-av-after.png || true
 adb pull /sdcard/orion-av-after.png ev/orion-7-av-after.png || true
 
@@ -947,6 +1014,14 @@ fi
 # today that is the label-contrast row when the fit probe wrote nothing - and until this block existed
 # the flag was set and never read, so a gate that measured nothing exited 0 and called itself green.
 # A could-not-measure is not a pass and it is not a red: exit 3, and say which row.
+# A failed row is a verdict on the app and outranks a could-not-run row: the ANR row measured the app
+# failing to answer, and filing that run as "could-not-run" because the camera row could not run
+# behind it would tell the product lane nothing happened.
+if [ "${ANR:-0}" = 1 ]; then
+  echo "FAIL: the app stopped answering while Android's camera permission dialog was up (the ANR row above carries the trace, what the app was doing, and whether a second ask reproduced it)."
+  echo "      The camera row behind it measured nothing and says so; this run is red on the ANR."
+  exit 1
+fi
 if [ "${NM:-0}" = 1 ]; then
   echo "COULD-NOT-RUN: a row above had nothing to measure (every NOT MEASURED line above says which)."
   echo "              This run is not green and it is not a verdict on the app: exit 3."
