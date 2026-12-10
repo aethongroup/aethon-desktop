@@ -7,6 +7,6 @@
 # published at 13:26:51Z on 10 Dec rather than moving the table down to the older 1.10.5. feed-check now
 # stops the run on a table row the feed does not serve, which is the class fix; this row is the instance.
 ident|app.sentrix|ident-android-v2.2.25|IDENT-Android-2.2.25.apk|ef71a1562654ed61cce4b3fa81e7bd806286391e8c7719e122f3451ad22b841f
-prism|dev.aethongroup.prism|prism-android-v1.0.118|PRISM-Android-1.0.118-release.apk|d2b5a5ef649ec3278d077a0a761c82856d13fc31d0dfa9e474ecd90f7c5010e9
+prism|dev.aethongroup.prism|prism-android-v1.0.119|PRISM-Android-1.0.119-release.apk|451ec60c6bb258f775ebdaf613edb47a4d5031695adf7c4af6eb55481329959e
 lucid|com.aethon.lucid|lucid-android-v1.10.7|LUCID-1.10.7-release.apk|4af04c8810aaf8d21bdb4e9d8ff76fcd4d2d01a389510dd9e0792ed8a083a35e
 eon|com.aethon.eon|eon-android-v1.12.14|EON-Android-1.12.14.apk|0f77258a3a3a9ca2590de83fb486ef88eee577bfe35c449769afc604efd221bb
