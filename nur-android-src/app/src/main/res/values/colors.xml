@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="splash_bg">#f6f1e6</color>
+    <!-- The surface behind the page, and the WebView's own background. It follows the same
+         night qualifier as the launch surface, so the wrapper never shows a light field behind a
+         dark app on a phone in dark mode. -->
+    <color name="page_bg">#f4efe8</color>
 </resources>

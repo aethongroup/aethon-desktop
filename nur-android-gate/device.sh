@@ -145,6 +145,18 @@ else
   note "tap to the page's first frame $(( COMMIT - TAP ))ms (the app's own count: ${PAINT:-unread}ms); the home screen time is the failure above"
 fi
 
+# ---- 1a. what the device says the theme is, before anything is blamed on a surface ----------
+echo "=== 1a. the theme the device reports"
+NIGHT=$(adb shell cmd uimode night 2>/dev/null | tr -d '\r')
+UISET=$(adb shell settings get secure ui_night_mode 2>/dev/null | tr -d '\r')
+note "cmd uimode night: ${NIGHT:-the device did not answer}"
+note "secure ui_night_mode: ${UISET:-the device did not answer}"
+COVER_BG=$(grep -oE 'bg=#[0-9a-fA-F]+' "$LOG" 2>/dev/null | tail -1 | sed 's/bg=//')
+note "the wrapper's own first frame painted on $COVER_BG (from the app's firstframe line)"
+if [ -z "$NIGHT" ]; then
+  unmeasured "the device did not report its night mode, so which colour the cover should have been is not established"
+fi
+
 # ---- 1b. no error or fatal line from our own process, from start to first screen -----------
 echo "=== 1b. logcat from process start to the first screen, read for red"
 # The buffer was cleared immediately before the launch, so everything in it is this process's life
