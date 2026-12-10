@@ -166,6 +166,16 @@ jobs:
           # program folder goes away, and that has to be waited for: the first version of this step read the
           # folder 78ms after launch, printed STILL THERE on an uninstall that worked, and the job went green
           # anyway because the print did not set an exit code.
+          # The launch test force-kills the main process only, so its renderer and GPU children are
+          # still holding the files when the uninstaller starts - a person would have closed the app.
+          # Close what is left of it first, out loud, so a STILL THERE below means the uninstaller and
+          # not our own leftover process.
+          $left = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($dir) })
+          if ($left.Count -gt 0) {
+            Write-Host "closing $($left.Count) process(es) our own launch test left running: $(($left | Select-Object -ExpandProperty Id) -join ', ')"
+            $left | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 3
+          }
           $p = Start-Process -FilePath $un.FullName -ArgumentList '/S' -PassThru
           $gone = $false
           $waited = 0
@@ -178,6 +188,11 @@ jobs:
             Write-Host "UNINSTALL CLEAN after ${waited}s: the program folder is gone"
           } else {
             Write-Host "STILL THERE after ${waited}s: $dir"
-            Get-ChildItem $dir -Recurse -ErrorAction SilentlyContinue | Select-Object -First 10 -ExpandProperty FullName | Out-String | Write-Host
+            $p.Refresh()
+            Write-Host "uninstaller process exited: $($p.HasExited); exit code: $(if ($p.HasExited) { $p.ExitCode } else { 'still running' })"
+            Write-Host "still running as Un_A: $(@(Get-Process -Name 'Un_A','Au_' -ErrorAction SilentlyContinue).Count)"
+            $rest = @(Get-ChildItem $dir -Recurse -Force -ErrorAction SilentlyContinue)
+            Write-Host "$($rest.Count) item(s) left, first 10:"
+            $rest | Select-Object -First 10 -ExpandProperty FullName | ForEach-Object { Write-Host "  $_" }
             exit 1
           }
