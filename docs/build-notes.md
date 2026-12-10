@@ -638,3 +638,45 @@ for back returning to the list.
 Rule: name a row after the measurement it took, not the feature it sits near. The excerpt above is
 kept with the run's evidence, because pid alive plus focus naming our window is what let the two
 readings be told apart at all.
+
+## Which keys exist, and where they can actually be used (10 Dec, for the next person)
+
+A keystore without its password is a file, not a held key. Recorded that way so nobody later reads this
+as "Nur is recoverable" and stops looking.
+
+| product | signs with | keystore bytes outside Actions | store password held |
+|---|---|---|---|
+| Nur | MISHKAT's key (`MISHKAT_KEYSTORE_BASE64`) | yes - `/downloads/mishkat-signing/mishkat-release.jks`, 4,362 bytes, sha256 `883b85e4e2bec1b5b2db5559c1472985d36f6df8a6c3e442b00afdfb1676ad76` | **no** |
+| MISHKAT | the same MISHKAT key | the same file | **no** |
+| FORGE, EON, CORTEX, PRISM | FORGE's key (`FORGE_KEYSTORE_B64`) | no | no |
+| PRISM (second key), LUCID | `LUCID_KEYSTORE_BASE64` | no | no |
+| ORION | `ORION_KEYSTORE_BASE64` | no | no |
+| SENTRIX, IDENT | `SENTRIX_KEYSTORE_BASE64` | no | no |
+| STASH | `STASH_KEYSTORE_BASE64` | no | no |
+| ALMAHDY | `ALMAHDY_KEYSTORE_BASE64` | no | no |
+
+Two facts that belong beside the table, not in someone's head:
+
+- **Nur and MISHKAT share one signing identity.** A rotation, a leak or a Play App Signing move on either
+  is a fact about both. It also means Nur cannot be rotated on its own.
+- **The local MISHKAT file has never been proved to be the key in the secret.** Its digest is recorded
+  above so whoever holds the password can compare; until then it is bytes of unknown identity.
+
+Build paths, which is what decides what can ship while private repositories cannot run Actions:
+
+| product | build workflow | repository | visibility | builds today |
+|---|---|---|---|---|
+| Nur | `nur-android.yml` | aethon-desktop | public | yes |
+| FORGE | `forge-android.yml` | aethon-desktop | public | yes |
+| LUCID | `lucid-build-android.yml` | aethon-desktop | public | yes |
+| CORTEX | `cortex-android-build.yml` | aethon-desktop | public | yes |
+| EON | `eon-android-build.yml` | aethon-desktop | public | yes (the private `eon` repo holds only the desktop release) |
+| ORION | `orion-android.yml` | aethon-desktop | public | runs; last run red 10 Dec (orion-os builds only the ISO) |
+| PRISM | `prism-build-android.yml` | aethon-desktop | public | yes (the private `prism` repo holds per-version gates) |
+| SENTRIX | `sentrix-android-src-gate.yml` | aethon-desktop | public | runs; last run red 8 Dec |
+| IDENT | `ident-android.yml` | aethon-desktop | public | yes |
+| STASH | `stash-build.yml` | aethon-desktop | public | yes |
+| ALMAHDY | `almahdy-android.yml` | aethon-desktop | public | yes (private `almahdy` also has `apk.yml`, which cannot run) |
+| Al-Hayat | `alhayat-apk.yml` | bench-alhayat | **private** | **no** - blocked |
+| MISHKAT | none found | - | - | no build path at all |
+| REDLINE | `redline-android-capture.yml` | aethon-desktop | public | capture only; no APK build path found |
