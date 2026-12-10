@@ -28,6 +28,18 @@ class Engine {
   }
   validate(graph) { return validateGraph(graph, this.registry); }
 
+  /** A workflow change is acknowledged only after it is committed. save() is a 50 ms debounce, so a process
+   *  that died inside that window had already told the caller "saved" about a row that never reached disk.
+   *  This writes now, and if the write fails it puts the in-memory state back and throws, so the caller gets
+   *  an error instead of a success that is not true. */
+  commit(undo) {
+    try { this.store.flush(); }
+    catch (e) {
+      try { undo(); } catch { /* the restore must not hide the write failure */ }
+      const err = httpError(500, 'could not save: ' + e.message); throw err;
+    }
+  }
+
   /** Append-only record of who changed or decided what. `actor` is a label the caller supplies, not a verified identity. */
   audit(action, target, detail = {}, actor = 'api') {
     const a = this.store.data.audit || (this.store.data.audit = []);
@@ -46,12 +58,15 @@ class Engine {
     if (errors.length) throw httpError(400, 'invalid graph', errors);
     const id = crypto.randomBytes(6).toString('hex');
     const wf = { id, name, active: !!active, version: 1, versions: [{ v: 1, graph, createdAt: new Date().toISOString() }], createdAt: new Date().toISOString() };
-    this.store.data.workflows[id] = wf; this.store.save();
+    this.store.data.workflows[id] = wf;
     this.audit('workflow.created', id, { name, nodes: graph.nodes.length }, actor);
+    const aud = this.store.data.audit;
+    this.commit(() => { delete this.store.data.workflows[id]; aud.shift(); });
     return this.view(wf);
   }
   updateWorkflow(id, { name, graph, alert, tags }, actor) {
     const wf = this.mustGet(id);
+    const snap = JSON.stringify(wf);
     const changed = [];
     if (graph !== undefined) {
       const errors = this.validate(graph);
@@ -68,17 +83,18 @@ class Engine {
       if (!Array.isArray(tags) || tags.length > 20 || tags.some((t) => typeof t !== 'string' || !t.trim() || t.length > 30)) throw httpError(400, 'tags must be up to 20 short non-empty strings');
       wf.tags = [...new Set(tags.map((t) => t.trim().toLowerCase()))]; changed.push('tags');
     }
-    this.store.save();
     this.audit('workflow.updated', id, { changed }, actor);
-    return this.view(wf);
+    const aud = this.store.data.audit;
+    this.commit(() => { this.store.data.workflows[id] = JSON.parse(snap); aud.shift(); });
+    return this.view(this.store.data.workflows[id] || wf);
   }
-  setActive(id, active, actor) { const wf = this.mustGet(id); if (active && wf.archived) throw httpError(409, 'workflow is archived, restore it first'); wf.active = !!active; this.store.save(); this.audit(active ? 'workflow.activated' : 'workflow.deactivated', id, { name: wf.name }, actor); return this.view(wf); }
+  setActive(id, active, actor) { const wf = this.mustGet(id); if (active && wf.archived) throw httpError(409, 'workflow is archived, restore it first'); const snap = JSON.stringify(wf); wf.active = !!active; this.audit(active ? 'workflow.activated' : 'workflow.deactivated', id, { name: wf.name }, actor); const aud = this.store.data.audit; this.commit(() => { this.store.data.workflows[id] = JSON.parse(snap); aud.shift(); }); return this.view(wf); }
   /** Archive switches the workflow off and hides it from the default list. Nothing is deleted. */
   setArchived(id, archived, actor) {
-    const wf = this.mustGet(id); wf.archived = !!archived; if (wf.archived) wf.active = false;
-    this.store.save(); this.audit(wf.archived ? 'workflow.archived' : 'workflow.unarchived', id, { name: wf.name }, actor); return this.view(wf);
+    const wf = this.mustGet(id); const snap = JSON.stringify(wf); wf.archived = !!archived; if (wf.archived) wf.active = false;
+    this.audit(wf.archived ? 'workflow.archived' : 'workflow.unarchived', id, { name: wf.name }, actor); const aud = this.store.data.audit; this.commit(() => { this.store.data.workflows[id] = JSON.parse(snap); aud.shift(); }); return this.view(wf);
   }
-  deleteWorkflow(id, actor) { const wf = this.mustGet(id); delete this.store.data.workflows[id]; this.store.save(); this.audit('workflow.deleted', id, { name: wf.name }, actor); }
+  deleteWorkflow(id, actor) { const wf = this.mustGet(id); delete this.store.data.workflows[id]; this.audit('workflow.deleted', id, { name: wf.name }, actor); const aud = this.store.data.audit; this.commit(() => { this.store.data.workflows[id] = wf; aud.shift(); }); }
   validateAlert(a) {
     const e = [];
     if (!a || typeof a !== 'object' || !a.node || typeof a.node.type !== 'string') return ['alert.node must be { type, params }'];

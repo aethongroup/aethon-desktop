@@ -40,6 +40,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Persistence - an acknowledged save survives an immediate kill
+        shell: bash
+        run: node sentrix-desk-src/tests/persistence.js
       - name: Build the real installer (payload)
         shell: bash
         run: |
