@@ -301,21 +301,27 @@ else
   cnr 3 "the Start the island control was not on the page after a clear, so the refusal could not be exercised"
 fi
 
+# Rows 4, 6 and 9 measure the pill over the DIALER, an ordinary app. They used Settings, which asks the
+# system to hide non-system overlays (HIDE_NON_SYSTEM_OVERLAY_WINDOWS): the pill was hidden by Android's
+# own protection and three rows failed on a screen where no overlay may draw (gate run 48597731130, flags
+# in windows-row4-settings.txt). Settings stays a separate recorded row, 4s, where "hidden by policy" is
+# the expected result. Row 5 still uses Settings for its tap-through and is NOT a measurement over a
+# normal app.
 # ---------------------------------------------------------------- row 4: the pill over another app
 echo; echo "== row 4: the pill draws over another app"
 adb shell appops set "$PKG" SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1
 # The baseline first: the same screen with no overlay on it. Without it "the pill is drawn" is a claim
 # about a rectangle; with it the pill's own pixels are the difference between two frames of the same
 # screen, and a pass that says something is visible has read something.
-adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1
+adb shell am start -a android.intent.action.DIAL >/dev/null 2>&1
 sleep 3
-shot 4-settings-alone
+shot 4-normal-alone
 adb shell am start -n "$ACT" >/dev/null 2>&1
 sleep 2
 dump_ui
 tap_node "Start the island" >/dev/null 2>&1
 sleep 2
-adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1
+adb shell am start -a android.intent.action.DIAL >/dev/null 2>&1
 sleep 3
 info "in front: $(fg)"
 frame=$(overlay_frame)
@@ -323,7 +329,7 @@ case "$frame" in
   [0-9]*" "[0-9]*)
     set -- $frame
     L=$1; T=$2; R=$3; B=$4; W=$5; H=$6
-    shot 4-over-settings
+    shot 4-over-normal
     info "overlay frame l=$L t=$T r=$R b=$B (${W}x${H}); screen $(screen_size)"
     SB=$(adb shell dumpsys window 2>/dev/null | grep -m1 -oE 'statusBars frame=\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | grep -oE '\[[0-9]+,[0-9]+\]' | tail -1 | tr -d '[]' | cut -d, -f2)
     # No default here either: an empty SB used to become 0, and 0 is a number every pill sits below, so
@@ -332,7 +338,7 @@ case "$frame" in
     info "what the window service and the compositor say about the overlay, with no pixels involved:"
     pill_window_state
     pill_window_facts
-    policy_flags "row4-settings"
+    policy_flags "row4-normal"
     # A pass that says something is visible on screen has to read pixels. The rectangle proves a window
     # exists, not that anything is drawn in it: on 2026-12-10 every frame that claimed a pill showed none
     # and this row passed on the rectangle alone.
@@ -342,18 +348,18 @@ case "$frame" in
     # a page change, so the page is checked first and the pill band is read only when it is the same page.
     if ! overlay_capture_control; then
       cnr 4 "these captures cannot see a known system overlay on this image, so whether the pill is drawn was not measured (window ${W}x${H} at $T)"
-    elif ! px_diff "$EV/4-settings-alone.png" "$EV/4-over-settings.png" 0 800 1080 600; then
+    elif ! px_diff "$EV/4-normal-alone.png" "$EV/4-over-normal.png" 0 800 1080 600; then
       cnr 4 "the two frames were not compared ($PX_NOTE), so whether the pill is drawn was not measured"
     elif [ "$PX_N" -ge 32400 ]; then
       cnr 4 "the page behind the overlay changed between the two frames (${PX_NOTE} of the lower band), so the pill's own pixels cannot be isolated"
-    elif ! px_diff "$EV/4-settings-alone.png" "$EV/4-over-settings.png" 0 0 1080 300; then
+    elif ! px_diff "$EV/4-normal-alone.png" "$EV/4-over-normal.png" 0 0 1080 300; then
       cnr 4 "the pill band was not read ($PX_NOTE), so whether the pill is drawn was not measured"
     elif [ "$PX_N" -lt 2000 ]; then
       fail 4 "the overlay window is ${W}x${H} at $T but the top 300px of the same screen changed by only $PX_N pixel(s) when it went up: nothing visible is drawn in the pill ($PILL_VISIBILITY, $PILL_SURFACE, $PILL_LAYERS)"
     elif [ -z "$SB" ]; then
       cnr 4 "the status bar's own frame could not be read from the window service, so whether the pill sits below it was not measured (it changed $PX_N pixel(s) of the top band)"
     elif [ "$T" -ge "$SB" ] && [ "$W" -gt 0 ] && [ "$H" -gt 0 ] && [ "$B" -le "$(screen_size | cut -dx -f2)" ]; then
-      pass 4 "the pill sits at t=$T with the status bar ending at $SB, ${W}x${H}, over Settings, and it changed ${PX_N} pixel(s) of the top band of the same screen when it appeared"
+      pass 4 "the pill sits at t=$T with the status bar ending at $SB, ${W}x${H}, over the dialer, and it changed ${PX_N} pixel(s) of the top band of the same screen when it appeared"
     else
       fail 4 "the pill's frame l=$L t=$T r=$R b=$B is not below the status bar (ends $SB) or is off-screen"
     fi
@@ -380,6 +386,21 @@ elif [ "$POLICY_HIDDEN" = yes ]; then
 else
   info "the pill is visible by policy over the dialer; its pixels are in 4n-dialer.png"
   pass 4n "over the dialer the window service reports the pill not hidden by policy ($PILL_VISIBILITY); whether Settings differs is in the row 4 checkpoint"
+fi
+
+# ---------------------------------------------------------------- row 4s: over Settings the system hides the pill, by design
+echo; echo "== row 4s: over Settings (a protected screen) the pill is expected to be hidden by the system"
+adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1
+sleep 3
+shot 4s-settings
+policy_flags "row4s-settings"
+if [ "${POLICY_HIDDEN:-unknown}" = yes ]; then
+  pass 4s "over Settings the system hides the overlay (mPolicyVisibility=false) and the pill stays hidden there, as Android's overlay protection intends; nothing bypasses it"
+elif [ "${POLICY_HIDDEN:-unknown}" = no ]; then
+  info "over Settings this image did NOT hide the pill by policy; recorded, not a failure"
+  pass 4s "recorded: this image's Settings did not hide the pill by policy"
+else
+  cnr 4s "no overlay window was found over Settings, so nothing was recorded"
 fi
 
 # ---------------------------------------------------------------- row 5: touches reach the app underneath
@@ -453,7 +474,7 @@ fi
 
 # ---------------------------------------------------------------- row 6: expand and collapse
 echo; echo "== row 6: the pill expands and collapses"
-adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1
+adb shell am start -a android.intent.action.DIAL >/dev/null 2>&1
 sleep 2
 f0=$(overlay_frame); case "$f0" in [0-9]*) set -- $f0; H0=$6; CX=$(( ($1 + $3) / 2 )); CY=$(( ($2 + $4) / 2 ));; *) H0=0; CX=0; CY=0;; esac
 if [ "$H0" -gt 0 ]; then
@@ -561,7 +582,7 @@ fi
 
 # ---------------------------------------------------------------- row 9: the idle pill is never blank
 echo; echo "== row 9: the idle pill is never blank"
-adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1
+adb shell am start -a android.intent.action.DIAL >/dev/null 2>&1
 sleep 8
 frame=$(overlay_frame)
 case "$frame" in
@@ -574,13 +595,13 @@ case "$frame" in
     # The overlay window is the whole screen here, so counting colours inside its rectangle counts the
     # Settings page behind it. The pill's own pixels are the difference against row 4's baseline frame,
     # which is the same screen with no overlay on it.
-    if [ ! -s "$EV/4-settings-alone.png" ]; then
+    if [ ! -s "$EV/4-normal-alone.png" ]; then
       cnr 9 "there is no baseline frame of this screen without the overlay, so the idle pill's own pixels cannot be separated from the page behind it"
-    elif ! px_diff "$EV/4-settings-alone.png" "$EV/9-idle-pill.png" 0 800 1080 600; then
+    elif ! px_diff "$EV/4-normal-alone.png" "$EV/9-idle-pill.png" 0 800 1080 600; then
       cnr 9 "the two frames were not compared ($PX_NOTE), so a blank pill was not measured"
     elif [ "$PX_N" -ge 32400 ]; then
       cnr 9 "the page behind the overlay is not the same page as the baseline (${PX_NOTE} of the lower band), so the idle pill's pixels cannot be isolated"
-    elif ! px_diff "$EV/4-settings-alone.png" "$EV/9-idle-pill.png" 0 0 1080 300; then
+    elif ! px_diff "$EV/4-normal-alone.png" "$EV/9-idle-pill.png" 0 0 1080 300; then
       cnr 9 "the pill band was not read ($PX_NOTE), so a blank pill was not measured"
     elif [ "$PX_N" -lt 2000 ]; then
       fail 9 "the idle pill changed only $PX_N pixel(s) of the top band against the same screen with no overlay: it draws nothing ($PILL_VISIBILITY, $PILL_SURFACE, $PILL_LAYERS)"
