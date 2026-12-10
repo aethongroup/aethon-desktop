@@ -68,6 +68,7 @@ STUB
   release_json true  ""        > "$st/rel-draft-binary.json"      # a draft that carries only the binary
   release_json false "$oldbin" > "$st/rel-pub-sidecar.json"       # a published release with the old pair
   release_json false ""        > "$st/rel-pub-binary.json"
+  printf '{"draft":false,"assets":[]}\n' > "$st/rel-pub-empty.json"   # created published, no asset on it yet
 
   # 1. a rebuild on a draft: the binary changes and its sidecar changes with it - the pair goes up
   mk draft-rebuild B "$newbin"
@@ -94,9 +95,20 @@ STUB
   printf '%s  other.bin\n' "$newbin" > "$st/names-nothing/app.bin.sha256"
   case_run sidecar-names-nothing "$st/rel-draft-binary.json" 1 "neither in this upload nor on" \
     "$st/names-nothing/app.bin.sha256"
+  # 7. a release that was created published and still carries nothing: the pair is its first upload, so
+  #    the sidecar describes the file beside it. Run 48584005629 refused exactly this, and by then the
+  #    release was already public with no asset on it.
+  mk pub-first-upload B "$newbin"
+  case_run published-first-upload "$st/rel-pub-empty.json" 0 "goes up with them" \
+    "$st/pub-first-upload/app.bin" "$st/pub-first-upload/app.bin.sha256"
+  # 8. and the same empty release still refuses a sidecar naming a file nobody has
+  mk pub-empty-nothing B "$newbin"
+  printf '%s  other.bin\n' "$newbin" > "$st/pub-empty-nothing/app.bin.sha256"
+  case_run published-empty-names-nothing "$st/rel-pub-empty.json" 1 "neither in this upload nor on" \
+    "$st/pub-empty-nothing/app.bin.sha256"
 
   if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; fi
-  echo "SELF-TEST PASS: $n cases - a draft's rebuilt pair lands, a draft's stale sidecar does not, a sidecar naming nothing is refused, and a published release still refuses a changed binary and a lying sidecar while allowing a repair"
+  echo "SELF-TEST PASS: $n cases - a draft's rebuilt pair lands, a draft's stale sidecar does not, a sidecar naming nothing is refused, a published release still refuses a changed binary and a lying sidecar while allowing a repair, and a release created published and empty takes its first pair"
   exit 0
 fi
 
@@ -162,21 +174,36 @@ for f in "$@"; do
         [ -n "${h:-}" ] || continue
         [ -n "${n:-}" ] || continue
         n=${n#\*}
-        # What the sidecar must agree with depends on the state of the release, and the two states
-        # ask different questions:
-        #   a draft    - the pair goes up together, so the truth is the file in this same upload if it
-        #                is here. Reading the draft's old digest instead made a rebuild impossible to
-        #                land: the new sidecar stated the new hash, the check compared it against the
-        #                old one, and it exited 1 before anything uploaded - so a draft, the one place
-        #                a binary is meant to be allowed to change, was the one place it could never be.
-        #   published  - unchanged. The sidecar may only be corrected to describe the bytes the release
-        #                already holds; a published asset must not silently become a different file.
-        if [ "$draft" != "false" ] && [ -f "$(dirname "$f")/$(basename "$n")" ]; then
-          want=$(sha256sum "$(dirname "$f")/$(basename "$n")" | cut -d' ' -f1)
+        # What the sidecar must agree with depends on the state of the release, and there are three
+        # states, not two - each asking a different question:
+        #   a draft                  - the pair goes up together, so the truth is the file in this same
+        #                              upload if it is here. Reading the draft's old digest instead made
+        #                              a rebuild impossible to land: the new sidecar stated the new
+        #                              hash, the check compared it against the old one, and it exited 1
+        #                              before anything uploaded - so a draft, the one place a binary is
+        #                              meant to be allowed to change, was the one place it could never be.
+        #   published, carries n     - unchanged. The sidecar may only be corrected to describe the
+        #                              bytes the release already holds; a published asset must not
+        #                              silently become a different file.
+        #   published, carries no n - the pair is going up for the first time. `gh release create`
+        #                              without --draft publishes the release before a single asset is on
+        #                              it, so the release is public and empty while its first files are
+        #                              validated, and the only truth available is the upload beside the
+        #                              sidecar. Run 48584005629 (EON Android 1.12.16) died here: the
+        #                              release had just been created, the APK was in the upload and not
+        #                              yet on the release, and the sidecar was refused for describing
+        #                              nothing - after the release had already gone public with no APK.
+        local_file="$(dirname "$f")/$(basename "$n")"
+        rel_want=$(printf '%s' "$release" | jq -r --arg n "$n" '.assets[] | select(.name == $n) | (.digest // "")' | head -1)
+        rel_want=${rel_want#sha256:}
+        if [ -n "$rel_want" ] && [ "$draft" = "false" ]; then
+          want=$rel_want
+          source="$tag"
+        elif [ -f "$local_file" ]; then
+          want=$(sha256sum "$local_file" | cut -d' ' -f1)
           source="this upload"
         else
-          want=$(printf '%s' "$release" | jq -r --arg n "$n" '.assets[] | select(.name == $n) | (.digest // "")' | head -1)
-          want=${want#sha256:}
+          want=$rel_want
           source="$tag"
         fi
         if [ -z "$want" ]; then
