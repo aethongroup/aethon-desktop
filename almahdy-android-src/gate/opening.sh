@@ -130,6 +130,13 @@ run_strip() {
   # navigation bar) because this leg passed no insets at all and the row compared it against the
   # screen's middle. Measured here the same way run.sh measures them, and left empty when nothing
   # measured them: frames.py then reports the centring as could-not-measure rather than inventing one.
+  # adb is the tool every reading in this block comes from, and each of those reads sends its own
+  # stderr to /dev/null: a machine without adb then arrives as an empty string, which is exactly the
+  # shape of "the device reported no inset". That is the fault fix 1 removed one level up, where an
+  # unmeasured inset became a zero, and it cannot come back in through the tool. Asserted once, before
+  # the first read, so the run says which tool it could not find instead of measuring nothing.
+  command -v adb >/dev/null 2>&1 \
+    || { echo "COULD NOT RUN: adb is not on this machine, so the launch window's density, its insets and the strip were not measured - each read below hides its own stderr, and a missing tool would have arrived as an empty measurement"; exit 3; }
   INSET_BOTTOM=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padBottom=[0-9]*" | tail -1 | cut -d= -f2 || true)
   INSET_TOP=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padTop=[0-9]*" | tail -1 | cut -d= -f2 || true)
   if [ -z "${INSET_BOTTOM:-}" ] || [ -z "${INSET_TOP:-}" ]; then
