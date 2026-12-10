@@ -17,7 +17,9 @@
 #   control could-not-run (exit 3)                   -> 3  COULD-NOT-RUN: the instrument never got its input
 #   control FAIL                                     -> 3  COULD-NOT-RUN: a build known to pass failed, so the
 #                                                          instrument is not trustworthy either way
-#   build PASS, panel assertion not taken (exit 2)   -> 3  COULD-NOT-RUN: one assertion was never measured
+#   build PASS, panel assertion not taken (exit 3)   -> 3  COULD-NOT-RUN: one assertion was never measured
+#   (exit 2 was this pair's old reading of that case; the repo spells could-not-run 3, per
+#    tools/release/gate/README.md, and the panel assertion now says 3 too)
 #
 # Exit 3 is deliberate: the build under test was never reached, so it must never be published on the
 # strength of this run and must never be blamed by it either.
@@ -97,9 +99,9 @@ MID_EXIT=$?
 echo "  panel mid-task exit: $MID_EXIT"
 case "$MID_EXIT" in
   0) note "the panel showed the task and not the setup block while a task ran" ;;
-  2)
+  3)
     echo
-    echo "COULD-NOT-RUN: the build under test passed the control gate, and the panel assertion was never taken (exit 2), so one thing this gate is for was not measured. Exit 3."
+    echo "COULD-NOT-RUN: the build under test passed the control gate, and the panel assertion was never taken (exit 3), so one thing this gate is for was not measured. Exit 3."
     exit 3 ;;
   *)
     echo

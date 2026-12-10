@@ -30,8 +30,10 @@
 #
 # It also checks that the read happened while the task was still in flight, from the app's own log
 # ("step 1/4" started, no "task ended" yet). A read taken after the task finished is not a mid-task
-# read, so it is not counted, and a run that counts none exits 2 - never a pass, because a check that
-# never looked is not evidence.
+# read, so it is not counted, and a run that counts none exits 3 - never a pass, because a check that
+# never looked is not evidence. The codes are the repo's (tools/release/gate/README.md): 0 nothing failed,
+# 1 a row failed, 3 nothing failed but something could not be measured. This gate used to say 2 for that
+# last one; 3 is the single spelling now, so a reader never has to know which script produced the number.
 #
 # What it does NOT prove: any phone but this emulator, or any task other than the one it starts.
 set -u
@@ -67,7 +69,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 if [ ! -f "$HERE/a11y-bound.sh" ]; then
   echo "HARNESS: FAIL - a11y-bound.sh is missing beside this gate, so it cannot tell a bound service from an unbound one."
   echo "NOT REACHED"
-  exit 2
+  exit 3
 fi
 . "$HERE/a11y-bound.sh"
 
@@ -600,8 +602,8 @@ if [ -n "$DEVICE" ]; then
 else
   if ! resolved=$(resolve_device "$("$ADB" devices 2>&1)"); then
     echo "$resolved"
-    echo "NOT REACHED: the gate never got the device it measures, so nothing was measured on anything."
-    exit 2
+    echo "COULD-NOT-RUN: the gate never got the device it measures, so nothing was measured on anything."
+    exit 3
   fi
   DEVICE="$resolved"
   note "inputs: device=$DEVICE (the only one attached), adb=$ADB, adb_timeout=${ADB_TIMEOUT}s, task_wait=${TASK_WAIT}s, panel_settle=${PANEL_SETTLE}s, out=$OUT"
@@ -614,7 +616,7 @@ adb_t shell wm density reset >/dev/null 2>&1
 if ! enable_phone_control; then
   fail "phone control could not be turned on for this run, so no task could be put in flight"
   echo "NOT REACHED"
-  exit 2
+  exit 3
 fi
 open_panel 3
 STEP_BASE=$(log_count "step " 2>/dev/null) || STEP_BASE=0
@@ -668,7 +670,7 @@ echo
 # A defect outranks a gate that could not look: "the panel did not come back" is a real red even though it
 # also means nothing was counted, and reporting it as NOT REACHED would file a product defect as an instrument.
 if [ "$FAILS" -gt 0 ]; then echo "FAIL: $FAILS check(s) do not hold ($AFTER panel(s) read after a task; $OBSERVED mid-task observation(s) recorded and not gated)"; exit 1; fi
-if [ "$HARNESS" -gt 0 ]; then echo "NOT REACHED: the gate could not look - $HARNESS harness fault(s), so the panel after the task was not measured. This is the instrument, not the panel."; exit 2; fi
-if [ "$AFTER" -eq 0 ]; then echo "NOT REACHED: the panel was never read after a task, so nothing about it was asserted"; exit 2; fi
+if [ "$HARNESS" -gt 0 ]; then echo "NOT REACHED: the gate could not look - $HARNESS harness fault(s), so the panel after the task was not measured. This is the instrument, not the panel."; exit 3; fi
+if [ "$AFTER" -eq 0 ]; then echo "NOT REACHED: the panel was never read after a task, so nothing about it was asserted"; exit 3; fi
 echo "PASS: after the task the panel was in front, it was the app's own window, it carried the task it just ran, and that task reported success - at 412 and 360 ($AFTER reads; $OBSERVED mid-task observation(s) recorded, not gated); and a task started outside the panel left the screen alone ($LONE)"
 exit 0
