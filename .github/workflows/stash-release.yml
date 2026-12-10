@@ -112,6 +112,15 @@ jobs:
             echo "Release-signed APK, arm64-v8a and armeabi-v7a, minSdk 26, targetSdk 34."
             echo "Installs over the app already on the phone: signed with the shipping certificate."
             echo
+            echo "What the emulator gate measured on the build this release is made from: two downloads landed in"
+            echo "the app's own folder, the second one through the share sheet; two streams were joined into one"
+            echo "file carrying both video and audio; and this version installed over versionCode 4 keeping the"
+            echo "file that was already in the folder and both stored preferences."
+            echo
+            echo "Not measured, and not claimed: whether a download still in the queue when the update lands"
+            echo "survives it. The gate that asks that question could not tell a tap that never landed from a"
+            echo "build that keeps no queue, so this release says nothing about it either way."
+            echo
             echo "Launcher icon: design 5, verified pixel for pixel against the artwork in this repository at"
             echo "every density, in the shipped bytes rather than in the source tree."
             echo
