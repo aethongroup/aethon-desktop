@@ -10,7 +10,7 @@ const [,, name, dir, kind, budgetMin] = process.argv;
 // with its own log file, not inside a two-minute shell call: the process outlives the shell and will
 // keep writing packs with no record if it is killed without being waited for.
 const deadline = Date.now() + (Number(budgetMin || 8) * 60000);
-const log = { product: name, date: '2026-12-10', route: 'datum-tr /translate-instruct llama-3.3-70b, guard v6', short_label_path: {}, english_kept: {}, filled: {} };
+const log = { product: name, date: '2026-12-10', route: 'datum-tr ' + (process.argv.includes('translate') ? '/translate m2m100' : '/translate-instruct llama-3.3-70b') + ', guard v6', short_label_path: {}, english_kept: {}, filled: {} };
 const load = (p) => {
   if (!fs.existsSync(p)) return null;
   if (kind === 'json') { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; } }
@@ -22,21 +22,40 @@ const load = (p) => {
 };
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const only = (process.env.ONLY_LOCALES || '').split(',').filter(Boolean);
-for (const code of codes) {
+// Two routes, chosen per locale rather than per product, because they fail differently. The instruct
+// route carries context and is the only one that works for the eighteen codes m2m100 has no vocabulary
+// for, but it invents plausible words for the languages it does not know. The plain /translate route is
+// the one that has been filling the mainstream locales all along. `--locales` overrides the eighteen.
+const opt = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
+const route = opt('route', 'instruct');
+const list = (opt('locales', '') || '').split(',').filter(Boolean);
+// A one-character key is a unit or a format token, not a word: m2m100 reads "m" as an abbreviation and
+// answers "M oor" for Afrikaans and "M M" for Czech. Those cells are left English and counted as English
+// rather than filled with a plausible wrong word. A short key that comes back as a stretched phrase is
+// refused for the same reason. Keys the route has already refused once are skipped by --skip-file so a
+// second pass does not re-ask the same hundred questions.
+const skipFile = opt('skip-file', '');
+const skip = new Set(skipFile && fs.existsSync(skipFile) ? JSON.parse(fs.readFileSync(skipFile, 'utf8')) : []);
+const refuses = (k, out) => k.length < 2 || !/[A-Za-z]/.test(k) || (k.length <= 3 && out.length > Math.max(6, k.length * 3));
+for (const code of (list.length ? list : codes)) {
   if (only.length && !only.includes(code)) continue;
   const p = `${dir}/${code}.${kind}`;
   const pack = load(p);
   if (!pack) continue;
-  const keys = Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v === k).map(([k]) => k);
+  const keys = Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v === k && !skip.has(k)).map(([k]) => k);
   if (!keys.length) continue;
   let text = fs.readFileSync(p, 'utf8');
   let filled = 0; const slp = []; const kept = [];
   for (let i = 0; i < keys.length; i += 10) {
     if (Date.now() > deadline) { console.log(`STOPPED at budget in ${code} after ${filled} fills`); break; }
     const batch = keys.slice(i, i + 10);
-    const r = await fetch('https://datum-tr.aethongroup.workers.dev/translate-instruct', {
+    const endpoint = route === 'translate' ? '/translate' : '/translate-instruct';
+    const payload = route === 'translate'
+      ? { strings: batch, source: 'en', target: code }
+      : { strings: batch, source: 'en', target: code, model: 'llama', max_tokens: 320, concurrency: 4 };
+    const r = await fetch('https://datum-tr.aethongroup.workers.dev' + endpoint, {
       method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' },
-      body: JSON.stringify({ strings: batch, source: 'en', target: code, model: 'llama', max_tokens: 320, concurrency: 4 }),
+      body: JSON.stringify(payload),
     });
     const j = await r.json().catch(() => ({}));
     for (const x of j.results || []) {
@@ -44,7 +63,7 @@ for (const code of codes) {
       // The worker's guard cannot see an instruction appended to a Latin-script value - "Color" ->
       // "Color \nshould be \nColores" passed it twice - so the pack-side lint runs here, before the
       // write, and a value it refuses is kept English rather than written and reverted later.
-      if (fragmentCheck(x.in, x.out)) { kept.push(x.in); continue; }
+      if (fragmentCheck(x.in, x.out) || refuses(x.in, x.out)) { kept.push(x.in); continue; }
       const re = new RegExp('("' + esc(JSON.stringify(x.in).slice(1, -1)) + '"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"');
       if (!re.test(text)) { kept.push(x.in); continue; }
       text = text.replace(re, (_, a) => a + JSON.stringify(x.out));
