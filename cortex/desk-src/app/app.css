@@ -1,3 +1,45 @@
+/* The Arabic text face, for body copy. Same shape as the display companion above and for the same reason: the
+   text stack is built from faces that carry no Arabic glyph, so body text in Arabic was drawn by the device.
+   The unicode-range keeps it off Latin. Amiri is the family already shipped with this product. */
+@font-face {
+  font-family: "CORTEX Arabic Text";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/amiri-ar-400.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
+}
+@font-face {
+  font-family: "CORTEX Arabic Text";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/amiri-ar-700.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
+}
+
+/* --- The Arabic display face -----------------------------------------------------------------
+   Copied from the site, which is the one that was wired correctly: the display stack starts with faces that
+   carry no Arabic glyph, so before this an Arabic heading was resolved glyph by glyph from the device. The
+   unicode-range keeps the companion off Latin words inside an Arabic heading - those stay in the Latin
+   display face, which is what should happen - so this cannot be simplified into one stack. SIL Open Font
+   License 1.1, file next to this stylesheet. */
+@font-face {
+  font-family: "CORTEX Arabic Display";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/amiri-ar-400.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
+}
+@font-face {
+  font-family: "CORTEX Arabic Display";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/amiri-ar-700.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
+}
 * { box-sizing: border-box; }
 :root {
   --accent: #10b981;
@@ -354,7 +396,7 @@ label input { display: block; width: 100%; margin-top: 6px; padding: 11px 13px; 
 #root:has(.window:not(.min)) .os-dock { display: none; }
 
 /* ===== v1.3 premium redesign ===== */
-:root { --font: "SF Pro Display", Inter, "Segoe UI Variable", system-ui, -apple-system, "Noto Sans", "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", "Noto Sans TC", "Noto Sans CJK KR", "Malgun Gothic", "Apple SD Gothic Neo", "Hiragino Sans", "Microsoft YaHei", sans-serif; --glass: rgba(255,255,255,.07); --glass-b: rgba(255,255,255,.14); --blob1: #3b5bff; --blob2: #14c8b4; }
+:root { --font: "CORTEX Arabic Text", "SF Pro Display", Inter, "Segoe UI Variable", system-ui, -apple-system, "Noto Sans", "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", "Noto Sans TC", "Noto Sans CJK KR", "Malgun Gothic", "Apple SD Gothic Neo", "Hiragino Sans", "Microsoft YaHei", sans-serif; --glass: rgba(255,255,255,.07); --glass-b: rgba(255,255,255,.14); --blob1: #3b5bff; --blob2: #14c8b4; }
 body { font-family: var(--font); letter-spacing: -.01em; }
 body[data-theme="neon"] { --bg: #05030c; --blob1: #8a2bff; --blob2: #ff2e93; --panel: rgba(20,10,34,.78); --panel-solid: #140a22; --line: rgba(190,120,255,.22); --muted: #b49ad6; }
 body[data-theme="frost"] { --bg: #e9eef8; --text: #0e1730; --muted: #55648a; --panel: rgba(255,255,255,.72); --panel-solid: #fff; --line: rgba(40,60,120,.14); --glass: rgba(255,255,255,.6); --glass-b: rgba(255,255,255,.9); --blob1: #8fb0ff; --blob2: #9ff0e0; }
@@ -933,8 +975,12 @@ body[data-theme="emerald"] .pg-dots i.on, body[data-theme="emerald"] .pg-dots b 
 .by-aethon { display: block; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--gold); opacity: .85; margin-top: 2px; font-weight: 500; }
 
 /* ===== v4.0 CORTEX design language: soft rounded glass, serif accents, spring motion ===== */
-:root { --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Noto Serif", "Noto Naskh Arabic", Georgia, serif; --spring: cubic-bezier(.34, 1.56, .64, 1); --soft: cubic-bezier(.22, .8, .3, 1); }
+:root { --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Noto Serif", "Noto Naskh Arabic", Georgia, serif; --serif-ar: "CORTEX Arabic Display", "Noto Naskh Arabic", Amiri, "Scheherazade New", "Traditional Arabic", Georgia, serif; --spring: cubic-bezier(.34, 1.56, .64, 1); --soft: cubic-bezier(.22, .8, .3, 1); }
 #tb-title, h1, h2, .w-title, .boot-name, .tv-brand, .tm-big, .calc-display, .clock-time, .cv-out, .store-meta b, .about .tagline { font-family: var(--serif); letter-spacing: 0; }
+html[lang="ar"] #tb-title, html[lang="ar"] h1, html[lang="ar"] h2, html[lang="ar"] .w-title,
+html[lang="ar"] .boot-name, html[lang="ar"] .tv-brand, html[lang="ar"] .tm-big,
+html[lang="ar"] .calc-display, html[lang="ar"] .clock-time, html[lang="ar"] .cv-out,
+html[lang="ar"] .store-meta b, html[lang="ar"] .about .tagline { font-family: var(--serif-ar); }
 h1, h2 { font-weight: 600; }
 h1 b, .tv-brand b { font-style: italic; font-weight: 600; }
 #tb-title { font-size: 17px; font-weight: 600; line-height: 1.05; letter-spacing: .5px; }

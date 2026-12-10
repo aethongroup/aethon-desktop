@@ -1,3 +1,27 @@
+
+/* --- The Arabic face -------------------------------------------------------------------------
+   EON shipped no Arabic-capable face, so an Arabic heading was drawn by whatever the device happened to
+   install: the same page looked like a different product in Arabic, and on a device with no Arabic face it
+   looked like neither. Cairo is here for Arabic only. The unicode-range is what keeps it away from Latin -
+   the companion never touches a Latin letter, so the Latin stack keeps its own faces and only Arabic glyphs
+   are drawn here. Do not fold this into one stack: a single stack cannot give two scripts two faces, and
+   simplifying it breaks one of them to fix the other. SIL Open Font License 1.1. */
+@font-face {
+  font-family: "EON Arabic";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/cairo-arabic-400.woff2) format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
+}
+@font-face {
+  font-family: "EON Arabic";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(fonts/cairo-arabic-700.woff2) format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
+}
 :root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);--bg:#030c1b;--bg2:#061a33;--card:rgba(8,28,54,.72);--line:rgba(125,225,245,.18);--tx:#eaf9ff;--mu:#8fb3c4;--c1:#5fe3f7;--c2:#e6fbff;--on:#04142a;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--glow:rgba(95,227,247,.38)}
 [data-theme=light]{--bg:#eef8fc;--bg2:#dff1f8;--card:rgba(255,255,255,.88);--line:rgba(8,70,100,.16);--tx:#06203a;--mu:#4a6a7c;--c1:#0e7490;--c2:#075985;--on:#fff;--ok:#047857;--warn:#9a4a08;--bad:#b91c1c;--glow:rgba(8,145,178,.22)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -147,7 +171,7 @@ details summary{cursor:pointer}.nh{animation:pulse 3s ease-in-out infinite;trans
 @media(min-width:1000px) and (max-width:1400px){.dh{grid-template-columns:1fr 1fr}.dh-a{grid-column:1/-1}.dh-b{grid-column:1}.dh-c{grid-column:2}.dh-top{grid-template-areas:"st st" "hero hero" "stats stats"}.dh-top .hero{width:auto}}
 
 /* ===== EON design language: thin-line minimal, large whitespace (v0.9) ===== */
-html,body{font-family:"Helvetica Neue","Segoe UI","Avenir Next",system-ui,"Noto Sans Arabic",sans-serif;font-weight:300;letter-spacing:.01em;line-height:1.6}
+html,body{font-family:"EON Arabic","Helvetica Neue","Segoe UI","Avenir Next",system-ui,"Noto Sans Arabic",sans-serif;font-weight:300;letter-spacing:.01em;line-height:1.6}
 body{background:var(--bg)!important}
 b,strong,.stat b{font-weight:400}
 h1{font-weight:200;font-size:30px;letter-spacing:.06em;margin:14px 0 14px}h2{font-weight:300;font-size:20px;letter-spacing:.05em}
