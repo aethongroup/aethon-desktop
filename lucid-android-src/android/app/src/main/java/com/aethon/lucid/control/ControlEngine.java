@@ -357,8 +357,30 @@ public final class ControlEngine {
             /* Recorded before the screen is brought back, because this is the moment the person's own
                answer - they went somewhere else - is overwritten by the task putting its screen in front
                again. The return decision reads this flag rather than the window, which from here on can
-               only agree with the app's own side effect. */
-            screenRecovered = true;
+               only agree with the app's own side effect.
+
+               But "the switch is not on this screen yet" is not the same fact as "the person left", and
+               run 48507019412 is what happens when they are conflated: Settings opens on the network list
+               with the switch below the fold, so this branch runs on an ordinary task, the flag was set
+               with the person still sitting on the Settings screen, and the panel then refused to come
+               back - the app's own line said "the window in front is com.android.settings rather than the
+               screen it was working on (com.android.settings)", which is one name written twice. So the
+               flag is set only when the window in front is neither the screen this task was working on
+               nor LUCID itself, which is the one case where bringing the screen back really does
+               overwrite where the person went. */
+            String front = foregroundPackageNow();
+            boolean elsewhere = taskScreenPackage != null && !taskScreenPackage.isEmpty()
+                    && front != null && !front.isEmpty()
+                    && !front.equals(taskScreenPackage)
+                    && !front.equals(getPackageName());
+            if (elsewhere) {
+                screenRecovered = true;
+                Log.i(TAG, "the window in front was " + front + ", not the screen this task was working on ("
+                        + taskScreenPackage + "), so bringing it back overwrites where the person went");
+            } else {
+                Log.i(TAG, "bringing the screen back with " + (front == null || front.isEmpty() ? "no readable window" : front)
+                        + " in front: that is the task's own screen or LUCID, so the person had not left and this is not a recovery");
+            }
             publish(new State(true, 2, TOTAL_STEPS, "Bringing Settings back to the front...", null));
             for (int attempt = 0; attempt < 2 && sw == null; attempt++) {
                 bringSettingsForward();
