@@ -99,6 +99,11 @@ in_front() {
     FOCUS_READ=no; FOCUS_WHY="${dump:-no output from adb}"; return 1
   fi
   FOCUS_READ=yes
+  # Every dump this row reads is kept as an artifact, because the row that was wrong on 10 Dec printed its
+  # focus line and still decided the opposite, and the dump it decided on could not be replayed afterwards.
+  # A row whose evidence cannot be re-read is a row nobody can argue with.
+  FOCUS_N=$(( ${FOCUS_N:-0} + 1 ))
+  printf '%s\n' "$dump" > "${EV:-/tmp}/window-dump-${FOCUS_N}.txt" 2>/dev/null || true
   # Any window of this package in front counts, not one exact activity class. Run 48458918430 read
   # "mCurrentFocus=Window{140e205 u0 com.aethon.nur/com.aethon.nur.MainActivity}" four times - the app,
   # in front, in the row's own printed evidence - and the match on "$PKG/$PKG.MainActivity" still said
