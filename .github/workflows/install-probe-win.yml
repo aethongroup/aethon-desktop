@@ -57,6 +57,19 @@ jobs:
           $url = "https://github.com/${{ matrix.repo }}/releases/download/${{ matrix.tag }}/${{ matrix.asset }}"
           $inst = "$env:RUNNER_TEMP\${{ matrix.asset }}"
           curl.exe -fL --retry 3 -o $inst $url
+          # No bytes is its own outcome, not a failed install. On 2026-12-10 the REDLINE cell
+          # (aethongroup/overdrive v0.8.1) got 0 bytes from a 404, then started a file that was not
+          # there, and the cell reported "the installer did not complete" - which reads as a product
+          # hang. Nothing was measured, so it says so and exits 3, could-not-measure, the same
+          # distinction the rest of the fleet's gates make.
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "COULD-NOT-MEASURE app=$app curl exited $LASTEXITCODE for $url, so nothing about this installer was measured"
+            exit 3
+          }
+          if (-not (Test-Path $inst) -or (Get-Item $inst).Length -eq 0) {
+            Write-Host "COULD-NOT-MEASURE app=$app the download wrote no bytes for $url, so nothing about this installer was measured"
+            exit 3
+          }
           $hash = (Get-FileHash $inst -Algorithm SHA256).Hash.ToLower()
           Write-Host ("DOWNLOADED " + (Get-Item $inst).Length + " bytes sha256=" + $hash)
           # Which file was installed has to be on the record: a run that compares two builds while

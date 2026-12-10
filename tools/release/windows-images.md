@@ -67,20 +67,17 @@ Two things this settles:
 
 ## Standing rules from 10 Dec 2026
 
-1. **The release path is pinned to an image build, not a label.** `desktop-release.yml`'s Windows job runs
-   on `windows-2022` and its first step refuses the run unless `ImageOS` is `win22` and `ImageVersion` is
-   `20261129.381` or the same build with a numeric re-roll suffix (`20261129.381.1`, `20261129.381.12`). A
-   label is a moving target; the build is the fact. Moving the pin is one line in that step, and it is moved
-   only after a matrix run on the new build.
-
-   **Why the suffix is accepted.** On 10 Dec 2026 GitHub re-rolled the same image and served
-   `win22/20261129.381.1`. The step compared the string exactly and refused EON's desktop release, and would
-   have refused every desktop release in the fleet, over a machine that had not changed. An exact-string
-   compare against a label that gains a build suffix is the wrong rule: it treats a re-roll as a new machine.
-   The comparison now accepts the pinned build itself or the same build plus a numeric suffix, and refuses
-   everything else - a different build number, a letter suffix, a label. Proved on paper against
-   `20261129.381`, `.381.1`, `.381.12` (accepted) and `.381a`, `.381.1a`, `.382`, `.38`, `20261129.326.1`,
-   `latest`, empty (refused).
+1. **The release path is pinned to a label, not an image build.** `desktop-release.yml`'s Windows job runs
+   on `windows-2022` and its first step refuses the run unless `ImageOS` is `win22`. The build number is
+   recorded on every run (`IMAGE_BUILD`, and the `.sha256` sidecar's `# built on` line) and required on
+   none. Revised 10 Dec 2026 by fleet ruling: an exact build pin is a coin flip during a rollout, and the
+   fleet lost both sides of it. GitHub rolls an image out over hours and a label serves whichever build a
+   given runner gets, so the same afternoon EON's release was refused on `win22/20261129.381` while
+   install-probe run 48569356336's 8 `windows-2022` cells were all handed `.381`, twenty minutes after the
+   pin had moved to `.389`. Both readings were true. The label is the control - `windows-2022` is what keeps
+   the release off `win25`, where the `0xC0000005` crashes live - and the build number is a timestamp that
+   churns under us. The earlier suffix rule (accept the build or the same build with a numeric re-roll
+   suffix, refuse everything else) is gone with the build pin: there is no build number left to compare.
 2. **The probe never publishes.** `install-probe-win.yml` runs the same hash-checked installer on
    `windows-latest`, `windows-2025` and `windows-2022` and has no release step and no write permission. A
    probe that can publish is not a probe.
@@ -97,8 +94,9 @@ Two things this settles:
 and every desktop release behind it). A pin to an image GitHub no longer serves is a stopped clock, not
 a supply-chain control: it refuses everything and measures nothing.
 
-The pin in `desktop-release.yml` now reads `20261207.389`, with the same rule as before - the exact
-build, or that build with a numeric re-roll suffix, and nothing else. What was known when it moved:
+The pin in `desktop-release.yml` read `20261207.389` for part of that afternoon, with the same rule as
+before - the exact build, or that build with a numeric re-roll suffix, and nothing else. It has since been
+replaced by the label pin described in rule 1, for the reason given there. What was known when it moved:
 EON 1.12.14 installed on `win22/20261207.389` in 2 of 2 legs (probe run 48573108940, repeats 2 and 3,
 exit `0x00000000`, exe found) and 2 of 2 on `20261129.381` (repeats 1 and 4). The four-repeat matrix on
 `.389` was dispatched as run 48583113964 at the same moment. **If that run shows a crash on `.389`, this

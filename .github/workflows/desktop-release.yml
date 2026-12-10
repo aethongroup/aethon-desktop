@@ -250,11 +250,13 @@ jobs:
           bash "$GITHUB_WORKSPACE/gate-common/release-notes.sh" write "$TAG" "$PRODUCT" "$VERSION" "${FETCHED_FROM:-$SITE}" '*.deb' '*.AppImage'
 
   windows:
-    # Pinned to the label that served win22/20261129.381, and the step below checks the build itself:
-    # the label is a moving target and the build is the fact. Measured on 10 Dec (run 48521390340, 24
-    # legs, four repeats per app per label): 2 of 24 installs crashed with 0xC0000005 inside System.dll
-    # on win25-vs2026/20261129.326 - one LUCID, one EON, same offset - and none of 8 did on
-    # win22/20261129.381. The machine is part of what was tested, so it is part of the release.
+    # Pinned to the windows-2022 label, and the step below refuses any runner that is not on it. The
+    # label is the control; the build number is recorded, not required. Measured on 10 Dec (run
+    # 48521390340, 24 legs, four repeats per app per label): 2 of 24 installs crashed with 0xC0000005
+    # inside System.dll on win25-vs2026/20261129.326 - one LUCID, one EON, same offset - and none of 8
+    # did on win22. The machine is part of what was tested, so it is part of the release; which build
+    # of it a runner gets is a rollout detail that churns under us, and pinning it made every rollout
+    # a coin flip.
     runs-on: windows-2022
     timeout-minutes: 50
     steps:
@@ -263,48 +265,26 @@ jobs:
         shell: bash
         run: |
           set -e
-          # The pin is written here, inline, so that a missing or renamed env var cannot quietly empty it
-          # and make the comparison pass by comparing nothing to nothing.
-          # Moved 2026-12-10, on the fleet ruling that a pin to an image GitHub has retired is a stopped
-          # clock rather than a supply-chain control. 20261129.381 stopped being served during the
-          # afternoon: the release job asked for windows-2022 and got win22/20261207.389.1. The evidence
-          # for the new build at the time of the move: EON 1.12.14 installed on win22/20261207.389 in
-          # 2 of 2 legs (probe run 48573108940, repeats 2 and 3, exit 0x00000000, exe found), and 2 of 2
-          # on 20261129.381 (repeats 1 and 4). The four-repeat matrix on .389 was still running as run
-          # 48583113964 when this moved; a crash there on .389 comes back to this line.
+          # The pin is a LABEL, not a build number. 2026-12-10, fleet ruling: an exact image build pin
+          # is a coin flip during a rollout. GitHub rolls an image out over hours and a label serves
+          # whichever build a given runner gets, so the same afternoon EON's release was refused on
+          # win22/20261129.381 while this lane's own 8 windows-2022 probe cells were all handed .381,
+          # twenty minutes after the pin had been moved to .389 (install-probe run 48569356336, cells at
+          # 14:36-14:55Z). Both readings were true, and the pin was the thing that was wrong: it turned
+          # a rollout into a random red and moving it only changed which side lost. The label is the
+          # control - windows-2022 is what keeps us off win25, where 2 of 24 installs crashed with
+          # 0xC0000005 inside System.dll (run 48521390340) - and the build number is a timestamp that
+          # churns under us. So the build is recorded on every run and required on none.
           PIN_OS=win22
-          PIN_VERSION=20261207.389
           GOT_OS="${ImageOS:-}"
           GOT_VERSION="${ImageVersion:-}"
-          echo "runner image: ${GOT_OS:-<unset>}/${GOT_VERSION:-<unset>}; pinned ${PIN_OS}/${PIN_VERSION}"
+          echo "runner image: ${GOT_OS:-<unset>}/${GOT_VERSION:-<unset>}; pinned label ${PIN_OS} (any build of it)"
           if [ -z "$GOT_OS" ] || [ -z "$GOT_VERSION" ]; then
             echo "FAIL: this runner reported no ImageOS/ImageVersion, so it cannot be shown to be the pinned machine. A release is built on the machine that was tested or it is not built."
             exit 1
           fi
-          # A re-roll of the same image keeps the build number and gains a numeric suffix: GitHub served
-          # win22/20261129.381, then re-rolled the same image as win22/20261129.381.1. On 10 Dec the
-          # exact-string compare below refused EON's release over that suffix, and would have refused
-          # every desktop release in the fleet, for a machine that had not changed. So: the pinned build
-          # itself, or the same build with a numeric re-roll suffix, and nothing else. A different build
-          # number, a letter suffix or a label is still refused - the crash this pin exists for followed
-          # the build, and a re-roll is the same build.
-          VERSION_MATCH=0
-          if [ "$GOT_VERSION" = "$PIN_VERSION" ]; then
-            VERSION_MATCH=1
-          else
-            case "$GOT_VERSION" in
-              "$PIN_VERSION".*)
-                SUFFIX="${GOT_VERSION#"$PIN_VERSION".}"
-                case "$SUFFIX" in
-                  ''|*[!0-9]*) VERSION_MATCH=0 ;;
-                  *) VERSION_MATCH=1 ;;
-                esac
-                ;;
-              *) VERSION_MATCH=0 ;;
-            esac
-          fi
-          if [ "$GOT_OS" != "$PIN_OS" ] || [ "$VERSION_MATCH" != "1" ]; then
-            echo "FAIL: this release is pinned to ${PIN_OS}/${PIN_VERSION} (or the same build with a numeric re-roll suffix, such as ${PIN_VERSION}.1) and this runner is ${GOT_OS:-<unset>}/${GOT_VERSION:-<unset>}. An installer matrix on a different image build crashed inside System.dll, so a release built on an untested machine is not the build that was tested. Move the pin here, in this one place, after a matrix run on the new build - do not widen it to a label."
+          if [ "$GOT_OS" != "$PIN_OS" ]; then
+            echo "FAIL: this release is pinned to the ${PIN_OS} label (windows-2022) and this runner is ${GOT_OS}/${GOT_VERSION}. The installer matrix crashed inside System.dll on win25 builds (2 of 24 legs on win25-vs2026/20261129.326, 0 of 8 on win22), so a release built on a different image family is not the build that was tested. The build number is deliberately not pinned: GitHub rolls an image out over hours, so the label serves whichever build a runner gets."
             exit 1
           fi
           echo "IMAGE_BUILD=${GOT_OS}/${GOT_VERSION}" >> "$GITHUB_ENV"
