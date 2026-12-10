@@ -78,6 +78,7 @@ rule "payload-provenance.sh self-test" bash tools/release/payload-provenance.sh 
 # The third branch is the one that matters - an instrument not yet pointed at a product must not become an
 # outage, and must not become a quiet pass either.
 rule "provenance-step.sh self-test" bash tools/release/provenance-step.sh --self-test
+rule "payload-freshness.sh self-test" bash tools/release/payload-freshness.sh --self-test
 
 say ""
 # The queue, per product. A number that shrinks in front of whoever reads it is the difference between a
