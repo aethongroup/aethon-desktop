@@ -140,7 +140,9 @@ export function auditValue(locale, value) {
   // for: a word someone left behind, which reads as a translation and is not one.
   const mixed = allowed && !allowed.includes(LATIN) && runs.some((r) => allowed.includes(r.script));
   const out = { wrong: [], latinLeftover: [], brand: 0, technical: 0, unknownLocale: !allowed };
-  for (const run of runs) {
+  const leftIdx = [];
+  for (let ri = 0; ri < runs.length; ri++) {
+    const run = runs[ri];
     if (run.text.length < 2 && run.script !== 'Other') continue;
     if (allowed && allowed.includes(run.script)) continue;
     if (run.script === LATIN) {
@@ -149,16 +151,30 @@ export function auditValue(locale, value) {
       // A short all-capitals token is a technical acronym (API, PDF, USD); a lowercase or mixed-case
       // Latin word inside a non-Latin pack is a leftover, which is the case worth naming.
       if (run.text.length <= 6 && run.text === run.text.toUpperCase()) { out.technical++; continue; }
-      if (mixed) out.latinLeftover.push(run.text);
+      if (mixed) { out.latinLeftover.push(run.text); leftIdx.push(ri); }
       else out.technical++;
       continue;
     }
     out.wrong.push({ script: run.script, text: run.text });
   }
+  /* Group the leftover Latin words into phrases. runsOf breaks on every non-letter, so two leftover runs
+     adjacent in the array are separated by nothing but spaces or punctuation - they are one phrase. A
+     phrase of one to three words is plausibly a name, a brand or an acronym; four or more words inside a
+     pack that is otherwise in another script is a sentence that was never translated. Counting the words
+     alone cannot tell those apart, which is why the two numbers are reported apart. */
+  out.phrases = [];
+  let phrase = null;
+  for (let ri = 0; ri < runs.length; ri++) {
+    if (leftIdx.includes(ri)) { if (phrase) phrase.words.push(runs[ri].text); else phrase = { words: [runs[ri].text] }; }
+    else if (phrase) { out.phrases.push(phrase); phrase = null; }
+  }
+  if (phrase) out.phrases.push(phrase);
   return out;
 }
 
 const report = {};
+const longPhrases = [];
+let shortPhrases = 0;
 const findings = [];
 const unknown = new Set();
 for (const [product, sources] of PRODUCTS) {
@@ -194,6 +210,10 @@ for (const [product, sources] of PRODUCTS) {
         if (r.unknownLocale) unknown.add(code);
         for (const w of r.wrong) { wrong++; findings.push({ product, locale: code, key: k, kind: 'wrong-script', script: w.script, text: w.text, value: v }); }
         for (const t of r.latinLeftover) { leftover++; findings.push({ product, locale: code, key: k, kind: 'latin-word', text: t, value: v }); }
+        for (const ph of r.phrases || []) {
+          if (ph.words.length >= 4) { longPhrases.push({ product, locale: code, key: k, words: ph.words.length, text: ph.words.join(' '), value: v }); }
+          else shortPhrases++;
+        }
       }
     }
     report[product].locales++;
@@ -218,3 +238,8 @@ console.log(`\ntotal: ${wrongTotal} wrong-script runs, ${latinTotal} Latin words
 if (unknown.size) console.log(`unknown locales (no script in the table, reported not skipped): ${[...unknown].sort().join(' ')}`);
 if (VERBOSE) for (const f of findings.slice(0, 60)) console.log(' ', JSON.stringify(f));
 if (JSON_OUT) { fs.writeFileSync(JSON_OUT, JSON.stringify({ report, findings }, null, 1)); console.log(`wrote ${JSON_OUT}`); }
+
+/* The two numbers the residue question turns on, printed apart: a short Latin phrase inside a non-Latin
+   pack is a name, a long one is a sentence someone never translated. */
+console.log(`latin phrases: ${shortPhrases} of 1-3 words, ${longPhrases.length} of 4+ words`);
+for (const f of longPhrases.slice(0, 40)) console.log(`  ${f.product}/${f.locale} [${f.words}w] ${f.key.slice(0, 40)} -> ${f.value.slice(0, 110)}`);
