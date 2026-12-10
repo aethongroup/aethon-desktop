@@ -14,9 +14,19 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
-const pub = process.argv.includes('--check') ? 'public' : (process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'public');
+// Resolved from this file, not from the caller's working directory: deploy-cortex.sh runs it from the
+// repo root, where a relative 'public' does not exist, and the first run of this check failed for that
+// reason instead of for the routes. A check that cannot find its input must say so, not report a mismatch.
+const here = path.dirname(fileURLToPath(import.meta.url));
+const argDir = process.argv.slice(2).find((a) => !a.startsWith('--'));
+const pub = path.resolve(argDir || path.join(here, '..', 'public'));
 const out = path.join(pub, '_routes.json');
+if (!fs.existsSync(pub) || !fs.statSync(pub).isDirectory()) {
+  console.error(`FAIL: cannot read the site tree at ${pub}`);
+  process.exit(1);
+}
 
 const exclude = ['/'];
 // byte order, not localeCompare: the sort has to give the same answer on every machine, and a
