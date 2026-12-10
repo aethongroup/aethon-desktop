@@ -58,12 +58,41 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
-      VERSION: ${{ inputs.version || '0.4.0' }}
-      VCODE: ${{ inputs.version_code || '400' }}
       SITE: ${{ inputs.site || 'https://orion-2t5.pages.dev' }}
       PUBLISH: ${{ inputs.publish || 'false' }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: The version comes from the tree, and a dispatch cannot disagree with it
+        shell: bash
+        run: |
+          # The workflow took versionName/versionCode as inputs, wrote them into
+          # orion-android-src/app/build.gradle, built, then asserted the APK against those same
+          # inputs. That check could not fail, and a bare dispatch silently built the workflow's own
+          # default (0.4.0) while the tree said something else. The gradle file is the product's own
+          # declaration of what it is; it is read here, and an input is only a second opinion.
+          set -e
+          G=orion-android-src/app/build.gradle
+          VN=$(sed -n -E 's/.*versionName "([^"]+)".*/\1/p' "$G" | head -1)
+          VC=$(sed -n -E 's/.*versionCode ([0-9]+).*/\1/p' "$G" | head -1)
+          if [ -z "$VN" ] || [ -z "$VC" ]; then
+            echo "FAIL: $G does not declare both versionName and versionCode."; exit 1
+          fi
+          echo "tree says: versionName=$VN versionCode=$VC (read from $G)"
+          WANT_VN='${{ inputs.version }}'
+          WANT_VC='${{ inputs.version_code }}'
+          if [ -n "$WANT_VN" ] && [ "$WANT_VN" != "$VN" ]; then
+            echo "FAIL: this dispatch asks for versionName $WANT_VN but the tree says $VN."
+            echo "      The tree is the source. Set $G to the version you mean, then dispatch again."
+            exit 1
+          fi
+          if [ -n "$WANT_VC" ] && [ "$WANT_VC" != "$VC" ]; then
+            echo "FAIL: this dispatch asks for versionCode $WANT_VC but the tree says $VC."
+            echo "      The tree is the source. Set $G to the version you mean, then dispatch again."
+            exit 1
+          fi
+          echo "VERSION=$VN" >> "$GITHUB_ENV"
+          echo "VCODE=$VC" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
         with:
@@ -77,10 +106,15 @@ jobs:
           # A dispatch with publish=true and no prove_update_from used to get all the way through the
           # build and fail on the update pair, which costs half an hour and teaches nothing. Say it
           # here, before anything is built, and say what to pass.
-          echo "dispatch: version=${{ inputs.version }} version_code=${{ inputs.version_code }} site=${{ inputs.site }} publish=${{ inputs.publish }} prove_update_from=${{ inputs.prove_update_from }}"
-          case "${{ inputs.version_code }}" in
-            ''|*[!0-9]*) echo "FAIL: version_code must be a whole number, got '${{ inputs.version_code }}'"; exit 1 ;;
-          esac
+          echo "dispatch inputs (second opinions only): version=${{ inputs.version }} version_code=${{ inputs.version_code }} site=${{ inputs.site }} publish=${{ inputs.publish }} prove_update_from=${{ inputs.prove_update_from }}"
+          echo "this run builds: versionName=$VERSION versionCode=$VCODE (read from orion-android-src/app/build.gradle)"
+          # version_code is optional now; when it is given it must be a whole number. An empty input
+          # means "whatever the tree says" and has nothing to validate.
+          if [ -n "${{ inputs.version_code }}" ]; then
+            case "${{ inputs.version_code }}" in
+              *[!0-9]*) echo "FAIL: version_code must be a whole number, got '${{ inputs.version_code }}'"; exit 1 ;;
+            esac
+          fi
           if [ "${{ inputs.publish }}" = "true" ] && [ -z "${{ inputs.prove_update_from }}" ]; then
             # The first ORION APK has nothing to update from. The proof needs an older published
             # build to install and a newer side in the version list to reach, and neither can exist
@@ -92,7 +126,7 @@ jobs:
               "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100" \
               | jq -r '[.[] | select(.draft == false) | select(.tag_name | startswith("orion-android-v"))] | length' 2>/dev/null || echo unreadable)
             if [ "$PUBLISHED" = "0" ]; then
-              echo "FIRST ORION ANDROID RELEASE: no orion-android-v* release is published, so there is no older build to install and no newer side in the version list. The in-app update is NOT proven by this run; the next cut proves it from orion-android-v${{ inputs.version }}."
+              echo "FIRST ORION ANDROID RELEASE: no orion-android-v* release is published, so there is no older build to install and no newer side in the version list. The in-app update is NOT proven by this run; the next cut proves it from orion-android-v$VERSION."
               echo "FIRST_CUT=1" >> "$GITHUB_ENV"
             else
               echo "FAIL: publish=true needs prove_update_from - the published tag to install and update from, for example orion-android-v0.5.1. Without it the in-app update is never proven. For a measurement-only cut that publishes nothing, pass publish=false. ($PUBLISHED published orion-android-v* release(s) exist.)"
@@ -647,9 +681,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      VERSION: ${{ inputs.version || '0.4.0' }}
+      {}
     steps:
       - uses: actions/checkout@v4
+
+      - name: The version this proof looks for is the tree's, not a dispatch default
+        shell: bash
+        run: |
+          # This job looks for orion-android-v$VERSION in the version list. It used to take that
+          # version from the dispatch input (default 0.4.0); it now reads the same gradle file the
+          # android job builds from, so a bare dispatch cannot make the two disagree.
+          set -e
+          G=orion-android-src/app/build.gradle
+          VN=$(sed -n -E 's/.*versionName "([^"]+)".*/\1/p' "$G" | head -1)
+          if [ -z "$VN" ]; then echo "FAIL: $G does not declare a versionName."; exit 1; fi
+          echo "tree says: versionName=$VN (read from $G)"
+          echo "VERSION=$VN" >> "$GITHUB_ENV"
 
       - name: The version list must already offer this build
         shell: bash
@@ -901,11 +948,24 @@ jobs:
       # no checkout the file is not there and the shell says "No such file or directory". The step is gated on
       # a publishing run with a passing updater proof, which is why it had never run before the check found it.
       - uses: actions/checkout@v4
+
+      - name: The tag this gate names is the tree's version
+        shell: bash
+        run: |
+          # The release gate promotes and checks orion-android-v$VERSION. Reading that version from a
+          # dispatch input (default 0.4.0) let a bare dispatch name a tag the build never produced;
+          # it comes from the same gradle file the android job builds from.
+          set -e
+          G=orion-android-src/app/build.gradle
+          VN=$(sed -n -E 's/.*versionName "([^"]+)".*/\1/p' "$G" | head -1)
+          if [ -z "$VN" ]; then echo "FAIL: $G does not declare a versionName."; exit 1; fi
+          echo "tree says: versionName=$VN (read from $G)"
+          echo "VERSION=$VN" >> "$GITHUB_ENV"
+
       - name: A publishing run must have measured the updater proof
         shell: bash
         env:
           PUBLISH: ${{ inputs.publish || 'false' }}
-          VERSION: ${{ inputs.version || '0.4.0' }}
           UPDATER: ${{ needs.updater.result }}
           ANDROID: ${{ needs.android.result }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -950,7 +1010,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           UPDATER: ${{ needs.updater.result }}
-          VERSION: ${{ inputs.version || '0.4.0' }}
         run: |
           set -e
           TAG="orion-android-v$VERSION"
@@ -982,7 +1041,6 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ inputs.version || '0.4.0' }}
         run: |
           set -e
           gh run download "${{ github.run_id }}" --repo ${{ github.repository }} \
