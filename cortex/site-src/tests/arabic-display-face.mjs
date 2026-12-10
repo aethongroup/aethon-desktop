@@ -100,6 +100,7 @@ try {
       return {
         lang: document.documentElement.lang, dir: document.documentElement.dir,
         title: pick('.window .w-title'), tb: pick('#tb-title'),
+        titleWeight: (document.querySelector('.window .w-title') ? getComputedStyle(document.querySelector('.window .w-title')).fontWeight : '400'),
         loaded400: document.fonts.check('16px "' + face + '"'),
         loaded700: document.fonts.check('700 16px "' + face + '"'),
         faces: [...document.fonts].filter((f) => f.family.replace(/["']/g, '') === face).map((f) => ({ weight: f.weight, status: f.status })),
@@ -110,8 +111,13 @@ try {
     check(ar.tb === FACE, 'the shell title uses it too', JSON.stringify(ar.tb));
     // fonts.check() answers "can this text be rendered", which a fallback also satisfies - it went green on
     // the build without the face at all. What proves the face is present is the FontFace entries themselves.
-    const loaded = ar.faces.filter((f) => f.status === 'loaded').map((f) => f.weight).sort();
-    check(ar.faces.length === 2 && loaded.length === 2, 'both weights are loaded faces, not a fallback', JSON.stringify(ar.faces));
+    // A weight the page never asks for stays unloaded - that is the point of a per-weight file, not a
+    // fault. What must hold is that the family is declared at both weights, nothing errored, and the
+    // weight the headings actually use was fetched.
+    const byWeight = Object.fromEntries(ar.faces.map((f) => [f.weight, f.status]));
+    const wanted = Number(ar.titleWeight) >= 600 ? '700' : '400';
+    check(ar.faces.length === 2 && !ar.faces.some((f) => f.status === 'error') && byWeight[wanted] === 'loaded',
+      'the weight the headings use is a loaded face, not a fallback', JSON.stringify({ faces: ar.faces, wanted }));
 
     const bad = await sweep(p);
     check(bad.length === 0, 'no Arabic text is left asking for a Latin-only serif', JSON.stringify(bad.slice(0, 6)));
