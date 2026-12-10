@@ -45,6 +45,22 @@ jobs:
       - name: No probe can kill the step it reports on
         run: python3 tools/ci/lint-probe-guards.py
 
+  emulator-drift:
+    # Two ways an emulator run can lie about the app: the machine that measured it is not the machine
+    # the run says, and nothing in the log says what it was. The shared action declares cores 4 and the
+    # guest's RAM in one place and emulator-state.sh reads them back from the guest; a workflow that
+    # calls the emulator runner itself declares nothing, so the guest gets the image's default. Every
+    # such file is named on every run, and a new one has to state both. The 80 that do not today are
+    # listed in tools/ci/emulator-inline-files.json: named, counted, and not passes.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check still catches a planted case
+        run: python3 tools/ci/lint-emulator-drift.py --self-test
+      - name: No new inline emulator is configured without saying what machine it asked for
+        run: python3 tools/ci/lint-emulator-drift.py
+
   pagination:
     # The fifth costume of one defect, so it stops being written: a bounded listing reported as a
     # complete one. Three scripts here read a fixed number of pages of the release list - 3, 5 and 10 -
