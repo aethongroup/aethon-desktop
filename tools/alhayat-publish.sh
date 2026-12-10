@@ -39,9 +39,19 @@ PW="${!PW_ENV:-}"
 [ -n "$PW" ] || { echo "FAIL: $PW_ENV is empty, so the keystore cannot be opened - export it rather than passing it as an argument"; exit 2; }
 
 # 1. The key must be the key his phone already has.
-FP=$(keytool -list -v -keystore "$KEYSTORE" -alias "$ALIAS" -storepass:env "$PW_ENV" 2>/dev/null \
-     | sed -n 's/.*SHA256: *//p' | head -1)
-[ -n "$FP" ] || { echo "FAIL: the keystore did not open with $PW_ENV, or it has no alias '$ALIAS'. Nothing was published."; exit 1; }
+# A missing keytool is not a bad key: it is no measurement at all, so it exits 3. Without this line the
+# fingerprint came out empty because the binary was not there, and the next sentence said the keystore
+# did not open - a statement about his key, produced by a tool that never ran.
+bash "$(dirname "$0")/ci/require-binaries.sh" --no-install keytool \
+  || { echo "COULD NOT MEASURE: this check cannot read a certificate without keytool, so nothing was compared and nothing is published"; exit 3; }
+KT_OUT=$(mktemp); trap 'rm -f "$KT_OUT"' EXIT
+if ! keytool -list -v -keystore "$KEYSTORE" -alias "$ALIAS" -storepass:env "$PW_ENV" > "$KT_OUT" 2>&1; then
+  echo "COULD NOT MEASURE: keytool could not read a certificate out of $KEYSTORE with $PW_ENV, so nothing was compared. It said:"
+  sed -n '1,5p' "$KT_OUT"
+  exit 3
+fi
+FP=$(sed -n 's/.*SHA256: *//p' "$KT_OUT" | head -1)
+[ -n "$FP" ] || { echo "COULD NOT MEASURE: keytool opened the keystore but printed no SHA256 for alias '$ALIAS', so nothing was compared and nothing is published"; exit 3; }
 echo "keystore: $KEYSTORE, alias $ALIAS"
 echo "certificate: $FP"
 if [ "$FP" != "$EXPECTED_FP" ]; then
