@@ -329,3 +329,25 @@ jobs:
           node-version: 22
       - name: A lower version published later still trips the ordering check
         run: node tools/release/derive-downloads.mjs --self-test
+
+  pipefail-empty:
+    # From the Almahdy gate's own finding: REC_PNGS=$(ls /tmp/rec/f*.png 2>/dev/null | wc -l) under
+    # set -e -o pipefail. `ls` exits 2 when nothing matched, pipefail carries that through the pipe,
+    # and the assignment dies - so the block that exists to describe zero frames could never describe
+    # them, and the run stopped instead of reporting "0 frames". A count is the one place where an
+    # empty result is a fact to report rather than a reason to stop, which is why the rule is about
+    # counts and not about every pipe: AAPT2=$(ls ... | head -1) also starts with ls, and there an
+    # empty answer should stop the run.
+    #
+    # Narrow on purpose: it flags `VAR=$(cmd ... | wc -l)` where the first command exits non-zero on
+    # empty output (ls 2, grep 1, pgrep 1) and the script sets both -e and pipefail. `find`, `sort`,
+    # `du`, `awk` and `sed` all exit 0 on empty input, so a pipe starting with one of those is left
+    # alone, as is a substitution that already says `|| true`.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check still catches a planted case, and leaves a guarded count alone
+        run: python3 tools/ci/lint-pipefail-empty.py --self-test
+      - name: No count dies on the empty case it exists to describe
+        run: python3 tools/ci/lint-pipefail-empty.py

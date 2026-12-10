@@ -5,6 +5,18 @@
 #   gate_fail "the app left the screen"            # 1, a measured failure
 #   gate_could_not_run "no camera app answered"     # 3, nothing was measured
 #
+# Or, row by row, which is what a gate with more than one check actually does:
+#
+#   gate_row "$GATE_ROW_PASS" "back row: the app came back"      # a row that measured
+#   gate_row "$GATE_ROW_NOT_APPLICABLE" "cover: below API 31 only"
+#   gate_row "$GATE_ROW_COULD_NOT_RUN" "tap: no camera app answered"
+#   gate_rows_finish                                              # decides the run from the rows
+#
+# gate_rows_finish is the part that matters: any failed row is a 1; otherwise a run with at least one
+# passing row is a 0; otherwise it is a 3. That last clause is the whole point - five not-applicable
+# rows under a green tick is the shape this convention exists to stop, because the run measured
+# nothing and a 0 would say it did.
+#
 # Why this file exists: on 10 Dec ORION's gate returned 2 for a row it had not measured, its caller
 # turned that into a red, and the same gate set NM=1 and never read it - so a gate that measured
 # nothing could exit 0 and call itself green. Each gate picking its own number is how that happens.
@@ -18,6 +30,14 @@
 #      planting a wrong number and watching both report it.
 
 _gate_codes="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)/codes.json"
+
+_gate_read_state() {
+  # The row-state vocabulary, read from the row_states block and nowhere else. Reading it from the whole
+  # file would find the names wherever they sat, so a file that had lost the block would still answer -
+  # and a vocabulary that can be found outside its own home is a vocabulary with no home.
+  sed -n '/"row_states"[[:space:]]*:[[:space:]]*{/,/}/p' "$_gate_codes" 2>/dev/null \
+    | sed -n "s/^[[:space:]]*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" | head -1
+}
 
 _gate_read() {
   # A flat JSON object of numbers, read with sed so a shell gate needs no jq and no python for this.
@@ -47,5 +67,61 @@ if [ "$GATE_FAIL" = "$GATE_COULD_NOT_RUN" ] || [ "$GATE_PASS" = "$GATE_COULD_NOT
   exit 1
 fi
 
+GATE_ROW_PASS=$(_gate_read_state pass)
+GATE_ROW_FAIL=$(_gate_read_state fail)
+GATE_ROW_COULD_NOT_RUN=$(_gate_read_state could_not_run)
+GATE_ROW_NOT_APPLICABLE=$(_gate_read_state not_applicable)
+
+for _v in GATE_ROW_PASS GATE_ROW_FAIL GATE_ROW_COULD_NOT_RUN GATE_ROW_NOT_APPLICABLE; do
+  case "${!_v}" in
+    '')
+      echo "FAIL: $_v could not be read from $_gate_codes, so this gate does not know how to describe a row. The row vocabulary lives in the same file as the exit codes, read, never defaulted."
+      exit 1
+      ;;
+  esac
+done
+
 gate_fail() { echo "FAIL: $*"; exit "$GATE_FAIL"; }
 gate_could_not_run() { echo "COULD-NOT-RUN: $*"; exit "$GATE_COULD_NOT_RUN"; }
+
+# The rows this run has, one line each: "<state>\t<message>". Kept in a file so a gate that prints its
+# rows as it goes still decides the run from all of them at the end.
+# Where the rows are kept until the run decides. An explicit test rather than a fallback: a fallback on
+# a path that later becomes a grep pattern is the shape the defaulted-inputs check exists to stop.
+if [ -z "${GATE_ROWS_FILE:-}" ]; then
+  GATE_ROWS_FILE="${TMPDIR:-/tmp}/gate-rows.$$"
+fi
+: > "$GATE_ROWS_FILE"
+
+gate_row() { # <state> <message>
+  local state=${1:?state} msg=${2:?message}
+  case "$state" in
+    "$GATE_ROW_PASS"|"$GATE_ROW_FAIL"|"$GATE_ROW_COULD_NOT_RUN"|"$GATE_ROW_NOT_APPLICABLE") : ;;
+    *)
+      echo "FAIL: gate_row was given '$state', which is not one of the four row states in $_gate_codes. A row nobody can classify is not a row."
+      exit "$GATE_FAIL"
+      ;;
+  esac
+  printf '%s\t%s\n' "$state" "$msg" >> "$GATE_ROWS_FILE"
+  echo "ROW $state: $msg"
+}
+
+gate_rows_finish() { # decides the run from the rows, and says why
+  local total failed measured na cnr
+  total=$(wc -l < "$GATE_ROWS_FILE" | tr -d ' ')
+  failed=$(grep -c "^$GATE_ROW_FAIL	" "$GATE_ROWS_FILE" || true)
+  measured=$(grep -c "^$GATE_ROW_PASS	" "$GATE_ROWS_FILE" || true)
+  na=$(grep -c "^$GATE_ROW_NOT_APPLICABLE	" "$GATE_ROWS_FILE" || true)
+  cnr=$(grep -c "^$GATE_ROW_COULD_NOT_RUN	" "$GATE_ROWS_FILE" || true)
+  echo "--- rows: $total, passed $measured, failed $failed, not-applicable $na, could-not-run $cnr"
+  if [ "${failed:-0}" -gt 0 ]; then
+    echo "FAIL: $failed row(s) measured and failed"
+    exit "$GATE_FAIL"
+  fi
+  if [ "${measured:-0}" -gt 0 ]; then
+    echo "PASS: $measured row(s) measured and passed, $na not applicable, $cnr could not run"
+    exit "$GATE_PASS"
+  fi
+  echo "COULD-NOT-RUN: no row in this run measured anything ($na not applicable, $cnr could not run), so a pass would be a claim about nothing"
+  exit "$GATE_COULD_NOT_RUN"
+}

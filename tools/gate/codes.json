@@ -2,5 +2,12 @@
   "_note": "The gate exit codes, in one place, so a gate cannot invent its own number. 0 pass, 1 a measured failure, 3 could-not-run (the run did not measure, so it is neither a pass nor a verdict on the app). Read by tools/gate/verdict.sh for shell gates and by tools/gate/verdict.py for python gates, from these same bytes - a second copy of a number is a second answer. 2 is deliberately absent: it is the argument-error convention (usage, a missing input) and belongs to the caller, not to a verdict. Absence of this file is a failure, never a default.",
   "pass": 0,
   "fail": 1,
-  "could_not_run": 3
+  "could_not_run": 3,
+  "row_states": {
+    "_note": "The four states a ROW can be in, kept beside the exit codes because they are one vocabulary and a gate that migrates loses whichever half it kept locally. These are not exit codes: there are three of those, and not-applicable is not one of them. A cover that only applies below API 31 is legitimately not-applicable on a newer device, and a non-zero exit for that would paint every run on a newer device red for a true fact. The rule that keeps it honest is one line: a run in which every row is not-applicable has measured nothing, so it exits could-not-run, never pass.",
+    "pass": "pass",
+    "fail": "fail",
+    "could_not_run": "could-not-run",
+    "not_applicable": "not-applicable"
+  }
 }

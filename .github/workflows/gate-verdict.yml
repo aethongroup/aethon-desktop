@@ -4,8 +4,16 @@ name: Gate verdict convention
 # an NM flag it never read - so a gate that measured nothing could exit 0. Each gate picking its own
 # number is how that happens, so the number lives in one file and both readers take it from there.
 #
-# This job proves the two things that make that real rather than tidy: a planted wrong number moves both
-# readers, and a missing codes.json stops both of them non-zero instead of defaulting to a code.
+# The four ROW STATES live in the same file, because they are one vocabulary: a gate that keeps its own
+# COULD-NOT-MEASURE and NOT-APPLICABLE inside a local verdict function loses them when it migrates. They
+# are not exit codes and there are still three of those - a cover that only applies below API 31 is
+# legitimately not-applicable on a newer device, and a non-zero exit for that would paint every run on a
+# newer device red for a true fact. What keeps not-applicable honest is that a run whose every row is
+# not-applicable has measured nothing and exits could-not-run, never pass.
+#
+# This job proves the things that make that real rather than tidy: a planted wrong number and a planted
+# wrong row state move both readers, a missing codes.json or a missing vocabulary stops both of them
+# non-zero instead of defaulting, and the four planted runs land on 3, 3, 0 and 1 as the rule says.
 on:
   push:
     paths:
