@@ -246,6 +246,29 @@ jobs:
           if (-not (Test-Path $oldDb)) { throw "the old build created no database at $oldDb" }
           $oldDbSize = (Get-Item $oldDb).Length
           Write-Host "old database: $oldDb $oldDbSize bytes"
+          # The old build's main database file is 4096 bytes - one page, no rows - while its -wal file is
+          # hundreds of kilobytes. So everything the old build wrote lives in the WAL, and whether the
+          # flow survives the rename depends on two things this prints: whether a plain file copy of a
+          # live WAL set still holds the row, and whether the old build ever committed it to disk.
+          Write-Host "--- old build's data, read from a plain copy of the folder"
+          Set-Content -Path olddump.js -Encoding utf8 -Value @'
+          const fs=require('fs'),path=require('path');
+          const src=process.env.APPDATA+'\\Sentrix\\data', dst=process.env.TEMP+'\\snap';
+          fs.rmSync(dst,{recursive:true,force:true}); fs.cpSync(src,dst,{recursive:true});
+          for(const f of fs.readdirSync(dst)) console.log('snap',f,fs.statSync(path.join(dst,f)).size);
+          const dump=(dir,label)=>{
+            try{const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(path.join(dir,'sentrix.db'),{readOnly:true});
+              for(const q of ['select id from workspaces','select workspace_id,count(*) c from workflows group by 1','select count(*) c from workflows']){
+                try{console.log(label,q,'=>',JSON.stringify(db.prepare(q).all()));}catch(e){console.log(label,q,'failed:',e.message);}
+              }
+              try{db.close();}catch(e){}
+            }catch(e){console.log(label,'open failed:',e.message);}
+          };
+          dump(dst,'SNAP'); dump(src,'LIVE');
+          '@
+          $oldDump = (node olddump.js 2>&1 | Out-String)
+          if ($oldDump -match "Cannot find module 'node:sqlite'|ERR_UNKNOWN_BUILTIN_MODULE|experimental-sqlite") { $oldDump = (node --experimental-sqlite olddump.js 2>&1 | Out-String) }
+          Write-Host $oldDump
           $beforeLine = "entries=$($before.Count) name=$($before[0].DisplayName) version=$($before[0].DisplayVersion) exe=$(Test-Path "$dir\Sentrix.exe") db=$oldDbSize"
           Write-Host "before: $beforeLine"
           # 3. the new installer over it, with no manual step
