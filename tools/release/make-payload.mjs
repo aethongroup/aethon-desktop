@@ -274,7 +274,13 @@ if (stampedWeb) console.log(`build stamp ${stampedWeb} written into the web and 
 else console.log('build stamp: this product\'s page carries no <meta name="build">, nothing stamped');
 execFileSync('zip', ['-qr', path.join(OUT, `${nm('web')}.zip`), '.'], { cwd: webStage });
 execFileSync('tar', ['czf', path.join(OUT, `${nm('web')}.tar.gz`), '.'], { cwd: webStage });
-execFileSync('tar', ['czf', path.join(OUT, `${nm('desktop')}.tar.gz`), './package.json', './preload.js', './main.js', `./${CFG.desktop.web_dir}`], { cwd: stageDesk });
+// What is tarred is what was staged, not a list written here. The list was package.json, preload.js,
+// main.js and www by name, so when LUCID's shell grew agent-client.js the file was staged, recorded in the
+// manifest with its hash, and left out of the tarball - every LUCID desktop payload from 383fd703 shipped
+// a shell that requires a file it does not carry and died before drawing a window. Staging is driven by
+// products.json, so a file a product declares is a file that ships.
+const deskEntries = fs.readdirSync(stageDesk).sort().map((n) => `./${n}`);
+execFileSync('tar', ['czf', path.join(OUT, `${nm('desktop')}.tar.gz`), ...deskEntries], { cwd: stageDesk });
 
 const assets = {
   web: { name: `${nm('web')}.tar.gz`, sha256: sha(path.join(OUT, `${nm('web')}.tar.gz`)) },
