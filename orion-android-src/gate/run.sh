@@ -639,6 +639,9 @@ adb logcat -c >/dev/null 2>&1 || true
 # and tells the product lane there is nothing to look at. So the ANR gets its own row, its own trace
 # and its own reproduction attempt, printed before the camera row is allowed to say it measured
 # nothing, and the run goes red on it rather than could-not-run.
+# Set here, not defaulted at the comparison: a flag that is only ever read as "${ANR:-0}" says
+# "nothing happened" for a row that never ran, which is the shape this gate exists to stop.
+ANR=0
 anr_present() { adb shell dumpsys window 2>/dev/null | grep -q 'Application Not Responding'; }
 anr_evidence() { # <label> - everything the phone will say about it, into ev/anr/
   local d=ev/anr; mkdir -p "$d"
@@ -744,7 +747,7 @@ if [ "$ANSWERED" != yes ]; then
   fi
 fi
 CAM=""
-if [ "${ANR:-0}" = 0 ]; then
+if [ "$ANR" = 0 ]; then
 CAM=$(python3 "$(dirname "$0")/bridges.py" read-av)
 echo "  page's answer: $CAM"
 # Every verdict below reads its own field out of the answer. A camera error carrying a microphone
@@ -1017,7 +1020,7 @@ fi
 # A failed row is a verdict on the app and outranks a could-not-run row: the ANR row measured the app
 # failing to answer, and filing that run as "could-not-run" because the camera row could not run
 # behind it would tell the product lane nothing happened.
-if [ "${ANR:-0}" = 1 ]; then
+if [ "$ANR" = 1 ]; then
   echo "FAIL: the app stopped answering while Android's camera permission dialog was up (the ANR row above carries the trace, what the app was doing, and whether a second ask reproduced it)."
   echo "      The camera row behind it measured nothing and says so; this run is red on the ANR."
   exit 1
