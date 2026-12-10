@@ -47,7 +47,15 @@ done
 
 echo "=== a fresh install, so the launch below is a cold start"
 adb uninstall "$PKG" >/dev/null 2>&1 || true
-adb install -r "$APK" | tail -1
+# The install's own words, and its verdict. Piping it to tail printed "Failure [...]" and carried on:
+# the pipeline's status is tail's, so a build that never installed still reached the frames below and the
+# row's first sentence, "a fresh install", was never true.
+INST=$(adb install -r "$APK" 2>&1 | tail -1)
+echo "  $INST"
+case "$INST" in
+  *Success*) : ;;
+  *) echo "FAIL: the APK did not install, so there is no fresh launch to record: $INST"; exit 1 ;;
+esac
 adb shell dumpsys package "$PKG" | tr -d '\r' | grep -E "versionCode|versionName" | head -2 | sed 's/^/  /'
 # A build that never reaches a frame must not reach a release, and no opening strip can be judged on an app
 # that crashed before it drew. This runs the same assertion every wrapper uses, then the recording starts from
@@ -65,7 +73,13 @@ sleep 3
 # The screen before the recording has to be the launcher, and it is kept as evidence: if this picture is
 # the app, the launch below is not a cold start and the frames are not the opening.
 adb exec-out screencap -p > "$OUT/home.png" 2>/dev/null || true
-ls -l "$OUT/home.png" 2>/dev/null || true
+# Kept as evidence, and it has to be a picture: an empty file is not a record of what was on the screen.
+# Whether that screen was the launcher or the app is not judged here, and this line does not claim it.
+if [ -s "$OUT/home.png" ] && "$(command -v file || echo true)" "$OUT/home.png" >/dev/null 2>&1; then
+  echo "  the screen before the launch is at $OUT/home.png ($(stat -c%s "$OUT/home.png") bytes)"
+else
+  fail "the screen before the launch was not captured, so the cold start cannot be shown"
+fi
 
 echo "=== recording the launch"
 adb shell rm -f /sdcard/open.mp4 >/dev/null 2>&1 || true
@@ -96,7 +110,7 @@ FPS=$(ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -
 echo "  frame rate: $FPS fps"
 
 echo "=== the launch surface and the three frames"
-python3 tools/release/gate/opening-ms-cut.py "$OUT" "$FPS" "$FILL" | tee "$OUT/triple.txt" || FAILS=$((FAILS+1))
+python3 "$(dirname "$0")/opening-ms-cut.py" "$OUT" "$FPS" "$FILL" | tee "$OUT/triple.txt" || FAILS=$((FAILS+1))
 
 if [ "$FAILS" -gt 0 ]; then
   echo "NOT MEASURED: $FAILS step(s) could not produce the frames, so nothing is claimed about the opening"
