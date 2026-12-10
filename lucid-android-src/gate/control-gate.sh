@@ -127,6 +127,31 @@ shot() {
 
 wifi_state() { adb_t shell settings get global wifi_on 2>/dev/null | tr -d '\r'; }
 
+# A settled process read. One `pidof` can catch the app mid-restart and call a healthy app dead, so this
+# reads up to three times and judges only a pair that agrees; every reading is printed, with the pair it
+# judged, because a reader of the row has to be able to see what the device said. When nothing agrees in
+# three tries the answer is "I could not look" - a device that will not hold still is not a measured
+# failure, so it exits 3 and the caller records it as NOT MEASURED rather than failing the app for it.
+# Prints the pid on stdout (possibly empty: two readings of "no such process" agree, and that is a fact).
+pid_settled() { # pkg
+  local pkg="$1" prev cur i
+  prev=$(adb_t shell pidof "$pkg" 2>/dev/null | tr -d '\r')
+  echo "  pid reading 1: ${prev:-none}"
+  for i in 2 3; do
+    sleep 1
+    cur=$(adb_t shell pidof "$pkg" 2>/dev/null | tr -d '\r')
+    echo "  pid reading $i: ${cur:-none}"
+    if [ "$prev" = "$cur" ]; then
+      echo "  judged on readings $((i-1)) and $i, which agree (${cur:-none})"
+      printf '%s' "$cur"
+      return 0
+    fi
+    prev="$cur"
+  done
+  echo "  no pair of readings agreed in three tries, so this is not a measurement"
+  return 3
+}
+
 # The app's own ending line for the last task: "task ended <kind>: <sentence>".
 ending_line() { adb_t logcat -d 2>/dev/null | grep -o "LUCID-Control: task ended [a-z]*: .*" | tail -1 | sed 's/^LUCID-Control: //'; }
 
@@ -753,8 +778,11 @@ fi
 shot task-done-360
 
 echo "== the app is still alive"
-PID=$(adb_t shell pidof "$PKG" 2>/dev/null | tr -d '\r')
-[ -n "$PID" ] && note "pid $PID" || fail "the app is not running at the end of the gate, so something killed it"
+if PID=$(pid_settled "$PKG"); then
+  [ -n "$PID" ] && note "pid $PID" || fail "the app is not running at the end of the gate, and two readings agreed on that, so something killed it"
+else
+  not_measured "the process could not be read as settled (three pid readings, no pair agreed), so whether the app is still running is NOT MEASURED - a device that will not hold still is not a measured failure"
+fi
 if read_out adb_t shell dumpsys window; then
   printf '%s\n' "$READ_OUT" | grep -qi "Application Not Responding" && fail "an ANR dialog is on screen" || note "no ANR"
 else

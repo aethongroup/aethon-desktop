@@ -7,7 +7,6 @@
     "eon-android-src/gate/run.sh|one-sample|in fail(): wm size is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
     "eon-android-src/gate/run.sh|one-sample|in record_start(): pidof is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
     "lucid-android-src/gate/control-gate.sh|late-check|open_panel() checks the process/window state but is called after a row that can already end the run, so on that path it never runs - move it into the verdict path",
-    "lucid-android-src/gate/control-gate.sh|one-sample|in open_panel(): pidof is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
     "lucid-android-src/gate/panel-midtask-gate.sh|one-sample|in assert_panel_after_task(): dumpsys is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
     "lucid-android-src/gate/panel-midtask-gate.sh|one-sample|in assert_screen_left_alone(): wm size is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
     "lucid-android-src/gate/panel-midtask-gate.sh|one-sample|in tap_start(): wm size is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
