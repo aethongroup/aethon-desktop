@@ -208,7 +208,17 @@ def subject_of(page_html):
     t = (m.group(1) if m else 'DATUM').split('&middot;')[0].split('·')[0].strip()
     return t or 'DATUM'
 
+# The product pages read their version row from /api/install/rows, a Pages Function. This project is a
+# static tree with no functions, so on a preview every platform read "Version unavailable - the page could
+# not read its own verification route", which is the dead-button failure in different clothes. The real
+# host's function answers that route with access-control-allow-origin: * and it is a read, so the variant
+# asks the real host for the number instead of inventing one. Downloads are untouched: they already go to
+# https://datum-dl.pages.dev absolutely.
+FUNC = '"/api/install/rows?product="'
+FUNC_ABS = '"https://datumhq.pages.dev/api/install/rows?product="'
+
 def rewrite(s, v):
+    s = s.replace(FUNC, FUNC_ABS)
     def sub(m):
         url = m.group(1)
         bare = url.rstrip('/')
