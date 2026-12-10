@@ -30,6 +30,8 @@ FOCUS_READ=yes; FOCUS_WHY=""
 in_front() {
   local dump
   if ! dump=$(adb shell dumpsys window 2>&1) || [ -z "$dump" ]; then
+    # defaulted-input-ok: this string is the reason printed when the window list could not be read,
+    # and it feeds no comparison - FOCUS_READ=no is what decides the row.
     FOCUS_READ=no; FOCUS_WHY="${dump:-no output from adb}"; return 1
   fi
   FOCUS_READ=yes

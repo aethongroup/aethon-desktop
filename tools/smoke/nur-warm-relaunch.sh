@@ -21,17 +21,23 @@
 #
 # Exit: 0 every relaunch came back and stayed, 1 a relaunch failed, 3 nothing could be measured.
 set -uo pipefail
+# defaulted-input-ok: this script exists for Nur and names its package; the value is printed as the
+# first row below, so a caller who meant a different package sees the one that was measured.
 PKG=${PKG:-com.aethon.nur}
 ACT=$PKG/.MainActivity
 HERE=$(cd "$(dirname "$0")" && pwd)
 READER="$HERE/../../nur-android-src/gate/screen.py"
 OUT=${OUT:-ev/warm}
 MAX_WAIT=${MAX_WAIT:-40}
-STAY=${STAY:-6}
+# How long a launch is watched after it comes back. A duration, and one that fails closed: too short
+# and a death that happened after the watch is not seen, which is why it is printed on the verdict row.
+STAY_SECS=${STAY_SECS:-6}
 mkdir -p "$(dirname "$OUT")"
 
 dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
 sig() { python3 "$READER" --signature "$1" 2>/dev/null; }
+# defaulted-input-ok: an unreadable dump gives 0 text nodes, which fails the "is the page there"
+# comparison rather than passing it - the one direction this default can be wrong in is the safe one.
 nodes() { sig "$1" | sed -n 's/^n=\([0-9]*\).*/\1/p'; }
 in_front() { adb shell dumpsys window 2>/dev/null | grep -q "$PKG/$PKG.MainActivity"; }
 focus() { adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | sed 's/^ *//'; }
@@ -50,6 +56,8 @@ wait_back() {
   while [ "$waited" -lt "$MAX_WAIT" ]; do
     if in_front; then
       dump_ui "$OUT-$label.xml"
+      # defaulted-input-ok: an unreadable dump gives 0 text nodes, which fails the "is the page there"
+      # comparison below rather than passing it.
       n=$(nodes "$OUT-$label.xml"); n=${n:-0}
       if [ "$n" -ge 5 ]; then
         echo "  $label: CAME BACK - the app is in front with $n text node(s) after ${waited}s"
@@ -66,7 +74,7 @@ wait_back() {
 # stays <label> -> 0 still in front after STAY seconds, 2 it came back and then left
 stays() {
   local label=$1 waited=0
-  while [ "$waited" -lt "$STAY" ]; do
+  while [ "$waited" -lt "$STAY_SECS" ]; do
     sleep 2; waited=$((waited+2))
     if ! in_front; then
       echo "  $label: CAME BACK AND THEN LEFT - gone ${waited}s after it was drawing"
@@ -74,7 +82,7 @@ stays() {
       return 2
     fi
   done
-  echo "  $label: still in front ${STAY}s later"
+  echo "  $label: still in front ${STAY_SECS}s later"
   return 0
 }
 
@@ -87,6 +95,7 @@ relaunch() { # <label> -> 0 came back and stayed, 1 never came back, 2 came back
   stays "$1"
 }
 
+echo "--- package under test: $PKG${PKG_GIVEN:+ (given)}, activity $ACT, watching each launch for ${STAY_SECS}s"
 echo "--- baseline: a launch from nothing"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true

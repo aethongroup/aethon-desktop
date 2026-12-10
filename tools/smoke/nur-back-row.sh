@@ -12,6 +12,8 @@
 #
 # Verdicts: 0 pass, 1 a row failed, 3 nothing could be measured. A could-not-measure is not a pass.
 set -uo pipefail
+# defaulted-input-ok: this script exists for Nur and names its package; the value is printed on the
+# first row so a caller who meant another package sees which one was measured.
 PKG=${PKG:-com.aethon.nur}
 ACT=$PKG/.MainActivity
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -22,6 +24,8 @@ mkdir -p "$(dirname "$OUT")"
 
 dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
 sig() { python3 "$READER" --signature "$1" 2>/dev/null; }
+# defaulted-input-ok: an unreadable dump gives 0 text nodes, which fails the "is the page there"
+# comparison rather than passing it.
 nodes() { sig "$1" | sed -n 's/^n=\([0-9]*\).*/\1/p'; }
 in_front() { adb shell dumpsys window 2>/dev/null | grep -q "$PKG/$PKG.MainActivity"; }
 
@@ -33,6 +37,8 @@ wait_for_text() { # <dump> <label>
     # so a count alone would call a launcher a page.
     if in_front; then
       dump_ui "$out"
+      # defaulted-input-ok: an unreadable dump gives 0 text nodes, which fails the "is the page there"
+      # comparison below rather than passing it.
       n=$(nodes "$out"); n=${n:-0}
     fi
     if [ "$n" -ge 5 ] && in_front; then

@@ -25,6 +25,8 @@ TILE='tile memory limits exceeded'
 mem() { adb shell cat /proc/meminfo 2>/dev/null | tr -d '\r' | awk -v k="$1" '$1==k":"{printf "%.0f MB", $2/1024}'; }
 count() { local n; n=$(adb logcat -d -b all 2>/dev/null | grep -c -E "$1" 2>/dev/null); printf '%s' "${n:-0}"; }
 prop() { adb shell getprop "$1" 2>/dev/null | tr -d '\r'; }
+# defaulted-input-ok: "unknown" is printed as the core count and matches no expected value, so an
+# unreadable one reads as unknown instead of as a number that agrees with the caller.
 cores() { local n; n=$(adb shell nproc 2>/dev/null | tr -d '\r'); printf '%s' "${n:-unknown}"; }
 
 case "$MODE" in
