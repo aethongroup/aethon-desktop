@@ -237,8 +237,13 @@ cmd_check() {
 }
 
 cmd_missing() {
-  local product version platform base prev
+  local product version platform others base prev
   product="${1:-}"; version="${2:-}"; platform="${3:-}"
+  # The platforms this release does carry, as a caller-supplied phrase. It was hard-coded to
+  # "Windows, Linux and Android" - true for EON, false for CORTEX desktop, which ships Windows and
+  # Linux. A sentence that names a platform the release does not have is wrong in the one place a
+  # person reads before downloading. Defaulted, so the existing caller keeps the sentence it has.
+  others="${4:-Windows, Linux and Android}"
   # Only the platforms this sentence can actually describe. The sentence names what the other three
   # products are, so it is written for macOS and for nothing else; a platform added here without its
   # own sentence would ship a note that talks about the wrong product set.
@@ -257,8 +262,8 @@ cmd_missing() {
   # The sentence is a claim about the feed, so it is checked against the feed: if the feed already
   # names this version for that platform, saying it did not publish is false.
   [ "$prev" != "$version" ] || { echo "FAIL: the feed already names $product $platform at $version, so a note saying that build did not publish would be false" >&2; return 1; }
-  printf 'The macOS build for %s did not publish, so macOS stays on %s. Windows, Linux and Android are %s.' \
-    "$version" "$prev" "$version"
+  printf 'The macOS build for %s did not publish, so macOS stays on %s. %s are %s.' \
+    "$version" "$prev" "$others" "$version"
 }
 
 # --self-test: the sentence, its two refusals, and the fact that an ordinary note is untouched.
