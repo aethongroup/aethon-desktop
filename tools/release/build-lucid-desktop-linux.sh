@@ -1,6 +1,21 @@
 #!/usr/bin/env bash
 set -e
 cp -r lucid-desk-src work
+# The desk agent is what actually operates the machine, and the shell spawns it from resources/agent
+# (agent-client.js agentEntry). The payload's package.json, copied below, carries the extraResources
+# entry that puts a directory at resources/agent - but electron-builder only warns when that source is
+# absent, so the entry alone packages nothing and the shell ships with no agent to start. This copy is
+# what turns the entry into a directory; a missing agent is a failed build.
+# This build checks out the gate branch, which carries the app source and not the agent. Take the agent
+# from main the same way the workflow already takes tools from main, rather than pushing a second copy
+# of it onto the gate branch where the two could drift.
+if [ ! -d lucid-desk-agent-src ]; then
+  git fetch --depth=1 origin main >/dev/null 2>&1 || { echo "FAIL: could not fetch main to take the desk agent from it"; exit 1; }
+  git checkout origin/main -- lucid-desk-agent-src || { echo "FAIL: main has no lucid-desk-agent-src to take"; exit 1; }
+fi
+cp -r lucid-desk-agent-src work/agent || { echo "FAIL: the desk agent tree is not here, so the shell would ship without the part that operates the machine"; exit 1; }
+rm -rf work/agent/test work/agent/.github
+test -f work/agent/src/index.js || { echo "FAIL: work/agent/src/index.js is missing after the copy"; exit 1; }
 # Take the verified v73 payload from its own release and prove the bytes before packaging.
 MANIFEST="$PAYLOAD_TAG"
 curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "https://github.com/$REPO/releases/download/$MANIFEST/lucid-payload-manifest.json"
@@ -102,6 +117,12 @@ grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook i
 ls -l work/dist
 ls work/dist/*.AppImage >/dev/null || { echo 'FAIL: no AppImage was built'; exit 1; }
 ls work/dist/*.deb >/dev/null || { echo 'FAIL: the deb was not built'; exit 1; }
+# The packaged app, not the tree that fed it: agent-client.js spawns the desk agent from
+# resources/agent/src/index.js on Linux too, over a unix socket in the temp dir. Name the missing
+# directory here, where the packaging step is still the suspect, instead of leaving the drain row to
+# report it as an app that will not answer.
+test -f work/dist/linux-unpacked/resources/agent/src/index.js || { echo "FAIL: the packaged app has no resources/agent/src/index.js, so the shell would start with no agent to operate the machine"; exit 1; }
+echo "PASS: the packaged app carries its desk agent at resources/agent/src/index.js"
 sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils libfuse2 openbox || true
 Xvfb :99 -screen 0 1280x800x24 > /tmp/xvfb.log 2>&1 &
 export DISPLAY=:99
@@ -199,6 +220,15 @@ _want_rb_www_lucid_device_js="$(jq -r '.desktop_files["www/lucid-device.js"]' /t
 [ -n "${_want_rb_www_lucid_device_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for rb/www/lucid-device.js"; exit 1; }
 test "$_got_rb_www_lucid_device_js" = "$_want_rb_www_lucid_device_js" || { echo "FAIL: packaged lucid-device.js is not the v73 payload"; exit 1; }
 test "$(grep -c 'ab-dot' rb/www/lucid-device.js)" -ge 1 || { echo "FAIL: the packaged device file carries no ab-dot: the shipped build has no window dots"; exit 1; }
+# One command out through the packaged shell, and what comes back. The window above is still open and
+# the agent was started with the shell, so nothing here starts either of them. A tree check proves the
+# file is in the package; this proves the shell found it, started it and is talking to it.
+_drain_rc=0
+node tools/release/lucid-agent-drain.mjs || _drain_rc=$?
+if [ $_drain_rc -ne 0 ]; then
+  if [ $_drain_rc -eq 3 ]; then echo "COULD NOT MEASURE: the drain row could not run against this app"; exit 3; fi
+  echo "FAIL: the packaged shell could not carry one command out and back; nothing is published from this build"; exit 1
+fi
 # --appimage-extract-and-run execs the extracted binary, so the process name is not the AppImage
 # filename. Matching the filename left the first instance alive, the second launch hit Electron's
 # single-instance lock and exited, and the dots gate then found no page at all. The extracted
