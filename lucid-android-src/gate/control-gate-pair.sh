@@ -44,6 +44,17 @@ done
 mkdir -p "$OUT/control" "$OUT/build" "$OUT/midtask"
 note() { echo "  $*"; }
 
+# The rules that decide what this gate asserts are proven before they judge a build. A gate whose own
+# classifier is broken cannot say anything about LUCID, and its failure is the instrument's, not the
+# build's - so it stops here, exit 3, rather than after ninety seconds of waiting for a task it could
+# never have classified. The self-test was written for 48429872812 and until now nothing in CI ran it.
+if bash "$MIDTASK_SCRIPT" --selftest; then
+  note "the panel assertion's own rules pass"
+else
+  echo "COULD-NOT-RUN: the panel assertion's own self-test failed, so this gate cannot judge a build"
+  exit 3
+fi
+
 echo "== the control build: a build that passes this gate on this image"
 note "control apk: $CONTROL_APK ($(sha256sum "$CONTROL_APK" 2>/dev/null | cut -d' ' -f1))"
 APK="$CONTROL_APK" OUT="$OUT/control" bash "$GATE_SCRIPT"
