@@ -60,7 +60,16 @@ shape_check() {
         ;;
     esac
   fi
-  if [ -n "$da" ] && [ "$aa" != "$da" ]; then bad="$bad audio(declared $da, guest $aa)"; fi
+  # Audio is the one of the three the guest may simply not report: ro.audio.silent is unset on the
+  # android-33 default image, so "unknown" is a fact about the reading and not about the machine. It is
+  # printed as not measured and it does not fail the run - a declared value the guest cannot confirm is
+  # not the same as a guest that contradicts it, and failing on it would be the gate crying wolf on a
+  # machine that was exactly what the caller asked for. Cores and RAM are measured, so they stay strict.
+  if [ -n "$da" ] && [ "$aa" = "unknown" ]; then
+    echo "=== audio: NOT MEASURED - the guest does not report ro.audio.silent, so whether it has an audio device was not read (declared $da)"
+  elif [ -n "$da" ] && [ "$aa" != "$da" ]; then
+    bad="$bad audio(declared $da, guest $aa)"
+  fi
   printf 'declared=cores:%s,ram:%s,audio:%s\nactual_cores=%s\nactual_ram=%s\nactual_audio=%s\n' \
     "${dc:-unstated}" "${dr:-unstated}" "${da:-unstated}" "$ac" "${ar:-unknown}" "$aa" > "$MARK.shape"
   if [ -n "$bad" ]; then
