@@ -25,6 +25,10 @@ on:
         description: 'Compile and run the unit tests as well (0 to skip, and then the build proves nothing about behaviour)'
         required: true
         default: '1'
+      keep:
+        description: '1 keeps the APK as the run artifact stash-apk, so a gate or a release can measure the exact bytes this run built. 0 leaves the bytes on the runner'
+        required: true
+        default: '0'
       abis:
         description: 'Space-separated ABIs to pack. build.sh defaults to the two shipping ones; an emulator gate needs x86_64'
         required: true
@@ -192,6 +196,16 @@ jobs:
             echo "NOT A SHIPPING ARTIFACT: the shipping certificate is $SHIPPING. This APK cannot install over the published app and no publish path may take it."
           fi
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+      - name: Keep the APK when this run was asked to
+        # A test APK is not kept by default: an artifact in a public repository is downloadable by
+        # anyone with read access, which here is everyone. A run that a gate or a release will measure
+        # asks for it with keep=1, and then the bytes have to be the ones the log names.
+        if: inputs.keep == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: stash-apk
+          path: ${{ env.APK_PATH }}
+          if-no-files-found: error
       # The test APK is not uploaded. An artifact in a public repository is downloadable by anyone with read
       # access, which for a public repository is everyone, and this is a test build of a product that is not
       # shipped. The steps above already print the path, the size and the sha256 into the log, so the run still

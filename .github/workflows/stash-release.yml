@@ -1,0 +1,139 @@
+name: STASH release from a build that already exists
+# The release is a step of its own, and it takes the APK out of the build run that produced it. STASH
+# had no publish path at all: 1.0.2 was uploaded by hand from a machine nobody can check, and the site
+# kept serving it while test builds moved on. Nothing here builds anything - it takes one build's bytes,
+# proves what they are, and only then makes them the release.
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: 'Run id of a stash-build.yml run (dispatched with keep=1) whose stash-apk artifact is to be published'
+        required: true
+        type: string
+      version_name:
+        description: 'versionName the release is named for. Must be what the APK states, and must not contain test'
+        required: true
+        type: string
+      version_code:
+        description: 'versionCode the APK states'
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the APK that run built, and hold it to a digest before trusting anything about it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          RUNID='${{ inputs.build_run_id }}'
+          rm -rf /tmp/ci; mkdir -p /tmp/ci
+          gh run download "$RUNID" -R "${{ github.repository }}" -n stash-apk -D /tmp/ci
+          APK=$(find /tmp/ci -name '*.apk' | head -1)
+          [ -n "$APK" ] || { echo "FAIL: run $RUNID carries no APK in artifact stash-apk, so there is nothing to publish"; find /tmp/ci -type f | head; exit 1; }
+          echo "APK from run $RUNID: $APK"
+          echo "bytes: $(stat -c%s "$APK")"
+          sha256sum "$APK" | tee /tmp/apk.sha256
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+      - name: Refuse to publish anything but the shipping artifact this release claims to be
+        shell: bash
+        run: |
+          set -euo pipefail
+          VNAME='${{ inputs.version_name }}'
+          VCODE='${{ inputs.version_code }}'
+          case "$VNAME" in
+            *test*|*TEST*)
+              echo "FAIL: version_name '$VNAME' says test, and a test build is not a release. Publish a name with no test in it."
+              exit 1;;
+          esac
+          SDK=${ANDROID_HOME:-$HOME/sdk/android-sdk}
+          BT=$(ls -d "$SDK"/build-tools/*/ 2>/dev/null | sort -V | tail -1)
+          AS="${BT}apksigner"; A2="${BT}aapt2"
+          test -x "$AS" || { echo "FAIL: no apksigner under $SDK/build-tools, so the signer cannot be read and this run must not publish"; exit 1; }
+          test -x "$A2" || { echo "FAIL: no aapt2 under $SDK/build-tools, so the version cannot be read off the APK"; exit 1; }
+          SHIPPING=6d1a0123f59c6dd0b1e7075ce2269e92b830992e04ec5a7aafe9131b0221d1fb
+          SIGNER=$("$AS" verify --print-certs "$APK_PATH" | grep -m1 'SHA-256 digest' | sed 's/.*digest: *//')
+          [ -n "$SIGNER" ] || { echo "FAIL: apksigner printed no certificate digest for $APK_PATH"; exit 1; }
+          if [ "$SIGNER" != "$SHIPPING" ]; then
+            echo "FAIL: this APK is signed with $SIGNER, not the shipping certificate $SHIPPING. An APK signed with another key installs on a fresh phone and refuses to install over the app people already have."
+            exit 1
+          fi
+          echo "signer: $SIGNER (the shipping certificate)"
+          BADGE=$("$A2" dump badging "$APK_PATH")
+          GOTNAME=$(echo "$BADGE" | sed -n "s/^package: name='[^']*' versionCode='[0-9]*' versionName='\([^']*\)'.*/\1/p" | head -1)
+          GOTCODE=$(echo "$BADGE" | sed -n "s/^package: name='[^']*' versionCode='\([0-9]*\)' versionName='[^']*'.*/\1/p" | head -1)
+          echo "the APK states: versionName $GOTNAME versionCode $GOTCODE"
+          [ "$GOTNAME" = "$VNAME" ] || { echo "FAIL: the APK says versionName '$GOTNAME' and this release says '$VNAME' - the tag would name a build that does not exist"; exit 1; }
+          [ "$GOTCODE" = "$VCODE" ] || { echo "FAIL: the APK says versionCode '$GOTCODE' and this release says '$VCODE'"; exit 1; }
+      - name: The launcher in the APK is the artwork the tree carries
+        # The published 1.0.2 carried the old green arrow while the tree had moved on, and the only place
+        # that shows is the shipped bytes. Compared as pixels, because aapt2 may recompress a PNG and file
+        # bytes across the two sides can disagree about identical pictures.
+        shell: bash
+        run: |
+          set -euo pipefail
+          fails=0
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            for f in ic_launcher.png ic_launcher_round.png; do
+              echo "--- $d/$f"
+              python3 tools/release/apk-icon-pixels.py \
+                --apk "$APK_PATH" \
+                --res "res/mipmap-$d-v4/$f" \
+                --ref "stash-android-src/app/res/mipmap-$d/$f" || fails=$((fails+1))
+            done
+          done
+          if [ "$fails" -ne 0 ]; then
+            echo "FAIL: $fails of 10 launcher bitmaps in this APK are not the artwork in the tree, so this is not the icon that was picked"
+            exit 1
+          fi
+          echo "all 10 launcher bitmaps match the tree pixel for pixel"
+      - name: Publish, then read the release back off its own URL
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VNAME='${{ inputs.version_name }}'
+          VCODE='${{ inputs.version_code }}'
+          TAG="stash-android-v$VNAME"
+          SIZE=$(stat -c%s "$APK_PATH")
+          SHA=$(cut -d' ' -f1 /tmp/apk.sha256)
+          NOTES=$(mktemp)
+          {
+            echo "STASH $VNAME (versionCode $VCODE)."
+            echo
+            echo "Release-signed APK, arm64-v8a and armeabi-v7a, minSdk 26, targetSdk 34."
+            echo "Installs over the app already on the phone: signed with the shipping certificate."
+            echo
+            echo "Launcher icon: design 5, verified pixel for pixel against the artwork in this repository at"
+            echo "every density, in the shipped bytes rather than in the source tree."
+            echo
+            echo "sha256 $SHA"
+            echo
+            echo "Built from this repository by .github/workflows/stash-build.yml, run ${{ inputs.build_run_id }}."
+          } > "$NOTES"
+          cat "$NOTES"
+          gh release create "$TAG" "$APK_PATH" --title "STASH $VNAME" --notes-file "$NOTES" --target "${{ github.sha }}"
+          echo "created $TAG"
+          # Read it back the way a person downloads it: the public asset, hashed again. A release that was
+          # created is not a release that serves the file.
+          rm -rf /tmp/back; mkdir -p /tmp/back
+          gh release download "$TAG" -R "${{ github.repository }}" -D /tmp/back
+          GOT=$(sha256sum /tmp/back/*.apk | cut -d' ' -f1)
+          GOTSIZE=$(stat -c%s /tmp/back/*.apk)
+          echo "re-downloaded: $GOTSIZE bytes sha256 $GOT"
+          if [ "$GOT" != "$SHA" ] || [ "$GOTSIZE" != "$SIZE" ]; then
+            echo "FAIL: the asset served back is $GOTSIZE bytes / $GOT, not the $SIZE / $SHA that was uploaded"
+            exit 1
+          fi
+          URL=$(gh release view "$TAG" -R "${{ github.repository }}" --json url --jq .url)
+          echo "PASS: the release serves the exact bytes that were built"
+          echo "release: $URL"
+          echo "asset:   https://github.com/${{ github.repository }}/releases/download/$TAG/$(basename "$APK_PATH")"
