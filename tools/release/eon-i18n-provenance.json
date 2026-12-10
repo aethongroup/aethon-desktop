@@ -17,6 +17,13 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
   }
  },
  "sr": {
@@ -33,6 +40,12 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "state_validating": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  },
  "uk": {
@@ -47,6 +60,13 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
   }
  },
  "zh-TW": {
@@ -369,6 +389,12 @@
    "model": "m2m100",
    "at": "2026-12-10",
    "added": true
+  },
+  "state_validating": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  },
  "ur": {
@@ -383,6 +409,13 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
   }
  },
  "ps": {
@@ -390,6 +423,12 @@
    "source": "machine",
    "route": "m2m",
    "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "state_validating": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  },
@@ -405,6 +444,13 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
   }
  },
  "hi": {
@@ -436,6 +482,13 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
   }
  },
  "ml": {
@@ -450,6 +503,13 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
   }
  },
  "pa": {
@@ -464,6 +524,13 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
   }
  },
  "ne": {
@@ -498,6 +565,13 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
   }
  },
  "th": {
@@ -505,6 +579,12 @@
    "source": "machine",
    "route": "m2m",
    "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "state_validating": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  },
@@ -527,6 +607,12 @@
    "source": "machine",
    "route": "m2m",
    "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "state_validating": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  },
@@ -589,6 +675,13 @@
    "route": "instruct",
    "model": "llama",
    "at": "2026-12-10"
+  },
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
   }
  },
  "as": {
@@ -607,6 +700,126 @@
    "model": "llama",
    "at": "2026-12-10",
    "added": true
+  }
+ },
+ "bg": {
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  }
+ },
+ "el": {
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  }
+ },
+ "be": {
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  }
+ },
+ "he": {
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  }
+ },
+ "bn": {
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  }
+ },
+ "te": {
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  }
+ },
+ "gu": {
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  }
+ },
+ "kn": {
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  }
+ },
+ "ja": {
+  "state_validating": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "ko": {
+  "state_validating": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "km": {
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  }
+ },
+ "ka": {
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  }
+ },
+ "hy": {
+  "state_validating": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "state_evolving": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  }
 }
