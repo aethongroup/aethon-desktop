@@ -8081,16 +8081,18 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
 })();
 
 /* ---------- Arabic tracking reset ----------
-   Implements aethongroup/datumhq tools/arabic-tracking.md at 2daafb2a. Arabic letters join, so a tracked
-   word paints as separated letters and a negatively tracked one pulls them into each other. The stylesheet's
-   tracking is right for Latin and is not edited: the reset is written inline on the element, so it beats the
-   stylesheet and a later CSS edit cannot bring the defect back.
-   Detection is the Unicode block on the element's rendered text, not lang and not dir - lang=ar misses an
-   Arabic name inside an English document, and dir=rtl includes Hebrew, which is RTL but does not join.
+   Implements aethongroup/datumhq tools/arabic-tracking.md at 2daafb2a plus the three additions from the LUCID
+   lane. Arabic letters join, so tracked Arabic paints as separated letters and negatively tracked Arabic pulls
+   them into each other. The stylesheet is not edited: the reset is written inline with !important, because a
+   stylesheet rule with !important beats a plain inline style and would win silently.
+   Detection is /[\u0600-\u06FF]/ on the element's rendered text, not lang and not dir - lang=ar misses an
+   Arabic name inside an English document, dir=rtl includes Hebrew, which is RTL but does not join.
    Both signs are reset: parseFloat(ls) !== 0, never > 0.
-   The pass re-runs on load, on click (capture), on hashchange and on DOM mutations debounced at 90ms, because
-   this UI rewrites text after a language switch and builds panels after a fetch. It is idempotent - a second
-   run finds the value already normal - which is also what stops the observer feeding itself. */
+   A value this pass set is handed back when the element's text stops containing Arabic, and only then - the
+   element is marked when the pass sets it, so an author's own inline style is never touched. Without that, a
+   language switch leaves a reset behind on English text and the fix becomes the defect.
+   It runs synchronously: no requestAnimationFrame anywhere, because in a headless render no frame may ever
+   come and the pass would silently do nothing while the page looked fine. */
 (function () {
   var AR = /[\u0600-\u06FF]/;
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, OPTION: 1, BDI: 1 };
@@ -8099,9 +8101,16 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
     for (var i = 0; i < els.length; i++) {
       var e = els[i];
       if (SKIP[e.tagName]) continue;
-      if (!AR.test(e.textContent || '')) continue;
-      var ls = getComputedStyle(e).letterSpacing;
-      if (ls && ls !== 'normal' && parseFloat(ls) !== 0) e.style.letterSpacing = 'normal';
+      if (AR.test(e.textContent || '')) {
+        var ls = getComputedStyle(e).letterSpacing;
+        if (ls && ls !== 'normal' && parseFloat(ls) !== 0) {
+          e.style.setProperty('letter-spacing', 'normal', 'important');
+          e.__arTrackReset = 1;
+        }
+      } else if (e.__arTrackReset) {
+        e.style.removeProperty('letter-spacing');
+        e.__arTrackReset = 0;
+      }
     }
   }
   var timer = null;
@@ -8109,8 +8118,8 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', untrack); else untrack();
   document.addEventListener('click', soon, true);
   document.addEventListener('hashchange', soon);
-  addEventListener('load', soon);
-  new MutationObserver(soon).observe(document.documentElement, {
+  addEventListener('load', untrack);
+  new MutationObserver(untrack).observe(document.documentElement, {
     subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['lang', 'dir']
   });
 })();
