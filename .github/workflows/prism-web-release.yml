@@ -41,6 +41,7 @@ jobs:
         with:
           node-version: '22'
       - name: Build the zip from the tree, at the build the site serves
+        id: zip
         shell: bash
         run: |
           set -e
@@ -147,7 +148,13 @@ jobs:
         # above went red, the route still needs to be asked and reported, and a no-op publish (the build
         # is already out) must still move a stale feed - that is the case that left /latest/prism/web on
         # the previous build for two hours on 9 December.
-        if: always()
+        # Not when the zip was never built and published: there is no release for the route to move to, so
+        # the wait can only time out - and it holds this workflow's concurrency group for twenty minutes
+        # while it does. On 10 Dec the group was held by a run whose build step had failed, and the release
+        # that fixes a live page with no release behind it sat queued behind it. The no-op case this step
+        # exists for (the build is already published and the feed is stale) still reaches here, because its
+        # build step succeeds.
+        if: always() && steps.zip.outcome == 'success'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
