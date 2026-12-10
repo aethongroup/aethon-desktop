@@ -911,6 +911,24 @@ if (previousFeed && previousFeed.products) {
         // note, and this guard stopped every downloads-page deploy in the org, twice in eight minutes.
         if (field === 'compare' && prevRow && nextRow && prevRow.version && nextRow.version
             && prevRow.version === nextRow.version) continue;
+        // `assetChanged` is a note about the move between two feeds, not a fact about the row. It is
+        // written only by the generation that first saw different bytes under the same tag, against a
+        // previous row with a different sha256; the next generation compares against a row whose sha256
+        // already matches, so there is no change left to describe and no note to write. Its absence is
+        // the row saying "these are the bytes", not a row that lost a field, and carrying it forward
+        // would leave the feed claiming a change that is now the normal state. On 2026-12-10
+        // cortex/mac and cortex/mac-intel carried assetChanged from the generation that saw the bytes
+        // move, the next generation had nothing to record, and this guard failed the run on both.
+        // It is still a drop in the one case the field exists for: the bytes moved under one tag and the
+        // generation did not record it.
+        if (field === 'assetChanged') {
+          const movedUnderOneTag = prevRow && nextRow && prevRow.sha256 && nextRow.sha256
+            && prevRow.sha256 !== nextRow.sha256 && prevRow.tag && nextRow.tag && prevRow.tag === nextRow.tag;
+          if (movedUnderOneTag && !nextRow.assetChanged) {
+            droppedFields.push(`${product}/${os}.assetChanged (the bytes moved under ${nextRow.tag} and the change was not recorded)`);
+          }
+          continue;
+        }
         droppedFields.push(`${product}/${os}.${field}`);
       }
     }
