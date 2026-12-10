@@ -73,12 +73,28 @@ jobs:
           disable-animations: true
           script: bash almahdy-android-src/gate/cutout.sh
 
+      # The frames stay on this runner. What leaves is the text beside them - the cutout numbers,
+      # the pixel probes, the logs - because an artifact on a public repository is downloadable by
+      # anyone with a GitHub account, and a frame of this app is a picture of the shop: its items, its
+      # prices, the names on the ledger. The names and sizes are printed here so the record shows the
+      # frames were real without showing them.
+      - name: The frames stay on this runner; their names and sizes go in the log
+        if: always()
+        run: |
+          for f in $(find ev -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \) 2>/dev/null | sort); do
+            echo "frame kept on the runner: $f $(wc -c <"$f" 2>/dev/null || echo '?') bytes"
+          done
       - name: Save the evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: almahdy-cutout-evidence
-          path: ev/
+          path: |
+            ev/
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
           if-no-files-found: warn
 
           retention-days: 14

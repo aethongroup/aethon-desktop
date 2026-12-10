@@ -184,7 +184,12 @@ jobs:
         if: always()
         with:
           name: omni-flow
-          path: ev
+          path: |
+            ev
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
           retention-days: 7
       - name: Preserve visual evidence
         if: always()

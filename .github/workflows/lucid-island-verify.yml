@@ -57,8 +57,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: lucid-island-verify-${{ github.sha }}
-          path: lucid-island/verify-out/
-          if-no-files-found: error
+          path: |
+            lucid-island/verify-out/
+            !lucid-island/verify-out/**/*.png
+            !lucid-island/verify-out/**/*.jpg
+            !lucid-island/verify-out/**/*.jpeg
+            !lucid-island/verify-out/**/*.mp4
+          if-no-files-found: warn
           retention-days: 30
 
       - name: Fail when a check did not pass

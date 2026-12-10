@@ -206,6 +206,10 @@ jobs:
           name: cortex-516-gate
           path: |
             ev
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
             ca516
 
           retention-days: 7

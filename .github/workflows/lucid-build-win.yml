@@ -158,6 +158,10 @@ jobs:
           path: |
             work/dist/*.exe
             ev
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
           compression-level: 0
 
           retention-days: 3

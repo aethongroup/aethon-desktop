@@ -84,12 +84,24 @@ jobs:
           test "$COLORS" -gt 200 || { echo "FAIL: the sample is one flat colour, so the window never painted"; exit 1; }
           echo "PASS: the window opened, is named المهدي, and drew the store"
 
+      # The window sample stays on this runner: it is a picture of the shop, and an artifact on a
+      # public repository is downloadable by anyone with a GitHub account. The log and the tree text
+      # are what a reader needs to see that it opened; the sample's name and size are printed above.
+      - name: The sample stays on this runner; its name and size go in the log
+        if: always()
+        run: |
+          for f in $(find ev -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \) 2>/dev/null | sort); do
+            echo "frame kept on the runner: $f $(wc -c <"$f" 2>/dev/null || echo '?') bytes"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: almahdy-desktop-evidence
           path: |
             ev
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
             /tmp/desk.log
             /tmp/tree.txt
           compression-level: 0

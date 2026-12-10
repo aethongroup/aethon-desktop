@@ -402,7 +402,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: PRISM-Android-${{ inputs.version }}-opens-evidence
-          path: opens-ev/
+          path: |
+            opens-ev/
+            !opens-ev/**/*.png
+            !opens-ev/**/*.jpg
+            !opens-ev/**/*.jpeg
+            !opens-ev/**/*.mp4
           if-no-files-found: warn
 
           retention-days: 14

@@ -609,6 +609,10 @@ jobs:
           path: |
             ORION-Android-*.apk
             ev/
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
             feed-before-pin.json
             /tmp/badging.txt
             /tmp/certs.txt
@@ -807,7 +811,12 @@ jobs:
         if: always()
         with:
           name: orion-updater-proof
-          path: ev/
+          path: |
+            ev/
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
           compression-level: 0
           if-no-files-found: warn
 

@@ -166,6 +166,10 @@ jobs:
           name: cortex-5161-gate
           path: |
             ev
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
             cx5161/welcome.txt
             cx5161/check.sha256
 

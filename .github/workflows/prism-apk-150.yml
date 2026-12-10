@@ -115,6 +115,10 @@ jobs:
           name: prism-1050-gate
           path: |
             ev
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
             pr150/index.md5
             pr150/sw.txt
             pr150/check.sha256

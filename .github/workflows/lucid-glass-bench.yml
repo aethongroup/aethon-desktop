@@ -106,7 +106,12 @@ jobs:
         if: always()
         with:
           name: lucid-glass-bench
-          path: ev/
+          path: |
+            ev/
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
           if-no-files-found: warn
 
           retention-days: 3

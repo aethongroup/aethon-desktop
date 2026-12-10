@@ -111,7 +111,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: payload-cycle-probe
-          path: evidence
+          path: |
+            evidence
+            !evidence/**/*.png
+            !evidence/**/*.jpg
+            !evidence/**/*.jpeg
+            !evidence/**/*.mp4
           if-no-files-found: warn
 
           retention-days: 7

@@ -173,6 +173,10 @@ jobs:
             work/dist/*.AppImage
             work/dist/*.deb
             ev
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
             ev-dots
           compression-level: 0
 

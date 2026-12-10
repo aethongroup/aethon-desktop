@@ -176,6 +176,10 @@ jobs:
           name: cortex-5162-gate
           path: |
             ev
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
             cx5162/welcome.txt
             cx5162/check.sha256
 

@@ -107,6 +107,10 @@ jobs:
           name: opening-gate-${{ inputs.pkg }}-evidence
           path: |
             ev/
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
             ev/*.png
           if-no-files-found: warn
 

@@ -91,7 +91,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.tag }}-device-evidence
-          path: device-evidence/
+          path: |
+            device-evidence/
+            !device-evidence/**/*.png
+            !device-evidence/**/*.jpg
+            !device-evidence/**/*.jpeg
+            !device-evidence/**/*.mp4
           if-no-files-found: warn
 
           retention-days: 14

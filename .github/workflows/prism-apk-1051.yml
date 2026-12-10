@@ -207,6 +207,10 @@ jobs:
           name: prism-1051-gate
           path: |
             ev
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
             pa1051
 
           retention-days: 7

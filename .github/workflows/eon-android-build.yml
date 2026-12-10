@@ -544,6 +544,10 @@ jobs:
           path: |
             EON-Android-*.apk
             ev/
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
           if-no-files-found: warn
 
           retention-days: 7

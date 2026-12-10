@@ -85,7 +85,12 @@ jobs:
         if: always()
         with:
           name: prism-launch-frames
-          path: ev/
+          path: |
+            ev/
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
 
           retention-days: 7
   # The same APK on the device that takes the pre-12 path, where the theme's windowBackground is the
@@ -125,6 +130,11 @@ jobs:
         if: always()
         with:
           name: prism-launch-legacy
-          path: ev/
+          path: |
+            ev/
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
 
           retention-days: 7

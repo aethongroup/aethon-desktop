@@ -120,6 +120,10 @@ jobs:
           name: prism-android-1060-evidence
           path: |
             ev
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
             cdp.py
           compression-level: 0
 

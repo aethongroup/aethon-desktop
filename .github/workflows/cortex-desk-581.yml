@@ -285,6 +285,10 @@ jobs:
           path: |
             CORTEX-Setup.exe
             evidence
+            !evidence/**/*.png
+            !evidence/**/*.jpg
+            !evidence/**/*.jpeg
+            !evidence/**/*.mp4
           compression-level: 0
           retention-days: 3
       - name: Publish evidence branch

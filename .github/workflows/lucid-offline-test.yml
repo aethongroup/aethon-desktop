@@ -69,6 +69,10 @@ jobs:
           name: lucid-offline-test
           path: |
             evidence
+            !evidence/**/*.png
+            !evidence/**/*.jpg
+            !evidence/**/*.jpeg
+            !evidence/**/*.mp4
             LUCID-Android.apk
           retention-days: 3
       - name: Preserve visual evidence for review

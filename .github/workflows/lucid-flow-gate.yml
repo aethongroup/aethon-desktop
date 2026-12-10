@@ -119,7 +119,12 @@ jobs:
         if: always()
         with:
           name: lucid-flow
-          path: ev
+          path: |
+            ev
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
           retention-days: 3
       - name: Preserve visual evidence
         if: always()

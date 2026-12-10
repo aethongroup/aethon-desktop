@@ -130,7 +130,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: opening-frames-api${{ inputs.api_level }}
-          path: ev/
+          path: |
+            ev/
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
           if-no-files-found: warn
 
           retention-days: 7

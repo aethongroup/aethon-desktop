@@ -105,6 +105,10 @@ jobs:
           name: prism-${{ inputs.version }}-device-evidence
           path: |
             ev/
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
             PRISM-Android.apk.sha256
           if-no-files-found: warn
 

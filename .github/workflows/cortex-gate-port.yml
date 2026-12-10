@@ -106,6 +106,10 @@ jobs:
           name: cortex-port-gate-evidence
           path: |
             ev/
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
             /tmp/cortex-*.txt
           if-no-files-found: warn
 

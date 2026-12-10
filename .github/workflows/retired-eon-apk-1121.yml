@@ -118,6 +118,10 @@ jobs:
           name: eon-1121-gate
           path: |
             ev
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
             eo1121/webver.txt
             eo1121/check.sha256
 

@@ -169,6 +169,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: forge-108-gate
-          path: ev
+          path: |
+            ev
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
 
           retention-days: 7

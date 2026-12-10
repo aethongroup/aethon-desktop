@@ -259,6 +259,10 @@ jobs:
           name: cortex-linux-582
           path: |
             ev
+            !ev/**/*.png
+            !ev/**/*.jpg
+            !ev/**/*.jpeg
+            !ev/**/*.mp4
             web-taken.txt
           compression-level: 0
 

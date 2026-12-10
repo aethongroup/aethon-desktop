@@ -99,6 +99,10 @@ jobs:
           name: payload-crash-probe
           path: |
             evidence
+            !evidence/**/*.png
+            !evidence/**/*.jpg
+            !evidence/**/*.jpeg
+            !evidence/**/*.mp4
             C:\dumps
           if-no-files-found: warn
 
