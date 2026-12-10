@@ -84,18 +84,39 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
+          # Defaults first, so every line below reports something true even if the
+          # inventory or the install throws before it is read. An annotation that
+          # prints an empty verdict reads like a pass, which is the failure mode
+          # this whole step exists to avoid.
+          $inventory = '(not read)'
+          $inventoryAfter = '(not read)'
+          $verdict = 'OCR verdict: the step did not reach a verdict.'
+          $restartText = '(no install ran)'
+          $engineHost = '(not asked)'
+          $langs = @()
+          $createAr = $false
+          $engineError = ''
+          $tried = @()
+          $capName = ''
+          $started = 'started: reading the image inventory'
+          Write-Output ('::notice title=OCR step::' + $started)
+          # A terminating error is the one case that would otherwise leave no
+          # notice at all, so it gets one.
+          trap {
+            Write-Output ('::error title=OCR step failed::' + $_.Exception.Message + ' || inventory so far: ' + $inventory + ' || engine: ' + ($langs -join ', ') + ' || create_ar: ' + $createAr)
+            exit 1
+          }
           # What the image offers, not what we assume it offers. The capability name
           # carries a version and Add only accepts the exact name, so the name is
           # read from the image and printed either way.
           $all = @(Get-WindowsCapability -Online -Name 'Language.OCR*' | Select-Object Name, State)
           $inventory = (($all | ForEach-Object { $_.Name + '=' + $_.State }) -join ', ')
+          if (-not $inventory) { $inventory = '(empty: Get-WindowsCapability returned no Language.OCR* entries)' }
           Write-Output ('ocr capability inventory before: ' + $inventory)
           $before = @($all | Where-Object { $_.State -eq 'Installed' } | Select-Object -ExpandProperty Name)
           $capName = ''
           $match = @($all | Where-Object { $_.Name -match 'Language\.OCR~~~ar' })
           if ($match.Count -gt 0) { $capName = [string]$match[0].Name }
-          $tried = @()
-          $restartNeeded = ''
           if ($capName) {
             try {
               $r = Add-WindowsCapability -Online -Name $capName -ErrorAction Stop
@@ -109,15 +130,12 @@ jobs:
           }
           $after = @(Get-WindowsCapability -Online -Name 'Language.OCR*' | Select-Object Name, State)
           $inventoryAfter = (($after | ForEach-Object { $_.Name + '=' + $_.State }) -join ', ')
+          if (-not $inventoryAfter) { $inventoryAfter = '(empty: Get-WindowsCapability returned no Language.OCR* entries)' }
           # Ask the engine, not the capability list. On run 48434863904 this step
           # reported success while the pack was not there; on 48437036304 the list
           # showed ar-SA and the engine refused to create a recognizer. The list and
           # the engine are two different facts, and only the second is what the
           # product needs.
-          $langs = @()
-          $createAr = $false
-          $engineHost = ''
-          $engineError = ''
           try {
             $raw = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./ps/ocr.ps1 -Languages | ConvertFrom-Json
             if ($raw.ok) { $langs = @($raw.available); $createAr = [bool]$raw.create_ar; $engineHost = [string]$raw.host }
@@ -133,8 +151,7 @@ jobs:
           # Every element is parenthesised: in PowerShell the comma binds tighter
           # than +, so 'label: ' + $value, '' split each line into a label and a
           # value on the page.
-          $restartText = '(no install ran)'
-          if ($restartNeeded) { $restartText = $restartNeeded }
+          if ($restartNeeded) { $restartText = [string]$restartNeeded }
           $md = @(
             '### Windows OCR, Arabic', '',
             ('Attempted: ' + ($tried -join '; ')), '',
