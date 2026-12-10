@@ -69,7 +69,19 @@ else
   test -z "$SITE_AT_PACK" -o "$SITE_AT_PACK" != "$LUCID_EXPECT_SITE" -o -z "${LUCID_EXPECT_SITE:-}" || { echo "FAIL: this build was told to expect $LUCID_EXPECT_SITE and the payload was packed against $SITE_AT_PACK"; exit 1; }
   echo "payload site at pack time: ${SITE_AT_PACK:-not recorded}"
 fi
-rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p && rm -rf work/www && cp -a /tmp/p/www work/www
+rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p
+# The manifest and the tarball are two records of one payload, and they disagreed: the manifest named
+# agent-client.js with its hash while the tarball did not carry it, because make-payload.mjs tars a
+# hardcoded list (package.json, preload.js, main.js, www) instead of the files it staged. A build that
+# trusts the manifest then packages a shell that dies at require. So every file the manifest names must
+# be in the tarball, checked here rather than discovered by a blank window.
+_missing=""
+for _f in $(jq -r '.desktop_files | keys[]' /tmp/manifest.json); do
+  [ -e "/tmp/p/$_f" ] || _missing="$_missing $_f"
+done
+test -z "$_missing" || { echo "FAIL: the payload manifest names files the desktop tarball does not carry:$_missing"; exit 1; }
+echo "payload tarball carries every one of the $(jq -r '.desktop_files | keys | length' /tmp/manifest.json) file(s) the manifest names"
+rm -rf work/www && cp -a /tmp/p/www work/www
 # The payload's package.json is the only copy of what ships. Until now a second copy inside
 # lucid-desk-src overwrote it, so the packaged file was never the payload's file: the shipped
 # author differed from the payload's and a hash check on it failed for a reason nobody could
