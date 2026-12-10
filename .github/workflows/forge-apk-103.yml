@@ -17,7 +17,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-        with: { ref: gate-forge-103 }
       - name: The tree is the commit this run was created for
         shell: bash
         run: |

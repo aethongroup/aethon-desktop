@@ -33,7 +33,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-        with: { ref: '${{ github.sha }}' }
       - name: The tree is the commit this run was created for
         shell: bash
         run: |
