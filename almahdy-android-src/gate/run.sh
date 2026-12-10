@@ -1123,6 +1123,20 @@ if [ "$CR_EV_RC" -eq 0 ] && [ "$CR_EV_READABLE" = "1" ]; then
   anr_check /tmp/cr-events.txt "the content-ready launch" || ANR_RC=$?
 fi
 echo "content-ready launch: event buffer ${CR_EV_LINES:-unread} line(s), ANR state $(anr_state)"
+# gate_only=content-ready skips the strip, so the machine's own sampling rate was never measured - and
+# until these two lines existed the script died right here on an unset variable: run 48518588357
+# printed the whole launch (paint 4607 ms, shell 3778 ms, reveal 4889 ms, ANR state JUDGE) and then
+# exited 1 with "LAUNCH_MACHINE: unbound variable" and no verdict at all. The numbers were in the log
+# and nothing judged them, which is the worst shape a gate failure can take.
+#
+# The machine is not "ok" and it is not "starved": it is unmeasured, and the row below says so in
+# those words. The launch rows that follow still judge what the log actually shows, because in this
+# mode the run itself declared that nothing else loads the device.
+STRIP_RATE=${STRIP_RATE:-}
+LAUNCH_MACHINE=${LAUNCH_MACHINE:-unmeasured}
+if [ "$LAUNCH_MACHINE" = "unmeasured" ]; then
+  row DECLARED "$(inp "strip cadence:refused")" "the machine: this run skipped the strip by design (gate_only=content-ready), so the emulator's sampling rate was never measured and the opening rows below are judged without that bound. Declared: not a pass and not a failure - the rate is printed as unread rather than given a plausible number"
+fi
 # rc=1 cannot arrive any more: an ANR outside a capture window is recorded by anr_check and judged once,
 # at the end of the session, so one event cannot become three red rows.
 if [ "$LAUNCH_MACHINE" = "starved" ]; then
