@@ -75,10 +75,21 @@ jobs:
           # release records the version and the web build id, and the build reads both from it rather
           # than from the checkout, so the package and the site are the same build and not two things
           # that happened to be near each other that day.
+          NEWEST=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 300 --json tagName \
+            --jq '[.[].tagName|select(startswith("cortex-payload-v"))]|first')
           PT="${ORDERED_PAYLOAD:-}"
           if [ -z "$PT" ]; then
-            PT=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 300 --json tagName \
-              --jq '[.[].tagName|select(startswith("cortex-payload-v"))]|first')
+            PT="$NEWEST"
+          else
+            # A payload records the web tree a build carries. Building from a superseded payload ships a
+            # shell nobody is serving, and the version number cannot show it, because the version comes
+            # from the tag and the contents come from the payload. The APK workflows already refuse a
+            # payload that is not the newest for their product; this is that rule for the desktop. On
+            # 2026-12-10 5.87.1 had a payload at v3162aca and a second at v868f269, and the older one is
+            # kept only as a record of an attempt: nothing may build from it.
+            test "$PT" = "$NEWEST" || {
+              echo "FAIL: $PT is not the newest cortex-payload-v* release ($NEWEST). A build from a superseded payload carries a web tree the site is not serving, and nothing in the version number would say so. Pack a payload from the live tree instead."
+              exit 1; }
           fi
           test -n "$PT" || { echo "FAIL: there is no cortex-payload-v* release, so nothing records which web tree this build comes from"; exit 1; }
           mkdir -p /tmp/pl
