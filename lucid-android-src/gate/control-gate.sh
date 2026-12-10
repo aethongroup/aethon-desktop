@@ -489,15 +489,39 @@ if grep -i "Background activity start" "$OUT/activity-starts.txt" | grep -qi "bl
    && grep -i "Background activity start" "$OUT/activity-starts.txt" | grep -qi "$PKG"; then
   fail "the system blocked a background activity start for this app, so the target screen was never allowed to open (see $OUT/activity-starts.txt)"
 fi
-if read_out adb_t shell dumpsys notification; then
-  printf '%s\n' "$READ_OUT" | grep -q "lucid_control" \
+# The app's own notification record, not the whole dump: grep over the whole dump finds the word "Stop"
+# in anything - a channel description, another app's notification, our own prose - and a pass earned that
+# way says nothing about whether Stop is reachable. Run 48457803021 is why this is a block and not a grep:
+# the control matched somewhere in the dump and the build under test did not, on the same image, minutes
+# apart, and neither reading could say which notification it had matched.
+notif_block() {
+  printf '%s\n' "$READ_OUT" | awk -v pkg="$PKG" '
+    /pkg=/ { inblk = (index($0, pkg) > 0) }
+    inblk { print }
+  '
+}
+NOTIF_TRIES=0; NOTIF_BLOCK=""; NOTIF_WHY=""
+while [ "$NOTIF_TRIES" -lt 3 ]; do
+  NOTIF_TRIES=$((NOTIF_TRIES+1))
+  if read_out adb_t shell dumpsys notification; then
+    NOTIF_BLOCK=$(notif_block)
+    [ -n "$NOTIF_BLOCK" ] && printf '%s\n' "$NOTIF_BLOCK" | grep -qi "Stop" && break
+    NOTIF_WHY="attempt $NOTIF_TRIES found $([ -n "$NOTIF_BLOCK" ] && echo 'the app record without Stop' || echo 'no record for the app')"
+  else
+    NOTIF_WHY="attempt $NOTIF_TRIES could not read the notification list (${READ_ERR})"
+  fi
+  sleep 1
+done
+if [ -n "$NOTIF_BLOCK" ]; then
+  note "the app's own notification record, as the gate read it: $(printf '%s' "$NOTIF_BLOCK" | tr '\n' ' ' | cut -c1-400)"
+  printf '%s\n' "$NOTIF_BLOCK" | grep -q "lucid_control" \
     && note "the running task posted its progress in the lucid_control channel" \
-    || fail "no notification was posted while the task ran, so the step line and the stop control never existed"
-  printf '%s\n' "$READ_OUT" | grep -qi "Stop" \
-    && note "the notification carries a Stop action" \
-    || fail "the notification has no Stop action, so stop is not reachable from another app"
+    || fail "the app's notification record is not on the lucid_control channel, so the step line and the stop control never existed"
+  printf '%s\n' "$NOTIF_BLOCK" | grep -qi "Stop" \
+    && note "the notification carries a Stop action (read from the app's own record, attempt $NOTIF_TRIES)" \
+    || fail "the app's own notification record carries no Stop action, so stop is not reachable from another app (${NOTIF_WHY:-no attempt explained itself})"
 else
-  not_measured "the notification list could not be read (${READ_ERR}), so whether the task posted progress or carried a Stop action is NOT MEASURED - neither row is a verdict on the app"
+  not_measured "no notification record for $PKG was found in the dump after $NOTIF_TRIES attempts (${NOTIF_WHY:-no attempt explained itself}), so whether it posted progress or carried Stop is NOT MEASURED - neither row is a verdict on the app"
 fi
 if wait_wifi 1 40; then
   WIFI_OUTCOME=TURNED_ON
