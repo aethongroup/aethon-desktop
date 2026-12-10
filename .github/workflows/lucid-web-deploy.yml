@@ -81,6 +81,21 @@ jobs:
           test "$V" = "$PV" || { echo "FAIL: version.json says '$V', the desk package says '$PV'"; exit 1; }
           echo "version.json carries $V"
 
+      - name: The version this site advertises has a published build behind it
+        # On 9 December version.json and the desk package moved to 1.9.99 while the only published
+        # Android release was lucid-android-v1.9.97, so the site advertised a version with no installable
+        # build behind it. version.json is not part of the hashed tree, so one build id carried both
+        # labels and nothing in the deploy noticed. A label may lag the app - old is visible. It may not
+        # run ahead, because that is a claim about a release nobody can install. The check is a script
+        # with its own self-test (tools/release/version-has-release.sh --selftest) so it can be seen to
+        # refuse, and it exits 3 when the release list cannot be read rather than calling that a pass.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          V=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
+          bash tools/release/version-has-release.sh --version "$V" --product lucid --repo "${{ github.repository }}"
+
       - name: What this deploy is supposed to change
         env:
           EXPECT_ABSENT: ${{ inputs.expect_absent }}
