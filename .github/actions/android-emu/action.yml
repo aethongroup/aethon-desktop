@@ -248,9 +248,11 @@ runs:
           # runner not in the kvm group, because the udev rule had not been applied yet, and it could
           # not answer the question it was asked. A device node that exists is not a device node this
           # user may open, and the second is what the emulator needs.
-          SDK_E="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "=== host kvm: $(ls -l /dev/kvm 2>&1 | head -1) | runner groups: $(id -nG) | vmx-or-svm lines in /proc/cpuinfo: $(grep -c -E '\b(vmx|svm)\b' /proc/cpuinfo 2>/dev/null || echo 0)"
-          echo "=== host accel-check: $("$SDK_E/emulator/emulator" -accel-check 2>&1 | head -3 | tr '\n' ' ')"
+          # The capture and its use stay on one line: reactivecircus runs each line of a script: block as its
+          # own sh -c, so a variable set on the line above is empty here and the accel-check read an emulator
+          # at "/emulator/emulator". Same read, same words, one shell.
+          SDK_E="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"; echo "=== host accel-check: $("$SDK_E/emulator/emulator" -accel-check 2>&1 | head -3 | tr '\n' ' ')"
           echo "=== host gpu nodes: $(ls /dev/dri 2>&1 | tr '\n' ' ')"
           # API 34 cannot hand a newly added window to an accessibility service (see the api-level input).
           # A gate that reads the screen through the service then reports the app as broken for a window
