@@ -298,17 +298,42 @@ function Read-PipeLine($pump, $timeoutMs) {
   return $null
 }
 
-function Invoke-Pipe($writer, $reader, $obj, $timeoutMs = 5000) {
-  $writer.WriteLine(($obj | ConvertTo-Json -Compress -Depth 6))
-  $writer.Flush()
+# One request, with a budget on each half and both halves printed.
+#
+# On 2026-12-10 run 48549416854 the handshake answered in 92 ms and the next request on the same pipe
+# was recorded TEN MINUTES later, and the one after that never came back at all: the run sat there
+# until its own 24-minute self-kill. Every wait inside the old Invoke-Pipe had a deadline and it still
+# sat, which means the call that held it was not a wait - it was $writer.WriteLine/Flush, which has no
+# deadline of its own and does not return when the peer stops reading. So the write is done on the raw
+# stream as an async task and waited on with a hard timeout, the reply wait keeps its own deadline, and
+# both print with their timings: a reader of the log can now tell "the app did not answer" from "the
+# harness did not ask". A blocked write comes back as a marked object rather than $null, so the row
+# can say which of the two happened instead of guessing.
+function Invoke-Pipe($conn, $reader, $obj, $timeoutMs = 5000, $writeTimeoutMs = 3000) {
+  # Every caller passes either the pipe client or the StreamWriter wrapped around it; the write needs
+  # the underlying stream so it can be an async task with a deadline.
+  $client = if ($conn -is [System.IO.StreamWriter]) { $conn.Flush(); $conn.BaseStream } else { $conn }
+  $json = ($obj | ConvertTo-Json -Compress -Depth 6)
+  $bytes = [System.Text.Encoding]::UTF8.GetBytes($json + "`n")
+  $t0 = Get-Date
+  $task = $client.WriteAsync($bytes, 0, $bytes.Length)
+  if (-not $task.Wait($writeTimeoutMs)) {
+    Write-Host ("[pipe] {0}: the write did not return within {1}ms - the app is not reading its pipe" -f $obj.id, $writeTimeoutMs)
+    return @{ __writeBlocked = $true; id = $obj.id }
+  }
+  Write-Host ("[pipe] > {0} ({1} bytes, written in {2}ms)" -f $obj.id, $bytes.Length, [int]((Get-Date) - $t0).TotalMilliseconds)
   $deadline = (Get-Date).AddMilliseconds($timeoutMs)
   while ((Get-Date) -lt $deadline) {
     $line = Read-PipeLine $reader 500
     if ($null -eq $line) { continue }
     $msg = $null
     try { $msg = $line | ConvertFrom-Json } catch { continue }
-    if ($msg -and $msg.id -eq $obj.id) { return $msg }
+    if ($msg -and $msg.id -eq $obj.id) {
+      Write-Host ("[pipe] < {0} answered in {1}ms" -f $obj.id, [int]((Get-Date) - $t0).TotalMilliseconds)
+      return $msg
+    }
   }
+  Write-Host ("[pipe] {0}: no reply within {1}ms - the app was asked and did not answer" -f $obj.id, $timeoutMs)
   return $null
 }
 
@@ -367,6 +392,8 @@ try {
   $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut)
   $client.Connect(20000)
   $reader = New-Object LinePump($client)
+  # Later sections share this writer; Invoke-Pipe writes through its BaseStream so the write can be
+  # bounded, and AutoFlush keeps the two from interleaving.
   $writer = New-Object System.IO.StreamWriter($client)
   $writer.AutoFlush = $true
 
@@ -386,15 +413,17 @@ try {
     Add-Check 'pipe.handshake' 'fail' "no handshake object on \\\\.\\pipe\\$pipeName within 5s" ''
   }
 
-  $st = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'verify-state'; op = 'state' })
-  if ($st -and $st.ok) {
+  $st = Invoke-Pipe $client $reader ([ordered]@{ v = 1; id = 'verify-state'; op = 'state' })
+  if ($st -and $st.__writeBlocked) {
+    Add-Check 'pipe.state' 'could-not-run' 'the state request could not be written: the app stopped reading its pipe, so whether it answers is unmeasured' ''
+  } elseif ($st -and $st.ok) {
     Add-Check 'pipe.state' 'pass' ("ok=true, nowPlaying={0}, timer={1}" -f ($null -ne $st.result.nowPlaying), $st.result.timer.status) ''
   } else {
     Add-Check 'pipe.state' 'fail' 'state request did not come back ok' ''
   }
 
-  $notify = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'verify-notify'; op = 'notify'; title = 'verification'; body = 'pipe notify'; source = 'verify' })
-  $st2 = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'verify-state2'; op = 'state' })
+  $notify = Invoke-Pipe $client $reader ([ordered]@{ v = 1; id = 'verify-notify'; op = 'notify'; title = 'verification'; body = 'pipe notify'; source = 'verify' })
+  $st2 = Invoke-Pipe $client $reader ([ordered]@{ v = 1; id = 'verify-state2'; op = 'state' })
   $found = $false
   if ($st2 -and $st2.result.notifications) {
     $found = [bool]($st2.result.notifications | Where-Object { $_.title -eq 'verification' })
@@ -405,10 +434,12 @@ try {
     Add-Check 'pipe.notify' 'fail' 'notification was not visible in the next state' ''
   }
 
-  $view = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'verify-view'; op = 'view'; mode = 'panel' })
+  $view = Invoke-Pipe $client $reader ([ordered]@{ v = 1; id = 'verify-view'; op = 'view'; mode = 'panel' })
   Start-Sleep -Milliseconds 900
   $shot = Save-Screenshot 'pipe-panel'
-  if ($view -and $view.ok) {
+  if ($view -and $view.__writeBlocked) {
+    Add-Check 'pipe.view' 'could-not-run' 'the view request could not be written: the app stopped reading its pipe' $shot
+  } elseif ($view -and $view.ok) {
     Add-Check 'pipe.view' 'pass' 'view op accepted; panel requested' $shot
   } else {
     Add-Check 'pipe.view' 'fail' 'view op was not accepted' $shot
@@ -510,8 +541,6 @@ try {
   $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut)
   $client.Connect(10000)
   $reader = New-Object LinePump($client)
-  $writer = New-Object System.IO.StreamWriter($client)
-  $writer.AutoFlush = $true
   Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'f1'; op = 'show' }) | Out-Null
   Start-Sleep -Milliseconds 700
   $afterShow = [W32]::GetForegroundWindow()
@@ -584,8 +613,6 @@ try {
   $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut)
   $client.Connect(15000)
   $reader = New-Object LinePump($client)
-  $writer = New-Object System.IO.StreamWriter($client)
-  $writer.AutoFlush = $true
   $null = Read-PipeLine $reader 3000
 
   $null = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'ag0'; op = 'view'; mode = 'panel' })
@@ -652,8 +679,6 @@ try {
   $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut)
   $client.Connect(15000)
   $reader = New-Object LinePump($client)
-  $writer = New-Object System.IO.StreamWriter($client)
-  $writer.AutoFlush = $true
   $null = Read-PipeLine $reader 3000
   $null = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'tp0'; op = 'view'; mode = 'panel' })
   Start-Sleep -Milliseconds 1200
