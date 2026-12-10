@@ -190,6 +190,10 @@ jobs:
       # Empty unless this generation quarantined a row: the generator exits 1 for that on purpose, after
       # writing everything else, and the quarantine job at the end is what fails the run.
       quarantined: ${{ steps.gen.outputs.quarantined }}
+      # yes only when this generation was the one that deployed. A superseded run builds, says so, and
+      # stops; everything after the deploy has to know the difference, because a run that uploaded
+      # nothing cannot read its own commit back off the edge.
+      deployed: ${{ steps.newer.outputs.deployed }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -375,22 +379,46 @@ jobs:
         if: ${{ inputs.skip_deploy != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          SITE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
+          # Two different questions, and the second one is the one that was wrong.
+          #
+          # 1. Is a newer generation still moving? Then yield to it: two rebuilds racing into the same
+          #    Pages project is the thing this step exists to prevent.
           # pagination-cap-ok: the run list is newest-first and this only counts runs with an id greater
           # than this one, so every run it is looking for is on the first page; a second page could only
           # hold older runs, which cannot be newer than this one. A full page here is not a truncated list.
           n=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=30" \
-            --jq "[.workflow_runs[] | select(.id > ${GITHUB_RUN_ID}) | select((.status == \"queued\" or .status == \"in_progress\" or .status == \"waiting\" or .status == \"pending\" or .status == \"requested\") or .conclusion == \"success\")] | length")
-          echo "newer=$n" >> "$GITHUB_OUTPUT"
+            --jq "[.workflow_runs[] | select(.id > ${GITHUB_RUN_ID}) | select((.status == \"queued\" or .status == \"in_progress\" or .status == \"waiting\" or .status == \"pending\" or .status == \"requested\"))] | length")
+          # 2. Has a newer generation already landed? A newer run that finished green has NOT
+          #    necessarily deployed: an overtaken run skips the upload and exits green on purpose, and
+          #    this step used to count that green as "already deployed this feed". Measured 2026-12-10:
+          #    every run after 14:09 saw a newer green run, skipped its own deploy, and the live build
+          #    stayed at 47e2758b all afternoon while the feed it was meant to serve went stale. The edge
+          #    knows which commit it is serving, so ask the edge instead of inferring a deploy from a
+          #    green run.
+          live=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
+            | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+          landed=0
+          if [ -n "$live" ]; then
+            landed=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=30" \
+              --jq "[.workflow_runs[] | select(.id > ${GITHUB_RUN_ID}) | select(.conclusion == \"success\") | select(.head_sha == \"${live}\")] | length")
+          fi
+          echo "newer in flight: ${n}; newer already live: ${landed} (the edge serves ${live:-an unreadable build.json})"
           if [ "$n" -gt 0 ]; then
-            echo "a newer generation exists, not deploying: $n run(s) newer than ${GITHUB_RUN_ID} are queued, running, or already deployed this feed"
+            echo "deployed=no" >> "$GITHUB_OUTPUT"
+            echo "a newer generation is on its way, not deploying: $n run(s) newer than ${GITHUB_RUN_ID} are queued or running"
+          elif [ "$landed" -gt 0 ]; then
+            echo "deployed=no" >> "$GITHUB_OUTPUT"
+            echo "a newer generation is already on the edge, not deploying: ${live}"
           else
-            echo "this is the newest generation: deploying"
+            echo "deployed=yes" >> "$GITHUB_OUTPUT"
+            echo "this is the newest generation and the edge is not serving anything newer: deploying"
           fi
 
       - name: Deploy to the datum-dl Pages project
-        if: ${{ inputs.skip_deploy != 'true' && steps.newer.outputs.newer == '0' }}
+        if: ${{ inputs.skip_deploy != 'true' && steps.newer.outputs.deployed == 'yes' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
@@ -400,7 +428,12 @@ jobs:
           grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || { echo "FAIL: the deploy did not report success"; exit 1; }
 
       - name: The deployed site answers its API as data, not as the shell page
-        if: ${{ inputs.skip_deploy != 'true' }}
+        # Gated on the deploy having happened, not only on the request to deploy. A run that was
+        # overtaken skips the upload on purpose and exits green; it must not then read the edge back
+        # and fail because the edge is still serving the run that overtook it. That is what happened
+        # to 48574464031 and 48574559339: both declined to deploy, both then waited thirty times for
+        # their own commit and both went red with "the edge never served this run's commit".
+        if: ${{ inputs.skip_deploy != 'true' && steps.newer.outputs.deployed == 'yes' }}
         run: |
           set -euo pipefail
           # A Pages deploy that uploads the static files but no Functions bundle answers every API path
@@ -411,7 +444,7 @@ jobs:
           bash tools/release/assert-pages-api.sh "$SITE" version/prism/windows --expect-json
 
       - name: Read the live page and feeds back
-        if: ${{ inputs.skip_deploy != 'true' }}
+        if: ${{ inputs.skip_deploy != 'true' && steps.newer.outputs.deployed == 'yes' }}
         run: |
           set -euo pipefail
           # Wait for the edge to serve the commit we just deployed, before judging anything else.
@@ -582,12 +615,18 @@ jobs:
       - name: Fail, naming the quarantined rows
         env:
           Q: ${{ needs.page.outputs.quarantined }}
+          DEPLOYED: ${{ needs.page.outputs.deployed }}
         run: |
           set -uo pipefail
           echo "quarantined rows: $Q"
           printf '%s' "$Q" | jq -r '.[] | "  \(.key): \(.verdict) (\(.detail)) kept \(.kept.version // "nothing, never published")"' || true
           echo "FAIL: a feed row named a file that is not there, so this run is not green."
-          echo "      Everything else in the feed was generated and deployed, redirects included."
+          if [ "${DEPLOYED:-}" = "yes" ]; then
+            echo "      Everything else in the feed was generated and deployed, redirects included."
+          else
+            echo "      This generation was overtaken and uploaded nothing, so the deploy above belongs to"
+            echo "      a newer run; this one still fails, because it is the attempt that found the row."
+          fi
           echo "      The quarantined row keeps its last published value and carries \"stale\" in the feed,"
           echo "      with the reason and this run's id. Fix the asset or the row; the next run clears the mark."
           exit 1
