@@ -1010,7 +1010,7 @@ jobs:
       matrix:
         include:
           - p: IDENT
-            tag: sentrix-v2.2.16
+            tag: ident-v2.2.16
             ver: 2.2.16
     permissions:
       contents: write
