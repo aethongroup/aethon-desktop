@@ -538,6 +538,36 @@ jobs:
           echo "live cache-control: $CC"
           printf '%s' "$CC" | grep -qi 'max-age=[1-9]' || { echo "FAIL: /version/cortex came back without a cache lifetime"; exit 1; }
 
+          # A product with no build has to answer a JSON body that says so. The body, not the status
+          # code: /version/orion-sim/windows answered 404 with content-type application/json and an
+          # HTML body until 2026-12-11, and a 200 carrying the wrong shape would be the same defect
+          # with a better number. Both bodies are printed, and the reason is compared to the feed's.
+          NB=$(python3 -c "import json;d=json.load(open('downloads/versions.json'));print(' '.join(k for k,v in d['products'].items() if v.get('no_builds')) or 'none')")
+          echo "products with no build in this generation: $NB"
+          curl -sS --max-time 20 "$SITE/version/cortex/windows" -o /tmp/build-row.json || true
+          echo "build route /version/cortex/windows body:"; cat /tmp/build-row.json; echo
+          python3 -c "import json;d=json.load(open('/tmp/build-row.json'));assert d.get('version') and d.get('sha256'),'the build route lost its version or digest';print('build route OK:', d['version'], d['sha256'][:12])"
+          for P in $NB; do
+            [ "$P" = "none" ] && break
+            curl -sS -o /tmp/nb.json -w "no-build route /version/$P/windows answered %{http_code} %{content_type}\n" --max-time 20 "$SITE/version/$P/windows" || true
+            echo "no-build route body:"; cat /tmp/nb.json; echo
+            python3 - "$P" <<'PYNB'
+          import json, sys
+          p = sys.argv[1]
+          raw = open('/tmp/nb.json', 'rb').read()
+          try:
+              d = json.loads(raw)
+          except Exception:
+              raise SystemExit('FAIL: /version/%s/windows is not JSON: %r' % (p, raw[:80]))
+          if d.get('available') is not False:
+              raise SystemExit('FAIL: /version/%s/windows does not say available:false' % p)
+          feed = json.load(open('downloads/versions.json'))['products'][p]['no_builds']
+          if (d.get('no_builds') or {}).get('reason') != feed.get('reason'):
+              raise SystemExit('FAIL: /version/%s/windows carries a different reason than the feed marker' % p)
+          print('no-build route OK:', p, 'available:false, reason matches the feed marker')
+          PYNB
+          done
+          
           # A path with no rule must not answer 200 with the page: that is how a broken asset path
           # hides. If it does, single-page-application handling is on for this project and has to be
           # turned off, because every missing feed would then read as healthy.

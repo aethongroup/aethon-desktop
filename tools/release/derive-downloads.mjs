@@ -1185,6 +1185,21 @@ for (const [product, body] of Object.entries(all)) {
     mkdirSync(d, { recursive: true });
     writeFileSync(join(d, `${os}.json`), JSON.stringify({ product, os, ...v, generated, generator: GENERATOR }, null, 2) + '\n');
   }
+  /* A product with no build answers its own platform routes in JSON, in the shape the route claims.
+     Until 2026-12-11 those routes were not written at all, so Pages answered them with its 404 page
+     under "content-type: application/json" - status 404 and a content type of JSON around an HTML
+     body. A consumer that trusted the header got a page, and the route for a product with no build
+     read exactly like a broken file. The body carries available:false and the marker object itself,
+     not a copy of its reason, so the two surfaces cannot drift into two explanations. */
+  if (Object.keys(platforms).length === 0 && body.no_builds) {
+    const d = join(versionDir, product);
+    mkdirSync(d, { recursive: true });
+    for (const os of PLATFORMS) {
+      writeFileSync(join(d, `${os}.json`), JSON.stringify({
+        product, os, available: false, no_builds: body.no_builds, generated, generator: GENERATOR
+      }, null, 2) + '\n');
+    }
+  }
 }
 // The newest published build per product and platform, by the router's own rules and including the
 // products and platforms the page does not show. The store lane's check needs it to tell which feed
