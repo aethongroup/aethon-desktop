@@ -18,6 +18,11 @@ on:
         required: false
         default: ''
         type: string
+      payload:
+        description: Leave empty for the newest cortex-payload-v* release. The build takes its version and its web build id from that payload.
+        required: false
+        default: ''
+        type: string
 # contents: write, because this job publishes the dmgs onto the version's release. Without it the token
 # cannot create or upload a release at all, which is why every dmg this workflow built stayed in a run
 # artifact while the release page kept showing 5.85.0.
@@ -33,6 +38,8 @@ jobs:
       # What the operator ordered, not what the build is: the payload decides its own version below.
       ORDERED_VERSION: ${{ inputs.version }}
       ORDERED_TAG: ${{ inputs.tag }}
+      ORDERED_PAYLOAD: ${{ inputs.payload }}
+      SITE: https://cortex-datum.pages.dev
       # Unsigned on purpose: no certificates yet, so electron-builder must not go looking for one.
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
@@ -41,6 +48,37 @@ jobs:
         with:
           node-version: '22'
 
+      - name: The payload this build comes from, and the site it has to match
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # A desktop package with no payload behind it is a package nobody can trace to a web tree:
+          # that is what CORTEX was until this release, while LUCID and PRISM had dozens. The payload
+          # release records the version and the web build id, and the build reads both from it rather
+          # than from the checkout, so the package and the site are the same build and not two things
+          # that happened to be near each other that day.
+          PT="${ORDERED_PAYLOAD:-}"
+          if [ -z "$PT" ]; then
+            PT=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 300 --json tagName \
+              --jq '[.[].tagName|select(startswith("cortex-payload-v"))]|first')
+          fi
+          test -n "$PT" || { echo "FAIL: there is no cortex-payload-v* release, so nothing records which web tree this build comes from"; exit 1; }
+          mkdir -p /tmp/pl
+          gh release download "$PT" --repo "$GITHUB_REPOSITORY" --pattern payload.json -D /tmp/pl --clobber
+          PV=$(jq -r .version /tmp/pl/payload.json)
+          PB=$(jq -r .web_build /tmp/pl/payload.json)
+          LIVE=$(curl -sS "$SITE/version.json" | jq -r .build 2>/dev/null || echo '')
+          echo "payload $PT: version $PV, web build $PB | $SITE serves ${LIVE:-nothing}"
+          test -n "$PB" -a "$PB" != "null" || { echo "FAIL: $PT carries no web build id, so there is nothing to compare with the site"; exit 1; }
+          test "$PB" = "$LIVE" || {
+            echo "FAIL: the payload carries web build $PB and the site serves ${LIVE:-nothing}, so a dmg built now would bundle a tree that is not what the site is. Pack a payload from the live tree, then build."
+            exit 1; }
+          echo "PAYLOAD_TAG=$PT" >> "$GITHUB_ENV"
+          echo "PAYLOAD_VERSION=$PV" >> "$GITHUB_ENV"
+          echo "PAYLOAD_WEB_BUILD=$PB" >> "$GITHUB_ENV"
+
       - name: Build the payload for macOS
         shell: bash
         run: |
@@ -48,10 +86,11 @@ jobs:
           cp -r cortex/desk-src work
           (cd work && npm install)
           PV=$(node -p "require('./work/package.json').version")
-          echo "payload version: $PV | this build was ordered as: ${ORDERED_VERSION:-<none>}"
-          # The default was the literal 5.85.0, so a dispatch that forgot to type a number built 5.87.0
-          # code and then refused it, or worse, was edited to pass. The payload is the version; an
-          # operator may confirm it, not overrule it.
+          echo "checkout says: $PV | payload ${PAYLOAD_TAG:-<none>} says: ${PAYLOAD_VERSION:-<none>}"
+          # Three numbers, and they have to be one number: the payload this build comes from, the
+          # version the checkout carries, and whatever an operator typed into the dispatch. The
+          # payload decides; the other two may only agree.
+          test "$PV" = "${PAYLOAD_VERSION:-}" || { echo "FAIL: the checkout is $PV and the payload ${PAYLOAD_TAG:-} is ${PAYLOAD_VERSION:-<none>}; the payload is the record of what was released, so this build would be labelled with a version nothing was cut for"; exit 1; }
           if [ -n "${ORDERED_VERSION:-}" ] && [ "$ORDERED_VERSION" != "$PV" ]; then
             echo "FAIL: the payload is $PV and this build was ordered as $ORDERED_VERSION; a dmg may not be labelled with a version the code inside it does not carry"
             exit 1
