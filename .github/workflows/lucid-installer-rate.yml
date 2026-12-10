@@ -69,7 +69,7 @@ jobs:
           $sha = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
           $from = if ("${{ inputs.artifact_run_id }}" -ne '') { "artifact ${{ inputs.artifact_run_id }}/${{ inputs.artifact_name }}" } else { "release ${{ inputs.tag }}" }
           Write-Host "installer: $($f.Name) $($f.Length) bytes sha256 $sha from $from (run ${{ matrix.run }} of ${{ inputs.runs }} on windows-2025)"
-          "INSTALLER_PATH=installer\$($f.Name)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "INSTALLER_PATH=$($f.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "INSTALLER_SHA=$sha" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Install it and record what happened, in one line
