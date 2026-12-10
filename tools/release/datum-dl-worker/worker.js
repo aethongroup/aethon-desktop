@@ -664,6 +664,18 @@ async function hashLine(env, product, os, refresh) {
   return textOut(hash + "  " + r.asset + "\n", 200);
 }
 
+// The 64-character digest for one row, or null. /version answers with the digest itself, because a
+// field named sha256 that carries a URL is a field a consumer compares to a hash and never matches.
+// Until 2026-12-11 this route put the /sha256 address in .sha256 while the static /version files put
+// the hex there: one field name, two shapes, depending which host you asked.
+async function hashHex(env, product, os, refresh) {
+  var r = await hashLine(env, product, os, refresh);
+  if (!r || r.status !== 200) return null;
+  var t = await r.text();
+  var m = String(t).match(/^([0-9a-fA-F]{64})\b/);
+  return m ? m[1].toLowerCase() : null;
+}
+
 function jsonOut(obj, status) {
   return new Response(JSON.stringify(obj, null, 2), {
     status: status || 200,
@@ -785,11 +797,15 @@ function describe(product, os, env, origin, refresh, memo, light) {
   // light: resolve from the feed alone, without the per-platform walk that follows a tag out of the
   // feed. The aggregate route asks about seven platforms in one request and the walk is what pushed
   // it past the subrequest ceiling; /version/<product>/<os> still does the thorough walk for one answer.
-  return candidateList(env, repo, prefixes, refresh, memo || null, light ? null : [os]).then(function (c) {
+  return candidateList(env, repo, prefixes, refresh, memo || null, light ? null : [os]).then(async function (c) {
     var r = resolve(c.list, prefixes, os);
     if (!r.rel) return missingOut(product, os, repo, prefixes, c, r);
     if (!r.asset) return jsonOut({ error: "no_asset", product: product, os: os, tag: r.rel.tag, repo: repo, assets: r.rel.assets }, 404);
     var hs = hashSource(r.rel.assets, r.asset, os, r.rel.digests);
+    // The digest itself, not the address of the route that serves it. The aggregate answer stays free
+    // of the fetch: it asks about seven platforms in one request and the extra subrequests are what
+    // pushed it past the ceiling before, so there it carries only the address.
+    var hex = hs ? (hs.kind === "digest" ? hs.hash : (light ? null : await hashHex(env, product, os, refresh))) : null;
     return jsonOut({
       product: product,
       os: os,
@@ -798,7 +814,8 @@ function describe(product, os, env, origin, refresh, memo, light) {
       repo: repo,
       file: r.asset,
       url: routerUrl(origin, repo, r.rel.tag, r.asset),
-      sha256: hs ? origin + "/sha256/" + product + "/" + os : null,
+      sha256: hex,
+      sha256_url: hs ? origin + "/sha256/" + product + "/" + os : null,
       sha256_source: hs ? hs.kind : "none",
       sha256_asset: hs ? hs.name : null,
       published_at: new Date(r.rel.at).toISOString(),
