@@ -16,6 +16,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree being tested is the commit that triggered this run
+        run: |
+          set -e
+          GOT=$(git rev-parse HEAD)
+          WANT="${{ github.sha }}"
+          test "$GOT" = "$WANT" || { echo "FAIL: the checkout is $GOT but this run was created for $WANT"; exit 1; }
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

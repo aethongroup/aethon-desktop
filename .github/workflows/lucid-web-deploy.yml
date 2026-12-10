@@ -43,7 +43,22 @@ jobs:
     env:
       PREVIEW: ${{ inputs.preview }}
     steps:
+      # Pinned to the commit this run was created for. Without the pin, actions/checkout takes the
+      # branch head when the JOB STARTS, which on a busy repository is a later commit than the one the
+      # dispatch recorded: run 48672252433 was dispatched on cd96c973 and could have shipped a tree
+      # committed seconds afterwards. The recorded head of a run was therefore not proof of the tree it
+      # shipped, and the build id in the log was the only honest record. A build whose input is not
+      # pinned to the thing that triggered it is a build nobody can name.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree being built is the commit that triggered this run
+        run: |
+          set -e
+          GOT=$(git rev-parse HEAD)
+          WANT="${{ github.sha }}"
+          echo "checked out $GOT; this run was created for $WANT"
+          test "$GOT" = "$WANT" || { echo "FAIL: the checkout is $GOT but this run was created for $WANT, so nothing here would be a statement about that commit"; exit 1; }
       - uses: actions/setup-node@v4
         with:
           node-version: 22
