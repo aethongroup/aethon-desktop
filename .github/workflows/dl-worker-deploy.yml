@@ -274,4 +274,4 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/release/dl-latest-parity.py --self-test
-          python3 tools/release/dl-latest-parity.py --attempts 3 --wait 10
+          python3 tools/release/dl-latest-parity.py --attempts 2 --wait 5 --sweeps 4 --sweep-wait 25

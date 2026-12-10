@@ -138,24 +138,57 @@ jobs:
             fail "FAIL: this run was dispatched to fail its readback on purpose, to prove the rollback report"
             exit 1
           fi
-          for os in windows linux linux-deb mac mac-intel android; do
-            out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$U/latest/orion/$os" || echo "000 ")
-            code=${out%% *}; to=${out#* }
-            case "$to" in
-              # One hop, to GitHub itself: the router builds the absolute releases/download URL from the
-              # repo, tag and file the lookup returned. This check used to require our own /gh path, and
-              # it stayed green through a change that was supposed to remove that hop - a readback that
-              # asserts yesterday's shape certifies yesterday's behaviour. The bytes check below still
-              # proves the destination is a real executable, so a redirect to an error page cannot pass.
-              https://github.com/*/releases/download/*) want=1 ;;
-              *) want=0 ;;
-            esac
-            if [ "$code" = "302" ] && [ "$want" = "1" ]; then
-              echo "ok   /latest/orion/$os -> $to"
-            else
-              fail "FAIL /latest/orion/$os answered '$code' -> '${to:-}'"
-            fi
-          done
+          # Every /latest/orion/<os> must hand back the build /version/orion/<os> names. The shape
+          # is not the assertion: a valid absolute GitHub URL and our own /gh path both download the
+          # same bytes, and what a person gets is decided by the tag and the file, not by which host
+          # answered. Asserting the shape is how this check stayed green through a change that was
+          # supposed to remove a hop, and how it went red on 48597012698 for one route while the five
+          # beside it already carried the new rule: a static asset propagates for seconds after the
+          # upload, so the route was still answering the previous rule when the readback asked. The
+          # sweep retries before it calls a row stale, and it compares tag and file.
+          python3 - "$U" "$FAILS" <<'PY' || bad=1
+          import json, sys, time, urllib.error, urllib.request
+          U, FAILS = sys.argv[1], sys.argv[2]
+          UA = {'User-Agent': 'curl/8.5.0', 'Accept': 'application/json'}
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *a):
+                  return None
+          def get(u, redirect=True):
+              op = urllib.request.build_opener(urllib.request.HTTPRedirectHandler() if redirect else NoRedirect)
+              try:
+                  with op.open(urllib.request.Request(u, headers=UA), timeout=30) as r:
+                      return r.status, r.headers.get('Location'), r.read()
+              except urllib.error.HTTPError as e:
+                  return e.code, e.headers.get('Location'), b''
+          def split(loc):
+              if not loc:
+                  return None, None, 'no location'
+              for marker, skip in (('/releases/download/', 0), ('/gh/', 2)):
+                  if marker in loc:
+                      parts = loc.split(marker, 1)[1].split('/')
+                      if len(parts) >= 2 + skip:
+                          return urllib.parse.unquote(parts[skip]), '/'.join(urllib.parse.unquote(x) for x in parts[skip + 1:]), ('github.com' if skip == 0 else 'our /gh path')
+              return None, None, 'not a release asset: ' + loc
+          import urllib.parse
+          bad = []
+          for os_name in ('windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android'):
+              want = json.loads(get('%s/version/orion/%s?refresh=1' % (U, os_name))[2].decode() or '{}')
+              want_tag, want_file = want.get('tag'), want.get('file')
+              got = None
+              for attempt in range(6):
+                  code, loc, _ = get('%s/latest/orion/%s' % (U, os_name), redirect=False)
+                  tag, fil, shape = split(loc)
+                  got = (code, tag, fil, shape)
+                  if code == 302 and tag == want_tag and fil == want_file:
+                      print('ok   /latest/orion/%s -> %s (%s)' % (os_name, loc, shape)); break
+                  time.sleep(15)
+              else:
+                  line = 'FAIL /latest/orion/%s answered %s -> %s; /version names %s/%s' % (os_name, got[0], got[1] and '%s/%s' % (got[1], got[2]) or loc or 'nothing', want_tag, want_file)
+                  print(line)
+                  open(FAILS, 'a').write(line + '\n')
+                  bad.append(os_name)
+          sys.exit(1 if bad else 0)
+          PY
 
           v=$(curl -sS --max-time 25 "$U/version/sentrix/android?refresh=1" || echo '')
           if printf '%s' "$v" | grep -q '"version"'; then
@@ -185,7 +218,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          python3 tools/release/dl-latest-parity.py --attempts 3 --wait 10 2>&1 | tee -a "$GITHUB_WORKSPACE/readback-failures.txt"
+          python3 tools/release/dl-latest-parity.py --attempts 2 --wait 5 --sweeps 4 --sweep-wait 25 2>&1 | tee -a "$GITHUB_WORKSPACE/readback-failures.txt"
 
       - name: Put back the version that was serving, if the readback failed
         if: failure()

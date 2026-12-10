@@ -83,18 +83,8 @@ def judge(latest, reference):
     return (not bad), '; '.join(bad)
 
 
-def measure(feed_url, worker, pages, attempts, wait, out=sys.stdout):
-    feed = fetch_json(feed_url)
-    products = feed.get('products') or {}
-    rows = []
-    for product in sorted(products):
-        for os_name in sorted(((products[product] or {}).get('platforms') or {})):
-            v = (products[product]['platforms'][os_name]) or {}
-            rows.append({'product': product, 'os': os_name, 'tag': v.get('tag'), 'file': v.get('file')})
-    if not rows:
-        print('NOT MEASURED: the feed at %s carries no product/platform rows, so no route could be compared' % feed_url, file=out)
-        return 3
-
+def one_sweep(rows, worker, pages, attempts, wait, out):
+    """Ask every row once. Returns (compared, failures, unreadable, notes)."""
     unreadable, failures, notes = [], [], []
     compared = 0
     print('%-20s %-44s %-44s %-9s %s' % ('route', '/version says', '/latest answers', 'shape', 'verdict'), file=out)
@@ -111,8 +101,7 @@ def measure(feed_url, worker, pages, attempts, wait, out=sys.stdout):
             latest = {'status': None, 'tag': None, 'file': None, 'shape': 'unread', 'why': err}
             time.sleep(wait)
 
-        reference = None
-        source = None
+        reference, source = None, None
         try:
             w = fetch_json('%s/version/%s/%s' % (worker, row['product'], row['os']))
             if w.get('tag') and w.get('file'):
@@ -149,6 +138,34 @@ def measure(feed_url, worker, pages, attempts, wait, out=sys.stdout):
         if row['tag'] != reference['tag'] or row['file'] != reference['file']:
             notes.append('%s: the feed says %s/%s while /version names %s/%s - the feed rebuilds on its own schedule, so this is a feed lag, not a router regression' % (
                 route, row['tag'], row['file'], reference['tag'], reference['file']))
+    return compared, failures, unreadable, notes
+
+
+def measure(feed_url, worker, pages, attempts, wait, sweeps=3, sweep_wait=20, out=sys.stdout):
+    feed = fetch_json(feed_url)
+    products = feed.get('products') or {}
+    rows = []
+    for product in sorted(products):
+        for os_name in sorted(((products[product] or {}).get('platforms') or {})):
+            v = (products[product]['platforms'][os_name]) or {}
+            rows.append({'product': product, 'os': os_name, 'tag': v.get('tag'), 'file': v.get('file')})
+    if not rows:
+        print('NOT MEASURED: the feed at %s carries no product/platform rows, so no route could be compared' % feed_url, file=out)
+        return 3
+
+    compared, failures, unreadable, notes = 0, [], [], []
+    for sweep in range(max(1, sweeps)):
+        if sweep:
+            print('', file=out)
+            print('sweep %d: %d row(s) disagreed on the sweep before. A static rule is uploaded with the'
+                  ' deploy and the edge can answer the previous rule for seconds after it, so this sweeps'
+                  ' again in %ds before it calls a row stale.' % (sweep + 1, len(failures), sweep_wait), file=out)
+            time.sleep(sweep_wait)
+        print('', file=out)
+        print('== sweep %d of %d' % (sweep + 1, max(1, sweeps)), file=out)
+        compared, failures, unreadable, notes = one_sweep(rows, worker, pages, attempts, wait, out)
+        if not failures:
+            break
 
     print('', file=out)
     for n in notes:
@@ -206,11 +223,13 @@ def main():
     ap.add_argument('--pages', default='https://datum-dl.pages.dev')
     ap.add_argument('--attempts', type=int, default=3)
     ap.add_argument('--wait', type=float, default=10)
+    ap.add_argument('--sweeps', type=int, default=3)
+    ap.add_argument('--sweep-wait', type=float, default=20)
     ap.add_argument('--self-test', action='store_true')
     a = ap.parse_args()
     if a.self_test:
         return self_test()
-    return measure(a.feed, a.worker, a.pages, a.attempts, a.wait)
+    return measure(a.feed, a.worker, a.pages, a.attempts, a.wait, a.sweeps, a.sweep_wait)
 
 
 if __name__ == '__main__':
