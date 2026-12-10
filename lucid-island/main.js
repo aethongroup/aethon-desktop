@@ -11,7 +11,7 @@ const fs = require('fs');
 const Island = require('./src/state');
 const Settings = require('./src/settings');
 const Pipe = require('./src/pipe');
-const Media = require('./src/media');
+const { AgentLink } = require('./src/agentlink');
 const Calendar = require('./src/calendar');
 const Paths = require('./src/paths');
 
@@ -20,7 +20,7 @@ const MOCK = process.env.LUCID_ISLAND_MOCK === '1' || process.argv.includes('--m
 let win = null;
 let tray = null;
 let pipe = null;
-let media = null;
+let agentLink = null;
 let calendar = null;
 let settings = null;
 let island = null;
@@ -223,10 +223,23 @@ ipcMain.handle('island:timer', (_e, msg) => {
 });
 
 ipcMain.handle('island:media', async (_e, payload) => {
+  // Transport goes to the agent, which owns the media session, not to a second
+  // copy of it inside the shell.
   const msg = payload || {};
-  const r = await media.command(msg.action, msg);
+  const r = await askAgent('media', msg);
   return r;
 });
+
+// One op to the agent, and an answer either way. A shell that gets silence cannot
+// tell a broken agent from a typo, so every failure comes back named.
+function askAgent(op, msg) {
+  const payload = Object.assign({}, msg || {});
+  if (!agentLink) return Promise.resolve({ accepted: false, error: 'agent_not_created' });
+  return agentLink.request(op, payload).then((r) => {
+    if (r && r.ok) return r.result || {};
+    return { accepted: false, error: (r && (r.reason || r.error)) || 'agent_unavailable', op };
+  });
+}
 
 // ---------- lifecycle ----------
 const gotLock = app.requestSingleInstanceLock();
@@ -244,18 +257,42 @@ if (!gotLock) {
     createWindow();
     buildTray();
 
-    media = new Media({ mock: MOCK, onVolume: (v) => {
-      if (win && !win.isDestroyed()) win.webContents.send('island:volume', v);
-    }, onChange: (np) => {
-      const changedTrack = !island.snapshot().nowPlaying || (island.snapshot().nowPlaying || {}).title !== (np || {}).title;
-      island.setNowPlaying(np);
-      broadcast('media', island.snapshot().nowPlaying);
-      if (changedTrack && np) {
-        island.push({ source: np.source || 'media', title: np.title, body: np.artist || '', kind: 'media', ttlMs: 6000 });
-        broadcast('notify', { notifications: island.snapshot().notifications });
-      }
-    } });
-    media.start();
+    // One agent, one pipe. The countdown and the media session live in the agent, so
+    // the strip renders what the agent reports instead of holding a second copy that
+    // can disagree with it.
+    agentLink = new AgentLink({
+      onEvent: (evt) => {
+        if (!evt || !evt.event) return;
+        if (evt.event === 'timer' && evt.data) {
+          island.setTimer(evt.data);
+          broadcast('timer', island.snapshot().timer);
+          return;
+        }
+        if (evt.event === 'media') {
+          const np = evt.data || null;
+          const changedTrack = !island.snapshot().nowPlaying || (island.snapshot().nowPlaying || {}).title !== ((np || {}).title);
+          island.setNowPlaying(np);
+          broadcast('media', island.snapshot().nowPlaying);
+          if (changedTrack && np) {
+            island.push({ source: np.source || 'media', title: np.title, body: np.artist || '', kind: 'media', ttlMs: 6000 });
+            broadcast('notify', { notifications: island.snapshot().notifications });
+          }
+          return;
+        }
+        if (evt.event === 'volume' && evt.data) {
+          if (win && !win.isDestroyed()) win.webContents.send('island:volume', evt.data);
+          return;
+        }
+        if (evt.event === 'notify' && evt.data) {
+          island.push(Object.assign({ kind: 'push' }, evt.data));
+          broadcast('notify', { notifications: island.snapshot().notifications });
+        }
+      },
+      onState: (st) => { if (process.env.LUCID_ISLAND_DEBUG) console.log('[agentlink] ' + JSON.stringify(st)); }
+    });
+    agentLink.start().then((r) => {
+      if (!r.ok) console.error('[island] agent did not start: ' + (r.reason || '') + ' ' + (r.detail || ''));
+    }).catch((e) => console.error('[island] agent start threw: ' + (e && e.message)));
 
     calendar = new Calendar({
       getUrl: () => settings.get('calendarUrl'),
@@ -273,18 +310,10 @@ if (!gotLock) {
       handlers: {
         show: () => { setVisible(true); return { visible: true }; },
         hide: () => { setVisible(false); return { visible: false }; },
-        media: (msg) => media.command(msg.action, msg),
-        timer: (msg) => {
-          // A shell thinks in minutes and the model thinks in seconds: take either, and say so when
-          // the action is one the model does not have, rather than returning a running timer with ok=true.
-          const known = ['start', 'stop', 'reset', 'pause', 'resume', 'pomodoro', 'pomodoro-off', 'add', 'sub'];
-          if (known.indexOf(msg.action) < 0) return { accepted: false, error: 'unknown_timer_action', action: msg.action, timer: island.snapshot().timer };
-          const secs = (msg.seconds !== undefined && msg.seconds !== null) ? msg.seconds
-            : ((msg.minutes !== undefined && msg.minutes !== null) ? Number(msg.minutes) * 60 : undefined);
-          island.timerAction(msg.action, secs);
-          broadcast('timer', island.snapshot().timer);
-          return { accepted: true, timer: island.snapshot().timer };
-        },
+        media: (msg) => askAgent('media', msg),
+        // The countdown belongs to the agent now: this forwards and answers with what
+        // the agent said, so there is one timer state and not two.
+        timer: (msg) => askAgent('timer', msg),
         notify: (msg) => { island.push({ source: msg.source || msg.app || 'LUCID', title: msg.title, body: msg.body, kind: 'push' }); broadcast('notify', { notifications: island.snapshot().notifications }); return { accepted: true }; },
         calendar: (msg) => { island.setCalendar(msg.events || []); broadcast('calendar', island.snapshot().calendar); return { accepted: true }; },
         view: (msg) => { if (win) win.webContents.send('island:view', { mode: msg.mode }); return { mode: msg.mode }; },
@@ -325,5 +354,5 @@ if (!gotLock) {
   });
 
   app.on('window-all-closed', (e) => { e.preventDefault && e.preventDefault(); });
-  app.on('before-quit', () => { try { media && media.stop(); } catch (_) {} try { pipe && pipe.stop(); } catch (_) {} });
+  app.on('before-quit', () => { try { agentLink && agentLink.stop(); } catch (_) {} try { pipe && pipe.stop(); } catch (_) {} });
 }

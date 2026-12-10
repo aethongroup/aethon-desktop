@@ -41,6 +41,28 @@ const appDir = paths[0];
 const exePath = path.join(appDir, `${exeName}.exe`);
 console.log('packaged:', appDir);
 
+// The desk agent ships beside the app in resources/agent, because the shell spawns
+// it from there. One agent, one pipe: the island does not carry a second copy of
+// the timer and the media session, it asks this one. A build that cannot find it
+// fails here rather than shipping a shell that spawns nothing.
+const agentSrc = path.join(root, '..', 'lucid-desk-agent-src');
+if (!fs.existsSync(path.join(agentSrc, 'src', 'index.js'))) {
+  throw new Error(`missing ${agentSrc}/src/index.js - the island spawns its agent from resources/agent and cannot ship without it`);
+}
+const agentDest = path.join(appDir, 'resources', 'agent');
+fs.cpSync(agentSrc, agentDest, {
+  recursive: true,
+  filter: (src) => {
+    const rel = path.relative(agentSrc, src).split(path.sep).join('/');
+    if (rel === 'test' || rel.startsWith('test/')) return false;
+    if (rel === '.github' || rel.startsWith('.github/')) return false;
+    if (rel.endsWith('.md')) return false;
+    return true;
+  },
+});
+if (!fs.existsSync(path.join(agentDest, 'src', 'index.js'))) throw new Error('resources/agent/src/index.js is missing after the copy');
+console.log('agent:', agentDest);
+
 // icon + version resource
 const exe = NtExecutable.from(fs.readFileSync(exePath), { ignoreCert: true });
 const res = NtExecutableResource.from(exe);

@@ -113,6 +113,23 @@ class Island extends EventEmitter {
     return c.decided;
   }
 
+  // The countdown now comes from the agent, which owns it. The island renders what
+  // the agent reports instead of running a second timer that can drift from it.
+  setTimer(t) {
+    if (!t) return;
+    this.timer = {
+      status: t.status || 'idle',
+      durationMs: Math.max(0, t.durationMs | 0),
+      remainingMs: Math.max(0, t.remainingMs | 0),
+      endsAt: t.endsAt || null,
+      label: t.label || null,
+      phase: t.phase || null,
+      round: t.round | 0
+    };
+    this._lastSec = -1;
+    this.emit('change');
+  }
+
   // ---------- timer ----------
   timerAction(action, seconds) {
     const t = this.timer;
