@@ -158,6 +158,7 @@ let stateLock = Promise.resolve();
 const saveQueued = () => { stateLock = stateLock.then(() => saveState()); return stateLock; };
 
 const declaredCells = [];
+const cleared = [];
 const timings = [];
 async function doLocale(code) {
   const t0 = Date.now();
@@ -179,13 +180,13 @@ async function doLocale(code) {
   const workerAsked = !breakers.worker.open;
   const left = [];
   for (const en of todo) {
-    if (got[en]) { pack[en] = got[en]; record(code, en, 'filled', { provider: 'worker' }); }
+    if (got[en]) { pack[en] = got[en]; cleared.push([code, en]); record(code, en, 'filled', { provider: 'worker' }); }
     else left.push(en);
   }
   for (const en of left) {
     let v = null;
     if (!NO_GOOGLE && !breakers.google.open) v = await viaGoogle(code, en);
-    if (v) { pack[en] = v; record(code, en, 'filled', { provider: 'google' }); }
+    if (v) { pack[en] = v; cleared.push([code, en]); record(code, en, 'filled', { provider: 'google' }); }
     else if (DECLARE && workerAsked) {
       /* The honest end for a language no provider carries: the pack holds the English and the
          sidecar says so, rather than the pack holding English and nobody knowing. */
@@ -210,6 +211,14 @@ for (let i = 0; i < WORKERS; i++) running.push((async () => { while (queue.lengt
 await Promise.all(running);
 await saveState();
 
+/* A cell a provider finally answered must not keep the record that said it could not be. */
+if (WRITE && cleared.length) {
+  let sidecar = {};
+  try { sidecar = JSON.parse(fs.readFileSync(SIDECAR, 'utf8')); } catch (e) { sidecar = {}; }
+  let n = 0;
+  for (const [code, en] of cleared) if (sidecar[code] && sidecar[code][en]) { delete sidecar[code][en]; n++; }
+  if (n) { fs.writeFileSync(SIDECAR, JSON.stringify(sidecar, null, 1) + '\n'); console.log(`cleared ${n} stale fallback record(s) for cells a provider answered`); }
+}
 /* Declared cells are a decision, so they are written down where the release gate reads them. */
 if (declaredCells.length && WRITE) {
   let sidecar = {};
