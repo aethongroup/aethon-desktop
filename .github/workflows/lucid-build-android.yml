@@ -245,27 +245,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -e
-          # A wrong versionCode is the one mistake that bites silently: Android refuses to install an
-          # update whose code is not higher than the installed one. So the floor is read from the APK
-          # that is actually published, not typed in by whoever dispatches the run.
-          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-          # --exclude-drafts: a draft for this very version would otherwise be read as "the published
-          # floor", and a re-run would compare this build against its own earlier attempt.
-          TAG=$(gh release list --repo ${{ github.repository }} --limit 100 --exclude-drafts --json tagName --jq '.[].tagName' | grep -E '^lucid-android-v[0-9]' | sort -V | tail -1)
-          echo "newest published Android release: $TAG"
-          rm -rf /tmp/pubapk && mkdir -p /tmp/pubapk
-          gh release download "$TAG" --repo ${{ github.repository }} --pattern '*.apk' --dir /tmp/pubapk
-          APK=$(ls /tmp/pubapk/*.apk | head -1)
-          test -n "$APK" || { echo "FAIL: the newest published release carries no APK to read a versionCode from"; exit 1; }
-          CODE=$("$AAPT" dump badging "$APK" | head -1 | grep -oE "versionCode='[0-9]+'" | cut -d"'" -f2)
-          test -n "$CODE" || { echo "FAIL: could not read a versionCode from $APK"; exit 1; }
-          echo "published versionCode: $CODE; this run asks for ${{ inputs.version_code }}"
-          if [ "${{ inputs.version_code }}" -le "$CODE" ]; then
-            echo "FAIL: versionCode ${{ inputs.version_code }} is not higher than the published $CODE, so the update would refuse to install over the app on his phone"
-            exit 1
-          fi
-
+          # The rule lives in tools/release/versioncode-floor.sh so it can be proven without a runner.
+          # It reads the floor from the APK that is actually published (drafts excluded, so a re-run does
+          # not compare against its own earlier attempt) and keeps the endings apart: 1 when this run's
+          # code is not higher, 3 when the floor could not be read at all. A first release, with nothing
+          # published yet, passes and says there was no floor to clear - it used to fail.
+          bash tools/release/versioncode-floor.sh \
+            --prefix lucid-android-v \
+            --version-code "${{ inputs.version_code }}"
       - name: Stamp the version the release must carry
         shell: bash
         run: |

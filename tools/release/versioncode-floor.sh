@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# versioncode-floor.sh - the versionCode this build carries has to be higher than the one already published,
+# because Android refuses to install an update whose code is not higher. So the floor is read from the APK
+# that is actually published, never typed in by whoever dispatches the run.
+#
+#   bash tools/release/versioncode-floor.sh --prefix lucid-android-v --version-code 10114 [--repo o/n] [--aapt PATH]
+#   bash tools/release/versioncode-floor.sh --self-test
+#
+# Three endings, from tools/gate/codes.json:
+#   0 this run's code is above the published floor, or there is no published release yet (and it says so)
+#   1 measured: the code is not higher than the published one, both numbers printed
+#   3 nothing measured: no gh/jq, the release list unreadable, the newest APK not downloadable, no aapt2, or a
+#     package whose versionCode cannot be read. An absent instrument is not a failed update.
+#
+# Drafts are excluded from the floor: a draft for this very version would otherwise be read as "published",
+# and a re-run would compare the build against its own earlier attempt.
+set -uo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
+. "$HERE/../gate/verdict.sh" || { echo "FAIL: the gate exit codes could not be read, so this gate does not know what to exit with"; exit 1; }
+
+decide() {  # decide <wanted> <floor> : 0 above, 1 not above
+  local want=$1 floor=$2
+  [ "$want" -gt "$floor" ] && return 0
+  return 1
+}
+
+self_test() {
+  local fails=0
+  decide 10114 10113 || { echo "self-test FAILED: 10114 was not counted above a floor of 10113"; fails=$((fails+1)); }
+  decide 10113 10113 && { echo "self-test FAILED: 10113 was counted above a floor of 10113, so a re-run of the same version would ship"; fails=$((fails+1)); }
+  decide 10113 10114 && { echo "self-test FAILED: a lower code was counted above a higher floor"; fails=$((fails+1)); }
+  [ $fails -gt 0 ] && { echo "self-test FAILED: $fails case(s)"; return 1; }
+  echo "self-test passed: a higher code passes, an equal code fails, a lower code fails - the equal case is the one a re-run hits"
+  return 0
+}
+if [ "${1:-}" = "--self-test" ]; then self_test; exit $?; fi
+
+PREFIX=; WANT=; REPO=${GITHUB_REPOSITORY:-}; AAPT=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --prefix) PREFIX=$2; shift 2 ;;
+    --version-code) WANT=$2; shift 2 ;;
+    --repo) REPO=$2; shift 2 ;;
+    --aapt) AAPT=$2; shift 2 ;;
+    *) echo "unknown argument: $1"; exit 2 ;;
+  esac
+done
+[ -n "$PREFIX" ] && [ -n "$WANT" ] || { echo "usage: versioncode-floor.sh --prefix <tag-prefix> --version-code N [--repo o/n] [--aapt PATH]"; exit 2; }
+case "$WANT" in ''|*[!0-9]*) echo "FAIL: --version-code '$WANT' is not a number, so there is nothing to compare with the floor"; exit 2 ;; esac
+[ -n "$REPO" ] || { echo "FAIL: no --repo given and GITHUB_REPOSITORY is unset"; exit 2; }
+command -v gh >/dev/null 2>&1 || gate_could_not_run "no gh here, so the published floor cannot be read and nothing was measured"
+command -v jq >/dev/null 2>&1 || gate_could_not_run "no jq here, so the release list cannot be read and nothing was measured"
+
+T=$(mktemp -d) || gate_could_not_run "no temp dir, so the published floor cannot be read"
+trap 'rm -rf "$T"' EXIT
+
+gh release list --repo "$REPO" --limit 200 --exclude-drafts --json tagName > "$T/rel.json" 2>"$T/gh.err" \
+  || gate_could_not_run "the release list could not be read, so the versionCode floor is unknown and this run measured nothing: $(tail -1 "$T/gh.err")"
+jq -r '.[].tagName' "$T/rel.json" > "$T/tags.txt" 2>"$T/jq.err" \
+  || gate_could_not_run "the release list came back in a shape this cannot read, so the floor is unknown: $(tail -1 "$T/jq.err")"
+TAG=$(grep -E "^${PREFIX}[0-9]" "$T/tags.txt" | sort -V | tail -1 || true)
+if [ -z "$TAG" ]; then
+  echo "PASS: no published $PREFIX release exists yet, so there is no versionCode floor for $WANT to clear - nothing to compare, and this says so rather than passing quietly"
+  exit "$GATE_PASS"
+fi
+echo "newest published release: $TAG"
+
+gh release download "$TAG" --repo "$REPO" --pattern '*.apk' --dir "$T" --clobber >"$T/dl.log" 2>&1 \
+  || gate_could_not_run "the newest published release $TAG names an APK and gh could not download it: $(tail -1 "$T/dl.log")"
+APK=$(ls "$T"/*.apk 2>/dev/null | head -1 || true)
+[ -n "$APK" ] || gate_fail "the newest published release $TAG carries no APK, so there is no versionCode to read - the release itself is incomplete"
+if [ -z "$AAPT" ]; then
+  AAPT=$(ls "${ANDROID_HOME:-/nonexistent}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+fi
+[ -n "$AAPT" ] || gate_could_not_run "there is no aapt2 here to read $TAG's versionCode, so the floor is unknown and nothing was measured"
+[ -x "$AAPT" ] || gate_could_not_run "the aapt2 at $AAPT is not executable, so $TAG's versionCode could not be read and nothing was measured"
+FLOOR=$("$AAPT" dump badging "$APK" 2>"$T/aapt.err" | head -1 | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+case "$FLOOR" in
+  '') gate_could_not_run "aapt2 could not read a versionCode out of $TAG's APK: $(tail -1 "$T/aapt.err")" ;;
+esac
+echo "published versionCode: $FLOOR; this run carries $WANT"
+decide "$WANT" "$FLOOR" || gate_fail "versionCode $WANT is not higher than the published $FLOOR on $TAG, so the update would refuse to install over the app on his phone"
+echo "PASS: versionCode $WANT is above the published $FLOOR on $TAG"
+exit "$GATE_PASS"

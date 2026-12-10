@@ -59,6 +59,9 @@ rule "payload-readback.sh self-test" bash tools/release/payload-readback.sh --se
 # The asset a release serves is the build this run made, byte for byte - a size check cannot tell one
 # build from another. Planted in a box: a different file of the same size, and a release without the asset.
 rule "published-bytes.sh self-test" bash tools/release/published-bytes.sh --self-test
+# A wrong versionCode is the mistake that bites silently: Android refuses to install an update whose code
+# is not higher. The equal case is the one a re-run hits, and it is planted here.
+rule "versioncode-floor.sh self-test" bash tools/release/versioncode-floor.sh --self-test
 
 say ""
 # The queue, per product. A number that shrinks in front of whoever reads it is the difference between a
