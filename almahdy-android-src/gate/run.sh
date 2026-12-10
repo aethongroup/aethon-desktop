@@ -585,6 +585,14 @@ FRAME_RC=0
 # 1.0.18, run 48051496742: frames 2..40 were already the page).
 FIRSTFRAME_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | head -1)
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
+# The insets, read again AFTER the launch. The app logs them on every insets application, so a read
+# taken before the app has started has nothing to find: run 48475119096 read them before launching,
+# reported "status bar not reported", and four minutes later the app's own line carried padTop=72.
+INSET_TOP_APP=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padTop=[0-9]*" | tail -1 | cut -d= -f2 || true)
+INSET_BOTTOM_APP=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padBottom=[0-9]*" | tail -1 | cut -d= -f2 || true)
+if [ -n "${INSET_TOP_APP:-}" ]; then INSET_TOP=$INSET_TOP_APP; fi
+if [ -n "${INSET_BOTTOM_APP:-}" ]; then INSET_BOTTOM=$INSET_BOTTOM_APP; fi
+echo "launch window insets, read after the launch: status bar ${INSET_TOP:-not reported}, navigation bar ${INSET_BOTTOM:-not reported}"
 FIRSTFRAME_MS=${FIRSTFRAME_MS:-} \
 FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
 FRAME_LAUNCH_LABEL="the first launch (cold, the page's own signal live)" \
@@ -887,6 +895,29 @@ if [ -z "$CR_PAINT" ]; then CR_PAINT_SHOW="no paint line"; else CR_PAINT_SHOW="$
 if [ -z "$CR_READY" ]; then CR_READY_SHOW="no content line"; else CR_READY_SHOW="$CR_READY ms"; fi
 if [ -z "$CR_REVEAL" ]; then CR_REVEAL_SHOW="no reveal line"; else CR_REVEAL_SHOW="$CR_REVEAL ms"; fi
 echo "content-ready: painted ${CR_PAINT_SHOW}, the page said it had content at ${CR_READY_SHOW}, the opening ended at ${CR_REVEAL_SHOW}, the cap line appears ${CR_CAP} time(s)"
+# The ANR state of THIS launch, read before the rows that judge it. The only ANR read in the script
+# sat at the cold-start block, far below these rows, so both of them came back could-not-measure on
+# run 48475119096 with "anr_check set nothing" - a row refusing on every run because of where it sat,
+# which is rule nine's own subject. This launch gets its own read.
+CR_EV_RC=0
+adb logcat -d -b events > /tmp/cr-events.txt 2>/dev/null || CR_EV_RC=$?
+CR_EV_LINES=$(grep -c . /tmp/cr-events.txt 2>/dev/null || true)
+# A line count that could not be read is not a zero: unreadable and empty are different states, and
+# only a count that was actually read lets the ANR check run. No default turns a failed read into 0.
+CR_EV_READABLE=0
+case "${CR_EV_LINES}" in
+  ''|*[!0-9]*) CR_EV_READABLE=0 ;;
+  *) [ "$CR_EV_LINES" -gt 0 ] && CR_EV_READABLE=1 ;;
+esac
+ANR_VOIDS=
+ANR_RC=0
+if [ "$CR_EV_RC" -eq 0 ] && [ "$CR_EV_READABLE" = "1" ]; then
+  anr_check /tmp/cr-events.txt "the content-ready launch" || ANR_RC=$?
+fi
+echo "content-ready launch: event buffer ${CR_EV_LINES:-unread} line(s), ANR state $(anr_state)"
+if [ "$ANR_RC" = "1" ]; then
+  fail "the app raised an ANR during the content-ready launch, outside every capture window: the app itself stopped responding"
+fi
 if [ "$(anr_state)" = "UNREAD" ]; then
   # Not a default and not a pass: nothing read this launch's ANR state, so "no ANR" is a value this
   # row would be inventing. Run 48469486656 is why the state exists at all.
@@ -1428,20 +1459,23 @@ if [ -n "${PAGE_COPY:-}" ] && [ -s "${PAGE_COPY:-}" ]; then
 else
   echo "opening mark declaration: NOT READ - neither the run's own copy of the page nor a fetch of it was available, so the app mark's row has only its frame and will say so"
 fi
+# set -e is on: a pipeline whose left side exits non-zero would end the run here instead of judging
+# it, so the errexit is lifted for exactly this line and its status is taken from PIPESTATUS before
+# anything else runs. The env assignments must stay attached to the command: a comment between them
+# and `python3` ends the continuation, and run 48475119096 lost its launch label and its cap-ended
+# state exactly that way - the second strip was judged by the old rule while the first carried its
+# label, and nothing in the log said the two commands had been built differently.
+set +e
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
-OPENING_MARK_DECLARED_DP=$OPENING_DECLARED_DP \
+OPENING_MARK_DECLARED_DP=$OPENING_MARK_DECLARED_DP \
 FIRSTFRAME_MS=${FIRSTFRAME2_MS:-} \
 FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
 COVER_FADE_START_MS=${COVER_FADE2:-} COVER_GONE_MS=${COVER_GONE2:-} \
 FRAME_LAUNCH_LABEL="the second launch (warm, the first launch already ran)" \
 FRAME_CAP_ENDED=${SECOND_CAP} SPLASH_RELEASE_MS=${SECOND_REVEAL} \
-  # set -e is on: a pipeline whose left side exits non-zero would end the run here instead of
-  # judging it, so the errexit is lifted for exactly this line and its status is taken from PIPESTATUS
-  # before anything else runs.
-  set +e
   python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-16-second-launch.png 2>&1 | tee /tmp/second-strip.txt
-  SECOND_VERDICT=${PIPESTATUS[0]:-0}
-  set -e
+SECOND_VERDICT=${PIPESTATUS[0]:-0}
+set -e
 case "$SECOND_VERDICT" in
   0) row PASS "the second launch's strip judged the launch surface and the splash-to-app-mark comparison" ;;
   3) if grep -q '^GAP JUDGED: PASS' /tmp/second-strip.txt 2>/dev/null; then
