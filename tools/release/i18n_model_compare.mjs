@@ -134,16 +134,29 @@ if (LONG_JSON) {
     const b = await ask(sources, code, MODEL);
     for (const src of sources) {
       const A = a.find((x) => x.in === src), B = b.find((x) => x.in === src);
-      const ratio = (x) => (x && x.out ? +(norm(x.out).length / src.length).toFixed(2) : null);
+      /* A length ratio against the English source cannot be read as a verdict: Arabic and Japanese expand and
+         contract at different rates, so a correct target is routinely shorter or longer than its source. The
+         comparison that holds across language pairs is one model's output against the other's on the same
+         source: a dropped clause shows as one model much shorter than the other. The source-relative number
+         stays as information and is never a pass or fail. */
+      const toSrc = (x) => (x && x.out ? +(norm(x.out).length / src.length).toFixed(2) : null);
+      const lA = A && A.out ? norm(A.out).length : null, lB = B && B.out ? norm(B.out).length : null;
       res.long_cells.push({ locale: code, source: src,
         big: A && A.out || null, small: B && B.out || null,
-        big_ratio: ratio(A), small_ratio: ratio(B),
+        big_len: lA, small_len: lB,
+        len_vs_other: lA && lB ? +(lB / lA).toFixed(2) : null,   // small model against the 70b, same source
+        short_vs_other: lA && lB ? (lB / lA) < 0.6 : null,        // read this one, it is a signal not a verdict
+        big_ratio_to_source: toSrc(A), small_ratio_to_source: toSrc(B),  // information only, never a verdict
         verdict: !(A && A.out) || !(B && B.out) ? 'refused' : (norm(A.out) === norm(B.out) ? 'same' : 'different') });
     }
     console.log(`${code}: ${res.long_cells.filter((c) => c.locale === code && c.verdict === 'same').length} of ${sources.length} long strings identical`);
     fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
   }
-  for (const c of res.long_cells) console.log(`  ${c.locale} ${c.verdict} ratio big ${c.big_ratio} small ${c.small_ratio} | ${c.source.slice(0, 60)}`);
+  for (const c of res.long_cells) console.log(`  ${c.locale} ${c.verdict} small/70b length ${c.len_vs_other}${c.short_vs_other ? '  <-- read this' : ''} | ${c.source.slice(0, 60)}`);
+  res.long_summary = { compared: res.long_cells.length, same: res.long_cells.filter((c) => c.verdict === 'same').length,
+    different: res.long_cells.filter((c) => c.verdict === 'different').length,
+    short_against_other: res.long_cells.filter((c) => c.short_vs_other).length,
+    note: 'len_vs_other is the cheap model against the 70b on the same source; the source-relative ratios are information and never a verdict' };
 }
 
 fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
