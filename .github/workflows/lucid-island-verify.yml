@@ -74,6 +74,12 @@ jobs:
           LUCID_ISLAND_DEBUG: '1'
         run: |
           $sha = (git rev-parse --short HEAD)
+          # The app writes its pipe diagnostics to the file named here. Without this it wrote beside its
+          # state file under the runner's profile, outside verify-out, so run 48592779519 uploaded
+          # nothing from the app's own side. The directory exists before the app starts.
+          New-Item -ItemType Directory -Force -Path "verify-out/$sha" | Out-Null
+          $env:LUCID_ISLAND_DIAG = (Join-Path (Resolve-Path "verify-out/$sha").Path 'pipe-diag.log')
+          Write-Host "LUCID_ISLAND_DIAG=$env:LUCID_ISLAND_DIAG"
           pwsh -NoProfile -File verify/verify-island.ps1 -OutDir "verify-out/$sha" -AppPath "dist/LUCID Island-win32-x64/LUCID Island.exe"
 
       - name: Show results
