@@ -72,7 +72,74 @@ env:
   PROJECT: datum-dl
   SITE: https://datum-dl.pages.dev
 jobs:
+  # Every desktop and mobile build dispatches this workflow, and until 2026-12-10 every one of them
+  # checked all 74 download links with a HEAD and then deployed the project again whether or not the
+  # feed had moved. Measured that day: 76 runs (73 dispatches, 2 release, 1 clock), 5,345 HEADs to
+  # aethon-dl in seven hours, and a deployment of one project on every one of those runs. This job
+  # answers the only question the rest of the workflow needs: is the live feed behind the release feed?
+  #
+  # It generates the feed WITHOUT the link check, which costs the GitHub releases API and no download
+  # request at all, and compares it to what is live. The link check and the deploy then run only when
+  # there is something to publish, or on the daily clock that exists to catch a release being pulled
+  # after the page was built. The guarantee does not move: a feed naming a dead link still never
+  # deploys, because the check still runs before every deploy that happens.
+  decide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run: ${{ steps.cmp.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Generate the feed without touching a single download link
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA"
+
+      - name: Is the live feed behind this one?
+        id: cmp
+        run: |
+          set -euo pipefail
+          # Compare what a visitor actually downloads, not the feed's provenance. `generated` is a
+          # timestamp, and the rows also carry `compare` and `versionNote`, which record how this
+          # generation reached its answer and differ between two runs that name the same builds.
+          # Comparing the whole file would say "behind" every time and this job would never gate
+          # anything; the row's product, platform, version, tag, url, size and sha256 are the feed.
+          strip() {
+            jq -S '(.products // {}) | to_entries
+              | map({product: .key,
+                     platforms: ((.value.platforms // {}) | to_entries
+                       | map({os: .key, version: (.value.version // ""), tag: (.value.tag // ""),
+                              url: (.value.url // ""), size: (.value.size // 0), sha256: (.value.sha256 // "")})
+                       | sort_by(.os))})
+              | sort_by(.product)' "$1";
+          }
+          want=$(strip downloads/versions.json)
+          got=$(curl -sS --max-time 20 "$SITE/versions.json" -o /tmp/live-versions.json && strip /tmp/live-versions.json || echo '{}')
+          if [ "$want" = "$got" ]; then
+            echo "the live feed already names every published build"
+            run=false
+          else
+            echo "the live feed does not match the release feed"
+            run=true
+          fi
+          # Three runs have work to do even when nothing moved: the daily clock (its job is to notice a
+          # release that was pulled, which never changes the feed), a run asked to serve a candidate
+          # pin, and a run asked to deploy nothing and only prove the generation.
+          if [ "${{ github.event_name }}" = "schedule" ]; then run=true; fi
+          if [ -n "${{ inputs.pin }}" ]; then run=true; fi
+          if [ "${{ inputs.skip_deploy }}" = "true" ]; then run=true; fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   page:
+    needs: decide
+    if: needs.decide.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
