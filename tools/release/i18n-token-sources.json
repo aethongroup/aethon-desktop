@@ -1,0 +1,11 @@
+{
+ "note": "Exact source strings that are invariant across languages: brand names, product names and acronyms. A slot whose source is on this list stays English on purpose and is not a defect. This is a list, not a pattern, on purpose - a category defined by a rule absorbs real defects. If a real sentence is ever found on it, the entry is removed and the string becomes work again.",
+ "strings": [
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP",
+  "APK",
+  "CORTEX ECOSYSTEM",
+  "DATUM GLOBAL",
+  "DATUM PRESENTS",
+  "FAQ"
+ ]
+}

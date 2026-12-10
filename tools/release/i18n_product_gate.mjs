@@ -53,6 +53,7 @@ function judge(product) {
   const missing = product.offered.filter((o) => !product.packs.has(o.code) && !/^en(-|$)/.test(o.code));
   if (missing.length) problems.push(`${missing.length} of ${product.offered.length} offered locales have no pack (${missing.slice(0, 6).map((m) => m.code).join(' ')}${missing.length > 6 ? ' ...' : ''})`);
   let english = 0;
+  const tokens = new Set();
   const perLocale = [];
   for (const o of product.offered) {
     const pack = product.packs.get(o.code);
@@ -67,7 +68,10 @@ function judge(product) {
       /* A slot the pack does not carry falls back to English at runtime, so it is an English slot too. */
       const v = pack[src];
       const showsEnglish = (typeof v !== 'string' || !v.trim()) || v.trim() === src.trim();
-      if (showsEnglish && keptSourceWords(base, src).length) kept++;
+      if (!showsEnglish || !keptSourceWords(base, src).length) continue;
+      /* An exact source on the checked-in token list stays English on purpose: not a defect, not a backlog item. */
+      if (TOKEN_SOURCES.has(src.trim())) { tokens.add(src.trim()); continue; }
+      kept++;
     }
     english += kept;
     if (kept) perLocale.push(`${o.code} ${kept}`);
@@ -76,6 +80,9 @@ function judge(product) {
   /* Two kinds of English, and they mean different things: a locale declared English for a structural reason
      (no route exists) is finished as far as it can go, while English slots elsewhere are unfinished work.
      One note for both would blur a decision into a backlog. */
+  if (tokens.size) {
+    info.push(`${tokens.size} invariant source string(s) stay English on purpose, on the checked-in allowlist tools/release/i18n-token-sources.json (${[...tokens].slice(0, 6).join(', ')}${tokens.size > 6 ? ' ...' : ''}) - not defects, and excluded from the count above`);
+  }
   if (product.declared && product.declared.length) {
     const declaredCodes = new Set(product.declared.map((d) => d.code));
     const offeredDeclared = product.declared.filter((d) => product.offered.some((o) => o.code === d.code));
@@ -183,6 +190,11 @@ function cortexDesk() {
 const DECLARED_FILES = {
   LUCID: 'lucid-web/i18n/origin.json',
 };
+
+/* Exact source strings that are invariant across languages. A list, not a pattern: see the file's own note. */
+const TOKEN_SOURCES = new Set(
+  (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/release/i18n-token-sources.json'), 'utf8')).strings || []; } catch (e) { return []; } })(),
+);
 
 const PRODUCTS = [
   ['PRISM', prism],
