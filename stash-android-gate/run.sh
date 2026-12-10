@@ -114,6 +114,27 @@ newmedia() { # $1 = a listing file -> media files it has that the before-listing
   grep -v '^device-exit=' ev/download-before.txt 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u > ev/download-before.clean
   comm -13 ev/download-before.clean "$f.clean" 2>/dev/null | grep -icE '\.(mp4|mkv|webm|m4a|mp3)$' || true
 }
+ui_settle() { # $1 = label. Block until the app's frame counter reads the same twice, or six seconds.
+  local label="$1" i prev f same=0
+  prev=$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/^Total frames rendered: *//p' | head -1)
+  for i in 1 2 3 4 5 6; do
+    sleep 1
+    f=$(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/^Total frames rendered: *//p' | head -1)
+    case "${prev}${f}" in
+      ''|*[!0-9]*)
+        note "  the frame counter at $label could not be read ('${prev:-nothing}' then '${f:-nothing}'), so this dump is taken without waiting for the window to settle"
+        return 0 ;;
+    esac
+    if [ "$f" = "$prev" ]; then same=$((same+1)); else same=0; fi
+    prev=$f
+    if [ "$same" -ge 1 ]; then
+      note "  the window stopped drawing at $label after ${i}s (frames held at $f for two readings), so the dump below is taken on a still window"
+      return 0
+    fi
+  done
+  note "  the window was still drawing at $label after 6 s, so the dump below is taken anyway and a refusal is reported as a refusal"
+}
+
 ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
   local label="$1" dev out n sha attempt
   # A capture name that already exists cannot be told apart from the capture that wrote it first, and
@@ -126,10 +147,18 @@ ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
     fail "the capture for $label would overwrite an earlier capture of the same name, so nothing after it could be told apart from the one before it"
   fi
   UI_SEQ=$((UI_SEQ+1)); dev="/sdcard/ui-${UI_SEQ}.xml"
-  # uiautomator's idle wait gives up on a busy or still-animating window, and the same screen usually
-  # dumps on a second try. A transient refusal must cost a retry, not the measurement: six attempts,
-  # the first three two seconds apart and the last three six seconds apart, and only after the sixth
-  # does the capture count as one that did not happen.
+  # Wait for the window to stop drawing before asking for the dump. uiautomator's dump waits for an idle
+  # window and refuses inside the seconds after a launch or a sheet opens, when the app is still drawing:
+  # probe run 48534699027 measured 8 frames in 6 s at launch and 4 frames in 6 s after the second share,
+  # and 0 at after-back. Idleness is not something the app controls and not something this gate can ask
+  # for; two equal readings of the frame counter are something it can measure. Bounded, and a counter it
+  # cannot read is said out loud rather than treated as still.
+  ui_settle "$label"
+  # And when the window is still drawing after that, the dump is attempted anyway: uiautomator's idle wait
+  # gives up on a busy window and the same screen usually dumps on a second try, so a transient refusal
+  # must cost a retry, not the measurement. Four attempts, the first three two seconds apart and the
+  # fourth four seconds later, and only after the fourth does the capture count as one that did not
+  # happen.
   for attempt in 1 2 3 4; do
     rm -f "ev/ui-$label.xml"
     out=$(adb shell uiautomator dump "$dev" 2>&1 | tr -d '\r' | tail -1 || true)
