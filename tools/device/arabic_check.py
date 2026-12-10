@@ -81,7 +81,15 @@ SEED_JS = ("(()=>{try{if(typeof addSampleClip!=='function')return 'no addSampleC
            "addSampleClip();return 'started'}catch(e){return 'error: '+e.message}})()")
 SURFACE_JS = ("JSON.stringify({media:Object.keys((typeof S==='object'&&S&&S.media)||{}).length,"
               "clips:((typeof S==='object'&&S&&S.tracks)||[]).reduce((n,t)=>n+((t.clips||[]).length),0),"
-              "pid:(typeof S==='object'&&S)?(S.pid||null):null})")
+              "pid:(typeof S==='object'&&S)?(S.pid||null):null,"
+              "names:Object.values((typeof S==='object'&&S&&S.media)||{}).map(m=>(m&&m.name)||'')})")
+
+# The first-run intro is a screen of its own, shown once per device. Counting a fresh install with it up
+# and a second launch without it compares two different screens, which is why the pair read 97 against 94.
+# It is dismissed with the app's own button before anything is counted, so both launches are measured on
+# the page underneath.
+INTRO_JS = ("(function(){var b=document.getElementById('introGo');if(!b)return 'no intro on this page';"
+            "b.click();return 'dismissed';})()")
 
 STATE_JS = ("JSON.stringify({lang:document.documentElement.lang,dir:document.documentElement.dir,"
             "saved:(function(){try{return localStorage.getItem('prism-lang');}catch(e){return null;}})(),"
@@ -287,6 +295,22 @@ def surface_settled(ws, tries=8, wait=2.0):
     return last
 
 
+def stored_names(surface):
+    """The media names the project carries, as they are stored.
+
+    A name written into a project at seed time is the person's data from then on: it is not repainted when
+    the interface language changes, so an Arabic name on the French page is correct, not an untranslated
+    string. The gate reports how many there are and in which script; it does not fail on them, and it does
+    not count them as UI we own.
+    """
+    out = set()
+    for n in (surface.get('names') or []):
+        n = ' '.join(str(n).split())
+        if n:
+            out.add(n)
+    return out
+
+
 def launch_in_lang(lang):
     """Start the app, put its saved choice in `lang` with the app's own setter, then cold-start it.
 
@@ -433,7 +457,13 @@ def main():
               '(media=%s clips=%s), so the page under this verdict is not the page this gate measures'
               % (EXPECT_LANG, api, device, surface.get('media'), surface.get('clips')))
         return 1
-    st = read_once(ws) or st
+    # The first-run intro is dismissed with the app's own button before a line is counted: it is shown
+    # once per device, so counting a fresh install with it up and a second launch without it compares two
+    # different screens - that is exactly why the pair read 97 against 94.
+    if ws:
+        print('launch 1 intro: %s' % (ev(ws, INTRO_JS) or 'the page answered nothing'))
+        time.sleep(1.5)
+        st = read_once(ws) or st
     lines = lines_of(st)
     if len(lines) < VISIBLE_MIN:
         # A quiet page is not a painted page, so a short first launch is retried once before this run is
@@ -458,9 +488,16 @@ def main():
               % (st.get('lang'), st.get('dir'), st.get('saved'), st.get('navLangs')))
         lines = lines_of(st)
     script_name, _ = script_of(EXPECT_LANG)
-    eng = english_lines(lines)
-    in_script = in_script_lines(lines, EXPECT_LANG)
-    mixed = mixed_lines(lines)
+    names = stored_names(surface)
+    chrome = [s for s in lines if s not in names]
+    if names:
+        outside = [n for n in names if script_name != 'latin' and not ARABIC.search(n)] if EXPECT_LANG == 'ar' else []
+        print('stored names: %d in this project, %d not in %s script - reported, not failed: a name written '
+              'into a project at seed time is the person\'s data, not UI we translate'
+              % (len(names), len(outside), script_name))
+    eng = english_lines(chrome)
+    in_script = in_script_lines(chrome, EXPECT_LANG)
+    mixed = mixed_lines(chrome)
     if len(lines) < VISIBLE_MIN:
         # A short read used to report a number and nothing else, so nobody could tell which lines painted or
         # whether the ones that did were translated. Print the whole reading before the verdict, so a NOT
@@ -510,7 +547,7 @@ def main():
         fails.append('the page never settled after the switch to fr')
         after = read_once(ws)
     lines2 = lines_of(after)
-    left2 = [] if script_name == 'latin' else in_script_lines(lines2, EXPECT_LANG)
+    left2 = [] if script_name == 'latin' else in_script_lines([s for s in lines2 if s not in names], EXPECT_LANG)
     print('after the app switch to fr: lang=%s dir=%s saved=%r, %d %s-script line(s) left (switch reported %s)'
           % (after.get('lang'), after.get('dir'), after.get('saved'), len(left2), script_name, setv))
     if setv == 'no-setlang':
@@ -555,8 +592,8 @@ def main():
         print('launch 3 (after the language switch) settled: lang=%s dir=%s saved=%r, media=%s clips=%s, '
               '%d visible lines, %d in %s script, %d still English'
               % (st3.get('lang'), st3.get('dir'), st3.get('saved'), surf3.get('media'), surf3.get('clips'),
-                 len(lines3), len(in_script_lines(lines3, EXPECT_LANG)) if script_name != 'latin' else 0,
-                 script_name, len(english_lines(lines3))))
+                 len(lines3), len(in_script_lines([s for s in lines3 if s not in names], EXPECT_LANG)) if script_name != 'latin' else 0,
+                 script_name, len(english_lines([s for s in lines3 if s not in names]))))
         print('SURFACE STATES: fresh media=%s lines=%d | after the language switch media=%s lines=%d'
               % (surface.get('media'), len(lines), surf3.get('media'), len(lines3)))
         if st3.get('lang') != EXPECT_LANG:
