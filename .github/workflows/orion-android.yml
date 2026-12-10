@@ -651,6 +651,23 @@ jobs:
           echo "FAIL: the feed never advertised $VERSION as a pin, so the updater proof would measure a feed that never offered this build"
           exit 1
 
+      - name: Upload the fit frames, so a layout verdict can be looked at and not only read
+        # The gate's own artifact excludes every image, so a row that says the grid's last tile cannot
+        # be brought into view arrives as text with no picture. On 2026-12-10 the same failure was read
+        # one way from the numbers and had to be settled from a frame. These are the frames the fit
+        # judgement is made from, at each viewport it measures: the bare page, the flat render and the
+        # one with labels, for every viewport in the run.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orion-android-fit-frames
+          path: |
+            ev/fit-*.png
+            ev/bare-*.png
+            ev/flat-*.png
+          if-no-files-found: warn
+          retention-days: 7
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
