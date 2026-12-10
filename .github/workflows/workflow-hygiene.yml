@@ -401,3 +401,19 @@ jobs:
         run: python3 tools/ci/lint-gate-rows.py --self-test
       - name: No new row reads once and calls it the state, and none sits after the exit it guards
         run: python3 tools/ci/lint-gate-rows.py
+
+  # A command handed the text of a cast instead of its value. Run 48472791922's uia-press notice printed
+  # `pressed=[string]@{...}.pressed`: in PowerShell a cast without its own parentheses is not a cast in
+  # argument position, so the function received the word [string] and the member name as literal text. The
+  # values were there and the reader saw an expression. The lane had fixed this shape once already, which is
+  # why the scan is repo-wide and not pointed at one file.
+  powershell-casts:
+    name: No command is handed the text of a cast instead of its value
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check still catches a planted cast, and leaves a real one alone
+        run: python3 tools/ci/lint-powershell-casts.py --self-test
+      - name: Every cast in a command argument carries its own parentheses
+        run: python3 tools/ci/lint-powershell-casts.py
