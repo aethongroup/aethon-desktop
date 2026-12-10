@@ -24,8 +24,11 @@ on:
         required: true
         default: '1.12.14'
 
+# contents: write, and not for writing anything: GitHub hides DRAFT releases from a token that only has read
+# access, so a read-only check cannot see the installer it is supposed to measure before the release is public.
+# The job downloads and reads; it publishes nothing.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   install:
