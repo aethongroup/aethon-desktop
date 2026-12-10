@@ -10,7 +10,7 @@
 # drawable" is a picture rather than a claim.
 # The exit codes are not written here: they come from tools/ci/gate-codes.sh, and a gate that cannot
 # read that file says so instead of inventing numbers.
-. "$(dirname "$0")/../../tools/ci/gate-codes.sh" || { echo "FAIL: no gate-codes.sh, so this gate cannot report a verdict"; exit 1; }
+. "$(dirname "$0")/../../tools/ci/gate-codes.sh" || { echo "COULD-NOT-RUN: no tools/ci/gate-codes.sh, so this gate has no verdict vocabulary and measured nothing"; exit 3; }
 gate_codes_loaded || exit 1
 set -u
 ROOT=$(git rev-parse --show-toplevel)

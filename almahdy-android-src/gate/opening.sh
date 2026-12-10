@@ -9,8 +9,8 @@
 # API 30 and photographs the cold start, so "the starting window is the
 # drawable" is a picture rather than a claim.
 # The exit codes come from one file, not from bare numbers written here.
-. "$(dirname "$0")/../../tools/ci/gate-codes.sh" || { echo "FAIL: no gate-codes.sh, so this gate cannot report a verdict"; exit 1; }
-gate_codes_loaded || exit 1
+. "$(dirname "$0")/../../tools/ci/gate-codes.sh" || { echo "COULD-NOT-RUN: no tools/ci/gate-codes.sh, so this gate has no verdict vocabulary and measured nothing"; exit 3; }
+gate_codes_loaded || { echo "COULD-NOT-RUN: gate-codes.sh loaded but defined no codes, so this gate cannot report a verdict"; exit 3; }
 set -u
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
