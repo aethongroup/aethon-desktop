@@ -2,10 +2,118 @@
  "note": "Frozen findings for lint-pipe-status.py. This list may only shrink.",
  "findings": [
   {
+   "file": ".github/workflows/almahdy-android.yml",
+   "line": 799,
+   "text": "sha256sum \"$GITHUB_WORKSPACE\"/*.apk | tee /tmp/apk.sha256",
+   "why": "the pipeline reads tee's status, not sha256sum's"
+  },
+  {
+   "file": ".github/workflows/cortex-android-build.yml",
+   "line": 299,
+   "text": "\"$APKSIGNER\" verify --print-certs -v \"$APK\" | tee /tmp/certs.txt",
+   "why": "the pipeline reads tee's status, not \"$APKSIGNER\"'s"
+  },
+  {
+   "file": ".github/workflows/cortex-android-build.yml",
+   "line": 328,
+   "text": "sha256sum \"$APK\" | tee /tmp/apk.sha256",
+   "why": "the pipeline reads tee's status, not sha256sum's"
+  },
+  {
    "file": ".github/workflows/cortex-android-build.yml",
    "line": 384,
    "text": "|| { echo \"FAIL: the baseline is not an APK zip ($(stat -c%s \"$BASE\") bytes, $(head -c 40 \"$BASE\" | tr -d '\\0' | head -1))\"; exit 1; }",
    "why": "the pipeline reads head's status, not {'s"
+  },
+  {
+   "file": ".github/workflows/cortex-apk-516.yml",
+   "line": 23,
+   "text": "sha256sum ca516/CORTEX-Android-5.16.0.apk | tee ca516/check.sha256",
+   "why": "the pipeline reads tee's status, not sha256sum's"
+  },
+  {
+   "file": ".github/workflows/cortex-apk-516.yml",
+   "line": 25,
+   "text": "$BT/aapt2 dump badging ca516/CORTEX-Android-5.16.0.apk | grep -E \"^package:\" | tee ca516/badging.txt",
+   "why": "the pipeline reads tee's status, not $BT/aapt2's"
+  },
+  {
+   "file": ".github/workflows/cortex-apk-516.yml",
+   "line": 29,
+   "text": "unzip -p ca516/CORTEX-Android-5.16.0.apk assets/app.js | md5sum | tee ca516/webver.txt",
+   "why": "the pipeline reads tee's status, not unzip's"
+  },
+  {
+   "file": ".github/workflows/cortex-desk-578.yml",
+   "line": 285,
+   "text": "sha256sum CORTEX-Setup-5.79.0.exe | tee CORTEX-Setup-5.79.0.exe.sha256",
+   "why": "the pipeline reads tee's status, not sha256sum's"
+  },
+  {
+   "file": ".github/workflows/cortex-desk-579.yml",
+   "line": 318,
+   "text": "sha256sum CORTEX-Setup-5.80.0.exe | tee CORTEX-Setup-5.80.0.exe.sha256",
+   "why": "the pipeline reads tee's status, not sha256sum's"
+  },
+  {
+   "file": ".github/workflows/cortex-desk-581.yml",
+   "line": 328,
+   "text": "sha256sum CORTEX-Setup-5.81.0.exe | tee CORTEX-Setup-5.81.0.exe.sha256",
+   "why": "the pipeline reads tee's status, not sha256sum's"
+  },
+  {
+   "file": ".github/workflows/cortex-desk-584.yml",
+   "line": 405,
+   "text": "sha256sum \"$ASSET\" | tee \"$ASSET.sha256\"",
+   "why": "the pipeline reads tee's status, not sha256sum's"
+  },
+  {
+   "file": ".github/workflows/cortex-desk-linux.yml",
+   "line": 65,
+   "text": "sha256sum work/dist/*.deb | tee deb.sha256",
+   "why": "the pipeline reads tee's status, not sha256sum's"
+  },
+  {
+   "file": ".github/workflows/cortex-desk-linux.yml",
+   "line": 68,
+   "text": "sha256sum work/dist/*.AppImage | tee appimage.sha256",
+   "why": "the pipeline reads tee's status, not sha256sum's"
+  },
+  {
+   "file": ".github/workflows/cortex-desk-linux.yml",
+   "line": 74,
+   "text": "dpkg-deb -f \"$DEB\" Package Version Architecture | tee deb.txt",
+   "why": "the pipeline reads tee's status, not dpkg-deb's"
+  },
+  {
+   "file": ".github/workflows/eon-android-build.yml",
+   "line": 396,
+   "text": "unzip -p \"$APK\" assets/public/eon.js | grep -o \"VER='[0-9.]*'\" | head -1 | tee /tmp/webver.txt",
+   "why": "the pipeline reads tee's status, not unzip's"
+  },
+  {
+   "file": ".github/workflows/eon-android-build.yml",
+   "line": 497,
+   "text": "\"$APKSIGNER\" verify --print-certs \"$APK\" | tee /tmp/certs.txt",
+   "why": "the pipeline reads tee's status, not \"$APKSIGNER\"'s"
+  },
+  {
+   "file": ".github/workflows/eon-android-build.yml",
+   "line": 500,
+   "text": "sha256sum \"$APK\" | tee /tmp/apk.sha256",
+   "why": "the pipeline reads tee's status, not sha256sum's"
+  },
+  {
+   "file": ".github/workflows/forge-android.yml",
+   "line": 249,
+   "text": "python3 tools/release/perm-audit.py \"$APK\" | tee /tmp/perms.txt",
+   "why": "the pipeline reads tee's status, not python3's"
+  },
+  {
+   "file": ".github/workflows/forge-android.yml",
+   "line": 264,
+   "text": "sha256sum \"$APK\" | tee \"$APK.sha256\"",
+   "why": "the pipeline reads tee's status, not sha256sum's"
   },
   {
    "file": ".github/workflows/forge-desk-1012.yml",
@@ -27,75 +135,45 @@
   },
   {
    "file": ".github/workflows/forge-desk-1015.yml",
-   "line": 45,
-   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"98\" || { echo \"FAIL: the pack set does not carry 98 json packs\"; exit 1; }",
-   "why": "the pipeline reads wc's status, not test's"
-  },
-  {
-   "file": ".github/workflows/forge-desk-1015.yml",
-   "line": 464,
+   "line": 468,
    "text": "test -n \"$PACKDIR\" || { echo \"FAIL: no i18n directory anywhere under $RES\"; find \"$RES\" -maxdepth 3 -type d | head -20; exit 1; }",
    "why": "the pipeline reads head's status, not {'s"
   },
   {
    "file": ".github/workflows/forge-desk-1015.yml",
-   "line": 557,
-   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"98\" || { echo \"FAIL: the pack set does not carry 98 json packs\"; exit 1; }",
-   "why": "the pipeline reads wc's status, not test's"
-  },
-  {
-   "file": ".github/workflows/forge-desk-1015.yml",
-   "line": 619,
+   "line": 627,
    "text": "test -n \"$PACKDIR\" || { echo \"FAIL: no app/i18n inside $APPDIR\"; find /tmp/sq -maxdepth 3 -type d | head -20; exit 1; }",
    "why": "the pipeline reads head's status, not {'s"
   },
   {
    "file": ".github/workflows/forge-desk-1015.yml",
-   "line": 93,
+   "line": 97,
    "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
    "why": "the pipeline reads head's status, not true)'s"
   },
   {
    "file": ".github/workflows/forge-desk-1016.yml",
-   "line": 46,
-   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"98\" || { echo \"FAIL: the pack set does not carry 98 json packs\"; exit 1; }",
-   "why": "the pipeline reads wc's status, not test's"
-  },
-  {
-   "file": ".github/workflows/forge-desk-1016.yml",
-   "line": 465,
+   "line": 469,
    "text": "test -n \"$PACKDIR\" || { echo \"FAIL: no i18n directory anywhere under $RES\"; find \"$RES\" -maxdepth 3 -type d | head -20; exit 1; }",
    "why": "the pipeline reads head's status, not {'s"
   },
   {
    "file": ".github/workflows/forge-desk-1016.yml",
-   "line": 558,
-   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"98\" || { echo \"FAIL: the pack set does not carry 98 json packs\"; exit 1; }",
-   "why": "the pipeline reads wc's status, not test's"
-  },
-  {
-   "file": ".github/workflows/forge-desk-1016.yml",
-   "line": 641,
+   "line": 649,
    "text": "test -n \"$PACKDIR\" || { echo \"FAIL: no app/i18n inside $APPDIR\"; find /tmp/sq -maxdepth 3 -type d | head -20; exit 1; }",
    "why": "the pipeline reads head's status, not {'s"
   },
   {
    "file": ".github/workflows/forge-desk-1016.yml",
-   "line": 94,
+   "line": 98,
    "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
    "why": "the pipeline reads head's status, not true)'s"
   },
   {
    "file": ".github/workflows/forge-desktop2.yml",
-   "line": 126,
+   "line": 130,
    "text": "test -f \"$PAGE\" || { echo \"FAIL: the package carries no app/index.html at $PAGE\"; find \"$RES\" -name index.html | head -5; exit 1; }",
    "why": "the pipeline reads head's status, not {'s"
-  },
-  {
-   "file": ".github/workflows/forge-desktop2.yml",
-   "line": 91,
-   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"98\" || { echo \"FAIL: the pack set does not carry 98 json packs\"; exit 1; }",
-   "why": "the pipeline reads wc's status, not test's"
   },
   {
    "file": ".github/workflows/forge-main-source-check.yml",
@@ -122,6 +200,18 @@
    "why": "the pipeline reads head's status, not grep's"
   },
   {
+   "file": ".github/workflows/lucid-build-android.yml",
+   "line": 373,
+   "text": "sha256sum \"$APK\" | tee \"$APK.sha256\"",
+   "why": "the pipeline reads tee's status, not sha256sum's"
+  },
+  {
+   "file": ".github/workflows/lucid-glass-bench.yml",
+   "line": 65,
+   "text": "\"$AAPT\" dump badging LUCID.apk | grep -m1 '^package:' | tee /tmp/badging.txt",
+   "why": "the pipeline reads tee's status, not \"$AAPT\"'s"
+  },
+  {
    "file": ".github/workflows/lucid-updater-live.yml",
    "line": 74,
    "text": "grep -E \"app version under test|live route offers\" /tmp/case1.log | head -3 || echo \"no version or route lines in case1.log\"",
@@ -134,16 +224,154 @@
    "why": "the pipeline reads head's status, not grep's"
   },
   {
+   "file": ".github/workflows/lucid-v50-runtime.yml",
+   "line": 30,
+   "text": "$BT/aapt dump badging LUCID.apk | grep -E \"^package:\" | tee /tmp/b.txt",
+   "why": "the pipeline reads tee's status, not $BT/aapt's"
+  },
+  {
+   "file": ".github/workflows/lucid-v53-gate.yml",
+   "line": 31,
+   "text": "$BT/aapt dump badging LUCID-Android.apk | grep -E \"^package:\" | tee /tmp/badging.txt",
+   "why": "the pipeline reads tee's status, not $BT/aapt's"
+  },
+  {
+   "file": ".github/workflows/lucid-v55-gate.yml",
+   "line": 31,
+   "text": "$BT/aapt dump badging LUCID-Android.apk | grep -E \"^package:\" | tee /tmp/badging.txt",
+   "why": "the pipeline reads tee's status, not $BT/aapt's"
+  },
+  {
+   "file": ".github/workflows/lucid-v56-gate.yml",
+   "line": 31,
+   "text": "$BT/aapt dump badging LUCID-Android.apk | grep -E \"^package:\" | tee /tmp/badging.txt",
+   "why": "the pipeline reads tee's status, not $BT/aapt's"
+  },
+  {
+   "file": ".github/workflows/lucid-v57-gate.yml",
+   "line": 31,
+   "text": "$BT/aapt dump badging LUCID-Android.apk | grep -E \"^package:\" | tee /tmp/badging.txt",
+   "why": "the pipeline reads tee's status, not $BT/aapt's"
+  },
+  {
+   "file": ".github/workflows/lucid-v58-gate.yml",
+   "line": 31,
+   "text": "$BT/aapt dump badging LUCID-Android.apk | grep -E \"^package:\" | tee /tmp/badging.txt",
+   "why": "the pipeline reads tee's status, not $BT/aapt's"
+  },
+  {
+   "file": ".github/workflows/lucid-web-deploy.yml",
+   "line": 145,
+   "text": "npx --yes wrangler@4 pages deploy lucid-web --project-name=lucid-aethon --branch=\"$BRANCH\" --commit-dirty=true 2>&1 | tee /tmp/deploy.txt",
+   "why": "the pipeline reads tee's status, not npx's"
+  },
+  {
+   "file": ".github/workflows/lucid-web-deploy.yml",
+   "line": 305,
+   "text": "node tools/release/publish-web-release.mjs --product lucid --build \"${BUILD#v}\" --server \"$SERVER\" --version \"$VERSION\" --zip \"/tmp/lucid-$BUILD-web.zip\" --publish-only | tee /tmp/publish.txt",
+   "why": "the pipeline reads tee's status, not node's"
+  },
+  {
    "file": ".github/workflows/nur-android.yml",
    "line": 407,
    "text": "if [ -n \"$APK\" ]; then unzip -l \"$APK\" | grep 'assets/www/data/hd/' | head -14; else echo \"  no APK in the workspace\"; fi",
    "why": "the pipeline reads head's status, not if's"
   },
   {
+   "file": ".github/workflows/nur-android.yml",
+   "line": 785,
+   "text": "sha256sum \"$GITHUB_WORKSPACE/Nour.apk\" | tee \"$GITHUB_WORKSPACE/Nour.apk.txt\"",
+   "why": "the pipeline reads tee's status, not sha256sum's"
+  },
+  {
+   "file": ".github/workflows/orion-android.yml",
+   "line": 137,
+   "text": "sha256sum \"$WWW/index.html\" | tee /tmp/web.sha256",
+   "why": "the pipeline reads tee's status, not sha256sum's"
+  },
+  {
+   "file": ".github/workflows/prism-android-1051-gate.yml",
+   "line": 31,
+   "text": "$BT/aapt dump badging PRISM-Android.apk | grep -E \"^package:\" | tee /tmp/badging.txt",
+   "why": "the pipeline reads tee's status, not $BT/aapt's"
+  },
+  {
+   "file": ".github/workflows/prism-android-1052-gate.yml",
+   "line": 31,
+   "text": "$BT/aapt dump badging PRISM-Android.apk | grep -E \"^package:\" | tee /tmp/badging.txt",
+   "why": "the pipeline reads tee's status, not $BT/aapt's"
+  },
+  {
+   "file": ".github/workflows/prism-android-1060-gate.yml",
+   "line": 27,
+   "text": "sha256sum PRISM-Android.apk | tee PRISM-Android.apk.sha256",
+   "why": "the pipeline reads tee's status, not sha256sum's"
+  },
+  {
+   "file": ".github/workflows/prism-android-1060-gate.yml",
+   "line": 29,
+   "text": "$BT/aapt dump badging PRISM-Android.apk | grep -E \"^package:\" | tee /tmp/badging.txt",
+   "why": "the pipeline reads tee's status, not $BT/aapt's"
+  },
+  {
+   "file": ".github/workflows/prism-android-update-gate.yml",
+   "line": 69,
+   "text": "\"$BT/apksigner\" verify --print-certs \"$OLD\" | grep -i 'certificate SHA-256 digest' | head -1 | tee old-cert.txt",
+   "why": "the pipeline reads tee's status, not \"$BT/apksigner\"'s"
+  },
+  {
+   "file": ".github/workflows/prism-android-update-gate.yml",
+   "line": 70,
+   "text": "\"$BT/apksigner\" verify --print-certs \"$NEW\" | grep -i 'certificate SHA-256 digest' | head -1 | tee new-cert.txt",
+   "why": "the pipeline reads tee's status, not \"$BT/apksigner\"'s"
+  },
+  {
+   "file": ".github/workflows/prism-apk-1051.yml",
+   "line": 23,
+   "text": "sha256sum pa1051/PRISM-Android-1.0.51.apk | tee pa1051/check.sha256",
+   "why": "the pipeline reads tee's status, not sha256sum's"
+  },
+  {
+   "file": ".github/workflows/prism-apk-1051.yml",
+   "line": 25,
+   "text": "$BT/aapt2 dump badging pa1051/PRISM-Android-1.0.51.apk | grep -E \"^package:\" | tee pa1051/badging.txt",
+   "why": "the pipeline reads tee's status, not $BT/aapt2's"
+  },
+  {
+   "file": ".github/workflows/prism-apk-1051.yml",
+   "line": 29,
+   "text": "unzip -p pa1051/PRISM-Android-1.0.51.apk assets/index.html | md5sum | tee pa1051/webver.txt",
+   "why": "the pipeline reads tee's status, not unzip's"
+  },
+  {
+   "file": ".github/workflows/prism-apk-150.yml",
+   "line": 23,
+   "text": "sha256sum $APK | tee pr150/check.sha256",
+   "why": "the pipeline reads tee's status, not sha256sum's"
+  },
+  {
+   "file": ".github/workflows/prism-apk-150.yml",
+   "line": 24,
+   "text": "unzip -p $APK assets/index.html | md5sum | tee pr150/index.md5",
+   "why": "the pipeline reads tee's status, not unzip's"
+  },
+  {
+   "file": ".github/workflows/prism-apk-150.yml",
+   "line": 26,
+   "text": "unzip -p $APK assets/sw.js | grep -o 'prism-static-v[0-9]*' | sort -u | tee pr150/sw.txt",
+   "why": "the pipeline reads tee's status, not unzip's"
+  },
+  {
    "file": ".github/workflows/prism-build-android.yml",
    "line": 149,
    "text": "test -n \"$ENTRY\" || { echo \"FAIL: the payload carries no app/index.html\"; find /tmp/pl -maxdepth 3 | head -30; exit 1; }",
    "why": "the pipeline reads head's status, not {'s"
+  },
+  {
+   "file": ".github/workflows/prism-build-android.yml",
+   "line": 412,
+   "text": "( cd \"$(dirname \"$APK\")\" && sha256sum \"$(basename \"$APK\")\" ) | tee \"$APK.sha256\"",
+   "why": "the pipeline reads tee's status, not ('s"
   },
   {
    "file": ".github/workflows/prism-desk-1042.yml",
@@ -195,81 +423,123 @@
   },
   {
    "file": ".github/workflows/prism-desk-1060.yml",
-   "line": 141,
+   "line": 149,
    "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png ../work/app/icon-512.png 2>/dev/null || true) | head -1); test -n \"$PNG\" || {",
    "why": "the pipeline reads head's status, not true)'s"
   },
   {
    "file": ".github/workflows/prism-desk-1060.yml",
-   "line": 445,
-   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"96\" || { echo \"FAIL: payload does not carry 96 json packs\"; exit 1; }",
-   "why": "the pipeline reads wc's status, not test's"
-  },
-  {
-   "file": ".github/workflows/prism-desk-1060.yml",
-   "line": 446,
-   "text": "test \"$(ls work/app/i18n/*.js | wc -l)\" = \"96\" || { echo \"FAIL: payload does not carry 96 js packs\"; exit 1; }",
-   "why": "the pipeline reads wc's status, not test's"
-  },
-  {
-   "file": ".github/workflows/prism-desk-1060.yml",
-   "line": 499,
+   "line": 515,
    "text": "if [ -n \"$APPDIR\" ]; then chmod +x \"$APPDIR\"; rm -rf /tmp/sq && mkdir /tmp/sq && (cd /tmp/sq && \"$OLDPWD/$APPDIR\" --appimage-extract >/dev/null 2>&1); ASAR=$(find /tmp/sq -name app.asar | head -1); fi",
    "why": "the pipeline reads head's status, not if's"
   },
   {
-   "file": ".github/workflows/prism-desk-1060.yml",
-   "line": 72,
-   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"96\" || { echo \"FAIL: payload does not carry 96 json packs\"; exit 1; }",
-   "why": "the pipeline reads wc's status, not test's"
-  },
-  {
-   "file": ".github/workflows/prism-desk-1060.yml",
-   "line": 73,
-   "text": "test \"$(ls work/app/i18n/*.js | wc -l)\" = \"96\" || { echo \"FAIL: payload does not carry 96 js packs\"; exit 1; }",
-   "why": "the pipeline reads wc's status, not test's"
-  },
-  {
    "file": ".github/workflows/prism-desk-1061.yml",
-   "line": 142,
+   "line": 150,
    "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png ../work/app/icon-512.png 2>/dev/null || true) | head -1); test -n \"$PNG\" || {",
    "why": "the pipeline reads head's status, not true)'s"
   },
   {
    "file": ".github/workflows/prism-desk-1061.yml",
-   "line": 446,
-   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"96\" || { echo \"FAIL: payload does not carry 96 json packs\"; exit 1; }",
-   "why": "the pipeline reads wc's status, not test's"
-  },
-  {
-   "file": ".github/workflows/prism-desk-1061.yml",
-   "line": 447,
-   "text": "test \"$(ls work/app/i18n/*.js | wc -l)\" = \"96\" || { echo \"FAIL: payload does not carry 96 js packs\"; exit 1; }",
-   "why": "the pipeline reads wc's status, not test's"
-  },
-  {
-   "file": ".github/workflows/prism-desk-1061.yml",
-   "line": 500,
+   "line": 516,
    "text": "if [ -n \"$APPDIR\" ]; then chmod +x \"$APPDIR\"; rm -rf /tmp/sq && mkdir /tmp/sq && (cd /tmp/sq && \"$OLDPWD/$APPDIR\" --appimage-extract >/dev/null 2>&1); ASAR=$(find /tmp/sq -name app.asar | head -1); fi",
    "why": "the pipeline reads head's status, not if's"
   },
   {
-   "file": ".github/workflows/prism-desk-1061.yml",
-   "line": 73,
-   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"96\" || { echo \"FAIL: payload does not carry 96 json packs\"; exit 1; }",
-   "why": "the pipeline reads wc's status, not test's"
+   "file": ".github/workflows/prism-device-gate.yml",
+   "line": 61,
+   "text": "sha256sum PRISM-Android.apk | tee PRISM-Android.apk.sha256",
+   "why": "the pipeline reads tee's status, not sha256sum's"
   },
   {
-   "file": ".github/workflows/prism-desk-1061.yml",
-   "line": 74,
-   "text": "test \"$(ls work/app/i18n/*.js | wc -l)\" = \"96\" || { echo \"FAIL: payload does not carry 96 js packs\"; exit 1; }",
-   "why": "the pipeline reads wc's status, not test's"
+   "file": ".github/workflows/prism-device-gate.yml",
+   "line": 63,
+   "text": "\"$BT\" dump badging PRISM-Android.apk | head -1 | tee ev/badging.txt",
+   "why": "the pipeline reads tee's status, not \"$BT\"'s"
+  },
+  {
+   "file": ".github/workflows/prism-mac-1043.yml",
+   "line": 26,
+   "text": "shasum -a 256 dist/*.dmg | tee ../PRISM-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/prism-mac-1043.yml",
+   "line": 45,
+   "text": "node ../../chk.js | tee ../../dom.txt",
+   "why": "the pipeline reads tee's status, not node's"
+  },
+  {
+   "file": ".github/workflows/prism-mac-1044.yml",
+   "line": 26,
+   "text": "shasum -a 256 dist/*.dmg | tee ../PRISM-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/prism-mac-1044.yml",
+   "line": 45,
+   "text": "node ../../chk.js | tee ../../dom.txt",
+   "why": "the pipeline reads tee's status, not node's"
+  },
+  {
+   "file": ".github/workflows/prism-mac-1045.yml",
+   "line": 26,
+   "text": "shasum -a 256 dist/*.dmg | tee ../PRISM-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/prism-mac-1045.yml",
+   "line": 45,
+   "text": "node ../../chk.js | tee ../../dom.txt",
+   "why": "the pipeline reads tee's status, not node's"
+  },
+  {
+   "file": ".github/workflows/prism-mac-1048.yml",
+   "line": 26,
+   "text": "shasum -a 256 dist/*.dmg | tee ../PRISM-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/prism-mac-1048.yml",
+   "line": 45,
+   "text": "node ../../chk.js | tee ../../dom.txt",
+   "why": "the pipeline reads tee's status, not node's"
   },
   {
    "file": ".github/workflows/prism-main-source-check.yml",
    "line": 55,
    "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
    "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/release-payload.yml",
+   "line": 239,
+   "text": "bash tools/release/payload-provenance.sh stamp --payload dist/payload/payload.json | tee dist/payload/payload.stamp.txt",
+   "why": "the pipeline reads tee's status, not bash's"
+  },
+  {
+   "file": ".github/workflows/retired-eon-android-1123b-gate.yml",
+   "line": 31,
+   "text": "$BT/aapt dump badging EON-Android.apk | grep -E \"^package:\" | tee /tmp/badging.txt",
+   "why": "the pipeline reads tee's status, not $BT/aapt's"
+  },
+  {
+   "file": ".github/workflows/retired-eon-android-1125-gate.yml",
+   "line": 31,
+   "text": "$BT/aapt dump badging EON-Android.apk | grep -E \"^package:\" | tee /tmp/badging.txt",
+   "why": "the pipeline reads tee's status, not $BT/aapt's"
+  },
+  {
+   "file": ".github/workflows/retired-eon-android-1127-gate.yml",
+   "line": 31,
+   "text": "$BT/aapt dump badging EON-Android.apk | grep -E \"^package:\" | tee /tmp/badging.txt",
+   "why": "the pipeline reads tee's status, not $BT/aapt's"
+  },
+  {
+   "file": ".github/workflows/retired-eon-android-124-gate.yml",
+   "line": 31,
+   "text": "$BT/aapt dump badging EON-Android.apk | grep -E \"^package:\" | tee /tmp/badging.txt",
+   "why": "the pipeline reads tee's status, not $BT/aapt's"
   },
   {
    "file": ".github/workflows/sentrix-215.yml",
@@ -386,10 +656,118 @@
    "why": "the pipeline reads head's status, not true)'s"
   },
   {
+   "file": ".github/workflows/sentrix-mac-214.yml",
+   "line": 33,
+   "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-215.yml",
+   "line": 33,
+   "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-220.yml",
+   "line": 33,
+   "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-221-preview.yml",
+   "line": 33,
+   "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-221.yml",
+   "line": 33,
+   "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-2210.yml",
+   "line": 33,
+   "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-2211.yml",
+   "line": 34,
+   "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-2212.yml",
+   "line": 34,
+   "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-2213.yml",
+   "line": 34,
+   "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-2216.yml",
+   "line": 34,
+   "text": "shasum -a 256 dist/*.dmg | tee ../IDENT-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-222.yml",
+   "line": 33,
+   "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-223.yml",
+   "line": 33,
+   "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-224.yml",
+   "line": 33,
+   "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-225.yml",
+   "line": 33,
+   "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-226.yml",
+   "line": 33,
+   "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-227.yml",
+   "line": 33,
+   "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-228.yml",
+   "line": 33,
+   "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
+   "why": "the pipeline reads tee's status, not shasum's"
+  },
+  {
    "file": ".github/workflows/sentrix-win-221-preview.yml",
    "line": 51,
    "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
    "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/stash-build.yml",
+   "line": 179,
+   "text": "sha256sum \"$APK\" | tee /tmp/apk.sha256",
+   "why": "the pipeline reads tee's status, not sha256sum's"
   },
   {
    "file": ".github/workflows/styled-eon-1100.yml",

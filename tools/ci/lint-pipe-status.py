@@ -91,7 +91,15 @@ def findings_in(path):
                 # list becomes when it stops meaning "this is a defect we know about".
                 if re.search(r'\|\|\s*(true|:)\s*(#.*)?$', stripped):
                     continue
-                used_as_check = bool(re.search(r'\|\|\s*(exit|\{|echo)', stripped)) or stripped.startswith('if ') or bool(re.search(r'&&\s*(exit|\{)', stripped))
+                # `| tee` is a finding even on a bare line: tee never masks on purpose, and a bare line in a
+                # set -e step means "stop if this fails" - which is exactly what the almahdy signature row
+                # meant and could not do. The other stages need a guard or an `if` to count, because a bare
+                # `cmd | head` is usually a value read whose status is discarded anyway.
+                is_assignment = bool(re.match(r'^[A-Za-z_][A-Za-z0-9_]*=', stripped))
+                if os.path.basename(last) == 'tee' and not is_assignment:
+                    used_as_check = True
+                else:
+                    used_as_check = bool(re.search(r'\|\|\s*(exit|\{|echo)', stripped)) or stripped.startswith('if ') or bool(re.search(r'&&\s*(exit|\{)', stripped))
                 if not used_as_check:
                     continue
                 out.append({'file': rel, 'line': start + n, 'text': stripped[:200],

@@ -70,8 +70,16 @@ jobs:
           git show "$REF_SHA:prism/desk-src/main.js" > repo-main-ref.js || { echo "FAIL: $REF_SHA carries no prism/desk-src/main.js"; exit 1; }
           echo "reference: $REF_TAG at $REF_SHA, repo main.js $(md5sum repo-main-ref.js | cut -d' ' -f1), $(stat -c%s repo-main-ref.js) bytes"
           node tools/release/mainjs-guard.mjs --product prism --payload-main work/main.js --repo-main repo-main-ref.js || { echo "FAIL: the packaged main.js is not $REF_TAG's repo main.js, or it cannot update itself"; exit 1; }
-          test "$(ls work/app/i18n/*.json | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 json packs"; exit 1; }
-          test "$(ls work/app/i18n/*.js | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 js packs"; exit 1; }
+          # A count read through a pipe is a measurement only if the read worked: with the directory
+          # missing, wc answers 0 and this row blamed the payload for a path that was not there.
+          PACKS=$(ls work/app/i18n/*.json 2>/dev/null | wc -l)
+          test -d work/app/i18n || { echo "COULD-NOT-RUN: work/app/i18n is not here, so the pack count was not read - this is not a finding about the payload"; exit 3; }
+          test "$PACKS" = "96" || { echo "FAIL: payload does not carry 96 json packs (found $PACKS)"; exit 1; }
+          # A count read through a pipe is a measurement only if the read worked: with the directory
+          # missing, wc answers 0 and this row blamed the payload for a path that was not there.
+          PACKS=$(ls work/app/i18n/*.js 2>/dev/null | wc -l)
+          test -d work/app/i18n || { echo "COULD-NOT-RUN: work/app/i18n is not here, so the pack count was not read - this is not a finding about the payload"; exit 3; }
+          test "$PACKS" = "96" || { echo "FAIL: payload does not carry 96 js packs (found $PACKS)"; exit 1; }
           # main.js sets webPreferences.preload to ./preload.js. The 1.0.61 payload shipped without
           # that file, so the app had no title bar and no updater bridge on every platform.
           test -f work/preload.js || { echo "FAIL: the payload has no preload.js, but main.js requires one"; exit 1; }
@@ -443,8 +451,16 @@ jobs:
           git show "$REF_SHA:prism/desk-src/main.js" > repo-main-ref.js || { echo "FAIL: $REF_SHA carries no prism/desk-src/main.js"; exit 1; }
           echo "reference: $REF_TAG at $REF_SHA, repo main.js $(md5sum repo-main-ref.js | cut -d' ' -f1), $(stat -c%s repo-main-ref.js) bytes"
           node tools/release/mainjs-guard.mjs --product prism --payload-main work/main.js --repo-main repo-main-ref.js || { echo "FAIL: the packaged main.js is not $REF_TAG's repo main.js, or it cannot update itself"; exit 1; }
-          test "$(ls work/app/i18n/*.json | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 json packs"; exit 1; }
-          test "$(ls work/app/i18n/*.js | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 js packs"; exit 1; }
+          # A count read through a pipe is a measurement only if the read worked: with the directory
+          # missing, wc answers 0 and this row blamed the payload for a path that was not there.
+          PACKS=$(ls work/app/i18n/*.json 2>/dev/null | wc -l)
+          test -d work/app/i18n || { echo "COULD-NOT-RUN: work/app/i18n is not here, so the pack count was not read - this is not a finding about the payload"; exit 3; }
+          test "$PACKS" = "96" || { echo "FAIL: payload does not carry 96 json packs (found $PACKS)"; exit 1; }
+          # A count read through a pipe is a measurement only if the read worked: with the directory
+          # missing, wc answers 0 and this row blamed the payload for a path that was not there.
+          PACKS=$(ls work/app/i18n/*.js 2>/dev/null | wc -l)
+          test -d work/app/i18n || { echo "COULD-NOT-RUN: work/app/i18n is not here, so the pack count was not read - this is not a finding about the payload"; exit 3; }
+          test "$PACKS" = "96" || { echo "FAIL: payload does not carry 96 js packs (found $PACKS)"; exit 1; }
           mkdir -p out
           printf '%s\n' "// CI only: runners have no GPU. Ignored unless AETHON_NOGPU=1 is set." "if (process.env.AETHON_NOGPU === '1') { const _a=require('electron').app; _a.commandLine.appendSwitch('disable-gpu'); _a.commandLine.appendSwitch('disable-gpu-compositing'); _a.commandLine.appendSwitch('disable-gpu-sandbox'); _a.commandLine.appendSwitch('in-process-gpu'); _a.disableHardwareAcceleration(); }" > ci-guard.js
           cat work/main.js >> ci-guard.js
