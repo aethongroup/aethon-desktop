@@ -69,6 +69,38 @@ PY
   } > "ev/$1.txt" 2>&1
 }
 
+node_count() {  # <xml path> -> how many nodes carry a label a person could read
+  python3 - "$1" <<'PY'
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    print(0); raise SystemExit(0)
+n = 0
+for e in root.iter('node'):
+    if (e.get('text') or '').strip() or (e.get('content-desc') or '').strip():
+        n += 1
+print(n)
+PY
+}
+# One dump is a photograph of a page that may still be drawing, and a WebView draws later than the window
+# that holds it. On 10 Dec the discovery pass dumped PRISM 12 s after launch and got 1,760 bytes with five
+# empty text nodes - the app was up and the page was not painted - so the walk had nothing it could prove
+# and correctly refused to claim it. A read that can legitimately race prints its attempt and its count,
+# retries a bounded number of times, and only then reports. The bar for keeping a picture does not move: a
+# screenshot still has to prove its own name.
+wait_drawn() {  # <name> [looks] -> 0 the page drew, 1 it never did; prints every look's count
+  local name=$1 looks=${2:-6} i=1 n=0
+  while [ "$i" -le "$looks" ]; do
+    window_dump "$name"
+    n=$(node_count "ev/$name.xml")
+    echo "    look $i of $looks: $n labelled node(s) on the glass"
+    [ "$n" -ge 3 ] && return 0
+    sleep 3; i=$((i+1))
+  done
+  return 1
+}
+
 tap_text() {
   adb shell uiautomator dump /sdcard/w.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/w.xml > /tmp/w.xml 2>/dev/null || true
@@ -100,6 +132,11 @@ PY
 
 shot_keep() { # name | marker | one line
   local name="${1%%|*}" rest="${1#*|}" marker="${rest%%|*}" line="${rest#*|}"
+  if ! wait_drawn "$name" 4; then
+    DROPPED=$((DROPPED+1)); HARNESS=$((HARNESS+1))
+    echo "  DROPPED $name: the page never drew - four looks and still nothing labelled on the glass - so there was nothing to prove. This is the instrument, not a missing screen."
+    return 0
+  fi
   shot "$name"; window_dump "$name"
   if grep -qiF -- "$marker" "ev/$name.txt" 2>/dev/null; then
     cp "ev/$name.png" "$OUT/$name.png" 2>/dev/null || true
@@ -137,7 +174,12 @@ echo "=== launching $APP"
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || \
   adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 sleep 12
-window_dump 00-launch
+if wait_drawn 00-launch 6; then
+  echo "  the page drew: $(node_count ev/00-launch.xml) labelled node(s)"
+else
+  echo "  the page never drew: six looks over eighteen seconds and the screen still carried nothing labelled"
+  echo "  what the window said: $(head -1 ev/00-launch.txt 2>/dev/null | sed 's/^ *//')"
+fi
 echo "  focus: $(head -1 ev/00-launch.txt | sed 's/^ *//')"
 echo "  labels: $(tr '\n' '|' < ev/00-launch.txt | cut -c1-400)"
 
