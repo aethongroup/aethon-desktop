@@ -16,6 +16,19 @@ on:
         description: 'Shell the site must be serving, e.g. nur-web-v71. Required: the package must say which shell it carries.'
         required: true
         type: string
+      # The same two inputs EON's caller exposes, and no wider: a platform may be declared missing only by
+      # being named on a manual dispatch. This workflow has no release trigger, so no release event can set
+      # either of them, and both default to empty/false.
+      allow_missing:
+        description: 'The one platform that may be absent, or empty. Only mac, and only when its build did not publish: finalize then writes the sentence itself and still refuses any other missing platform.'
+        required: false
+        default: ''
+        type: string
+      mac_unrun_note:
+        description: 'What the release note says about macOS beyond the generated sentence. Empty means only the generated sentence.'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -67,6 +80,11 @@ jobs:
       icon: nur-mark/nur-mark-1024.png
       fetcher: nur-desktop/fetch-nur-web.py
       background: '#F4EEDF'
+      allow_missing: ${{ inputs.allow_missing }}
+      mac_unrun_note: ${{ inputs.mac_unrun_note }}
+      # Nur desktop ships Windows and Linux. Nur's Android app is a different product on a different
+      # version, so the shared script's default phrase would put a false sentence in a public note.
+      others_phrase: Windows and Linux
       # expected_shell above is the stamp this package must ship, and the preflight job refuses a dispatch
       # that leaves it empty. When a deploy moves the site's build, the build fails and someone names the
       # new one on purpose.

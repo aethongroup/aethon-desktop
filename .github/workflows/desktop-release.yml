@@ -82,6 +82,11 @@ on:
         required: false
         default: ''
         type: string
+      others_phrase:
+        description: 'The platforms this release does carry, as they read in the missing-macOS sentence, e.g. "Windows and Linux". Required when allow_missing names mac: the script default is true only for the product it was written for, and a false sentence is worse than a missing one.'
+        required: false
+        default: ''
+        type: string
   workflow_call:
     inputs:
       product: { required: true, type: string }
@@ -99,6 +104,7 @@ on:
       platforms: { required: false, type: string, default: 'all' }
       allow_missing: { required: false, type: string, default: '' }
       mac_unrun_note: { required: false, type: string, default: '' }
+      others_phrase: { required: false, type: string, default: '' }
 
 permissions:
   contents: write
@@ -121,6 +127,7 @@ env:
   SERVE_SCHEME: ${{ inputs.serve_scheme }}
   ALLOW_MISSING: ${{ inputs.allow_missing }}
   MAC_UNRUN_NOTE: ${{ inputs.mac_unrun_note }}
+  OTHERS_PHRASE: ${{ inputs.others_phrase }}
 
 jobs:
   linux:
@@ -701,7 +708,14 @@ jobs:
             # FEED_BASE is named here, in the workflow that knows which feed this product publishes to,
             # rather than defaulted inside the shared script: a default pointing at the live host makes a
             # check measure production when it meant to measure a fixture.
-            sent=$(FEED_BASE=https://datum-dl.pages.dev bash gate-common/release-notes.sh missing "$SLUG" "$VERSION" mac) || {
+            # The sentence names the platforms the release does carry, and the script's default for that
+            # phrase is true only for EON. A caller that does not say gets nothing published, because a
+            # note that names a platform this release does not have is wrong in the one place a person
+            # reads before downloading (Nur desktop ships Windows and Linux, and its Android app is a
+            # different product on a different version).
+            [ -n "${OTHERS_PHRASE:-}" ] || {
+              echo "FAIL: allow_missing=mac needs others_phrase - the missing-macOS sentence names the platforms this release does carry, and nothing is published on a sentence this workflow had to guess. Pass e.g. \"Windows and Linux\"."; exit 1; }
+            sent=$(FEED_BASE=https://datum-dl.pages.dev bash gate-common/release-notes.sh missing "$SLUG" "$VERSION" mac "$OTHERS_PHRASE") || {
               echo "FAIL: the macOS sentence could not be generated from the feed, so no note can say what a macOS user gets instead - nothing is published"; exit 1; }
             echo "generated: $sent"
             extra="$sent"

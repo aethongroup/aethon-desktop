@@ -84,3 +84,6 @@ jobs:
       platforms: ${{ inputs.platforms }}
       allow_missing: ${{ inputs.allow_missing }}
       mac_unrun_note: ${{ inputs.mac_unrun_note }}
+      # EON's desktop set is Windows and Linux beside the Android app, and that is what the
+      # missing-macOS sentence has to name.
+      others_phrase: Windows, Linux and Android
