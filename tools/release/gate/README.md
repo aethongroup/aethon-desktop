@@ -334,3 +334,28 @@ Do not work that queue as a list of 442. Work it as the verdicts that can block 
 is wrong, does something ship that should not, or does something fail to ship that should? Those are
 converted one at a time, each with a proof, the way the twenty-one one-shell-per-line blocks were. The
 rest get the advisory marker and stop being counted as coverage.
+
+## 16. A state that is still changing has no verdict yet
+
+An instrument that stops looking exactly where the answer would have been is the most expensive kind of
+wrong, because it looks like a reading. On 2026-12-10 the Windows installer run check read the install
+directory two seconds after the uninstaller exited, found it empty, and printed `STILL THERE` - a red for
+a build that was fine. FORGE 1.0.21 had just grown a `customUnInstall` hook (`build/installer.nsh`) that
+removes the empty folder from a detached command a few seconds after the uninstaller has deleted itself,
+and the check had been taught, reasonably at the time, to stop waiting as soon as the folder held no
+files. Every ingredient was correct except the question of when the question ends.
+
+The rule: **when a state is still changing, wait for it to settle before you call it.** An empty
+directory during an uninstall is the moment to keep watching, not the moment to stop. Concretely, a check
+that watches a state settle does three things:
+
+- it records when the state last changed, and keeps watching after the change that looks like the end;
+- its verdict waits a bounded grace after that last change (15s for the uninstall folder) and prints the
+  grace it waited, so a reader can tell "settled" from "still moving";
+- it fails loudly when the grace expires with the state still wrong, and prints what was there, what the
+  process did, and how many entries were left.
+
+The same shape is waiting in every lane that watches an uninstall, a deploy, a cache, a queue or a
+registry key settle: a reading taken at the first quiet moment is a reading of the middle of the change.
+If you own one of those checks, add the grace and prove it by watching a build you know is good - if the
+row goes red on a good build, the grace is what was missing, not the product.
