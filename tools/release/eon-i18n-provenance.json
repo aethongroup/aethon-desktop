@@ -537,5 +537,76 @@
    "model": "m2m100",
    "at": "2026-12-10"
   }
+ },
+ "ku": {
+  "starter": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "lifecycle": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "squad": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  }
+ },
+ "dv": {
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  }
+ },
+ "my": {
+  "Create and publish encryption key": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "No federated messages yet.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "as": {
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  }
+ },
+ "tg": {
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  }
  }
 }
