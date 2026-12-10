@@ -267,6 +267,26 @@ def arabic_lines(lines):
     return [s for s in lines if ARABIC.search(s)]
 
 
+def surface_settled(ws, tries=8, wait=2.0):
+    """The app's own sample project appears a moment after the page settles, so the surface is read until
+    it reports one before anything decides to seed.
+
+    A single read taken too early came back empty on a page that was about to carry the app's sample, so
+    the gate seeded a second one on top of it: 104 visible lines on one run and 97 on the next, on the same
+    APK. The larger number was the defect, and it would have been a pass on a page the user never sees.
+    """
+    last = {}
+    for _ in range(tries):
+        try:
+            last = json.loads((ev(ws, SURFACE_JS) or '') or '{}')
+        except Exception:
+            last = {}
+        if last.get('media'):
+            return last
+        time.sleep(wait)
+    return last
+
+
 def launch(clear_saved=False):
     """Cold start, then read the page once it has settled."""
     sh('adb shell am force-stop %s' % PKG)
@@ -367,7 +387,7 @@ def main():
     # Idempotent: seed only when the surface is empty. Seeding unconditionally added a second sample to
     # a page that already had one, which made the surface 104 lines on one run and 97 on another - the
     # same non-determinism, arriving from the fix for it.
-    surface = read_surface()
+    surface = surface_settled(ws) if ws else {}
     if not surface.get('media'):
         seeded = ev(ws, SEED_JS) if ws else None
         print('surface: seeding the sample project -> %s' % (seeded or 'the page did not answer'))
@@ -479,6 +499,44 @@ def main():
         if st2.get('lang') != 'fr':
             fails.append('the saved choice did not survive a relaunch: lang=%s saved=%r'
                          % (st2.get('lang'), st2.get('saved')))
+
+    # The same verdict from a second starting state. The first read is a fresh install (the workflow
+    # clears the app's data before it); this one is the same install after the app has been through a
+    # language switch and its saved choice is cleared again, so the page is back in the device's language
+    # with the app's own data behind it. Two runs of this gate already disagreed on the surface, 104 lines
+    # against 97, and the larger one was the defect. A verdict is only worth something if it is the same
+    # verdict, on the same surface, from both states - so both counts print and a disagreement is a red.
+    st3, ws3 = launch(clear_saved=True)
+    surf3, lines3 = {}, []
+    if ws3:
+        try:
+            surf3 = json.loads((ev(ws3, SURFACE_JS) or '') or '{}')
+        except Exception:
+            surf3 = {}
+        lines3 = lines_of(st3 or {})
+        ws3.close()
+    if not st3:
+        print('SURFACE STATES: fresh media=%s lines=%d | after the language switch NOT MEASURED'
+              % (surface.get('media'), len(lines)))
+        fails.append('the second starting state never settled, so the same verdict from it was not measured')
+    else:
+        print('launch 3 (after the language switch) settled: lang=%s dir=%s saved=%r, media=%s clips=%s, '
+              '%d visible lines, %d in %s script, %d still English'
+              % (st3.get('lang'), st3.get('dir'), st3.get('saved'), surf3.get('media'), surf3.get('clips'),
+                 len(lines3), len(in_script_lines(lines3, EXPECT_LANG)) if script_name != 'latin' else 0,
+                 script_name, len(english_lines(lines3))))
+        print('SURFACE STATES: fresh media=%s lines=%d | after the language switch media=%s lines=%d'
+              % (surface.get('media'), len(lines), surf3.get('media'), len(lines3)))
+        if len(lines3) < VISIBLE_MIN:
+            fails.append('the second starting state painted %d visible lines, under the %d floor, so a '
+                         'verdict from it would be a verdict on a smaller surface' % (len(lines3), VISIBLE_MIN))
+        if surf3.get('media') != surface.get('media'):
+            fails.append('the surface moved with the starting state: fresh media=%s, after the language '
+                         'switch media=%s' % (surface.get('media'), surf3.get('media')))
+        if len(lines3) != len(lines):
+            fails.append('the same page painted %d visible lines from a fresh install and %d after the '
+                         'language switch, so the two states are not the same surface'
+                         % (len(lines), len(lines3)))
 
     if fails:
         for f in fails:

@@ -25,7 +25,14 @@ adb shell "setprop ctl.restart zygote" || true
 sleep 25
 echo "--- device locale now: $(adb shell getprop persist.sys.locale)"
 adb install -r apk/*.apk
+# A fresh install is app data with nothing in it. The app creates its own sample project on first load, and
+# a run that starts from a previous run's data is a different starting state - which is exactly what the
+# two-state check inside arabic_check.py exists to compare against.
+adb shell pm clear dev.aethongroup.prism || true
 python3 tools/device/arabic_check.py | tee arabic.txt || echo red > /tmp/gate_rc
+# Both starting states' counts, carried to the RESULT line: a verdict is only worth something if it is the
+# same verdict on the same surface from a fresh install and after a language switch.
+SS=$(grep -m1 '^SURFACE STATES: fresh' arabic.txt || echo 'SURFACE STATES: not printed')
 # A red gate must not cost the second proof. The verdict is remembered and the step still
 # fails on it, but the legal-row capture runs either way: one emulator session is the scarcest
 # thing here, and a run that proves one thing and skips the other spends it twice.
@@ -66,12 +73,12 @@ test -f /tmp/legal_rc && echo "=== the legal row is red (see legalrow.txt)" || t
 # nothing measured (the empty-verdict shape at lines 127-129).
 # The row a person reads first on the run page. Without it the first person to see a red he-IL
 # run tomorrow fixes the gate instead of the strings.
-echo "- this gate is red on the sample project's two English strings (\`PRISM Sample\`, \`IMG\`) until the fill pipeline lands; the gate is not the fault - it now measures the same seeded surface in every run" >> "$GITHUB_STEP_SUMMARY"
-test -s legalrow.txt || { echo "RESULT: COULD-NOT-RUN - the legal row wrote nothing at all (legal rows 0)"; exit 1; }
-test -f /tmp/gate_rc && { echo "RESULT: RED - locale verdict fail, legal row $([ -f /tmp/legal_rc ] && echo fail || echo pass) (locale lines $(grep -c . arabic.txt || true), legal rows $(grep -c 'LEGAL ROW:' legalrow.txt || true))"; exit 1; } || true
-test -f /tmp/legal_rc && { echo "RESULT: RED - locale verdict pass, legal row fail (locale lines $(grep -c . arabic.txt || true), legal rows $(grep -c 'LEGAL ROW:' legalrow.txt || true))"; exit 1; } || true
+echo "- this gate is red on the sample project's two English strings (\`PRISM Sample\`, \`IMG\`) until the fill pipeline lands; the gate is not the fault - it measures the surface from a fresh install and after a language switch and fails if the two counts disagree" >> "$GITHUB_STEP_SUMMARY"
+test -s legalrow.txt || { echo "RESULT: COULD-NOT-RUN - the legal row wrote nothing at all (legal rows 0); $SS"; exit 1; }
+test -f /tmp/gate_rc && { echo "RESULT: RED - locale verdict fail, legal row $([ -f /tmp/legal_rc ] && echo fail || echo pass) (locale lines $(grep -c . arabic.txt || true), legal rows $(grep -c 'LEGAL ROW:' legalrow.txt || true)); $SS"; exit 1; } || true
+test -f /tmp/legal_rc && { echo "RESULT: RED - locale verdict pass, legal row fail (locale lines $(grep -c . arabic.txt || true), legal rows $(grep -c 'LEGAL ROW:' legalrow.txt || true)); $SS"; exit 1; } || true
 # A green must never be reachable by measuring a smaller surface: the verdict's own floor is 60 visible
 # lines, and a read under it is an instrument fault, not a pass. The counts print either way, so a zero
 # reads as "0 of 0" on the row rather than as a quiet success.
-test "$(grep -c . arabic.txt || true)" -ge 60 || { echo "RESULT: COULD-NOT-RUN - the locale read carried $(grep -c . arabic.txt || true) visible lines, under the 60-line floor, so this run measured a surface too small to mean anything"; exit 1; }
-echo "RESULT: GREEN - locale verdict pass, legal row pass (locale lines $(grep -c . arabic.txt || true), legal rows $(grep -c 'LEGAL ROW:' legalrow.txt || true))"
+test "$(grep -c . arabic.txt || true)" -ge 60 || { echo "RESULT: COULD-NOT-RUN - the locale read carried $(grep -c . arabic.txt || true) visible lines, under the 60-line floor, so this run measured a surface too small to mean anything; $SS"; exit 1; }
+echo "RESULT: GREEN - locale verdict pass, legal row pass (locale lines $(grep -c . arabic.txt || true), legal rows $(grep -c 'LEGAL ROW:' legalrow.txt || true)); $SS"
