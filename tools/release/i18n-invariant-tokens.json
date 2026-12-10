@@ -1,0 +1,43 @@
+{
+ "note": "The invariant unit is the proper noun, not the sentence. A locale may translate every word of a string as long as each name below appears in it unchanged. This is what the sweep asserts: a name present and unaltered, not a whole string identical. That works for strings nobody has listed yet, which a whole-string allowlist never could.",
+ "ruled_at": "2026-12-10",
+ "tokens": [
+  "DATUM TECHNOLOGY GROUP",
+  "DATUM HQ",
+  "DATUM",
+  "IDENT",
+  "PRISM",
+  "LUCID AI",
+  "LUCID",
+  "EON",
+  "ORION OS",
+  "ORION",
+  "CORTEX",
+  "FORGE",
+  "REDLINE",
+  "SENTRIX",
+  "APK"
+ ],
+ "excluded": [
+  {
+   "string": "FAQ",
+   "why": "a plain word, not a proper noun. A nav label that says FAQ in Bengali is the thing a reader would notice. If a locale keeps FAQ because that is what its readers say, that is the locale's choice, not a rule."
+  },
+  {
+   "string": "A PRODUCT OF DATUM TECHNOLOGY GROUP",
+   "why": "the sentence localises; only DATUM TECHNOLOGY GROUP is invariant"
+  },
+  {
+   "string": "DATUM PRESENTS",
+   "why": "the sentence localises; only DATUM is invariant"
+  },
+  {
+   "string": "CORTEX ECOSYSTEM",
+   "why": "the sentence localises; only CORTEX is invariant"
+  },
+  {
+   "string": "DATUM GLOBAL",
+   "why": "GLOBAL is a word; only DATUM is invariant"
+  }
+ ]
+}
