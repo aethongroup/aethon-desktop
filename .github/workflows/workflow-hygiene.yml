@@ -58,6 +58,21 @@ jobs:
       - name: No listing is read for a fixed number of pages
         run: python3 tools/ci/lint-pagination.py
 
+  web-release-selftest:
+    # The pair guard in publish-web-release.mjs is what refuses a second tag for one (build, server)
+    # pair - the 9 December fault, where lucid-web-vfb7d905 and lucid-web-vfb7d905-s72227a6 recorded
+    # the same pair with different bytes. Its selftest carried the proof and nothing ran it, so the
+    # proof was a fact about one night rather than about the next publish.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The pair guard still refuses a second tag for one pair
+        run: node tools/release/publish-web-release.mjs --selftest
+
   empty-verdict:
     # Two classes this keeps out, both of them a gate that cannot see what it compares.
     #
