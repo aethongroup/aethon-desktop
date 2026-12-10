@@ -142,6 +142,14 @@ jobs:
           $dist = Join-Path $env:RUNNER_TEMP 'cross\dist'
           $exe = Get-ChildItem $dist -Filter *.exe | Select-Object -First 1
           if (-not $exe) { Write-Host "NO INSTALLER: the cross build produced no exe"; exit 1 }
+          # Which Windows this is, in the row itself. A crash attributed to a product when it belongs to
+          # an image costs a day; on 10 Dec LUCID installed cleanly and EON crashed with 0xC0000005 in the
+          # same sweep of the same runner label, so the label alone is not enough - the build number and
+          # the image version go beside every result.
+          $osBuild = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue)
+          $image = 'label=' + '${{ runner.os }}' + ' os=' + $osBuild.CurrentBuildNumber + '.' + $osBuild.UBR + ' name=' + $osBuild.ProductName + ' display=' + $osBuild.DisplayVersion
+          $imgVer = $env:ImageVersion; if (-not $imgVer) { $imgVer = 'unstated' }
+          Write-Host ("IMAGE " + $image + " image_version=" + $imgVer)
           Write-Host "installer: $($exe.FullName) $($exe.Length) bytes (EON app, ${{ inputs.script_shape }} script shape)"
           Write-Host "sha256 $((Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower())"
           $installed = 0; $crashed = @()
@@ -165,7 +173,7 @@ jobs:
             if ($p.ExitCode -eq 0) { $installed++ } else { $crashed += "run ${r} exit 0x$('{0:X8}' -f $p.ExitCode)" }
             Get-Process | Where-Object { $_.ProcessName -like '*EON*' } | Stop-Process -Force -ErrorAction SilentlyContinue
           }
-          Write-Host "COUNT: $installed of $n installed"
+          Write-Host ("COUNT: " + $installed + " of " + $n + " installed on " + $image + " image_version=" + $imgVer)
           if ($crashed.Count -gt 0) { Write-Host "FAILURES: $($crashed -join '; ')" }
           # A zero is a result, not a pass. This step used to print "COUNT: 0 of 8" and exit 0, so every
           # arm could come back silently zero under a green run. The count is the measurement; the exit
