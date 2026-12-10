@@ -106,6 +106,24 @@ public class MainActivity extends Activity {
     // until it has content, and the system splash stays up until then: the
     // start is one cream screen and then the store, never a black flash.
     private volatile boolean pageCommitted;
+    // The page's own word that its first real render is on screen - not that it painted. The first
+    // paint of this page is the skeleton: the page's boxes and empty rows, drawn before the session
+    // and the store's data arrive. Holding the splash to the first paint therefore let the skeleton
+    // through, which is what frame f07 of run 48451083426 photographed (#15191e, 219 colours, one
+    // frame after the mark, before the full page at #11161d, 3382 colours). The page calls
+    // AlmahdyProbe.ready() at the moment it takes its own ground off, and that is what the opening
+    // now waits for, on both the platform splash and the cover below API 31.
+    //
+    // SPLASH_CAP_MS covers this flag exactly as it covers the commit: a page that never signals, a
+    // bridge that never reaches it and a page that signals too late all end at the same cap. A hold
+    // that can only ever wait is the same fault as a check that can only ever pass.
+    private volatile boolean contentReady;
+    /** One opening per launch, whoever ends it: the page's signal, or the cap. */
+    private volatile boolean revealed;
+    /** Gate hook: a launch that must behave like a page which never signals, to prove the cap. */
+    private volatile boolean ignoreContentReady;
+    /** The cap on the opening, in one place: the splash cannot outlast this, whatever the page says. */
+    private static final long SPLASH_CAP_MS = 2500;
     // A cream sheet over the WebView until the page has content. The WebView
     // stays visible (so it keeps compositing); the sheet is what the eye sees
     // instead of its black first surface.
@@ -123,12 +141,41 @@ public class MainActivity extends Activity {
         public void report(String line) {
             Log.i(TAG, "probe=" + line);
         }
+
+        /**
+         * The page's first real render is on screen. The page calls this once, at the moment it takes
+         * its opening ground off, two frames later so the wrapper never lifts onto a page that has been
+         * emptied and not yet drawn. A browser never reaches this: it has no bridge.
+         */
+        @JavascriptInterface
+        public void ready() {
+            if (ignoreContentReady) {
+                // The gate's second direction. It has to be a real launch with a real page and the
+                // signal actually arriving, or the cap is proved by an argument instead of a device.
+                Log.i(TAG, "content ready ignored by request ms="
+                        + (SystemClock.uptimeMillis() - createdMs));
+                return;
+            }
+            contentReady = true;
+            Log.i(TAG, "content ready ms=" + (SystemClock.uptimeMillis() - createdMs)
+                    + " painted=" + pageCommitted);
+            // This arrives on the WebView's JavaScript bridge thread, and the reveal takes views off
+            // the tree and starts an animation: it belongs on the thread that owns them.
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    maybeReveal();
+                }
+            });
+        }
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         createdMs = SystemClock.uptimeMillis();
+        ignoreContentReady = getIntent() != null
+                && getIntent().getBooleanExtra("aethon_ignore_content_ready", false);
         pageBg = String.format("#%06x", 0xFFFFFF
                 & androidx.core.content.ContextCompat.getColor(this, R.color.splash_bg));
         Log.i(TAG, "oncreate start, cold=" + (savedInstanceState == null));
@@ -266,8 +313,14 @@ public class MainActivity extends Activity {
                             + " url=" + url);
                 }
                 pageCommitted = true;
-                revealPage();
-                Log.i(TAG, "page shown ms=" + (SystemClock.uptimeMillis() - createdMs));
+                if (!contentReady) {
+                    // Not an error and not a wait with no end: the cap below ends it either way. It is
+                    // logged so a run can say which of the two ended the opening, and how long the
+                    // page took to get from its first paint to its first real screen.
+                    Log.i(TAG, "page painted ms=" + (SystemClock.uptimeMillis() - createdMs)
+                            + ", holding the opening until the page says it has content");
+                }
+                maybeReveal();
             }
 
             @Override
@@ -328,13 +381,20 @@ public class MainActivity extends Activity {
         web.postDelayed(new Runnable() {
             @Override
             public void run() {
-                if (!pageCommitted) {
-                    Log.i(TAG, "page shown without a commit signal, after 2.5 s");
-                    pageCommitted = true;
-                    revealPage();
+                if (revealed) {
+                    return;
                 }
+                // The cap, covering both signals. A page that never paints, a page that paints and
+                // never says it has content, and a bridge that never reaches it all end here, on
+                // time. The line says which signals had arrived, so the cap cannot be mistaken for
+                // the page's own word in a later reading of the log.
+                Log.i(TAG, "page shown at the cap, after " + SPLASH_CAP_MS + " ms: painted="
+                        + pageCommitted + " content=" + contentReady);
+                pageCommitted = true;
+                contentReady = true;
+                revealPage();
             }
-        }, 2500);
+        }, SPLASH_CAP_MS);
 
         // The release check is a network call; it waits until the store is on
         // screen instead of competing with the first paint.
@@ -1115,10 +1175,24 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** The opening ends when the page has painted and said it has content - or at the cap. */
+    private void maybeReveal() {
+        if (pageCommitted && contentReady) {
+            revealPage();
+        }
+    }
+
     /**
      * Take the cream sheet off the WebView once the page has drawn.
      */
     private void revealPage() {
+        if (revealed) {
+            // One opening per launch. Before this, every commit that came after the first - the back
+            // probe's navigation is one - ran the reveal again and wrote the marker again, so a later
+            // reader could take the second instant for the opening's own.
+            return;
+        }
+        revealed = true;
         final View c = cover;
         cover = null;
         // Armed here, before the branch below, and not after it. Run 48451083426 logged the reveal
@@ -1261,11 +1335,14 @@ public class MainActivity extends Activity {
                     new androidx.core.splashscreen.SplashScreen.KeepOnScreenCondition() {
                         @Override
                         public boolean shouldKeepOnScreen() {
-                            return !pageCommitted
-                                    && SystemClock.uptimeMillis() - createdMs < 12000;
+                            // Both signals, and the cap over both: the splash is held until the page
+                            // has painted and said it has content, and never past SPLASH_CAP_MS - so
+                            // the hold cannot outlive the cap even if the timed post never runs.
+                            return !(pageCommitted && contentReady)
+                                    && SystemClock.uptimeMillis() - createdMs < SPLASH_CAP_MS;
                         }
                     });
-            Log.i(TAG, "splash held until the page draws");
+            Log.i(TAG, "splash held until the page says it has content, capped at " + SPLASH_CAP_MS + " ms");
         } catch (Throwable t) {
             Log.i(TAG, "splash could not be held: " + t);
         }

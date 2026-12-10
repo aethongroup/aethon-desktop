@@ -1602,6 +1602,78 @@ adb pull /sdcard/almahdy-home.png ev/almahdy-3-home.png || true
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 2
 
+# --- the opening ends on the page's own word, and the cap covers it when that word never comes
+# The opening now waits for the page to say its first real render is on screen, not merely that it
+# painted: this page's first paint is its skeleton, which is what frame f07 of run 48451083426
+# photographed (#15191e, 219 colours, one frame after the mark, before the full page at #11161d,
+# 3382 colours). Two launches, because a hold that can only ever wait is the same fault as a check
+# that can only ever pass: one where the page signals, one where the signal is suppressed on the
+# device and the cap has to end it.
+echo "--- the opening: the page's own content signal, and the cap that covers it"
+CR_TAG=ALMAHDY:I
+
+# Direction one: the page signals. The reveal must follow the signal, not the cap.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" >/tmp/cr-start.txt 2>&1 || true
+CR_WAITS=0
+while [ "$CR_WAITS" -lt 60 ]; do
+  if adb logcat -d -s "$CR_TAG" 2>/dev/null | grep -qE 'platform splash is released ms=|cover fade starts ms='; then break; fi
+  CR_WAITS=$((CR_WAITS + 1))
+  sleep 0.25
+done
+adb logcat -d -s "$CR_TAG" >/tmp/cr-log.txt 2>/dev/null || true
+echo "content-ready: waited ${CR_WAITS} x 250 ms for the reveal line"
+grep -E 'pagepaint ms=|page painted ms=|content ready ms=|page shown at the cap|platform splash is released|cover fade starts|splash held until' /tmp/cr-log.txt | sed 's/^/content-ready: /' || true
+CR_NUM() { grep -m1 -oE "$1" /tmp/cr-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
+CR_READY=$(CR_NUM 'content ready ms=[0-9]+')
+CR_PAINT=$(CR_NUM 'pagepaint ms=[0-9]+')
+CR_CAP=$(grep -c 'page shown at the cap' /tmp/cr-log.txt 2>/dev/null || true)
+CR_CAP=${CR_CAP:-0}
+CR_REVEAL=$(CR_NUM '(platform splash is released|cover fade starts) ms=[0-9]+')
+echo "content-ready: painted=${CR_PAINT:-none} ms, page said content at ${CR_READY:-none} ms, opening ended at ${CR_REVEAL:-none} ms, cap ended it ${CR_CAP} time(s)"
+if [ -z "$CR_REVEAL" ]; then
+  row COULD-NOT-MEASURE "the opening: the app's log carried no reveal line in 15 s, so nothing here says whether the opening ended at all (painted=${CR_PAINT:-none} ms, content=${CR_READY:-none} ms)"
+elif [ -z "$CR_READY" ]; then
+  row FAIL "the opening: the page never said it had content, so the cap ended it at ${CR_REVEAL} ms and the skeleton is what shows behind the mark - the page's own signal did not reach the wrapper"
+elif [ "$CR_CAP" -gt 0 ]; then
+  row FAIL "the opening: the cap ended it at ${CR_REVEAL} ms although the page only said it had content at ${CR_READY} ms - the page is slower than the 2500 ms cap, so the skeleton still shows for $((CR_READY - CR_REVEAL)) ms"
+elif [ "$CR_REVEAL" -ge "$CR_READY" ]; then
+  row PASS "the opening ended on the page's own word: it said it had content at ${CR_READY} ms, the opening ended at ${CR_REVEAL} ms, $((CR_REVEAL - CR_READY)) ms later, before the 2500 ms cap (the page painted at ${CR_PAINT:-none} ms, and this row is the distance from the signal, not from the paint)"
+else
+  row FAIL "the opening ended at ${CR_REVEAL} ms, before the page said it had content at ${CR_READY} ms - something other than the page's signal ended it"
+fi
+
+# Direction two: the signal is suppressed on the device, so the cap has to end the opening. This is
+# the launch that fails if the hold can only ever wait.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" --ez aethon_ignore_content_ready true >/tmp/cr-cap-start.txt 2>&1 || true
+CR_CAP_WAITS=0
+while [ "$CR_CAP_WAITS" -lt 60 ]; do
+  if adb logcat -d -s "$CR_TAG" 2>/dev/null | grep -qE 'platform splash is released ms=|cover fade starts ms='; then break; fi
+  CR_CAP_WAITS=$((CR_CAP_WAITS + 1))
+  sleep 0.25
+done
+adb logcat -d -s "$CR_TAG" >/tmp/cr-cap-log.txt 2>/dev/null || true
+echo "content-ready cap: waited ${CR_CAP_WAITS} x 250 ms for the reveal line"
+grep -E 'content ready ignored by request|page shown at the cap|platform splash is released|cover fade starts' /tmp/cr-cap-log.txt | sed 's/^/content-ready cap: /' || true
+CP_NUM() { grep -m1 -oE "$1" /tmp/cr-cap-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
+CP_IGNORED=$(CP_NUM 'content ready ignored by request ms=[0-9]+')
+CP_REVEAL=$(CP_NUM '(platform splash is released|cover fade starts) ms=[0-9]+')
+CP_CAP=$(grep -c 'page shown at the cap' /tmp/cr-cap-log.txt 2>/dev/null || true)
+CP_CAP=${CP_CAP:-0}
+echo "content-ready cap: signal arrived and was suppressed at ${CP_IGNORED:-never} ms, opening ended at ${CP_REVEAL:-none} ms, cap line ${CP_CAP} time(s)"
+if [ -z "$CP_REVEAL" ]; then
+  row FAIL "the cap: the opening never ended - no reveal line in 15 s with the page's signal suppressed, so a page that cannot say it has content leaves the splash up with nothing to stop it"
+elif [ "$CP_REVEAL" -lt 2000 ]; then
+  row FAIL "the cap: the opening ended at ${CP_REVEAL} ms with the page's signal suppressed, which is before the 2500 ms cap - so what ended it was not the cap, and this launch did not test what it says it tests (the suppression arrived at ${CP_IGNORED:-never} ms)"
+elif [ "$CP_REVEAL" -gt 4500 ]; then
+  row FAIL "the cap: the opening ended at ${CP_REVEAL} ms with the page's signal suppressed - the cap is 2500 ms and this run gave it 2000 ms of slack, so the wait outlived its own bound"
+else
+  row PASS "the cap ended the opening at ${CP_REVEAL} ms with the page's signal suppressed on the device (the suppression line arrived at ${CP_IGNORED:-never} ms): the hold cannot wait forever, and its bound is 2500 ms plus the launch's own main-thread work"
+fi
+
 echo "--- anr sweep for the whole session"
 # Same shape as the cold-start check: both buffers print the exit code and line count they were
 # read with, so a read that never happened cannot be reported as a clean buffer.
