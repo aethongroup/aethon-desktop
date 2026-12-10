@@ -58,6 +58,27 @@ why_left() { # <label>
   echo "    focused window: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
 }
 sig() { python3 nur-android-src/gate/screen.py --signature "$1" 2>/dev/null; }
+# The home page is read until two readings two seconds apart agree, and every reading is printed. The
+# 10 Dec run compared against a home page captured mid-render - home.xml came out at n=33 while the same
+# page settled at n=100 after back - so the row called a page that HAD returned home a failure. One
+# sample is never the state, in either direction.
+settled_sig() { # <name> <outfile>; sets SETTLED_SIG and SETTLED_N
+  local name=$1 out=$2 prev="" cur="" i
+  SETTLED_N=0
+  for i in 1 2 3 4; do
+    dump_ui "$out"
+    cur=$(sig "$out")
+    SETTLED_N=$i
+    echo "    $name read $i: ${cur:-nothing}"
+    if [ "$i" -gt 1 ] && [ -n "$cur" ] && [ "$cur" = "$prev" ]; then SETTLED_SIG=$cur; return 0; fi
+    prev=$cur
+    sleep 2
+  done
+  # Never settled: the last two readings are named and the caller decides, it does not inherit a number.
+  SETTLED_SIG=$cur
+  echo "    $name never settled across $SETTLED_N readings; the last two were ${prev:-nothing} and ${cur:-nothing}"
+  return 1
+}
 # A window list that could not be read is not "the app is not in front". The probe is the instrument,
 # so it records whether it managed to look at all, and the rows below say NOT MEASURED rather than FAIL
 # when it did not. FOCUS_READ is set on every call.
@@ -226,8 +247,15 @@ elif [ "$PAGE_OK" = 0 ]; then
   echo "    a relaunch that cannot come back is not a verdict about back: this row exits could-not-measure"
 fi
 dump_page ev/home.xml
-HOME_SIG=$(sig ev/home.xml)
-echo "    home page: $HOME_SIG"
+if settled_sig "home page" ev/home.xml; then
+  HOME_SIG=$SETTLED_SIG
+  HOME_READINGS=$SETTLED_N
+  echo "    home page: $HOME_SIG (judged on the last two of $HOME_READINGS readings)"
+else
+  HOME_SIG=$SETTLED_SIG
+  HOME_READINGS=$SETTLED_N
+  echo "    home page: $HOME_SIG (never settled across $HOME_READINGS readings - compared as the last one read)"
+fi
 BACK_RC=0
 # A loop that breaks before its first round leaves BACK_RC at 0, and 0 is the pass code: the first
 # version of this row printed "PASS: two round trips" for a relaunch that never came back and zero
@@ -266,7 +294,12 @@ for round in 1 2; do
     BACK_RC=1; break
   fi
   adb shell input keyevent KEYCODE_BACK; sleep 4
-  dump_ui "ev/back-$round.xml"
+  if settled_sig "back from the story" "ev/back-$round.xml"; then
+    BACK_SIG=$SETTLED_SIG
+  else
+    BACK_SIG=$SETTLED_SIG
+    echo "  round $round: NOTE - the page after back never settled; comparing the last reading taken"
+  fi
   left_app "back-$round" 4; LEFT=$?
   case "$LEFT" in
     0) : ;;
@@ -276,8 +309,13 @@ for round in 1 2; do
     *) echo "  round $round: NOT MEASURED - the window list could not be read across the reads above, so whether back left the app was not measured"
        BACK_RC=4; break ;;
   esac
-  if [ "$(sig "ev/back-$round.xml")" != "$HOME_SIG" ]; then
+  if [ "${BACK_SIG:-}" != "$HOME_SIG" ]; then
     echo "  round $round: FAIL - back from a story did not return to the home page"
+    echo "    home was:  $HOME_SIG (from $HOME_READINGS readings)"
+    echo "    back gave: ${BACK_SIG:-nothing} (from ${SETTLED_N:-0} readings)"
+    # The app prints its own route on every back; naming it here means the next reader can tell a
+    # different page from the same page rendered differently without re-running anything.
+    echo "    route after back, from the app's own log: $(cat /tmp/nur-back.log /tmp/nur-relaunch.log 2>/dev/null | grep -m1 -oE 'history=[^ ]+ canBack=[a-z]+' || echo 'not in this log')"
     BACK_RC=1; break
   fi
   echo "  round $round: PASS - the card opened a story and back returned to the same home page"
