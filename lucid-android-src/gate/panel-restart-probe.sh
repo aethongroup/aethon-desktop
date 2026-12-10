@@ -47,19 +47,44 @@ import sys, xml.etree.ElementTree as ET
 try:
     t = ET.parse(sys.argv[1]).getroot()
 except Exception:
-    print(""); raise SystemExit(0)
+    # Not an empty panel: an unreadable dump. Saying nothing here made a broken read look like a panel
+    # with no text on it, which is the same defect as the tap above, one line further down.
+    print("<the dump could not be parsed, so this is not what the panel says>"); raise SystemExit(0)
 print(" | ".join((n.get("text") or "") for n in t.iter("node") if (n.get("text") or "").strip()))
 PY
 }
+# A tap is a reading, and a reading has to be able to say it could not be taken. panel-tap.py's exit
+# status is the difference between "searched and it is not there" (4) and "could not read the dump" (2
+# for a usage error, 3 for a dump it could not parse, anything else for a crash). Before this the probe
+# threw that status away with 2>/dev/null and treated both as "not on screen", so a python failure looked
+# exactly like a panel with no such control and the row blamed the app for the instrument's blindness.
+# 0 found (the point is on stdout), 4 searched and not on screen, 3 could not measure.
+tap_point() { # dumpfile label errfile
+  local xy rc
+  xy=$(python3 lucid-android-src/gate/panel-tap.py "$1" "$2" 2>"$3")
+  rc=$?
+  case "$rc" in
+    0) if [ -n "${xy:-}" ]; then printf '%s' "$xy"; return 0; fi
+       echo "panel-tap.py exited 0 and printed no point, so the tap it found has no coordinates" >> "$3"
+       return 3 ;;
+    4) return 4 ;;
+    *) return 3 ;;
+  esac
+}
+
 tap_label() { # label
-  local label="$1" i xy
+  local label="$1" i xy rc
   for i in 1 2 3 4; do
     if dump_ui "$OUT/ui-$i.xml"; then
-      xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-$i.xml" "$label" 2>"$OUT/tap-$i.txt")
-      if [ -n "${xy:-}" ]; then
+      xy=$(tap_point "$OUT/ui-$i.xml" "$label" "$OUT/tap-$i.txt"); rc=$?
+      if [ "$rc" -eq 0 ]; then
         note "$(elapsed) tapping '$label' at $xy ($(tr -d '\n' < "$OUT/tap-$i.txt"))"
         adb_t shell input tap $xy
         return 0
+      fi
+      if [ "$rc" -ne 4 ]; then
+        note "$(elapsed) COULD NOT MEASURE whether '$label' is on the panel: panel-tap.py could not read the dump (exit $rc): $(tr -d '\n' < "$OUT/tap-$i.txt" | cut -c1-200)"
+        return 3
       fi
     fi
     adb_t shell input swipe 540 1500 540 600 250 >/dev/null 2>&1
@@ -70,6 +95,24 @@ tap_label() { # label
 shot() { adb_t exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; note "$(elapsed) shot $1.png ($(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes)"; }
 service_bound() { adb_t shell dumpsys accessibility 2>/dev/null | grep -qi "LucidControlService"; }
 panel_in_front() { case "$(focus)" in *"$PKG"*) return 0 ;; esac; return 1; }
+
+if [ "${1:-}" = "--selftest" ]; then
+  # The three answers have to be three answers: found, searched-and-not-there, could-not-look. A guard
+  # that cannot be shown to refuse is not a guard, so each case is planted here.
+  rc=0; T=$(mktemp -d)
+  printf '%s' '<?xml version="1.0" encoding="UTF-8"?><hierarchy><node text="Allow" clickable="true" bounds="[10,10][110,110]"/></hierarchy>' > "$T/allow.xml"
+  printf '%s' '<?xml version="1.0" encoding="UTF-8"?><hierarchy><node text="Deny" clickable="true" bounds="[10,10][110,110]"/></hierarchy>' > "$T/deny.xml"
+  got=$(tap_point "$T/allow.xml" "Allow" "$T/e1")
+  { [ $? -eq 0 ] && [ -n "$got" ]; } || { echo "SELFTEST FAIL: a dump with Allow on it was not read as found"; rc=1; }
+  tap_point "$T/deny.xml" "Allow" "$T/e2" >/dev/null
+  [ $? -eq 4 ] || { echo "SELFTEST FAIL: a dump without Allow was not read as searched-and-not-there (exit 4)"; rc=1; }
+  tap_point "$T/missing.xml" "Allow" "$T/e3" >/dev/null
+  [ $? -eq 3 ] || { echo "SELFTEST FAIL: a dump that could not be read was not reported as could-not-measure (exit 3)"; rc=1; }
+  [ -s "$T/e3" ] || { echo "SELFTEST FAIL: the failure's own stderr was discarded instead of kept"; rc=1; }
+  rm -rf "$T"
+  [ "$rc" -eq 0 ] && echo "SELFTEST PASS: found, searched-and-not-there and could-not-measure are three different answers, and a failure keeps its stderr"
+  exit "$rc"
+fi
 
 [ -f "$APK" ] || { echo "COULD-NOT-RUN: no APK at $APK, so there is nothing to install and nothing was measured."; exit 3; }
 echo "== install"
@@ -100,6 +143,7 @@ adb_t logcat -c >/dev/null 2>&1
 TASK_START=$(date +%s)
 tap_label "Start the task" || { echo "COULD-NOT-RUN: 'Start the task' is not on the panel, so no task could be started and nothing was measured."; exit 3; }
 IN_FLIGHT=no
+TAP_UNMEASURED=no
 for i in $(seq 1 20); do
   sleep 1
   # A runtime permission dialog is not a task. Run 48492984989 tapped Start and landed on
@@ -108,15 +152,20 @@ for i in $(seq 1 20); do
   # in case the app asks for anything else the first time it runs a task.
   if dump_ui "$OUT/ui-inflight-$i.xml"; then
     if adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -q permissioncontroller; then
-      xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-inflight-$i.xml" "Allow" 2>/dev/null)
-      if [ -n "${xy:-}" ]; then note "$(elapsed) a permission dialog was in front; tapped Allow at $xy"; adb_t shell input tap $xy; sleep 1; fi
+      xy=$(tap_point "$OUT/ui-inflight-$i.xml" "Allow" "$OUT/tap-allow-$i.txt"); rc=$?
+      case "$rc" in
+        0) note "$(elapsed) a permission dialog was in front; tapped Allow at $xy"; adb_t shell input tap $xy; sleep 1 ;;
+        4) note "$(elapsed) a permission dialog was in front and 'Allow' was not on it: panel-tap.py searched the dump and did not find it" ;;
+        *) note "$(elapsed) COULD NOT MEASURE the permission dialog: panel-tap.py could not read $OUT/ui-inflight-$i.xml (exit $rc), so whether Allow was on screen is not known: $(tr -d '\n' < "$OUT/tap-allow-$i.txt" | cut -c1-200)"
+           TAP_UNMEASURED=yes ;;
+      esac
     fi
   fi
   if adb_t logcat -d 2>/dev/null | grep -q "step 2/4"; then IN_FLIGHT=yes; break; fi
 done
 TASK_PID=$(pid_now)
 note "$(elapsed) task in flight: ${IN_FLIGHT} (pid ${TASK_PID:-none}, focus: $(focus))"
-[ "$IN_FLIGHT" = yes ] || { echo "COULD-NOT-RUN: the task never reached step 2/4, so there was no running task to kill and nothing was measured."; exit 3; }
+[ "$IN_FLIGHT" = yes ] || { echo "COULD-NOT-RUN: the task never reached step 2/4, so there was no running task to kill and nothing was measured.$([ "$TAP_UNMEASURED" = yes ] && echo ' A permission dialog was in front at least once and whether Allow was on it could not be measured, so the reason this task did not start is not known.')"; exit 3; }
 shot probe-task-running
 
 adb_t root >/dev/null 2>&1
