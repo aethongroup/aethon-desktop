@@ -134,6 +134,11 @@ async function main() {
     return 1;
   }
   out('step settled as: ' + JSON.stringify({ event: settled.event, status: settled.status, state: settled.state, code: settled.code, summary_ar: settled.summary_ar }));
+  // What the step actually read off the screen, separated from its own fixed sentence: the summary is
+  // "<sentence> - <the text it read>", so the part after the dash is the reading. Printed either way, so a
+  // missing Arabic pack is a line in this log rather than an absence someone has to infer.
+  const readText = String(settled.summary_ar || '').split(' - ').slice(1).join(' - ');
+  out('arabic read from the screen: ' + (readText ? readText : '(none; the step\'s sentence says why: ' + String(settled.summary_ar || '') + ')'));
   out('events the card would have shown: ' + events.map((e) => e.event || '?').join(', '));
 
   // The effect on the machine: a PNG the agent wrote while operating it. The path is the agent's own.

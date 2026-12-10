@@ -53,6 +53,29 @@ jobs:
           # check rather than a missing one.
           git checkout origin/main -- tools
           ls -l tools/release/
+      # Arabic OCR is an optional Windows feature and this image does not carry it, so on run 48665627264 the
+      # screenshot step captured the screen and read nothing: "حزمة OCR العربي مش متسطبة على الجهاز ده".
+      # The runner is already elevated, so the pack is installed here, and the probe that says whether it
+      # landed is the same probe the agent reads with - Add-WindowsCapability reported success without the
+      # pack on run 48434863904, so its exit code is printed and never trusted. This step does not fail the
+      # build: whether the row could read Arabic is the row's own line, printed either way.
+      - name: Make the Arabic OCR pack available, and ask the probe that will read
+        shell: pwsh
+        run: |
+          git fetch --depth=1 origin main
+          git checkout origin/main -- lucid-desk-agent-src
+          $probe = 'lucid-desk-agent-src/ps/ocr-install.ps1'
+          $before = (pwsh -NoProfile -File $probe -Check | ConvertFrom-Json)
+          Write-Host "ocr probe before: $($before | ConvertTo-Json -Compress)"
+          if (-not $before.ok) {
+            $cap = 'Language.OCR~~~ar-SA~0.0.1.0'
+            Write-Host "installing $cap"
+            Add-WindowsCapability -Online -Name $cap
+            Write-Host "Add-WindowsCapability exit: $LASTEXITCODE (printed, not trusted)"
+          }
+          $after = (pwsh -NoProfile -File $probe -Check | ConvertFrom-Json)
+          Write-Host "ocr probe after: $($after | ConvertTo-Json -Compress)"
+          if (-not $after.ok) { Write-Host "COULD NOT MEASURE: no ar-SA OCR engine on this runner, so the row below cannot show Arabic read off the screen" }
       - name: Build the Windows installer, read the real UI and publish
         shell: bash
         env:
