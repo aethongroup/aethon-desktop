@@ -227,3 +227,21 @@ And a row can hide it by excluding the element instead of judging it. Those ten 
 the Arabic gate as "project data", which subtracted the two real defects along with the eight correct
 translations: an exclusion is a claim that the thing behind it is not a defect, so the claim has to come
 from the product's source, not from how the words read to whoever is looking at the screen.
+
+## 12. Two counts of one page say which surface they are on
+
+A row that prints two numbers without naming what each one counts invites a reader to add them up, and the
+sum is nonsense: 97 visible lines that contained 107 lines in Arabic script and 62 still in English, all
+from one run of the PRISM Arabic gate on 2026-12-10. Nothing was wrong with the page. The 97 came from
+innerText and the other two from per-node provenance, and the row printed them side by side as if they
+described the same thing.
+
+So every count names its surface, in the row, and a count that leaves elements out says what it left out:
+"97 visible lines (innerText) | over their 288 counted text node(s)", "296 text node(s) painted, 288
+counted; the 8 left out are the elements named above", "painted nodes=296". And when the counts are not a
+partition - a mixed line counted in two categories, a node in none - the row says that too, because the
+alternative is a reader who finds the arithmetic impossible and stops trusting every number in the row.
+
+The test is one a reader can run without the source: take the numbers on the row, add and subtract them,
+and see whether the result could be true. If it could not, the row is wrong even when every individual
+number is right.
