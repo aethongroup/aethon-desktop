@@ -57,6 +57,19 @@ belongs before that step or it is decoration. This is the sibling of "a check ma
 verdict": that one is about a row that reads nothing and calls it a pass, this one about a row that runs too
 late to read anything at all.
 
+## A fix that resolves the environment belongs in one place
+
+When a fix is "resolve which environment I am in", it has to be one place both scripts ask. A script that
+resolves it correctly and then calls a neighbour that does not has moved the fault, not fixed it.
+
+ORION's ship is the case: `ship.sh` learned to use the bare mirror on an agent's machine and the checkout's own
+`.git` on a runner, and then called `tools/commit-build.sh`, which still had `GIT_DIR=/downloads/orion-web.git`
+hardcoded. The run passed every gate and died at the first git command of the build commit. Two scripts, one
+assumption, fixed one file at a time - and the second file was only found because a run happened to reach it.
+
+The rule: when an environment assumption is found, grep the tree for the assumption, not just the file the
+traceback named. Every hit gets the same resolution or a stated reason it cannot occur on a runner.
+
 ## Dumps and probes
 
 Shared rule 23. `uiautomator dump` waits for idle; put it under a hard timeout, prefer `--compressed`, and
