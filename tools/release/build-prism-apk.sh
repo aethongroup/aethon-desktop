@@ -35,7 +35,10 @@ tar xzf "$PAYLOAD" -C "$W/payload"
 PAYLOAD_SHA=$(sha256sum "$PAYLOAD" | cut -d' ' -f1)
 echo "payload tarball sha256 $PAYLOAD_SHA"
 
-ENTRY=$(find "$W/payload" -path '*/app/index.html' | head -1)
+# `|| true` on the three find-driven lookups below: find exits 1 when the start path is missing, and
+# under set -e with pipefail that killed the script before the test beneath each one could say what was
+# missing - the payload with no app/index.html, the runner with no gradle, the build with no APK.
+ENTRY=$(find "$W/payload" -path '*/app/index.html' 2>/dev/null | head -1 || true)
 if [ -z "$ENTRY" ]; then
   echo "FAIL: the payload has no app/index.html. The wrapper loads file:///android_asset/index.html,"
   echo "      so it copies the payload's app/ directory into assets/. Top of the payload:"
@@ -68,12 +71,12 @@ sed -i "s/versionCode [0-9]\+/versionCode $CODE/; s/versionName '[^']*'/versionN
 cd "$WRAP"
 export ANDROID_HOME=$SDK JAVA_HOME=$JAVA
 export PATH="$JAVA/bin:$PATH"
-GRADLE=$(find "$HOME/.gradle/wrapper/dists" -maxdepth 6 -path '*/bin/gradle' -type f 2>/dev/null | head -1)
+GRADLE=$(find "$HOME/.gradle/wrapper/dists" -maxdepth 6 -path '*/bin/gradle' -type f 2>/dev/null | head -1 || true)
 [ -n "$GRADLE" ] || GRADLE=$(command -v gradle || true)
 [ -n "$GRADLE" ] || { echo "FAIL: no gradle launcher found"; exit 1; }
 "$GRADLE" -q --no-daemon assembleRelease
 
-APK=$(find . -path '*outputs/apk/release/*.apk' | head -1)
+APK=$(find . -path '*outputs/apk/release/*.apk' 2>/dev/null | head -1 || true)
 [ -n "$APK" ] || { echo "FAIL: gradle produced no release APK"; exit 1; }
 
 OUT=$W/readback
