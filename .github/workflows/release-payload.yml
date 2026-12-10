@@ -185,6 +185,26 @@ jobs:
           fi
           echo "SITE_BUILD_AT_PACK=$LIVE" >> "$GITHUB_ENV"
 
+      # THIS RUNS BEFORE THE FRESHNESS COMPARISON, ON PURPOSE (10 Dec). The deploy stamps the tree inside
+      # its own runner and does not commit the stamp back, so the committed sw.js carries the id of the
+      # last commit that touched it - v3fffd7b - while the site serves the id the tree's bytes derive,
+      # v1bfc5fa. Comparing the committed number to the site compares a value nobody ships, and 48585228300
+      # went red on exactly that after a deploy that had worked. The stamp is derived from the content, by
+      # the same tool the deploy uses, so this is the same instrument measuring both sides - not a looser
+      # one. The file-by-file comparison below still proves the bytes, and still refuses on any difference.
+      - name: The bundled shell carries the id of the content it is packed from
+        shell: bash
+        if: inputs.product == 'lucid'
+        run: |
+          set -e
+          node tests/build-id-invariant.mjs --dir "$WEBDIR"
+          B=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR")
+          node tools/release/lucid-stamp.mjs --dir "$WEBDIR" --build "$B"
+          GOT=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR")
+          test "$GOT" = "$B" || { echo "FAIL: the web tree hashes to $GOT after being stamped $B"; exit 1; }
+          echo "$WEBDIR now carries $B, the id of $(git rev-parse --short HEAD)"
+
+
       - name: What this payload packs must be what the site serves, file for file
         shell: bash
         # Only where products.json names a web tree: a payload that packs none has nothing to compare, and a
@@ -199,19 +219,6 @@ jobs:
             3) echo "::warning::NOT MEASURED: the deployment could not be read, so this payload is not checked against it (reason above). Publishing unmeasured." ;;
             *) echo "::error::payload-freshness.sh exited $rc, which is not one of its three endings"; exit 1 ;;
           esac
-
-      - name: The bundled shell carries the id of the content it is packed from
-        shell: bash
-        if: inputs.product == 'lucid'
-        run: |
-          set -e
-          node tests/build-id-invariant.mjs --dir "$WEBDIR"
-          B=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR")
-          node tools/release/lucid-stamp.mjs --dir "$WEBDIR" --build "$B"
-          GOT=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR")
-          test "$GOT" = "$B" || { echo "FAIL: the web tree hashes to $GOT after being stamped $B"; exit 1; }
-          echo "$WEBDIR now carries $B, the id of $(git rev-parse --short HEAD)"
-
 
       - name: Make the payload
         shell: bash
