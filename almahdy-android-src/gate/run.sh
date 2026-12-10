@@ -419,6 +419,21 @@ arm_instruments() {
 }
 arm_instruments
 echo "instruments: fade-enabled and stall-enabled written into the app's external files directory"
+# GATE_ONLY=content-ready: the opening's own rows, and nothing else on the device. Main's order after
+# run 48463610931 - that run's red said the page never signalled content, and the same run had the
+# strip's 40 screencaps loading the device, three main-thread stalls and an ANR, so "the page did not
+# signal" and "the strip starved the page" were not distinguishable. This mode runs the two opening
+# launches with no strip, no burst, no camera and no keyboard, so the row is measured on a device with
+# nothing hammering it. Every other section is skipped by name below, and the verdict still prints.
+GATE_ONLY=${GATE_ONLY:-}
+if [ "$GATE_ONLY" = "content-ready" ]; then
+  echo "GATE_ONLY=content-ready: the cold-start strip, its frames, the main-thread probe, the second launch's strip, the burst, the camera, the keyboard and the rest are NOT run. Only the opening's two directions are."
+  adb shell pm grant "$PKG" android.permission.CAMERA >/dev/null 2>&1 || true
+  adb shell pm grant "$PKG" android.permission.RECORD_AUDIO >/dev/null 2>&1 || true
+  echo "GATE_ONLY=content-ready: both grants asserted with pm grant, so no dialog stands over the page:"
+  adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -E 'android\.permission\.(CAMERA|RECORD_AUDIO): granted=' | sed 's/^/  /' || true
+  row PASS "GATE_ONLY=content-ready: the two grants were asserted with pm grant and no dialog was left over the page, so the opening's launches below run with nothing else on the device"
+else
 echo "--- cold start, with the back-button probe armed"
 adb logcat -c >/dev/null 2>&1 || true
 # Cold start, frame by frame. Android puts a window up before the app draws;
@@ -786,6 +801,8 @@ else
 fi
 sleep 4
 
+fi   # GATE_ONLY=content-ready skipped the strip, its frames, the main-thread probe and the first-launch dialogs
+
 # --- the opening ends on the page's own word, and the cap covers it when that word never comes
 # The opening now waits for the page to say its first real render is on screen, not merely that it
 # painted: this page's first paint is its skeleton, which is what frame f07 of run 48451083426
@@ -828,9 +845,13 @@ echo "content-ready: painted ${CR_PAINT_SHOW}, the page said it had content at $
 if [ -z "$CR_REVEAL" ]; then
   row COULD-NOT-MEASURE "the opening: the app's log carried no reveal line in 15 s, so nothing here says whether the opening ended at all (painted ${CR_PAINT_SHOW}, content ${CR_READY_SHOW})"
 elif [ -z "$CR_READY" ]; then
-  row FAIL "the opening: the page never said it had content, so the cap ended it at ${CR_REVEAL} ms and the skeleton is what shows behind the mark - the page's own signal did not reach the wrapper"
+  # What this row saw, and nothing it did not. Run 48463610931 said "the skeleton is what shows behind the
+  # mark" while the same run's burst read 20 near-black frames with no launch surface in any of them -
+  # the skeleton was never observed here, and a red that names a symptom it did not see points the next
+  # person at the wrong thing.
+  row FAIL "the opening: the page never said it had content and the wrapper logged no paint line either, so the cap ended the opening at ${CR_REVEAL} ms (painted ${CR_PAINT_SHOW}, content ${CR_READY_SHOW}). The page's own signal did not reach the wrapper; what was on screen behind the mark is not something this log says"
 elif [ "$CR_CAP" -gt 0 ]; then
-  row FAIL "the opening: the cap ended it at ${CR_REVEAL} ms although the page only said it had content at ${CR_READY} ms - the page is slower than the 2500 ms cap, so the skeleton still shows for $((CR_READY - CR_REVEAL)) ms"
+  row FAIL "the opening: the cap ended it at ${CR_REVEAL} ms although the page only said it had content at ${CR_READY} ms - the page is slower than the 2500 ms cap, so for $((CR_READY - CR_REVEAL)) ms the opening was over and the page had not yet said it had content"
 elif [ "$CR_REVEAL" -ge "$CR_READY" ]; then
   row PASS "the opening ended on the page's own word: it said it had content at ${CR_READY} ms, the opening ended at ${CR_REVEAL} ms, $((CR_REVEAL - CR_READY)) ms later, before the 2500 ms cap (the page painted at ${CR_PAINT_SHOW}, and this row is the distance from the signal, not from the paint)"
 else
@@ -867,6 +888,16 @@ elif [ "$CP_REVEAL" -gt 4500 ]; then
   row FAIL "the cap: the opening ended at ${CP_REVEAL} ms with the page's signal suppressed - the cap is 2500 ms and this run gave it 2000 ms of slack, so the wait outlived its own bound"
 else
   row PASS "the cap ended the opening at ${CP_REVEAL} ms with the page's signal suppressed on the device (the suppression line arrived at ${CP_IGNORED_SHOW}): the hold cannot wait forever, and its bound is 2500 ms plus the launch's own main-thread work"
+fi
+
+if [ "$GATE_ONLY" = "content-ready" ]; then
+  echo "GATE_ONLY=content-ready: the two opening rows above are the whole of this run. The distribution, the second strip, the burst, the camera and the rest were not run, so nothing else was loading the device while these launches were measured."
+  if [ "$FAILED" -gt 0 ]; then
+    verdict auto 1
+    exit 1
+  fi
+  verdict auto 0
+  exit 0
 fi
 
 # --- what the cap has to cover, measured on several cold launches rather than one

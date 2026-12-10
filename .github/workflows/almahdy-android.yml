@@ -54,6 +54,11 @@ on:
         required: true
         default: 'true'
         type: string
+      gate_only:
+        description: "run only the rows this names, with nothing else loading the device. 'content-ready' runs the opening's two directions and skips the strip, the burst, the camera, the keyboard and the rest - the measurement of one row on a device nothing else is hammering. Empty runs the whole gate."
+        required: false
+        default: ''
+        type: string
       emu_gpu:
         description: "the emulator's -gpu mode, passed to the shared action's gpu input. auto is the default because the emulator itself refuses angle_indirect ('Selected GPU option 'angle_indirect' is not valid, switching to 'auto' mode') and silently runs auto anyway, so naming angle_indirect measured auto while the log said otherwise. swiftshader_indirect is still a valid explicit choice."
         required: true
@@ -375,7 +380,7 @@ jobs:
           # also quarantined a timing row. Without it the streak is unknown and the row goes red.
           GH_TOKEN: ${{ github.token }}
         with:
-          script: ALMAHDY_FAST=${{ inputs.fast }} ALMAHDY_ANIM_SCALES=${{ inputs.anim_scales }} bash almahdy-android-src/gate/run.sh
+          script: ALMAHDY_FAST=${{ inputs.fast }} ALMAHDY_ANIM_SCALES=${{ inputs.anim_scales }} GATE_ONLY=${{ inputs.gate_only }} bash almahdy-android-src/gate/run.sh
           audio: ${{ inputs.emu_audio }}
           gpu: ${{ inputs.emu_gpu }}
           # RAM goes through the action's own memory input, never through the extras. The action
