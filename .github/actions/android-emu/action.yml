@@ -185,6 +185,14 @@ runs:
 
     - name: Install, launch and drive the app on an emulator
       uses: reactivecircus/android-emulator-runner@v2
+      env:
+        # The shape this action declares, for emulator-state.sh to read back from the guest: cores are
+        # fixed at 4 on the launch line below, RAM is the memory input and audio is the audio input.
+        # A gate that reports "the app came back" on a machine of a different shape than the one it
+        # declared is describing that machine, and this is the only place the two are compared.
+        EXPECT_CORES: '4'
+        EXPECT_RAM: ${{ inputs.memory }}
+        EXPECT_AUDIO: ${{ inputs.audio == 'true' && 'present' || 'silent' }}
       with:
         api-level: ${{ inputs['api-level'] }}
         target: ${{ inputs.target }}

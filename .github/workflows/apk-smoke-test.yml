@@ -249,7 +249,7 @@ jobs:
             echo "--- device: $(adb shell getprop ro.product.cpu.abi | tr -d '\r'), $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
             # The emulator's own state, before anything is measured on it. The drive's window row below
             # pairs with this one; together they say whether a reading was taken on a clean machine.
-            bash tools/release/gate/emulator-state.sh start || echo "--- the emulator-state row could not be written"
+            EXPECT_CORES='${{ inputs.cores }}' EXPECT_RAM='${{ inputs.memory }}' EXPECT_AUDIO='${{ inputs.audio == 'true' && 'present' || 'silent' }}' bash tools/release/gate/emulator-state.sh start || { echo "FAIL: the emulator is not the machine this run declared, so nothing measured below is a verdict about the app"; exit 1; }
             adb shell df -h /data | tail -1
 
             pwd

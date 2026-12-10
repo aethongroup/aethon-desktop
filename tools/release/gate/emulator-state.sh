@@ -28,6 +28,50 @@ prop() { adb shell getprop "$1" 2>/dev/null | tr -d '\r'; }
 # defaulted-input-ok: "unknown" is printed as the core count and matches no expected value, so an
 # unreadable one reads as unknown instead of as a number that agrees with the caller.
 cores() { local n; n=$(adb shell nproc 2>/dev/null | tr -d '\r'); printf '%s' "${n:-unknown}"; }
+ram_mb() { mem MemTotal | sed 's/ MB$//'; }
+audio_state() { prop ro.audio.silent | sed 's/^1$/silent/; s/^0$/present/; t; s/^$/unknown/'; }
+
+# The shape this run was taken on, declared by the caller and read from the guest. A gate that says
+# "the app came back" on a 1-core, silent, 512 MB machine is describing that machine; if the caller
+# says which machine it meant to use, the two have to agree or the reading is not about the app.
+# Unset means the caller claims nothing, which is a fact worth printing and not a failure - the static
+# half of this check is what refuses a caller that states no shape at all.
+shape_check() {
+  local dc=${EXPECT_CORES:-} dr=${EXPECT_RAM:-} da=${EXPECT_AUDIO:-}
+  local ac ar aa bad=""
+  ac=$(cores); ar=$(ram_mb); aa=$(audio_state)
+  if [ -z "$dc$dr$da" ]; then
+    echo "=== emulator shape: this caller declares none (EXPECT_CORES/EXPECT_RAM/EXPECT_AUDIO unset), so this run claims no shape; the guest is $ac core(s), ${ar:-unknown} MB, audio $aa"
+    printf 'declared=none\nactual_cores=%s\nactual_ram=%s\nactual_audio=%s\n' "$ac" "${ar:-unknown}" "$aa" > "$MARK.shape"
+    return 0
+  fi
+  echo "=== emulator shape declared: ${dc:-unstated} core(s), ${dr:-unstated} MB, audio ${da:-unstated}"
+  echo "=== emulator shape actual:   $ac core(s), ${ar:-unknown} MB, audio $aa"
+  if [ -n "$dc" ] && [ "$ac" != "$dc" ]; then bad="$bad cores(declared $dc, guest $ac)"; fi
+  if [ -n "$dr" ]; then
+    case "$ar" in
+      ''|*[!0-9]*) bad="$bad ram(declared $dr MB, guest unreadable)" ;;
+      *)
+        # An AVD's MemTotal is a little under its declared size, so a fifth of the declared value is
+        # the tolerance; anything wider would pass a machine of a different class.
+        tol=$(( dr / 5 )); [ "$tol" -lt 64 ] && tol=64
+        d=$(( ar - dr )); [ "$d" -lt 0 ] && d=$(( -d ))
+        [ "$d" -gt "$tol" ] && bad="$bad ram(declared $dr MB, guest $ar MB)"
+        ;;
+    esac
+  fi
+  if [ -n "$da" ] && [ "$aa" != "$da" ]; then bad="$bad audio(declared $da, guest $aa)"; fi
+  printf 'declared=cores:%s,ram:%s,audio:%s\nactual_cores=%s\nactual_ram=%s\nactual_audio=%s\n' \
+    "${dc:-unstated}" "${dr:-unstated}" "${da:-unstated}" "$ac" "${ar:-unknown}" "$aa" > "$MARK.shape"
+  if [ -n "$bad" ]; then
+    echo "FAIL: this run was declared to use a machine it is not on:$bad"
+    echo "      The readings below would be about this emulator, not about the app on the one the caller"
+    echo "      meant. Nothing after this point is a verdict on the app."
+    return 1
+  fi
+  echo "PASS: the guest is the machine this run declared ($ac core(s), ${ar:-unknown} MB, audio $aa)"
+  return 0
+}
 
 case "$MODE" in
 start)
@@ -38,6 +82,7 @@ start)
   echo "=== emulator before this run's app did anything: $a ANR line(s), $k kill line(s), tile-memory line(s): $t"
   printf 'anr=%s\nkill=%s\ntile=%s\n' "$a" "$k" "$t" > "$MARK"
   echo "=== emulator state mark written to $MARK"
+  shape_check || exit 1
   ;;
 end)
   a=$(count "$ANR"); k=$(count "$KILL"); t=$(count "$TILE")
@@ -50,6 +95,9 @@ end)
   if [ "$da" -lt 0 ] || [ "$dk" -lt 0 ] || [ "$dt" -lt 0 ]; then
     echo "=== NOTE: logcat was cleared during this run, so these counts are the current buffer only, not the whole window"
     da=$a; dk=$k; dt=$t
+  fi
+  if [ -r "$MARK.shape" ]; then
+    echo "=== the shape this run was taken on: $(sed -n 's/^declared=/declared /p' "$MARK.shape"), $(sed -n 's/^actual_cores=/guest /p' "$MARK.shape" | tr -d '\n') core(s), $(sed -n 's/^actual_ram=/guest /p' "$MARK.shape" | tr -d '\n') MB, $(sed -n 's/^actual_audio=/guest /p' "$MARK.shape" | tr -d '\n') audio"
   fi
   echo "=== emulator during this run: $da ANR line(s), $dk kill line(s), $dt tile-memory line(s); RAM available now $(mem MemAvailable)"
   if [ "$da" -gt 0 ] || [ "$dk" -gt 0 ]; then
