@@ -95,9 +95,26 @@ jobs:
         shell: pwsh
         run: |
           $un = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Uninstall*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $un) { Write-Host "NO UNINSTALLER: nothing to run"; exit 0 }
+          if (-not $un) { Write-Host "NO UNINSTALLER: the installer left nothing to remove the program"; exit 1 }
           Write-Host "uninstaller: $($un.FullName)"
+          $dir = $un.DirectoryName
+          # An NSIS uninstaller copies itself to %TEMP%\Un_A.exe and the copy does the work, so the process
+          # we start exits at once and its exit code says nothing. The only honest question is whether the
+          # program folder goes away, and that has to be waited for: the first version of this step read the
+          # folder 78ms after launch, printed STILL THERE on an uninstall that worked, and the job went green
+          # anyway because the print did not set an exit code.
           $p = Start-Process -FilePath $un.FullName -ArgumentList '/S' -PassThru
-          if (-not $p.WaitForExit(180000)) { Write-Host "UNINSTALL HUNG"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; exit 0 }
-          Write-Host "uninstaller exit $($p.ExitCode)"
-          if (Test-Path $un.DirectoryName) { Write-Host "STILL THERE: $($un.DirectoryName)" } else { Write-Host "UNINSTALL CLEAN: the program folder is gone" }
+          $gone = $false
+          $waited = 0
+          for ($i = 0; $i -lt 90; $i++) {
+            Start-Sleep -Seconds 2
+            $waited = ($i + 1) * 2
+            if (-not (Test-Path $dir)) { $gone = $true; break }
+          }
+          if ($gone) {
+            Write-Host "UNINSTALL CLEAN after ${waited}s: the program folder is gone"
+          } else {
+            Write-Host "STILL THERE after ${waited}s: $dir"
+            Get-ChildItem $dir -Recurse -ErrorAction SilentlyContinue | Select-Object -First 10 -ExpandProperty FullName | Out-String | Write-Host
+            exit 1
+          }
