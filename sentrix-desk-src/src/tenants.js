@@ -66,7 +66,10 @@ class Tenants {
     const secrets = main ? { ...o.envSecrets } : {}; // other workspaces never see the server's own env secrets
     for (const r of this.db.prepare('SELECT name, enc FROM secrets WHERE workspace_id = ?').all(id)) { try { secrets[r.name] = this.dec(r.enc); } catch { o.log(`cannot decrypt secret ${r.name} in ${id} (wrong SENTRIX_ENC_KEY?)`); } }
     const store = new SqliteStore(this.db, id);
-    const engine = new Engine({ store, registry: createRegistry(), secrets, smtp: main ? o.smtp : undefined, retentionDays: o.retentionDays, allowPrivate: main && o.allowPrivate, autoResume: true });
+    const engine = new Engine({ store, registry: createRegistry(), secrets, smtp: main ? o.smtp : undefined, retentionDays: o.retentionDays, allowPrivate: main && o.allowPrivate, autoResume: false });
+    // autoResume stays off in the desktop build: a run that was mid-step when the app stopped is left "interrupted" and visible, and
+    // nothing replays it until a person presses Resume. It used to restart such runs on launch, which repeats a step whose effect
+    // (a sent email, an HTTP call) may already have happened. The reviewed path that asks first is a separate piece of work.
     engine.records = new Records(this.db, id); engine.featureOff = (n) => o.featuresOff.has(n); // switched off by the operator (SENTRIX_FEATURES_OFF)
     const ag = store.data.agent; if (ag) for (const k of Object.keys(ag)) if (!store.data.runs.some((r) => r.id === k && r.status === 'waiting')) delete ag[k]; // agent states of runs that are gone
     const sched = new Scheduler(engine, { log: (m) => o.log(`[${id}] ${m}`) }); sched.start();

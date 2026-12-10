@@ -35,6 +35,16 @@ jobs:
           cp dist/*.dmg ../
       - name: The packaged pages carry a stamp that verifies
         run: node work/scripts/check-stamp.js work 2.2.16
+      - name: No automatic replay, on the exact files this build packaged
+        shell: bash
+        run: |
+          set -e
+          t=$(find work/dist -ipath '*resources/app/src/tenants.js' | head -1)
+          test -n "$t" || { echo "no packaged src/tenants.js under work/dist"; find work/dist -maxdepth 4 | head -30; exit 1; }
+          echo "packaged tree: $(dirname "$t")"
+          grep -n "autoResume" "$t" | cut -c1-160
+          node work/tests/noreplay.js "$(dirname "$t")"
+          EXPECT=fixed node work/tests/persistence.js "$(dirname "$t")"
       - name: Check the app icon inside the built app
         run: |
           set -e
