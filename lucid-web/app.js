@@ -2411,16 +2411,27 @@ function wire() {
   $('#settings').onclick = (e) => { if (e.target.id === 'settings') $('#settings').hidden = true; };
   $('#settingsTabs').onclick = (e) => { if (e.target.dataset.tab) switchTab(e.target.dataset.tab); };
 
+  /* Switching language repaints in place. Every other product in this house switches live - EON,
+     CORTEX desk and site, PRISM - and LUCID was the only one that reloaded the page, which reads as a
+     crash to anyone who did not expect it and loses the scroll position of the chat they were reading.
+     The reload was there because one measured case (v833) left the static markup in the old language:
+     applyLang() repaints what it draws, but the strings that live in the markup are repainted by
+     applyTheme()'s [data-i18n] pass. So the live path calls both, and the pack's arrival is the moment
+     to call the second. */
+  const repaintForLang = (code) => {
+    try { applyLang(code, () => { try { applyTheme(); renderAll(); } catch (e) {} }); }
+    catch (e) { location.reload(); }
+  };
   $('#setLang').onchange = (e) => {
     const code = e.target.value;
     if (code === 'auto') {
-      /* Follow the phone: store the mode, resolve the language now, and let the boot path repaint.
-         This is the only way back to the phone's language that does not clear the app's data. */
+      /* Follow the phone: store the mode, resolve the language now, and repaint in place. This is the
+         only way back to the phone's language that does not clear the app's data. */
       S.langAuto = true;
       S.lang = deviceLang();
       try { saveNow(); } catch (err) {}
       try { sessionStorage.removeItem('lucidMachineNotice'); } catch (err) {}
-      location.reload();
+      repaintForLang(S.lang);
       return;
     }
     if (code === S.lang && !S.langAuto) return;
@@ -2439,7 +2450,7 @@ function wire() {
         sessionStorage.removeItem('lucidMachineNotice');
       }
     } catch (err) {}
-    location.reload();
+    repaintForLang(code);
   };
   { const q = $('#langQuick'); if (q) q.onchange = () => { const s2 = $('#setLang'); if (!s2) return; s2.value = q.value; s2.onchange({ target: s2 }); }; }
   { const r = $('#setReply'); r.innerHTML = '<option value="auto">' + trText(t('Auto')) + '</option>' + window.LUCID_LANGS.map(l => `<option value="${l[0]}">${l[1]}</option>`).join(''); r.value = S.reply || 'auto'; r.onchange = () => { S.reply = r.value; save(); toast(t('Saved')); }; }
