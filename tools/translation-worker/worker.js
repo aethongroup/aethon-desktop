@@ -118,6 +118,16 @@ async function digest(key) {
 // were cached under a looser one, otherwise tightening the rules changes nothing for a month.
 const GUARD_VERSION = "v7-ku-latin";
 
+function shortHash(str) {
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 + c, 0x85ebca6b) >>> 0;
+  }
+  return h1.toString(36) + h2.toString(36);
+}
+
 function cacheKey(source, target, text) {
   return "https://datum-tr.edge-cache/" + GUARD_VERSION + "/" + source + "/" + target + "/" + encodeURIComponent(text);
 }
@@ -305,7 +315,12 @@ async function instructOne(env, modelId, source, target, input, maxTokens, opts)
   // The key carries the guard version, the model id and the token budget: a run that ran out of
   // budget answered nothing and must not be served to a later call that asked for more, and a
   // string translated by one model must not come back as another model's answer.
-  const key = cacheKey(source, target, "i9/" + GUARD_VERSION + "/" + modelId + "/" + (maxTokens || 512) + "/" + (useRepair ? "r" : "-") + (useLabel ? "l" : "-") + "/" + input);
+  // The instruction itself is in the key, hashed: it carries the language name from LANG_NAMES, so
+  // renaming a language (ku from "Kurdish" to "Kurmanji Kurdish") invalidates the answers written under
+  // the old name without anyone having to remember to bump a version. A cache entry is an answer a guard
+  // already approved; when the question changes, the answer has to go with it.
+  const sys = useLabel ? instructionFor(source, target, input) : instruction(source, target);
+  const key = cacheKey(source, target, "i9/" + GUARD_VERSION + "/" + modelId + "/" + (maxTokens || 512) + "/" + (useRepair ? "r" : "-") + (useLabel ? "l" : "-") + "/" + shortHash(sys) + "/" + input);
   let hit = null;
   try {
     hit = await caches.default.match(key);
@@ -324,7 +339,7 @@ async function instructOne(env, modelId, source, target, input, maxTokens, opts)
   let why = null;
   let shortLabelBack = null;
   try {
-    raw = await instructRaw(env, modelId, useLabel ? instructionFor(source, target, input) : instruction(source, target), input, maxTokens);
+    raw = await instructRaw(env, modelId, sys, input, maxTokens);
     out = raw == null ? null : cleanInstruct(raw);
   } catch (e) {
     return { in: input, out: null, rejected: "model_error", message: String(e && e.message ? e.message : e) };
