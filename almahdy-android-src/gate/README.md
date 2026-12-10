@@ -529,7 +529,8 @@ So the cap no longer lifts the cover. The rule is now two separate things:
 - **The cap is a safety valve at 8000 ms.** It is set above the worst arrival measured on the slowest
   thing we test on, so it cannot fire on a page that is merely slow. When it does fire it means the
   page never spoke: the wrapper logs `the page never spoke: no signal from the page 8000 ms after
-  start (painted=... content=...)`, leaves the cover where it is, and the launch is not a measurement.
+  start (pageCommitted=... contentReady=...)`, leaves the cover where it is, and the launch is not a
+  measurement.
   `capstate.sh` reads that as `CAP_NO_REVEAL` and the gate reports a loud could-not-measure naming how
   long it waited. `CAP_AND_REVEAL` - the cover lifted without the page's word - is a red.
 
