@@ -275,7 +275,12 @@ jobs:
             exit 0
           fi
           echo "the payload release before ${{ inputs.tag }} is $PREV"
-          bash tools/release/payload-provenance.sh fetch --tag "$PREV" --repo "${{ github.repository }}" --out /tmp/previous-payload.json
+          # The manifest name comes from products.json for the product being packed, not from the tag:
+          # LUCID's tags are lucide-payload-vNNN while its key in products.json is "lucid", so a fetch that
+          # derives the product from the tag finds no manifest name and refuses (run 48566331823, 10 Dec
+          # 14:19, "no manifest name for lucide in products.json and none was given"). Naming it here keeps
+          # the comparison instead of skipping it, and costs nothing for a product whose two names agree.
+          bash tools/release/payload-provenance.sh fetch --tag "$PREV" --repo "${{ github.repository }}" --manifest-name "$MANIFEST" --out /tmp/previous-payload.json
           bash tools/release/payload-provenance.sh guard --current dist/payload/payload.json --previous /tmp/previous-payload.json
 
       - name: Publish it
