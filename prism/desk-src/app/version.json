@@ -1,8 +1,8 @@
 {
   "product": "prism",
-  "build": "v4961798",
+  "build": "v695010c",
   "version": "1.0.114",
-  "commit": "014987b01fef184a64394c80cd270dc1c4b6e33a",
+  "commit": "ba3ab02d54031025ed2586527a71c73a17597e55",
   "server": "v1e25575",
   "id_def": 2
 }

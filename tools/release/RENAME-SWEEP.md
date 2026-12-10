@@ -58,3 +58,21 @@ cell is not a correct cell, and the acceptance test is "would a speaker notice".
 5. **State what was read.** "Read in fr/de/ja/es, four values corrected, the other
    92 languages not read" is the honest line. Claiming coverage from a filled
    cell count is how a wrong label ships quietly.
+
+## Decided (main, 10 Dec 2026)
+
+- **English fallbacks, declared, wherever a confident rendering is not on hand.**
+  A wrong word in a low-resource language is invisible to us and embarrassing to a
+  speaker ("restoration" for Welcome); an English word there is visibly unfinished,
+  honest and never wrong. So the fallback goes in and the sidecar records it.
+- **Labels, not sentences.** A sentence in English inside another language's screen
+  is a broken product, so an unverified machine-filled sentence surface is left
+  English by declaration rather than filled with words nobody checked. Same
+  mechanism, larger unit.
+- **Priority:** the still-English visible strings in the Arabic view come first,
+  because Arabic is the one language the owner reads. Then the device gate, then
+  the payload, then the 254.
+- **Reporting line:** "98 locales, N declared English fallbacks, fr/de/ja/es read by
+  a speaker, the rest machine-filled and scanned" - never a claim of coverage.
+- **Run the shared-value scan on every other product's packs.** It is provable
+  without knowing the language and no amount of reading would catch it.
