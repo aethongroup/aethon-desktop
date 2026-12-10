@@ -190,7 +190,7 @@ jobs:
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "FORGE macOS $FORGE_VERSION" --notes "FORGE for macOS, Apple silicon and Intel, carrying the live DATUM web app. The window draws its own three dots - red, yellow, green, close first - and shows no glyph on them in any state. The updater asks aethon-dl. Not notarized, so macOS may ask you to right-click and choose Open the first time."
           # Through the shared publisher: a published release's assets are immutable, so a run that tries to
           # publish different bytes under this tag is refused and told to cut a new version.
-          bash tools/release/publish-release-asset.sh "$TAG" work/dist/*.dmg FORGE-macOS.sha256
+          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" work/dist/*.dmg FORGE-macOS.sha256
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "asset \(.name) \(.size)"'
       - name: Ask the download feed to rebuild, and wait for it
         shell: bash

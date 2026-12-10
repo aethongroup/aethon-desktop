@@ -242,7 +242,7 @@ jobs:
             || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
           # Through the shared publisher: a published release's assets are immutable, so a file whose
           # bytes changed is a new version, not a replacement under an existing tag.
-          bash tools/release/publish-release-asset.sh "$TAG" *.AppImage *.deb "$PRODUCT-$VERSION-linux.sha256"
+          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" *.AppImage *.deb "$PRODUCT-$VERSION-linux.sha256"
           # The note is written now, from the payload that is on the release, not at create time from the
           # number this job happened to fetch. nur-desktop-v0.1.3 shipped a v91 payload under a body that
           # said nur-web-v87, because the note was written once by the first attempt and every later run
@@ -434,7 +434,7 @@ jobs:
             || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
           # Through the shared publisher: a published release's assets are immutable, so a file whose
           # bytes changed is a new version, not a replacement under an existing tag.
-          bash tools/release/publish-release-asset.sh "$TAG" *.exe latest.yml "$PRODUCT-$VERSION-windows.sha256"
+          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" *.exe latest.yml "$PRODUCT-$VERSION-windows.sha256"
           # The note is written now, from the payload that is on the release, not at create time from the
           # number this job happened to fetch. nur-desktop-v0.1.3 shipped a v91 payload under a body that
           # said nur-web-v87, because the note was written once by the first attempt and every later run
@@ -588,7 +588,7 @@ jobs:
             || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
           # Through the shared publisher: a published release's assets are immutable, so a file whose
           # bytes changed is a new version, not a replacement under an existing tag.
-          bash tools/release/publish-release-asset.sh "$TAG" *.dmg "$PRODUCT-$VERSION-mac.sha256"
+          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" *.dmg "$PRODUCT-$VERSION-mac.sha256"
           # The note is written now, from the payload that is on the release, not at create time from the
           # number this job happened to fetch. nur-desktop-v0.1.3 shipped a v91 payload under a body that
           # said nur-web-v87, because the note was written once by the first attempt and every later run

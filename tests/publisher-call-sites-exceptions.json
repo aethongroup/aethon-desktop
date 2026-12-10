@@ -1,0 +1,7 @@
+[
+  "apkfix1.yml\tbash tools/release/publish-release-asset.sh lucid-v1.2 LUCID-Android.apk",
+  "apkfix1.yml\tbash tools/release/publish-release-asset.sh omniverse-v3.1.1 OMNIVERSE-Android.apk",
+  "cortex-desk-mac.yml\tbash tools/release/publish-release-asset.sh \"$TAG\" dist/*.dmg \"CORTEX-$VERSION-mac.sha256\"",
+  "prism-desk-1060.yml\tbash tools/release/publish-release-asset.sh prism-v1.0.60 PRISM-Setup.exe PRISM-Linux-x86_64.AppImage PRISM-Linux-amd64.deb PRISM-Setup.exe.sha256 PRISM-Linux-x86_64.AppImage.sha256 PRISM-Linux-amd64.deb.sha256",
+  "prism-desk-1061.yml\tbash tools/release/publish-release-asset.sh prism-v1.0.61 \"PRISM-Setup-$V.exe\" \"PRISM-Linux-x86_64-$V.AppImage\" \"PRISM-Linux-amd64-$V.deb\" \"PRISM-Setup-$V.exe.sha256\" \"PRISM-Linux-x86_64-$V.AppImage.sha256\" \"PRISM-Linux-amd64-$V.deb.sha256\""
+]

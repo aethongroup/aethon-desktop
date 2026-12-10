@@ -48,6 +48,25 @@ jobs:
       - name: No workflow writes a version over the package it builds
         run: node tests/no-version-writes.mjs
 
+  publisher-call-sites:
+    # 10 Dec 2026: e211847c5 routed the three desktop-release publish steps through the shared publisher by
+    # a relative path, from steps that had already cd'd into work/app/dist, so the Linux job died with exit
+    # 127 at "Publish the Linux assets" and the release it was about to publish did not exist. A second shape
+    # of the same mistake is a workflow whose checkout is a branch that does not carry the tool: no relative
+    # path can reach it. The check reads every call site and refuses a path that depends on the step's
+    # directory, and refuses /tmp/guard unless the same file fetches it from main first.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The check still catches a relative call site, and a /tmp path with no fetch
+        run: node tests/publisher-call-sites.mjs --self-test
+      - name: Every publisher call site names a path that does not depend on the step's directory
+        run: node tests/publisher-call-sites.mjs
+
   probe-guards:
     # The sixteenth instance of the shape that cost a gate run tonight: a probe assigned in a way
     # that kills the step it is reporting on. Narrow on purpose - it flags dumpsys, getprop, a

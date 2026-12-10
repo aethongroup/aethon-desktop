@@ -79,7 +79,12 @@ jobs:
           printf '%s  %s\n' "$H" "$B" > "/tmp/pubexe/$B.sha256"
           # Through the shared publisher: a published release's assets are immutable, so a file whose
           # bytes changed is a new version, not a replacement under an existing tag.
-          bash tools/release/publish-release-asset.sh "$TAG" "/tmp/pubexe/$B.sha256"
+          # The gate branch this job checks out does not carry the shared publisher, so it is read from
+          # main here: a relative path would only have worked if that branch happened to have the file.
+          mkdir -p /tmp/guard
+          gh api "repos/aethongroup/aethon-desktop/contents/tools/release/publish-release-asset.sh?ref=main" -H 'Accept: application/vnd.github.raw' > /tmp/guard/publish-release-asset.sh
+          grep -q 'publish-release-asset.sh <tag>' /tmp/guard/publish-release-asset.sh || { echo "FAIL: what came back from main is not the publisher guard"; exit 1; }
+          bash /tmp/guard/publish-release-asset.sh "$TAG" "/tmp/pubexe/$B.sha256"
           gh release download "$TAG" --repo aethongroup/aethon-desktop --pattern '*.sha256' --dir /tmp/pubsha --clobber
           GOT=$(cat "/tmp/pubsha/$B.sha256")
           echo "published sidecar: $GOT"

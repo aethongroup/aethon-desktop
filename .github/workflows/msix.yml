@@ -58,4 +58,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ inputs.tag }}" out/*.appx --repo ${{ github.repository }} --title "Store packages ${{ inputs.tag }}" --notes "MSIX/appx packages for Microsoft Store submission." --prerelease || bash tools/release/publish-release-asset.sh "${{ inputs.tag }}" out/*.appx
+          # This workflow has no checkout of the repo at all - it unpacks a tarball into work/ - so the
+          # shared publisher is read from main rather than found at a path under the current directory.
+          mkdir -p /tmp/guard
+          gh api "repos/${{ github.repository }}/contents/tools/release/publish-release-asset.sh?ref=main" -H 'Accept: application/vnd.github.raw' > /tmp/guard/publish-release-asset.sh
+          grep -q 'publish-release-asset.sh <tag>' /tmp/guard/publish-release-asset.sh || { echo "FAIL: what came back from main is not the publisher guard"; exit 1; }
+          gh release create "${{ inputs.tag }}" out/*.appx --repo ${{ github.repository }} --title "Store packages ${{ inputs.tag }}" --notes "MSIX/appx packages for Microsoft Store submission." --prerelease || bash /tmp/guard/publish-release-asset.sh "${{ inputs.tag }}" out/*.appx
