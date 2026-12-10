@@ -328,11 +328,30 @@ async function liveCheck(surfaces, pin) {
     else if (!body.includes(canon)) fail.push(`live ${s.name}: ${path} answered 200 but does not load ${canon}`);
     else console.log(`live ${s.name}: ${path} 200 and loads the pinned handler`);
 
+    /* A copy is a body, not a status. Two things made this rule lie on 2026-12-10: the read carried no
+       cache-buster, so the edge answered a file that had already been removed from its own copy, and a
+       site with a single-page fallback answers 200 index.html for every path that does not exist, which
+       read as "a copy of the handler is still being served". Ask for the bytes, cache-busted, and call it
+       a copy only when the bytes are a handler: the pinned file itself, or anything carrying the strings
+       only a handler carries. */
     for (const stale of ['/datum-oauth.js', '/datum-oauth.v1.js']) {
+      const url = `${s.origin}${stale}?cb=${Date.now()}`;
       try {
-        const r = await fetch(s.origin + stale, { headers: { 'cache-control': 'no-cache' } });
-        if (r.status !== 404) fail.push(`live ${s.name}: ${stale} answers ${r.status} on ${s.origin}; a copy of the handler is still being served there`);
-      } catch (e) { fail.push(`live ${s.name}: ${stale} could not be read (${e.message})`); }
+        /* Redirects are not followed: a 302 to the canonical handler is the opposite of a copy, and
+           following it made LUCID's redirect read as a copy of the file it points at. */
+        const r = await fetch(url, { headers: { 'cache-control': 'no-cache' }, redirect: 'manual' });
+        if (r.status >= 300 && r.status < 400) {
+          console.log(`live ${s.name}: ${stale} redirects to ${r.headers.get('location') || 'somewhere'}, which is not a copy`);
+          continue;
+        }
+        const body = Buffer.from(await r.arrayBuffer());
+        const sha = crypto.createHash('sha256').update(body).digest('hex');
+        const text = body.toString('utf8');
+        const isHandler = sha === pin.sha256 || HANDLER_MARKERS.some(m => text.includes(m));
+        if (r.status === 404) continue;
+        if (isHandler) fail.push(`live ${s.name}: ${stale} serves a copy of the handler on ${s.origin} (${body.length} bytes, sha256 ${sha.slice(0, 16)})`);
+        else console.log(`live ${s.name}: ${stale} answers ${r.status} with ${body.length} bytes that are not a handler`);
+      } catch (e) { fail.push(`live ${s.name}: ${url} could not be read (${e.message})`); }
     }
   }
   /* The pages built in other repositories are routes too, and this tree cannot see their markup, so
