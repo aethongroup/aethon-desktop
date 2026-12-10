@@ -144,7 +144,16 @@ console.log(`asset refs: ${refs.checked} checked, every one resolves to a file t
 const sw = fs.readFileSync(path.join(WEB, CFG.web.build.file), 'utf8');
 const m = sw.match(new RegExp(CFG.web.build.regex));
 if (!m) fail(`the web build ${CFG.web.build.file} carries no build id (${CFG.web.build.regex})`);
-const BUILD = m[1];
+let BUILD = m[1];
+/* A tree stamped at pack time carries the placeholder, not an id. The id is the hash of the bytes in
+ * this payload, derived here: reading the field would ship "unstamped" as the build id, and a phone
+ * whose service worker cache is named "unstamped" never invalidates - one cache name shared by every
+ * build. Packed on 10 Dec that way and caught before release: web_build was "vunstamped". */
+if (BUILD === 'vunstamped') {
+  BUILD = execFileSync('python3', [path.join(HERE, 'build-id.py'), P, '--from-tree', WEB], { encoding: 'utf8' }).trim();
+  if (!/^v[0-9a-f]{7}$/.test(BUILD)) fail(`the derivation over ${WEB} gave ${JSON.stringify(BUILD)}, which is not a content id`);
+  console.log(`the id is the tree's own bytes: ${BUILD}`);
+}
 
 const webFiles = walk(WEB);
 if (webFiles.length < CFG.web.min_files) fail(`the web build has only ${webFiles.length} files, not the ${CFG.web.min_files} a full build has`);
@@ -237,6 +246,21 @@ copyTree(WEB, webStage);
 emitPacks(webStage);
 emitPacks(path.join(stageDesk, CFG.desktop.web_dir));
 if (stageAnd) emitPacks(path.join(stageAnd, CFG.android.web_dir));
+/* The service worker cache name is the other half of the identity, and it is a hash of the tree: a
+ * staged tree left carrying the placeholder would ship a cache name shared by every build, so a phone
+ * would keep the old page under the new number. */
+const stampCache = (dir) => {
+  const f = path.join(dir, CFG.web.build.file);
+  if (!fs.existsSync(f)) return;
+  const before = fs.readFileSync(f, 'utf8');
+  const after = before.replace(/const CACHE="prism-static-v[0-9a-z]*"/, `const CACHE="prism-static-${BUILD}"`);
+  if (after === before && !before.includes(`prism-static-${BUILD}`)) fail(`${f} carries no CACHE="prism-static-..." line to write ${BUILD} into`);
+  fs.writeFileSync(f, after);
+  if (!fs.readFileSync(f, 'utf8').includes(`prism-static-${BUILD}`)) fail(`${f} does not carry the derived id ${BUILD} after stamping`);
+};
+stampCache(webStage);
+stampCache(path.join(stageDesk, CFG.desktop.web_dir));
+if (stageAnd) stampCache(path.join(stageAnd, CFG.android.web_dir));
 const stampedWeb = stampPage(webStage, BUILD);
 const stampedDesk = stampPage(path.join(stageDesk, CFG.desktop.web_dir), BUILD);
 if (stageAnd) stampPage(path.join(stageAnd, CFG.android.web_dir), BUILD);
