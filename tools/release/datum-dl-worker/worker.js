@@ -1023,13 +1023,26 @@ async function handle(request, env) {
         // A failed lookup must not break an install: redirect to the last answer that was complete.
         var latestLast = await readLastGood("os", product2 + "/" + os2);
         if (latestLast && latestLast.url) {
-          return new Response(null, { status: 302, headers: { location: latestLast.url.replace(origin, "") + (url.search || ""), "cache-control": "public, max-age=30", "x-dl-stale": "1" } });
+          // The same one-hop rule on the stale path: a stored answer carries repo, tag and file, so
+          // it can leave for GitHub directly rather than sending the client back to our own /gh.
+          var staleTarget = (latestLast.repo && latestLast.tag && latestLast.file)
+            ? githubAssetUrl(latestLast.repo, latestLast.tag, latestLast.file)
+            : latestLast.url.replace(origin, "");
+          return new Response(null, { status: 302, headers: { location: staleTarget + (url.search || ""), "cache-control": "public, max-age=30", "x-dl-stale": "1" } });
         }
         return resolved;
       }
       var body = await resolved.json();
       if (body && body.version) await writeLastGood("os", product2 + "/" + os2, body);
-      var headers = { location: body.url.replace(origin, "") + (url.search || ""), "cache-control": refresh ? "no-store" : "public, max-age=300" };
+      // Straight to GitHub, not back through our own /gh path. This used to hand back a relative
+      // /gh location, so an install cost a second Worker request to be told an answer this handler
+      // already had - about 1,150 requests a day for a redirect we had just computed. The links
+      // people hold are the Pages ones and /gh still answers its own deep links, so nothing anyone
+      // sees changes: the hop leaves our host instead of coming back to it.
+      var latestTarget = (body.repo && body.tag && body.file)
+        ? githubAssetUrl(body.repo, body.tag, body.file)
+        : body.url.replace(origin, "");
+      var headers = { location: latestTarget + (url.search || ""), "cache-control": refresh ? "no-store" : "public, max-age=300" };
       return new Response(null, { status: 302, headers: headers });
     }
 
