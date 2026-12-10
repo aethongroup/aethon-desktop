@@ -4,28 +4,34 @@
  * Why this exists: a fill that returns nothing was being read as "no translation available".
  * Google answered empty, the PRISM worker filled some locales and stopped, and neither said
  * which strings failed - so the same wall cost 17 recorder locales and would have cost 254
- * more. Every cell this tool touches ends in exactly one of three states, and the run prints
- * all three counts before anything is committed:
+ * more. Every cell this tool touches ends in exactly one of FOUR states, and the run prints
+ * all four before anything is committed:
  *
- *   filled    a provider answered, and the value is in the pack
- *   failed    no provider answered after the retries; the cell is listed, not swallowed
- *   declared  the cell is being left as a declared fallback (English, recorded in the
- *             provenance sidecar with the reason) rather than shipped as a translation
+ *   filled         a provider answered, and the value is in the pack
+ *   failed-empty   a provider was asked and gave nothing back for this cell
+ *   not-attempted  the breaker for that provider was already open; nobody asked
+ *   declared       left as a declared fallback (English, recorded in the sidecar with a reason)
  *
- * Providers run in a fixed order and each cell records which one answered it, so a later
- * reader can tell a worker value from a google value. The state file is rewritten after every
- * locale, so a run that stops halfway leaves a list of what is left rather than a half-filled
- * pack that looks finished.
+ * failed-empty and not-attempted are different problems and are never merged: the first is a
+ * string or a cell someone has to look at, the second is a provider that was unavailable and
+ * only needs waiting. Neither is ever written into a pack.
+ *
+ * Providers run in a fixed order and each cell records which one answered it. Retries are per
+ * cell, so one bad string cannot lose the other thirty-seven. The state file is rewritten as
+ * the run goes, so a stopped run leaves a list of exactly what is left rather than a
+ * half-filled pack that looks finished. Locales run concurrently, and a provider that fails
+ * CONSEC_FAIL times in a row opens its breaker for the rest of the run.
  *
  * Run:
  *   node tools/release/prism-i18n-fill.mjs --dir prism/desk-src/app/i18n \
  *     --strings /tmp/newkeys3.json --state /tmp/i18n-fill-state.json --write
  *
- * --strings  a JSON array of English strings, or an array of [key, english] pairs
- * --state    resumable state; re-running with the same file continues where it stopped
- * --write    write the packs (both <code>.json and <code>.js); without it this is a report
- * --only     comma-separated locale codes to work on
- * --limit    stop after N locales this run, leaving the rest in the state file
+ * --strings   a JSON array of English strings, or an array of [key, english] pairs
+ * --state     resumable state; re-running with the same file continues where it stopped
+ * --write     write the packs (both <code>.json and <code>.js); without it this is a report
+ * --only      comma-separated locale codes to work on
+ * --limit     stop after N locales this run, leaving the rest in the state file
+ * --workers   locales in flight at once (default 6)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,11 +44,13 @@ const STATE = path.resolve(opt('state', '/tmp/prism-i18n-fill-state.json'));
 const WRITE = argv.includes('--write');
 const ONLY = (opt('only', '') || '').split(',').filter(Boolean);
 const LIMIT = Number(opt('limit', '0')) || 0;
+const WORKERS = Number(opt('workers', '6')) || 6;
+const CONSEC_FAIL = Number(opt('consec', '6')) || 6;
 const SIDECAR = path.resolve(opt('sidecar', 'tools/release/prism-i18n-provenance.json'));
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
 const WORKER = 'https://datum-tr.aethongroup.workers.dev/translate';
 
-if (!STRINGS_FILE) { console.error('usage: prism-i18n-fill.mjs --strings <file> [--state <file>] [--write] [--only a,b] [--limit N]'); process.exit(2); }
+if (!STRINGS_FILE) { console.error('usage: prism-i18n-fill.mjs --strings <file> [--state <file>] [--write] [--only a,b] [--limit N] [--workers N]'); process.exit(2); }
 const raw = JSON.parse(fs.readFileSync(STRINGS_FILE, 'utf8'));
 const EN = raw.map((x) => Array.isArray(x) ? x[1] : x).filter((x) => typeof x === 'string' && x.trim());
 if (!EN.length) { console.error('FAIL: the strings file named no strings'); process.exit(2); }
@@ -53,7 +61,7 @@ const html = fs.readFileSync(path.join(pageDir, 'index.html'), 'utf8');
 const wl = /const WL="([^"]+)"/.exec(html);
 if (!wl) { console.error('FAIL: the page has no WL language list, so the locale set is unknown'); process.exit(2); }
 const offered = wl[1].split(' ').filter(Boolean).filter((c) => c !== 'en' && c !== 'ar');
-const locales = ONLY.length ? offered.filter((c) => ONLY.includes(c)) : offered;
+const locales = (ONLY.length ? offered.filter((c) => ONLY.includes(c)) : offered).slice(0, LIMIT || undefined);
 
 let state = { at: new Date().toISOString(), cells: {} };
 if (fs.existsSync(STATE)) {
@@ -66,9 +74,26 @@ const record = (code, en, st, extra = {}) => { (state.cells[code] ||= {})[en] = 
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/* One breaker per provider. Consecutive failures open it; nothing is attempted behind an open
+   breaker, and those cells are recorded as not-attempted rather than as failures. */
+const breakers = {
+  worker: { fails: 0, open: false },
+  google: { fails: 0, open: false },
+};
+const noteProvider = (name, ok) => {
+  const b = breakers[name];
+  if (ok) { b.fails = 0; return; }
+  b.fails++;
+  if (b.fails >= CONSEC_FAIL && !b.open) {
+    b.open = true;
+    console.error(`note: ${name} failed ${b.fails} times in a row; its breaker is open for the rest of this run, and the cells it would have answered are recorded as not-attempted`);
+  }
+};
+
 /* Provider 1: the product's own worker, which takes a list and returns a list. */
 async function viaWorker(code, strings) {
-  const out = {};
+  if (breakers.worker.open) return {};
+  let answered = false;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const r = await fetch(WORKER, {
@@ -79,6 +104,8 @@ async function viaWorker(code, strings) {
       });
       if (!r.ok) throw new Error('http ' + r.status);
       const j = await r.json();
+      answered = true;
+      const out = {};
       (j.results || []).forEach((res, i) => {
         const v = res && typeof res.out === 'string' ? res.out.trim() : '';
         if (v) out[strings[i]] = v;
@@ -86,22 +113,27 @@ async function viaWorker(code, strings) {
       return out;
     } catch (e) { await sleep(600); }
   }
-  return out;
+  if (!answered) noteProvider('worker', false);
+  return {};
 }
 
-/* Provider 2: google, one string at a time. Slow and it throttles, which is exactly why the
- * failure of each cell is recorded against that cell instead of being read as "unavailable". */
+/* Provider 2: google, one string at a time. It throttles this host, so its breaker matters more
+   than its speed: an open breaker turns 3000 doomed requests into one line in the report. */
 async function viaGoogle(code, one) {
-  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${code}&dt=t&q=${encodeURIComponent(one)}`;
+  if (breakers.google.open) return null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const r = await fetch(url, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(15000) });
+      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${code}&dt=t&q=${encodeURIComponent(one)}`;
+      const r = await fetch(url, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(12000) });
       if (!r.ok) throw new Error('http ' + r.status);
       const j = await r.json();
       const v = (j[0] || []).map((s) => (s && s[0]) || '').join('').trim();
+      noteProvider('google', !!v);
       if (v) return v;
-    } catch (e) { await sleep(700); }
+      return null;
+    } catch (e) { await sleep(500); }
   }
+  noteProvider('google', false);
   return null;
 }
 
@@ -112,14 +144,19 @@ const writePack = (code, pack) => {
   fs.writeFileSync(path.join(DIR, code + '.js'), 'window.__I18NPACK=' + body + ';');
 };
 
-let done = 0;
-for (const code of locales) {
-  if (LIMIT && done >= LIMIT) { console.log(`stopped after ${done} locales; the rest are in ${STATE}`); break; }
-  done++;
+let stateLock = Promise.resolve();
+const saveQueued = () => { stateLock = stateLock.then(() => saveState()); return stateLock; };
+
+const timings = [];
+async function doLocale(code) {
+  const t0 = Date.now();
   const pack = readPack(code);
   const todo = EN.filter((en) => !(typeof pack[en] === 'string' && pack[en].trim()));
-  if (!todo.length) { for (const en of EN) if (!state.cells[code]?.[en]) record(code, en, 'filled', { provider: 'existing' }); continue; }
-
+  if (!todo.length) {
+    for (const en of EN) if (!state.cells[code]?.[en]) record(code, en, 'filled', { provider: 'existing' });
+    await saveQueued();
+    return { code, todo: 0, ms: 0 };
+  }
   const got = await viaWorker(code, todo);
   const left = [];
   for (const en of todo) {
@@ -127,33 +164,52 @@ for (const code of locales) {
     else left.push(en);
   }
   for (const en of left) {
+    if (breakers.google.open) { record(code, en, 'not-attempted', { provider: 'google', reason: 'the google breaker was open' }); continue; }
     const v = await viaGoogle(code, en);
     if (v) { pack[en] = v; record(code, en, 'filled', { provider: 'google' }); }
-    else record(code, en, 'failed', { provider: 'worker+google', reason: 'no provider answered after the retries' });
+    else record(code, en, 'failed-empty', { provider: 'worker+google', reason: 'asked, and no provider gave a value' });
   }
   if (WRITE) writePack(code, pack);
-  saveState();
+  await saveQueued();
+  const ms = Date.now() - t0;
+  timings.push({ code, cells: todo.length, ms });
+  return { code, todo: todo.length, ms };
 }
-saveState();
+
+/* Locales in flight, in order, with the state written as each finishes. */
+const queue = [...locales];
+const running = [];
+for (let i = 0; i < WORKERS; i++) running.push((async () => { while (queue.length) { const c = queue.shift(); await doLocale(c); } })());
+await Promise.all(running);
+await saveState();
 
 /* The counts, printed, before anything is committed. */
-const tally = { filled: 0, failed: 0, declared: 0 };
-const failed = [];
+const tally = { filled: 0, 'failed-empty': 0, 'not-attempted': 0, declared: 0, missing: 0 };
+const named = { 'failed-empty': [], 'not-attempted': [], missing: [] };
 for (const code of locales) {
   for (const en of EN) {
     const c = state.cells[code]?.[en];
-    if (!c) { tally.failed++; failed.push(`${code}: ${en} (never attempted)`); continue; }
+    if (!c) { tally.missing++; named.missing.push(`${code}: ${en}`); continue; }
     if (c.status === 'filled') tally.filled++;
     else if (c.status === 'declared') tally.declared++;
-    else { tally.failed++; failed.push(`${code}: ${en} (${c.reason || c.status})`); }
+    else if (c.status === 'not-attempted') { tally['not-attempted']++; named['not-attempted'].push(`${code}: ${en}`); }
+    else { tally['failed-empty']++; named['failed-empty'].push(`${code}: ${en}`); }
   }
 }
-console.log(`strings: ${EN.length}, locales: ${locales.length}, cells: ${EN.length * locales.length}`);
-console.log(`filled ${tally.filled} | failed ${tally.failed} | declared ${tally.declared}`);
-if (failed.length) {
-  console.log(`cells that need another route, named rather than swallowed (${failed.length}):`);
-  for (const f of failed.slice(0, 40)) console.log('  ' + f);
-  if (failed.length > 40) console.log(`  ... and ${failed.length - 40} more in ${STATE}`);
+const cells = EN.length * locales.length;
+console.log(`strings ${EN.length}, locales ${locales.length}, cells ${cells}`);
+console.log(`filled ${tally.filled} | failed-empty ${tally['failed-empty']} | not-attempted ${tally['not-attempted']} | declared ${tally.declared} | never-recorded ${tally.missing}`);
+for (const kind of ['failed-empty', 'not-attempted', 'missing']) {
+  if (!named[kind].length) continue;
+  console.log(`${kind}, named (${named[kind].length}):`);
+  for (const f of named[kind].slice(0, 30)) console.log('  ' + f);
+  if (named[kind].length > 30) console.log(`  ... and ${named[kind].length - 30} more in ${STATE}`);
+}
+/* The estimate the next batch needs, from this run's own measurement rather than from a guess. */
+if (timings.length) {
+  const perCell = timings.reduce((n, t) => n + t.ms, 0) / Math.max(1, timings.reduce((n, t) => n + t.cells, 0));
+  console.log(`measured: ${timings.length} locale(s), ${timings.reduce((n, t) => n + t.cells, 0)} cell(s), ${perCell.toFixed(0)} ms per cell with the fallback as it ran here`);
+  console.log(`estimate for ${cells} cells at that rate: ${(perCell * cells / 1000 / 60).toFixed(1)} minutes (multiply by the cells the next batch asks for)`);
 }
 console.log(WRITE ? 'packs written' : 'report only: no pack was written (pass --write to fill)');
-process.exit(failed.length ? 1 : 0);
+process.exit(tally['failed-empty'] || tally.missing ? 1 : 0);
