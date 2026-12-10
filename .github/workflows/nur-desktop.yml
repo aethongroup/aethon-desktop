@@ -29,6 +29,24 @@ on:
         required: false
         default: ''
         type: string
+      publish:
+        # Default false, unlike EON's caller: a dispatch that forgets this leaves the tag a draft rather
+        # than making a release public by accident.
+        description: 'Make the release public when every platform (or the one platform allow_missing names) has published its assets.'
+        required: false
+        default: 'false'
+        type: string
+      platforms:
+        description: 'Build every leg, finish one missing leg, or use none to finalize without building'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - windows
+          - linux
+          - mac
+          - none
 
 permissions:
   contents: write
@@ -80,6 +98,8 @@ jobs:
       icon: nur-mark/nur-mark-1024.png
       fetcher: nur-desktop/fetch-nur-web.py
       background: '#F4EEDF'
+      publish: ${{ inputs.publish }}
+      platforms: ${{ inputs.platforms }}
       allow_missing: ${{ inputs.allow_missing }}
       mac_unrun_note: ${{ inputs.mac_unrun_note }}
       # Nur desktop ships Windows and Linux. Nur's Android app is a different product on a different
