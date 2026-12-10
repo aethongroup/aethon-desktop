@@ -744,7 +744,12 @@ if [ -s /tmp/start.mp4 ]; then
   ffprobe -v error -select_streams v -show_entries frame=pts_time -of csv=p=0 /tmp/start.mp4 > /tmp/rec/pts.txt 2>/tmp/rec/ffprobe.txt || true
   ffmpeg -loglevel error -i /tmp/start.mp4 -vsync 0 -y /tmp/rec/f%04d.png >/tmp/rec/ffmpeg.txt 2>&1 || true
   mkdir -p ev
-  REC_PNGS=$(ls /tmp/rec/f*.png 2>/dev/null | wc -l | tr -d ' ')
+  # find, not ls: this step runs under set -e -o pipefail, and "ls f*.png" exits 2 when nothing
+  # matched, so the pipeline failed, the assignment failed with it, and the run died at exit 2 with no
+  # message - in exactly the case this block exists to describe, zero frames. Run 48446863050 died
+  # there, 32 ms after the pull, before a single row could say why. find exits 0 whether or not it
+  # finds anything, so the count is a count and not a tripwire.
+  REC_PNGS=$(find /tmp/rec -maxdepth 1 -name 'f*.png' 2>/dev/null | wc -l | tr -d ' ')
   echo "record: ${REC_PNGS} frame(s) read out of $(stat -c%s /tmp/start.mp4) bytes of recording"
   # The recording itself, and what its readers said about it, go into the evidence. The gate could say
   # "0 frames" and nothing else, and that left the reason to whoever read the log: run 48444087140's
