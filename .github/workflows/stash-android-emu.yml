@@ -132,12 +132,8 @@ jobs:
           script: bash stash-android-gate/run.sh
           api-level: '33'
 
-      - name: Upload the evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: stash-emulator-evidence
-          path: ev
-          compression-level: 0
-
-          retention-days: 14
+      # The evidence is not uploaded. An artifact in a public repository is downloadable by anyone with read
+      # access, which for a public repository is everyone, and these are photographs of an unreleased product on
+      # a real screen. The gate's own assertions above decide pass or fail; the photographs stay on the runner.
+      # If they need keeping, they belong in the private repository through a write token, which this workflow
+      # does not hold.
