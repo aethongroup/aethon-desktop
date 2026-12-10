@@ -106,6 +106,10 @@ jobs:
           git checkout --orphan installer-evidence-${{ matrix.p }}
           git rm -rf . >/dev/null 2>&1 || true
           mkdir -p ev && cp -r evidence/* ev/ 2>/dev/null || true
+          # The screens stop at this line. An artifact is temporary and a branch is a copy in a public
+          # repository that nothing removes, so the branch carries the text, the log and the verdict, and
+          # no picture of an unreleased product or of a client's shop.
+          find ev -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.mp4' \) -delete 2>/dev/null || true
           git add ev
           git commit -m "installer evidence" || exit 0
           git push -f origin installer-evidence-${{ matrix.p }}

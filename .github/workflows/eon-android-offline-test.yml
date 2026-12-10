@@ -115,6 +115,8 @@ jobs:
           git config user.email evidence@users.noreply.github.com
           git checkout --orphan eon-android-evidence1
           git rm -rf -q --cached . || true
+          # The screens stop here: a branch is a copy in a public repository that nothing removes.
+          find ev -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.mp4' \) -delete 2>/dev/null || true
           git add -f ev
           git commit -m 'EON Android offline evidence'
           git push -f origin eon-android-evidence1
