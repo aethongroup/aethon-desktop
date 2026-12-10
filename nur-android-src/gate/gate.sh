@@ -230,8 +230,8 @@ if [ -z "$AUDIO" ]; then
   # story. So the row scrolls to the stories list, and it presses only a node the page names as a story
   # card: a tile is a region too, and the biggest region is the tile.
   SCROLLS=0
-  MAX_SCROLLS=4
-  for look in 1 2 3 4 5 6; do
+  MAX_SCROLLS=8
+  for look in 1 2 3 4 5 6 7 8 9 10; do
     anr_guard ev/anr.xml
     case $? in
       0) : ;;   # the dialog was answered; the page is dumped below, once
@@ -253,15 +253,20 @@ if [ -z "$AUDIO" ]; then
       dump_page ev/audio-home.xml || true
       N=$(sig ev/audio-home.xml | sed -n 's/^n=\([0-9]*\).*/\1/p'); N=${N:-0}
     fi
-    # --story-card-strict, not --story-card: the loose rule takes the largest clickable region, and on
-    # 48663065620 that was the Quran tile. A story card is a node whose class or id says so, on the
-    # glass with real bounds, and nothing else is pressed.
-    CARD=$(python3 nur-android-src/gate/screen.py --story-card-strict ev/audio-home.xml 2>/dev/null)
+    # --story-card-below-heading, not --story-card and not --story-card-strict: the loose rule takes the
+    # largest clickable region and on 48663065620 that was the Quran tile, while a rule that wants a node
+    # named "story-card" can never match, because uiautomator gives a web element its HTML id in
+    # resource-id and the cards carry only a class. Run 48673859422 proved it: 33 text nodes of a real
+    # home page, no match. So the anchor is the section heading, which is real text in the tree, and the
+    # card is the first clickable region under it.
+    CARD=$(python3 nur-android-src/gate/screen.py --story-card-below-heading ev/audio-home.xml 2>/dev/null)
     if [ -n "$CARD" ]; then echo "    look $look: a story card is on the glass ($N text node(s) on the screen)"; break; fi
     if [ "$SCROLLS" -lt "$MAX_SCROLLS" ]; then
       SCROLLS=$((SCROLLS + 1))
       echo "    look $look: no story card on the glass ($N text node(s)); scrolling down to the stories list (scroll $SCROLLS of $MAX_SCROLLS)"
-      adb shell input swipe 540 1500 540 600 400 >/dev/null 2>&1 || true
+      # A gentler swipe than a full page: the section heading has to come into view and stay there, and
+      # a fling that carries the list past the heading leaves the row looking at cards it cannot anchor.
+      adb shell input swipe 540 1400 540 800 400 >/dev/null 2>&1 || true
       sleep 3
     else
       echo "    look $look: no story card on the glass after $SCROLLS scroll(s) ($N text node(s) on the screen)"

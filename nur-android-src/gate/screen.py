@@ -10,6 +10,13 @@ Three questions, three modes, one parser:
   --story-card <dump>  a story card and nothing else: a large clickable region in the body, with one
                        whose class or id names a story card winning over any other. No text fallback -
                        a nav label is not a card, and a row that opened one measured nothing.
+  --story-card-below-heading <dump>
+                       the first story card under the stories heading ("القصص"), on the glass. The dump
+                       exposes a web element's HTML id but never its HTML class, so a card whose only
+                       name is class="story-card" is invisible to a class rule - run 48673859422's look
+                       1 saw 33 text nodes of a real home page and matched none. The heading is real
+                       text, the cards sit under it, and the feature tiles sit above it, so the tile
+                       that won on 48663065620 cannot win here.
   --story-card-strict <dump>
                        only a node the page itself names as a story card, on the glass with real bounds.
                        The home screen's feature tiles are large clickable regions too, so on an
@@ -209,6 +216,49 @@ def story_card(nodes, height, strict=False):
     return pool[0]
 
 
+STORIES_HEADING = "\u0627\u0644\u0642\u0635\u0635"   # "القصص", the stories section heading
+
+
+def story_card_below_heading(nodes, height):
+    """The first story card under the stories heading, when the heading itself is on the glass.
+
+    A dump from uiautomator gives a web element its HTML id in resource-id and the Android class in
+    class, so an element named only by class="story-card" cannot be found by name. What the tree does
+    carry is the section heading as its own text, and the order of the page: the feature tiles (the
+    Quran tile among them) are above that heading and the story cards are below it. So the heading is
+    the anchor, and the card is the first clickable region under it that clears the area floor.
+
+    Nothing is returned until the heading is actually on the glass: a heading at [0,0][0,0] means the
+    section is below the fold, and the caller's job then is to scroll, not to tap something above it.
+    """
+    heading = None
+    for n in nodes:
+        if (not n["clickable"] and (n["text"] or "").strip() == STORIES_HEADING
+                and n["box"][3] > n["box"][1] and n["box"][1] >= 0):
+            heading = n
+            break
+    if heading is None:
+        return None
+    if any(any(w in (n["text"] or "").lower() for w in ANR_WORDS) for n in nodes):
+        return None
+    width = max(n["box"][2] for n in nodes) or 1
+    screen = float(max(width, 1) * max(height, 1))
+    under = [
+        n
+        for n in nodes
+        if n["clickable"]
+        and in_body(n, height)
+        and n["box"][1] >= heading["box"][3]
+        and not n["class"].endswith("EditText")
+        and not says_dismiss(n["text"])
+        and area_of(n) >= screen * 0.03
+    ]
+    if not under:
+        return None
+    under.sort(key=lambda n: (-area_of(n), n["box"][1]))
+    return under[0]
+
+
 QURAN_TILE_TEXT = "\u0627\u0644\u0642\u0631\u0622\u0646 \u0627\u0644\u0643\u0631\u064a\u0645"
 
 
@@ -376,6 +426,9 @@ def main():
     elif mode == "--ayah-play":
         found = ayah_play(nodes, height)
         why = "ayah-play"
+    elif mode == "--story-card-below-heading":
+        found = story_card_below_heading(nodes, height)
+        why = "story-card"
     elif mode == "--story-card-strict":
         found = story_card(nodes, height, strict=True)
         why = "story-card"

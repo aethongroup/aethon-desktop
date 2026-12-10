@@ -96,6 +96,27 @@ AYAH_BTN = ('<node class="android.widget.Button" text="00:12" clickable="true" '
 AYAH_TEXT = ('<node class="android.widget.TextView" text="\u0628\u0650\u0633\u0652\u0645\u0650 '
              '\u0627\u0644\u0644\u0647\u0650" clickable="false" bounds="[42,300][1040,700]" />')
 
+# Rebuilt from run 48663065620's own dump (audio-home.xml), not from the page's source. The tile and the
+# heading below are that dump's nodes verbatim - same class, same text, same empty resource-id - with only
+# the bounds rewritten to place them on the glass. This matters because the first version of this rule was
+# built from app.js, where a story card is `<button class="story-card">`, and planted a fixture carrying
+# resource-id="app/story-card-7": a shape uiautomator never produces, since it exposes a web element's HTML
+# id in resource-id and its HTML class never. Run 48673859422 then found 33 text nodes of a real home page
+# and matched none of them. The card below is the one shape I could not take from a dump - no run has ever
+# dumped a scrolled home page - so it is built to the markup's real shape: a Button, no resource-id.
+TILE_REAL = ('<node class="android.widget.Button" text="\u0627\u0644\u0642\u0631\u0622\u0646 '
+             '\u0627\u0644\u0643\u0631\u064a\u0645 \u0661\u0661\u0664 \u0633\u0648\u0631\u0629" '
+             'clickable="true" resource-id="" bounds="[42,1131][1042,1336]" />')
+HEAD_REAL = ('<node class="android.widget.TextView" text="\u0627\u0644\u0642\u0635\u0635" '
+             'clickable="false" resource-id="" bounds="[0,0][0,0]" />')
+HEAD_GLASS = HEAD_REAL.replace('[0,0][0,0]', '[42,300][1042,380]')
+HEAD_MID = HEAD_REAL.replace('[0,0][0,0]', '[42,900][1042,980]')
+CARD_REAL = ('<node class="android.widget.Button" text="\u0622\u062f\u0645 \u0623\u0628\u0648 '
+             '\u0627\u0644\u0628\u0634\u0631" clickable="true" resource-id="" '
+             'bounds="[42,600][1042,900]" />')
+CARD_LOW = CARD_REAL.replace('[42,600][1042,900]', '[42,1100][1042,1400]')
+TILE_MID = TILE_REAL.replace('[42,1131][1042,1336]', '[42,400][1042,700]')
+
 CASES = [
     # name, nodes, mode, expected substring ("" means the chooser must print nothing)
     ("a card behind a Close control", CARD + CLOSE, "--first-card", "540 600"),
@@ -123,6 +144,14 @@ CASES = [
     # it and the loose one takes it - which is the defect, planted, so the difference stays visible.
     ("feature tiles only, no stories on the glass", TILE, "--story-card-strict", ""),
     ("the loose rule takes a feature tile", TILE, "--story-card", "540 1250"),
+    # The stories heading is the anchor, because the dump cannot see the class the cards are named by.
+    ("the stories heading is below the fold", TILE_REAL + HEAD_REAL, "--story-card-below-heading", ""),
+    ("the heading is on the glass and a card is under it", HEAD_GLASS + CARD_REAL,
+     "--story-card-below-heading", "542 750"),
+    ("a bigger region above the heading is not a card", TILE_MID + HEAD_MID + CARD_LOW,
+     "--story-card-below-heading", "542 1250"),
+    ("the heading is on the glass with nothing under it", HEAD_GLASS,
+     "--story-card-below-heading", ""),
     # The Quran route: a tile is a target when the row names it, a surah row is a numbered region, and
     # an ayah's listen button is the only node whose whole label is a duration.
     ("the Quran tile on the home screen", QURAN_TILE_FX, "--quran-tile", "542 1233"),
