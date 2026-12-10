@@ -428,6 +428,10 @@ public final class ControlEngine {
                drops without an exception: on Android 14 a background activity start it refuses returns
                normally and simply never happens. What it was allowed or refused is written by the
                system; whether the screen arrived is what the next look at the windows says. */
+            try {
+                android.content.pm.ResolveInfo ri = app.getPackageManager().resolveActivity(i, 0);
+                if (ri != null && ri.activityInfo != null) taskScreenPackage = ri.activityInfo.packageName;
+            } catch (Throwable t) { }
             startsAsked++;
             Log.i(TAG, "asked the system to put the Wi-Fi screen in front (start " + startsAsked
                     + ", task service foreground=" + ControlTaskService.isRunning() + ")");
@@ -441,6 +445,35 @@ public final class ControlEngine {
     }
 
     /* ------------------------------------------------------------- helpers */
+
+    /* The package the task itself put in front, and what is in front right now. A task that ends while the
+       person is still looking at the screen it was working on can bring the panel back; one that ends while
+       they are somewhere else must not. Where they are is a fact about the moment, so it is read at the
+       moment, not inferred from how the task ended. */
+    private volatile String taskScreenPackage;
+
+    String taskScreenPackage() { return taskScreenPackage; }
+
+    /** The package in front now, or null when this service cannot see one. */
+    String foregroundPackageNow() {
+        try {
+            LucidControlService s = LucidControlService.get();
+            if (s == null) return null;
+            AccessibilityNodeInfo act = s.getRootInActiveWindow();
+            if (act != null) return String.valueOf(act.getPackageName());
+            java.util.List<AccessibilityWindowInfo> wins = s.getWindows();
+            for (int i = 0; i < wins.size(); i++) {
+                AccessibilityWindowInfo w = wins.get(i);
+                if (w != null && w.isActive()) {
+                    AccessibilityNodeInfo r = w.getRoot();
+                    if (r != null) return String.valueOf(r.getPackageName());
+                }
+            }
+        } catch (Throwable t) {
+            Log.i(TAG, "could not read which window is in front: " + t.getClass().getSimpleName());
+        }
+        return null;
+    }
 
     private void step(int n, String text) {
         Log.i(TAG, "step " + n + "/" + TOTAL_STEPS + ": " + text);
