@@ -494,12 +494,6 @@
    "why": "the pipeline reads head's status, not true)'s"
   },
   {
-   "file": ".github/workflows/release-payload.yml",
-   "line": 239,
-   "text": "bash tools/release/payload-provenance.sh stamp --payload dist/payload/payload.json | tee dist/payload/payload.stamp.txt",
-   "why": "the pipeline reads tee's status, not bash's"
-  },
-  {
    "file": ".github/workflows/retired-eon-android-1123b-gate.yml",
    "line": 31,
    "text": "$BT/aapt dump badging EON-Android.apk | grep -E \"^package:\" | tee /tmp/badging.txt",

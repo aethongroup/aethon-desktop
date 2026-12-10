@@ -236,7 +236,15 @@ jobs:
           # manifest so the next release can be held to it, and it refuses to record a payload with no
           # version - a payload with no version cannot be compared with the one before it.
           bash tools/release/payload-provenance.sh record --manifest "dist/payload/$MANIFEST" --out dist/payload/payload.json
-          bash tools/release/payload-provenance.sh stamp --payload dist/payload/payload.json | tee dist/payload/payload.stamp.txt
+          # `stamp | tee` handed this step tee's status: a payload that could not be stamped wrote an empty
+          # stamp file, the step carried on, and the release shipped with a record that names no bytes. The
+          # exit code is read before anything is printed, and the three endings stay distinct - 3 is a
+          # payload whose stamp could not be computed, 1 is one that was computed and refused.
+          rc=0
+          STAMP_OUT=$(bash tools/release/payload-provenance.sh stamp --payload dist/payload/payload.json) || rc=$?
+          if [ "$rc" -eq 3 ]; then echo "COULD-NOT-RUN: the payload's stamp could not be computed, so this release carries no record of its own bytes"; exit 3; fi
+          if [ "$rc" -ne 0 ]; then echo "FAIL: the payload's stamp was refused (exit $rc), so this release would carry no record of its own bytes"; exit 1; fi
+          printf '%s\n' "$STAMP_OUT" | tee dist/payload/payload.stamp.txt
 
       - name: Preview packs stop here, and hand the payload over as an artifact
         # Nothing is published: a preview payload exists to be built against and measured, and it must
