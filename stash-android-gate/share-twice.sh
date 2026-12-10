@@ -41,6 +41,47 @@ pid_now() { adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}'; 
 frames() { adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/^Total frames rendered: *//p' | head -1; }
 focus() { adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus' | sed 's/^ *//'; }
 
+drawing_diagnostic() { # $1 = label. Called after an idle probe failed: say what is drawing, not that it is.
+  # "The window kept drawing" is a fact about a counter. The next question is which of the three things
+  # that can hold a window busy is doing it: a repeating timer that repaints, an animation that has not
+  # finished, or a focused text field whose cursor blinks twice a second. They are told apart by cadence
+  # and by removing the candidate, so this prints the cadence and then takes the text field away.
+  local label="$1" i prev f d g1 g2 tap_x tap_y
+  prev=$(frames)
+  note "frame cadence at $label, one sample a second:"
+  for i in 1 2 3 4 5 6; do
+    sleep 1; f=$(frames)
+    case "${prev}${f}" in
+      ''|*[!0-9]*) note "  t=${i}s frames=${f:-unreadable}" ;;
+      *) note "  t=${i}s frames=$f delta=$((f - prev))" ;;
+    esac
+    prev=$f
+  done
+  # A cursor blinks about twice a second; a 500 ms handler repaints twice a second; a running animation
+  # repaints every frame. The deltas above separate the first two from the third by their size, and the
+  # tap below separates a cursor from a timer.
+  note "input method: $(adb shell dumpsys input_method 2>/dev/null | tr -d '\r' | grep -m1 -E 'mServedView|mCurFocusedWindow|mInputShown' | sed 's/^ *//')"
+  note "focus at $label: $(focus)"
+  adb shell dumpsys activity top 2>/dev/null | tr -d '\r' | grep -iE 'EditText|ScrollView|FrameLayout\{.*focused' | head -8 | sed 's/^ */  view: /'
+  # Tap the very corner, inside the window and outside every control: that moves focus off the composer
+  # without pressing anything the app reacts to.
+  tap_x=6; tap_y=6
+  adb shell input tap "$tap_x" "$tap_y" >/dev/null 2>&1
+  sleep 1
+  g1=$(frames); sleep 6; g2=$(frames)
+  case "${g1}${g2}" in
+    ''|*[!0-9]*) unreadable "the frame counters after tapping away at $label read '${g1}' and '${g2}', so whether the drawing stopped was not measured" ;;
+    *) d=$((g2 - g1))
+       note "frames after a tap away from the composer at $label: $g1 then $g2, so $d frames in 6 s"
+       if [ "$d" -le 2 ]; then
+         note "  the drawing stopped when the composer lost focus, so the blinking cursor of a focused text field is what was drawing"
+       else
+         note "  the drawing continued with nothing focused, so it is a timer or an animation, not a cursor"
+       fi ;;
+  esac
+  note "gfxinfo: $(adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -E 'Total frames rendered' | sed 's/^ *//')"
+}
+
 idle_probe() { # $1 = label -> PASS/FAIL about whether the window stops drawing when nothing happens
   # A dump that waits for an idle window never lands on a window that keeps animating, so the question
   # "does it idle" is asked directly: how many frames does the app render in six seconds while nothing on
@@ -100,6 +141,7 @@ if [ -n "$P1" ]; then pass "the app is running as pid $P1, and every share below
 else unmeasured "no pid for $PKG after the launch, so nothing was shared at a running app"; fi
 note "focus after launch: $(focus)"
 idle_probe launch
+drawing_diagnostic launch
 
 echo "== the first share"
 if share "$A_URL" first; then
