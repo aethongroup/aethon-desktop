@@ -25,18 +25,21 @@ case "$NAME" in
     ;;
   *.exe)
     7z x -y -o"$W/exe" "$W/dl/$NAME" >/dev/null
-    RES=$(find "$W/exe" -maxdepth 3 -type d -name resources | head -1)
+    # `|| true` on the three find-driven lookups here: find exits 1 when the path it was given is gone,
+    # and under set -e with pipefail that killed the unpack before the test below could say the archive
+    # carried no resources directory.
+    RES=$(find "$W/exe" -maxdepth 3 -type d -name resources 2>/dev/null | head -1 || true)
     if [ -z "$RES" ]; then
       # An NSIS installer keeps the app in a nested archive; unpack that layer too before giving up.
       for n in $(find "$W/exe" -maxdepth 3 -name '*.7z' | head -3); do
         7z x -y -o"$W/exe/$(basename "$n").d" "$n" >/dev/null 2>&1 || true
       done
-      RES=$(find "$W/exe" -maxdepth 6 -type d -name resources | head -1)
+      RES=$(find "$W/exe" -maxdepth 6 -type d -name resources 2>/dev/null | head -1 || true)
     fi
     ;;
   *.deb)
     ( cd "$W" && ar x "dl/$NAME" && mkdir -p deb && tar xf data.tar.* -C deb )
-    RES=$(find "$W/deb" -maxdepth 6 -type d -name resources | head -1)
+    RES=$(find "$W/deb" -maxdepth 6 -type d -name resources 2>/dev/null | head -1 || true)
     ;;
   *) echo "FAIL: do not know how to unpack $NAME"; exit 1 ;;
 esac
