@@ -72,7 +72,10 @@ LIVE_BASE="https://${PROJECT}-axd.pages.dev"
 # out loud with PRISM_ALLOW_OLDER=rollback, which is the only way past this.
 _livevj="$(curl -fsS "$LIVE_BASE/version.json" || true)"
 _liveb="$(printf '%s' "$_livevj" | jq -r '.build // empty' 2>/dev/null || true)"
-_livec="$(printf '%s' "$_livevj" | jq -r '.commit // empty' 2>/dev/null || true)"
+# The field was renamed from commit to source_commit, and a build published before the rename carries
+# the old name. Reading only one of them makes the guard refuse every deploy after the rename with
+# "carries no commit" - a refusal about the reader, not about the site - so it reads both, newest name first.
+_livec="$(printf '%s' "$_livevj" | jq -r '.source_commit // .commit // empty' 2>/dev/null || true)"
 if [ -z "$_livevj" ] || ! printf '%s' "$_livevj" | jq -e . >/dev/null 2>&1; then
   echo "FAIL: the live /version.json did not answer JSON, so there is no published build to compare $B against"; exit 1
 fi
@@ -97,7 +100,7 @@ case "$_liveb" in
       v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
       *) _refuse="this tree builds '$B', which is not a content id, so it predates the content-addressed deploy and would move the site backwards" ;;
     esac
-    [ -n "$_livec" ] || { echo "FAIL: the published build $_liveb carries no commit in /version.json, so there is no way to tell whether $B moves the site forward"; exit 1; }
+    [ -n "$_livec" ] || { echo "FAIL: the published build $_liveb carries no commit in /version.json, so there is no way to tell whether $B moves the site forward (looked for source_commit and commit)"; exit 1; }
     _head="$(git rev-parse HEAD)"
     if [ -z "$_refuse" ]; then
       if [ "$_livec" = "$_head" ]; then
