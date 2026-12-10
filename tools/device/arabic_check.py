@@ -289,18 +289,25 @@ def surface_settled(ws, tries=8, wait=2.0):
 
 def launch(clear_saved=False):
     """Cold start, then read the page once it has settled."""
-    sh('adb shell am force-stop %s' % PKG)
-    time.sleep(1)
     if clear_saved:
-        # A saved choice would hide what the device alone does, so it is cleared for the first launch.
+        # A saved choice would hide what the device alone does, so it is cleared before the cold start.
+        # The app has to be RUNNING for the key to be reachable. Clearing after the force-stop found no pid,
+        # skipped the removal without saying so, and the second starting state came up in the language the
+        # switch test had left saved: it measured the French page against the Arabic one, and the 3-line
+        # difference was reported as a surface that moves with the starting state.
         p = pid_of()
-        if p:
+        if not p:
+            print('launch: nothing was running, so there was no saved choice to clear')
+        else:
             ws = connect(p)
-            if ws:
+            if not ws:
+                print('launch: the saved choice could not be cleared (no devtools socket answered), so this '
+                      'launch may still be in the language the previous one left saved')
+            else:
                 ev(ws, "try{localStorage.removeItem('prism-lang')}catch(e){}")
                 ws.close()
-        sh('adb shell am force-stop %s' % PKG)
-        time.sleep(1)
+    sh('adb shell am force-stop %s' % PKG)
+    time.sleep(1)
     sh('adb shell am start -n %s' % ACT)
     p = pid_of()
     if not p:
@@ -527,6 +534,9 @@ def main():
                  script_name, len(english_lines(lines3))))
         print('SURFACE STATES: fresh media=%s lines=%d | after the language switch media=%s lines=%d'
               % (surface.get('media'), len(lines), surf3.get('media'), len(lines3)))
+        if st3.get('lang') != EXPECT_LANG:
+            fails.append('the second starting state came up in lang=%s, not %s, so it measured a different '
+                         'page than the fresh install and its count is not comparable' % (st3.get('lang'), EXPECT_LANG))
         if len(lines3) < VISIBLE_MIN:
             fails.append('the second starting state painted %d visible lines, under the %d floor, so a '
                          'verdict from it would be a verdict on a smaller surface' % (len(lines3), VISIBLE_MIN))
