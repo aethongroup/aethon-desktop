@@ -1,4 +1,4 @@
-const CACHE="prism-static-v474fb34";
+const CACHE="prism-static-vunstamped";
 /* Which paths are code: a stale copy of any of these is a stale app. */
 const CODE=/\.(?:js|mjs|json|css|webmanifest)$/i;
 

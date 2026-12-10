@@ -40,7 +40,11 @@ ACCOUNT="${CLOUDFLARE_ACCOUNT_ID:-958e5017e0e74e6858938ea978382ae9}"
 REPO=aethongroup/aethon-desktop
 
 echo "== 1/6 the tree's own bytes are $B"
-grep -q "const CACHE=\"prism-static-${B}\"" "$APP/sw.js" || { echo "FAIL: sw.js does not carry the derived id $B"; grep -o 'prism-static-v[0-9a-z]*' "$APP/sw.js" | head -1; exit 1; }
+# The source tree carries the placeholder, not an id: an id in a committed tree is a claim about bytes
+# that were built, sitting in bytes that stopped being those bytes the moment anyone edited the file.
+# The id is derived here, from the bytes about to be uploaded, and stamped into the built copy only.
+grep -q 'const CACHE="prism-static-vunstamped"' "$APP/sw.js" \
+  || { echo "FAIL: the source tree does not carry the placeholder CACHE=\"prism-static-vunstamped\", so it is either stamped (an id describing bytes it may no longer have) or malformed"; grep -o 'prism-static-v[0-9a-z]*' "$APP/sw.js" | head -1; exit 1; }
 
 echo "== 2/6 stamp and gates"
 rm -rf "$OUT"
