@@ -1,0 +1,131 @@
+name: EON Windows install check
+# The four facts every download link on the site is claiming on our behalf, proved on a real Windows
+# runner and nothing borrowed from the cross-product sweep:
+#   1. the file we published, and its sha256, is the file this job downloaded
+#   2. the silent install exits 0
+#   3. the app starts from the path the install put it in
+#   4. a window opens, and the version inside the running app is the version we published
+#
+# The silent switch is not optional: an assisted installer launched bare opens a wizard and waits,
+# which is what produced the false hangs in the sweep. /S is the switch electron-builder's NSIS
+# installer answers to.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag holding the published installer
+        required: true
+        default: 'eon-desktop-v1.12.14'
+      expect_sha256:
+        description: The published sha256 the downloaded file must have
+        required: true
+      expect_version:
+        description: The version the installed app must report
+        required: true
+        default: '1.12.14'
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Fact 1 - download the published installer and hash it
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          EXPECT: ${{ inputs.expect_sha256 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\dl" | Out-Null
+          gh release download $env:TAG --repo "${{ github.repository }}" --pattern 'EON-*-x64.exe' --dir "$env:RUNNER_TEMP\dl"
+          $exe = Get-ChildItem "$env:RUNNER_TEMP\dl\*.exe" | Select-Object -First 1
+          if (-not $exe) { Write-Error 'FAIL: the release carries no x64 installer to test'; exit 1 }
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
+          "1. file=$($exe.Name) bytes=$($exe.Length) sha256=$hash" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
+          if ($hash -ne $env:EXPECT.ToLower()) {
+            Write-Error "FAIL: the downloaded file hashes to $hash, the published sha256 is $env:EXPECT"
+            exit 1
+          }
+          "PASS: the file on the release is the file this job downloaded" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
+
+      - name: Fact 2 - the silent install exits 0
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Get-ChildItem "$env:RUNNER_TEMP\dl\*.exe" | Select-Object -First 1
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList '/S' -PassThru -Wait
+          "2. install_exit=$($p.ExitCode) switch=/S" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
+          if ($p.ExitCode -ne 0) { Write-Error "FAIL: the silent install exited $($p.ExitCode)"; exit 1 }
+          "PASS: /S exited 0" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
+
+      - name: Fact 3 - the app is where the install put it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $roots = @("$env:LOCALAPPDATA\Programs", $env:ProgramFiles, ${env:ProgramFiles(x86)})
+          $app = $null
+          foreach ($r in $roots) {
+            if (-not $r) { continue }
+            $app = Get-ChildItem -Path $r -Filter 'EON.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($app) { break }
+          }
+          if (-not $app) {
+            Write-Error "FAIL: no EON.exe under $($roots -join ', ') after a clean install - the install went somewhere this check does not know"
+            exit 1
+          }
+          "3. installed_path=$($app.FullName)" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
+          $app.FullName | Set-Content "$env:RUNNER_TEMP\apppath.txt"
+          "PASS: the install put EON.exe at $($app.FullName)" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
+
+      - name: Fact 4 - a window opens, and the running app says the published version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+          $path = Get-Content "$env:RUNNER_TEMP\apppath.txt"
+          $proc = Start-Process -FilePath $path -PassThru
+          $deadline = (Get-Date).AddSeconds(90)
+          $win = $null
+          while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 2
+            $proc.Refresh()
+            if ($proc.HasExited) { break }
+            if ($proc.MainWindowHandle -ne 0) { $win = $proc; break }
+          }
+          if (-not $win) {
+            $state = if ($proc.HasExited) { "exited with $($proc.ExitCode)" } else { 'still running with no window' }
+            Write-Error "FAIL: the installed app never opened a window - after 90 s it was $state"
+            exit 1
+          }
+          $running = (Get-Process -Id $win.Id)
+          $fileVersion = $running.Path | ForEach-Object { (Get-Item $_).VersionInfo.FileVersion }
+          "4. window_title=$($running.MainWindowTitle)" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
+          "4. running_from=$($running.Path)" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
+          "4. file_version=$fileVersion" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
+          # The screenshot is the visual half of the same fact: a window that exists and is painted.
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $shot = Join-Path $env:RUNNER_TEMP 'eon-window.png'
+          $bmp.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose()
+          if ($fileVersion -notlike "${{ inputs.expect_version }}*") {
+            Write-Error "FAIL: the running app reports version $fileVersion, the published version is ${{ inputs.expect_version }}"
+            exit 1
+          }
+          "PASS: a window titled '$($running.MainWindowTitle)' opened from $($running.Path) and reports $fileVersion" | Tee-Object -FilePath "$env:RUNNER_TEMP\facts.txt" -Append
+
+      - name: Upload the four facts and the screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eon-windows-install-facts
+          path: |
+            ${{ runner.temp }}/facts.txt
+            ${{ runner.temp }}/eon-window.png
+          if-no-files-found: warn
