@@ -130,7 +130,7 @@ jobs:
         env:
           EON_EXPECT_STAMP: ${{ inputs.expect_stamp }}
           EON_REF: ${{ inputs.eon_ref }}
-          ORG_TOKEN: ${{ secrets.FORGE_ORG_READ_TOKEN }}
+          ORG_TOKEN: ${{ secrets.EON_READ_TOKEN }}
         run: |
           set -euo pipefail
           # The payload comes from the tree at the commit being built, never from the live site.

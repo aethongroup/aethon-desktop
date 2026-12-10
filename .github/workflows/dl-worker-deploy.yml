@@ -61,7 +61,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
-          DL_ROUTER_TOKEN: ${{ secrets.DL_ROUTER_GH_TOKEN }}
+          DL_ROUTER_TOKEN: ${{ secrets.GH_DL_TOKEN }}
         working-directory: tools/release/datum-dl-worker
         run: |
           set -euo pipefail
