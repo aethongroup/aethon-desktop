@@ -222,6 +222,10 @@ def rewrite(s, v):
     def sub(m):
         url = m.group(1)
         bare = url.rstrip('/')
+        if bare == '':
+            # "/" and "/#p/download/sentrix": the brand and the IDENT page's own deep link, both of which
+            # sent a visitor back to the plain site from inside a variant.
+            return 'href="/%s%s"' % (v, url)
         if bare in ROUTES:
             return 'href="/%s%s"' % (v, url)
         return m.group(0)
