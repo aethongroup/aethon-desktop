@@ -131,7 +131,7 @@
   FileWrite $9 "  $$oldB=[int64](($$oldF | Measure-Object -Property Length -Sum).Sum); $$newB=[int64](($$newF | Measure-Object -Property Length -Sum).Sum)$\r$\n"
   FileWrite $9 "  if(-not $$oldB){ $$oldB=0 }; if(-not $$newB){ $$newB=0 }$\r$\n"
   FileWrite $9 "  L ('files and bytes: old '+$$oldN+' file(s) / '+$$oldB+' bytes, new '+$$newN+' file(s) / '+$$newB+' bytes')$\r$\n"
-  FileWrite $9 "  if($$newN -ge $$oldN -and $$newB -ge $$oldB -and $$newB -gt 0){ L 'copy verified on count and bytes, removing old folder'; Remove-Item $$old -Recurse -Force -ErrorAction SilentlyContinue }$\r$\n"
+  FileWrite $9 "  if($$newN -ge $$oldN -and $$newB -ge $$oldB -and $$newB -gt 0){ L 'copy verified on count and bytes, keeping the old folder as Sentrix.old'; if(Test-Path ($$old+'.old')){ Remove-Item ($$old+'.old') -Recurse -Force -ErrorAction SilentlyContinue }; Rename-Item $$old 'Sentrix.old' -ErrorAction SilentlyContinue; L ('old folder kept: '+($$old+'.old')) }$\r$\n"
   FileWrite $9 "  else { L ('copy not verified, old folder kept: new is '+$$newN+' file(s) / '+$$newB+' bytes against old '+$$oldN+' / '+$$oldB) }$\r$\n"
   FileWrite $9 "} else { L 'no old data folder' }$\r$\n"
   FileWrite $9 "Remove-Item ($$env:LOCALAPPDATA+'\Programs\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
