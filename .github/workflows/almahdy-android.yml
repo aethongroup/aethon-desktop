@@ -116,10 +116,23 @@ jobs:
         shell: bash
         run: |
           set -e
+          # A runner whose apt index is mid-sync answers "Unable to locate package imagemagick" and
+          # that killed a proving run 24 s in, before anything about the app was read (run 48468945467,
+          # apt exit 100). The Nur device gate installs nothing - it requires magick and says so - so
+          # there is no recipe to copy from it; what this step can do is retry, and say plainly when
+          # the package index is the reason rather than leaving a bare exit code behind.
           if ! command -v magick >/dev/null && ! command -v convert >/dev/null; then
-            sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+            for attempt in 1 2 3; do
+              sudo apt-get update -qq || echo "apt-get update failed on attempt $attempt"
+              if sudo apt-get install -y -qq imagemagick; then break; fi
+              echo "imagemagick install failed on attempt $attempt - this is the runner's package index, not the app"
+              sleep 15
+            done
           fi
-          (command -v magick || command -v convert) >/dev/null
+          if ! (command -v magick || command -v convert) >/dev/null; then
+            echo "FAIL: imagemagick is not on this runner after three attempts. Nothing about the app was measured; re-dispatch rather than reading this as a build fault"
+            exit 1
+          fi
 
       - name: Take the store's mark and the page the app opens
         shell: bash
