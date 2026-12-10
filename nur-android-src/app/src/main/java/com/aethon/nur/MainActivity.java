@@ -304,18 +304,25 @@ public class MainActivity extends Activity {
                 // are hidden, so its strip has to be reserved too: otherwise the
                 // page's own bottom row sits under it and reads as clipped.
                 int gestureBottom = insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom;
+                int statusTop = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
                 int cutoutTop = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).top;
                 int cutoutLeft = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).left;
                 int cutoutRight = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).right;
                 int bottom = Math.max(ime, Math.max(navBottom, gestureBottom));
+                // The status bar is what actually covers the page, and the cutout is only sometimes
+                // taller than it: this window shows the bars, so the top had to be the larger of the
+                // two. It used to pad by the cutout alone, which is 0 on a phone without a notch, so
+                // the page's own top row sat under a visible status bar on every such phone.
+                int top = Math.max(statusTop, cutoutTop);
                 Log.i(TAG, "insets status=" + status + " nav=" + nav
                         + " ime=" + ime + " navBottom=" + navBottom + " gesture=" + gestureBottom
                         + " cutoutTop=" + cutoutTop + " cutoutLeft=" + cutoutLeft
-                        + " cutoutRight=" + cutoutRight + " padBottom=" + bottom);
-                // The page is kept out of the cutout by padding the window rather
-                // than by CSS: with the viewport clear of the notch the WebView
-                // reports a zero safe area, so nothing is counted twice.
-                v.setPadding(cutoutLeft, cutoutTop, cutoutRight, bottom);
+                        + " cutoutRight=" + cutoutRight + " statusTop=" + statusTop
+                        + " padTop=" + top + " padBottom=" + bottom);
+                // The page is kept out of the bars and the cutout by padding the window rather
+                // than by CSS: with the viewport clear of them the WebView reports a zero safe
+                // area, so nothing is counted twice.
+                v.setPadding(cutoutLeft, top, cutoutRight, bottom);
                 // Nothing hides the bars from here. When a swipe brings them
                 // back, Android draws them over the page for a few seconds and
                 // takes them away itself; hiding them at this point would kill

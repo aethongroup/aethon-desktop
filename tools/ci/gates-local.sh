@@ -79,6 +79,7 @@ rule "payload-provenance.sh self-test" bash tools/release/payload-provenance.sh 
 # outage, and must not become a quiet pass either.
 rule "provenance-step.sh self-test" bash tools/release/provenance-step.sh --self-test
 rule "payload-freshness.sh self-test" bash tools/release/payload-freshness.sh --self-test
+rule "android_insets_assert.py self-test" python3 tools/release/android_insets_assert.py --self-test
 rule "pre-push-consistency.sh self-test" bash tools/ci/pre-push-consistency.sh --self-test
 rule "lint-pipe-status.py" python3 tools/ci/lint-pipe-status.py
 

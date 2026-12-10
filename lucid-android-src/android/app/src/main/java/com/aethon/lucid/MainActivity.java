@@ -52,7 +52,6 @@ public class MainActivity extends BridgeActivity {
     private static final float SPLASH_BOX_DP = 288f;
     private static final float SPLASH_ICON_INK = 0.400f;
 
-    private float density = 1f;
     private float t, b, l, r, ime;
 
     /* Two clocks for one cold start.
@@ -130,8 +129,6 @@ public class MainActivity extends BridgeActivity {
             openControlPanel();
         }
 
-        density = getResources().getDisplayMetrics().density;
-
         Window w = getWindow();
         WindowCompat.setDecorFitsSystemWindows(w, false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -169,11 +166,31 @@ public class MainActivity extends BridgeActivity {
                wins at the top: fullscreen removes the bars, not the padding content needs to stay
                reachable and unclipped. */
             Insets g = insets.getInsets(WindowInsetsCompat.Type.systemGestures() | WindowInsetsCompat.Type.displayCutout());
-            t = Math.max(bars.top, g.top) / density;
-            b = Math.max(bars.bottom, g.bottom) / density;
-            l = Math.max(bars.left, g.left) / density;
-            r = Math.max(bars.right, g.right) / density;
-            ime = kb.bottom / density;
+            /* These numbers go into the page as px, because the page writes them into CSS that way
+               (`--sat: 63px`). They used to be divided by the display density first, so a 420 dpi
+               phone handed the page 24 px for a 63 px status bar and 48 px for a 126 px navigation
+               bar: the page reserved about a third of each bar and drew the rest of its top row
+               underneath. A density is the page's business, and the page never asked for dp. */
+            t = Math.max(bars.top, g.top);
+            b = Math.max(bars.bottom, g.bottom);
+            l = Math.max(bars.left, g.left);
+            r = Math.max(bars.right, g.right);
+            ime = kb.bottom;
+            /* The shared safe-area line, in the shape the gate's parser and android_insets_assert.py
+               already read. This wrapper reserved the insets but never said so, and the gate that
+               reads the app's own claim then fell back to the window frame - which for an edge-to-edge
+               app is the whole screen - and reported that LUCID reserved nothing. An app that reserves
+               the bars has to be able to prove it. */
+            Log.i(TAG, "insets status=" + insets.isVisible(WindowInsetsCompat.Type.statusBars())
+                    + " nav=" + insets.isVisible(WindowInsetsCompat.Type.navigationBars())
+                    + " ime=" + kb.bottom
+                    + " navBottom=" + insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+                    + " gesture=" + insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom
+                    + " cutoutTop=" + insets.getInsets(WindowInsetsCompat.Type.displayCutout()).top
+                    + " cutoutLeft=" + insets.getInsets(WindowInsetsCompat.Type.displayCutout()).left
+                    + " cutoutRight=" + insets.getInsets(WindowInsetsCompat.Type.displayCutout()).right
+                    + " statusTop=" + insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+                    + " padTop=" + (int) t + " padBottom=" + (int) b);
             push();
             return insets;
         });

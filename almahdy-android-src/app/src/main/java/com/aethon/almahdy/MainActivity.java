@@ -439,14 +439,19 @@ public class MainActivity extends Activity {
                 int cutoutLeft = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).left;
                 int cutoutRight = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).right;
                 int bottom = Math.max(ime, Math.max(navBottom, gestureBottom));
+                // This window shows the bars, so the top is the larger of the status bar and the
+                // cutout. The line below used to log statusTop and then pad by cutoutTop, so the log
+                // said 63 px while the page was pushed up by 0 on a phone without a notch.
+                int top = Math.max(statusTop, cutoutTop);
                 Log.i(TAG, "insets status=" + status + " nav=" + nav
                         + " ime=" + ime + " navBottom=" + navBottom + " gesture=" + gestureBottom
                         + " cutoutTop=" + cutoutTop + " cutoutLeft=" + cutoutLeft
-                        + " cutoutRight=" + cutoutRight + " padTop=" + statusTop + " padBottom=" + bottom);
-                // The page is kept out of the cutout by padding the window rather
-                // than by CSS: with the viewport clear of the notch the WebView
-                // reports a zero safe area, so nothing is counted twice.
-                v.setPadding(cutoutLeft, cutoutTop, cutoutRight, bottom);
+                        + " cutoutRight=" + cutoutRight + " statusTop=" + statusTop
+                        + " padTop=" + top + " padBottom=" + bottom);
+                // The page is kept out of the bars and the cutout by padding the window rather
+                // than by CSS: with the viewport clear of them the WebView reports a zero safe
+                // area, so nothing is counted twice.
+                v.setPadding(cutoutLeft, top, cutoutRight, bottom);
                 // Nothing hides the bars from here. When a swipe brings them
                 // back, Android draws them over the page for a few seconds and
                 // takes them away itself; hiding them at this point would kill
