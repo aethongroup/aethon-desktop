@@ -62,6 +62,16 @@ process exits, and the lines after it are unprotected. Twenty-one blocks in this
 in the same commit; a baseline that shrinks without a word fails as loudly as a new block, and a block
 that is gone because what it guarded went away gets a `retired` entry saying where that went.
 
+Two cases, both green gates that proved nothing, both found by converting them on 2026-12-10:
+
+- `set -o pipefail` written as its own line inside one of these blocks is not merely inert: the runner's
+  dash answers `sh: 1: set: Illegal option -o pipefail`, and that error's status was discarded like every
+  other line's. The gate that carried it had lost the devtools socket after the first frame and reported
+  success on one frame for exactly the reason the line was added.
+- `grep '^Success' update.txt` read a file that already held the previous build's `Success` line, and the
+  install line that failed had its status taken by `| tee`, so a failed update matched the old build's own
+  row and the step went green. Match the row the step wrote, in the file the step wrote it to.
+
 ## 4. Every dump is bounded, and says so
 
 `uiautomator dump` waits for the window to go idle before it writes. A screen that updates itself - a
