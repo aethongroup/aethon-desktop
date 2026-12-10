@@ -28,5 +28,5 @@ jobs:
           [ -n "$_size_omniverse_android_apk" ] || { echo "FAIL: nothing was measured: OMNIVERSE-Android.apk is missing, so the download is empty or absent"; exit 1; }
           test "$_size_omniverse_android_apk" -gt 100000 || { echo "FAIL: OMNIVERSE-Android.apk is $_size_omniverse_android_apk bytes, not a real download"; exit 1; }
           md5sum *.apk
-          gh release upload lucid-v1.2 LUCID-Android.apk --clobber --repo ${{ github.repository }}
-          gh release upload omniverse-v3.1.1 OMNIVERSE-Android.apk --clobber --repo ${{ github.repository }}
+          bash tools/release/publish-release-asset.sh lucid-v1.2 LUCID-Android.apk
+          bash tools/release/publish-release-asset.sh omniverse-v3.1.1 OMNIVERSE-Android.apk

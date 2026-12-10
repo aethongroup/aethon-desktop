@@ -748,7 +748,7 @@ jobs:
           for loc,p,w in short: print('  %s packaged=%d web=%d' % (loc,p,w))
           PYEOF
           gh release view prism-v1.0.60 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create prism-v1.0.60 --repo ${{ github.repository }} --draft --title "PRISM Desktop 1.0.60" --notes "PRISM desktop for Windows and Linux, carrying the current DATUM web app. CI-tested: styled installer run three times, update over the previous version, UI flows on Linux. Unsigned builds; Windows SmartScreen may warn."
-          gh release upload prism-v1.0.60 PRISM-Setup.exe PRISM-Linux-x86_64.AppImage PRISM-Linux-amd64.deb PRISM-Setup.exe.sha256 PRISM-Linux-x86_64.AppImage.sha256 PRISM-Linux-amd64.deb.sha256 --repo ${{ github.repository }} --clobber
+          bash tools/release/publish-release-asset.sh prism-v1.0.60 PRISM-Setup.exe PRISM-Linux-x86_64.AppImage PRISM-Linux-amd64.deb PRISM-Setup.exe.sha256 PRISM-Linux-x86_64.AppImage.sha256 PRISM-Linux-amd64.deb.sha256
           gh release view prism-v1.0.60 --repo ${{ github.repository }} --json assets --jq '.assets[].name' > assets.txt
           cat assets.txt
           miss=0
