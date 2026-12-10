@@ -234,7 +234,12 @@ jobs:
           # still refused. build-id.py is the one place either hash is computed.
           SERVER=$(python3 tools/release/build-id.py lucid --server-of lucid-web)
           echo "[web-release] pair: build $BUILD server $SERVER"
-          node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --zip "/tmp/lucid-$BUILD-web.zip" --publish-only | tee /tmp/publish.txt
+          # The version rides in the release body beside the pair. It cannot ride in the build id:
+          # version.json is the stamp and the id hashes the tree without it, which is how one build id
+          # came to carry 1.9.97 and 1.9.99 under two tags on 9 December.
+          VERSION=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
+          echo "[web-release] version: $VERSION"
+          node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --version "$VERSION" --zip "/tmp/lucid-$BUILD-web.zip" --publish-only | tee /tmp/publish.txt
           # A deploy of the same build publishes nothing new, and asking the router to redeploy the worker
           # for it is a deploy that changes no rule: the three proof runs tonight left three worker deploys
           # queued behind each other. The feed refresh is cheap and stays unconditional; the router one

@@ -190,7 +190,9 @@ export function planSiblings({ siblings, wantPair, assetName, wantSha }) {
       continue;
     }
     if (have !== wantSha) {
-      why.push(`${rel.tag_name} records the same (build, server) pair and carries ${assetName} with sha256 ${have}, while this deploy would put sha256 ${wantSha} under that name; one pair is one promise about bytes, so both tags cannot stand - one of them has to go first`);
+      const rv = pairFromBody(rel.body).version;
+      const vnote = rv || wantPair.version ? ` (${rel.tag_name} records version ${rv || 'unknown'}, this deploy records version ${wantPair.version || 'unknown'})` : '';
+      why.push(`${rel.tag_name} records the same (build, server) pair and carries ${assetName} with sha256 ${have}, while this deploy would put sha256 ${wantSha} under that name${vnote}; one pair is one promise about bytes, so both tags cannot stand - one of them has to go first`);
     }
   }
   return { refuse: why.join('; ') };
@@ -250,13 +252,17 @@ export async function applyAssets({ assetName, bytes, sums, remove, deps }) {
 export function pairFromBody(body) {
   const b = /\bbuild (v[0-9a-z]+)\b/.exec(String(body || ''));
   const s = /\bserver (v[0-9a-z]+|none)\b/.exec(String(body || ''));
-  return { build: b ? b[1] : '', server: s ? s[1] : '' };
+  /* The product version, recorded beside the pair. It is not part of the build id - version.json is the
+     stamp itself and the id hashes the tree without it - which is how one build id came to carry 1.9.97
+     and 1.9.99. Recording it makes that drift visible on the row instead of only in the bytes. */
+  const v = /\bversion ([0-9][0-9A-Za-z._-]*)\b/.exec(String(body || ''));
+  return { build: b ? b[1] : '', server: s ? s[1] : '', version: v ? v[1] : '' };
 }
 
-async function ensureRelease({ repo, tag, product, build, token, server }) {
+async function ensureRelease({ repo, tag, product, build, token, server, version }) {
   const existing = await gh(`/repos/${repo}/releases/tags/${tag}`, { token }).catch(() => null);
   if (existing) return { release: existing, created: false };
-  const body = `${product} web build v${build}, server ${server || 'none'}. Published by the product's web deploy so the download ` +
+  const body = `${product} web build v${build}, server ${server || 'none'}${version ? `, version ${version}` : ''}. Published by the product's web deploy so the download ` +
     `router resolves /latest/${product}/web to a file instead of answering 404.`;
   const release = await gh(`/repos/${repo}/releases`, {
     token, method: 'POST', body: { tag_name: tag, name: `${product.toUpperCase()} web v${build}`, body, draft: false, prerelease: false },
@@ -278,6 +284,10 @@ async function main() {
      incomplete and the guard behaves as it did before the pair existed. */
   const server = String(arg('server') || '');
   if (server && !/^(v[0-9a-z]+|none)$/.test(server)) throw new Error(`--server must be build-id.py --server-of's answer (vXXXXXXX or none), read ${JSON.stringify(server)}`);
+  /* The product version, for the release body. Optional so an older caller keeps working, but the deploy
+     passes it: it is the one field the build id cannot carry. */
+  const version = String(arg('version') || '');
+  if (version && !/^[0-9][0-9A-Za-z._-]*$/.test(version)) throw new Error(`--version must be the product version (1.9.99), read ${JSON.stringify(version)}`);
   const tokenFile = arg('token-file');
   const token = process.env.GITHUB_TOKEN || (tokenFile ? readFileSync(String(tokenFile), 'utf8').trim() : '');
   if (!token) throw new Error('no GitHub token: set GITHUB_TOKEN or pass --token-file');
@@ -330,7 +340,7 @@ async function main() {
   const wantSize = bytes.length;
   console.log(`[web-release] ${tag}: ${assetName} ${wantSize} bytes sha256 ${wantSha}`);
 
-  const { release, created } = await ensureRelease({ repo, tag, product, build, token, server });
+  const { release, created } = await ensureRelease({ repo, tag, product, build, token, server, version });
   console.log(`[web-release] release ${created ? 'created' : 'reused'}: ${release.id}`);
   if (server) console.log(`[web-release] the pair this deploy publishes: build v${build} server ${server}`);
 
@@ -502,10 +512,13 @@ async function selftest() {
     ['a body that records the pair', 'lucid web build v814, server v72227a6. Published by the product\'s web deploy', { build: 'v814', server: 'v72227a6' }],
     ['a body from before the pair existed', 'lucid web build v814. Published by the product\'s web deploy', { build: 'v814', server: '' }],
     ['a tree with no host config says none, and that is a value', 'lucid web build v814, server none. Published', { build: 'v814', server: 'none' }],
+    ['a body that records the pair and the version beside it', 'lucid web build v814, server v72227a6, version 1.9.99. Published', { build: 'v814', server: 'v72227a6', version: '1.9.99' }],
+    ['a body from before the version was recorded', 'lucid web build v814, server v72227a6. Published', { build: 'v814', server: 'v72227a6', version: '' }],
   ];
   for (const [name, body, want] of bodyCases) {
     const got = pairFromBody(body);
-    const ok = got.build === want.build && got.server === want.server;
+    const ok = got.build === want.build && got.server === want.server
+      && (!('version' in want) || got.version === want.version);
     if (!ok) failed++;
     console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} -> ${JSON.stringify(got)}`);
   }
