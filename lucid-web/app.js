@@ -1221,6 +1221,19 @@ async function* sseLines(res) {
   if (buf.trim()) yield buf.trim();
 }
 
+/* The header dot is a claim about the last request, not about the network being up. It read "Online"
+   with a green dot through two consecutive failures, which is the same shape as every other label
+   tonight: a word with nothing behind it. Three states, all from strings the packs already carry, and
+   it moves the moment a request starts, answers, or fails. */
+function setLink(state) {
+  const box = document.querySelector('.top-on');
+  if (!box) return;
+  box.dataset.state = state === 'working' ? 'working' : state === 'failing' ? 'failing' : 'ok';
+  const key = state === 'working' ? 'Thinking…' : state === 'failing' ? 'Offline' : 'Online';
+  const label = box.querySelector('span[data-i18n]') || box.querySelector('span');
+  if (label) { label.dataset.i18n = key; label.textContent = trText(t(key)); }
+}
+
 async function* callProvider(provider, model, messages, signal) {
   if (provider === 'lucid') {
     const lastErr = [];
@@ -1233,7 +1246,11 @@ async function* callProvider(provider, model, messages, signal) {
     ];
     for (const at of attempts) {
       try {
+        setLink('working');
         const res = await fetch(apiUrl(at.url), { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(at.body) });
+        /* A badge is the worker saying nothing answered. It is not an answer, so the dot must not go
+           green for it, and it is the only thing that tells the two apart on a 200. */
+        const src = res.headers.get('x-lucid-source') || '';
         /* How many messages are left today, from the same counter the worker refused on. Shown only
            in the last five, and only when the worker actually counted this one. */
         try {
@@ -1250,6 +1267,7 @@ async function* callProvider(provider, model, messages, signal) {
           const j = await res.json();
           const txt = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
           if (!txt) { lastErr.push('empty'); continue; }
+          if (src === 'badge') setLink('failing'); else setLink('ok');
           yield txt; return;
         }
         /* Anything that is not JSON is read as a stream, so a page served here by mistake would be
@@ -1262,7 +1280,7 @@ async function* callProvider(provider, model, messages, signal) {
           if (d === '[DONE]') break;
           try { const j = JSON.parse(d); let c = j.response != null ? j.response : j.choices?.[0]?.delta?.content; if (c != null && c !== '') { c = String(c); got = true; yield c; } } catch (e) {}
         }
-        if (got) return;
+        if (got) { setLink('ok'); return; }
         lastErr.push('empty stream');
       } catch (e) {
         /* A stall is not a reason to fall through to the next provider: text already reached the
@@ -1271,6 +1289,7 @@ async function* callProvider(provider, model, messages, signal) {
         lastErr.push(String(e.message || e));
       }
     }
+    setLink('failing');
     throw new Error(lastErr.join(', '));
   }
 

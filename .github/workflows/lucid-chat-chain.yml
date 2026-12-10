@@ -1,0 +1,23 @@
+name: LUCID chat chain
+# The chat loop is the product. Two structural rules are checked here by driving the worker's own
+# /api/chat path with a fake env and a fake network - no keys, no network, no money - and the run puts
+# the old shape back to prove both checks can go red. 11 December: two messages a minute apart both
+# answered "the assistant is busy" while the header still said Online.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'lucid-web/_worker.js'
+      - 'tools/release/lucid-chat-chain.mjs'
+      - '.github/workflows/lucid-chat-chain.yml'
+jobs:
+  chain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: A slow healthy model is an answer, each hop asks for its own model, and the badge says what happened
+        run: node tools/release/lucid-chat-chain.mjs --selftest

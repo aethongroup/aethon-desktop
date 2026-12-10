@@ -1,7 +1,9 @@
 // Lucid brain: one endpoint, an orchestrated ensemble of free models (Gemini free tier first when a key is set,
 // then Cloudflare Workers AI, then keyless fallbacks). One identity: Lucid, made by DATUM.
 // Easy question -> best single model (streamed). Hard question -> several experts draft in parallel, then Lucid synthesizes one answer.
-const CORS = { 'access-control-allow-origin': '*' };
+/* x-lucid-source is how a caller tells an answer from a badge; without it exposed, the packaged app
+   (which reaches this worker cross-origin) cannot read the marker and would show a badge as an answer. */
+const CORS = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-lucid-source, x-lucid-build' };
 const M = {
   big: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
   code: '@cf/qwen/qwen2.5-coder-32b-instruct',
@@ -64,11 +66,15 @@ function geminiBody(messages, max, thinking, budget) {
   if (sys) body.systemInstruction = { parts: [{ text: sys }] };
   return body;
 }
-async function geminiCall(env, messages, max, stream, budget, keyOverride) {
+/* `only` makes one hop try one model. Without it every hop walked the whole chain from flash, so the
+   hop labelled flash-lite was a second attempt at flash: when flash was slow, both hops burned on the
+   same model and flash-lite was never reached by either. A hop that says flash-lite now tries
+   flash-lite. */
+async function geminiCall(env, messages, max, stream, budget, keyOverride, only) {
   const key = keyOverride || geminiKey(env);
   if (!key) throw new Error('no-gemini-key');
   let last = 'none';
-  for (const step of GEMINI_CHAIN) {
+  for (const step of (only ? [only] : GEMINI_CHAIN)) {
     const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + step.model +
       (stream ? ':streamGenerateContent?alt=sse&key=' : ':generateContent?key=') + encodeURIComponent(key);
     try {
@@ -87,7 +93,19 @@ async function geminiCall(env, messages, max, stream, budget, keyOverride) {
    (quotas are per project, so a second key in the same project buys nothing), then Groq, then
    Workers AI, then an honest badge. */
 const CHAT_DEADLINE = 20000;
-const HOP_DEADLINE = 8000;
+/* 8000 was shorter than a healthy answer from the model it wraps, and that - not "busy providers" -
+   is why the loop answered sometimes and refused sometimes. Measured on production on 11 December,
+   from the worker's own rows and two probes from outside: a healthy Gemini flash answer came back in
+   3.9s (one call), 4.7s (the 24h average of the successful hop) and 7.6s, and a probe that worked
+   took 7.3s. An 8s cut-off sits inside that range, so the same model that answered in 7.3s was being
+   killed at 8s, twice, and the person was told the assistant was busy. The number was not chosen for
+   these models; it was inherited, and nothing measured it against them until now.
+   12s clears the slowest healthy answer we have seen with room, 6s on a call because a person is
+   waiting in silence there, and the 20s wall clock is unchanged. The last hop keeps a 2s reserve so
+   the fallback is never starved by the Gemini hops spending the whole budget. */
+const HOP_DEADLINE = 12000;
+const HOP_DEADLINE_VOICE = 6000;
+const LAST_HOP_RESERVE = 2000;
 const CHAT_GROQ_MODEL = 'openai/gpt-oss-120b';
 const CHAT_AI_MODEL = '@cf/meta/llama-3.1-8b-instruct-fp8-fast';
 
@@ -106,10 +124,15 @@ async function groqCall(env, messages, max) {
    rather than showing a spinner with no end. Gemini's daily quota resets at midnight Pacific (10:00
    Cairo), Workers AI's free allocation at midnight UTC (02:00 Cairo); a hop's own Retry-After wins. */
 function chatBadge(ar, retrySeconds) {
-  const mins = Math.max(1, Math.round((retrySeconds || 60) / 60));
-  return jsonReply(ar
-    ? 'الخدمة مشغولة دلوقتي. جرّب تاني بعد ' + mins + ' دقيقة.'
-    : 'The assistant is busy right now. Try again in about ' + mins + ' minute' + (mins === 1 ? '' : 's') + '.', 'badge');
+  /* "The assistant is busy" blamed the person's timing for our own timeout. If a provider actually
+     reported a quota, the wait is real and it is named; if every hop merely ran out of time, there is
+     nothing to wait for and the badge says so. */
+  const mins = retrySeconds ? Math.max(1, Math.round(retrySeconds / 60)) : 0;
+  const en = mins ? 'The answer took too long, and a provider is out of quota. Try again in about ' + mins + ' minute' + (mins === 1 ? '' : 's') + '.'
+                  : 'The answer took too long. Try again.';
+  const arT = mins ? 'الإجابة اتأخرت، ومزوّد الخدمة خلص حصته. جرّب تاني بعد ' + mins + ' دقيقة.'
+                   : 'الإجابة اتأخرت. جرّب تاني.';
+  return jsonReply(ar ? arT : en, 'badge');
 }
 
 // Gemini SSE -> the OpenAI-style SSE the app already reads (choices[0].delta.content).
@@ -476,17 +499,19 @@ async function brain(env, body, ctx) {
   for (let n = 0; n < hops.length; n++) {
     const hop = hops[n], hopIndex = n + 1;
     const left = CHAT_DEADLINE - (Date.now() - t0);
-    if (left < 700) { usage(env, ctx, 'chat', hop.provider + ' ' + hop.model + ' hop' + hopIndex + ' deadline', 0, 0); break; }
+    const reserve = n === hops.length - 1 ? 0 : LAST_HOP_RESERVE;
+    if (left - reserve < 700) { usage(env, ctx, 'chat', hop.provider + ' ' + hop.model + ' hop' + hopIndex + ' deadline', 0, 0); break; }
+    const hopBudget = Math.min(voice ? HOP_DEADLINE_VOICE : HOP_DEADLINE, left - reserve);
     const tp = Date.now();
     try {
       const r = await timeout((async () => {
         /* Gemini speaks its own SSE; the app reads OpenAI-style SSE, so the stream is converted here.
            Passing the raw Response through produced the body "[object Response]" - a live break caught
            by the first nonce question after the deploy. */
-        if (hop.kind === 'gemini') { const g = await geminiCall(env, messages, voice ? 500 : 2048, true, budget, hop.key); return geminiSse(g.res); }
+        if (hop.kind === 'gemini') { const g = await geminiCall(env, messages, voice ? 500 : 2048, true, budget, hop.key, { model: hop.model, thinking: hop.thinking }); return geminiSse(g.res); }
         if (hop.kind === 'groq') return await groqCall(env, messages, voice ? 500 : 2048);
         return await env.AI.run(CHAT_AI_MODEL, { messages, stream: true, max_tokens: 2048 });
-      })(), Math.min(HOP_DEADLINE, left));
+      })(), hopBudget);
       const ms = Date.now() - tp;
       usage(env, ctx, 'chat', hop.provider + ' ' + hop.model + ' hop' + hopIndex, 1, ms);
       /* Which hop carried the last answer, readable from /api/health. Provider, model and time only:
@@ -502,7 +527,7 @@ async function brain(env, body, ctx) {
     }
   }
   /* Nothing answered. Say so and say when to come back - never a spinner without a deadline. */
-  return chatBadge(/[\u0600-\u06FF]/.test(String(lastU ? lastU.content : '')), retryAfter || 60);
+  return chatBadge(/[\u0600-\u06FF]/.test(String(lastU ? lastU.content : '')), retryAfter);
 }
 
 

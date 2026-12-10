@@ -61,6 +61,8 @@ html[data-theme="light"] .orb{
 .top-brand b{font-size:15px;letter-spacing:.16em;font-weight:800}
 .top-on{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--doc-muted);white-space:nowrap}
 .top-on i{width:6px;height:6px;border-radius:50%;background:#34D399;box-shadow:0 0 9px #34D399;flex:none}
+.top-on[data-state="working"] i{background:#FBBF24;box-shadow:0 0 9px #FBBF24}
+.top-on[data-state="failing"] i{background:#F87171;box-shadow:0 0 9px #F87171}
 .top-on:empty{display:none}
 .topbar .model-chip{display:none !important}
 .topbar .top-title{display:none !important}

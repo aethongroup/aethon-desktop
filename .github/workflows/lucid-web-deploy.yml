@@ -51,6 +51,7 @@ jobs:
       - name: The gates a deploy runs first
         run: |
           set -e
+          node tools/release/lucid-chat-chain.mjs
           node tools/release/pack-parse-gate.mjs --dir lucid-web/i18n
           node tools/release/lucid-union-keys-gate.mjs
           node tools/release/lucid-pack-align.mjs
