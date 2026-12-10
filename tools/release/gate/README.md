@@ -284,3 +284,17 @@ carried in a report, repeated, and acted on before anyone counted the list.
 The self-test for an exclusion is the planted one: put the wrong rule back and watch the test go red. The
 picker rule is held by a test that feeds it a Latin-script name and expects it left out; with the old
 3-7 rule in place that test fails with 0 != 1, which is how the asymmetry was found.
+
+## 14. A release is cut from a committed tree, and a build id is printed beside its commit
+
+When a payload had to go out on 2026-12-10, the editor lane had 38 keys half-built in the working tree and
+stashed them rather than let a part-filled language pack into the release. That is the rule, not a
+convenience: a release built from a dirty tree is a release nobody can reproduce, because the artifact
+exists and the tree it came from does not. Anything unfinished goes into a stash or a branch before the
+payload is cut, so the artifact can be rebuilt from its sha and the gate that measures it is measuring a
+tree that exists somewhere.
+
+The same discipline applies to what a row prints. A build id that looks like a sha but is not one costs the
+reader a search: `466f61e` was a web build id, was read as a commit, and no such commit exists in this
+repository. So when a row prints a build id, it prints the commit beside it, and a reader can tell the two
+apart without asking. A build id alone is a label; the commit is the thing that can be rebuilt.
