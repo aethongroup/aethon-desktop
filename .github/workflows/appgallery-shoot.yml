@@ -86,6 +86,10 @@ jobs:
           OUTDIR: ${{ github.workspace }}/screens
           # The host the ident APK hardcodes, named here because the seed will not choose one itself.
           SEED_BASE: https://sentrix.aethongroup.workers.dev
+          # The display name of the account the run creates in the app. Named here for the same reason as
+          # the host: a display name is a thing a human decides, and a script that invented one would be
+          # writing a name nobody chose into an account nobody asked for.
+          SCREENS_NAME: Screens Review
         with:
           script: bash nur-android-gate/shoot-all.sh
           api-level: '33'

@@ -27,8 +27,9 @@ if [ "$MODE" = "discover" ]; then exec bash nur-android-gate/discover.sh; fi
 # collide on one account. Each value is named by the caller or derived here, and an absence is tested rather
 # than papered over with a fallback (hygiene defaulted-inputs, 2026-12-10): an address this script invented
 # would be an account nobody asked for, and the seed would be writing into it.
+# The display name is named by the caller (appgallery-shoot.yml), not written here: a name this script
+# invented would be a value that reads like one the caller chose, and the account it creates would carry it.
 SCREENS_NAME=${SCREENS_NAME:-}
-if [ -z "$SCREENS_NAME" ]; then SCREENS_NAME="Screens Review"; fi
 SCREENS_EMAIL=${SCREENS_EMAIL:-}
 if [ -z "$SCREENS_EMAIL" ] && [ -n "${GITHUB_RUN_ID:-}" ]; then
   SCREENS_EMAIL="screens+${GITHUB_RUN_ID}@aethongroup.dev"
@@ -85,8 +86,8 @@ while IFS='|' read -r app pkg tag asset sha <&3; do
   # pass with no set). The account is still made by the app's own Create account flow; it is then given
   # content through the console's own API, which is the same path its client takes.
   if [ "$app" = "ident" ]; then
-    if [ -z "$SEED_BASE" ] || [ -z "$SCREENS_EMAIL" ]; then
-      echo "COULD-NOT-RUN: the ident seed needs SEED_BASE (the host its APK talks to) and SCREENS_EMAIL or GITHUB_RUN_ID to name the account it creates, and this run is missing one of them. The signed-in screens were not shot."
+    if [ -z "$SEED_BASE" ] || [ -z "$SCREENS_EMAIL" ] || [ -z "$SCREENS_NAME" ]; then
+      echo "COULD-NOT-RUN: the ident seed needs SEED_BASE (the host its APK talks to), SCREENS_NAME, and SCREENS_EMAIL or GITHUB_RUN_ID to name the account it creates, and this run is missing one of them. The signed-in screens were not shot."
       FAILED=$((FAILED+1))
     else
       echo "=== the account this run made gets real content, through the console's own API"
