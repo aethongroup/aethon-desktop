@@ -1,77 +1,38 @@
-# Can the default workflow token create a release here?
-#
-# Main reported on 2026-12-09 that the default workflow token in this repository is refused with
-# "Resource not accessible by integration" even when the workflow declares contents: write, and
-# that releases therefore cannot be created from CI here. That is a claim about a live permission,
-# so it gets measured rather than argued.
-#
-# The first version of this probe was invalid and is worth remembering: it ran `gh release create`
-# without a checkout, gh tried to read the commit to tag from a git repository that was not there,
-# and printed "failed to run git: fatal: not a git repository" - which the probe reported as
-# "REFUSED". A check that reads every failure as the failure it is looking for proves nothing. This
-# version talks to the API directly with an explicit target commit, so there is no git state to be
-# missing, and it prints gh's own error verbatim when the call fails instead of summarising it.
-#
-# The probe creates a draft release, prints whether that succeeded and with which id, then deletes
-# it. A draft is invisible to the public. It never prints a token.
+# Which POST /releases shapes does the default workflow token get refused on? Draft releases only, all deleted.
+# Cases, same job, contents: write: A new tag; B a tag that already exists; C the same tag as A while A's draft
+# still exists. Each prints the HTTP status and the response body's own message, verbatim.
 name: Release token probe
-
 on:
   workflow_dispatch:
-
 permissions:
   contents: write
-
 jobs:
   probe:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
     steps:
-      - name: Create a draft release with the default workflow token, then delete it
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Three POST shapes, then clean up
         run: |
-          set -uo pipefail
-          TAG="probe-token-${{ github.run_id }}"
-          echo "repository: ${{ github.repository }}"
-          # Record the repository's own default at the moment of the attempt. On 2026-12-09 two runs
-          # were refused at 16:55 and 16:58 and two succeeded at 17:02 and 17:05 with the same event,
-          # branch and declared permission, so a recurrence has to say whether the setting moved
-          # underneath it or whether GitHub refused a token it had granted minutes earlier.
-          echo -n "the repository's default_workflow_permissions right now: "
-          gh api "repos/${{ github.repository }}/actions/permissions/workflow" --jq '.default_workflow_permissions' || echo "(could not read the setting)"
-          echo "attempting: POST /repos/${{ github.repository }}/releases  tag_name=$TAG draft=true target=${{ github.sha }}"
-          out=$(gh api -X POST "repos/${{ github.repository }}/releases" \
-                  -f tag_name="$TAG" \
-                  -f target_commitish="${{ github.sha }}" \
-                  -f name="release token probe" \
-                  -f body="Created by the release token probe to answer whether the default workflow token can create a release in this repository. Deleted immediately by the same run." \
-                  -F draft=true 2>&1)
-          rc=$?
-          if [ "$rc" -ne 0 ]; then
-            echo "RESULT: the call failed. gh said, verbatim:"
-            printf '%s\n' "$out"
-            exit 1
-          fi
-          id=$(printf '%s' "$out" | jq -r '.id // empty')
-          if [ -z "$id" ]; then
-            echo "RESULT: the call returned no release id, so it did not create one. gh said:"
-            printf '%s\n' "$out"
-            exit 1
-          fi
-          echo "RESULT: the default workflow token CREATED draft release id $id under tag $TAG"
-          if gh api -X DELETE "repos/${{ github.repository }}/releases/$id"; then
-            echo "RESULT: probe release deleted"
-          else
-            echo "FAIL: the probe release $id could not be deleted - delete it by hand"
-            exit 1
-          fi
-          # A draft does not create its tag, so this normally finds nothing; if it does exist, the
-          # probe removes it rather than leaving a stray ref behind.
-          if gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" >/dev/null 2>&1; then
-            gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/$TAG" \
-              && echo "RESULT: probe tag deleted" \
-              || echo "FAIL: tag $TAG exists and could not be deleted"
-          else
-            echo "RESULT: no tag ref was created, nothing else to clean up"
-          fi
+          set -u
+          echo "default_workflow_permissions now: $(gh api repos/$REPO/actions/permissions/workflow --jq .default_workflow_permissions 2>&1)"
+          NEW="probe-token-${{ github.run_id }}"
+          OLD=$(gh api "repos/$REPO/tags?per_page=1" --jq '.[0].name')
+          IDS=""
+          post() { # label tag
+            local body status
+            body=$(gh api -i -X POST "repos/$REPO/releases" -f tag_name="$2" -f target_commitish="${{ github.sha }}" -f name="probe $1" -F draft=true 2>&1)
+            status=$(printf '%s' "$body" | sed -n '1s/^HTTP[^ ]* \([0-9]*\).*/\1/p')
+            echo "CASE $1 tag=$2 status=${status:-none}"
+            printf '%s\n' "$body" | sed -n '/^{/,$p;/^gh:/p' | head -c 500; echo
+            id=$(printf '%s\n' "$body" | sed -n '/^{/,$p' | jq -r '.id // empty' 2>/dev/null)
+            [ -n "$id" ] && IDS="$IDS $id"
+          }
+          post A-new-tag "$NEW"
+          post B-existing-tag "$OLD"
+          post C-same-tag-draft-exists "$NEW"
+          for id in $IDS; do gh api -X DELETE "repos/$REPO/releases/$id" && echo "deleted $id"; done
+          gh api "repos/$REPO/git/ref/tags/$NEW" >/dev/null 2>&1 && gh api -X DELETE "repos/$REPO/git/refs/tags/$NEW"
+          echo "existing tag used for B: $OLD (not modified)"
