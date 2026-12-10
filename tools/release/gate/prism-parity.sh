@@ -35,8 +35,19 @@ crash_dump() {
   # about why. The whole buffer goes into the artifact; the lines that name the cause are printed.
   adb_t shell logcat -d -v time > "$OUT/logcat.txt" 2>/dev/null
   adb_t shell logcat -d -b crash -v time > "$OUT/logcat-crash.txt" 2>/dev/null
-  grep -a -h -E 'FATAL EXCEPTION|AndroidRuntime|am_proc_died|am_kill|lowmemorykiller|Force finishing|ANR in|dev\.aethongroup\.prism' \
-    "$OUT/logcat-crash.txt" "$OUT/logcat.txt" 2>/dev/null | grep -a -v -E 'WM_DEBUG|Proto:' | tail -30 | sed 's/^/  CAUSE: /'
+  # One grep mixing scoped and unscoped patterns means even a correct match cannot be trusted: the app's
+  # own lines and other processes' arrive as the same "CAUSE:". Attribute first, then label each.
+  . "$(dirname "$0")/logcat-attribution.sh"
+  cat "$OUT/logcat-crash.txt" "$OUT/logcat.txt" 2>/dev/null > "$OUT/logcat-all.txt"
+  app_lines "$OUT/logcat-all.txt" "$OUT/app-lines.txt" "$PKG" "${ADB:-adb}"
+  grep -a -E 'FATAL EXCEPTION|AndroidRuntime|am_proc_died|am_kill|lowmemorykiller|Force finishing|ANR in' \
+    "$OUT/app-lines.txt" 2>/dev/null | grep -a -v -E 'WM_DEBUG|Proto:' | tail -30 | sed 's/^/  CAUSE: /' || true
+  if [ -s "$OUT/app-lines.txt" ]; then
+    echo "  (the CONTEXT lines below belong to other processes and are attributed to nobody)"
+    grep -a -E 'FATAL EXCEPTION|AndroidRuntime|am_proc_died|am_kill|lowmemorykiller|Force finishing|ANR in' \
+      "$OUT/logcat-all.txt" 2>/dev/null | grep -a -v -F -f "$OUT/app-lines.txt" | grep -a -v -E 'WM_DEBUG|Proto:' \
+      | tail -6 | sed 's/^/  CONTEXT: /' || true
+  fi
 }
 # Stop at the step where the app stopped: claiming anything after it would be a guess.
 require_alive() {
