@@ -65,4 +65,14 @@ fi
   echo "FAIL: the bundled payload is build '${BUNDLED:-none}' and the site serves '$LIVE'"
   echo "      the app would open a page the site no longer serves; re-run with --sync to bundle the live build"
   exit 1; }
-echo "PASS: the bundled payload is the build the site serves ($LIVE)"
+# The stamp is a label the page writes for itself, and it has been observed not to change across two
+# deploys while the page grew by thousands of bytes. So the stamp is not the proof: the bytes are. A
+# package whose page hashes differently from the page the site serves is refused here, whatever its
+# stamp says.
+BUNDLED_SHA=$(sha256sum "$DIR/index.html" | cut -d' ' -f1)
+echo "bundled sha256: $BUNDLED_SHA"
+[ "$BUNDLED_SHA" = "$LIVE_SHA" ] || {
+  echo "FAIL: the bundled page hashes to $BUNDLED_SHA ($(stat -c%s "$DIR/index.html") bytes) and the site serves $LIVE_SHA ($LIVE_BYTES bytes), so the package carries a page the site does not serve."
+  echo "      The build stamp matched, which is exactly why the hash is the check: the stamp stays put while the bytes move."
+  exit 1; }
+echo "PASS: the bundled payload is the build the site serves ($LIVE, sha256 $LIVE_SHA, $LIVE_BYTES bytes)"
