@@ -1,5 +1,5 @@
 {
- "note": "Reviewed table of short labels. Read a row, not a cell. `rows` holds one entry per label with the value and its back-translation per locale; `refused` holds what the route would not produce.",
+ "note": "Reviewed table of short labels. Read a row, not a cell. rows[label][locale] = {value, back}; refused[label][locale] = the reason the route gave. Four classes, four owners: back_translation_drift = a reader approves or rejects at a glance; model_error = declared fallback, no guessing; back_translation_failed = UNMEASURED, nothing to check against, counted apart from a refusal that was measured and rejected; identical = the route returned the English unchanged, and there is no allowlist for it on purpose: a human marks it reviewed-identical with a name against the cell, or it gets translated. An allowlist hides a cell from every tool at once.",
  "labels": [
   "About",
   "App Runtime",
@@ -200,6 +200,34 @@
    "ku": {
     "value": "Derbarê",
     "back": "About"
+   },
+   "ku-TR": {
+    "value": "Derbarê",
+    "back": "About"
+   },
+   "ky": {
+    "value": "Жөнүндө",
+    "back": "About"
+   },
+   "lo": {
+    "value": "ກ່ຽວກັບ",
+    "back": "About"
+   },
+   "lo-LA": {
+    "value": "ກ່ຽວກັບ",
+    "back": "About"
+   },
+   "mk": {
+    "value": "За",
+    "back": "For"
+   },
+   "mk-MK": {
+    "value": "За",
+    "back": "For"
+   },
+   "ml": {
+    "value": "വിവരങ്ങൾ",
+    "back": "Details"
    }
   },
   "App Runtime": {
@@ -298,6 +326,18 @@
    "ku": {
     "value": "Demjimêra Apê",
     "back": "Timer App"
+   },
+   "ku-TR": {
+    "value": "Demjimêra Apê",
+    "back": "Timer App"
+   },
+   "ky": {
+    "value": "Колдонмо мезгили",
+    "back": "Application period"
+   },
+   "ml": {
+    "value": "ആപ്പ് റൺടൈം",
+    "back": "App Runtime"
    }
   },
   "Asr": {
@@ -404,6 +444,30 @@
    "ko": {
     "value": "음성인식",
     "back": null
+   },
+   "ky": {
+    "value": "Кечки",
+    "back": null
+   },
+   "lo": {
+    "value": "ອະສະລັກ",
+    "back": null
+   },
+   "lo-LA": {
+    "value": "ອະສະລັກ",
+    "back": null
+   },
+   "mk": {
+    "value": "АСР",
+    "back": null
+   },
+   "mk-MK": {
+    "value": "АСР",
+    "back": null
+   },
+   "ml": {
+    "value": "സമയം",
+    "back": null
    }
   },
   "Attach file": {
@@ -498,6 +562,34 @@
    "ku": {
     "value": "Pêvekê bijêre",
     "back": "View details"
+   },
+   "ku-TR": {
+    "value": "Pêvekê bijêre",
+    "back": "View details"
+   },
+   "ky": {
+    "value": "Файл кошуу",
+    "back": "Attach file"
+   },
+   "lo": {
+    "value": "ສົ່ງຟາຍ",
+    "back": "Send file"
+   },
+   "lo-LA": {
+    "value": "ສົ່ງຟາຍ",
+    "back": "Send file"
+   },
+   "mk": {
+    "value": "Прикачи датотека",
+    "back": "Attach file"
+   },
+   "mk-MK": {
+    "value": "Прикачи датотека",
+    "back": "Attach file"
+   },
+   "ml": {
+    "value": "ഫയൽ അറ്റാച്ച് ചെയ്യുക",
+    "back": "Attach file"
    }
   },
   "Aurora": {
@@ -604,6 +696,22 @@
    "ko": {
     "value": "오로라",
     "back": "Aurora"
+   },
+   "ky": {
+    "value": "Аурора",
+    "back": "Aurora"
+   },
+   "mk": {
+    "value": "Аврора",
+    "back": "Aurora"
+   },
+   "mk-MK": {
+    "value": "Аврора",
+    "back": "Aurora"
+   },
+   "ml": {
+    "value": "ഓറോറ",
+    "back": "ORION"
    }
   },
   "Automatic": {
@@ -718,6 +826,34 @@
    "ku": {
     "value": "Otomatîk",
     "back": "Automatic"
+   },
+   "ku-TR": {
+    "value": "Otomatîk",
+    "back": "Automatic"
+   },
+   "ky": {
+    "value": "Автоматтык",
+    "back": "Automatic"
+   },
+   "lo": {
+    "value": "ອັດຕະນູມາດ",
+    "back": "Autonomy"
+   },
+   "lo-LA": {
+    "value": "ອັດຕະນູມາດ",
+    "back": "Autonomy"
+   },
+   "mk": {
+    "value": "Автоматски",
+    "back": "Automatically"
+   },
+   "mk-MK": {
+    "value": "Автоматски",
+    "back": "Automatically"
+   },
+   "ml": {
+    "value": "ഓട്ടോമാറ്റിക്",
+    "back": "Automatic"
    }
   },
   "Avatar": {
@@ -820,6 +956,30 @@
    "ko": {
     "value": "아바타",
     "back": "Avatar"
+   },
+   "ky": {
+    "value": "Аватар",
+    "back": "Avatar"
+   },
+   "lo": {
+    "value": "ອາວະຕາຣ",
+    "back": "Avatar"
+   },
+   "lo-LA": {
+    "value": "ອາວະຕາຣ",
+    "back": "Avatar"
+   },
+   "mk": {
+    "value": "Аватар",
+    "back": "Avatar"
+   },
+   "mk-MK": {
+    "value": "Аватар",
+    "back": "Avatar"
+   },
+   "ml": {
+    "value": "അവതാരം",
+    "back": "Incarnation"
    }
   },
   "Berlin": {
@@ -930,6 +1090,34 @@
    "ku": {
     "value": "Berlîn",
     "back": "Berlin"
+   },
+   "ku-TR": {
+    "value": "Berlîn",
+    "back": "Berlin"
+   },
+   "lo": {
+    "value": "ເບີລິນ",
+    "back": "Berlin"
+   },
+   "ky": {
+    "value": "Берлин",
+    "back": "Berlin"
+   },
+   "lo-LA": {
+    "value": "ເບີລິນ",
+    "back": "Berlin"
+   },
+   "mk": {
+    "value": "Берлин",
+    "back": "Berlin"
+   },
+   "mk-MK": {
+    "value": "Берлин",
+    "back": "Berlin"
+   },
+   "ml": {
+    "value": "ബെർലിൻ",
+    "back": "Berlin"
    }
   },
   "Boing": {
@@ -1036,6 +1224,30 @@
    "ko": {
     "value": "보잉",
     "back": "Boeing"
+   },
+   "ky": {
+    "value": "Боинг",
+    "back": "Boeing"
+   },
+   "lo": {
+    "value": "ບອຍງ",
+    "back": "Cancel"
+   },
+   "lo-LA": {
+    "value": "ບອຍງ",
+    "back": "Cancel"
+   },
+   "mk": {
+    "value": "Боинг",
+    "back": "Boeing"
+   },
+   "mk-MK": {
+    "value": "Боинг",
+    "back": "Boeing"
+   },
+   "ml": {
+    "value": "ബോയിംഗ്",
+    "back": "Boeing"
    }
   },
   "Bouncing dots": {
@@ -1130,6 +1342,22 @@
    "ku": {
     "value": "Nîşanên bilbilûkê",
     "back": "Night Mode Signs"
+   },
+   "ku-TR": {
+    "value": "Nîşanên bilbilûkê",
+    "back": "Night Mode Signs"
+   },
+   "ky": {
+    "value": "Шартилдаган чекиттер",
+    "back": "Bookmarked points"
+   },
+   "mk": {
+    "value": "Скокачки точки",
+    "back": "Jump to points"
+   },
+   "mk-MK": {
+    "value": "Скокачки точки",
+    "back": "Jump targets"
    }
   },
   "CPU cores": {
@@ -1236,6 +1464,34 @@
    "ku": {
     "value": "Berkirî yên CPU",
     "back": "CPU Settings"
+   },
+   "ku-TR": {
+    "value": "Berkirî yên CPU",
+    "back": "CPU Settings"
+   },
+   "ky": {
+    "value": "CPU ядролору",
+    "back": "CPU Cores"
+   },
+   "lo": {
+    "value": "ຄື່ນ CPU",
+    "back": "CPU Usage"
+   },
+   "lo-LA": {
+    "value": "ຄື່ນ CPU",
+    "back": "CPU Usage"
+   },
+   "mk": {
+    "value": "Јадра на CPU",
+    "back": "CPU Cores"
+   },
+   "mk-MK": {
+    "value": "Јадра на CPU",
+    "back": "CPU Cores"
+   },
+   "ml": {
+    "value": "സിപിയു കോറുകൾ",
+    "back": "CPU Cores"
    }
   },
   "Cloud Identity": {
@@ -1330,6 +1586,26 @@
    "ku": {
     "value": "Kimyayeta Bulûta",
     "back": "Cloud Chemistry"
+   },
+   "ku-TR": {
+    "value": "Kimyayeta Bulûta",
+    "back": "Cloud Chemistry"
+   },
+   "ky": {
+    "value": "Булуттук Идентификация",
+    "back": "Cloud Identification"
+   },
+   "mk": {
+    "value": "Облак Идентитет",
+    "back": "Cloud Identity"
+   },
+   "mk-MK": {
+    "value": "Облак Идентитет",
+    "back": "Cloud Identity"
+   },
+   "ml": {
+    "value": "ക്ലൗഡ് ഐഡന്റിറ്റി",
+    "back": "Cloud Identity"
    }
   },
   "Contact": {
@@ -1428,6 +1704,18 @@
    "ku": {
     "value": "Têkilî",
     "back": "Connection"
+   },
+   "ku-TR": {
+    "value": "Têkilî",
+    "back": "Connection"
+   },
+   "ky": {
+    "value": "Байланыш",
+    "back": "Connection"
+   },
+   "mk-MK": {
+    "value": "Контакт",
+    "back": "Contact"
    }
   },
   "Creator Pro": {
@@ -1481,6 +1769,14 @@
    },
    "kn-IN": {
     "value": "ಕ್ರಿಯೇಟರ್ ಪ್ರೊ",
+    "back": "Creator Pro"
+   },
+   "ko": {
+    "value": "크리에이터 프로",
+    "back": "Creator Pro"
+   },
+   "ml": {
+    "value": "ക്രിയേറ്റർ പ്രോ",
     "back": "Creator Pro"
    }
   },
@@ -1572,6 +1868,26 @@
    "kn-IN": {
     "value": "ಕ್ರಿಮ್ಸನ್ ಅರೇನಾ",
     "back": "Crimson Arena"
+   },
+   "ko": {
+    "value": "크림슨 아레나",
+    "back": "Crimson Arena"
+   },
+   "ky": {
+    "value": "Кызыл Аренасы",
+    "back": "Red Arena"
+   },
+   "lo": {
+    "value": "ສະຫງວນສິງ",
+    "back": "Welcome"
+   },
+   "lo-LA": {
+    "value": "ສະຫງວນສິງ",
+    "back": "Welcome"
+   },
+   "mk-MK": {
+    "value": "Црвена Арена",
+    "back": "Red Arena"
    }
   },
   "Cyber Yellow": {
@@ -1661,6 +1977,26 @@
    },
    "kn-IN": {
     "value": "ಸೈಬರ್ ಹಳದಿ",
+    "back": "Cyber Yellow"
+   },
+   "ko": {
+    "value": "사이버 옐로우",
+    "back": "Cyber Yellow"
+   },
+   "ky": {
+    "value": "Кибер Сары",
+    "back": "Cyber Sary"
+   },
+   "lo": {
+    "value": "ສີເຫຼືອນແຫງງາມ",
+    "back": "Beautiful Purple Color"
+   },
+   "lo-LA": {
+    "value": "ສີເຫຼືອນແຫງງາມ",
+    "back": "Beautiful Purple Color"
+   },
+   "mk-MK": {
+    "value": "Кибер Жолт",
     "back": "Cyber Yellow"
    }
   },
@@ -1764,6 +2100,26 @@
    "kn-IN": {
     "value": "ಪ್ರಾತ್ಯಕ್ಷಿಕೆ",
     "back": null
+   },
+   "ko": {
+    "value": "데모",
+    "back": null
+   },
+   "lo": {
+    "value": "ດຳນາມ",
+    "back": null
+   },
+   "ky": {
+    "value": "ДЕМО",
+    "back": null
+   },
+   "lo-LA": {
+    "value": "ດຳນາມ",
+    "back": null
+   },
+   "mk-MK": {
+    "value": "ДЕМО",
+    "back": null
    }
   },
   "DEMO WORLD": {
@@ -1866,6 +2222,30 @@
    "ku": {
     "value": "Cîhanê Demo",
     "back": "Demo World"
+   },
+   "ko": {
+    "value": "데모 월드",
+    "back": "Demo World"
+   },
+   "ku-TR": {
+    "value": "Cîhanê Demo",
+    "back": "Demo World"
+   },
+   "ky": {
+    "value": "ДЕМО ДҮЙНӨСҮ",
+    "back": "DEMO VERSION"
+   },
+   "lo": {
+    "value": "ໂລກສອນ",
+    "back": "Warning"
+   },
+   "lo-LA": {
+    "value": "ໂລກສອນ",
+    "back": "Warning"
+   },
+   "mk-MK": {
+    "value": "ДЕМО СВЕТ",
+    "back": "DEMO LIGHT"
    }
   },
   "Developer Studio": {
@@ -1964,6 +2344,30 @@
    "ku": {
     "value": "Stûdyoya Pêşwazê",
     "back": "Developer Studio"
+   },
+   "ko": {
+    "value": "개발자 스튜디오",
+    "back": "Developer Studio"
+   },
+   "ku-TR": {
+    "value": "Stûdyoya Pêşwazê",
+    "back": "Developer Studio"
+   },
+   "ky": {
+    "value": "Иштеп чыгуу студиясы",
+    "back": "Developer Studio"
+   },
+   "lo": {
+    "value": "ສະຖານີພັດທະນາ",
+    "back": "Development Station"
+   },
+   "lo-LA": {
+    "value": "ສະຖານີພັດທະນາ",
+    "back": "Development Station"
+   },
+   "mk-MK": {
+    "value": "Развоен Студио",
+    "back": "Developer Studio"
    }
   },
   "Digital Souk": {
@@ -2026,6 +2430,18 @@
    "kk": {
     "value": "Цифрлық Суқ",
     "back": "Digital Market"
+   },
+   "ko": {
+    "value": "디지털 수크",
+    "back": "Digital Souk"
+   },
+   "ky": {
+    "value": "Цифрлык Суук",
+    "back": "Digital Key"
+   },
+   "mk-MK": {
+    "value": "Дигитален Сук",
+    "back": "Digital Hub"
    }
   },
   "Download MP4": {
@@ -2062,6 +2478,10 @@
     "back": "Download MP4"
    },
    "ku": {
+    "value": "Daîn MP4",
+    "back": "Open MP4"
+   },
+   "ku-TR": {
     "value": "Daîn MP4",
     "back": "Open MP4"
    }
@@ -2170,6 +2590,22 @@
    "ko": {
     "value": "두바이",
     "back": "Dubai"
+   },
+   "ky": {
+    "value": "Дубай",
+    "back": "Dubai"
+   },
+   "mk": {
+    "value": "Дубаи",
+    "back": "Dubai"
+   },
+   "mk-MK": {
+    "value": "Дубаи",
+    "back": "Dubai"
+   },
+   "ml": {
+    "value": "ദുബായ്",
+    "back": "Dubai"
    }
   },
   "Export manifest": {
@@ -2260,6 +2696,34 @@
    "ku": {
     "value": "Belgeya Çapkirinê",
     "back": "Print Document"
+   },
+   "ku-TR": {
+    "value": "Belgeya Çapkirinê",
+    "back": "Print Document"
+   },
+   "ky": {
+    "value": "Манифестти экспорттоо",
+    "back": "Export Manifest"
+   },
+   "lo": {
+    "value": "ສົ່ງຜົນບຳນຳ",
+    "back": "Submit Report"
+   },
+   "lo-LA": {
+    "value": "ສົ່ງຜົນບຳນຳ",
+    "back": "Submit Report"
+   },
+   "mk": {
+    "value": "Извоз на манифест",
+    "back": "Export Manifest"
+   },
+   "mk-MK": {
+    "value": "Извоз на манифест",
+    "back": "Export Manifest"
+   },
+   "ml": {
+    "value": "എക്സ്പോർട്ട് മാനിഫെസ്റ്റ്",
+    "back": "Export Manifest"
    }
   },
   "FAQ": {
@@ -2373,6 +2837,34 @@
    },
    "ku": {
     "value": "PÊŞNIYARÊ TEVLÎHEVAN",
+    "back": null
+   },
+   "ku-TR": {
+    "value": "PÊŞNIYARÊ TEVLÎHEVAN",
+    "back": null
+   },
+   "ky": {
+    "value": "КӨБҮНЧӨ БЕРИЛГЕН СУРАЛГАН СУРАГАНДАР",
+    "back": null
+   },
+   "lo": {
+    "value": "ຄຳຖາມທີ່ມີບ່ອນມາຫາກຫຼາຍ",
+    "back": null
+   },
+   "lo-LA": {
+    "value": "ຄຳຖາມທີ່ມີບ່ອນມາຫາກຫຼາຍ",
+    "back": null
+   },
+   "mk": {
+    "value": "ЧПП",
+    "back": null
+   },
+   "mk-MK": {
+    "value": "ЧПП",
+    "back": null
+   },
+   "ml": {
+    "value": "സാധാരണ ചോദ്യങ്ങൾ",
     "back": null
    }
   },
@@ -2488,6 +2980,34 @@
    "ku": {
     "value": "Taybetî",
     "back": "Private"
+   },
+   "ku-TR": {
+    "value": "Taybetî",
+    "back": "Private"
+   },
+   "ky": {
+    "value": "Мүмкүнчүлүктөр",
+    "back": "Capabilities"
+   },
+   "lo": {
+    "value": "ລັກສະນະ",
+    "back": "Properties"
+   },
+   "lo-LA": {
+    "value": "ລັກສະນະ",
+    "back": "Properties"
+   },
+   "mk": {
+    "value": "Можности",
+    "back": "Capabilities"
+   },
+   "mk-MK": {
+    "value": "Можности",
+    "back": "Capabilities"
+   },
+   "ml": {
+    "value": "സവിശേഷതകൾ",
+    "back": "Features"
    }
   },
   "Federated messages": {
@@ -2582,6 +3102,26 @@
    "ku": {
     "value": "Nîşanên Federated",
     "back": "Federated Icons"
+   },
+   "ku-TR": {
+    "value": "Nîşanên Federated",
+    "back": "Federated Icons"
+   },
+   "ky": {
+    "value": "Федералдык кабарлар",
+    "back": "Federal Alerts"
+   },
+   "mk": {
+    "value": "Федеративни пораки",
+    "back": "Federated Messages"
+   },
+   "mk-MK": {
+    "value": "Федеративни пораки",
+    "back": "Federated Messages"
+   },
+   "ml": {
+    "value": "ഫെഡറേറ്റഡ് സന്ദേശങ്ങൾ",
+    "back": "Federated Messages"
    }
   },
   "Fog": {
@@ -2696,6 +3236,34 @@
    "ku": {
     "value": "Mistirale",
     "back": null
+   },
+   "ku-TR": {
+    "value": "Mistirale",
+    "back": null
+   },
+   "ky": {
+    "value": "Туман",
+    "back": null
+   },
+   "lo": {
+    "value": "ຄວາມງົດ",
+    "back": null
+   },
+   "lo-LA": {
+    "value": "ຄວາມງົດ",
+    "back": null
+   },
+   "mk": {
+    "value": "Магла",
+    "back": null
+   },
+   "mk-MK": {
+    "value": "Магла",
+    "back": null
+   },
+   "ml": {
+    "value": "മഞ്ഞ്",
+    "back": null
    }
   },
   "Freemium": {
@@ -2798,6 +3366,30 @@
    "ko": {
     "value": "프리미엄",
     "back": "Premium"
+   },
+   "ky": {
+    "value": "Фримиум",
+    "back": "Freemium"
+   },
+   "lo": {
+    "value": "ຟຣີແມກຳ",
+    "back": "Free Trial Version"
+   },
+   "lo-LA": {
+    "value": "ຟຣີແມກຳ",
+    "back": "Free Trial Version"
+   },
+   "mk": {
+    "value": "Фримиум",
+    "back": "Freemium"
+   },
+   "mk-MK": {
+    "value": "Фримиум",
+    "back": "Freemium"
+   },
+   "ml": {
+    "value": "ഫ്രീമിയം",
+    "back": "Freemium"
    }
   },
   "Galaxy": {
@@ -2908,6 +3500,22 @@
    "ko": {
     "value": "갤럭시",
     "back": "Galaxy"
+   },
+   "ky": {
+    "value": "Галактика",
+    "back": "Galaxy"
+   },
+   "mk": {
+    "value": "Галаксија",
+    "back": "Galaxy"
+   },
+   "mk-MK": {
+    "value": "Галаксија",
+    "back": "Galaxy"
+   },
+   "ml": {
+    "value": "ഗാലക്സി",
+    "back": "Galaxy"
    }
   },
   "Genesis Plaza": {
@@ -2990,6 +3598,18 @@
    "ko": {
     "value": "제네시스 플라자",
     "back": "Genesis Plaza"
+   },
+   "lo": {
+    "value": "ເຈເນຊິສ ປະຊາ",
+    "back": "Genesis People"
+   },
+   "ky": {
+    "value": "Женесис Плаза",
+    "back": "Genesis Plaza"
+   },
+   "lo-LA": {
+    "value": "ເຈເນຊິສ ປະຊາ",
+    "back": "Genesis People"
    }
   },
   "HUB": {
@@ -3103,6 +3723,34 @@
    },
    "ku": {
     "value": "Navend",
+    "back": null
+   },
+   "ku-TR": {
+    "value": "Navend",
+    "back": null
+   },
+   "ky": {
+    "value": "ХАБ",
+    "back": null
+   },
+   "lo": {
+    "value": "ຮັບ",
+    "back": null
+   },
+   "lo-LA": {
+    "value": "ຮັບ",
+    "back": null
+   },
+   "mk": {
+    "value": "ХАБ",
+    "back": null
+   },
+   "mk-MK": {
+    "value": "ХАБ",
+    "back": null
+   },
+   "ml": {
+    "value": "ഹബ്",
     "back": null
    }
   },
@@ -3218,6 +3866,34 @@
    "ku": {
     "value": "Qehrêman",
     "back": null
+   },
+   "ku-TR": {
+    "value": "Qehrêman",
+    "back": null
+   },
+   "ky": {
+    "value": "Баатыр",
+    "back": null
+   },
+   "lo": {
+    "value": "ຜູ້ຄົນແຮງງາມ",
+    "back": null
+   },
+   "lo-LA": {
+    "value": "ຜູ້ຄົນແຮງງາມ",
+    "back": null
+   },
+   "mk": {
+    "value": "Херој",
+    "back": null
+   },
+   "mk-MK": {
+    "value": "Херој",
+    "back": null
+   },
+   "ml": {
+    "value": "നായകൻ",
+    "back": null
    }
   },
   "Hotspot": {
@@ -3316,6 +3992,38 @@
    "ku": {
     "value": "Xala Bikaranînê",
     "back": "Cancel Button"
+   },
+   "ko": {
+    "value": "와이파이 핫스팟",
+    "back": "Wi-Fi Hotspot"
+   },
+   "ku-TR": {
+    "value": "Xala Bikaranînê",
+    "back": "Cancel Button"
+   },
+   "ky": {
+    "value": "Жылуу нукта",
+    "back": "Hotspot"
+   },
+   "lo": {
+    "value": "ສະຖານີ Wi-Fi",
+    "back": "Wi-Fi Station"
+   },
+   "lo-LA": {
+    "value": "ສະຖານີ Wi-Fi",
+    "back": "Wi-Fi Station"
+   },
+   "mk": {
+    "value": "Жичен точка",
+    "back": "Weld point"
+   },
+   "mk-MK": {
+    "value": "Жичен точка",
+    "back": "Weld point"
+   },
+   "ml": {
+    "value": "ഹോട്ട്സ്പോട്ട്",
+    "back": "Hotspot"
    }
   },
   "Intro animation": {
@@ -3402,6 +4110,38 @@
    "ku": {
     "value": "Animasyona Destpêkê",
     "back": "Startup Animation"
+   },
+   "ko": {
+    "value": "인트로 애니메이션",
+    "back": "Introduction Animation"
+   },
+   "ku-TR": {
+    "value": "Animasyona Destpêkê",
+    "back": "Startup Animation"
+   },
+   "ky": {
+    "value": "Кириш анимациясы",
+    "back": "Entrance animation"
+   },
+   "lo": {
+    "value": "ການເປີດຕົ້ນ",
+    "back": "Getting Started"
+   },
+   "lo-LA": {
+    "value": "ການເປີດຕົ້ນ",
+    "back": "Getting Started"
+   },
+   "mk": {
+    "value": "Воведна анимација",
+    "back": "Intro animation"
+   },
+   "mk-MK": {
+    "value": "Воведна анимација",
+    "back": "Intro animation"
+   },
+   "ml": {
+    "value": "ആമുഖ അനിമേഷൻ",
+    "back": "Introduction Animation"
    }
   },
   "Istanbul": {
@@ -3508,6 +4248,18 @@
    "ku": {
     "value": "Stenbol",
     "back": "Dashboard"
+   },
+   "ku-TR": {
+    "value": "Stenbol",
+    "back": "Dashboard"
+   },
+   "mk-MK": {
+    "value": "Истанбул",
+    "back": "Istanbul"
+   },
+   "ml": {
+    "value": "ഇസ്താംബുൾ",
+    "back": "Istanbul"
    }
   },
   "Johannesburg": {
@@ -3601,6 +4353,30 @@
    },
    "kn-IN": {
     "value": "ಜೋಹಾನಸ್‌ಬರ್ಗ್",
+    "back": "Johannesburg"
+   },
+   "ko": {
+    "value": "요하네스버그",
+    "back": "Johannesburg"
+   },
+   "ky": {
+    "value": "Йоханнесбург",
+    "back": "Johannesburg"
+   },
+   "lo": {
+    "value": "ໂຈຮານເນສເບິຣກະ",
+    "back": "Johannes Berg"
+   },
+   "lo-LA": {
+    "value": "ໂຈຮານເນສເບິຣກະ",
+    "back": "Johannes Berg"
+   },
+   "mk": {
+    "value": "Јоханесбург",
+    "back": "Johannesburg"
+   },
+   "mk-MK": {
+    "value": "Јоханесбург",
     "back": "Johannesburg"
    }
   },
@@ -3703,6 +4479,26 @@
    },
    "kn-IN": {
     "value": "ಲಾಗೋಸ್",
+    "back": "Lagos"
+   },
+   "ko": {
+    "value": "라고스",
+    "back": "Logos"
+   },
+   "ky": {
+    "value": "Лагос",
+    "back": "Lagos"
+   },
+   "lo": {
+    "value": "ລາໂກສ",
+    "back": "Language"
+   },
+   "lo-LA": {
+    "value": "ລາໂກສ",
+    "back": "Language"
+   },
+   "mk-MK": {
+    "value": "Лагос",
     "back": "Lagos"
    }
   },
@@ -3810,6 +4606,30 @@
    "ku": {
     "value": "LapTop",
     "back": null
+   },
+   "ko": {
+    "value": "랩",
+    "back": null
+   },
+   "ku-TR": {
+    "value": "LapTop",
+    "back": null
+   },
+   "lo": {
+    "value": "ລັບ",
+    "back": null
+   },
+   "ky": {
+    "value": "Лап",
+    "back": null
+   },
+   "lo-LA": {
+    "value": "ລັບ",
+    "back": null
+   },
+   "mk-MK": {
+    "value": "Лаптона",
+    "back": null
    }
   },
   "Lavender": {
@@ -3900,6 +4720,30 @@
    "kn-IN": {
     "value": "ಲ್ಯಾವೆಂಡರ್",
     "back": "Lavender"
+   },
+   "kn": {
+    "value": "ಲ್ಯಾವೆಂಡರ್",
+    "back": "Lavender"
+   },
+   "ko": {
+    "value": "라벤더",
+    "back": "Lavender"
+   },
+   "ky": {
+    "value": "Лаванда",
+    "back": "Lavender"
+   },
+   "lo": {
+    "value": "ລາແວນເດີ",
+    "back": "Download"
+   },
+   "lo-LA": {
+    "value": "ລາແວນເດີ",
+    "back": "Download"
+   },
+   "mk-MK": {
+    "value": "Лаванда",
+    "back": "Lavender"
    }
   },
   "Light Frost": {
@@ -3974,6 +4818,30 @@
    "ku": {
     "value": "Befrîna Rûshtî",
     "back": "Advanced Settings"
+   },
+   "kn": {
+    "value": "ಹಲಕತರ ಮಂಜು",
+    "back": "Light Snow"
+   },
+   "ku-TR": {
+    "value": "Befrîna Rûshtî",
+    "back": "Advanced Settings"
+   },
+   "ky": {
+    "value": "Жарык шапалак",
+    "back": "Lightning strike"
+   },
+   "lo": {
+    "value": "ຫາມກະລຸນະ",
+    "back": "Find Next"
+   },
+   "lo-LA": {
+    "value": "ຫາມກະລຸນະ",
+    "back": "Find Next"
+   },
+   "mk-MK": {
+    "value": "Слаб мраз",
+    "back": "Light frost"
    }
   },
   "Links": {
@@ -4072,6 +4940,38 @@
    "ku": {
     "value": "Girêdanên",
     "back": "Bookmarks"
+   },
+   "kn": {
+    "value": "ಕೊಂಡಿಗಳು",
+    "back": "Links"
+   },
+   "ku-TR": {
+    "value": "Girêdanên",
+    "back": "Bookmarks"
+   },
+   "ky": {
+    "value": "Шилтемелер",
+    "back": "References"
+   },
+   "lo": {
+    "value": "ລິ້ງ",
+    "back": "Link"
+   },
+   "lo-LA": {
+    "value": "ລິ້ງ",
+    "back": "Link"
+   },
+   "mk": {
+    "value": "Врски",
+    "back": "Links"
+   },
+   "mk-MK": {
+    "value": "Врски",
+    "back": "Links"
+   },
+   "ml": {
+    "value": "ലിങ്കുകൾ",
+    "back": "Links"
    }
   },
   "London": {
@@ -4173,6 +5073,34 @@
    },
    "ko": {
     "value": "런던",
+    "back": "London"
+   },
+   "kn": {
+    "value": "ಲಂಡನ್",
+    "back": "London"
+   },
+   "ky": {
+    "value": "Лондон",
+    "back": "London"
+   },
+   "lo": {
+    "value": "ລົງດົນ",
+    "back": "Sign in"
+   },
+   "lo-LA": {
+    "value": "ລົງດົນ",
+    "back": "Sign in"
+   },
+   "mk": {
+    "value": "Лондон",
+    "back": "London"
+   },
+   "mk-MK": {
+    "value": "Лондон",
+    "back": "London"
+   },
+   "ml": {
+    "value": "ലണ്ടൻ",
     "back": "London"
    }
   },
@@ -4276,6 +5204,34 @@
    "ko": {
     "value": "로스앤젤레스",
     "back": "Los Angeles"
+   },
+   "kn": {
+    "value": "ಲಾಸ್ ಏಂಜಲೀಸ್",
+    "back": "Los Angeles"
+   },
+   "ky": {
+    "value": "Лос-Анджелес",
+    "back": "Los Angeles"
+   },
+   "lo": {
+    "value": "ໂລສອງເຈລສະ",
+    "back": "Password Reset"
+   },
+   "lo-LA": {
+    "value": "ໂລສອງເຈລສະ",
+    "back": "Password Reset"
+   },
+   "mk": {
+    "value": "Лос Анџелес",
+    "back": "Los Angeles"
+   },
+   "mk-MK": {
+    "value": "Лос Анџелес",
+    "back": "Los Angeles"
+   },
+   "ml": {
+    "value": "ലോസ് ഏഞ്ചൽസ്",
+    "back": "Los Angeles"
    }
   },
   "Maghrib": {
@@ -4378,6 +5334,34 @@
    "ku": {
     "value": "Eşênî",
     "back": "Friends"
+   },
+   "ku-TR": {
+    "value": "Eşênî",
+    "back": "Friends"
+   },
+   "ky": {
+    "value": "Магриб",
+    "back": "Maghreb"
+   },
+   "lo": {
+    "value": "ມະຄິບ",
+    "back": "Cancel"
+   },
+   "lo-LA": {
+    "value": "ມະຄິບ",
+    "back": "Cancel"
+   },
+   "mk": {
+    "value": "Магриб",
+    "back": "Maghreb"
+   },
+   "mk-MK": {
+    "value": "Магриб",
+    "back": "Maghreb"
+   },
+   "ml": {
+    "value": "മഗ്‌റിബ്",
+    "back": "Maghrib"
    }
   },
   "Mini games": {
@@ -4472,6 +5456,18 @@
    "ko": {
     "value": "미니 게임",
     "back": "Mini Game"
+   },
+   "ky": {
+    "value": "Мини оюндар",
+    "back": "Mini Games"
+   },
+   "mk": {
+    "value": "Мини игри",
+    "back": "Mini Games"
+   },
+   "mk-MK": {
+    "value": "Мини игри",
+    "back": "Mini Games"
    }
   },
   "Mint Fresh": {
@@ -4570,6 +5566,34 @@
    "ku": {
     "value": "Tazê ya Mint",
     "back": "New Tab"
+   },
+   "ku-TR": {
+    "value": "Tazê ya Mint",
+    "back": "New Tab"
+   },
+   "ky": {
+    "value": "Таза Мүнөздүү",
+    "back": "Clear All"
+   },
+   "lo": {
+    "value": "ມິນຕ໌ ແຟຣສ",
+    "back": "Refresh Minute"
+   },
+   "lo-LA": {
+    "value": "ມິນຕ໌ ແຟຣສ",
+    "back": "Refresh Minute"
+   },
+   "mk": {
+    "value": "Мент Фреш",
+    "back": "Mind Fresh"
+   },
+   "mk-MK": {
+    "value": "Мент Фреш",
+    "back": "Mind Fresh"
+   },
+   "ml": {
+    "value": "മിന്റ് ഫ്രെഷ്",
+    "back": "Mint Fresh"
    }
   },
   "Model": {
@@ -4679,6 +5703,30 @@
    },
    "ko": {
     "value": "모델",
+    "back": "Model"
+   },
+   "ky": {
+    "value": "Модель",
+    "back": "Model"
+   },
+   "lo": {
+    "value": "ໂມເດລ",
+    "back": "Model"
+   },
+   "lo-LA": {
+    "value": "ໂມເດລ",
+    "back": "Model"
+   },
+   "mk": {
+    "value": "Модел",
+    "back": "Model"
+   },
+   "mk-MK": {
+    "value": "Модел",
+    "back": "Model"
+   },
+   "ml": {
+    "value": "മോഡൽ",
     "back": "Model"
    }
   },
@@ -4794,6 +5842,34 @@
    "ku": {
     "value": "Nûjen",
     "back": "Update"
+   },
+   "ku-TR": {
+    "value": "Nûjen",
+    "back": "Update"
+   },
+   "ky": {
+    "value": "Заманбап",
+    "back": "Recent"
+   },
+   "lo": {
+    "value": "ມົໍເດີຣ໌ນ",
+    "back": "Modern"
+   },
+   "lo-LA": {
+    "value": "ມົໍເດີຣ໌ນ",
+    "back": "Modern"
+   },
+   "mk": {
+    "value": "Модерен",
+    "back": "Modern"
+   },
+   "mk-MK": {
+    "value": "Модерен",
+    "back": "Modern"
+   },
+   "ml": {
+    "value": "ആധുനികം",
+    "back": "Modern"
    }
   },
   "Mumbai": {
@@ -4891,6 +5967,26 @@
    },
    "kn-IN": {
     "value": "ಮುಂಬೈ",
+    "back": "Mumbai"
+   },
+   "lo": {
+    "value": "ມຸມໄບ",
+    "back": "Mute"
+   },
+   "lo-LA": {
+    "value": "ມຸມໄບ",
+    "back": "Mute"
+   },
+   "mk": {
+    "value": "Мумбај",
+    "back": "Mumbai"
+   },
+   "mk-MK": {
+    "value": "Мумбај",
+    "back": "Mumbai"
+   },
+   "ml": {
+    "value": "മുംബൈ",
     "back": "Mumbai"
    }
   },
@@ -4990,6 +6086,34 @@
    "ku": {
     "value": "CÎHANA TORÊ",
     "back": "Open World"
+   },
+   "ku-TR": {
+    "value": "CÎHANA TORÊ",
+    "back": "Open World"
+   },
+   "ky": {
+    "value": "Тармак Дүйнөсү",
+    "back": "Network World"
+   },
+   "lo": {
+    "value": "ໂລກເຄື່ອນທະລະຄົມ",
+    "back": "Social World"
+   },
+   "lo-LA": {
+    "value": "ໂລກເຄື່ອນທະລະຄົມ",
+    "back": "Social World"
+   },
+   "mk": {
+    "value": "СВЕТ НА МРЕЖИ",
+    "back": "NETWORK LIGHT"
+   },
+   "mk-MK": {
+    "value": "СВЕТ НА МРЕЖИ",
+    "back": "NETWORK LIGHT"
+   },
+   "ml": {
+    "value": "നെറ്റ്വർക്ക് വേൾഡ്",
+    "back": "Network World"
    }
   },
   "Nebula": {
@@ -5092,6 +6216,30 @@
    "ko": {
     "value": "네불라",
     "back": "Nebula"
+   },
+   "ky": {
+    "value": "Небула",
+    "back": "Nebula"
+   },
+   "lo": {
+    "value": "ເນບູລາ",
+    "back": "Nebula"
+   },
+   "lo-LA": {
+    "value": "ເນບູລາ",
+    "back": "Nebula"
+   },
+   "mk": {
+    "value": "Небула",
+    "back": "Nebula"
+   },
+   "mk-MK": {
+    "value": "Небула",
+    "back": "Nebula"
+   },
+   "ml": {
+    "value": "നെബുല",
+    "back": "Nebula"
    }
   },
   "New York": {
@@ -5193,6 +6341,34 @@
    },
    "kn-IN": {
     "value": "ನ್ಯೂ ಯಾರ್ಕ್",
+    "back": "New York"
+   },
+   "ky": {
+    "value": "Нью-Йорк",
+    "back": "New York"
+   },
+   "ko": {
+    "value": "뉴욕",
+    "back": "New York"
+   },
+   "lo": {
+    "value": "ນິວຢອກ",
+    "back": "New York"
+   },
+   "lo-LA": {
+    "value": "ນິວຢອກ",
+    "back": "New York"
+   },
+   "mk": {
+    "value": "Њу Јорк",
+    "back": "New York"
+   },
+   "mk-MK": {
+    "value": "Њу Јорк",
+    "back": "New York"
+   },
+   "ml": {
+    "value": "ന്യൂയോർക്ക്",
     "back": "New York"
    }
   },
@@ -5304,6 +6480,30 @@
    "ku": {
     "value": "Jimare",
     "back": "Number"
+   },
+   "kn": {
+    "value": "ಸಂಖ್ಯೆಗಳು",
+    "back": "Numbers"
+   },
+   "ku-TR": {
+    "value": "Jimare",
+    "back": "Number"
+   },
+   "ky": {
+    "value": "Саннар",
+    "back": "Numbers"
+   },
+   "lo-LA": {
+    "value": "ຈຳນວນ",
+    "back": "Quantity"
+   },
+   "mk-MK": {
+    "value": "Бројки",
+    "back": "Numbers"
+   },
+   "ml": {
+    "value": "എണ്ണങ്ങൾ",
+    "back": "Numbers"
    }
   },
   "OFF": {
@@ -5418,6 +6618,34 @@
    "ku": {
     "value": "BIRÇÎHÎN",
     "back": null
+   },
+   "ku-TR": {
+    "value": "BIRÇÎHÎN",
+    "back": null
+   },
+   "ky": {
+    "value": "ӨЧҮРҮҮ",
+    "back": null
+   },
+   "lo": {
+    "value": "ປິດ",
+    "back": null
+   },
+   "lo-LA": {
+    "value": "ປິດ",
+    "back": null
+   },
+   "mk": {
+    "value": "ИСКЛУЧИ",
+    "back": null
+   },
+   "mk-MK": {
+    "value": "ИСКЛУЧИ",
+    "back": null
+   },
+   "ml": {
+    "value": "ഔട്ട്",
+    "back": null
    }
   },
   "OFFLINE": {
@@ -5512,6 +6740,22 @@
    "ku": {
     "value": "BÊ HÎNERÊ",
     "back": "Cancel"
+   },
+   "kk": {
+    "value": "ОНЛАЙН ЕМЕС",
+    "back": "GO OFFLINE"
+   },
+   "ku-TR": {
+    "value": "BÊ HÎNERÊ",
+    "back": "Cancel"
+   },
+   "ko": {
+    "value": "오프라인",
+    "back": "Offline"
+   },
+   "mk-MK": {
+    "value": "НЕМА ВЕЗА",
+    "back": "NO CONNECTION"
    }
   },
   "Office Hub": {
@@ -5610,6 +6854,22 @@
    "ku": {
     "value": "Navenda Ofîsê",
     "back": "Office Center"
+   },
+   "kn": {
+    "value": "ಆಫೀಸ್ ಹಬ್",
+    "back": "Office Hub"
+   },
+   "ko": {
+    "value": "오피스 허브",
+    "back": "Office Hub"
+   },
+   "ku-TR": {
+    "value": "Navenda Ofîsê",
+    "back": "Office Center"
+   },
+   "mk-MK": {
+    "value": "Канцелариски центар",
+    "back": "Office Center"
    }
   },
   "Offline": {
@@ -5700,6 +6960,26 @@
    "kn-IN": {
     "value": "ಆಫ್‌ಲೈನ್",
     "back": "Offline"
+   },
+   "kn": {
+    "value": "ಆಫ್‌ಲೈನ್",
+    "back": "Offline"
+   },
+   "ko": {
+    "value": "오프라인",
+    "back": "Offline"
+   },
+   "ku": {
+    "value": "Bê İnternetê",
+    "back": "Offline"
+   },
+   "ku-TR": {
+    "value": "Bê İnternetê",
+    "back": "Offline"
+   },
+   "mk-MK": {
+    "value": "Несврзан",
+    "back": "Unrelated"
    }
   },
   "Online": {
@@ -5798,6 +7078,34 @@
    "kn-IN": {
     "value": "ಆನ್‌ಲೈನ್",
     "back": "Online"
+   },
+   "kn": {
+    "value": "ಆನ್‌ಲೈನ್",
+    "back": "Online"
+   },
+   "ko": {
+    "value": "온라인",
+    "back": "Online"
+   },
+   "ku": {
+    "value": "Bilindê înternetê",
+    "back": "Internet Connection"
+   },
+   "ku-TR": {
+    "value": "Bilindê înternetê",
+    "back": "Internet Connection"
+   },
+   "ky": {
+    "value": "Онлайн",
+    "back": "Online"
+   },
+   "lo-LA": {
+    "value": "ອອນລາຍນ໌",
+    "back": "Online"
+   },
+   "mk-MK": {
+    "value": "На мрежа",
+    "back": "On network"
    }
   },
   "Orbit": {
@@ -5896,6 +7204,22 @@
    "kn-IN": {
     "value": "ಕಕ್ಷೆಯ",
     "back": "Orbit"
+   },
+   "kn": {
+    "value": "ಕಕ್ಷೆಯ",
+    "back": "Orbit"
+   },
+   "ko": {
+    "value": "오비트",
+    "back": "Orbit"
+   },
+   "ky": {
+    "value": "Орбит",
+    "back": "Orbit"
+   },
+   "lo-LA": {
+    "value": "ອໍບິດ",
+    "back": "Update"
    }
   },
   "PREVIEW 3D": {
@@ -5990,6 +7314,30 @@
    "kn-IN": {
     "value": "3ಡಿ ಮುನ್ನೋಟ",
     "back": "3D Preview"
+   },
+   "kn": {
+    "value": "3ಡಿ ಮುನ್ನೋಟ",
+    "back": "3D Preview"
+   },
+   "ko": {
+    "value": "3D 미리보기",
+    "back": "3D Preview"
+   },
+   "ku": {
+    "value": "Pêşdîtin 3D",
+    "back": "3D Preview"
+   },
+   "ku-TR": {
+    "value": "Pêşdîtin 3D",
+    "back": "3D Preview"
+   },
+   "ky": {
+    "value": "АЛДЫН АЛА 3D",
+    "back": "BUY NOW 3D"
+   },
+   "mk-MK": {
+    "value": "ПРЕГЛЕД 3D",
+    "back": "3D REVIEW"
    }
   },
   "Paris": {
@@ -6091,6 +7439,38 @@
    },
    "ko": {
     "value": "파리",
+    "back": "Paris"
+   },
+   "kn": {
+    "value": "ಪ್ಯಾರಿಸ್",
+    "back": "Paris"
+   },
+   "ku": {
+    "value": "Parîs",
+    "back": "Paris"
+   },
+   "ku-TR": {
+    "value": "Parîs",
+    "back": "Paris"
+   },
+   "ky": {
+    "value": "Париж",
+    "back": "Paris"
+   },
+   "lo-LA": {
+    "value": "ປາຣີສ",
+    "back": "Paris"
+   },
+   "mk": {
+    "value": "Париз",
+    "back": "Paris"
+   },
+   "mk-MK": {
+    "value": "Париз",
+    "back": "Paris"
+   },
+   "ml": {
+    "value": "പാരീസ്",
     "back": "Paris"
    }
   },
@@ -6198,6 +7578,42 @@
    "ko": {
     "value": "사진",
     "back": "Photo"
+   },
+   "kn": {
+    "value": "ಫೋಟೋಗಳು",
+    "back": "Photos"
+   },
+   "ku": {
+    "value": "Wêne",
+    "back": "Image"
+   },
+   "ku-TR": {
+    "value": "Wêne",
+    "back": "Image"
+   },
+   "ky": {
+    "value": "Сүрөттөр",
+    "back": "Images"
+   },
+   "lo": {
+    "value": "ຮູບພາບ",
+    "back": "Image"
+   },
+   "lo-LA": {
+    "value": "ຮູບພາບ",
+    "back": "Image"
+   },
+   "mk": {
+    "value": "Слики",
+    "back": "Images"
+   },
+   "mk-MK": {
+    "value": "Слики",
+    "back": "Images"
+   },
+   "ml": {
+    "value": "ഫോട്ടോകൾ",
+    "back": "Photos"
    }
   },
   "Pixelate": {
@@ -6296,6 +7712,42 @@
    "ko": {
     "value": "픽셀화",
     "back": "Pixelation"
+   },
+   "kn": {
+    "value": "ಪಿಕ್ಸೆಲ್ ಮಾಡು",
+    "back": "Make Pixel"
+   },
+   "ku": {
+    "value": "Pîkselkirin",
+    "back": "Pixelation"
+   },
+   "ku-TR": {
+    "value": "Pîkselkirin",
+    "back": "Pixelation"
+   },
+   "ky": {
+    "value": "Пикселдештирүү",
+    "back": "Pixelation"
+   },
+   "lo": {
+    "value": "ປິເຊລລະຫວ່າງ",
+    "back": "Pixel Interval"
+   },
+   "lo-LA": {
+    "value": "ປິເຊລລະຫວ່າງ",
+    "back": "Pixel Interval"
+   },
+   "mk": {
+    "value": "Пикселизирај",
+    "back": "Pixelate"
+   },
+   "mk-MK": {
+    "value": "Пикселизирај",
+    "back": "Pixelate"
+   },
+   "ml": {
+    "value": "പിക്സൽ രൂപം നല്കുക",
+    "back": "Provide Pixel Shape"
    }
   },
   "Planner": {
@@ -6394,6 +7846,30 @@
    "ko": {
     "value": "계획서",
     "back": "Plan"
+   },
+   "ky": {
+    "value": "Планировщик",
+    "back": "Scheduler"
+   },
+   "lo": {
+    "value": "ຜູ້ສະແຫງງານ",
+    "back": "Employee"
+   },
+   "lo-LA": {
+    "value": "ຜູ້ສະແຫງງານ",
+    "back": "Employee"
+   },
+   "mk": {
+    "value": "Планер",
+    "back": "Planner"
+   },
+   "mk-MK": {
+    "value": "Планер",
+    "back": "Planner"
+   },
+   "ml": {
+    "value": "പ്ലാനറ്",
+    "back": "Planner"
    }
   },
   "Portfolio": {
@@ -6495,6 +7971,38 @@
    },
    "ko": {
     "value": "포트폴리오",
+    "back": "Portfolio"
+   },
+   "ku": {
+    "value": "Pirtûkxane",
+    "back": "Library"
+   },
+   "ku-TR": {
+    "value": "Pirtûkxane",
+    "back": "Library"
+   },
+   "ky": {
+    "value": "Портфель",
+    "back": "Portfolio"
+   },
+   "lo": {
+    "value": "ກະດານສະຫງົບ",
+    "back": "Settings Panel"
+   },
+   "lo-LA": {
+    "value": "ກະດານສະຫງົບ",
+    "back": "Settings Panel"
+   },
+   "mk": {
+    "value": "Портфолио",
+    "back": "Portfolio"
+   },
+   "mk-MK": {
+    "value": "Портфолио",
+    "back": "Portfolio"
+   },
+   "ml": {
+    "value": "പോർട്ട്ഫോളിയോ",
     "back": "Portfolio"
    }
   },
@@ -6602,6 +8110,38 @@
    "ko": {
     "value": "가격",
     "back": "Price"
+   },
+   "ku": {
+    "value": "Bihayê",
+    "back": "Welcome"
+   },
+   "ku-TR": {
+    "value": "Bihayê",
+    "back": "Welcome"
+   },
+   "ky": {
+    "value": "Баалар",
+    "back": "Parents"
+   },
+   "lo": {
+    "value": "ລາຄາ",
+    "back": "Price"
+   },
+   "lo-LA": {
+    "value": "ລາຄາ",
+    "back": "Price"
+   },
+   "mk": {
+    "value": "Цени",
+    "back": "Ratings"
+   },
+   "mk-MK": {
+    "value": "Цени",
+    "back": "Ratings"
+   },
+   "ml": {
+    "value": "വിലനിർണ്ണയം",
+    "back": "Pricing"
    }
   },
   "Redone.": {
@@ -6696,6 +8236,34 @@
    "ko": {
     "value": "다시하기",
     "back": "Retry"
+   },
+   "ku": {
+    "value": "Nû kirin",
+    "back": "Refresh"
+   },
+   "ku-TR": {
+    "value": "Nû kirin",
+    "back": "Refresh"
+   },
+   "ky": {
+    "value": "Кайташтырылды",
+    "back": "Merged"
+   },
+   "lo": {
+    "value": "ສຳເຫວກັນຄືນ",
+    "back": "Sign in again"
+   },
+   "lo-LA": {
+    "value": "ສຳເຫວກັນຄືນ",
+    "back": "Sign in again"
+   },
+   "mk": {
+    "value": "Преправено",
+    "back": "Converted"
+   },
+   "mk-MK": {
+    "value": "Преправено",
+    "back": "Converted"
    }
   },
   "Reflex": {
@@ -6785,6 +8353,26 @@
    },
    "ko": {
     "value": "리플렉스",
+    "back": "Reflex"
+   },
+   "ku": {
+    "value": "Refleks",
+    "back": "Reflex"
+   },
+   "ku-TR": {
+    "value": "Refleks",
+    "back": "Reflex"
+   },
+   "ky": {
+    "value": "Рефлекс",
+    "back": "Reflex"
+   },
+   "mk": {
+    "value": "Рефлекс",
+    "back": "Reflex"
+   },
+   "mk-MK": {
+    "value": "Рефлекс",
     "back": "Reflex"
    }
   },
@@ -6880,6 +8468,30 @@
    "ko": {
     "value": "백업 복원",
     "back": "Backup Restore"
+   },
+   "ku": {
+    "value": "Vegerandinê Başûkê",
+    "back": "Main Navigation"
+   },
+   "ku-TR": {
+    "value": "Vegerandinê Başûkê",
+    "back": "Main Navigation"
+   },
+   "ky": {
+    "value": "Резервді калыңтып алу",
+    "back": "Increase reserve"
+   },
+   "mk": {
+    "value": "Врати од бекап",
+    "back": "Restore from backup"
+   },
+   "mk-MK": {
+    "value": "Врати од бекап",
+    "back": "Restore from backup"
+   },
+   "ml": {
+    "value": "ബാക്കപ്പ് പുനഃസ്ഥാപിക്കുക",
+    "back": "Restore Backup"
    }
   },
   "Riyadh": {
@@ -6986,6 +8598,30 @@
    "ko": {
     "value": "리야드",
     "back": "Riyadh"
+   },
+   "ky": {
+    "value": "Рияд",
+    "back": "Riyadh"
+   },
+   "lo": {
+    "value": "ຣິຢາດ",
+    "back": "Login"
+   },
+   "lo-LA": {
+    "value": "ຣິຢາດ",
+    "back": "Login"
+   },
+   "mk": {
+    "value": "Ријад",
+    "back": "Riyadh"
+   },
+   "mk-MK": {
+    "value": "Ријад",
+    "back": "Riyadh"
+   },
+   "ml": {
+    "value": "റിയാദ്",
+    "back": "Riyadh"
    }
   },
   "Round": {
@@ -7068,6 +8704,30 @@
    "ko": {
     "value": "반경",
     "back": "Radius"
+   },
+   "ku-TR": {
+    "value": "Hêlke",
+    "back": "Size"
+   },
+   "ky": {
+    "value": "Шар",
+    "back": "Ball"
+   },
+   "ku": {
+    "value": "Hêlke",
+    "back": "Size"
+   },
+   "mk": {
+    "value": "Заоблен",
+    "back": "Rounded"
+   },
+   "mk-MK": {
+    "value": "Заоблен",
+    "back": "Rounded"
+   },
+   "ml": {
+    "value": "വൃത്തം",
+    "back": "Circle"
    }
   },
   "Sakura": {
@@ -7174,6 +8834,30 @@
    "ko": {
     "value": "사쿠라",
     "back": "Sakura"
+   },
+   "ky": {
+    "value": "Сакура",
+    "back": "Cherry blossom"
+   },
+   "lo": {
+    "value": "ສາກຸຣາ",
+    "back": "Sakura"
+   },
+   "lo-LA": {
+    "value": "ສາກຸຣາ",
+    "back": "Sakura"
+   },
+   "mk": {
+    "value": "Сакура",
+    "back": "Cherry blossom"
+   },
+   "mk-MK": {
+    "value": "Сакура",
+    "back": "Cherry blossom"
+   },
+   "ml": {
+    "value": "സകുറ",
+    "back": "Secure"
    }
   },
   "Sao Paulo": {
@@ -7264,6 +8948,26 @@
    "kn-IN": {
     "value": "ಸಾವೋ ಪೌಲೋ",
     "back": "Sao Paulo"
+   },
+   "ko": {
+    "value": "상파울루",
+    "back": "Sao Paulo"
+   },
+   "ky": {
+    "value": "Сан-Паулу",
+    "back": "Sao Paulo"
+   },
+   "lo": {
+    "value": "ຊາວປາວໂລ",
+    "back": "Paulo people"
+   },
+   "lo-LA": {
+    "value": "ຊາວປາວໂລ",
+    "back": "Paulo people"
+   },
+   "mk-MK": {
+    "value": "Сао Паоло",
+    "back": "Sao Paulo"
    }
   },
   "Sharp": {
@@ -7341,6 +9045,26 @@
    },
    "kn-IN": {
     "value": "ಷಾರ್ಪ್",
+    "back": "Sharp"
+   },
+   "kn": {
+    "value": "ಷಾರ್ಪ್",
+    "back": "Sharp"
+   },
+   "ko": {
+    "value": "샤프",
+    "back": "Sharp"
+   },
+   "ku": {
+    "value": "Tîp",
+    "back": "Type"
+   },
+   "ku-TR": {
+    "value": "Tîp",
+    "back": "Type"
+   },
+   "mk-MK": {
+    "value": "Остро",
     "back": "Sharp"
    }
   },
@@ -7428,6 +9152,34 @@
    "kn-IN": {
     "value": "ಸ್ನಾನದ ನೀರಿನ ಧಾರೆಗಳು",
     "back": "Shower water streams"
+   },
+   "ko": {
+    "value": "샤워실",
+    "back": "Shower room"
+   },
+   "ku": {
+    "value": "Duşlar",
+    "back": "Showers"
+   },
+   "ku-TR": {
+    "value": "Duşlar",
+    "back": "Showers"
+   },
+   "ky": {
+    "value": "Душ кабиналары",
+    "back": "Shower cabins"
+   },
+   "lo": {
+    "value": "ຄວນນ້ຳ",
+    "back": "Water Level"
+   },
+   "lo-LA": {
+    "value": "ຄວນນ້ຳ",
+    "back": "Water Level"
+   },
+   "mk-MK": {
+    "value": "Туалети",
+    "back": "Restrooms"
    }
   },
   "Slideshow": {
@@ -7521,6 +9273,38 @@
    },
    "kn-IN": {
     "value": "ಸ್ಲೈಡ್‌ಶೋ",
+    "back": "Slideshow"
+   },
+   "kk": {
+    "value": "Слайдшоу",
+    "back": "Slideshow"
+   },
+   "kn": {
+    "value": "ಸ್ಲೈಡ್‌ಶೋ",
+    "back": "Slideshow"
+   },
+   "ko": {
+    "value": "슬라이드쇼",
+    "back": "Slideshow"
+   },
+   "ku": {
+    "value": "Şowê Wênekan",
+    "back": "Image Viewer"
+   },
+   "ku-TR": {
+    "value": "Şowê Wênekan",
+    "back": "Image Viewer"
+   },
+   "ky": {
+    "value": "Слайдшоу",
+    "back": "Slideshow"
+   },
+   "lo-LA": {
+    "value": "ສະແດງສຽງສຽງ",
+    "back": "Mute Sound"
+   },
+   "mk-MK": {
+    "value": "Слајдшоу",
     "back": "Slideshow"
    }
   },
@@ -7624,6 +9408,34 @@
    "kn-IN": {
     "value": "ಮೃದು",
     "back": null
+   },
+   "kk": {
+    "value": "Жұмсақ",
+    "back": null
+   },
+   "ko": {
+    "value": "소프트웨어",
+    "back": null
+   },
+   "ku": {
+    "value": "Bêhtir",
+    "back": null
+   },
+   "ku-TR": {
+    "value": "Bêhtir",
+    "back": null
+   },
+   "ky": {
+    "value": "Мүмкүнчүлүк",
+    "back": null
+   },
+   "lo-LA": {
+    "value": "ສາມາດປັບປຸງ",
+    "back": null
+   },
+   "mk-MK": {
+    "value": "Меко",
+    "back": null
    }
   },
   "Status": {
@@ -7721,6 +9533,34 @@
    },
    "kn-IN": {
     "value": "ಸ್ಥಿತಿ",
+    "back": "Status"
+   },
+   "kk": {
+    "value": "Мәртебе",
+    "back": "Status"
+   },
+   "ko": {
+    "value": "상태",
+    "back": "Status"
+   },
+   "ku": {
+    "value": "Rewşa",
+    "back": "Status"
+   },
+   "ku-TR": {
+    "value": "Rewşa",
+    "back": "Status"
+   },
+   "ky": {
+    "value": "Статус",
+    "back": "Status"
+   },
+   "lo-LA": {
+    "value": "ສະຖິຕິ",
+    "back": "Statistics"
+   },
+   "mk-MK": {
+    "value": "Статус",
     "back": "Status"
    }
   },
@@ -7820,6 +9660,34 @@
    "kn-IN": {
     "value": "ಹೆಜ್ಜೆಗಳು",
     "back": "Steps"
+   },
+   "kn": {
+    "value": "ಹೆಜ್ಜೆಗಳು",
+    "back": "Steps"
+   },
+   "ko": {
+    "value": "단계",
+    "back": "Step"
+   },
+   "ku": {
+    "value": "Qebûlkan",
+    "back": "Accept"
+   },
+   "ku-TR": {
+    "value": "Qebûlkan",
+    "back": "Accept"
+   },
+   "ky": {
+    "value": "Баскычтар",
+    "back": "Tabs"
+   },
+   "lo-LA": {
+    "value": "ຂັ້ນຕອນ",
+    "back": "Step"
+   },
+   "mk-MK": {
+    "value": "Чекори",
+    "back": "Steps"
    }
   },
   "Storm": {
@@ -7917,6 +9785,30 @@
    },
    "km": {
     "value": "ព្យុះ",
+    "back": "Storm"
+   },
+   "ko": {
+    "value": "폭풍",
+    "back": "Storm"
+   },
+   "ku": {
+    "value": "Berekat",
+    "back": "Blessing"
+   },
+   "ku-TR": {
+    "value": "Berekat",
+    "back": "Blessing"
+   },
+   "ky": {
+    "value": "Шамал",
+    "back": "Whirlwind"
+   },
+   "lo-LA": {
+    "value": "ຟ້າຂາວ",
+    "back": "White screen"
+   },
+   "mk-MK": {
+    "value": "Бура",
     "back": "Storm"
    }
   },
@@ -8020,6 +9912,30 @@
    "ko": {
     "value": "시드니",
     "back": "Sydney"
+   },
+   "kn": {
+    "value": "ಸಿಡ್ನಿ",
+    "back": "Sydney"
+   },
+   "ky": {
+    "value": "Сидней",
+    "back": "Sydney"
+   },
+   "lo-LA": {
+    "value": "ສິດເນຍ",
+    "back": "Settings"
+   },
+   "mk": {
+    "value": "Сиднеј",
+    "back": "Sydney"
+   },
+   "mk-MK": {
+    "value": "Сиднеј",
+    "back": "Sydney"
+   },
+   "ml": {
+    "value": "സിഡ്നി",
+    "back": "Sydney"
    }
   },
   "Synthwave": {
@@ -8122,6 +10038,34 @@
    "ko": {
     "value": "신스웨이브",
     "back": "New Wave"
+   },
+   "kn": {
+    "value": "ಸಿಂಥ್‌ವೇವ್",
+    "back": "Synthwave"
+   },
+   "ky": {
+    "value": "Синтвейв",
+    "back": "Synthwave"
+   },
+   "lo": {
+    "value": "ສິນເທວເວວ",
+    "back": "Website Settings"
+   },
+   "lo-LA": {
+    "value": "ສິນເທວເວວ",
+    "back": "Website Settings"
+   },
+   "mk": {
+    "value": "Синтвејв",
+    "back": "Sinthwave"
+   },
+   "mk-MK": {
+    "value": "Синтвејв",
+    "back": "Sinthwave"
+   },
+   "ml": {
+    "value": "സിന്ത്‌വേവ്",
+    "back": "Synthwave"
    }
   },
   "Testimonials": {
@@ -8196,6 +10140,34 @@
    "ko": {
     "value": "고객의소리",
     "back": "Customer Voice"
+   },
+   "ku": {
+    "value": "Şahidiyên Me",
+    "back": "My Witnesses"
+   },
+   "ku-TR": {
+    "value": "Şahidiyên Me",
+    "back": "My Witnesses"
+   },
+   "ky": {
+    "value": "Күбөлүк сөздөр",
+    "back": "Disclaimer statements"
+   },
+   "lo": {
+    "value": "ຄຳຮ້ອງຮຽນ",
+    "back": "Request"
+   },
+   "lo-LA": {
+    "value": "ຄຳຮ້ອງຮຽນ",
+    "back": "Request"
+   },
+   "mk": {
+    "value": "Сведоштва",
+    "back": "Certificates"
+   },
+   "mk-MK": {
+    "value": "Сведоштва",
+    "back": "Certificates"
    }
   },
   "Tokyo": {
@@ -8302,6 +10274,22 @@
    "ko": {
     "value": "도쿄",
     "back": "Tokyo"
+   },
+   "ky": {
+    "value": "Токио",
+    "back": "Tokyo"
+   },
+   "mk": {
+    "value": "Токио",
+    "back": "Tokyo"
+   },
+   "mk-MK": {
+    "value": "Токио",
+    "back": "Tokyo"
+   },
+   "ml": {
+    "value": "ടോക്യോ",
+    "back": "Tokyo"
    }
   },
   "UNAVAILABLE": {
@@ -8391,6 +10379,38 @@
    },
    "ko": {
     "value": "사용 불가",
+    "back": "Not available"
+   },
+   "ku": {
+    "value": "Nahêlê",
+    "back": "Cancel"
+   },
+   "ku-TR": {
+    "value": "Nahêlê",
+    "back": "Cancel"
+   },
+   "ky": {
+    "value": "Жок",
+    "back": "No"
+   },
+   "lo": {
+    "value": "ບໍ່ສາມາດເຂົ້າໃຊ້",
+    "back": "Access denied"
+   },
+   "lo-LA": {
+    "value": "ບໍ່ສາມາດເຂົ້າໃຊ້",
+    "back": "Access denied"
+   },
+   "mk": {
+    "value": "Недостапно",
+    "back": "Unavailable"
+   },
+   "mk-MK": {
+    "value": "Недостапно",
+    "back": "Unavailable"
+   },
+   "ml": {
+    "value": "ലഭ്യമല്ല",
     "back": "Not available"
    }
   },
@@ -8498,6 +10518,38 @@
    "ko": {
     "value": "음량",
     "back": "Volume"
+   },
+   "ku": {
+    "value": "Volum",
+    "back": "Volume"
+   },
+   "ku-TR": {
+    "value": "Volum",
+    "back": "Volume"
+   },
+   "ky": {
+    "value": "Угуу деңгээли",
+    "back": "Volume level"
+   },
+   "lo": {
+    "value": "ຄວາມສຽງ",
+    "back": "Volume"
+   },
+   "lo-LA": {
+    "value": "ຄວາມສຽງ",
+    "back": "Volume"
+   },
+   "mk": {
+    "value": "Гласност",
+    "back": "Transparency"
+   },
+   "mk-MK": {
+    "value": "Гласност",
+    "back": "Transparency"
+   },
+   "ml": {
+    "value": "വോളിയം",
+    "back": "Volume"
    }
   },
   "Whoosh": {
@@ -8596,6 +10648,18 @@
    "ko": {
     "value": "후우쉬",
     "back": "Whew"
+   },
+   "ky": {
+    "value": "Ууууш",
+    "back": "Error"
+   },
+   "lo": {
+    "value": "ວິວ",
+    "back": "View"
+   },
+   "lo-LA": {
+    "value": "ວິວ",
+    "back": "View"
    }
   },
   "Zap": {
@@ -8702,6 +10766,38 @@
    "ko": {
     "value": "자르기",
     "back": null
+   },
+   "ku": {
+    "value": "Bilindîne",
+    "back": null
+   },
+   "ku-TR": {
+    "value": "Bilindîne",
+    "back": null
+   },
+   "ky": {
+    "value": "Заптай/Ачык",
+    "back": null
+   },
+   "lo": {
+    "value": "ຊອບ",
+    "back": null
+   },
+   "lo-LA": {
+    "value": "ຊອບ",
+    "back": null
+   },
+   "mk": {
+    "value": "Запиши",
+    "back": null
+   },
+   "mk-MK": {
+    "value": "Запиши",
+    "back": null
+   },
+   "ml": {
+    "value": "സ്പർശിക്കുക",
+    "back": null
    }
   },
   "blendModes": {
@@ -8784,6 +10880,38 @@
    "ko": {
     "value": "블렌드 모드",
     "back": "Blend Mode"
+   },
+   "ku": {
+    "value": "Modên Tevlihekirinê",
+    "back": "Mixing Modes"
+   },
+   "ku-TR": {
+    "value": "Modên Tevlihekirinê",
+    "back": "Mixing Modes"
+   },
+   "ky": {
+    "value": "аралаштыруу режимдери",
+    "back": "Mixing modes"
+   },
+   "lo": {
+    "value": "ລະບົບກະມົນ",
+    "back": "Control System"
+   },
+   "lo-LA": {
+    "value": "ລະບົບກະມົນ",
+    "back": "Control System"
+   },
+   "mk": {
+    "value": "Режими на мешање",
+    "back": "Mixing Modes"
+   },
+   "mk-MK": {
+    "value": "Режими на мешање",
+    "back": "Mixing Modes"
+   },
+   "ml": {
+    "value": "മിശ്രണരീതികൾ",
+    "back": "Blending modes"
    }
   }
  },
@@ -8797,7 +10925,12 @@
    "km-KH": "back_translation_drift",
    "kn": "model_error",
    "ko": "model_error",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical",
+   "ky": "back_translation_failed",
+   "lo": "back_translation_failed",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "Download MP4": {
    "ar": "untranslated_fragment",
@@ -8818,7 +10951,13 @@
    "kk": "untranslated_fragment",
    "km": "untranslated_fragment",
    "km-KH": "untranslated_fragment",
-   "ko": "untranslated_fragment"
+   "ko": "untranslated_fragment",
+   "ky": "untranslated_fragment",
+   "lo": "untranslated_fragment",
+   "lo-LA": "untranslated_fragment",
+   "mk": "untranslated_fragment",
+   "mk-MK": "untranslated_fragment",
+   "ml": "untranslated_fragment"
   },
   "Export manifest": {
    "ar": "mixed_script",
@@ -8833,7 +10972,10 @@
    "dv": "back_translation_drift",
    "hi": "back_translation_drift",
    "km": "back_translation_drift",
-   "km-KH": "back_translation_drift"
+   "km-KH": "back_translation_drift",
+   "lo": "back_translation_drift",
+   "lo-LA": "back_translation_drift",
+   "ml": "back_translation_drift"
   },
   "Crimson Arena": {
    "as": "back_translation_drift",
@@ -8842,7 +10984,10 @@
    "km-KH": "back_translation_drift",
    "kn": "model_error",
    "ko": "model_error",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical",
+   "mk": "back_translation_failed",
+   "ml": "model_error"
   },
   "Digital Souk": {
    "as": "back_translation_drift",
@@ -8860,14 +11005,22 @@
    "kn": "back_translation_drift",
    "kn-IN": "back_translation_drift",
    "ko": "model_error",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical",
+   "ky": "model_error",
+   "lo": "back_translation_drift",
+   "lo-LA": "back_translation_drift",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "Federated messages": {
    "as": "back_translation_drift",
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
    "kn": "back_translation_drift",
-   "kn-IN": "back_translation_drift"
+   "kn-IN": "back_translation_drift",
+   "lo": "back_translation_drift",
+   "lo-LA": "back_translation_drift"
   },
   "Intro animation": {
    "as": "back_translation_drift",
@@ -8891,7 +11044,11 @@
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
    "kn": "model_error",
-   "ko": "model_error"
+   "ko": "mixed_script",
+   "ky": "model_error",
+   "lo": "model_error",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "Links": {
    "as": "back_translation_drift",
@@ -8904,13 +11061,19 @@
    "dv": "back_translation_drift",
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
-   "ku": "back_translation_drift"
+   "ku": "back_translation_drift",
+   "ku-TR": "back_translation_drift",
+   "lo": "back_translation_drift",
+   "lo-LA": "back_translation_drift",
+   "ml": "back_translation_failed"
   },
   "Restore backup": {
    "as": "back_translation_drift",
    "fa": "back_translation_drift",
    "km": "back_translation_drift",
-   "km-KH": "back_translation_drift"
+   "km-KH": "back_translation_drift",
+   "lo": "back_translation_drift",
+   "lo-LA": "back_translation_drift"
   },
   "Round": {
    "as": "back_translation_drift",
@@ -8919,7 +11082,10 @@
    "gu": "back_translation_drift",
    "gu-IN": "back_translation_drift",
    "kn": "back_translation_drift",
-   "kn-IN": "back_translation_drift"
+   "kn-IN": "back_translation_drift",
+   "ku": "back_translation_failed",
+   "lo": "back_translation_drift",
+   "lo-LA": "back_translation_drift"
   },
   "Sao Paulo": {
    "as": "back_translation_drift",
@@ -8929,7 +11095,11 @@
    "ja": "model_error",
    "kk": "back_translation_failed",
    "km": "back_translation_failed",
-   "ko": "back_translation_failed"
+   "ko": "back_translation_failed",
+   "ku": "identical",
+   "ku-TR": "identical",
+   "mk": "back_translation_failed",
+   "ml": "back_translation_failed"
   },
   "blendModes": {
    "as": "back_translation_drift",
@@ -8956,7 +11126,13 @@
    "km-KH": "untranslated_fragment",
    "kn": "back_translation_failed",
    "ko": "back_translation_failed",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical",
+   "ky": "identical",
+   "lo": "identical",
+   "lo-LA": "identical",
+   "mk": "identical",
+   "mk-MK": "identical"
   },
   "Genesis Plaza": {
    "be": "identical",
@@ -8966,7 +11142,12 @@
    "el": "identical",
    "jw": "identical",
    "kk": "identical",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical",
+   "ky": "back_translation_failed",
+   "mk": "identical",
+   "mk-MK": "identical",
+   "ml": "back_translation_drift"
   },
   "Sharp": {
    "be": "identical",
@@ -8977,31 +11158,47 @@
    "kk": "identical",
    "km": "back_translation_failed",
    "kn": "back_translation_failed",
-   "ko": "back_translation_failed"
+   "ko": "back_translation_failed",
+   "ky": "identical",
+   "lo": "wrong_script",
+   "lo-LA": "wrong_script",
+   "mk": "back_translation_failed",
+   "ml": "back_translation_failed"
   },
   "App Runtime": {
    "bg": "back_translation_drift",
    "bg-BG": "back_translation_drift",
    "km": "back_translation_drift",
-   "km-KH": "back_translation_drift"
+   "km-KH": "back_translation_drift",
+   "lo": "back_translation_drift",
+   "lo-LA": "back_translation_drift",
+   "mk": "back_translation_drift",
+   "mk-MK": "back_translation_drift"
   },
   "Whoosh": {
    "bg": "too_long",
    "bg-BG": "too_long",
    "dv": "back_translation_drift",
-   "hy": "model_error"
+   "hy": "model_error",
+   "ku": "identical",
+   "ku-TR": "identical",
+   "mk": "too_long",
+   "mk-MK": "too_long",
+   "ml": "back_translation_drift"
   },
   "Avatar": {
    "bn": "back_translation_drift",
    "jw": "identical",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical"
   },
   "Redone.": {
    "bn": "back_translation_drift",
    "dv": "back_translation_drift",
    "kk": "back_translation_failed",
    "km": "back_translation_drift",
-   "km-KH": "back_translation_drift"
+   "km-KH": "back_translation_drift",
+   "ml": "back_translation_drift"
   },
   "Testimonials": {
    "bn": "back_translation_drift",
@@ -9011,8 +11208,9 @@
    "hi": "back_translation_drift",
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
-   "kn": "model_error",
-   "kn-IN": "back_translation_drift"
+   "kn": "back_translation_drift",
+   "kn-IN": "back_translation_drift",
+   "ml": "back_translation_drift"
   },
   "About": {
    "dv": "back_translation_drift"
@@ -9026,7 +11224,8 @@
   },
   "Boing": {
    "dv": "back_translation_drift",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical"
   },
   "Maghrib": {
    "dv": "back_translation_drift",
@@ -9037,7 +11236,9 @@
    "dv": "back_translation_drift",
    "jw": "identical",
    "ko": "mixed_script",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical",
+   "ky": "back_translation_failed"
   },
   "Nebula": {
    "dv": "back_translation_drift",
@@ -9045,7 +11246,8 @@
    "jw": "identical",
    "kk": "back_translation_failed",
    "km": "back_translation_failed",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical"
   },
   "Pricing": {
    "dv": "back_translation_drift"
@@ -9056,7 +11258,10 @@
    "gu-IN": "back_translation_drift",
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
-   "ko": "model_error"
+   "ko": "model_error",
+   "ky": "model_error",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "Steps": {
    "dv": "back_translation_drift",
@@ -9064,7 +11269,11 @@
    "ka": "model_error",
    "km": "model_error",
    "kn": "model_error",
-   "ko": "model_error"
+   "ko": "model_error",
+   "ky": "model_error",
+   "lo": "model_error",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "UNAVAILABLE": {
    "dv": "back_translation_drift",
@@ -9079,7 +11288,9 @@
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
    "kn": "back_translation_drift",
-   "kn-IN": "back_translation_drift"
+   "kn-IN": "back_translation_drift",
+   "lo": "back_translation_drift",
+   "lo-LA": "back_translation_drift"
   },
   "Developer Studio": {
    "el": "identical",
@@ -9089,12 +11300,17 @@
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
    "kn": "model_error",
-   "ko": "model_error"
+   "ko": "model_error",
+   "ky": "model_error",
+   "lo": "model_error",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "Freemium": {
    "el": "identical",
    "jw": "identical",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical"
   },
   "NETWORK WORLD": {
    "el": "identical",
@@ -9105,14 +11321,19 @@
   "Planner": {
    "gu": "back_translation_drift",
    "gu-IN": "back_translation_drift",
-   "jw": "identical"
+   "jw": "identical",
+   "ku": "identical",
+   "ku-TR": "identical"
   },
   "Reflex": {
    "gu": "back_translation_drift",
    "gu-IN": "back_translation_drift",
    "hi": "back_translation_drift",
    "km": "back_translation_drift",
-   "km-KH": "back_translation_drift"
+   "km-KH": "back_translation_drift",
+   "lo": "back_translation_drift",
+   "lo-LA": "back_translation_drift",
+   "ml": "back_translation_drift"
   },
   "Volume": {
    "hy": "back_translation_failed",
@@ -9128,7 +11349,11 @@
    "ka": "model_error",
    "kn": "model_error",
    "ko": "model_error",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical",
+   "ky": "model_error",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "DEMO WORLD": {
    "ja": "model_error",
@@ -9137,14 +11362,21 @@
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
    "kn": "model_error",
-   "ko": "model_error"
+   "ko": "model_error",
+   "ky": "model_error",
+   "lo": "model_error",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "Lap": {
    "ja": "model_error",
    "jw": "identical",
    "kk": "model_error",
    "kn": "model_error",
-   "ko": "model_error"
+   "ko": "model_error",
+   "ky": "model_error",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "Lavender": {
    "ja": "model_error",
@@ -9154,7 +11386,12 @@
    "km-KH": "back_translation_drift",
    "kn": "back_translation_failed",
    "ko": "model_error",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical",
+   "ky": "model_error",
+   "lo": "back_translation_failed",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "OFFLINE": {
    "ja": "back_translation_failed",
@@ -9163,7 +11400,12 @@
    "kk": "back_translation_failed",
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
-   "ko": "model_error"
+   "ko": "model_error",
+   "ky": "model_error",
+   "lo": "back_translation_drift",
+   "lo-LA": "back_translation_drift",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "Office Hub": {
    "ja": "back_translation_failed",
@@ -9171,7 +11413,12 @@
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
    "kn": "back_translation_failed",
-   "ko": "model_error"
+   "ko": "model_error",
+   "ky": "model_error",
+   "lo": "back_translation_failed",
+   "lo-LA": "back_translation_drift",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "Offline": {
    "ja": "model_error",
@@ -9182,7 +11429,12 @@
    "km-KH": "back_translation_drift",
    "kn": "back_translation_failed",
    "ko": "model_error",
-   "ku": "back_translation_failed"
+   "ku": "back_translation_failed",
+   "ky": "model_error",
+   "lo": "model_error",
+   "lo-LA": "back_translation_drift",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "Online": {
    "ja": "back_translation_failed",
@@ -9192,7 +11444,11 @@
    "km": "model_error",
    "kn": "model_error",
    "ko": "model_error",
-   "ku": "back_translation_failed"
+   "ku": "back_translation_failed",
+   "ky": "model_error",
+   "lo": "model_error",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "Orbit": {
    "ja": "model_error",
@@ -9201,7 +11457,13 @@
    "km": "model_error",
    "kn": "model_error",
    "ko": "model_error",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical",
+   "ky": "model_error",
+   "lo": "model_error",
+   "mk": "model_error",
+   "mk-MK": "mixed_script",
+   "ml": "model_error"
   },
   "PREVIEW 3D": {
    "ja": "model_error",
@@ -9210,7 +11472,12 @@
    "km-KH": "back_translation_drift",
    "kn": "model_error",
    "ko": "model_error",
-   "ku": "model_error"
+   "ku": "model_error",
+   "ky": "model_error",
+   "lo": "model_error",
+   "lo-LA": "back_translation_drift",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "Slideshow": {
    "ja": "model_error",
@@ -9219,13 +11486,21 @@
    "kk": "back_translation_failed",
    "km": "back_translation_failed",
    "kn": "back_translation_failed",
-   "ko": "model_error"
+   "ko": "model_error",
+   "ky": "model_error",
+   "lo": "back_translation_failed",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "Soft": {
    "ja": "model_error",
    "kk": "model_error",
    "km": "model_error",
-   "ko": "model_error"
+   "ko": "model_error",
+   "ky": "model_error",
+   "lo": "model_error",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "Status": {
    "ja": "model_error",
@@ -9233,31 +11508,47 @@
    "ka": "back_translation_failed",
    "kk": "model_error",
    "km": "model_error",
-   "ko": "model_error"
+   "ko": "model_error",
+   "ky": "model_error",
+   "lo": "model_error",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "Storm": {
    "ja": "model_error",
    "jw": "model_error",
    "ka": "model_error",
    "km": "model_error",
-   "kn": "model_error",
+   "kn": "back_translation_drift",
    "kn-IN": "back_translation_drift",
-   "ko": "model_error"
+   "ko": "model_error",
+   "ky": "model_error",
+   "lo": "model_error",
+   "mk": "model_error",
+   "ml": "model_error"
   },
   "Asr": {
    "jw": "identical",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical"
   },
   "Aurora": {
    "jw": "identical",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical",
+   "lo": "back_translation_drift",
+   "lo-LA": "back_translation_drift"
   },
   "Berlin": {
-   "jw": "identical"
+   "jw": "identical",
+   "ky": "back_translation_failed"
   },
   "Dubai": {
    "jw": "identical",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical",
+   "lo": "wrong_script",
+   "lo-LA": "wrong_script"
   },
   "Hotspot": {
    "jw": "identical",
@@ -9268,7 +11559,11 @@
   "Istanbul": {
    "jw": "identical",
    "km": "back_translation_failed",
-   "ko": "mixed_script"
+   "ko": "mixed_script",
+   "ky": "back_translation_failed",
+   "lo": "wrong_script",
+   "lo-LA": "wrong_script",
+   "mk": "back_translation_failed"
   },
   "Johannesburg": {
    "jw": "identical",
@@ -9276,7 +11571,11 @@
    "km-KH": "back_translation_drift",
    "kn": "back_translation_failed",
    "ko": "back_translation_failed",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical",
+   "ky": "back_translation_failed",
+   "lo": "back_translation_failed",
+   "ml": "back_translation_failed"
   },
   "Lagos": {
    "jw": "identical",
@@ -9284,17 +11583,24 @@
    "km": "back_translation_failed",
    "kn": "model_error",
    "ko": "model_error",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical",
+   "ky": "model_error",
+   "lo": "back_translation_failed",
+   "mk": "back_translation_failed",
+   "ml": "model_error"
   },
   "London": {
    "jw": "identical",
    "kn": "model_error",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical"
   },
   "Los Angeles": {
    "jw": "identical",
    "kn": "model_error",
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical"
   },
   "Mint Fresh": {
    "jw": "back_translation_drift",
@@ -9305,30 +11611,45 @@
   "New York": {
    "jw": "identical",
    "kk": "back_translation_failed",
-   "ko": "back_translation_failed",
-   "ku": "identical"
+   "ko": "model_error",
+   "ku": "identical",
+   "ku-TR": "identical"
   },
   "Paris": {
    "jw": "identical",
-   "kn": "model_error"
+   "kn": "model_error",
+   "lo": "model_error"
   },
   "Riyadh": {
-   "jw": "identical"
+   "jw": "identical",
+   "ku": "identical",
+   "ku-TR": "identical"
   },
   "Sakura": {
    "jw": "identical",
-   "km": "back_translation_failed"
+   "km": "back_translation_failed",
+   "ku": "identical",
+   "ku-TR": "identical"
   },
   "Sydney": {
    "jw": "identical",
-   "kn": "model_error"
+   "kn": "model_error",
+   "ku": "identical",
+   "ku-TR": "identical",
+   "lo": "model_error"
   },
   "Synthwave": {
    "jw": "identical",
-   "kn": "model_error"
+   "kn": "model_error",
+   "ku": "identical",
+   "ku-TR": "identical"
   },
   "Tokyo": {
-   "jw": "identical"
+   "jw": "identical",
+   "ku": "identical",
+   "ku-TR": "identical",
+   "lo": "wrong_script",
+   "lo-LA": "wrong_script"
   },
   "CPU cores": {
    "km": "back_translation_drift",
@@ -9338,7 +11659,12 @@
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
    "kn": "back_translation_drift",
-   "kn-IN": "back_translation_drift"
+   "kn-IN": "back_translation_drift",
+   "ky": "back_translation_failed",
+   "lo": "mixed_script",
+   "lo-LA": "mixed_script",
+   "mk": "back_translation_failed",
+   "ml": "back_translation_failed"
   },
   "Pixelate": {
    "km": "back_translation_drift",
@@ -9350,16 +11676,22 @@
    "km-KH": "back_translation_drift"
   },
   "Numbers": {
-   "kn": "back_translation_failed"
+   "kn": "back_translation_failed",
+   "lo": "back_translation_failed",
+   "mk": "back_translation_failed"
   },
   "Photos": {
    "kn": "model_error"
   },
   "Galaxy": {
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical",
+   "lo": "wrong_script",
+   "lo-LA": "wrong_script"
   },
   "Model": {
-   "ku": "identical"
+   "ku": "identical",
+   "ku-TR": "identical"
   }
  }
 }
