@@ -350,6 +350,14 @@
    "back_translation": "",
    "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
    "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
   }
  },
  "be": {
@@ -958,14 +966,6 @@
    "at": "2026-12-10",
    "neutral": true
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "TikTok hook": {
    "source": "fallback",
    "route": "decision",
@@ -1063,6 +1063,54 @@
    "model": "none",
    "back_translation": "",
    "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+   "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
+   "source": "reviewed",
+   "route": "read in fr/de/ja/es",
+   "model": "machine value replaced after a read of the rendered page",
+   "back_translation": "",
+   "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
+   "at": "2026-12-10"
+  },
+  "End card": {
+   "source": "reviewed",
+   "route": "read in fr/de/ja/es",
+   "model": "machine value replaced after a read of the rendered page",
+   "back_translation": "",
+   "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
+   "at": "2026-12-10"
+  },
+  "Event invitation": {
+   "source": "reviewed",
+   "route": "read in fr/de/ja/es",
+   "model": "machine value replaced after a read of the rendered page",
+   "back_translation": "",
+   "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
+   "at": "2026-12-10"
+  },
+  "Quote card": {
+   "source": "reviewed",
+   "route": "read in fr/de/ja/es",
+   "model": "machine value replaced after a read of the rendered page",
+   "back_translation": "",
+   "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
+   "at": "2026-12-10"
+  },
+  "Product promotion": {
+   "source": "reviewed",
+   "route": "read in fr/de/ja/es",
+   "model": "machine value replaced after a read of the rendered page",
+   "back_translation": "",
+   "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
+   "at": "2026-12-10"
+  },
+  "Story announcement": {
+   "source": "reviewed",
+   "route": "read in fr/de/ja/es",
+   "model": "machine value replaced after a read of the rendered page",
+   "back_translation": "",
+   "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
    "at": "2026-12-10"
   }
  },
@@ -1471,23 +1519,23 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Closing card": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "Product promotion": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "End card": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -1568,6 +1616,46 @@
    "model": "none",
    "back_translation": "",
    "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+   "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
+   "source": "reviewed",
+   "route": "read in fr/de/ja/es",
+   "model": "machine value replaced after a read of the rendered page",
+   "back_translation": "",
+   "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
+   "at": "2026-12-10"
+  },
+  "End card": {
+   "source": "reviewed",
+   "route": "read in fr/de/ja/es",
+   "model": "machine value replaced after a read of the rendered page",
+   "back_translation": "",
+   "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
+   "at": "2026-12-10"
+  },
+  "Quote card": {
+   "source": "reviewed",
+   "route": "read in fr/de/ja/es",
+   "model": "machine value replaced after a read of the rendered page",
+   "back_translation": "",
+   "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
+   "at": "2026-12-10"
+  },
+  "Discount offer": {
+   "source": "reviewed",
+   "route": "read in fr/de/ja/es",
+   "model": "machine value replaced after a read of the rendered page",
+   "back_translation": "",
+   "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
+   "at": "2026-12-10"
+  },
+  "Event invitation": {
+   "source": "reviewed",
+   "route": "read in fr/de/ja/es",
+   "model": "machine value replaced after a read of the rendered page",
+   "back_translation": "",
+   "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
    "at": "2026-12-10"
   }
  },
@@ -1984,23 +2072,23 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Closing card": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "Product promotion": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "End card": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -2238,6 +2326,22 @@
    "model": "none",
    "back_translation": "",
    "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+   "at": "2026-12-10"
+  },
+  "End card": {
+   "source": "reviewed",
+   "route": "read in fr/de/ja/es",
+   "model": "machine value replaced after a read of the rendered page",
+   "back_translation": "",
+   "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
+   "at": "2026-12-10"
+  },
+  "Event invitation": {
+   "source": "reviewed",
+   "route": "read in fr/de/ja/es",
+   "model": "machine value replaced after a read of the rendered page",
+   "back_translation": "",
+   "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
    "at": "2026-12-10"
   }
  },
@@ -2894,23 +2998,23 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Closing card": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "Product promotion": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "End card": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -3003,14 +3107,6 @@
    "at": "2026-12-10"
   },
   "Tutorial steps": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Countdown timer": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -3433,14 +3529,6 @@
    "back_translation": "",
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
-  },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
   }
  },
  "id": {
@@ -3834,11 +3922,11 @@
    "at": "2026-12-10"
   },
   "Tutorial steps": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "source": "reviewed",
+   "route": "read in fr/de/ja/es",
+   "model": "machine value replaced after a read of the rendered page",
    "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
    "at": "2026-12-10"
   },
   "TikTok hook": {
@@ -3847,6 +3935,22 @@
    "model": "none",
    "back_translation": "",
    "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+   "at": "2026-12-10"
+  },
+  "End card": {
+   "source": "reviewed",
+   "route": "read in fr/de/ja/es",
+   "model": "machine value replaced after a read of the rendered page",
+   "back_translation": "",
+   "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
+   "at": "2026-12-10"
+  },
+  "Product promotion": {
+   "source": "reviewed",
+   "route": "read in fr/de/ja/es",
+   "model": "machine value replaced after a read of the rendered page",
+   "back_translation": "",
+   "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
    "at": "2026-12-10"
   }
  },
@@ -4014,22 +4118,6 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Closing card": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "TikTok hook": {
    "source": "fallback",
    "route": "decision",
@@ -4137,14 +4225,6 @@
    "at": "2026-12-10"
   },
   "Tutorial steps": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Countdown timer": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -4315,14 +4395,6 @@
    "at": "2026-12-10"
   },
   "Tutorial steps": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Countdown timer": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -4707,23 +4779,23 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Closing card": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "Product promotion": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "End card": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -5058,23 +5130,23 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Closing card": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "Product promotion": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "End card": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -5418,23 +5490,23 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Closing card": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "Product promotion": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "End card": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -5636,23 +5708,15 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Closing card": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "Product promotion": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -6569,23 +6633,23 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Closing card": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "Product promotion": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "End card": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -6736,23 +6800,23 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Closing card": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "Product promotion": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "End card": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -6964,14 +7028,6 @@
    "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
    "at": "2026-12-10",
    "neutral": true
-  },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
   },
   "TikTok hook": {
    "source": "fallback",
@@ -7333,23 +7389,23 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Closing card": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "Product promotion": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "End card": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -8130,23 +8186,23 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Closing card": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "Product promotion": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "End card": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -8346,14 +8402,6 @@
    "at": "2026-12-10"
   },
   "Discount offer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Countdown timer": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -8867,23 +8915,23 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Closing card": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "Product promotion": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "End card": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -9260,23 +9308,23 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Closing card": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "Product promotion": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "End card": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -9856,14 +9904,6 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "Product promotion": {
    "source": "fallback",
    "route": "none",
@@ -9878,6 +9918,14 @@
    "model": "none",
    "back_translation": "",
    "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+   "at": "2026-12-10"
+  },
+  "End card": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   }
  },
@@ -10208,23 +10256,23 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Closing card": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "Product promotion": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "End card": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
@@ -10551,23 +10599,23 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "at": "2026-12-10"
   },
-  "Countdown timer": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
-  "Closing card": {
-   "source": "fallback",
-   "route": "none",
-   "model": "@cf/meta/m2m100-1.2b returned no value",
-   "back_translation": "",
-   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
-   "at": "2026-12-10"
-  },
   "Product promotion": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "3-2-1 countdown": {
+   "source": "fallback",
+   "route": "none",
+   "model": "@cf/meta/m2m100-1.2b returned no value",
+   "back_translation": "",
+   "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+   "at": "2026-12-10"
+  },
+  "End card": {
    "source": "fallback",
    "route": "none",
    "model": "@cf/meta/m2m100-1.2b returned no value",
