@@ -21,6 +21,7 @@
 // Usage: node tools/release/derive-downloads.mjs --out downloads [--token PATH] [--check-links]
 
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { duplicateNames, summaryLine, writeFeedPair } from './duplicate-names.mjs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -725,7 +726,34 @@ for (const product of Object.keys(PRODUCTS)) {
     writeFileSync(join(d, `${os}.json`), JSON.stringify({ product, os, ...v, generated }, null, 2) + '\n');
   }
 }
-writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, products: all }, null, 2) + '\n');
+// The newest published build per product and platform, by the router's own rules and including the
+// products and platforms the page does not show. The store lane's check needs it to tell which feed
+// rows are behind, and it would otherwise read both repos' release lists to find out - anonymously,
+// four requests an hour, on a budget that was spent in 13 separate hours last week.
+const ROUTER_PLATFORMS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android', 'web'];
+const newest = [];
+for (const product of Object.keys(PRODUCTS)) {
+  for (const os of ROUTER_PLATFORMS) {
+    const r = resolveOne(product, os);
+    if (!r.ok) continue;
+    newest.push({ product, platform: os, tag: r.tag, file: r.file, published: r.published, sha256: r.sha256 });
+  }
+}
+newest.sort((a, b) => a.product.localeCompare(b.product) || a.platform.localeCompare(b.platform));
+
+// The duplicate-name split, and the pair written together: both files carry this run's `generated`
+// and the writer refuses to publish them if the two stamps disagree.
+const dupes = duplicateNames([].concat(...Object.values(feeds)), repos);
+const duplicateBody = {
+  generated,
+  basis: 'sha256',
+  repos_read: dupes.repos_read,
+  newest,
+  duplicate_names: dupes.duplicate_names
+};
+const versionsBody = JSON.stringify({ generated, products: all }, null, 2) + '\n';
+writeFeedPair(OUT, versionsBody, JSON.stringify(duplicateBody, null, 2) + '\n');
+console.log(summaryLine(dupes));
 
 // /build.json: which commit the live files came from. This is the only thing an assertion should
 // poll before it judges anything else - it is how "the edge has not turned over yet" stops looking
