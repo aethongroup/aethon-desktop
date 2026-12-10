@@ -8,6 +8,11 @@ concurrency:
 
 on:
   workflow_dispatch:
+    inputs:
+      probe_only:
+        description: 'Build and test the dmgs, publish nothing. The publish job is skipped, refuses if reached, and a probe job prints what it would have published and diffs the release list.'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -21,6 +26,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Probe - record the release list this run starts from
+        if: ${{ inputs.probe_only }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          echo "PROBE ONLY: this run builds and tests the dmgs and publishes nothing."
+          gh release list --repo ${{ github.repository }} --limit 200 > probe-releases-before.txt
+          echo "releases visible before this run: $(wc -l < probe-releases-before.txt)"
       - name: Build unsigned dmg (x64 + arm64)
         run: |
           set -e
@@ -168,10 +182,35 @@ jobs:
             targets.json
             targets2.json
             dom.txt
+            probe-releases-before.txt
           compression-level: 0
           retention-days: 3
+  probe:
+    needs: mac
+    if: ${{ inputs.probe_only }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sentrix-mac-222
+          path: mac
+      - name: Probe - say what this run would have published, and prove it published nothing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          ls -lR mac | head -30
+          test -n "$(ls mac/*.dmg)"
+          echo "--- would publish tag sentrix-mac-v2.2.16 (title IDENT macOS 2.2.16)"
+          for f in mac/*.dmg; do echo "    $(sha256sum "$f" | cut -d' ' -f1)  $(stat -c%s "$f" | xargs printf '%10s')  $f"; done
+          gh release list --repo ${{ github.repository }} --limit 200 > after.txt
+          if ! diff -q mac/probe-releases-before.txt after.txt; then echo "FAIL: the release list changed during a probe run"; diff mac/probe-releases-before.txt after.txt || true; exit 1; fi
+          echo "PASS: the release list is unchanged by this run ($(wc -l < after.txt) releases before and after), so nothing was published."
   publish:
     needs: mac
+    if: ${{ !inputs.probe_only }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -185,6 +224,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
+          if [ "${{ inputs.probe_only }}" = "true" ]; then echo "REFUSING: probe_only is set and this step would create release sentrix-mac-v2.2.16. Nothing was published."; exit 1; fi
           ls -lR mac | head -30
           test -n "$(ls mac/*.dmg)"
           for f in mac/*.dmg; do (cd mac && shasum -a 256 "$(basename $f)" > "$(basename $f).sha256"); done
