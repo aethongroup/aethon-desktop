@@ -95,7 +95,10 @@ function createAgentClient(opts) {
             const w = waiting.get(msg.id);
             waiting.delete(msg.id);
             clearTimeout(w.timer);
-            w.resolve(msg);
+            // The same rule on the id path as on the event path: a reply that says the command was not
+            // accepted is an answer, and it is not a success.
+            const refusedById = msg.event === 'error' || (msg.result && msg.result.accepted === false);
+            w.resolve(Object.assign({ ok: !refusedById }, msg));
             continue;
           }
           if (typeof o.onEvent === 'function') { try { o.onEvent(msg); } catch {} }
