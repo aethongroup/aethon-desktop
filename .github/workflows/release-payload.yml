@@ -131,6 +131,11 @@ jobs:
           # gets deleted. So the live build is written into the manifest, and the APK job holds the
           # payload to that number rather than to whatever is live at that later minute.
           LIVE=$(python3 tools/release/build-id.py "$PRODUCT" "$SITE/sw.js")
+          # The tool prints the site's id with the product's own prefix (forge-v1964d28) and every derived id
+          # bare (v1964d28). Comparing those raw made the guards below fail on a name: run 48660656784 refused
+          # with "the site serves forge-v1964d28 and this tree hashes to v1964d28". Normalised once here, so
+          # every comparison below compares ids rather than names. A site really serving another id still differs.
+          LIVE=$(printf '%s' "$LIVE" | sed -E 's/^[A-Za-z0-9_]+-//')
           if [ "$PRODUCT" = "lucid" ]; then
             # LUCID's build id is derived from the commit (build-id.py --from-commit), so a payload must
             # be packed from the commit the site is actually serving. The version bump this chain just
@@ -144,6 +149,7 @@ jobs:
               echo "the site serves ${LIVE:-nothing}; waiting for $WANT (attempt $i of 60)"
               sleep 15
               LIVE=$(python3 tools/release/build-id.py "$PRODUCT" "$SITE/sw.js" || true)
+              LIVE=$(printf '%s' "$LIVE" | sed -E 's/^[A-Za-z0-9_]+-//')
             done
             test "$LIVE" = "$WANT" || { echo "FAIL: the site still serves ${LIVE:-nothing} and this tree hashes to $WANT after 15 minutes, so a payload packed now would bundle a shell that is not what is live. Deploy this tree, then pack again."; exit 1; }
             REPO="$WANT"
