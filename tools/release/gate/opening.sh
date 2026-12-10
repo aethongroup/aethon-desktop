@@ -68,8 +68,29 @@ done
 
 echo "=== a fresh install, so the launch below is a real cold start"
 adb uninstall "$PKG" >/dev/null 2>&1 || true
-adb install -r "$APK" | tail -1
+# The install's own word is the proof. This line used to print whatever adb said and move on, so a
+# refused install (wrong signature, lower versionCode, no space) left the gate measuring whatever was
+# already on the phone and reporting its verdicts as if they were about the file named above.
+INSTALL=$(adb install -r "$APK" 2>&1 | tail -1)
+echo "  $INSTALL"
+case "$INSTALL" in
+  *Success*) ;;
+  *)
+    fail "the install did not report Success ('$INSTALL'), so nothing below would measure the file named above"
+    exit 1;;
+esac
+# And the phone has to answer with the version that file carries: an install that said Success and a
+# package that reports another version is a phone running a different build.
+WANT_VER=$(python3 "$HERE/../apk-version.py" "$APK" 2>/dev/null | sed -n 's/.*versionName //p' | head -1)
+GOT_VER=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/^ *versionName=//p' | head -1)
 adb shell dumpsys package "$PKG" | tr -d '\r' | grep -E "versionCode|versionName" | head -2 | sed 's/^/  /'
+echo "  the APK file says versionName ${WANT_VER:-<unread>}; the phone says ${GOT_VER:-<unread>}"
+if [ -z "${WANT_VER:-}" ] || [ -z "${GOT_VER:-}" ]; then
+  unmeasured "the version in the APK or on the phone could not be read, so 'the phone is running the file named above' is not proved"
+elif [ "$WANT_VER" != "$GOT_VER" ]; then
+  fail "the phone answers versionName $GOT_VER and the APK is $WANT_VER, so the launch below is not the file named above"
+  exit 1
+fi
 
 # A smaller screen makes the on-device screencap faster, which is the only lever on the cadence: this
 # emulator writes about one frame a second at 1080x2220, and the launch surface is up for a few hundred ms.
@@ -85,8 +106,15 @@ adb logcat -c >/dev/null 2>&1 || true
 adb shell "i=0; while [ \$i -lt $FRAMES ]; do screencap -p /sdcard/open/f\$i.png; i=\$((i+1)); done" >/dev/null 2>&1 &
 LOOP=$!
 sleep 0.4
-adb shell am start -W -n "$ACT" --ez aethon_console_probe true 2>&1 | grep -E "Status|TotalTime|WaitTime" | tr '\n' ' ' | sed 's/^/  am start: /'
-echo
+START=$(adb shell am start -W -n "$ACT" --ez aethon_console_probe true 2>&1)
+echo "  am start: $(echo "$START" | grep -E "Status|TotalTime|WaitTime" | tr '\n' ' ')"
+# `Status: ok` is the launch's own word. Without this check a launch that never started - a wrong
+# activity, a crash on the splash - reads as "the opening mark never painted", which is a verdict about
+# the product drawn from an instrument that never looked.
+case "$START" in
+  *"Status: ok"*) ;;
+  *) fail "am start did not report Status: ok ('$(echo "$START" | tr '\n' ' ' | cut -c1-160)'), so the app never launched and the frames below are not an opening" ;;
+esac
 wait $LOOP 2>/dev/null || true
 rm -rf /tmp/open
 adb pull /sdcard/open /tmp/open >/dev/null 2>&1 || true
