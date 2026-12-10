@@ -692,15 +692,27 @@ jobs:
           # would spend twenty minutes learning that and then report it as an updater failure. So read
           # whether the publish step has already ended without publishing; if it has, say so once, name
           # the step that stopped it, and stop waiting.
+          # <http code>:<state>, because an unreadable answer and "the step has not run yet" are not the same
+          # fact and must not read the same. Run 48512556354 proved the point: this workflow granted only
+          # contents: write, the job-list call answered 403, the state came back unreadable, and the wait ran
+          # its full twenty minutes for a release whose build had already failed. The code is carried so the
+          # row can name that instead of quietly polling.
+          jobs_json() {
+            curl -sS -o /tmp/jobs.json -w '%{http_code}' -H "Authorization: Bearer $GITHUB_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" 2>/dev/null || echo 000
+          }
           publish_state() {
-            curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" \
-              | jq -r '[.jobs[]? | select(.name=="android") | .steps[]? | select(.name=="Publish the APK to its release")][0] | (.conclusion // .status // "unknown")' 2>/dev/null || echo unknown
+            local code
+            code=$(jobs_json)
+            if [ "$code" != "200" ]; then printf '%s:unknown' "$code"; return 0; fi
+            printf '%s:%s' "$code" "$(jq -r '[.jobs[]? | select(.name=="android") | .steps[]? | select(.name=="Publish the APK to its release")][0] | (.conclusion // .status // "unknown")' /tmp/jobs.json 2>/dev/null || echo unknown)"
           }
           first_red() {
-            curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" \
-              | jq -r '[.jobs[]? | select(.name=="android") | .steps[]? | select(.conclusion=="failure")][0] | .name' 2>/dev/null || echo unknown
+            local code
+            code=$(jobs_json)
+            if [ "$code" != "200" ]; then printf '%s' "the job list could not be read (HTTP $code)"; return 0; fi
+            jq -r '[.jobs[]? | select(.name=="android") | .steps[]? | select(.conclusion=="failure")][0] | .name' /tmp/jobs.json 2>/dev/null || echo "an unnamed step"
           }
           stop_if_no_publish() {  # <publish step state>
             case "$1" in
@@ -712,10 +724,16 @@ jobs:
                 exit 0 ;;
             esac
           }
-          stop_if_no_publish "$(publish_state)"
+          PSC=$(publish_state)
+          case "$PSC" in
+            200:*) ;;
+            *) echo "NOTE: this run's job list could not be read (HTTP ${PSC%%:*}), so whether the publish step ran" \
+                 "is unknown. The wait continues and ends on its own bound, and this note says which of the two it was." ;;
+          esac
+          stop_if_no_publish "${PSC#*:}"
           got=0
           for attempt in $(seq 1 80); do
-            if [ $((attempt % 4)) -eq 0 ]; then stop_if_no_publish "$(publish_state)"; fi
+            if [ $((attempt % 4)) -eq 0 ]; then PSC=$(publish_state); stop_if_no_publish "${PSC#*:}"; fi
             JSON=$(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
                      "https://api.github.com/repos/${{ github.repository }}/releases/tags/orion-android-v$VERSION" || true)
             DRAFT=$(printf '%s' "$JSON" | jq -r 'if .tag_name then (.draft|tostring) else empty end' 2>/dev/null || true)
