@@ -78,7 +78,9 @@ if (typeof en[KEY] !== 'string' || !en[KEY].trim()) {
   if (WRITE) fs.writeFileSync(path.join(DIR, 'en.json'), writeValue(fs.readFileSync(path.join(DIR, 'en.json'), 'utf8'), KEY, KEY));
   console.log(`en.json: the key was not there; ${WRITE ? 'added with the English string' : 'would be added (pass --write)'}`);
 }
-const sidecar = fs.existsSync(SIDECAR) ? JSON.parse(fs.readFileSync(SIDECAR, 'utf8')) : {};
+let sidecar = {};
+if (fs.existsSync(SIDECAR)) sidecar = JSON.parse(fs.readFileSync(SIDECAR, 'utf8'));
+else console.log(`note: no provenance record at ${SIDECAR} yet, so nothing is recorded for ${JSON.stringify(KEY)}`);
 
 const locales = fs.readdirSync(DIR).filter((f) => f.endsWith('.json') && f !== 'en.json' && f !== 'index.json').sort();
 const pending = locales.filter((f) => {
@@ -126,7 +128,9 @@ if (VERIFY && WRITE) {
   execFileSync(process.execPath, ['tools/release/prism-i18n-verify.mjs', '--write'], { stdio: 'inherit' });
 }
 /* The record is the deliverable, so the exit status is about the record and not about the worker. */
-const prov = fs.existsSync(SIDECAR) ? JSON.parse(fs.readFileSync(SIDECAR, 'utf8')) : {};
+let prov = {};
+if (fs.existsSync(SIDECAR)) prov = JSON.parse(fs.readFileSync(SIDECAR, 'utf8'));
+else console.log(`note: no provenance record at ${SIDECAR}, so no locale can carry a record for ${JSON.stringify(KEY)}`);
 const without = locales.map((f) => f.replace(/\.json$/, '')).filter((c) => !(prov[c] && prov[c][KEY]));
 if (without.length) {
   console.error(`FAIL: ${without.length} locale(s) have no record for ${JSON.stringify(KEY)}: ${without.join(' ')}`);
