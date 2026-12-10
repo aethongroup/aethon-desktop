@@ -96,13 +96,23 @@ jobs:
                       continue
                   rows.append((os_, u))
                   out.append('/dl/%s/%s %s' % (prod, os_, u))
-                  out.append('/latest/%s/%s %s' % (prod, os_, u))
+                  # /dl hands a person the bytes through our Worker; /latest names the release asset
+                  # itself, because the Worker's own /latest route answers with a 302 to exactly that
+                  # address. Both are correct, and expecting the /gh/ shape for /latest is what made
+                  # this watch report 72 of 144 routes broken on 2026-12-11 for five hours after the
+                  # generator had been changed to name GitHub on purpose (69c5bb1a). Same rule as the
+                  # publisher's gate: the /gh/ shape for the links a person is handed, the GitHub
+                  # asset for the /latest rule, mapped from the feed row rather than guessed.
+                  direct = re.sub(r'^https://aethon-dl\.aethongroup\.workers\.dev/gh/([^/]+)/([^/]+)/([^/]+)/(.+)$',
+                                  r'https://github.com/\1/\2/releases/download/\3/\4', u)
+                  out.append('/latest/%s/%s %s' % (prod, os_, direct))
               by_product[prod] = rows
           alias_rules = 0
           for alias, target in aliases.items():
               for os_, u in by_product.get(target, []):
                   out.append('/dl/%s/%s %s' % (alias, os_, u))
-                  out.append('/latest/%s/%s %s' % (alias, os_, u))
+                  out.append('/latest/%s/%s %s' % (alias, os_, re.sub(r'^https://aethon-dl\.aethongroup\.workers\.dev/gh/([^/]+)/([^/]+)/([^/]+)/(.+)$',
+                                  r'https://github.com/\1/\2/releases/download/\3/\4', u)))
                   alias_rules += 1
           open('/tmp/rules.txt', 'w').write(''.join(l + '\n' for l in out))
           print('rules the site says it serves: %d, of which %d under %d alias name(s)' % (len(out), alias_rules, len(aliases)))
