@@ -27,10 +27,29 @@ PKG=""
 LOG=/tmp/alhayat-device.log
 mkdir -p ev
 FAILS=0; UNMEASURED=0
+CREDIT='مرخص من وزارة العمل'
+CREDIT_EN='Licensed by the Ministry of Labour'
 fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
 unmeasured() { echo "COULD-NOT-RUN: $1"; UNMEASURED=$((UNMEASURED+1)); }
 note() { echo "  $*"; }
-shot() { adb exec-out screencap -p > "ev/$1.png" 2>/dev/null; note "shot ev/$1.png ($(stat -c%s "ev/$1.png" 2>/dev/null || echo 0) bytes)"; }
+shot() {
+  local front bad
+  front=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'mResumedActivity|topResumedActivity')
+  if [ -z "$front" ]; then
+    note "WARNING: the device named no activity in front at the moment of this capture, so whether the app was on the glass is not established"
+    bad=1
+  else
+    case "$front" in
+      *"$PKG"*) bad=0 ;;
+      *) note "WARNING: the activity in front at the moment of this capture is not $PKG: $front - the capture is evidence about that screen, not about the app"; bad=1 ;;
+    esac
+  fi
+  adb exec-out screencap -p > "ev/$1.png" 2>/dev/null
+  adb logcat -d -t 300 > "ev/$1.logcat.txt" 2>/dev/null || true
+  note "shot ev/$1.png ($(stat -c%s "ev/$1.png" 2>/dev/null || echo 0) bytes)"
+  [ "$bad" = "1" ] && return 1
+  return 0
+}
 md5of() { md5sum "ev/$1.png" 2>/dev/null | cut -d' ' -f1; }
 ocr() { # png basename -> writes ev/<basename>.txt, prints nothing
   [ -s "ev/$1.png" ] || return 0
@@ -101,7 +120,15 @@ else
   PKG="$NEW"
   note "the app's package, measured: $PKG"
 fi
-[ -n "$PKG" ] || { echo "=== summary: the gate could not measure the package name, so no check ran"; exit 3; }
+[ -n "$PKG" ] || { # The accessibility tree is taken last, once, because instrumentation in front of this app is not
+# free: run 48471307392 lost the app to the launcher between the first capture and the second, and
+# the dump was the only thing that ran in between. It is a second opinion and it does not get to
+# cost the primary evidence.
+TREE=$(screen_text final)
+note "the accessibility tree, read last: $(printf '%s' "$TREE" | grep -c . || true) text line(s)"
+printf '%s\n' "$TREE" | head -20 > ev/final-tree.txt 2>/dev/null || true
+
+echo "=== summary: the gate could not measure the package name, so no check ran"; exit 3; }
 BV=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -oE 'versionCode=[0-9]+' | cut -d= -f2)
 BN=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -oE 'versionName=[^ ]+' | cut -d= -f2)
 note "before: versionCode=${BV-} versionName=${BN-}"
@@ -148,8 +175,6 @@ shot 01-first-screen
 MD5_FIRST=$(md5of 01-first-screen)
 ocr 01-first-screen
 FIRST=$(readtext 01-first-screen)
-FIRST_TREE=$(screen_text first)
-note "the accessibility tree returned $(printf '%s' "$FIRST_TREE" | grep -c . || true) text line(s) on the first screen"
 if [ -z "$FIRST" ]; then
   unmeasured "OCR read nothing from the first screen, so what it shows is not established by this run (the screenshot is the evidence)"
 else
@@ -168,13 +193,6 @@ else
     fail "the first screen asks for something before the room: $(printf '%s' "$HITS" | tr '\n' ' ')"
   else
     note "PASS: the first screen carries no invite, key, signup or sign-in prompt (searched $(printf '%s\n' "$FIRST" | grep -c .) line(s) for: $PROMPTS)"
-  fi
-  if [ -s /tmp/first.xml ]; then
-    FIELDS=$(grep -c 'class="android.widget.EditText"' /tmp/first.xml || true)
-    note "editable fields on the first screen: $FIELDS"
-    [ "$FIELDS" -gt 0 ] && fail "the first screen carries $FIELDS editable field(s), so the app is asking for input before the room"
-  else
-    note "the accessibility dump came back empty, so the field count is not established; the screenshot is the evidence"
   fi
 fi
 
@@ -279,8 +297,6 @@ unmeasured "a second physical device was not part of this run; the reload above 
 
 # ---- 6. the credit line on the screen, in the app's own language, and DATUM nowhere --------
 echo "=== 6. credit line visible, DATUM's name absent - two sources, reported separately"
-CREDIT='مرخص من وزارة العمل'
-CREDIT_EN='Licensed by the Ministry of Labour'
 STRINGS_HIT=0; STRINGS_DATUM=0
 if unzip -p "$APK" assets/app.html > /tmp/shipped.html 2>/dev/null && [ -s /tmp/shipped.html ]; then
   STRINGS_HIT=$(grep -cF "$CREDIT" /tmp/shipped.html || true)
@@ -324,6 +340,14 @@ if [ "$STRINGS_DATUM" -gt 0 ] || [ "$DATUM_SCREEN" -gt 0 ]; then
 else
   note "PASS: neither DATUM nor داتوم appears in the shipped page or on any screen read"
 fi
+
+# The accessibility tree is taken last, once, because instrumentation in front of this app is not
+# free: run 48471307392 lost the app to the launcher between the first capture and the second, and
+# the dump was the only thing that ran in between. It is a second opinion and it does not get to
+# cost the primary evidence.
+TREE=$(screen_text final)
+note "the accessibility tree, read last: $(printf '%s' "$TREE" | grep -c . || true) text line(s)"
+printf '%s\n' "$TREE" | head -20 > ev/final-tree.txt 2>/dev/null || true
 
 echo "=== summary: $FAILS failing check(s), $UNMEASURED check(s) that could not run"
 [ "$UNMEASURED" -gt 0 ] && echo "This run is NOT a pass: $UNMEASURED check(s) never measured."
