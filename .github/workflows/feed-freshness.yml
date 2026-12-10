@@ -28,6 +28,12 @@ concurrency:
   # with a directory that had no _redirects in it and every download route answered 200 with the page.
   group: datum-dl-feed
   cancel-in-progress: false
+  # Which of the two costs the minutes, if this ever needs reading again: open the run that flipped the
+  # pointer. The gap between the dispatch and that run's started_at is this group queueing behind an
+  # earlier run; the step named "Generate the feeds from the release feed" is the generator itself, and
+  # its own step time is the other half. Measured 2026-12-10: about ten minutes from publish to the
+  # /latest pointer flipping, numbers in the header of prism-web-release.yml; which of the two halves
+  # those ten minutes were was not measured, so read it here rather than assume either one.
 
 env:
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
