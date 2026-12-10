@@ -894,6 +894,15 @@ if (previousFeed && previousFeed.products) {
         // 2026-12-10. A check dropped while the bytes are unchanged is still a drop and still fails.
         if ((field === 'checkedAt' || field === 'checkedSha256')
             && prevRow && prevRow.sha256 && nextRow.sha256 && prevRow.sha256 !== nextRow.sha256) continue;
+        // `compare` is not a fact about the row, it is a note that the release list and the previous feed
+        // disagreed and the disagreement could not be ordered ("unparsed"). It is written by that
+        // comparison and by nothing else, so when the two rows now name the same version there is no
+        // disagreement left to describe and the note is not carried - the row is not poorer, the question
+        // it answered is gone. On 2026-12-10 cortex/windows carried compare:"unparsed" from a generation
+        // whose version string had a build suffix; the next one read "5.87.0" on both sides, wrote no
+        // note, and this guard stopped every downloads-page deploy in the org, twice in eight minutes.
+        if (field === 'compare' && prevRow && nextRow && prevRow.version && nextRow.version
+            && prevRow.version === nextRow.version) continue;
         droppedFields.push(`${product}/${os}.${field}`);
       }
     }
