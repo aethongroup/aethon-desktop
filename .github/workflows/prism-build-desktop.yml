@@ -457,9 +457,26 @@ jobs:
           esac
           echo "web payload tag: $TAG (build $BUILD)"
           rm -rf /tmp/webzip && mkdir -p /tmp/webzip
-          gh release download "${{ inputs.payload_tag }}" --repo ${{ github.repository }} --pattern '*-web.zip' --dir /tmp/webzip
-          ZIP=$(ls /tmp/webzip/*-web.zip 2>/dev/null | head -1)
-          test -n "$ZIP" || { echo "FAIL: the payload release carries no web zip, so the web route would have no file"; exit 1; }
+          # The payload names its own files. Its web zip is named after the payload's own tag, not after the
+          # build, because the web release already carries prism-v<build>-web.zip and two payloads can pack
+          # the same build: a build-named payload zip is a second file under one asset name, which is what
+          # made "which file is the build" unanswerable from the release page. So the name is read out of
+          # the manifest and the bytes are checked against it, rather than globbing for a shape.
+          MANIFEST_NAME=$(jq -r '.prism.manifest' tools/release/products.json)
+          test -n "$MANIFEST_NAME" -a "$MANIFEST_NAME" != "null" || { echo "FAIL: products.json names no manifest for prism"; exit 1; }
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload-manifest.json \
+            "https://github.com/${{ github.repository }}/releases/download/${{ inputs.payload_tag }}/$MANIFEST_NAME"
+          test "$(jq -r .payload_tag /tmp/payload-manifest.json)" = "${{ inputs.payload_tag }}" \
+            || { echo "FAIL: the manifest read from ${{ inputs.payload_tag }} does not belong to it"; exit 1; }
+          WEB_NAME=$(jq -r '.assets.web.name' /tmp/payload-manifest.json)
+          WEB_SHA=$(jq -r '.assets.web.sha256' /tmp/payload-manifest.json)
+          test -n "$WEB_NAME" -a "$WEB_NAME" != "null" -a -n "$WEB_SHA" -a "$WEB_SHA" != "null" \
+            || { echo "FAIL: the payload manifest names no web zip"; cat /tmp/payload-manifest.json; exit 1; }
+          gh release download "${{ inputs.payload_tag }}" --repo ${{ github.repository }} --pattern "$WEB_NAME" --dir /tmp/webzip
+          ZIP="/tmp/webzip/$WEB_NAME"
+          test -f "$ZIP" || { echo "FAIL: the payload release carries no web zip named $WEB_NAME, so the web route would have no file"; exit 1; }
+          WEB_GOT=$(sha256sum "$ZIP" | cut -d' ' -f1)
+          test "$WEB_GOT" = "$WEB_SHA" || { echo "FAIL: the payload's web zip reads back as $WEB_GOT and its manifest says $WEB_SHA"; exit 1; }
           # Two builders make a zip for one build - the web deploy (which stamps and publishes from the
           # tree, and is what the site serves) and this payload - and their zip bytes differ while the
           # page inside is the same file. So the route is judged by the page it hands back, not by the
@@ -481,7 +498,10 @@ jobs:
             gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
               gh release create "$TAG" --repo ${{ github.repository }} --title "PRISM web ${BUILD}" \
                 --notes "PRISM web build ${BUILD}, the build the live site serves. This is the release the download router reads for prism/web."
-            gh release upload "$TAG" "$ZIP" --repo ${{ github.repository }} --clobber
+            # The route keeps the web zip's own name, whatever the payload called its copy: a person who
+            # downloads prism/web gets prism-v<build>-web.zip, the same name the web deploy publishes.
+            mkdir -p /tmp/route && cp "$ZIP" "/tmp/route/prism-v${N}-web.zip"
+            gh release upload "$TAG" "/tmp/route/prism-v${N}-web.zip" --repo ${{ github.repository }} --clobber
             # /latest/prism/web is a static rule, and dl-worker-deploy.yml is the only thing that regenerates
             # it. That workflow has no event trigger, so nothing here would move the pointer while this job
             # waited: on prism-web v1685484 (2026-12-10) the release published at 04:55:34Z and the pointer
