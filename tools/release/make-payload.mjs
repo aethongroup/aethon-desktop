@@ -31,8 +31,8 @@
 //     --web prism/desk-src/app --version 1.0.62 --tag prism-payload-v95 --out dist/payload
 //
 // --desktop and --android override the product's directories for a one-off run.
-// Output: <payload tag>-web.zip, <payload tag>-web.tar.gz, <product>-desktop-<build>.tar.gz,
-//         and for a tree-shaped android product <product>-android-<build>.tar.gz,
+// Output: <payload tag>-web.zip, <payload tag>-web.tar.gz, <payload tag>-desktop.tar.gz,
+//         and for a tree-shaped android product <payload tag>-android.tar.gz,
 //         plus the product's manifest file.
 
 import { createHash } from 'node:crypto';
