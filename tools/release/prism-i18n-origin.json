@@ -234,6 +234,9 @@
     "Shutter",
     "Temperature",
     "Voice"
+   ],
+   "ny": [
+    "Replace"
    ]
   },
   "action": "reset to the whole English sentence; a machine guess at the right word is not better than the English one and nobody can read these here",
