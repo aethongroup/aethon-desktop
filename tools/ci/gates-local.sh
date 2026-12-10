@@ -74,6 +74,10 @@ rule "versioncode-floor.sh self-test" bash tools/release/versioncode-floor.sh --
 # that moved under an unchanged version is refused with the reason named - the failure that keeps a newer
 # payload from ever reaching an installed phone. Planted here, including the both-moved and first-release cases.
 rule "payload-provenance.sh self-test" bash tools/release/payload-provenance.sh --self-test
+# The publish step that reads a release back: 0 silent, 1 fails the job, 3 publishes with a loud NOT MEASURED.
+# The third branch is the one that matters - an instrument not yet pointed at a product must not become an
+# outage, and must not become a quiet pass either.
+rule "provenance-step.sh self-test" bash tools/release/provenance-step.sh --self-test
 
 say ""
 # The queue, per product. A number that shrinks in front of whoever reads it is the difference between a

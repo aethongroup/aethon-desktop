@@ -11,16 +11,18 @@
 # the release rather than from the build log, and refuses unless all three name the same commit.
 #
 # usage: verify-release-exact.sh --tag lucid-android-v1.10.2 [--repo owner/name] [--asset NAME] [--dir DIR]
+#        [--sidecar NAME]   the digest's own asset name; defaults to <asset>.sha256
 # exit: 0 all three agree / 1 they disagree (each line names both values) / 3 could not look
 set -u
 
-TAG=""; REPO="${GITHUB_REPOSITORY:-}"; ASSET=""; DIR=""
+TAG=""; REPO="${GITHUB_REPOSITORY:-}"; ASSET=""; DIR=""; SIDECAR=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --tag) TAG="$2"; shift 2;;
     --repo) REPO="$2"; shift 2;;
     --asset) ASSET="$2"; shift 2;;
     --dir) DIR="$2"; shift 2;;
+    --sidecar) SIDECAR="$2"; shift 2;;
     --selftest) SELFTEST=yes; shift;;
     *) echo "unknown argument: $1" >&2; exit 3;;
   esac
@@ -29,8 +31,8 @@ done
 couldnot() { echo "COULD NOT LOOK: $*"; exit 3; }
 fail() { echo "FAIL: $*"; FAILED=1; }
 
-verify() { # tag repo asset dir
-  local tag="$1" repo="$2" asset="$3" dir="$4"
+verify() { # tag repo asset dir sidecar
+  local tag="$1" repo="$2" asset="$3" dir="$4" sidecar="${5:-}"
   FAILED=0
   # Both tools are read for facts here, so their absence is COULD-NOT-LOOK rather than an empty answer.
   command -v gh >/dev/null 2>&1 || couldnot "gh is not installed, so the release was not read"
@@ -79,13 +81,18 @@ verify() { # tag repo asset dir
     || couldnot "the asset $asset could not be downloaded from $tag, so its bytes were not measured"
   local got want
   got=$(sha256sum "$dir/$asset" | cut -d' ' -f1)
-  gh release download "$tag" --repo "$repo" --pattern "$asset.sha256" --dir "$dir" --clobber >/dev/null 2>&1 \
-    || couldnot "the release carries no $asset.sha256, so the asset has nothing to be checked against"
-  want=$(cut -d' ' -f1 "$dir/$asset.sha256" | head -1)
+  # The digest's own name is not the same across this fleet: lucid ships <asset>.sha256, eon ships
+  # <stem>.sha256 and nur ships <asset>.txt. So the caller may name it, and the default stays the
+  # convention this check was written against - a sidecar that cannot be found is still COULD-NOT-LOOK,
+  # never a pass.
+  local sc="${sidecar:-$asset.sha256}"
+  gh release download "$tag" --repo "$repo" --pattern "$sc" --dir "$dir" --clobber >/dev/null 2>&1 \
+    || couldnot "the release carries no $sc, so the asset has nothing to be checked against"
+  want=$(cut -d' ' -f1 "$dir/$sc" | head -1)
   if [ "$got" != "$want" ]; then
     fail "the asset's bytes are $got and the release's own checksum says $want"
   else
-    echo "asset $asset: $got, which is what $asset.sha256 says"
+    echo "asset $asset: $got, which is what $sc says"
   fi
 
   # 4. The build identity inside the APK, which is what the build wrote about itself.
@@ -195,4 +202,4 @@ STUBEOF
   exit 0
 fi
 
-verify "$TAG" "$REPO" "$ASSET" "$DIR"
+verify "$TAG" "$REPO" "$ASSET" "$DIR" "$SIDECAR"

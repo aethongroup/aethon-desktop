@@ -783,6 +783,18 @@ jobs:
           gh release upload "$TAG" Nour.apk Nour.apk.txt --repo ${{ github.repository }} --clobber
 
 
+      - name: The release's provenance, read back from the release itself
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          # Three endings, and they are not the same news (tools/release/provenance-step.sh):
+          #   0 the tag's commit, the asset's bytes and the build identity inside it agree - silent
+          #   1 they disagree - the job fails, because that is a release nobody should install
+          #   3 it could not be measured (no digest beside the asset, no identity inside it, release
+          #     unreadable) - the job carries on and annotates NOT MEASURED with the reason, so a missing
+          #     instrument cannot block a release and cannot pass quietly either
+          bash tools/release/provenance-step.sh "$TAG" --sidecar Nour.apk.txt --repo "${{ github.repository }}"
       - name: Ask the download feed to rebuild
         shell: bash
         env:
