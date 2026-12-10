@@ -1,0 +1,90 @@
+name: LUCID island APK - built here because its own repo cannot run a runner
+# FLEET RULE (10 Dec, main): any repo whose Actions are blocked by the private-repo billing wall builds
+# from aethon-desktop. The annotation on the first attempt was "The job was not started because recent
+# account payments have failed or your spending limit needs to be increased", on a repo created minutes
+# earlier, with no card on the account and no paid capacity available at all. This repository is public,
+# so its runners are free; the private ones are not. The source stays private where it belongs and the
+# bytes are built here.
+#
+# dev.lucid.island is a real repository now (aethongroup/lucid-island, private): IslandService,
+# IslandView, MainActivity, MediaWatcher, Prefs, StopReceiver, the orb and the overlay window. It existed
+# only as an APK handed to a device gate by URL, so when its overlay never painted there was nothing to
+# fix - only bytes to guess at. This job is what makes it fixable: every APK the gate installs comes out
+# of a commit.
+#
+# It publishes nothing. No release, no asset under a tag, no upload to the download router - an artifact
+# only, until main says otherwise.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag or commit in aethongroup/lucid-island to build. Default main."
+        required: false
+        default: main
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: lucid-island-apk
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the island's own source
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/lucid-island
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.RELEASE_TOKEN }}
+          path: island
+
+      - name: Say what commit is being built
+        run: |
+          set -euo pipefail
+          cd island
+          echo "island commit: $(git rev-parse HEAD)"
+          echo "island subject: $(git log -1 --pretty=%s)"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+
+      - name: Build the debug APK
+        run: |
+          set -euo pipefail
+          cd island
+          gradle --no-daemon :app:assembleDebug
+
+      - name: Prove the APK is the package the gate installs
+        run: |
+          set -euo pipefail
+          cd island
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          test -f "$APK" || { echo "FAIL: no APK was produced"; exit 1; }
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          echo "apk: $APK $(stat -c%s "$APK") bytes sha256 $SHA"
+          # The device gate installs by package name and pins the bytes by sha256. A rename or a package
+          # change here would silently make the gate measure a different app, so both are printed and
+          # both are asserted rather than assumed.
+          PKG=$("$AAPT" dump packagename "$APK")
+          echo "package: $PKG"
+          [ "$PKG" = "dev.lucid.island" ] || { echo "FAIL: the APK's package is $PKG, not dev.lucid.island"; exit 1; }
+          cp "$APK" lucid-island-android-debug.apk
+          echo "$SHA" > apk.sha256
+          echo "want_sha256=$SHA"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lucid-island-apk
+          path: |
+            island/lucid-island-android-debug.apk
+            island/apk.sha256
+          retention-days: 30
