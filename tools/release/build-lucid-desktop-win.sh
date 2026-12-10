@@ -201,7 +201,14 @@ const get=u=>new Promise((r,j)=>http.get(u,s=>{let d='';s.on('data',c=>d+=c);s.o
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
   let t;for(let i=0;i<60;i++){try{const l=JSON.parse(await get('http://127.0.0.1:9333/json'));t=l.find(x=>x.type==='page'&&x.url.includes('index.html'));if(t)break;}catch(e){}await sleep(1000);}
-  if(!t){console.log('FAIL: no app window');process.exit(1);}
+  if(!t){
+    // The window not appearing is the one failure whose cause lives in the app's own output, and this
+    // harness used to discard it: run 48567417819 died here at 14:28 with "no app window" and nothing
+    // that said why. Print what the app said before it never drew.
+    let log='';try{log=fs.readFileSync('/tmp/app.log','utf8');}catch(e){log='(no /tmp/app.log: '+e.message+')';}
+    console.log('FAIL: no app window; the app said: '+log.slice(-3000));
+    process.exit(1);
+  }
   console.log('url: '+t.url);
   const ws=new WebSocket(t.webSocketDebuggerUrl);await new Promise(r=>ws.on('open',r));
   let id=0;const pend={};ws.on('message',m=>{m=JSON.parse(m);if(m.id&&pend[m.id]){pend[m.id](m);delete pend[m.id];}});
