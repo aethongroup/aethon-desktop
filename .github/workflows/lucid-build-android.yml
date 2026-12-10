@@ -466,37 +466,24 @@ jobs:
           gh release upload "$TAG" "$GITHUB_WORKSPACE"/*.apk "$GITHUB_WORKSPACE"/*.apk.sha256 --repo ${{ github.repository }} --clobber
 
       - name: Verify the published APK bytes
-        if: steps.build.outputs.signed == 'release' && inputs.publish == 'true'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        id: published
         run: |
-          set -e
-          TAG="${{ inputs.tag }}"
+          # The rule lives in tools/release/published-bytes.sh so it can be read and proven without a
+          # runner (--self-test plants a different file of the same size and an absent asset). It reads
+          # the exit codes from tools/gate/codes.json: 1 is a measured failure, 3 is a run that measured
+          # nothing - the release unreadable, or no aapt2 to read the package with.
           APK=$(basename "$(ls "$GITHUB_WORKSPACE"/*.apk | head -1)")
-          WANT=$(cut -d' ' -f1 "$GITHUB_WORKSPACE/$APK.sha256")
-          for i in $(seq 1 30); do
-            SZ=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets --jq ".assets[]|select(.name==\"$APK\")|.size" 2>/dev/null || true)
-            [ -n "$SZ" ] && [ "$SZ" != "null" ] && break
-            echo "waiting for $APK to appear on $TAG ($i/30)"; sleep 10
-          done
-          test -n "$SZ" && test "$SZ" != "null" || { echo "FAIL: $APK never appeared on $TAG"; gh release edit "$TAG" --repo ${{ github.repository }} --draft=true || true; exit 1; }
-          # Download what is actually at the URL and compare its sha256 with the built file. A size
-          # check cannot tell one build from another: same-length different bytes passed it.
-          rm -rf /tmp/pub && mkdir -p /tmp/pub
-          gh release download "$TAG" --repo ${{ github.repository }} --pattern "$APK" --dir /tmp/pub --clobber
-          GOT=$(sha256sum "/tmp/pub/$APK" | cut -d' ' -f1)
-          if [ "$GOT" != "$WANT" ]; then
-            echo "FAIL: the bytes at $TAG/$APK are not this run's build."
-            echo "      published: $GOT"
-            echo "      built:     $WANT"
-            gh release edit "$TAG" --repo ${{ github.repository }} --draft=true || true
-            exit 1
-          fi
-          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-          "$AAPT" dump badging "/tmp/pub/$APK" | head -1 | grep -q "versionCode='${{ inputs.version_code }}'" \
-            || { echo "FAIL: the published APK does not carry versionCode ${{ inputs.version_code }}"; gh release edit "$TAG" --repo ${{ github.repository }} --draft=true || true; exit 1; }
-          echo "$APK is on $TAG at $SZ bytes, sha256 $GOT, versionCode ${{ inputs.version_code }} - the bytes a gate reads are this run's build"
+          bash tools/release/published-bytes.sh \
+            --tag "${{ inputs.tag }}" \
+            --asset "$APK" \
+            --want "$GITHUB_WORKSPACE/$APK.sha256" \
+            --version-code "${{ inputs.version_code }}"
+      - name: A release whose bytes are not this run's build goes back to draft
+        if: failure() && steps.published.outcome == 'failure'
+        run: |
+          # A wrong asset on a public release is worse than a draft: nothing that reads this release
+          # should be able to pick up bytes nobody gated.
+          gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft=true || true
 
       - name: Publish the release the verification just passed
         # Without this step a green run only meant "a verified draft exists". The release is created

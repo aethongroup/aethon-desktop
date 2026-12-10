@@ -56,6 +56,9 @@ rule "lint-empty-verdict.py inert-set-e (ratchet)" python3 tools/ci/lint-empty-v
 # the upload returned. The rule was 24 lines of shell inline in release-payload.yml, where it could only
 # be read by a runner and where a manifest naming no assets fell through the loop and exited 0.
 rule "payload-readback.sh self-test" bash tools/release/payload-readback.sh --self-test
+# The asset a release serves is the build this run made, byte for byte - a size check cannot tell one
+# build from another. Planted in a box: a different file of the same size, and a release without the asset.
+rule "published-bytes.sh self-test" bash tools/release/published-bytes.sh --self-test
 
 say ""
 # The queue, per product. A number that shrinks in front of whoever reads it is the difference between a
