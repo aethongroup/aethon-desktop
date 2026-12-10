@@ -131,6 +131,18 @@ jobs:
             echo "NO ARCHIVE TEST: no 7z on this runner, so the installer is untested and this build must not publish"
             exit 1
           fi
+          # Name the tool and its version in every line, and refuse an old one. p7zip 16.02 (2016) cannot
+          # parse NSIS 3's embedded uninstaller and reports "Data Error : $R0/Uninstall <product>.exe" for
+          # files that 7-Zip 23.01 reads as "Everything is Ok" - three verdicts this morning were about the
+          # tester, not the file. Below 23 the answer is "cannot measure", never "broken" and never "clean".
+          "$SEVEN" 2>&1 | head -2
+          SEVENVER=$("$SEVEN" 2>&1 | head -2 | grep -oE '[0-9]+\.[0-9]+' | head -1)
+          echo "archive tool: $SEVEN version ${SEVENVER:-unknown}"
+          MAJOR=${SEVENVER%%.*}
+          if [ -z "$SEVENVER" ] || [ "${MAJOR:-0}" -lt 23 ]; then
+            echo "CANNOT MEASURE: 7-Zip ${SEVENVER:-unknown} at $SEVEN is older than 23 and misreads NSIS 3 archives; this build is untested and must not publish"
+            exit 1
+          fi
           fail=0
           for f in out/*.exe; do
             [ -e "$f" ] || continue
@@ -139,10 +151,10 @@ jobs:
             "$SEVEN" t "$f" > "$log" 2>&1 || true
             tail -12 "$log"
             if grep -qiE "ERROR|Archives with Errors|Sub items Errors" "$log"; then
-              echo "ARCHIVE TEST FAILED: $f does not pass its own integrity check; it will refuse on a user's machine"
+              echo "ARCHIVE TEST FAILED ($SEVEN $SEVENVER): $f does not pass its own integrity check; it will refuse on a user's machine"
               fail=1
             else
-              echo "ARCHIVE TEST PASSED: $f"
+              echo "ARCHIVE TEST PASSED ($SEVEN $SEVENVER): $f"
             fi
           done
           test "$fail" = "0"

@@ -44,8 +44,12 @@ jobs:
           $seven = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
           if (-not $seven) { $seven = "C:\Program Files\7-Zip\7z.exe" }
           if (-not (Test-Path $seven)) { Write-Host "NO ARCHIVE TEST: no 7z on this runner"; exit 0 }
+          # the tool's own version goes in the line, every time: p7zip 16.02 reports "Data Error :
+          # $R0/Uninstall <product>.exe" for NSIS 3 archives that 7-Zip 23.01 reads as clean
+          $banner = (& $seven 2>&1 | Select-Object -First 2) -join ' | '
+          Write-Host "archive tool: $seven :: $banner"
           & $seven t "$env:RUNNER_TEMP\setup.exe"
-          Write-Host "7z exit $LASTEXITCODE"
+          Write-Host "archive test exit $LASTEXITCODE with $seven
       - name: Install silently, then read the installed version
         shell: pwsh
         run: |
