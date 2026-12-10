@@ -487,7 +487,21 @@ jobs:
       # proof: the OCR step's conclusion was success and its own log said the pack did not take. So each
       # of those steps emits a VERDICT notice, this row reads them back from the API, and a failed verdict
       # fails the job. A step that ran and left no verdict is a silence and is failed too.
-      - name: Every best-effort row's verdict, read back from its own annotation
+      # The row that makes "the job was green" mean something. Every continue-on-error step above leaves its
+      # exit code in a failure annotation while its conclusion reads success - run 48442334316 is the proof:
+      # the OCR step's conclusion was success and its own log said the pack did not take.
+      #
+      # This row used to read the VERDICT notices back from the check-runs annotations API. It could not work,
+      # and run 48445203089 is the proof: the reader printed its header and no notices, all five slugs came back
+      # MISSING, and it exited 1 - while the same job's annotations endpoint answered with eleven annotations,
+      # all five VERDICT titles among them, once the job had completed. A check run's annotations are published
+      # when that check run completes, and this row runs inside the job it is reading, so it was asking for its
+      # own annotations before they existed. A row that cannot see the thing it names is not a row.
+      #
+      # So it reads the files each step writes in $RUNNER_TEMP/verdicts, in the same job, on the same disk: the
+      # same fact the notice carries, with no lag and no API. The API listing stays below as what a reader
+      # without a login can see, and it is allowed to be empty mid-run as long as it says so.
+      - name: Every best-effort row's verdict, read from the files its own steps wrote
         if: always()
         shell: bash
         env:
@@ -495,27 +509,32 @@ jobs:
         run: |
           set -uo pipefail
           EXPECTED="ocr primitives-ocr capabilities-office excel contacts"
-          # Rows whose name is the claim live in one table, verify/inverted-rows.txt, read by the
-          # loop below: adding one is a line there, not a conditional in here. 'failed' on one of
-          # them means the machine contradicts the claim in the row's name, and that is a red,
-          # because a row that reports a state and cannot affect the verdict is decoration.
+          # Rows whose name is the claim live in one table, verify/inverted-rows.txt, read by the loop below:
+          # adding one is a line there, not a conditional in here. 'failed' on one of them means the machine
+          # contradicts the claim in the row's name, and that is a red, because a row that reports a state and
+          # cannot affect the verdict is decoration.
           if [ ! -f verify/inverted-rows.txt ]; then
             echo "FAIL: verify/inverted-rows.txt is missing, so the rows whose name is the claim were not read at all. Exit 1."
             exit 1
           fi
-          if ! JOBS=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs" 2>&1); then
-            echo "NOT MEASURED: the job list for this run could not be read ($JOBS), so whether a best-effort row failed is NOT MEASURED. Exit 3."
+          # RUNNER_TEMP is a Windows path here and this is Git Bash, so it is converted rather than trusted.
+          VD=$(printf '%s' "${RUNNER_TEMP:-}" | sed 's|\\|/|g')
+          if [ -z "$VD" ]; then
+            echo "NOT MEASURED: RUNNER_TEMP is not set, so the verdict files the steps write cannot be found. Exit 3."
             exit 3
           fi
-          JOB=$(printf '%s' "$JOBS" | jq -r '.jobs[] | select(.name=="verify") | .id' | head -1)
-          if [ -z "${JOB:-}" ]; then
-            echo "NOT MEASURED: this run has no job named verify, so its annotations cannot be found. Exit 3."
-            exit 3
+          VD="$VD/verdicts"
+          echo "verdict files in $VD:"
+          if [ -d "$VD" ]; then ls -1 "$VD" | sed 's/^/  /'; else echo "  (the directory does not exist)"; fi
+          # The step states are read so a missing verdict can say whether its step ran: the jobs endpoint answers
+          # while the job is still going, which is why this part stays on the API and the verdicts do not.
+          JOB=""; JOBSTEPS=""
+          if JOBS=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs" 2>&1); then
+            JOB=$(printf '%s' "$JOBS" | jq -r '.jobs[] | select(.name=="verify") | .id' 2>/dev/null | head -1)
+            JOBSTEPS=$(printf '%s' "$JOBS" | jq -r '.jobs[] | select(.name=="verify") | .steps[]? | .name + "=" + (.conclusion // "unknown")' 2>/dev/null)
+          else
+            echo "  the job list could not be read ($JOBS), so a missing verdict cannot say whether its step ran"
           fi
-          # A notice that is missing because its step never ran is not the same fact as one that is
-          # missing after the step ran, so the step's own state is read before a silence is called
-          # a failure.
-          JOBSTEPS=$(printf '%s' "$JOBS" | jq -r '.jobs[] | select(.name=="verify") | .steps[]? | .name + "=" + (.conclusion // "unknown")')
           step_for() {
             case "$1" in
               ocr|unprovisioned-windows-cannot-ocr-arabic) echo "Windows OCR, Arabic (best effort)" ;;
@@ -527,36 +546,47 @@ jobs:
             esac
           }
           step_state() {
-            if [ -z "${1:-}" ]; then echo ""; return; fi
+            if [ -z "${1:-}" ] || [ -z "$JOBSTEPS" ]; then echo ""; return; fi
             printf '%s\n' "$JOBSTEPS" | grep -F "$1=" | head -1 | sed 's/.*=//'
           }
-          if ! ANN=$(gh api "repos/${{ github.repository }}/check-runs/$JOB/annotations" 2>&1); then
-            echo "NOT MEASURED: the annotations of job $JOB could not be read ($ANN). Exit 3."
-            exit 3
+          # What a reader without a login can see. This can be empty while the run is in progress, and an empty
+          # listing here is not a failure - the verdicts are the ones that decide this row.
+          if [ -n "$JOB" ]; then
+            if ANN=$(gh api "repos/${{ github.repository }}/check-runs/$JOB/annotations" 2>&1); then
+              echo "verdict notices on job $JOB, as a reader without a login sees them:"
+              LISTED=$(printf '%s' "$ANN" | jq -r '.[] | select(.title | startswith("VERDICT:")) | "  " + .title + " " + .message' 2>/dev/null)
+              if [ -n "$LISTED" ]; then printf '%s\n' "$LISTED"; else echo "  (none yet: a check run's annotations are published when it completes, so this list can be empty while this job is still running)"; fi
+            else
+              echo "  the annotations of job $JOB could not be read ($ANN); this listing is empty and the verdicts above are what decide this row"
+            fi
           fi
-          echo "verdict notices on job $JOB:"
-          printf '%s' "$ANN" | jq -r '.[] | select(.title | startswith("VERDICT:")) | "  " + .title + " " + .message'
           FAILED=0; MISSING=0; NOTMEASURED=0; CLAIM_FALSE=0
-          # No notice at all for a slug: either its step was skipped, which is not measured, or the
-          # step ran and left nothing, which is a silence and a failure.
+          # No file for a slug: either its step was skipped, which is not measured, or the step ran and wrote
+          # nothing, which is a silence and a failure.
           notice_missing() {
             ST=$(step_state "$(step_for "$1")")
             if [ "$ST" = "skipped" ]; then
-              echo "  NOT RUN: $1 left no verdict notice because its step never ran ($(step_for "$1"))"
+              echo "  NOT RUN: $1 wrote no verdict because its step never ran ($(step_for "$1"))"
               NOTMEASURED=$((NOTMEASURED+1))
             else
-              echo "  MISSING: $1 left no verdict notice, and its step ($(step_for "$1")) concluded: ${ST:-unknown}"
+              echo "  MISSING: $1 wrote no verdict file, and its step ($(step_for "$1")) concluded: ${ST:-unknown}"
               MISSING=$((MISSING+1))
             fi
           }
           # read_verdict <slug> <plain|inverted> <claim>
           read_verdict() {
-            LINE=$(printf '%s' "$ANN" | jq -r --arg t "VERDICT:$1" '.[] | select(.title==$t) | .message' | head -1)
-            if [ -z "$LINE" ]; then notice_missing "$1"; return; fi
-            case "$LINE" in
+            local f="$VD/$1.txt" line
+            if [ ! -f "$f" ]; then notice_missing "$1"; return; fi
+            line=$(head -1 "$f" | sed 's/^\xEF\xBB\xBF//' | tr -d '\r' | sed -e 's/[[:space:]]*$//')
+            if [ -z "$line" ]; then
+              echo "  MISSING: $1 wrote an empty verdict file, which is not the same as passed"
+              MISSING=$((MISSING+1))
+              return
+            fi
+            case "$line" in
               failed*)
                 if [ "$2" = "inverted" ]; then
-                  echo "  CLAIM FALSE: $1 reported failed - this machine contradicts the claim in the row's name: $3"
+                  echo "  CLAIM FALSE: $1 reported '$line' - this machine contradicts the claim in the row's name: $3"
                   CLAIM_FALSE=$((CLAIM_FALSE+1))
                 else
                   FAILED=$((FAILED+1))
@@ -579,8 +609,7 @@ jobs:
             exit 1
           fi
           if [ "$MISSING" -gt 0 ]; then
-            echo "FAIL: $MISSING best-effort row(s) ran and left no verdict notice, so their state is unknown - which is not the same as passed. Exit 1."
-            echo "  A step can publish only as many notices as the annotation cap allows, and anything past the cap is dropped without a word, so a missing verdict can also mean the cap was hit. The notices echoed above are the ones that survived."
+            echo "FAIL: $MISSING best-effort row(s) wrote no verdict, so their state is unknown - which is not the same as passed. Exit 1."
             exit 1
           fi
           if [ "$NOTMEASURED" -gt 0 ]; then
