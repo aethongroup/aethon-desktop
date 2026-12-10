@@ -15,11 +15,20 @@ trap 'rm -rf "$TMP"' EXIT
 OUT="$TMP/out"
 mkdir -p "$OUT"
 
-extract() { awk -v n="$1" '$0 ~ "^"n"\\(\\) \\{" {p=1} p {print} p && /^\}/ {exit}' "$2"; }
-extract tap_start "$PG" > "$TMP/tap_start.sh"
-extract panel_text "$PG" > "$TMP/panel_text.sh"
-for f in "$TMP/tap_start.sh" "$TMP/panel_text.sh"; do
-  [ -s "$f" ] || { echo "FAIL: could not extract $(basename "$f" .sh) from the gate"; exit 1; }
+extract() { # function-name file: from its definition to the line its braces close, so a one-line
+  # function comes out as one line and a multi-line one is not cut at the first line that starts with a brace.
+  awk -v n="$1" '
+    $0 ~ "^"n"\\(\\) \\{" {p=1}
+    p {print; d += gsub(/\{/,"{"); d -= gsub(/\}/,"}"); if (d <= 0) exit}
+  ' "$2"; }
+# tap_start asks three things besides the text: whose window is in front (wait_for_panel, dump_package) and
+# whether the app can be put back before the tap (bring_panel_back, which is why a tap here cannot land on
+# somebody else's screen). They are extracted too, or this file tests a tap_start that cannot run.
+for f in tap_start panel_text wait_for_panel dump_package bring_panel_back; do
+  extract "$f" "$PG" > "$TMP/$f.sh"
+done
+for f in tap_start panel_text wait_for_panel dump_package bring_panel_back; do
+  [ -s "$TMP/$f.sh" ] || { echo "FAIL: could not extract $f from the gate"; exit 1; }
 done
 
 FAILS=0
@@ -35,6 +44,7 @@ adb_t() {
     *"wm size"*) printf '%s\n' "$WM_OUT" ;;
     *"input swipe"*) SWIPES=$((SWIPES+1)); SWIPE_AT="$*" ;;
     *"input tap"*) TAPS=$((TAPS+1)); TAP_AT="$*" ;;
+    *"dumpsys window"*) printf '  mCurrentFocus=Window{1 u0 com.aethon.lucid/com.aethon.lucid.MainActivity}\n' ;;
     *) : ;;
   esac
 }
@@ -49,7 +59,17 @@ dump_ui() { # write the next queued dump; the last one repeats; an empty queue f
   case "$src" in none) return 1 ;; esac
   cp "$src" "$1"
 }
+# The gate declares its inputs once and uses them by name; this harness declares the ones its functions need.
+PKG=com.aethon.lucid
+LAST_PKG=""
+TASK_WAIT="${TASK_WAIT:-90}"
+PANEL_SETTLE="${PANEL_SETTLE:-1}"
+harness_fail() { HARNESS=$((HARNESS+1)); HARNESS_MSG="$*"; }
+must() { local what="$1"; shift; "$@" >/dev/null 2>&1 || { harness_fail "$what was refused"; return 1; }; }
 . "$TMP/panel_text.sh"
+. "$TMP/dump_package.sh"
+. "$TMP/wait_for_panel.sh"
+. "$TMP/bring_panel_back.sh"
 . "$TMP/tap_start.sh"
 
 # Two fixtures: the panel with Start below the fold (no Start node) and the panel scrolled to it.

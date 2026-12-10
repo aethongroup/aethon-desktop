@@ -23,6 +23,9 @@ exit "$(cat "$STUB_EXIT")"
 STUB
 cat > "$TMP/midtask.sh" <<'STUB'
 #!/usr/bin/env bash
+# The pair runs the panel assertion's own self-test before it judges anything (53175c2e), and a stub that
+# failed it would make every row stop at "this gate cannot judge a build" instead of reaching its own case.
+if [ "${1:-}" = "--selftest" ]; then echo "SELFTEST PASS (stub)"; exit 0; fi
 echo "  stub panel assertion exits $(cat "$STUB_MID_EXIT")"
 exit "$(cat "$STUB_MID_EXIT")"
 STUB
@@ -64,7 +67,7 @@ check "the build under test fails a real check"              1 "against a contro
 check "the build under test cannot read the screen"          1 "the accessibility path is broken in this build" 0 3 0
 check "the control build cannot be measured"                 3 "the control build could not be measured" 3 0 0
 check "a build known to pass fails the gate"                 3 "a build known to pass this gate failed" 1 0 0
-check "the build passes and the panel was never measured"    3 "the panel assertion was never taken" 0 0 2
+check "the build passes and the panel was never measured"    3 "the panel assertion was never taken" 0 0 3
 check "the build passes and the panel assertion fails"       1 "the panel assertion failed" 0 0 1
 
 # The rows above are the table; this proves the table is not one row wearing seven hats: the same stub

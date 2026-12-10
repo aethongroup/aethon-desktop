@@ -7,6 +7,10 @@
 # check passed on it, because a Settings screen has no setup block either. A green from a screen nobody
 # identified. So the mid-task read is now an observation that never gates, and the assertion moved to the
 # panel after the task, where the state can actually be true.
+# The gate declares its inputs once and uses them by name. This harness sources its functions without that
+# block, so it declares the two they need - if the gate stops using one by name, these rows are the alarm.
+TASK_WAIT="${TASK_WAIT:-90}"
+PANEL_SETTLE="${PANEL_SETTLE:-1}"
 set -u
 PG=lucid-android-src/gate/panel-midtask-gate.sh
 [ -f "$PG" ] || { echo "FAIL: $PG not found (run from the repo root)"; exit 1; }
@@ -16,8 +20,13 @@ trap 'rm -rf "$TMP"' EXIT
 OUT="$TMP/out"
 mkdir -p "$OUT"
 
-extract() { awk -v n="$1" '$0 ~ "^"n"\\(\\) \\{" {p=1} p {print} p && /^\}/ {exit}' "$2"; }
-for f in read_midtask assert_panel_after_task assert_screen_left_alone await_task_end panel_text dump_package log_count wait_for_panel tap_start; do
+extract() { # function-name file: from its definition to the line its braces close, so a one-line
+  # function comes out as one line and a multi-line one is not cut at the first line that starts with a brace.
+  awk -v n="$1" '
+    $0 ~ "^"n"\\(\\) \\{" {p=1}
+    p {print; d += gsub(/\{/,"{"); d -= gsub(/\}/,"}"); if (d <= 0) exit}
+  ' "$2"; }
+for f in read_midtask assert_panel_after_task assert_screen_left_alone await_task_end panel_text dump_package log_count wait_for_panel tap_start panel_carries_task bring_panel_back; do
   extract "$f" "$PG" > "$TMP/$f.sh"
   [ -s "$TMP/$f.sh" ] || { echo "FAIL: could not extract $f from the gate"; exit 1; }
 done
@@ -70,6 +79,8 @@ extract log_count "$PG" | sed 's/^log_count()/gate_log_count()/' > "$TMP/gate_lo
 . "$TMP/dump_package.sh"
 . "$TMP/wait_for_panel.sh"
 . "$TMP/read_midtask.sh"
+. "$TMP/panel_carries_task.sh"
+. "$TMP/bring_panel_back.sh"
 . "$TMP/assert_panel_after_task.sh"
 . "$TMP/assert_screen_left_alone.sh"
 . "$TMP/await_task_end.sh"
