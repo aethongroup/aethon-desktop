@@ -1,0 +1,11 @@
+{
+  "almahdy-android-src/gate/tests/adb-absent-test.sh": "a test of the gate's own refusal when adb is missing, run by hand when that path changes",
+  "almahdy-android-src/gate/tests/strip-env-test.sh": "a test of the strip environment handling, run by hand when that path changes",
+  "nur-android-src/gate/focus-fixture-test.sh": "a fixture check for the focus rows, run by hand while tuning them",
+  "orion-android-src/gate/dirty.sh": "a one-off helper that made a dirty tree to test the gate's tree check",
+  "orion-android-src/gate/heights.sh": "a one-off measurement helper for row heights, kept for the numbers in its comments",
+  "orion-android-src/gate/make-icons.sh": "a one-off icon generator; the icons it made are committed",
+  "prism-android-src/gate/make-icons.py": "a one-off icon generator; the icons it made are committed",
+  "stash-android-gate/tests/dump-test.sh": "a test of the dump parser's empty-input handling, run by hand when that parser changes",
+  "tools/lang-gate/untranslated-scan.py": "a scan run by hand to find untranslated strings, superseded by the language ratchet in check-packs"
+}

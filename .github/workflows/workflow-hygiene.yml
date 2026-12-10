@@ -413,6 +413,37 @@ jobs:
       - name: Every gate asserts the tools it measures with
         run: python3 tools/ci/lint-tool-absence.py
 
+  # A gate script nothing runs is not a gate, and its commit message says otherwise. f5555c0e on 10 Dec
+  # was titled "the gate reads a moving window: bounded idle wait, photograph fallback, and a probe that
+  # names what draws" and changed stash-android-gate/1-run.sh and 2-share-twice.sh - 1,716 lines - while
+  # the workflow runs run.sh and share-twice.sh. Those fixes never executed once. The same shape appeared
+  # in the downloader's install loop, reported as a fix and never run.
+  #
+  # The check reads the reachability, not the message: start at the workflows, take every script name they
+  # mention, then read those scripts the same way, so a library sourced by a gate is reached through the
+  # gate. A gate script this push changed that nothing in that closure names is a finding.
+  orphan-scripts:
+    name: A gate script a push changes is one a workflow can run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The push's own base sha is what the check compares against, so the history has to be there.
+          fetch-depth: 0
+      - name: The check still catches a planted case, and still reaches a library through the script that sources it
+        run: python3 tools/ci/lint-orphan-scripts.py --self-test
+      - name: Every gate script this push changed is reachable from a workflow
+        run: |
+          set -euo pipefail
+          BASE="${{ github.event.before }}"
+          # A new branch has no before-sha, and a scheduled or manual run has no push at all: fall back to
+          # the parent commit, and say which base was used so a quiet result can be read for what it is.
+          case "$BASE" in ''|0000000000000000000000000000000000000000) BASE=HEAD~1 ;; esac
+          git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=HEAD~1
+          echo "comparing against $BASE ($(git rev-parse --short "$BASE"))"
+          python3 tools/ci/lint-orphan-scripts.py --base "$BASE"
+
   # Two ways a gate row can be wrong about the thing it checks, both of which cost a row in two days: it
   # read once and called that the state (the back row judged a stale process id, the landscape row judged
   # a 412 taken mid configuration-change), or it was placed where a failing row before it meant it never
