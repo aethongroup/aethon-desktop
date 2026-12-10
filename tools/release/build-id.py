@@ -273,6 +273,15 @@ product_name = ""
 product_spec = {}
 
 
+if len(sys.argv) == 4 and sys.argv[2] == "--published-pointer":
+    # Reading a deployed pointer is not deriving an id from a tree. Reuse the
+    # shared reader so one implementation checks all the derived markers.
+    reader = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stamp-id.mjs")
+    try:
+        sys.exit(subprocess.call(["node", reader, "--product", sys.argv[1], "--published-pointer", sys.argv[3]]))
+    except OSError as err:
+        print("COULD-NOT-RUN: could not start the published-pointer reader: %s" % err, file=sys.stderr)
+        sys.exit(3)
 if len(sys.argv) == 4 and sys.argv[2] == "--from-tree":
     print(tree_id(sys.argv[3], None, sys.argv[1]))
     sys.exit(0)
@@ -309,7 +318,7 @@ if len(sys.argv) == 4 and sys.argv[2] == "--from-commit":
     print("v" + commit[:7])
     sys.exit(0)
 if len(sys.argv) != 3:
-    sys.exit("usage: build-id.py <product> <url-or-path> | <product> --from-tree <webdir> [--def N] | <product> --from-roots <repo-root> | <product> --server-of <webdir> | <product> --pair-of <webdir> | <product> --current-def")
+    sys.exit("usage: build-id.py <product> <url-or-path> | <product> --published-pointer <url-or-dir> | <product> --from-tree <webdir> [--def N] | <product> --from-roots <repo-root> | <product> --server-of <webdir> | <product> --pair-of <webdir> | <product> --current-def")
 product, src = sys.argv[1], sys.argv[2]
 here = os.path.dirname(os.path.abspath(__file__))
 products = json.load(open(os.path.join(here, "products.json"), encoding="utf-8"))

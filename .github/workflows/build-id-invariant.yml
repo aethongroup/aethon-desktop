@@ -13,6 +13,7 @@ on:
       - 'tools/release/lucid-stamp.mjs'
       - 'tools/release/stamp-build.mjs'
       - 'tools/release/products.json'
+      - 'tools/release/stamp-id.mjs'
       - 'tests/build-id-*.mjs'
       - 'lucid-web/**'
       - 'prism/desk-src/app/**'
@@ -31,6 +32,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Published pointers reject a planted page or service-worker mismatch
+        run: node tests/build-id-published-pointer.mjs
       - name: LUCID's id is a function of its content
         run: node tests/build-id-invariant.mjs --dir lucid-web
       - name: Every product that claims a content id has one

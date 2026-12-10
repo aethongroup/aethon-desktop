@@ -13,12 +13,15 @@
  *   node tools/release/stamp-id.mjs --page FILE|URL      the <meta name="build"> content
  *   node tools/release/stamp-id.mjs --sw FILE|URL        the prism-static-<id> cache name, as v<id>
  *   node tools/release/stamp-id.mjs --cache-name STRING  the id inside a cache name, as v<id>
+ *   node tools/release/stamp-id.mjs --published-pointer DIR|URL --product NAME
+ *     read the published pointer and check the derived markers (exit 1 mismatch, 3 unreadable)
  *
  * Prints the id and exits 0. Prints FAIL: and exits 1 when there is no id, and an empty read never
  * passes: a caller that compares against nothing has checked nothing.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 /* The one shape. A counter and a content hash are both ids; anything else is not one. */
 export const ID = /^v[0-9a-z]+$/;
@@ -76,6 +79,66 @@ async function read(target) {
   return fs.readFileSync(target, 'utf8');
 }
 
+// A deployed pointer can be a tag even when built artifacts also have a content id.
+// Read only the authoritative field, then compare each marker in that field's namespace.
+export async function readPublishedPointer(product, root) {
+  const spec = products[product]?.web?.published_pointer;
+  if (!spec?.file || (!spec.json_field && !spec.regex)) {
+    return { code: 3, message: `no published pointer is declared for ${product}` };
+  }
+  const source = (f) => /^https?:\/\//.test(root)
+    ? new URL(f, `${root.replace(/\/+$/, '')}/`).href
+    : path.join(root, f);
+  const authoritative = spec.json_field ? `${spec.file}.${spec.json_field}` : spec.file;
+  const reads = new Map();
+  const readOnce = (f) => {
+    if (!reads.has(f)) reads.set(f, read(source(f)));
+    return reads.get(f);
+  };
+  const valuesFrom = (file, src) => {
+    const hits = file.json_field
+      ? [JSON.parse(src)?.[file.json_field]]
+      : [...src.matchAll(new RegExp(file.regex, 'g'))].map(m => m[1]);
+    return new Set(hits.filter(v => typeof v === 'string' && v.trim()));
+  };
+  let id;
+  try {
+    const ids = valuesFrom(spec, await readOnce(spec.file));
+    if (ids.size > 1) return { code: 1, message: `${authoritative} contains conflicting values: ${[...ids].map(v => JSON.stringify(v)).join(', ')}` };
+    [id] = ids;
+  } catch (err) {
+    return { code: 3, message: `${authoritative} could not be read: ${err.message}` };
+  }
+  if (typeof id !== 'string' || !id.trim() || id !== id.trim()) {
+    return { code: 3, message: `${authoritative} is absent or is not a nonempty string` };
+  }
+  if (spec.pattern && !new RegExp(spec.pattern).test(id)) {
+    return { code: 3, message: `${authoritative} has an invalid value: ${JSON.stringify(id)}` };
+  }
+  const mismatches = [], unreadable = [];
+  for (const marker of spec.derived ?? []) {
+    if (marker.live_only && !/^https?:\/\//.test(root)) continue;
+    try {
+      const src = await readOnce(marker.file);
+      const label = marker.json_field ? `${marker.file}.${marker.json_field}` : marker.file;
+      const values = valuesFrom(marker, src);
+      if (marker.strip_pointer_prefix && !id.startsWith(marker.strip_pointer_prefix)) {
+        unreadable.push(`${label} has an inapplicable pointer-prefix rule`); continue;
+      }
+      const expected = (marker.prefix ?? '') + id.slice(marker.strip_pointer_prefix?.length ?? 0);
+      if (!values.size) unreadable.push(`${label} carries no readable derived marker`);
+      else for (const observed of values) {
+        if (observed !== expected) mismatches.push(`${label} says ${JSON.stringify(observed)}, expected ${JSON.stringify(expected)} from ${authoritative}=${JSON.stringify(id)}`);
+      }
+    } catch (err) {
+      unreadable.push(`${marker.file} could not be read: ${err.message}`);
+    }
+  }
+  if (mismatches.length) return { code: 1, message: [...mismatches, ...unreadable].join('; ') };
+  if (unreadable.length) return { code: 3, message: unreadable.join('; ') };
+  return { code: 0, id };
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   const pick = (flag) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : null; };
@@ -83,8 +146,16 @@ async function main() {
   const sw = pick('--sw');
   const cacheName = pick('--cache-name');
   const product = pick('--product') || 'prism';
+  const pointerRoot = pick('--published-pointer');
+  if (pointerRoot) {
+    const result = await readPublishedPointer(product, pointerRoot);
+    if (result.code) console.error(`${result.code === 1 ? 'MISMATCH' : 'COULD-NOT-RUN'}: ${result.message}`);
+    else console.log(result.id);
+    process.exitCode = result.code;
+    return;
+  }
   if (!page && !sw && !cacheName) {
-    console.error('usage: stamp-id.mjs --page FILE|URL | --sw FILE|URL | --cache-name STRING [--product NAME]');
+    console.error('usage: stamp-id.mjs --page FILE|URL | --sw FILE|URL | --cache-name STRING | --published-pointer DIR|URL [--product NAME]');
     process.exit(2);
   }
   let id = null;
@@ -106,4 +177,4 @@ async function main() {
   console.log(id);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
