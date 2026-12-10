@@ -20,6 +20,9 @@
 # moved on the feed.
 set -uo pipefail
 
+# defaulted-input-ok: the empty default exists only so the next four lines can refuse it by name and
+# exit 2 - it is never used as a host, so this is the lint's "stop and say the input is missing", spelled
+# as a variable first because a bare ${FEED} under set -u would exit 1 with no sentence.
 FEED_RAW="${FEED:-}"
 if [ -z "$FEED_RAW" ]; then
   echo "NOT MEASURED: FEED is unset, and this check carries no default host on purpose - an address nobody looked at would report a bad feed as a bad build. Give the base, e.g. FEED=https://aethon-dl.aethongroup.workers.dev. Exit 2."
