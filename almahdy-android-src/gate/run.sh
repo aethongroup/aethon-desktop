@@ -761,6 +761,16 @@ adb logcat -d -s ALMAHDY:I > /tmp/almahdy-rec-log.txt 2>/dev/null || true
 mkdir -p /tmp/rec
 rm -f /tmp/rec/*.png /tmp/rec/pts.txt 2>/dev/null || true
 if [ -s /tmp/start.mp4 ]; then
+  # A zero only means something if the reader exists. Run 48451083426 kept a healthy recording -
+  # h264, 1080x2220, 46 frames, 7.05 s, a proper moov - and the gate reported "0 frames read out of
+  # 598026 bytes", because ffprobe and ffmpeg are not installed on that runner and `|| true` turned
+  # "command not found" into a measurement. That is a zero nobody measured, dressed as a measurement of
+  # the recorder. The file is kept either way, so a run that has a reader can say what is in it.
+  if ! command -v ffprobe >/dev/null 2>&1 || ! command -v ffmpeg >/dev/null 2>&1; then
+    cp /tmp/start.mp4 ev/start-recording.mp4 2>/dev/null || true
+    echo "record: this machine has no reader for the recording: ffprobe=$(command -v ffprobe || echo missing) ffmpeg=$(command -v ffmpeg || echo missing)"
+    row COULD-NOT-RUN "the recording came back ($(stat -c%s /tmp/start.mp4 2>/dev/null || echo 0) bytes) and nothing on this machine can read it: ffprobe or ffmpeg is not installed here. That is the runner's fault and not the recorder's, the file is kept in ev/, and the launch was not measured by it"
+  else
   ffprobe -v error -select_streams v -show_entries frame=pts_time -of csv=p=0 /tmp/start.mp4 > /tmp/rec/pts.txt 2>/tmp/rec/ffprobe.txt || true
   ffmpeg -loglevel error -i /tmp/start.mp4 -vsync 0 -y /tmp/rec/f%04d.png >/tmp/rec/ffmpeg.txt 2>&1 || true
   mkdir -p ev
@@ -799,6 +809,7 @@ if [ -s /tmp/start.mp4 ]; then
     1) row FAIL "the recorded launch measured a launch surface to page of ${REC_PAINT} ms and a cover hand-over of ${REC_HAND} ms, read from ${REC_FRAMES} frames at ${REC_STEP} ms per frame (so the resolution is ${REC_STEP} ms); the lines above say which of the two is out" ;;
     *) row COULD-NOT-RUN "the recording could not settle the launch: ${REC_BYTES} bytes came back for ${RECORD_SECONDS} s asked at 8 Mbps, which is ${REC_KBPS} kbps, and ${REC_PNGS} frame(s) were read out of it. What its readers said is printed above and the file is kept in ev/, and the strip's own rows stay as the record of what was on screen" ;;
   esac
+  fi
 else
   row COULD-NOT-RUN "no recording came back from the device, so the launch surface and the fade were not measured at the device's own frame rate"
 fi
@@ -962,7 +973,7 @@ COVER_FADE_START_MS=${COVER_FADE2:-} COVER_GONE_MS=${COVER_GONE2:-} \
 case "$SECOND_VERDICT" in
   0) row PASS "the second launch's strip judged the launch surface and the splash-to-app-mark comparison" ;;
   3) row COULD-NOT-RUN "the second launch's strip could not settle the launch surface (frames.py exit 3) - what could not be settled is printed above, and nothing here is a pass" ;;
-  *) fail "the second launch's strip failed the launch rules above; that is the launch a person gets every time after the first" ;;
+  *) row FAIL "the second launch's strip failed the launch rules above; that is the launch a person gets every time after the first. The rows after this one are still judged: run 48451083426 exited here and reported 5 rows out of 11, which reads as a verdict and is not one" ;;
 esac
 # The fade's own verdicts are asserted here, after the second strip, and not where they were
 # measured. Run 48314334372 ended at the fade's span and the second launch was never photographed:

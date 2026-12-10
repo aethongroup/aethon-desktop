@@ -348,6 +348,17 @@ jobs:
           "$AAPT" dump resources "$APK" > /tmp/res.txt
           grep -q 'splash_bg' /tmp/res.txt || { echo "FAIL: no splash_bg colour in the APK"; exit 1; }
 
+      - name: The recording needs a reader
+        shell: bash
+        run: |
+          # screenrecord writes a real mp4; this runner had no ffprobe. Run 48451083426 kept a healthy
+          # 46-frame 1080x2220 file, 7.05 s long, and the gate reported "0 frames read out of 598026
+          # bytes" - a zero nobody measured. The reader is installed by name here, and the gate now
+          # refuses to call a zero a measurement when the reader is absent.
+          command -v ffprobe >/dev/null && command -v ffmpeg >/dev/null || {
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+          ffprobe -version | head -1
+
       - name: Install, open and check it lands on the store on an emulator
         timeout-minutes: 30
         uses: ./.github/actions/android-emu
@@ -455,10 +466,16 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Install ImageMagick
+      - name: Install ImageMagick and the recording's reader
         run: |
           command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
           command -v magick
+          # opening.sh cuts its frames out of the device's recording, and this runner did not have
+          # ffmpeg: run 48451083426 kept a healthy 46-frame mp4 and reported "0 frames" because the
+          # reader was missing and `|| true` swallowed "command not found".
+          command -v ffprobe >/dev/null && command -v ffmpeg >/dev/null || {
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+          ffprobe -version | head -1
       - name: Cold start on Android 11, frame by frame
         uses: reactivecircus/android-emulator-runner@v2
         with:

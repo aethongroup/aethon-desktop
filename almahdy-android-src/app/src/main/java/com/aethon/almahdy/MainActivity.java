@@ -1121,6 +1121,12 @@ public class MainActivity extends Activity {
     private void revealPage() {
         final View c = cover;
         cover = null;
+        // Armed here, before the branch below, and not after it. Run 48451083426 logged the reveal
+        // moment on the no-cover path and wrote no marker, because the arming call sat after the early
+        // return: the burst watched eight seconds, looked 334 times, found nothing, and the run said a
+        // launch had been photographed when none had. An instrument armed only on the path that used to
+        // exist is the same blindness one branch further in.
+        armInstrumentIfAsked();
         if (c == null) {
             // No cover on this API level: the platform splash is the opening screen, it is held until
             // the page draws, and letting go of it is the system's own window transition. The instant
