@@ -44,7 +44,7 @@ window.LUCIDTR["la"] = {
  "Light": "Lucidus",
  "System": "Systema",
  "Font size": "Magnitudo litterarum",
- "Color": "Color \nshould be \nColores",
+ "Color": "Color",
  "Waiting animation": "Motio exspectationis",
  "Preview": "Praevisio",
  "Lucid works on its own with no setup. This is optional and advanced: if you have a provider key, add it here as a backup. It stays on your device only.": "Lucid per se, sine optionibus, laborat. Hoc ad libitum et provectum est: si clavem praebitoris habes, eam hic ut subsidiariam adde. Solum in instrumento tuo manet.",
