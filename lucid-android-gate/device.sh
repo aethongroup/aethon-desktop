@@ -66,6 +66,7 @@ tap_node() {
 
 shot() { adb exec-out screencap -p > "$EV/$1.png" 2>/dev/null; echo "  screenshot: $EV/$1.png ($(stat -c%s "$EV/$1.png" 2>/dev/null || echo 0) bytes)"; }
 fg() { adb shell dumpsys activity activities 2>/dev/null | grep -m1 -oE 'mResumedActivity[^}]*|ResumedActivity: [^ ]+ [^ ]+' | head -1; }
+. "$HERE/policy-classify.sh"
 windows_dump() { adb shell dumpsys window windows > "$EV/windows.txt" 2>/dev/null; }
 # The overlay rows measure the OVERLAY window, not any window that names the package: on 10 Dec row 2b
 # passed on the activity's own window while the dumpsys held no ty=APPLICATION_OVERLAY window at all.
@@ -160,10 +161,11 @@ policy_flags() {
   cp "$EV/windows.txt" "$EV/windows-$1.txt" 2>/dev/null
   blk=$(awk -v pkg="$PKG" 'BEGIN{RS="Window #"} $0 ~ pkg && /APPLICATION_OVERLAY/ {print "Window #" $0; exit}' "$EV/windows.txt")
   info "checkpoint $1: in front: $(fg)"
-  if [ -z "$blk" ]; then info "checkpoint $1: no APPLICATION_OVERLAY window of $PKG in the dump"; POLICY_HIDDEN=unknown; return; fi
+  if [ -z "$blk" ]; then info "checkpoint $1: no APPLICATION_OVERLAY window of $PKG in the dump"; POLICY_HIDDEN=$(classify_policy "$EV/windows.txt" "$PKG"); return; fi
   info "checkpoint $1: $(printf '%s' "$blk" | grep -aoE 'mViewVisibility=0x[0-9a-f]+' | head -1) $(printf '%s' "$blk" | grep -aoE 'mPolicyVisibility=(true|false)' | head -1) $(printf '%s' "$blk" | grep -aoE 'mForceHideNonSystemOverlayWindow=(true|false)' | head -1) $(printf '%s' "$blk" | grep -aoE 'isOnScreen=(true|false)' | head -1) $(printf '%s' "$blk" | grep -aoE 'shown=(true|false)' | head -1)"
   info "checkpoint $1: windows asking the system to hide overlays: $(grep -aE 'hideNonSystemOverlayWindows|HIDE_NON_SYSTEM_OVERLAY|mHideNonSystemOverlayWindows' "$EV/windows.txt" | head -3 | tr -s ' ' | tr '\n' ';')"
-  if printf '%s' "$blk" | grep -aq 'mPolicyVisibility=false'; then POLICY_HIDDEN=yes; else POLICY_HIDDEN=no; fi
+  POLICY_HIDDEN=$(classify_policy "$EV/windows.txt" "$PKG")
+  info "checkpoint $1: policy classification: $POLICY_HIDDEN (yes | no | unreadable)"
 }
 
 echo "=== device: $(adb shell getprop ro.build.version.sdk | tr -d '\r') (API), $(adb shell getprop ro.product.cpu.abi | tr -d '\r'), $(screen_size)"
@@ -379,13 +381,13 @@ adb shell am start -a android.intent.action.DIAL >/dev/null 2>&1
 sleep 3
 shot 4n-dialer
 policy_flags "row4n-dialer"
-if [ "${POLICY_HIDDEN:-unknown}" = unknown ]; then
-  cnr 4n "no overlay window was found over the dialer, so nothing was measured"
+if [ "$POLICY_HIDDEN" = unreadable ]; then
+  cnr 4n "policy flags unreadable over the dialer (no overlay window or no mPolicyVisibility token), so nothing was measured; not a pass, not a failure"
 elif [ "$POLICY_HIDDEN" = yes ]; then
   fail 4n "the system hides the pill over an ordinary app (mPolicyVisibility=false); see the checkpoint lines for who asked"
 else
   info "the pill is visible by policy over the dialer; its pixels are in 4n-dialer.png"
-  pass 4n "over the dialer the window service reports the pill not hidden by policy ($PILL_VISIBILITY); whether Settings differs is in the row 4 checkpoint"
+  pass 4n "over the dialer the window service reports the pill not hidden by policy (mPolicyVisibility=true); whether Settings differs is in the row 4 checkpoint"
 fi
 
 # ---------------------------------------------------------------- row 4s: over Settings the system hides the pill, by design
@@ -394,13 +396,13 @@ adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1
 sleep 3
 shot 4s-settings
 policy_flags "row4s-settings"
-if [ "${POLICY_HIDDEN:-unknown}" = yes ]; then
+if [ "$POLICY_HIDDEN" = yes ]; then
   pass 4s "over Settings the system hides the overlay (mPolicyVisibility=false) and the pill stays hidden there, as Android's overlay protection intends; nothing bypasses it"
-elif [ "${POLICY_HIDDEN:-unknown}" = no ]; then
+elif [ "$POLICY_HIDDEN" = no ]; then
   info "over Settings this image did NOT hide the pill by policy; recorded, not a failure"
   pass 4s "recorded: this image's Settings did not hide the pill by policy"
 else
-  cnr 4s "no overlay window was found over Settings, so nothing was recorded"
+  cnr 4s "policy flags unreadable over Settings, so nothing was recorded; not a pass, not a failure"
 fi
 
 # ---------------------------------------------------------------- row 5: touches reach the app underneath

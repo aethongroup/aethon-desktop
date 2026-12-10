@@ -89,6 +89,10 @@ jobs:
             || python3 -m pip install --quiet --break-system-packages pillow
           python3 -c 'from PIL import Image; print("pillow ready")'
 
+      - name: Policy classifier selftest (an unreadable probe must say unreadable)
+        shell: bash
+        run: bash lucid-android-gate/policy-classify-selftest.sh
+
       - name: Install, open and walk the ten rows
         uses: ./.github/actions/android-emu
         with:
