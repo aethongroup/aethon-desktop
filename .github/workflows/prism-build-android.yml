@@ -252,6 +252,36 @@ jobs:
       # which is how PRISM's Arabic table carried ORION's product name in four strings until 2026-12-07.
       - name: The shell's string table must not lose a key in a shipped language
         run: node tools/release/i18n_surface_gate.mjs prism-android-src
+      # The tag is a label on the release; this is the fact inside the bytes. Same shape as LUCID's, so one
+      # reader answers for both products. It refuses to write when it cannot name its own commit: an identity
+      # file saying "unknown" is worse than no file, because a reader would take it for an answer.
+      - name: Stamp the build identity into the app
+        shell: bash
+        run: |
+          set -e
+          SHA="${{ github.sha }}"
+          test -n "$SHA" -a "$SHA" != "unknown" \
+            || { echo "FAIL: this run cannot name its own commit (github.sha is '$SHA'), so the APK could not say what it was built from"; exit 1; }
+          WEB=$(grep -oE 'CACHE="prism-static-[^"]+"' prism-android-src/app/src/main/assets/sw.js | cut -d'"' -f2 | sed 's/prism-static-//')
+          test -n "$WEB" || { echo "FAIL: the bundled page carries no build id, so the identity would not name the page"; exit 1; }
+          python3 - "$SHA" "${{ inputs.version }}" "${{ inputs.version_code }}" "${{ inputs.payload_tag }}" "$WEB" "${{ github.run_id }}" <<'PY'
+          import json, sys, datetime
+          commit, version, code, payload, web, run = sys.argv[1:7]
+          ident = {
+              "product": "prism",
+              "commit": commit,
+              "versionName": version,
+              "versionCode": int(code),
+              "payload": payload,
+              "build": web,
+              "runId": run,
+              "builtAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+          }
+          path = "prism-android-src/app/src/main/assets/build-identity.json"
+          with open(path, "w") as f:
+              json.dump(ident, f, indent=1, sort_keys=True)
+          print("build identity stamped: " + json.dumps(ident, sort_keys=True))
+          PY
       - name: Build the APK
         shell: bash
         id: build
@@ -360,6 +390,22 @@ jobs:
           test "$APK_PAGE" = "$LIVE_PAGE" \
             || { echo "FAIL: the page inside the APK is $APK_PAGE and $SITE serves $LIVE_PAGE, so the app ships a page the site does not serve"; exit 1; }
           echo "page parity ok in the built APK: $APK_PAGE, the same file $SITE serves"
+          # The identity the build stamped, read back from the APK and checked against this run: a tag can
+          # name any commit, only the bytes can prove which one they came from.
+          unzip -p "$APK" assets/build-identity.json > /tmp/ident.json 2>/dev/null \
+            || { echo "FAIL: the APK carries no assets/build-identity.json, so nothing in the bytes says which commit built them"; exit 1; }
+          cat /tmp/ident.json
+          python3 - "${{ github.sha }}" /tmp/ident.json <<'PY'
+          import json, sys
+          want, path = sys.argv[1], sys.argv[2]
+          d = json.load(open(path))
+          pairs = (("commit", want), ("versionName", "${{ inputs.version }}"), ("versionCode", int("${{ inputs.version_code }}")), ("payload", "${{ inputs.payload_tag }}"))
+          bad = [k for k, v in pairs if d.get(k) != v]
+          if bad:
+              print("FAIL: the APK's build identity disagrees with this run on: " + ", ".join(bad) + ": " + json.dumps(d, sort_keys=True))
+              sys.exit(1)
+          print("build identity in the APK names commit " + d["commit"] + ", version " + d["versionName"] + " (" + str(d["versionCode"]) + "), payload " + d["payload"] + ", page " + d["build"])
+          PY
           # The hash a person checks must be runnable where they sit: sha256sum writes the path it was
           # given, and a runner path in the file makes "sha256sum -c" fail on their machine for a reason
           # that has nothing to do with the download.
