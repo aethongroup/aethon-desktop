@@ -188,6 +188,17 @@ fetch_recitation() {
 }
 export -f fetch_recitation
 xargs -r -P 8 -d '\n' -I{} bash -c 'fetch_recitation "$1"' _ {} < "$TODO"
+# One more ask for whatever answered nothing, before any of it is called a missing file or an
+# unmeasured run. Run 48661913993 (1.0.6, 22:23Z) died here with exit 3 on a single file out of 578:
+# everyayah.com answered 000 to sixteen attempts in a row for 094001.mp3 while the other 577 came down
+# fine, so the bundle was never at fault and the run measured nothing. A person who gets no answer
+# asks once more, one file at a time, instead of concluding the host is down from a parallel burst.
+if grep -q '^NETFAIL ' "$RESULTS" 2>/dev/null; then
+  echo "  $(grep -c '^NETFAIL ' "$RESULTS") file(s) answered nothing on the first pass; asking again one at a time before this run is called unmeasured"
+  grep '^NETFAIL ' "$RESULTS" | awk '{print $2}' > /tmp/nur-audio-netfail.txt
+  sed -i '/^NETFAIL /d' "$RESULTS"
+  xargs -r -P 1 -d '\n' -I{} bash -c 'fetch_recitation "$1"' _ {} < /tmp/nur-audio-netfail.txt
+fi
 while read -r kind rel sha; do
   case "$kind" in
     OK) BUNDLED=$((BUNDLED+1)); printf '%s\t%s\n' "$rel" "$sha" >> "$AUDIO_LIST" ;;
