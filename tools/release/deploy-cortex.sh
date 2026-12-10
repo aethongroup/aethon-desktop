@@ -16,7 +16,18 @@ SITE=cortex/site-src
 OUT="$SITE/public"
 PROJECT=cortex-datum
 BASE="https://${PROJECT}.pages.dev"
-fail() { echo "FAIL: $*"; exit 1; }
+fail() { echo "FAIL: $*" ; exit 1; }
+
+# A CDN in front of the thing being verified answers confidently and can be wrong. On 2026-12-10 a
+# verification fetch read stale copies of two i18n packs and would have reported them unchanged - a wrong
+# number in the safe direction, which is the direction nobody re-checks. So every read-back below asks for
+# no-cache and prints what the edge says about the copy it served, so a stale read is visible as a stale read
+# rather than as an unchanged file.
+cache_note() { # <path>
+  curl -fsSI -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE$1" 2>/dev/null \
+    | awk 'BEGIN{IGNORECASE=1} /^cf-cache-status:|^age:|^cache-control:/{gsub(/\r/,""); printf "%s; ", $0}' || true
+  echo
+}
 
 echo "== 1/8 the tree is the build we mean to ship"
 [ -s "$OUT/wall-blur.png" ] || fail "the tree carries no wall-blur.png, so the wallpaper fix is not in it"
@@ -39,13 +50,14 @@ echo "== 4/8 the host serves these exact app.css bytes"
 WANT=$(sha256sum "$OUT/app.css" | cut -d' ' -f1)
 GOT=""
 for i in $(seq 1 12); do
-  GOT=$(curl -fsS "$BASE/app.css" | sha256sum | cut -d' ' -f1) || GOT=""
+  GOT=$(curl -fsS -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE/app.css" | sha256sum | cut -d' ' -f1) || GOT=""
   [ "$GOT" = "$WANT" ] && break
   sleep 5
 done
 [ -n "$GOT" ] || GOT="(no answer)"
 [ "$GOT" = "$WANT" ] || fail "the host serves $GOT for app.css, not $WANT"
 echo "   app.css $GOT"
+echo "   edge says: $(cache_note /app.css)"
 
 echo "== 5/8 the mask answers as an image"
 MASK=$(curl -fsS -o /dev/null -w '%{http_code} %{content_type} %{size_download}' "$BASE/wall-blur.png") || MASK="000"
@@ -61,8 +73,8 @@ echo "== 6/8 the build ids and /auth on the host"
 # more trust than a real failure. Retry with a bounded budget and fail with the last answer actually seen.
 tries=0
 while :; do
-  HOSTV=$(curl -fsS "$BASE/version.json" 2>/dev/null | jq -r '.build // "none"' 2>/dev/null || echo unreadable)
-  HOSTW=$(curl -fsS "$BASE/sw.js" 2>/dev/null | grep -o 'cortex-[0-9a-z]*' | head -1 || true)
+  HOSTV=$(curl -fsS -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE/version.json" 2>/dev/null | jq -r '.build // "none"' 2>/dev/null || echo unreadable)
+  HOSTW=$(curl -fsS -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE/sw.js" 2>/dev/null | grep -o 'cortex-[0-9a-z]*' | head -1 || true)
   [ -n "$HOSTW" ] || HOSTW=none
   [ "$HOSTV" = "$V" ] && [ "$HOSTW" = "cortex-$V" ] && break
   tries=$((tries + 1))
@@ -70,7 +82,8 @@ while :; do
   echo "   host not switched yet: version.json=$HOSTV sw.js=$HOSTW (attempt $tries of 12)"
   sleep 5
 done
-SERVED_AUTH=$(curl -fsS "$BASE/auth" | sha256sum | cut -d' ' -f1)
+SERVED_AUTH=$(curl -fsS -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE/auth" | sha256sum | cut -d' ' -f1)
+echo "   edge says: $(cache_note /version.json)"
 WANT_AUTH=$(sha256sum tools/release/datum-auth-page.html | cut -d' ' -f1)
 [ "$SERVED_AUTH" = "$WANT_AUTH" ] || fail "/auth serves $SERVED_AUTH, not the template $WANT_AUTH"
 echo "   version.json and sw.js agree on $V, /auth is the template"
