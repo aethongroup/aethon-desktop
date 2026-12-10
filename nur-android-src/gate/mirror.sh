@@ -37,7 +37,10 @@ PYB
 STAMP=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1],encoding='utf-8'))['build']['stamp'])" "$MANIFEST")
 echo "the manifest describes $EXPECTED files, $EXPECTED_BYTES bytes, at $STAMP"
 
-MISSING=""; MISMATCH=""; FETCHED=0
+# A 429 or a timeout from the host is not "the bundle is not the tree the manifest describes". Those are
+# the network's answer, and a run that could not measure must not print a verdict about the bundle, so a
+# network failure is counted separately and ends the run as COULD-NOT-RUN (exit 3) with its reason.
+MISSING=""; MISMATCH=""; FETCHED=0; NETFAIL=""
 while IFS=$'\t' read -r path bytes sha; do
   # AAPT strips a .gz suffix and stores the decompressed bytes for every asset, with no switch to
   # disable it (frameworks/base/tools/aapt/Package.cpp, processFile). The page asks for these eight
@@ -53,9 +56,12 @@ while IFS=$'\t' read -r path bytes sha; do
   # never answers is not a failure, it is a wait, and there was nothing here to end it. The ceilings are
   # per request, not for the step: a slow file still gets two minutes and two retries, and a stalled one
   # now ends and names itself instead of holding the job until its 90-minute timeout.
-  if ! curl -fsS -L --connect-timeout 10 --max-time 120 --retry 2 --retry-delay 2 -o "$DEST/$OUT" "$BASE/$path"; then
-    MISSING="$MISSING $path"; continue
-  fi
+  code=$(curl -sS -L --connect-timeout 10 --max-time 120 --retry 2 --retry-delay 2 -o "$DEST/$OUT" -w '%{http_code}' "$BASE/$path") || code=000
+  case "$code" in
+    2*) : ;;
+    429|5*|000) rm -f "$DEST/$OUT"; NETFAIL="$NETFAIL $path($code)"; continue ;;
+    *) rm -f "$DEST/$OUT"; MISSING="$MISSING $path($code)"; continue ;;
+  esac
   got=$(sha256sum "$DEST/$OUT" | cut -d' ' -f1)
   gotb=$(stat -c%s "$DEST/$OUT")
   if [ "$got" != "$sha" ] || [ "$gotb" != "$bytes" ]; then
@@ -75,6 +81,12 @@ if [ -n "$MISSING" ] || [ -n "$MISMATCH" ]; then
     for p in $(echo $MISMATCH | tr ' ' '\n' | head -10); do echo "    $p"; done
   fi
   exit 1
+fi
+if [ -n "$NETFAIL" ]; then
+  echo "COULD-NOT-RUN: $(echo $NETFAIL | wc -w) manifest file(s) could not be fetched for a network reason, so this run says nothing about the bundle:"
+  for p in $(echo $NETFAIL | tr ' ' '\n' | head -10); do echo "    $p"; done
+  echo "  The files that did come back carried the manifest's own sha256 ($FETCHED of $EXPECTED). Retry when the host is not rate-limiting."
+  exit 3
 fi
 echo "  all $EXPECTED manifest files came back with the manifest's own sha256 and byte count"
 
@@ -129,7 +141,7 @@ if [ -z "$AUDIO_BASE" ] || [ -z "$RECITER" ]; then
 fi
 echo "bundling the default reciter's set from ${AUDIO_BASE}${RECITER}/"
 mkdir -p "$DEST/audio"
-BUNDLED=0; BAD=0
+BUNDLED=0; BAD=0; NETFAILED=0
 # The set above is a set: the story data implies N DISTINCT verses and each is fetched exactly once, so
 # there is no re-fetch to remove here. What was wrong was the shape of the loop - 578 files, 83 MB,
 # strictly one connection at a time, from a host that is not the deployment - which is why this one step
@@ -162,9 +174,12 @@ fetch_recitation() {
   [ -n "$rel" ] || return 0
   name=${rel#audio/}
   mkdir -p "$DEST/$(dirname "$rel")"
-  if ! curl -fsS -L --connect-timeout 10 --max-time 180 --retry 2 --retry-delay 2 -o "$DEST/$rel" "${AUDIO_BASE}${RECITER}/${name}"; then
-    printf 'MISSING %s\n' "$rel" >> "$RESULTS"; return 0
-  fi
+  code=$(curl -sS -L --connect-timeout 10 --max-time 180 --retry 2 --retry-delay 2 -o "$DEST/$rel" -w '%{http_code}' "${AUDIO_BASE}${RECITER}/${name}") || code=000
+  case "$code" in
+    2*) : ;;
+    429|5*|000) rm -f "$DEST/$rel"; printf 'NETFAIL %s %s\n' "$rel" "$code" >> "$RESULTS"; return 0 ;;
+    *) rm -f "$DEST/$rel"; printf 'MISSING %s %s\n' "$rel" "$code" >> "$RESULTS"; return 0 ;;
+  esac
   H=$(od -An -tx1 -N3 "$DEST/$rel" | tr -d ' \n')
   case "$H" in
     fff*|494433*) printf 'OK %s\t%s\n' "$rel" "$(sha256sum "$DEST/$rel" | cut -d' ' -f1)" >> "$RESULTS" ;;
@@ -176,13 +191,19 @@ xargs -r -P 8 -d '\n' -I{} bash -c 'fetch_recitation "$1"' _ {} < "$TODO"
 while read -r kind rel sha; do
   case "$kind" in
     OK) BUNDLED=$((BUNDLED+1)); printf '%s\t%s\n' "$rel" "$sha" >> "$AUDIO_LIST" ;;
-    MISSING) echo "  MISSING: ${AUDIO_BASE}${RECITER}/${rel#audio/} did not come back"; BAD=$((BAD+1)) ;;
+    MISSING) echo "  MISSING: ${AUDIO_BASE}${RECITER}/${rel#audio/} answered $sha, so the file is not served"; BAD=$((BAD+1)) ;;
+    NETFAIL) echo "  NETWORK: ${AUDIO_BASE}${RECITER}/${rel#audio/} answered $sha, which is not the file being absent"; NETFAILED=$((NETFAILED+1)) ;;
     NOTAUDIO) echo "  NOT AUDIO: $rel starts with $sha, which is not an mp3 frame"; BAD=$((BAD+1)) ;;
   esac
 done < "$RESULTS"
 if [ "$BAD" -gt 0 ]; then
   echo "FAIL: $BAD of $COUNT recitation files the story data implies could not be bundled"
   exit 1
+fi
+if [ "$NETFAILED" -gt 0 ]; then
+  echo "COULD-NOT-RUN: $NETFAILED of $COUNT recitation files failed on the network, not on the bundle."
+  echo "  Nothing here says the recitations are missing; the host rate-limited us or stopped answering."
+  exit 3
 fi
 echo "  bundled $BUNDLED recitations, $(du -sh "$DEST/audio" | cut -f1)"
 

@@ -14,6 +14,14 @@ SDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
 AJ=$SDK/platforms/android-34/android.jar
 OUT=/tmp/wrapper-compile
 mkdir -p "$OUT"
+# The Gradle home is the cache, and the workflow carries it between runs (setup-java's gradle cache).
+# Pinned to one path and printed, because a warm cache is the only thing that makes a 429 on a Maven
+# repository harmless: the second attempt below asks the cache before it asks the network.
+export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$HOME/.gradle}"
+echo "gradle cache: $(du -sh "$GRADLE_USER_HOME" 2>/dev/null | cut -f1 || echo none) at $GRADLE_USER_HOME"
+# Gradle's own resolution retry, raised: a single 429 inside a build is retried by Gradle before the
+# ladder below ever sees it.
+GRADLE_NET=(-Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=2000)
 [ -f "$AJ" ] || { echo "FAIL: no android.jar at $AJ"; exit 1; }
 
 # javac-style wrappers: one source tree, compiled against android.jar alone.
@@ -56,8 +64,8 @@ report_resolution_failure() {
   local codes
   codes=$(grep -oE 'status code [0-9]+' "$log" | sort -u | tr '\n' ' ')
   [ -n "$codes" ] && echo "  the status codes it got: $codes"
-  echo "  this is a dependency the network did not deliver, not a compiler diagnostic. Retrying the"
-  echo "  resolution once is what a person would do; a second failure is the network's answer for now."
+  echo "  this is a dependency the network did not deliver, not a compiler diagnostic. The ladder below"
+  echo "  asks the Gradle cache first, then waits a minute, then five, before it calls it."
 }
 
 # gradle wrappers: the task the release build runs first.
@@ -66,26 +74,45 @@ compile_gradle() {
   shift 3
   local tasks="$*"
   if [ "$node" = "node" ]; then
-    ( cd "$(dirname "$project")" && npm ci --no-audit --no-fund >"$OUT/$name-npm.log" 2>&1 ) \
-      || { echo "FAIL: $name could not install its node modules"; tail -5 "$OUT/$name-npm.log"; return 1; }
+    # npm ci is a network fetch too, and the registry rate-limits by IP the same way Maven Central does.
+    # A registry answer is COULD-NOT-RUN; only a manifest the project itself broke is red.
+    if ! ( cd "$(dirname "$project")" && npm ci --no-audit --no-fund >"$OUT/$name-npm.log" 2>&1 ); then
+      if grep -qiE '429|EAI_AGAIN|ETIMEDOUT|ECONNRESET|ECONNREFUSED|network|registry' "$OUT/$name-npm.log"; then
+        echo "COULD-NOT-RUN: $name could not install its node modules - the registry did not answer."
+        tail -5 "$OUT/$name-npm.log" | sed 's/^/  /'
+        return 3
+      fi
+      echo "FAIL: $name could not install its node modules"; tail -5 "$OUT/$name-npm.log"; return 1
+    fi
   fi
-  local attempt=1
+  # A 429 on Maven Central is an IP-level rate limit on shared runner egress, so the answer to it is time
+  # and a warm cache, not another request in the same second. The ladder: the real build, then the same
+  # build from the Gradle cache with --offline (which needs no network at all), then the network again at
+  # one minute, then at five.
+  local attempt=1 max=4 wait_s
   while :; do
-    if ( cd "$project" && ./gradlew --no-daemon -q $tasks >"$OUT/$name-gradle.log" 2>&1 ); then
-      echo "PASS: $name compiles"
+    local extra=""
+    [ "$attempt" = 2 ] && extra="--offline"
+    if ( cd "$project" && ./gradlew --no-daemon -q "${GRADLE_NET[@]}" $extra $tasks >"$OUT/$name-gradle.log" 2>&1 ); then
+      if [ "$attempt" = 2 ]; then echo "PASS: $name compiles from the warm Gradle cache, with no network"
+      else echo "PASS: $name compiles"; fi
       return 0
     fi
-    if [ "$attempt" = 1 ] && resolution_failure "$OUT/$name-gradle.log"; then
-      echo "COULD-NOT-RUN: $name could not fetch its dependencies on the first attempt. Retrying once after 60s."
-      report_resolution_failure "$OUT/$name-gradle.log"
-      sleep 60
-      attempt=2
-      continue
-    fi
-    break
+    if ! resolution_failure "$OUT/$name-gradle.log" || [ "$attempt" -ge "$max" ]; then break; fi
+    case "$attempt" in
+      1) wait_s=0
+         echo "COULD-NOT-RUN so far: $name could not fetch its dependencies. Retrying from the Gradle cache with --offline, which needs no network." ;;
+      2) wait_s=60
+         echo "COULD-NOT-RUN so far: $name is not fully in the Gradle cache either. Waiting 60s, then asking the network again." ;;
+      3) wait_s=300
+         echo "COULD-NOT-RUN so far: $name still cannot fetch. Waiting 300s, then one last attempt." ;;
+    esac
+    report_resolution_failure "$OUT/$name-gradle.log"
+    [ "$wait_s" = 0 ] || sleep "$wait_s"
+    attempt=$((attempt+1))
   done
   if resolution_failure "$OUT/$name-gradle.log"; then
-    echo "COULD-NOT-RUN: $name never reached the compiler - a dependency could not be fetched, twice."
+    echo "COULD-NOT-RUN: $name never reached the compiler - a dependency could not be fetched on any of the four attempts."
     report_resolution_failure "$OUT/$name-gradle.log"
     tail -15 "$OUT/$name-gradle.log" | sed 's/^/  /'
     return 3
