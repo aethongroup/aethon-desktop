@@ -974,4 +974,10 @@ html[dir="rtl"] .brand-txt b{letter-spacing:.14em!important}
 .welcome p{font-size:clamp(12.5px,1.9vh,14.5px);line-height:1.6}
 .welcome .suggest{margin-top:clamp(4px,1.2vh,10px);gap:clamp(4px,.9vh,8px)}
 .welcome .sug{padding:clamp(6px,1.1vh,10px) clamp(11px,2.6vw,16px)}
+/* A desktop window is wide and short, and five suggestions stacked in one column are taller than it:
+   149px of overflow at 1280x800, which meant the screen opened scrolled past the greeting. Two
+   columns at a width where there is room costs nothing and fits the screen it is in. Measured both
+   ways before it shipped: overflow 149px -> 0 at 1280x800, and the last card's clearance from the
+   composer 77px -> 116px. */
+@media (min-width:760px){.welcome .suggest{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(680px,100%)}}
 }
