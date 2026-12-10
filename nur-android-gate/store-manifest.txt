@@ -1,6 +1,8 @@
 # The four builds the AppGallery listings ship, in the order the spec walks them.
 # app|package|release tag|asset name|sha256 the listing's table gives
+# PRISM moved to 1.0.116 at 12:42:20Z on 10 Dec; the 1.0.115 frames are kept as findings, not as a set,
+# because a set shot from a build nobody can download is a listing for the wrong app.
 ident|app.sentrix|ident-android-v2.2.25|IDENT-Android-2.2.25.apk|ef71a1562654ed61cce4b3fa81e7bd806286391e8c7719e122f3451ad22b841f
-prism|dev.aethongroup.prism|prism-android-v1.0.115|PRISM-Android-1.0.115-release.apk|f43a85ba4eb7fd9e91d67df1aac688451b6d1bd98d99b3c95f33aadb586088d8
+prism|dev.aethongroup.prism|prism-android-v1.0.116|PRISM-Android-1.0.116-release.apk|dac10b28f9a778b801d04ea53d8030ca05017461944018d63003b62d08f84f02
 lucid|com.aethon.lucid|lucid-android-v1.10.7|LUCID-1.10.7-release.apk|4af04c8810aaf8d21bdb4e9d8ff76fcd4d2d01a389510dd9e0792ed8a083a35e
 eon|com.aethon.eon|eon-android-v1.12.14|EON-Android-1.12.14.apk|0f77258a3a3a9ca2590de83fb486ef88eee577bfe35c449769afc604efd221bb

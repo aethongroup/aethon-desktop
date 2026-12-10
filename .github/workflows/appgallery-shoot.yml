@@ -27,6 +27,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: What the feed serves right now, before anything is installed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: bash nur-android-gate/feed-check.sh
+
       - name: The four builds the listings ship, each from its own release
         shell: bash
         env:
