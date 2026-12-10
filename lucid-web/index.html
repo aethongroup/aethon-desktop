@@ -541,10 +541,20 @@ underneath. */
       document.documentElement.style.setProperty('--composer-reserve',(overlap+16)+'px');
     }catch(e){}
   }
-  sync();
-  if(window.ResizeObserver){ try{ new ResizeObserver(sync).observe(cw); new ResizeObserver(sync).observe(sc); }catch(e){} }
-  window.addEventListener('resize',sync);
-  setTimeout(sync,400); setTimeout(sync,1200);
+  // If the welcome screen still does not fit - a very short window, a long suggestion list - it is a
+  // scroll away from being read, so it is scrolled to its end rather than left with its last card cut
+  // off below the fold. Fits, or fits after a short scroll; never a card you cannot reach.
+  function fit(){
+    try{
+      var w=document.querySelector('.welcome');
+      if(w && w.scrollHeight > w.clientHeight + 1) w.scrollTop = w.scrollHeight;
+    }catch(e){}
+  }
+  function run(){ sync(); fit(); }
+  run();
+  if(window.ResizeObserver){ try{ new ResizeObserver(run).observe(cw); new ResizeObserver(run).observe(sc); }catch(e){} }
+  window.addEventListener('resize',run);
+  setTimeout(run,400); setTimeout(run,1200);
 })();</script>
 </body>
 </html>

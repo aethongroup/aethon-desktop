@@ -964,11 +964,14 @@ html[dir="rtl"] .brand-txt b{letter-spacing:.14em!important}
    fit. The gate measures at the app's minimum size (380x520), where the orb and the subtitle are the
    two things that do not need to be there for the screen to make sense: the greeting, the promise of
    what it does and the suggestions do. Measured, not guessed: see the geometry line in the run. */
-@media (max-height:600px){
-  .welcome{padding-block:10px 14px;gap:6px}
-  .welcome .orb-hero{display:none}
-  .welcome p{display:none}
-  .welcome h1{font-size:clamp(20px,4.4vw,26px);margin-top:2px}
-  .welcome .suggest{margin-top:6px;gap:6px}
-  .welcome .sug{padding:7px 13px}
+/* Sized from the window it is in, not from a list of shapes. Height breakpoints are a list somebody
+   has to finish, and the shape they miss is a desktop window - wide and short is the normal case for
+   Electron, not an edge case. Every length below is derived from the viewport height, so the screen
+   shrinks continuously instead of falling off a cliff at a breakpoint nobody tested. */
+.welcome{gap:clamp(4px,1.1vh,10px);padding-block:clamp(8px,1.8vh,26px) clamp(10px,2vh,28px)}
+.welcome .orb-hero{width:clamp(48px,14vh,112px);height:clamp(48px,14vh,112px);margin-block-start:clamp(0px,.8vh,6px)}
+.welcome h1{font-size:clamp(20px,4.6vh,34px);margin-top:clamp(2px,1vh,10px)}
+.welcome p{font-size:clamp(12.5px,1.9vh,14.5px);line-height:1.6}
+.welcome .suggest{margin-top:clamp(4px,1.2vh,10px);gap:clamp(4px,.9vh,8px)}
+.welcome .sug{padding:clamp(6px,1.1vh,10px) clamp(11px,2.6vw,16px)}
 }
