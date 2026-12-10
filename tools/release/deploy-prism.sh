@@ -84,15 +84,23 @@ if [ -z "$_livevj" ] || ! printf '%s' "$_livevj" | jq -e . >/dev/null 2>&1; then
   echo "FAIL: the live /version.json did not answer JSON, so there is no published build to compare $B against"; exit 1
 fi
 if [ "$_liveb" = "$B" ]; then
-  # Same bytes already live is a no-op for the upload, but not for the row: if the release the router
-  # reads was never published - a run that died between the upload and the release - the row would stay
-  # on an older build forever, and a green no-op is how nobody notices.
-  if gh release view "prism-web-$B" --repo "$REPO" >/dev/null 2>&1; then
-    echo "no-op: the site already publishes $B and prism-web-$B is published; nothing was deployed and no row was added"
+  # The build id is a hash of the web tree, and version.json is excluded from it. So a version bump on
+  # its own keeps the id and this branch fired as a no-op: the site kept advertising the old version
+  # while the tree said the new one, and the APK, cut from the tree, carried a number the site did not
+  # (1.0.119 packaged web 1.0.118). The version is a fact about the site too, so it is compared before
+  # the no-op, and a difference falls through to the version-file-only path below, which is built to
+  # upload exactly this case.
+  _livev="$(printf '%s' "$_livevj" | jq -r '.version // empty' 2>/dev/null || true)"
+  if [ -n "$_livev" ] && [ "$_livev" != "$PV" ]; then
+    echo "the site serves build $B at version $_livev and this tree is $PV: same bytes, different version, so this is a version-file-only deploy and not a no-op"
+    SKIP_UPLOAD=0
+  elif gh release view "prism-web-$B" --repo "$REPO" >/dev/null 2>&1; then
+    echo "no-op: the site already publishes $B at version $PV and prism-web-$B is published; nothing was deployed and no row was added"
     exit 0
+  else
+    echo "the site already serves $B but prism-web-$B was never published; skipping the upload and publishing the row for bytes that are already live"
+    SKIP_UPLOAD=1
   fi
-  echo "the site already serves $B but prism-web-$B was never published; skipping the upload and publishing the row for bytes that are already live"
-  SKIP_UPLOAD=1
 fi
 case "$_liveb" in
   v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f])
