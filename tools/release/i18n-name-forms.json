@@ -1,0 +1,331 @@
+{
+ "note": "Per-locale form the name takes, read from the values it appears in. translit: the name in the local script, safe to swap back to Latin. inflected: the name was translated into a native phrase carrying case endings, where a swap breaks the grammar, so it needs a pinned re-translation. case: the Latin name is already there with a case slip.",
+ "names": {
+  "Code Canvas": {
+   "am-ET": [
+    "የኮድ ካንቫስ",
+    "translit"
+   ],
+   "ar": [
+    "كود كانفس",
+    "translit"
+   ],
+   "ar-EG": [
+    "كود كانفس",
+    "translit"
+   ],
+   "ar-SA": [
+    "لوحة الشيفرة",
+    "inflected"
+   ],
+   "bn-BD": [
+    "কোড ক্যানভাস",
+    "translit"
+   ],
+   "ca-ES": [
+    "Llenç de codi",
+    "inflected"
+   ],
+   "ceb-PH": [
+    "Code canvas",
+    "case"
+   ],
+   "cs-CZ": [
+    "Kódové plátno",
+    "inflected"
+   ],
+   "cy-GB": [
+    "Cynfas cod",
+    "inflected"
+   ],
+   "da-DK": [
+    "Kodelærredet",
+    "inflected"
+   ],
+   "el-GR": [
+    "Καμβά κώδικα",
+    "inflected"
+   ],
+   "eo": [
+    "Kodtolo",
+    "inflected"
+   ],
+   "et-EE": [
+    "koodilõuend",
+    "inflected"
+   ],
+   "eu-ES": [
+    "Kode-oihanean",
+    "inflected"
+   ],
+   "fa-IR": [
+    "بوم کد",
+    "translit"
+   ],
+   "fi-FI": [
+    "Koodikangas",
+    "inflected"
+   ],
+   "fil-PH": [
+    "Code canvas",
+    "case"
+   ],
+   "ga-IE": [
+    "Chanbhás cóid",
+    "inflected"
+   ],
+   "gl-ES": [
+    "Lenzo de código",
+    "inflected"
+   ],
+   "gu-IN": [
+    "કોડ કેનવાસ",
+    "translit"
+   ],
+   "ha-NG": [
+    "Zanen code",
+    "inflected"
+   ],
+   "he-IL": [
+    "קנבס קוד",
+    "translit"
+   ],
+   "hi-IN": [
+    "कोड कैनवास",
+    "translit"
+   ],
+   "hr-HR": [
+    "Platnu za kod",
+    "inflected"
+   ],
+   "ht-HT": [
+    "Kanva kòd",
+    "inflected"
+   ],
+   "hu-HU": [
+    "Kódvászon",
+    "inflected"
+   ],
+   "hy-AM": [
+    "Կոդի կտավ",
+    "inflected"
+   ],
+   "id-ID": [
+    "Kanvas Kode",
+    "inflected"
+   ],
+   "ig-NG": [
+    "Kanvas koodu",
+    "inflected"
+   ],
+   "is-IS": [
+    "Kóðasvæðið",
+    "inflected"
+   ],
+   "ja-JP": [
+    "コードキャンバス",
+    "translit"
+   ],
+   "jv-ID": [
+    "Kanvas kode",
+    "inflected"
+   ],
+   "ka-GE": [
+    "კოდის ტილო",
+    "inflected"
+   ],
+   "kk-KZ": [
+    "Код кенебі",
+    "inflected"
+   ],
+   "km-KH": [
+    "ផ្ទាំងកូដ",
+    "translit"
+   ],
+   "kn-IN": [
+    "ಕೋಡ್ ಕ್ಯಾನ್ವಾಸ್",
+    "translit"
+   ],
+   "ko-KR": [
+    "코드 캔버스",
+    "translit"
+   ],
+   "ku-TR": [
+    "Tabloya kodê",
+    "inflected"
+   ],
+   "ky-KG": [
+    "Код кенеби",
+    "inflected"
+   ],
+   "la": [
+    "Tabula codicis",
+    "inflected"
+   ],
+   "lb-LU": [
+    "Code-Fläch",
+    "inflected"
+   ],
+   "lo-LA": [
+    "ແຜ່ນແຕ້ມໂຄດ",
+    "translit"
+   ],
+   "lt-LT": [
+    "Kodo drobė",
+    "inflected"
+   ],
+   "lv-LV": [
+    "Koda audekls",
+    "inflected"
+   ],
+   "mg-MG": [
+    "Lamba kaody",
+    "inflected"
+   ],
+   "mk-MK": [
+    "Платното за код",
+    "inflected"
+   ],
+   "ml-IN": [
+    "കോഡ് ക്യാൻവാസ്",
+    "translit"
+   ],
+   "mn-MN": [
+    "Код канвас",
+    "translit"
+   ],
+   "mr-IN": [
+    "कोड कॅनव्हास",
+    "translit"
+   ],
+   "ms-MY": [
+    "Kanvas kod",
+    "inflected"
+   ],
+   "mt-MT": [
+    "Kanvas tal-kodiċi",
+    "inflected"
+   ],
+   "nb-NO": [
+    "Kodelerret",
+    "inflected"
+   ],
+   "ne-NP": [
+    "कोड क्यानभास",
+    "translit"
+   ],
+   "nl-NL": [
+    "Codecanvas",
+    "inflected"
+   ],
+   "pa-IN": [
+    "ਕੋਡ ਕੈਨਵਸ",
+    "translit"
+   ],
+   "pl-PL": [
+    "Płótno kodu",
+    "inflected"
+   ],
+   "ps-AF": [
+    "کوډ کینوس",
+    "translit"
+   ],
+   "pt-PT": [
+    "Tela de código",
+    "inflected"
+   ],
+   "ro-RO": [
+    "Pânza de cod",
+    "inflected"
+   ],
+   "sd-PK": [
+    "ڪوڊ ڪنوس",
+    "translit"
+   ],
+   "si-LK": [
+    "කේත කැන්වස්",
+    "translit"
+   ],
+   "sk-SK": [
+    "Kódové plátno",
+    "inflected"
+   ],
+   "so-SO": [
+    "Koodhka Canvas",
+    "case"
+   ],
+   "sq-AL": [
+    "Kanavacën e kodit",
+    "inflected"
+   ],
+   "sr-RS": [
+    "Платно за код",
+    "inflected"
+   ],
+   "sv-SE": [
+    "Kodduken",
+    "inflected"
+   ],
+   "sw-KE": [
+    "Turubai ya Msimbo",
+    "inflected"
+   ],
+   "ta-IN": [
+    "கோட் கேன்வாஸ்",
+    "translit"
+   ],
+   "te-IN": [
+    "కోడ్ కాన్వాస్",
+    "translit"
+   ],
+   "tg-TJ": [
+    "Canva Code",
+    "case"
+   ],
+   "tk-TM": [
+    "Kod kanwasy",
+    "inflected"
+   ],
+   "tr-TR": [
+    "Kod Tuvali",
+    "inflected"
+   ],
+   "ug-CN": [
+    "كود Canvas",
+    "case"
+   ],
+   "uk-UA": [
+    "Полотно коду",
+    "inflected"
+   ],
+   "ur-PK": [
+    "کوڈ کینوس",
+    "translit"
+   ],
+   "vi-VN": [
+    "Bảng mã",
+    "inflected"
+   ],
+   "xh-ZA": [
+    "Khowudi yeCanvas",
+    "case"
+   ],
+   "yo-NG": [
+    "koodu Canvas",
+    "case"
+   ],
+   "zh-CN": [
+    "代码画布",
+    "translit"
+   ],
+   "zh-TW": [
+    "程式碼畫布",
+    "translit"
+   ],
+   "zu-ZA": [
+    "Ikhanvasi Yekhodi",
+    "inflected"
+   ]
+  }
+ }
+}

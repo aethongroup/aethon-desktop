@@ -112,4 +112,4 @@ else {
   console.log(`invariant findings: ${findings.length}` + (findings.length ? ' -> ' + Object.entries(byKind).map(([k, n]) => k + ' ' + n).join(', ') : ''));
   for (const f of findings.slice(0, 40)) console.log(`  ${f.tree}/${f.code} [${f.side}] ${f.kind}: ${JSON.stringify(f.key).slice(0, 34)} -> ${JSON.stringify(f.value).slice(0, 34)}`);
 }
-process.exit(findings.length ? 1 : 0);
+process.exitCode = findings.length ? 1 : 0;
