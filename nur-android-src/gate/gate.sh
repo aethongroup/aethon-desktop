@@ -320,6 +320,11 @@ else
 fi
 
 echo "--- quran: the page's own player, one ayah pressed, its clock against wall time"
+# What a green here means, and what it does not: the player's clock advanced while wall time passed, so
+# the control is wired to a player that is decoding. It does not mean a person heard a recitation - an
+# emulator with no audio device cannot say that, which is why the clock is the measurement. And this row
+# needs the emulator to reach everyayah.com for a surah the APK does not carry: with no network it reads
+# NOT MEASURED, never green, and a green must not later be read as "recitation was heard".
 # The story row above proves the APK can decode a file it carries. It does not prove the page's own
 # player is wired to a control a person presses, and 48663065620 never reached a story screen at all.
 # This row walks the route that run stopped on - the Quran tile, the first surah, the first ayah's own
@@ -384,6 +389,7 @@ if [ -n "$QPLAY" ]; then
     echo "NOT MEASURED: the player reported a source but not two clock readings, so nothing here measures playback"
   elif [ "$(awk -v a="$A" -v w="$W" 'BEGIN{print (a>=1500 && w>0)?1:0}')" = 1 ]; then
     echo "PASS: the player's clock moved ${A}ms while ${W}ms of wall time passed, from ${QSRC:-no src reported}"
+    echo "      that is the player advancing, not a person hearing it - this row measures the clock, because an emulator with no audio device has nothing else to offer"
   elif [ "$(awk -v w="$W" 'BEGIN{print (w>=3000)?1:0}')" = 1 ]; then
     fail "the player held a source and its clock did not move: ${A}ms of audio in ${W}ms of wall time, from ${QSRC:-no src reported}"
   else
@@ -396,7 +402,7 @@ else
   elif [ -n "$(grep -E 'probe=player=waiting' "$LOG" | tail -1)" ]; then
     fail "the ayah's listen button was pressed and the player took a source, but it never started: $(grep -E 'probe=player=waiting' "$LOG" | tail -1)"
   else
-    echo "NOT MEASURED: the page's player never took a source after an ayah was pressed, so there was nothing to measure. What the page said instead:"
+    echo "NOT MEASURED: the page's player never took a source after an ayah was pressed - on a run with no network that is expected for a surah the APK does not carry - so there was nothing to measure. What the page said instead:"
     grep -E "probe=player|probe=audio" "$LOG" | tail -4 || true
   fi
 fi
