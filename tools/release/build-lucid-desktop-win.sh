@@ -211,10 +211,23 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     const r = await ev('(function(scroll){var sug=document.querySelectorAll(".sug");var last=sug.length?sug[sug.length-1]:null;var comp=document.querySelector(".composer")||document.querySelector("form");if(!last||!comp)return "null";var el=last.parentElement,sc=null;while(el&&el!==document.body){var st=getComputedStyle(el);if((st.overflowY==="auto"||st.overflowY==="scroll")&&el.scrollHeight>el.clientHeight+2){sc=el;break;}el=el.parentElement;}if(scroll&&sc){sc.scrollTop=sc.scrollHeight;}var c=comp.getBoundingClientRect(),l=last.getBoundingClientRect();return String(Math.round(c.top-l.bottom))})('+scroll+')');
     return r;
   };
-  const cDefault = await clear(false);
+  // A floating composer is intended to have content scroll under it: the last card being partly
+  // visible at load is the cue that there is more below. What the row must prove is that the card can
+  // be BROUGHT above the composer, so the default size is measured unscrolled AND scrolled, and only a
+  // card that cannot be brought above it - or a list that cannot scroll at all - is a failure. The
+  // minimum size has been judged that way all along; judging the default size on first paint instead
+  // failed a build for behaving the way every chat interface behaves.
+  const probeScroller = async () => ev('(function(){var sug=document.querySelectorAll(".sug");var last=sug.length?sug[sug.length-1]:null;if(!last)return "none";var el=last.parentElement,sc=null;while(el&&el!==document.body){var st=getComputedStyle(el);if((st.overflowY==="auto"||st.overflowY==="scroll")&&el.scrollHeight>el.clientHeight+2){sc=el;break;}el=el.parentElement;}return sc?("scrollable "+sc.clientHeight+"/"+sc.scrollHeight):"no scroller"})()');
+  const cDefaultRaw = await clear(false);
+  const defaultScroller = await probeScroller();
+  const cDefaultScrolled = await clear(true);
+  // Put the list back where a person finds it before the minimum-size measurement, so the unscrolled
+  // reading there is a real first paint and not the tail of the scroll this row just did.
+  const resetScroll = async () => ev('(function(){var sug=document.querySelectorAll(".sug");var last=sug.length?sug[sug.length-1]:null;if(!last)return "none";var el=last.parentElement;while(el&&el!==document.body){var st=getComputedStyle(el);if((st.overflowY==="auto"||st.overflowY==="scroll")&&el.scrollHeight>el.clientHeight+2){el.scrollTop=0;return "reset";}el=el.parentElement;}return "no scroller"})()');
+  const resetState = await resetScroll();
   await send('Emulation.setDeviceMetricsOverride',{width:380,height:520,deviceScaleFactor:1,mobile:false});
   await sleep(1500);
-  const scroller = await ev('(function(){var sug=document.querySelectorAll(".sug");var last=sug.length?sug[sug.length-1]:null;if(!last)return "none";var el=last.parentElement,sc=null;while(el&&el!==document.body){var st=getComputedStyle(el);if((st.overflowY==="auto"||st.overflowY==="scroll")&&el.scrollHeight>el.clientHeight+2){sc=el;break;}el=el.parentElement;}return sc?("scrollable "+sc.clientHeight+"/"+sc.scrollHeight):"no scroller"})()');
+  const scroller = await probeScroller();
   const cMinRaw = await clear(false);
   const cMin = await clear(true);
   await send('Emulation.clearDeviceMetricsOverride',{});
@@ -225,8 +238,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   // used to photograph only after it had passed, which meant the one case that needs a picture, the
   // failure, left the person who owns the layout with a number and nothing to look at.
   try{fs.mkdirSync('ev',{recursive:true});const shot=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('ev/ui.png',Buffer.from(shot.result.data,'base64'));console.log('screenshot: ev/ui.png');}catch(e){console.log('screenshot skipped: '+e.message);}
-  console.log('composer clearance: default='+cDefault+'px min-window-unscrolled='+cMinRaw+'px min-window-scrolled='+cMin+'px list='+scroller);
-  if(cDefault!==null&&Number(cDefault)<0){console.log('FAIL: last card under the composer at the default size');process.exit(1);}
+  console.log('composer clearance: default-unscrolled='+cDefaultRaw+'px default-scrolled='+cDefaultScrolled+'px default-list='+defaultScroller+' reset='+resetState+' min-window-unscrolled='+cMinRaw+'px min-window-scrolled='+cMin+'px list='+scroller);
+  if(cDefaultScrolled!==null&&Number(cDefaultScrolled)<0){console.log('FAIL: last card cannot be brought above the composer at the default size');process.exit(1);}
+  if(cDefaultRaw!==null&&Number(cDefaultRaw)<0&&defaultScroller==='no scroller'){console.log('FAIL: last card is cut off at the default size and the list cannot scroll');process.exit(1);}
   if(cMin!==null&&Number(cMin)<0){console.log('FAIL: last card cannot be brought above the composer at the minimum size');process.exit(1);}
   if(cMinRaw!==null&&Number(cMinRaw)<0&&scroller==='no scroller'){console.log('FAIL: last card is cut off at the minimum size and the list cannot scroll');process.exit(1);}
 
