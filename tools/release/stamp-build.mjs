@@ -117,11 +117,17 @@ if (!/^(v[0-9a-f]{7}|none)$/.test(server)) { console.error(`FAIL [stamp-build]: 
  * copy here: one definition, in one file. */
 const idDef = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), 'prism', '--current-def'], { encoding: 'utf8' }).trim();
 if (!/^[0-9]+$/.test(idDef)) { console.error(`FAIL [stamp-build]: build-id.py reported the id definition as ${JSON.stringify(idDef)}, which is not a number`); process.exit(1); }
-const version = { product: 'prism', build, version: productVersion, commit: buildCommit, server, id_def: Number(idDef) };
+/* The field that records the source commit is called source_commit, not commit, and the build id is the
+ * only identity in this file. Two builds of one payload record different source commits, so a reader who
+ * took the old name for identity concluded two different payloads had been served (the store lane hit
+ * exactly that on v0f12550). The writer refuses to emit the old name so the next product cannot
+ * reintroduce it by copying this template. */
+const version = { product: 'prism', build, version: productVersion, source_commit: buildCommit, server, id_def: Number(idDef) };
+if ('commit' in version) { console.error('FAIL [stamp-build]: version.json would carry a field called commit; the source commit is recorded as source_commit and the build id is the identity'); process.exit(1); }
 const versionPath = path.join(out, 'version.json');
 fs.writeFileSync(versionPath, JSON.stringify(version, null, 2) + '\n');
 const reread = JSON.parse(fs.readFileSync(versionPath, 'utf8'));
-if (reread.build !== build || reread.product !== 'prism' || reread.version !== productVersion || reread.commit !== buildCommit || reread.server !== server || reread.id_def !== Number(idDef)) {
+if (reread.build !== build || reread.product !== 'prism' || reread.version !== productVersion || reread.source_commit !== buildCommit || reread.server !== server || reread.id_def !== Number(idDef) || 'commit' in reread) {
   console.error(`FAIL [stamp-build]: version.json reads ${JSON.stringify(reread)}, expected build ${build}`);
   process.exit(1);
 }
