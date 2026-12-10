@@ -47,6 +47,12 @@ run_case bogus 'row PASS "$(inp "launch log:maybe")" x' >"$TMP/out3.txt"
 grep -q 'launch log: ?maybe? (a row must say read or refused)' "$TMP/out3.txt" \
   || { echo "FAIL: inp() passed a state that is neither read nor refused"; cat "$TMP/out3.txt"; fail=1; }
 
+# 3b. the pairs may be written with commas between them, as a reader would: bash hands the first one
+# over as "a:read," and run 48486379076 printed that as "?read,? (a row must say read or refused)"
+run_case commas 'row PASS "$(inp "launch log:read", "shell marker:refused")" x' >"$TMP/out3b.txt"
+grep -q '\[launch log: read, shell marker: refused\]' "$TMP/out3b.txt" \
+  || { echo "FAIL: a comma between the pairs was read as part of the state"; cat "$TMP/out3b.txt"; fail=1; }
+
 # 4. every call site in run.sh passes a bracket
 TOTAL=$(grep -cE '(^|[[:space:]])row (PASS|FAIL|COULD-NOT-MEASURE|COULD-NOT-RUN|NOT-APPLICABLE) ' "$SRC" || true)
 WITH=$(grep -cE '(^|[[:space:]])row (PASS|FAIL|COULD-NOT-MEASURE|COULD-NOT-RUN|NOT-APPLICABLE) "\$\(inp ' "$SRC" || true)

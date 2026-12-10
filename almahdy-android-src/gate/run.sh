@@ -218,6 +218,7 @@ VERDICT_STATE=""
 inp() {  # inp NAME:STATE ... -> the bracket a row prints before its sentence
   local out="" pair name state
   for pair in "$@"; do
+    pair=${pair%,}   # a call may write the pairs as "a:read", "b:refused": bash hands over "a:read,"
     name=${pair%:*}; state=${pair##*:}
     case "$state" in
       read|refused) ;;
@@ -914,7 +915,19 @@ while [ "$CR_WAITS" -lt 60 ]; do
   sleep 0.25
 done
 adb logcat -d -s "$CR_TAG" >/tmp/cr-log.txt 2>/dev/null || true
-echo "content-ready: waited ${CR_WAITS} x 250 ms for the reveal line"
+# The reveal is not the end of the evidence. A cap-ended opening ends before the page has said
+# anything, so the page's own markers can land after it, and a log read taken at the reveal calls them
+# absent: run 48486379076 read at 44.478 with the page's own boot beginning at 43.788. Keep reading
+# until both markers are there or the wait runs out, and say how long that was.
+CR_MARK_WAIT=${CR_MARK_WAIT:-6}
+CR_MW=0
+while [ "$CR_MW" -lt $((CR_MARK_WAIT * 4)) ]; do
+  if grep -qE 'shell ready ms=[0-9]+' /tmp/cr-log.txt 2>/dev/null && grep -qE 'data ready ms=[0-9]+' /tmp/cr-log.txt 2>/dev/null; then break; fi
+  CR_MW=$((CR_MW + 1))
+  sleep 0.25
+  adb logcat -d -s "$CR_TAG" >/tmp/cr-log.txt 2>/dev/null || true
+done
+echo "content-ready: waited ${CR_WAITS} x 250 ms for the reveal line, then ${CR_MW} x 250 ms for the page's own markers (bound ${CR_MARK_WAIT} s)"
 grep -E 'pagepaint ms=|page painted ms=|shell ready ms=|data ready ms=|page shown at the cap|platform splash is released|cover fade starts|splash held until|probe=page build|probe=shellReady|probe=shell signal|probe=drawShell' /tmp/cr-log.txt | sed 's/^/content-ready: /' || true
 CR_NUM() { grep -m1 -oE "$1" /tmp/cr-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
 # The page now signals twice: the shell (its own frame on screen, which is what the wrapper reveals
@@ -1002,7 +1015,7 @@ elif [ "$(anr_state)" = "UNREAD" ]; then
 elif [ "$(anr_state)" = "VOIDS" ]; then
   row COULD-NOT-MEASURE "$(inp "launch log:read", "ANR state:read")" "the data marker: the app raised an ANR while the strip was loading the device, so this launch was not measured - the state's arrival is printed above (data ${CR_DATA_SHOW}, shell ${CR_READY_SHOW}) and is not judged"
 elif [ -z "$CR_DATA" ]; then
-  row FAIL "$(inp "launch log:refused")" "the data marker: the page never said the state had landed (no 'data ready ms=' line in 15 s), so either the state never arrived or the page stopped before rendering it. The shell was up at ${CR_READY_SHOW}, so the opening is over either way and the app is on screen with its frame and nothing in it"
+  row FAIL "$(inp "launch log:refused")" "the data marker: the page never said the state had landed (no 'data ready ms=' line in the ${CR_MARK_WAIT} s this row kept reading after the opening ended), so either the state never arrived or the page stopped before rendering it. The shell was up at ${CR_READY_SHOW}, so the opening is over either way and the app is on screen with its frame and nothing in it"
 elif [ -z "$CR_READY" ]; then
   row COULD-NOT-MEASURE "$(inp "launch log:read", "shell marker:refused")" "the data marker: the state landed at ${CR_DATA} ms but the log carried no shell line, so the order of the two markers cannot be judged"
 elif [ "$CR_DATA" -lt "$CR_READY" ]; then
@@ -1023,7 +1036,14 @@ while [ "$CR_CAP_WAITS" -lt 60 ]; do
   sleep 0.25
 done
 adb logcat -d -s "$CR_TAG" >/tmp/cr-cap-log.txt 2>/dev/null || true
-echo "content-ready cap: waited ${CR_CAP_WAITS} x 250 ms for the reveal line"
+CP_MW=0
+while [ "$CP_MW" -lt $((CR_MARK_WAIT * 4)) ]; do
+  if grep -qE 'shell ready ignored by request ms=[0-9]+' /tmp/cr-cap-log.txt 2>/dev/null; then break; fi
+  CP_MW=$((CP_MW + 1))
+  sleep 0.25
+  adb logcat -d -s "$CR_TAG" >/tmp/cr-cap-log.txt 2>/dev/null || true
+done
+echo "content-ready cap: waited ${CR_CAP_WAITS} x 250 ms for the reveal line, then ${CP_MW} x 250 ms for the suppressed signal"
 grep -E 'shell ready ignored by request|data ready ms=|page shown at the cap|platform splash is released|cover fade starts|probe=page build|probe=shellReady|probe=shell signal|probe=drawShell' /tmp/cr-cap-log.txt | sed 's/^/content-ready cap: /' || true
 CP_NUM() { grep -m1 -oE "$1" /tmp/cr-cap-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
 CP_IGNORED=$(CP_NUM 'shell ready ignored by request ms=[0-9]+')
