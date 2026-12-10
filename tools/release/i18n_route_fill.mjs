@@ -65,6 +65,12 @@ const skip = new Set(skipFile ? JSON.parse(fs.readFileSync(skipFile, 'utf8')) : 
    would leave whole locales English - they are translated and then checked for the name. */
 const brandCheck = (k, out) => { for (const b of k.match(/[A-Z]{3,}/g) || []) if (!out.includes(b)) return true; return false; };
 const refuses = (k, out) => k.length < 2 || !/[A-Za-z]/.test(k) || (k.length <= 3 && out.length > Math.max(6, k.length * 3));
+/* How many strings go in one request. The worker takes up to 200 per call and answers them at its own
+   concurrency, so batch size is purely how many Worker requests a fill costs: at 10 a full pack run was
+   thousands of requests, about a quarter of the account's daily quota on 2026-12-10. 40 is the default
+   because it is a 4x cut that keeps a single request well inside a client timeout; --batch=N raises it
+   for a fast route. */
+const BATCH = Math.min(200, Math.max(1, Number((process.argv.find((a) => a.startsWith('--batch=')) || '').split('=')[1]) || 40));
 for (const code of (list.length ? list : codes)) {
   if (only.length && !only.includes(code)) continue;
   const p = `${dir}/${code}.${kind}`;
@@ -75,9 +81,9 @@ for (const code of (list.length ? list : codes)) {
   if (!keys.length) continue;
   let text = fs.readFileSync(p, 'utf8');
   let filled = 0; const slp = []; const kept = [];
-  for (let i = 0; i < keys.length; i += 10) {
+  for (let i = 0; i < keys.length; i += BATCH) {
     if (Date.now() > deadline) { console.log(`STOPPED at budget in ${code} after ${filled} fills`); break; }
-    const batch = keys.slice(i, i + 10);
+    const batch = keys.slice(i, i + BATCH);
     const endpoint = route === 'translate' ? '/translate' : '/translate-instruct';
     const payload = route === 'translate'
       ? { strings: batch, source: 'en', target: code }

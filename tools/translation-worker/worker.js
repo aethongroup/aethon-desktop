@@ -441,13 +441,47 @@ function wantConcurrency(body, fallback) {
 }
 
 
+/* One datapoint per request, so the caller of this worker can be named instead of inferred. On
+   2026-12-10 this script took 11,778 requests and nothing recorded who asked; the hourly shape said
+   "a batch job" and no more. Same shape as the download router's dl_requests: route, status, user
+   agent, country, ASN and the caller's address in the last blob, sampled so a fill cannot spend the
+   analytics quota it is meant to save. */
+const TR_SAMPLE = 5;
+function record(env, request, res, started) {
+  const a = env && env.TR_ANALYTICS;
+  if (!a || typeof a.writeDataPoint !== "function") return;
+  let u;
+  try { u = new URL(request.url); } catch (e) { return; }
+  const route = u.pathname === "/health" ? "/health" : u.pathname === "/translate" ? "/translate" : u.pathname === "/translate-instruct" ? "/translate-instruct" : "/other";
+  if (route !== "/other" && Math.random() * TR_SAMPLE >= 1) return;
+  const cf = request.cf || {};
+  a.writeDataPoint({
+    indexes: [route],
+    blobs: [
+      route,
+      String(request.method || ""),
+      String((res && res.status) || 0),
+      String(request.headers.get("user-agent") || "").slice(0, 120),
+      String(cf.country || request.headers.get("cf-ipcountry") || "").slice(0, 4),
+      String(cf.asn || "").slice(0, 12),
+      String(cf.colo || "").slice(0, 8),
+      String(request.headers.get("cf-connecting-ip") || "").slice(0, 45),
+    ],
+    doubles: [route === "/other" ? 1 : TR_SAMPLE, Date.now() - started],
+  });
+}
+
 export default {
   async fetch(request, env) {
+    const started = Date.now();
+    let res;
     try {
-      return await handle(request, env);
+      res = await handle(request, env);
     } catch (e) {
-      return json({ error: "worker_exception", message: String(e && e.stack ? e.stack.split("\n")[0] : e) }, 500);
+      res = json({ error: "worker_exception", message: String(e && e.stack ? e.stack.split("\n")[0] : e) }, 500);
     }
+    try { record(env, request, res, started); } catch (e) { /* analytics must never fail a request */ }
+    return res;
   },
 };
 

@@ -169,6 +169,6 @@ curl -X PUT "https://api.cloudflare.com/client/v4/accounts/958e5017e0e74e6858938
   -F 'worker.js=@worker.js;type=application/javascript+module'
 ```
 
-`meta.json` is `{"main_module":"worker.js","compatibility_date":"2026-01-01","bindings":[{"type":"ai","name":"AI"}]}`.
+`meta.json` is `{"main_module":"worker.js","compatibility_date":"2026-01-01","bindings":[{"type":"ai","name":"AI"},{"type":"analytics_engine","name":"TR_ANALYTICS","dataset":"tr_requests"}]}`. The analytics binding is what names this worker's callers: one datapoint per request, sampled one in five on the routes, with the caller's address in the last blob.
 The workers.dev route must be enabled once per script: `POST /accounts/<id>/workers/scripts/datum-tr/subdomain`
 with `{"enabled":true,"previews_enabled":false}`.
