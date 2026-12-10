@@ -197,7 +197,7 @@ window.LUCIDTR["zh-TW"] = {
  "Sound is blocked. Tap the screen and try again": "聲音被封鎖了。點一下螢幕再試一次",
  "Download app": "下載應用程式",
  "Install app": "安裝應用程式",
- "Code Canvas": "程式繪圖區",
+ "Code Canvas": "Code Canvas",
  "Code": "程式碼",
  "Split": "分割",
  "Run": "執行",

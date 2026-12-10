@@ -195,7 +195,7 @@ window.LUCIDTR["gu-IN"] = {
  "Sound is blocked. Tap the screen and try again": "અવાજ અવરોધિત. સ્ક્રીન પર ટેપ કરીને ફરી પ્રયાસ કરો",
  "Download app": "એપ ડાઉનલોડ કરો",
  "Install app": "એપ ઇન્સ્ટોલ કરો",
- "Code Canvas": "કોડ કેનવાસ",
+ "Code Canvas": "Code Canvas",
  "Code": "કોડ",
  "Split": "વિભાજિત કરો",
  "Run": "ચલાવો",

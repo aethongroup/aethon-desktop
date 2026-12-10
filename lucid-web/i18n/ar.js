@@ -192,7 +192,7 @@ window.LUCIDTR["ar"] = {
  "Sorry, image generation is busy right now. Try again in a moment.": "آسف، توليد الصور مشغول دلوقتي. جرّب تاني بعد لحظة.",
  "Sound is blocked. Tap the screen and try again": "الصوت محجوب. اضغط على الشاشة وجرّب تاني",
  "Download app": "نزّل التطبيق",
- "Code Canvas": "قنفسة الكود",
+ "Code Canvas": "Code Canvas",
  "Code": "كود",
  "Split": "تقسيم",
  "Run": "تشغيل",

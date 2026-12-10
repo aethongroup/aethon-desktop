@@ -192,7 +192,7 @@ window.LUCIDTR["pa-IN"] = {
  "Sound is blocked. Tap the screen and try again": "ਧੁਨੀ ਬਲੌਕ ਹੈ। ਸਕ੍ਰੀਨ 'ਤੇ ਟੈਪ ਕਰੋ ਅਤੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ",
  "Download app": "ਐਪ ਡਾਊਨਲੋਡ ਕਰੋ",
  "Install app": "ਐਪ ਸਥਾਪਿਤ ਕਰੋ",
- "Code Canvas": "ਕੋਡ ਕੈਨਵਸ",
+ "Code Canvas": "Code Canvas",
  "Code": "ਕੋਡ",
  "Split": "ਵੰਡ",
  "Run": "ਚਲਾਓ",

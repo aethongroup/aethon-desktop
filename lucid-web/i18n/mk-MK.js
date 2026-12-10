@@ -195,7 +195,7 @@ window.LUCIDTR["mk-MK"] = {
  "Sound is blocked. Tap the screen and try again": "Звукот е блокиран. Допри го екранот и пробај повторно",
  "Download app": "Преземи апликација",
  "Install app": "Инсталирај апликација",
- "Code Canvas": "Кодот на канабисот",
+ "Code Canvas": "Code Canvas",
  "Code": "Код",
  "Split": "Поделба",
  "Run": "Изврши",

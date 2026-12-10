@@ -195,7 +195,7 @@ window.LUCIDTR["el-GR"] = {
  "Sound is blocked. Tap the screen and try again": "Ο ήχος είναι αποκλεισμένος. Πάτησε την οθόνη και δοκίμασε ξανά",
  "Download app": "Λήψη εφαρμογής",
  "Install app": "Εγκατάσταση εφαρμογής",
- "Code Canvas": "Κανβάς Κώδικα",
+ "Code Canvas": "Code Canvas",
  "Code": "Κώδικας",
  "Split": "Διαίρεση",
  "Run": "Εκτέλεση",

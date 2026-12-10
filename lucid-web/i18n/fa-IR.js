@@ -197,7 +197,7 @@ window.LUCIDTR["fa-IR"] = {
  "Sound is blocked. Tap the screen and try again": "صدا مسدود است. روی صفحه بزنید و دوباره امتحان کنید",
  "Download app": "دانلود برنامه",
  "Install app": "نصب برنامه",
- "Code Canvas": "کد کانوس",
+ "Code Canvas": "Code Canvas",
  "Code": "کد",
  "Split": "تقسیم",
  "Run": "اجرا",

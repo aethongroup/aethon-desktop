@@ -195,7 +195,7 @@ window.LUCIDTR["mr-IN"] = {
  "Sound is blocked. Tap the screen and try again": "आवाज ब्लॉक झाला. स्क्रीन टॅप करा आणि पुन्हा प्रयत्न करा",
  "Download app": "अ‍ॅप डाउनलोड करा",
  "Install app": "अ‍ॅप इंस्टॉल करा",
- "Code Canvas": "कॅन्सर कोड",
+ "Code Canvas": "Code Canvas",
  "Code": "कोड",
  "Split": "विभाजित करा",
  "Run": "चालवा",

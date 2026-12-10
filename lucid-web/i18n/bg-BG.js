@@ -192,7 +192,7 @@ window.LUCIDTR["bg-BG"] = {
  "Sound is blocked. Tap the screen and try again": "Звукът е блокиран. Докоснете екрана и опитайте отново",
  "Download app": "Изтеглете приложението",
  "Install app": "Инсталирайте приложението",
- "Code Canvas": "Кодов канвас",
+ "Code Canvas": "Code Canvas",
  "Code": "Код",
  "Split": "Сплит",
  "Run": "Бягай",

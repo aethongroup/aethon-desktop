@@ -195,7 +195,7 @@ window.LUCIDTR["kk-KZ"] = {
  "Sound is blocked. Tap the screen and try again": "Дыбыс бұғатталған. Экранды басып, қайта көріңіз",
  "Download app": "Қолданбаны жүктеу",
  "Install app": "Қолданбаны орнату",
- "Code Canvas": "Күндізгі код",
+ "Code Canvas": "Code Canvas",
  "Code": "Код",
  "Split": "Бөлу",
  "Run": "Іске қосу",

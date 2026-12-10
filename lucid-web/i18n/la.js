@@ -195,7 +195,7 @@ window.LUCIDTR["la"] = {
  "Sound is blocked. Tap the screen and try again": "Vox interclusa. Tange tabulam et iterum tenta",
  "Download app": "Applicationem deprime",
  "Install app": "Applicationem installe",
- "Code Canvas": "Canvas Codicum",
+ "Code Canvas": "Code Canvas",
  "Code": "Codex",
  "Split": "Divide",
  "Run": "Curre",

@@ -216,7 +216,7 @@ window.LUCIDTR["km-KH"] = {
  "Print / PDF": "បោះពុម្ព / PDF",
  "Save code": "រក្សាទុកកូដ",
  "Audio": "សំឡេង",
- "Reflex": "យោបល់",
+ "Reflex": "Reflex",
  "Smart XO": "Smart XO",
  "Memory": "អង្គចងចាំ",
  "New project name": "ឈ្មោះគម្រោងថ្មី",

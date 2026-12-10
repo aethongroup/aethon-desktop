@@ -192,7 +192,7 @@ window.LUCIDTR["bn-BD"] = {
  "Sound is blocked. Tap the screen and try again": "সাউন্ড অবরুদ্ধ। পর্দায় আলতো চাপুন এবং আবার চেষ্টা করুন",
  "Download app": "অ্যাপ ডাউনলোড করুন",
  "Install app": "অ্যাপ ইনস্টল করুন",
- "Code Canvas": "ক্যানভাস কোড",
+ "Code Canvas": "Code Canvas",
  "Code": "কোড",
  "Split": "বিভক্ত",
  "Run": "চালান",
