@@ -119,17 +119,11 @@ function noBuildMessage(product, os) {
 // for any retired platform whose newest release carries a matching asset.
 var RETIRED = {};
 
-// A tag family that is history and will never get a route. The AETHON-branded desktop packages
-// (v1.5.0 .. v1.8.0) shipped before the products were named, nothing resolves those tags any more, and
-// they carry real installers - so an orphan check has to know they are deliberate history rather than a
-// package that lost its route. Listed by shape, not by date: a date-scoped exemption starts passing a
-// new orphan the moment it is old enough.
-var RETIRED_TAG_FAMILIES = [
-  { match: /^v\d+\.\d+\.\d+$/, why: 'the AETHON-branded desktop packages before the products were named' },
-  { match: /^aethon(-hub)?-v/, why: 'the AETHON hub and desktop tags from before the DATUM rename' },
-  { match: /^omniverse-desktop-v/, why: 'CORTEX desktop tags from before they were renamed cortex-desktop-v' },
-  { match: /^(eon|lucid|forge|prism|ident|sentrix|nur|orion|cortex|almahdy|redline)-v\d/, why: 'bare product-v desktop tags from before the platform was part of the tag' }
-];
+// The retired tag families live in ./tag-families.js, not here. They were declared in this file and
+// never read by the fetch handler - only by tools/release/derive-downloads.mjs through an export shim -
+// so wrangler's bundler correctly dropped them from the deployed script, and the readback that compares
+// the deployed bundle's string literals against this file's could never pass. Moving them out is the
+// honest fix: the list is data for the generator, not part of the router's program.
 
 function retiredFor(product, os) {
   var r = RETIRED[product];

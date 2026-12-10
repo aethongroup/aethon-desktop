@@ -53,12 +53,16 @@ const src = readFileSync(ROUTER, 'utf8');
 const already = new Set([...src.matchAll(/^export\s*\{([^}]*)\}/gm)]
   .flatMap((m) => m[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop()))
   .filter(Boolean));
-const want = ['PRODUCTS', 'ALIASES', 'PLATFORMS', 'NO_BUILD_REASON', 'RETIRED', 'RETIRED_TAG_FAMILIES', 'canonical',
+const want = ['PRODUCTS', 'ALIASES', 'PLATFORMS', 'NO_BUILD_REASON', 'RETIRED', 'canonical',
   'familyMatch', 'prefixesFor', 'scoreAsset', 'bestAsset', 'repoFor', 'routerUrl'];
 const shim = src + `\nexport { ${want.filter((n) => !already.has(n)).join(', ')} };\n`;
 const shimPath = join(tmpdir(), 'dl-router-shim-' + process.pid + '.mjs');
 writeFileSync(shimPath, shim);
 const R = await import(pathToFileURL(shimPath).href);
+// The retired tag families are generator data, not part of the router's program: they live in their
+// own module so the deployed bundle and worker.js can be compared literal for literal (see the header
+// of tag-families.js for what that cost).
+const { RETIRED_TAG_FAMILIES } = await import(pathToFileURL(resolve(HERE, 'datum-dl-worker/tag-families.mjs')).href);
 rmSync(shimPath, { force: true });
 
 // ---- publish time is not version order: the monotonic publish guard --------------------------------
@@ -292,7 +296,7 @@ for (const repo of repos) feeds[repo] = await feed(repo);
 // claimed by some product's desk or mac family, or be a family the router has retired on purpose.
 {
   const DESKTOP_ASSET = /\.(exe|dmg|AppImage|deb)$/i;
-  const retired = (tag) => (R.RETIRED_TAG_FAMILIES || []).some((f) => f.match.test(String(tag)));
+  const retired = (tag) => (RETIRED_TAG_FAMILIES || []).some((f) => f.match.test(String(tag)));
   const unclaimed = [];
   const skippedRetired = [];
   for (const [repo, rels] of Object.entries(feeds)) {
