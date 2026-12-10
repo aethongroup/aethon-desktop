@@ -326,6 +326,39 @@ jobs:
               json.dump(ident, f, indent=1, sort_keys=True)
           print("build identity stamped: " + json.dumps(ident, sort_keys=True))
           PY
+      # The app carries a second answer to "what version is this" in assets/version.json, and until now it
+      # was copied straight out of the payload: PRISM-Android-1.0.120 shipped a version.json reading
+      # 1.0.118 / v474fb34 / cddf3240 while its identity said 1.0.120 / v54f09a4 (found 10 Dec 2026 by
+      # measuring the APK against the live site). Nothing read it, which is why nothing caught it. It is
+      # written here from the same run facts as the identity, so the two cannot disagree, and the tree's
+      # own copy is a placeholder so no stale numbers can leak through a payload either.
+      - name: The app's version file is written from this run, not copied from the payload
+        shell: bash
+        run: |
+          set -e
+          A=prism-android-src/app/src/main/assets
+          test -f "$A/build-identity.json" || { echo "FAIL: the identity was not stamped, so there is nothing to write version.json from"; exit 1; }
+          SERVER=$(jq -r '.server // empty' "$A/version.json" 2>/dev/null || true)
+          case "$SERVER" in ""|null|unstamped) SERVER="v1e25575" ;; esac
+          python3 - "$A" "$SERVER" <<'PY'
+          import json, sys
+          a, server = sys.argv[1:3]
+          ident = json.load(open(a + "/build-identity.json"))
+          v = {
+              "product": ident["product"],
+              "build": ident["build"],
+              "version": ident["versionName"],
+              "source_commit": ident["commit"],
+              "server": server,
+              "id_def": 2,
+          }
+          with open(a + "/version.json", "w") as f:
+              json.dump(v, f, indent=2)
+              f.write("\n")
+          print("version.json written from the identity: " + json.dumps(v, sort_keys=True))
+          PY
+          jq -e --slurpfile i "$A/build-identity.json" '.build==$i[0].build and .version==$i[0].versionName and .source_commit==$i[0].commit and .product==$i[0].product' "$A/version.json" >/dev/null \
+            || { echo "FAIL: assets/version.json disagrees with assets/build-identity.json"; cat "$A/version.json"; exit 1; }
       - name: Build the APK
         shell: bash
         id: build
@@ -418,6 +451,23 @@ jobs:
           unzip -q -o "$APK" 'assets/*' -d /tmp/rb
           test -f /tmp/rb/assets/index.html || { echo "FAIL: the APK carries no assets/index.html"; exit 1; }
           grep -q "https://datumhq.pages.dev/datum-account.js" /tmp/rb/assets/index.html || { echo "FAIL: the APK's index.html does not load the shared account script"; exit 1; }
+          # One artefact, one answer. Every version-bearing file inside the APK is read out of the packaged
+          # bytes and compared to build-identity.json, and the meta stamp to the same id: a cut that refreshes
+          # two of the three is exactly how 1.0.120 shipped web 1.0.118 in version.json.
+          test -f /tmp/rb/assets/version.json || { echo "FAIL: the APK carries no assets/version.json, so it cannot say which version it is"; exit 1; }
+          test -f /tmp/rb/assets/build-identity.json || { echo "FAIL: the APK carries no assets/build-identity.json"; exit 1; }
+          _vj=$(jq -c . /tmp/rb/assets/version.json) || { echo "FAIL: assets/version.json inside the APK is not JSON"; exit 1; }
+          _ij=$(jq -c . /tmp/rb/assets/build-identity.json) || { echo "FAIL: assets/build-identity.json inside the APK is not JSON"; exit 1; }
+          _vb=$(printf '%s' "$_vj" | jq -r '.build'); _vv=$(printf '%s' "$_vj" | jq -r '.version'); _vc=$(printf '%s' "$_vj" | jq -r '.source_commit')
+          _ib=$(printf '%s' "$_ij" | jq -r '.build'); _iv=$(printf '%s' "$_ij" | jq -r '.versionName'); _ic=$(printf '%s' "$_ij" | jq -r '.commit')
+          _meta=$(grep -o 'name="build" content="[^"]*"' /tmp/rb/assets/index.html | head -1 | sed 's/.*content="//;s/"$//')
+          echo "APK version.json: build $_vb version $_vv commit ${_vc:0:8} | identity: build $_ib version $_iv commit ${_ic:0:8} | meta $_meta"
+          test "$_vb" = "$_ib" || { echo "FAIL: the APK's version.json says build $_vb but its build-identity.json says $_ib"; exit 1; }
+          test "$_vv" = "$_iv" || { echo "FAIL: the APK's version.json says version $_vv but its build-identity.json says $_iv"; exit 1; }
+          test "$_vc" = "$_ic" || { echo "FAIL: the APK's version.json says source_commit $_vc but its build-identity.json says $_ic"; exit 1; }
+          test "$_meta" = "$_vb" || { echo "FAIL: the APK's index.html carries <meta name=build content=$_meta> but its version.json says $_vb"; exit 1; }
+          test "$_vv" = "${{ inputs.version }}" || { echo "FAIL: the APK says version $_vv but this run built ${{ inputs.version }}"; exit 1; }
+          echo "version agreement ok: version.json = build-identity.json = meta = ${{ inputs.version }} / $_vb"
           if [ -f /tmp/rb/assets/aethon-auth.js ]; then echo "FAIL: the APK still ships the old local auth client"; exit 1; fi
           echo "auth ok in the built APK: index.html loads the shared account script from datumhq"
           # The page inside the built APK, against the page the build assembled. The step above compares

@@ -72,3 +72,21 @@ guard is red on every run, and the shape reads like a bad build rather than a st
 When a product moves to the placeholder, grep every script that touches its tree for the id and
 replace the check with two: the tree carries the placeholder, and the built copy carries the derived
 id. `grep -rn 'CACHE="prism-static-' tools .github` is how these were found.
+
+## A second version-bearing file in an artefact
+
+An artefact that carries two answers to "what version is this" is the same defect as a stamped tree,
+one layer down. PRISM-Android-1.0.120 shipped `assets/version.json` reading 1.0.118 / v474fb34 /
+cddf3240 while `assets/build-identity.json` and the page meta said 1.0.120 / v54f09a4: the cut
+refreshed two of the three and copied the third out of the payload, and nothing read it, so nothing
+caught it.
+
+The rules:
+
+- A version-bearing file in the source tree is a placeholder. `build`, `version` and `source_commit`
+  read `unstamped`; a real number in the tree is a stale number waiting for an artefact to copy it.
+- Every version-bearing file in a built artefact is written from that build's own facts, never copied
+  from an upstream stage. Copying is how a payload from yesterday ends up inside today's APK.
+- After packaging, read the artefact back out of its packaged bytes and compare every one of them to
+  the identity, plus the identity's version to the version this run was asked to build. Disagreement
+  fails the build. Reading the staged files is not enough: the question is what is inside the artefact.
