@@ -468,7 +468,18 @@ jobs:
         if: always()
         shell: pwsh
         timeout-minutes: 10
-        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/ocr-agreement.ps1 -OutDir artifacts
+        # Three states, and the step does not flatten them: a measured disagreement is a red, and a row
+        # that could not measure exits 3 and does not colour the job - but it cannot count as a pass
+        # either, because its verdict file says "not measured" and the reader below names it.
+        run: |
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/ocr-agreement.ps1 -OutDir artifacts
+          $rc = $LASTEXITCODE
+          if ($rc -eq 1) { exit 1 }
+          if ($rc -eq 3) {
+            Write-Output '::notice title=VERDICT:ocr-probe-agrees-with-the-call::not measured | the row could not measure on this machine (exit 3). That is not a pass and not a failure, and the verdict reader names it.'
+            exit 0
+          }
+          exit $rc
 
       - name: Windows primitives this machine can measure
         if: always()
@@ -614,7 +625,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -uo pipefail
-          EXPECTED="ocr primitives-ocr capabilities-office excel contacts"
+          EXPECTED="ocr ocr-agreement primitives-ocr capabilities-office excel contacts"
           # Rows whose name is the claim live in one table, verify/inverted-rows.txt, read by the loop below:
           # adding one is a line there, not a conditional in here. 'failed' on one of them means the machine
           # contradicts the claim in the row's name, and that is a red, because a row that reports a state and
@@ -648,6 +659,7 @@ jobs:
           step_for() {
             case "$1" in
               ocr) echo "Windows OCR, Arabic (best effort)" ;;
+              ocr-agreement) echo "The OCR probe agrees with the call the app makes" ;;
               unprovisioned-windows-cannot-ocr-arabic) echo "Install the Arabic OCR capability (in the provision job, not this one)" ;;
               primitives-ocr) echo "Windows primitives that need OCR or a converter (rows only)" ;;
               capabilities-office) echo "Capabilities that need Office (rows only)" ;;
@@ -721,7 +733,8 @@ jobs:
                 else
                   FAILED=$((FAILED+1))
                 fi ;;
-              "not measured"*) NOTMEASURED=$((NOTMEASURED+1)) ;;
+              "not measured"*) echo "  NOT MEASURED: $1 - $line"
+                               NOTMEASURED=$((NOTMEASURED+1)) ;;
             esac
           }
           for SLUG in $EXPECTED; do read_verdict "$SLUG" plain ""; done

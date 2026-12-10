@@ -20,8 +20,11 @@ and reports:
 The drawn word is compared whole, so a read that comes back as something else is printed
 rather than counted as Arabic.
 
-Exit: 0 passed or not measured, 1 disagree. Not measured exits 0 because a machine that
-cannot draw is not a machine whose probe is wrong, and the row says which it was.
+Exit: 0 the two agreed, 1 they disagree, 3 the row could not measure. Three states, because
+"nothing could be measured" and "the probe and the call agreed" must never be the same word:
+a machine that cannot draw is not a machine whose probe is wrong, and it is not a pass
+either. The verdict file carries the state, so the row that reads the verdicts names it and
+a could-not-measure never counts as a pass.
 #>
 [CmdletBinding()]
 param([string]$OutDir = 'artifacts')
@@ -105,5 +108,19 @@ if ($OutDir) {
   ([pscustomobject]@{ state = $state; why = $why; probe = $probe; attempt = $call; arabic_word_exact = $wordExact; text = $readText }) | ConvertTo-Json -Depth 6 | Set-Content -Path (Join-Path $OutDir 'ocr-agreement.json') -Encoding utf8
 }
 
+# The verdict file the reader grades. Written for all three states, because a row that only writes
+# itself when it passed is a row whose absence has to be guessed at.
+$verdictRoot = $env:RUNNER_TEMP
+if (-not $verdictRoot) { $verdictRoot = $env:TEMP }
+$verdictDir = Join-Path $verdictRoot 'verdicts'
+New-Item -ItemType Directory -Force -Path $verdictDir | Out-Null
+$verdictLine = switch ($state) {
+  'passed' { 'passed' }
+  'failed' { 'failed: ' + $why }
+  default  { 'not measured: ' + $why }
+}
+Set-Content -Path (Join-Path $verdictDir 'ocr-agreement.txt') -Value $verdictLine -Encoding utf8
+
 if ($state -eq 'failed') { exit 1 }
+if ($state -ne 'passed') { exit 3 }
 exit 0
