@@ -147,12 +147,17 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const cMin = await clear(true);
   await send('Emulation.clearDeviceMetricsOverride',{});
   await sleep(800);
+  const geom = await ev('(function(){var sug=document.querySelectorAll(".sug");var last=sug.length?sug[sug.length-1]:null;var comp=document.querySelector(".composer")||document.querySelector("form");if(!last||!comp)return "{}";var c=comp.getBoundingClientRect(),l=last.getBoundingClientRect();return JSON.stringify({composerTop:Math.round(c.top),composerH:Math.round(c.height),lastBottom:Math.round(l.bottom),lastH:Math.round(l.height)})})()');
+  console.log('composer geometry: '+geom);
+  // The picture is taken before the verdicts, so a red row carries the screen it is about. The row
+  // used to photograph only after it had passed, which meant the one case that needs a picture, the
+  // failure, left the person who owns the layout with a number and nothing to look at.
+  try{fs.mkdirSync('ev',{recursive:true});const shot=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('ev/ui.png',Buffer.from(shot.result.data,'base64'));console.log('screenshot: ev/ui.png');}catch(e){console.log('screenshot skipped: '+e.message);}
   console.log('composer clearance: default='+cDefault+'px min-window-unscrolled='+cMinRaw+'px min-window-scrolled='+cMin+'px list='+scroller);
   if(cDefault!==null&&Number(cDefault)<0){console.log('FAIL: last card under the composer at the default size');process.exit(1);}
   if(cMin!==null&&Number(cMin)<0){console.log('FAIL: last card cannot be brought above the composer at the minimum size');process.exit(1);}
   if(cMinRaw!==null&&Number(cMinRaw)<0&&scroller==='no scroller'){console.log('FAIL: last card is cut off at the minimum size and the list cannot scroll');process.exit(1);}
 
-  try{fs.mkdirSync('ev',{recursive:true});const shot=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('ev/ui.png',Buffer.from(shot.result.data,'base64'));console.log('screenshot: ev/ui.png');}catch(e){console.log('screenshot skipped: '+e.message);}
   console.log('PASS desktop UI');process.exit(0);
 })().catch(e=>{console.log('FAIL: '+e);process.exit(1);});
 
