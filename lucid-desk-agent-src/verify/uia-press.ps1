@@ -223,8 +223,13 @@ if ($drawn) {
       would_have_read = 'غلط'
     })
 
-    # 6. A menu is opened by its name. ExpandCollapse is the pattern a menu carries, and without it
-    #    the most common named control on a desktop could not be pressed at all.
+    # 6. A menu is opened by its name - and this case says only that. On run 48467727786 it passed with
+    #    pressed = "invoke": ps/uia.ps1 tries Invoke first and a ToolStripMenuItem answers it, so
+    #    ExpandCollapsePattern's own path was never exercised. A case named for a path it did not take is a
+    #    row named for a thing it does not check, so the case keeps the name it earns - a menu opens by its
+    #    Arabic name, which is a real capability - and the detail says which pattern did it. The pattern
+    #    itself needs a control with no InvokePattern, which this window does not have; that case is not
+    #    written yet and nothing here may be read as covering it.
     $open = Invoke-Uia @{ Mode = 'invoke'; Handle = $h; Name = 'ملف' }
     $dump3 = Invoke-Uia @{ Mode = 'dump'; Handle = $h; Max = 200 }
     $fileNow = $dump3.elements | Where-Object { $_.name -eq 'ملف' } | Select-Object -First 1
@@ -232,6 +237,7 @@ if ($drawn) {
     Note 'a-menu-opened-by-its-name' (($open.ok -eq $true) -and ($fileNow.expandState -eq 'Expanded')) ([pscustomobject]@{
       pressed = $open.pressed
       expandState = $fileNow.expandState
+      covers = 'a menu opens by its Arabic name; the press went through ' + [string]$open.pressed + ', so this case does not cover ExpandCollapsePattern'
     })
   } catch {
     Note 'the-row-itself' $false ([pscustomobject]@{ error = $_.Exception.Message })
@@ -241,7 +247,7 @@ if ($drawn) {
 $failed = @($cases.Keys | Where-Object { -not $cases[$_].ok })
 if ($drawn -and $failed.Count -eq 0 -and $cases.Count -eq 6) {
   $state = 'passed'
-  $why = 'six cases: the tree has names, the Arabic name was pressed and did what it does, and the three ways to be wrong - a missing name, an index past the end, a stale index pointing at another control - each refused without pressing'
+  $why = 'six cases: the tree has names, the Arabic name was pressed and did what it does, and the three ways to be wrong - a missing name, an index past the end, a stale index pointing at another control - each refused without pressing. A menu opens by its Arabic name too; that case presses through Invoke, so ExpandCollapsePattern is not covered by this row'
 } elseif ($drawn) {
   $state = 'failed'
   $why = 'failed case(s): ' + ($failed -join ', ')
