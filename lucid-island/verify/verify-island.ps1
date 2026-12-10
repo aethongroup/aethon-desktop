@@ -71,6 +71,20 @@ function Arm-Kill($process, $seconds, $label) {
   } -ArgumentList $procId, $seconds, $label
 }
 
+# The coarser backstop, kept from 1dde60f2: the worker bounds the conversation, and this kills
+# any bridge process still alive after ninety seconds whatever the worker believes, by command
+# line rather than by handle. Two independent ways to end the same child.
+function Arm-Kill-Bridge($seconds, $label) {
+  return Start-Job -ScriptBlock {
+    param($wait, $name)
+    Start-Sleep -Seconds $wait
+    $found = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
+      Where-Object { $_.CommandLine -like '*media-smtc.ps1*' })
+    foreach ($p in $found) { try { Stop-Process -Id $p.ProcessId -Force; Write-Output "killed $name pid $($p.ProcessId) after $wait s" } catch { } }
+    if ($found.Count -eq 0) { Write-Output "no $name process was alive after $wait s" }
+  } -ArgumentList $seconds, $label
+}
+
 function Disarm-Kill($job) {
   if ($null -eq $job) { return }
   try { Stop-Job $job -ErrorAction SilentlyContinue } catch { }
@@ -122,6 +136,105 @@ public class LinePump {
   }
 
   public bool Finished { get { return _done && _q.Count == 0; } }
+}
+"@
+}
+
+# The bridge conversation, in one worker with a budget. Nothing inside it can hold the run:
+# the caller waits on the task with a hard timeout, and a write that never returns is one of the
+# outcomes rather than a stall.
+if (-not ('BridgeProbe' -as [type])) {
+  Add-Type @"
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading;
+using System.Threading.Tasks;
+
+public class BridgeProbe {
+  public string Outcome = "silent";
+  public string Line = "";
+  public string Ack = "";
+  public string Stderr = "";
+  public string Seen = "";
+  public int ExitCode = int.MinValue;
+  public long Ms = 0;
+  public long LineMs = 0;
+
+  public static Task<BridgeProbe> Start(string exe, string args, int budgetMs) {
+    return Task.Run(delegate() { return Run(exe, args, budgetMs); });
+  }
+
+  static BridgeProbe Run(string exe, string args, int budgetMs) {
+    BridgeProbe r = new BridgeProbe();
+    ProcessStartInfo psi = new ProcessStartInfo(exe, args);
+    psi.RedirectStandardInput = true;
+    psi.RedirectStandardOutput = true;
+    psi.RedirectStandardError = true;
+    psi.UseShellExecute = false;
+    psi.CreateNoWindow = true;
+    Process p = new Process();
+    p.StartInfo = psi;
+    BlockingCollection<string> oq = new BlockingCollection<string>();
+    BlockingCollection<string> eq = new BlockingCollection<string>();
+    Stopwatch sw = Stopwatch.StartNew();
+    try { p.Start(); } catch (Exception ex) { r.Outcome = "start-failed"; r.Stderr = ex.Message; return r; }
+    Thread to = new Thread(delegate() { try { string l; while ((l = p.StandardOutput.ReadLine()) != null) oq.Add(l); } catch (Exception) { } finally { try { oq.CompleteAdding(); } catch (Exception) { } } });
+    Thread te = new Thread(delegate() { try { string l; while ((l = p.StandardError.ReadLine()) != null) eq.Add(l); } catch (Exception) { } finally { try { eq.CompleteAdding(); } catch (Exception) { } } });
+    to.IsBackground = true; te.IsBackground = true; to.Start(); te.Start();
+
+    List<string> seen = new List<string>();
+    string line = null;
+    while (sw.ElapsedMilliseconds < budgetMs && line == null) {
+      string l;
+      if (!oq.TryTake(out l, 200)) {
+        if (p.HasExited && oq.IsAddingCompleted) break;
+        continue;
+      }
+      if (l.Contains("\"type\":\"media\"") || l.Contains("\"type\":\"error\"")) { line = l; }
+      else if (seen.Count < 6) { seen.Add(l); }
+    }
+    r.Seen = string.Join(", ", seen.ToArray());
+    if (line == null) {
+      r.Outcome = p.HasExited ? "exited" : "silent";
+      if (p.HasExited) { try { r.ExitCode = p.ExitCode; } catch (Exception) { } }
+      Finish(p, eq, r);
+      r.Ms = sw.ElapsedMilliseconds;
+      return r;
+    }
+    r.Line = line;
+    r.LineMs = sw.ElapsedMilliseconds;
+    r.Outcome = line.Contains("\"type\":\"error\"") ? "error" : "media";
+
+    // The command, on its own thread: a child that stopped reading its stdin never returns
+    // from WriteLine, and that has no deadline of its own.
+    Thread w = new Thread(delegate() { try { p.StandardInput.WriteLine("{\"action\":\"pause\"}"); p.StandardInput.Flush(); } catch (Exception) { } });
+    w.IsBackground = true;
+    w.Start();
+    if (!w.Join(2000)) { r.Outcome = "stdin-blocked"; Finish(p, eq, r); r.Ms = sw.ElapsedMilliseconds; return r; }
+
+    long ackUntil = sw.ElapsedMilliseconds + 15000;
+    while (sw.ElapsedMilliseconds < ackUntil && r.Ack == "") {
+      string l;
+      if (!oq.TryTake(out l, 200)) { continue; }
+      if (l.Contains("\"type\":\"ack\"")) { r.Ack = l; }
+    }
+    Finish(p, eq, r);
+    r.Ms = sw.ElapsedMilliseconds;
+    return r;
+  }
+
+  static void Finish(Process p, BlockingCollection<string> eq, BridgeProbe r) {
+    try { if (!p.HasExited) { p.Kill(true); } } catch (Exception) { try { p.Kill(); } catch (Exception) { } }
+    try { p.WaitForExit(3000); } catch (Exception) { }
+    List<string> errs = new List<string>();
+    string e;
+    while (eq.TryTake(out e, 50)) { if (errs.Count < 8) { errs.Add(e); } else { errs.Add("(+ more stderr lines)"); break; } }
+    string joined = string.Join(" | ", errs.ToArray());
+    if (joined.Length > 1200) { joined = joined.Substring(0, 1200) + " ..."; }
+    r.Stderr = joined;
+  }
 }
 "@
 }
@@ -313,72 +426,56 @@ Set-Check-Name 'media.bridge'
 try {
   $bridge = Join-Path (Get-Location) 'resources/media-smtc.ps1'
   if (-not (Test-Path $bridge)) { throw "bridge script not found at $bridge" }
-  $psi = New-Object System.Diagnostics.ProcessStartInfo
-  $psi.FileName = 'powershell.exe'
-  $psi.Arguments = "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$bridge`""
-  $psi.RedirectStandardInput = $true
-  $psi.RedirectStandardOutput = $true
-  $psi.RedirectStandardError = $true
-  $psi.UseShellExecute = $false
-  $proc = [System.Diagnostics.Process]::Start($psi)
-  $killJob = Arm-Kill $proc 90 'the media bridge'
-  $out = New-Object LinePump($proc.StandardOutput)
-  $err = New-Object LinePump($proc.StandardError)
 
-  # The bridge interleaves media / volume / ack lines, so take the first line
-  # that is a media report or an error and note what else came first.
-  $line = $null
-  $seen = New-Object System.Collections.ArrayList
-  $deadline = (Get-Date).AddSeconds(25)
-  while ((Get-Date) -lt $deadline -and -not $line) {
-    $l = $null
-    if (-not $out.TryRead(500, [ref]$l)) {
-      if ($proc.HasExited -and $out.Finished) { break }
-      continue
-    }
-    $m = $null
-    try { $m = $l | ConvertFrom-Json } catch { [void]$seen.Add("unparsed: $l"); continue }
-    if ($m.type -eq 'media' -or $m.type -eq 'error') { $line = $l } else { [void]$seen.Add([string]$m.type) }
-  }
+  # Everything that talks to the bridge runs inside one C# worker with a budget: start, the
+  # first media line, the command write, the ack, the kill. Every wait in here was already
+  # bounded and the run still sat for nineteen minutes, which means the thing that held it was
+  # not a wait. It was one of the three calls that are not waits - the write to the bridge's
+  # stdin (a child that has stopped reading never returns it: an unbounded write to such a peer
+  # was still blocked at 15s here, and the bounded form returned at 3.05s), the process start,
+  # or the kill. The PowerShell side now waits on the worker with a hard timeout, so no call
+  # inside can hold the run: if the budget passes, the worker is abandoned and the row says so.
+  $budget = 45
+  $bridgeKill = Arm-Kill-Bridge 90 'the media bridge'
+  $task = [BridgeProbe]::Start('powershell.exe', "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$bridge`"", $budget * 1000)
+  $r = $null
+  if ($task.Wait(($budget + 25) * 1000)) { $r = $task.Result }
 
-  if (-not $line) {
-    $errLines = New-Object System.Collections.ArrayList
-    $e = $null
-    while ($err.TryRead(200, [ref]$e)) { [void]$errLines.Add($e) }
-    $why = if ($proc.HasExited) { "the bridge exited with code $($proc.ExitCode)" } else { 'the bridge stayed alive and printed no media line' }
-    $also = if ($seen.Count -gt 0) { " other lines first: " + ($seen -join ', ') } else { '' }
-    Add-Check 'media.bridge' 'fail' ("no media line in 25s: $why.$also stderr: " + ($errLines -join ' | ')) ''
+  if ($null -eq $r) {
+    # The worker was abandoned, so its child may still be running: end it here rather than
+    # leaving it for the ninety-second backstop.
+    Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
+      Where-Object { $_.CommandLine -like '*media-smtc.ps1*' } |
+      ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force } catch { } }
+    Add-Check 'media.bridge' 'could-not-run' ("the bridge conversation did not finish in {0}s and was abandoned - no line, no ack, no verdict" -f ($budget + 25)) ''
+  } elseif ($r.Outcome -eq 'exited') {
+    Add-Check 'media.bridge' 'fail' ("the bridge exited with code {0} before any media line. stderr: {1}" -f $r.ExitCode, $r.Stderr) ''
+  } elseif ($r.Outcome -eq 'silent') {
+    Add-Check 'media.bridge' 'fail' ("the bridge stayed alive and printed no media line in {0}s. other lines first: {1} stderr: {2}" -f $budget, $r.Seen, $r.Stderr) ''
+  } elseif ($r.Outcome -eq 'error') {
+    Add-Check 'media.bridge' 'fail' ("bridge reported an error: {0}" -f $r.Line) ''
   } else {
-    $msg = $line | ConvertFrom-Json
+    $msg = $r.Line | ConvertFrom-Json
     if ($msg.type -eq 'media') {
       $desc = if ($null -eq $msg.data) { 'no media session on this machine (data=null)' } else { "session: $($msg.data.title) / $($msg.data.artist)" }
-      Add-Check 'media.bridge' 'pass' "bridge emitted a media line: $desc" ''
+      Add-Check 'media.bridge' 'pass' ("bridge emitted a media line: {0} (after {1}ms)" -f $desc, $r.LineMs) ''
     } else {
-      Add-Check 'media.bridge' 'fail' "bridge reported $($msg.error): $($msg.detail)" ''
+      Add-Check 'media.bridge' 'fail' ("bridge reported {0}: {1}" -f $msg.error, $msg.detail) ''
     }
 
-    $proc.StandardInput.WriteLine('{"action":"pause"}')
-    $proc.StandardInput.Flush()
-    $ack = $null
-    $deadline = (Get-Date).AddSeconds(15)
-    while ((Get-Date) -lt $deadline -and -not $ack) {
-      $l = $null
-      if (-not $out.TryRead(500, [ref]$l)) { continue }
-      $m = $null
-      try { $m = $l | ConvertFrom-Json } catch { continue }
-      if ($m.type -eq 'ack') { $ack = $m }
-    }
-    if ($ack) {
-      $note = if ($ack.ok) { 'ok=true' } else { "ok=false, expected with no session to control: $($ack.error)" }
+    if ($r.Outcome -eq 'stdin-blocked') {
+      Add-Check 'media.command' 'fail' 'the bridge never read its command: the write to its stdin did not return within 2s' ''
+    } elseif ($r.Ack) {
+      $a = $r.Ack | ConvertFrom-Json
+      $note = if ($a.ok) { 'ok=true' } else { "ok=false, expected with no session to control: $($a.error)" }
       Add-Check 'media.command' 'pass' "pause reached the bridge and came back acknowledged ($note)" ''
     } else {
       Add-Check 'media.command' 'fail' 'no ack for the pause command within 15s' ''
     }
   }
-  try { $proc.Kill() } catch { }
-  Disarm-Kill $killJob
+  Disarm-Kill $bridgeKill
 } catch {
-  if ($killJob) { Disarm-Kill $killJob }
+  if ($bridgeKill) { Disarm-Kill $bridgeKill }
   Add-Check 'media.bridge' 'could-not-run' "media bridge check failed: $($_.Exception.Message)" ''
 }
 
