@@ -408,7 +408,10 @@ public final class ControlEngine {
         step(4, "Checking it stayed on");
         boolean on = settledOn(6000);
         if (halted()) return;
-        Log.i(TAG, "the Wi-Fi state after " + presses + " press(es): " + (on ? "on" : "still off"));
+        /* One line a gate can parse, because a sentence can be read two ways: the number of presses and
+           the state afterwards, so "pressed twice and it did not take" and "never pressed" are two
+           different rows and not two readings of the same sentence. */
+        Log.i(TAG, "wifi presses=" + presses + " state=" + (on ? "on" : "off"));
         if (!on) {
             finish("failed", "Wi-Fi is still off after the press.");
             return;

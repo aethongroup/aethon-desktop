@@ -138,6 +138,12 @@ ending_line() { adb_t logcat -d 2>/dev/null | grep -o "LUCID-Control: task ended
 #   APP_FAILED     the app ended with its own failure sentence
 #   PRESSED_NOOP   the app ended done and the Wi-Fi stayed off - it tried and nothing changed
 #   UNKNOWN        no ending line, so the gate cannot say what the task did
+# How many times the app pressed the switch, from its own line: "LUCID-Control: wifi presses=N state=on|off".
+# The ending sentence already separates "pressed and nothing changed" from "never pressed", but a count is
+# a number the row can name, and a build that never pressed twice looks exactly like a press that did not
+# take when only the ending is read. A build without the line reports unknown, which is not a failure.
+wifi_presses() { adb_t logcat -d 2>/dev/null | grep -o "LUCID-Control: wifi presses=[0-9]* state=[a-z]*" | tail -1 | sed 's/.*presses=//; s/ state.*//'; }
+
 wifi_outcome() { # ending_line wifi_on
   local line="${1:-}" on="${2:-}"
   case "$line" in
@@ -509,6 +515,12 @@ else
       fail "no ending line from the app and the Wi-Fi stayed off, so this run cannot say what the task did (wifi_on=$(wifi_state))" ;;
   esac
 fi
+WIFI_PRESSES=$(wifi_presses)
+if [ -n "$WIFI_PRESSES" ]; then
+  note "the app's own line says it pressed the switch ${WIFI_PRESSES} time(s) (wifi=${WIFI_OUTCOME:-unknown})"
+else
+  note "the app printed no press count, so how many times the switch was pressed is NOT MEASURED for this run - the ending sentence is the only account of it, and a build without that line cannot be read for a retry"
+fi
 sleep 2
 shot task-done-412
 # The whole logcat of the task, kept. Then the precondition the measurement needs: no UiAutomation
@@ -751,7 +763,7 @@ if [ -n "${GITHUB_ENV:-}" ]; then echo "GATE_STOP=$STOP_PRESSED" >> "$GITHUB_ENV
 # PRESSED_NOOP), so it falls to the branch that fails the run. This fallback repeats that initial value
 # in the run's identity line and cannot make a comparison pass.
 # defaulted-input-ok: 'unknown' cannot satisfy any of the compared outcomes; see the lines above
-IDENT="sdk=${SDK:-unknown} fingerprint=${FP:-unknown} apk_sha256=${APKSHA:-unknown} stop=${STOP_PRESSED} wifi=${WIFI_OUTCOME:-unknown}"
+IDENT="sdk=${SDK:-unknown} fingerprint=${FP:-unknown} apk_sha256=${APKSHA:-unknown} stop=${STOP_PRESSED} wifi=${WIFI_OUTCOME:-unknown} presses=${WIFI_PRESSES:-unknown}"
 # The service being bound is not the same as the service being able to look. On 9 December, on API 34, it
 # was bound for every check and the app's own log said "task ended unreadable: Could not read the screen":
 # a newly added window had no accessibility root at all. Every check that needed a screen then failed, and
