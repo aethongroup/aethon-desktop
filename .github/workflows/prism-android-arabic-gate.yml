@@ -105,12 +105,28 @@ jobs:
             adb install -r apk/*.apk
             python3 tools/device/arabic_check.py | tee arabic.txt
             grep -qF "VERDICT PASS [$EXPECT_LANG]" arabic.txt
+            # The policy row is measured in the app, in Arabic, in this same run: the browser number
+            # (352x29 at 390 wide) settles the page and not the WebView, and a WebView is not a browser.
+            # The device is switched to ar-EG for it, because the page follows the device's language and
+            # a frame taken under another locale answers a different question.
+            echo "--- switching the device to ar-EG for the legal-row capture"
+            adb shell "settings put system system_locales ar-EG"
+            adb shell "setprop persist.sys.locale ar-EG"
+            adb shell "setprop ctl.restart zygote" || true
+            sleep 25
+            adb shell am force-stop dev.aethongroup.prism || true
+            adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+            sleep 12
+            python3 tools/device/prism_legal_row.py | tee legalrow.txt
+            grep -qF "LEGAL ROW: PASS" legalrow.txt
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: prism-arabic-gate
-          path: arabic.txt
+          path: |
+            arabic.txt
+            legalrow.txt
 
           retention-days: 7
       - name: The keys the phone painted are asked, and none of them is still English
