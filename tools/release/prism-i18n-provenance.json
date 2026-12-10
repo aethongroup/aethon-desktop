@@ -805,6 +805,22 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"Quote card": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
+},
+"End card": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
 }
 },
 "cs": {
@@ -944,6 +960,54 @@
 "model": "machine value replaced by hand",
 "back_translation": "",
 "reason": "the machine value said \"cyfieithu card\", which means \"translation card\"",
+"at": "2026-12-10"
+},
+"Welcome": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es, then every pack scanned for the same defects",
+"model": "machine value replaced by hand",
+"back_translation": "",
+"reason": "the machine value did not mean the label (Welcome read as 'inquiry', Event invitation read as the same word, countdown read as 'computation')",
+"at": "2026-12-10"
+},
+"Event invitation": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es, then every pack scanned for the same defects",
+"model": "machine value replaced by hand",
+"back_translation": "",
+"reason": "the machine value did not mean the label (Welcome read as 'inquiry', Event invitation read as the same word, countdown read as 'computation')",
+"at": "2026-12-10"
+},
+"Quote card": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es, then every pack scanned for the same defects",
+"model": "machine value replaced by hand",
+"back_translation": "",
+"reason": "the machine value did not mean the label (Welcome read as 'inquiry', Event invitation read as the same word, countdown read as 'computation')",
+"at": "2026-12-10"
+},
+"Discount offer": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es, then every pack scanned for the same defects",
+"model": "machine value replaced by hand",
+"back_translation": "",
+"reason": "the machine value did not mean the label (Welcome read as 'inquiry', Event invitation read as the same word, countdown read as 'computation')",
+"at": "2026-12-10"
+},
+"3-2-1 countdown": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es, then every pack scanned for the same defects",
+"model": "machine value replaced by hand",
+"back_translation": "",
+"reason": "the machine value did not mean the label (Welcome read as 'inquiry', Event invitation read as the same word, countdown read as 'computation')",
+"at": "2026-12-10"
+},
+"Tutorial steps": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es, then every pack scanned for the same defects",
+"model": "machine value replaced by hand",
+"back_translation": "",
+"reason": "the machine value did not mean the label (Welcome read as 'inquiry', Event invitation read as the same word, countdown read as 'computation')",
 "at": "2026-12-10"
 }
 },
@@ -2524,6 +2588,22 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"Quote card": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
+},
+"End card": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
 }
 },
 "gl": {
@@ -2731,6 +2811,22 @@
 "model": "none",
 "back_translation": "",
 "reason": "first letter capitalised to match the recase pass on the other template labels; the words themselves are unchanged",
+"at": "2026-12-10"
+},
+"Event invitation": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
+},
+"Discount offer": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
 "at": "2026-12-10"
 }
 },
@@ -4358,6 +4454,22 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"Story announcement": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
+},
+"Quote card": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
 "at": "2026-12-10"
 }
 },
@@ -7602,6 +7714,30 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"Story announcement": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
+},
+"Quote card": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
+},
+"Discount offer": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
 }
 },
 "pl": {
@@ -9546,6 +9682,22 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"Quote card": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
+},
+"End card": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
 }
 },
 "sq": {
@@ -10951,6 +11103,14 @@
 "back_translation": "",
 "reason": "the machine value was \"ang story announcement\", an English phrase left inside Tagalog",
 "at": "2026-12-10"
+},
+"Discount offer": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es, then every pack scanned for the same defects",
+"model": "machine value replaced by hand",
+"back_translation": "",
+"reason": "the machine value kept the English word 'Offer' and read as a fragment",
+"at": "2026-12-10"
 }
 },
 "tr": {
@@ -11425,6 +11585,22 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"Quote card": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
+},
+"End card": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
 }
 },
 "yo": {
@@ -11503,6 +11679,22 @@
 "model": "machine value replaced by hand",
 "back_translation": "",
 "reason": "the machine value was a word for comment or review, not a card at the end",
+"at": "2026-12-10"
+},
+"Story announcement": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
+},
+"Discount offer": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
 "at": "2026-12-10"
 }
 },
@@ -11701,6 +11893,22 @@
 "model": "machine value replaced by hand",
 "back_translation": "",
 "reason": "the machine value \"ekupheleni ikhadi\" is two nouns with no link",
+"at": "2026-12-10"
+},
+"Story announcement": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
+},
+"Discount offer": {
+"source": "fallback",
+"route": "scanned every pack for labels that share one value",
+"model": "none",
+"back_translation": "",
+"reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
 "at": "2026-12-10"
 }
 },
