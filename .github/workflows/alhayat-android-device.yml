@@ -44,9 +44,8 @@ on:
         default: ''
         type: string
       settle_seconds:
-        description: 'How long the app gets to settle before each screenshot'
-        required: false
-        default: '12'
+        description: 'How long the app gets to settle before each screenshot - required, because a default here would be a number nobody chose'
+        required: true
         type: string
 permissions:
   contents: read
