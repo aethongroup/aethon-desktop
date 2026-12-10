@@ -21,7 +21,7 @@ on:
         default: 'true'
         type: string
       platforms:
-        description: 'all, or one platform to finish a release whose other legs already published'
+        description: 'Build all legs, finish one missing leg, or use none to finalize without building'
         required: false
         default: 'all'
         type: choice
@@ -30,6 +30,7 @@ on:
           - windows
           - linux
           - mac
+          - none
       allow_missing:
         description: 'The one platform that may be absent, or empty. Only mac, and only when its build did not publish: finalize then writes the sentence itself and still refuses any other missing platform.'
         required: false
