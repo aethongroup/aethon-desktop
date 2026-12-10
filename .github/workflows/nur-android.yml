@@ -827,6 +827,12 @@ jobs:
           #   3 it could not be measured (no digest beside the asset, no identity inside it, release
           #     unreadable) - the job carries on and annotates NOT MEASURED with the reason, so a missing
           #     instrument cannot block a release and cannot pass quietly either
+          #
+          # TAG has to be set in THIS step: every step is its own shell, and on run 48663065620 the
+          # variable set by the publish step above did not exist here, so the script printed its usage
+          # line and exited 2. The publish had already happened, so 1.0.6 went out with its provenance
+          # unread - a red that measured nothing, which is the one thing this step exists to prevent.
+          TAG="nur-android-v$VERSION"
           bash tools/release/provenance-step.sh "$TAG" --sidecar Nour.apk.txt --repo "${{ github.repository }}"
       - name: Ask the download feed to rebuild
         shell: bash
