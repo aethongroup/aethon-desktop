@@ -424,7 +424,17 @@ jobs:
           WWW=/tmp/inapk/assets/www
           FOUND=$(find "$WWW" -type f | wc -l)
           EXPECTED=$(python3 -c "import json;print(len(json.load(open('nur-desktop/nur-files.json'))['files']))")
-          AUDIO=$(wc -l < "$GITHUB_WORKSPACE/bundled-audio.txt" 2>/dev/null || echo 0)
+          # The recitation list is a product of the build, not an optional extra: the step above writes it
+          # on every run. Reading it with a fallback of 0 was a failed read wearing a measurement's clothes -
+          # an absent list meant "the build bundled no recitations", the python below then had nothing to
+          # check, and this row passed having looked at none of them. A row that cannot see its own input
+          # says so and exits as COULD-NOT-RUN.
+          AUDIO_LIST="$GITHUB_WORKSPACE/bundled-audio.txt"
+          if [ ! -s "$AUDIO_LIST" ]; then
+            echo "COULD-NOT-RUN: the build's recitation list $AUDIO_LIST is missing or empty, so whether the package carries the recitations the build bundled was not established. Nothing on this row is a verdict about the APK."
+            exit 3
+          fi
+          AUDIO=$(awk 'NF' "$AUDIO_LIST" | wc -l)
           echo "files inside the APK's assets/www: $FOUND; the manifest names $EXPECTED (the eight .gz entries as .gz.bin); the build bundled $AUDIO recitations; expected $((EXPECTED + AUDIO)) plus the stamp"
           # The live address is read from the same place every other step reads it, so the currency
           # check below compares the package to the site this build was told to package.
@@ -450,11 +460,20 @@ jobs:
                   wrong.append(packaged(e['path']))
           audio_missing, audio_wrong = [], []
           audio = []
-          if os.path.isfile(alist):
+          # Defence in depth: the shell above refuses a missing list, and this refuses an empty one, so the
+          # recitation half of this row cannot become a loop over nothing that reports success.
+          if not os.path.isfile(alist) or os.path.getsize(alist) == 0:
+              print("COULD-NOT-RUN: the recitation list %s is missing or empty, so no recitation was checked" % alist)
+              could_not_run_early = True
+          else:
+              could_not_run_early = False
               for line in open(alist, encoding='utf-8'):
                   parts = line.rstrip('\n').split('\t')
                   if len(parts) == 2:
                       audio.append(parts)
+              if not audio:
+                  print("COULD-NOT-RUN: the recitation list %s holds no usable rows, so no recitation was checked" % alist)
+                  could_not_run_early = True
           for path, want in audio:
               p = os.path.join(www, path)
               if not os.path.isfile(p):
@@ -464,11 +483,17 @@ jobs:
           allowed_extra = {'build-stamp.json'}
           known = set(packaged(e['path']) for e in m['files']) | set(p for p, _ in audio) | allowed_extra
           extra = []
-          for root, _, files in os.walk(www):
-              for f in files:
-                  rel = os.path.relpath(os.path.join(root, f), www).replace(os.sep, '/')
-                  if rel not in known:
-                      extra.append(rel)
+          # "A file nothing declared" is a finding only when the declarations are all in hand. With the
+          # recitation list unusable every bundled recitation would be counted as undeclared, which turns a
+          # missing list into a verdict about the package - so this half waits for the list and says so.
+          if could_not_run_early:
+              print("NOTE: the undeclared-file check needs the recitation list, so it was not run")
+          else:
+              for root, _, files in os.walk(www):
+                  for f in files:
+                      rel = os.path.relpath(os.path.join(root, f), www).replace(os.sep, '/')
+                      if rel not in known:
+                          extra.append(rel)
           print("manifest files in the APK: %d of %d" % (len(m['files']) - len(missing), len(m['files'])))
           print("bundled recitations in the APK: %d of %d" % (len(audio) - len(audio_missing), len(audio)))
           # A name that is not there is one finding; a name that is not there while the same path
@@ -533,7 +558,7 @@ jobs:
           # check, and it exits as COULD-NOT-RUN naming what it could not read - a verdict on the product
           # taken from an instrument that never looked is the failure this file exists to prevent.
           behind = False
-          could_not_run = False
+          could_not_run = could_not_run_early
           if not packed_stamp or not pinned:
               print("COULD-NOT-RUN: the %s could not be read, so whether the package holds the cut it pinned was not established. The package passed every other check on this row." % ('package stamp' if not packed_stamp else "pinned deployment's build.json"))
               could_not_run = True
@@ -563,7 +588,12 @@ jobs:
               print("FAIL: the APK is not the package this build meant to ship")
               sys.exit(1)
           if could_not_run:
-              print("COULD-NOT-RUN: the package holds every file and every recitation, but the live cut was not read, so this row cannot say the release is current")
+              # Which half was unmeasured decides the sentence: a reader who is told "every recitation is
+              # here" when the list was missing has been told something this run never looked at.
+              if could_not_run_early:
+                  print("COULD-NOT-RUN: the package holds every file the manifest names, and the recitations were not checked because the build's list was unusable, so this row cannot say the release carries them")
+              else:
+                  print("COULD-NOT-RUN: the package holds every file and every recitation, but the live cut was not read, so this row cannot say the release is current")
               sys.exit(3)
           print("PASS: the APK holds every file the manifest names at the manifest's own bytes, and every recitation the build bundled")
           PYAPK
