@@ -23,7 +23,7 @@ const CYR = /[\u0400-\u04FF]/;
 const ARABIC = /[\u0600-\u06FF]/;
 const SCRIPTS = {
   ar: ARABIC, fa: ARABIC, ur: ARABIC, ps: ARABIC, sd: ARABIC, ug: ARABIC,
-  ku: ARABIC, // Sorani. Kurmanji, which would be Latin, is not offered in any product.
+  ku: ARABIC, // the pack mixes Sorani (Arabic script) and Kurmanji (Latin); Latin is never foreign here
   he: /[\u0590-\u05FF]/, yi: /[\u0590-\u05FF]/,
   ru: CYR, uk: CYR, bg: CYR, sr: CYR, mk: CYR, be: CYR, ky: CYR, tg: CYR, mn: CYR, kk: CYR, ba: CYR, ce: CYR,
   el: /[\u0370-\u03FF]/,
