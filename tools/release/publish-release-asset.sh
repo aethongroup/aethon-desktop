@@ -41,6 +41,31 @@ for f in "$@"; do
     echo "publish-asset: $name is already on $tag with these exact bytes ($mine), so this is a retry and nothing is replaced"
     continue
   fi
+  # A checksum file is derived, not built: its truth is checkable against the asset it names. lucid-build-win
+  # exists to repair a sidecar that is missing or wrong, and refusing that would leave a published release
+  # carrying a checksum that lies about its own binary. So a .sha256 / SHA256SUMS file may be replaced on a
+  # published release - but only when every hash in it matches the digest the release already holds for the
+  # asset it names. A sidecar that disagrees with the published bytes is refused like any other change.
+  case "$name" in
+    *.sha256|SHA256SUMS|SHA256SUMS.txt)
+      derived=ok
+      while read -r h n; do
+        [ -n "${h:-}" ] || continue
+        [ -n "${n:-}" ] || continue
+        want=$(printf '%s' "$release" | jq -r --arg n "${n#\*}" '.assets[] | select(.name == $n) | (.digest // "")' | head -1)
+        if [ -z "$want" ]; then
+          echo "FAIL [publish-asset]: $name names $n, which is not on $tag, so this checksum describes nothing on the release"
+          exit 1
+        fi
+        if [ "${want#sha256:}" != "$h" ]; then
+          echo "FAIL [publish-asset]: $name states $h for $n, but $tag holds ${want#sha256:} for it - a checksum that disagrees with the published bytes is not a repair"
+          exit 1
+        fi
+      done < "$f"
+      echo "publish-asset: $name is a checksum of assets already on $tag and agrees with every one of them, so it may be corrected"
+      continue
+      ;;
+  esac
   if [ "$draft" = "false" ]; then
     echo "FAIL [publish-asset]: $tag is published and already carries $name, with different bytes."
     echo "      published: $there"
@@ -54,19 +79,31 @@ done
 
 # Only the files that are not already there with the same bytes are uploaded, so a retry never rewrites an
 # asset and never moves its updated_at.
-upload=()
+upload=()   # first uploads, and anything on a draft
+repair=()   # a derived checksum that agrees with the published bytes and has to be corrected
 for f in "$@"; do
   name=$(basename "$f")
   mine=$(sha256sum "$f" | cut -d' ' -f1)
   there=$(printf '%s' "$release" | jq -r --arg n "$name" '.assets[] | select(.name == $n) | (.digest // "")' | head -1)
-  [ "${there#sha256:}" = "$mine" ] || upload+=("$f")
+  [ "${there#sha256:}" = "$mine" ] && continue
+  case "$name" in
+    *.sha256|SHA256SUMS|SHA256SUMS.txt) repair+=("$f") ;;
+    *) upload+=("$f") ;;
+  esac
 done
-[ "${#upload[@]}" -gt 0 ] || { echo "publish-asset: every file is already published with these bytes; nothing to do"; exit 0; }
-# --clobber only on a draft. On a published release the upload is issued WITHOUT it, so if the release is
-# published between the check above and this line the API refuses the same-name upload instead of quietly
-# replacing it. A draft keeps --clobber because replacing its own assets is what a draft is for.
-if [ "$draft" = "false" ]; then
-  gh release upload "$tag" "${upload[@]}" --repo "$repo"
-else
-  gh release upload "$tag" "${upload[@]}" --repo "$repo" --clobber
+[ "${#upload[@]}" -gt 0 ] || [ "${#repair[@]}" -gt 0 ] || { echo "publish-asset: every file is already published with these bytes; nothing to do"; exit 0; }
+# --clobber only where it is wanted. A published release's binaries are uploaded WITHOUT it, so a publish
+# landing between the check above and this line makes the API refuse a same-name upload instead of quietly
+# replacing it (measured: HTTP 422 "ReleaseAsset.name already exists"). A draft keeps --clobber because
+# replacing its own assets is what a draft is for, and a checksum already verified line by line above is
+# derived, so correcting it replaces no binary.
+if [ "${#upload[@]}" -gt 0 ]; then
+  if [ "$draft" = "false" ]; then
+    gh release upload "$tag" "${upload[@]}" --repo "$repo"
+  else
+    gh release upload "$tag" "${upload[@]}" --repo "$repo" --clobber
+  fi
+fi
+if [ "${#repair[@]}" -gt 0 ]; then
+  gh release upload "$tag" "${repair[@]}" --repo "$repo" --clobber
 fi
