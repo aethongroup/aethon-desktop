@@ -32,8 +32,15 @@ shift
 [ "$#" -ge 1 ] || { echo "FAIL [publish-asset]: no files named"; exit 2; }
 repo="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
 
-release=$(gh api "repos/$repo/releases/tags/$tag" 2>/dev/null) || {
+# Resolve the release by id, not by the tag endpoint. GET /releases/tags/<tag> answers 404 for a DRAFT
+# release, and a draft is exactly what the desktop path publishes onto before it is public - so the tag
+# endpoint made every draft publish fail with "no release tagged X" while the release sat right there.
+# Run 48566933243 (EON desktop 1.12.15) died on all three platforms that way on 2026-12-10.
+relid=$(gh release view "$tag" --repo "$repo" --json databaseId --jq '.databaseId' 2>/dev/null) || {
   echo "FAIL [publish-asset]: no release tagged $tag in $repo, so there is nothing to publish onto"; exit 1; }
+[ -n "$relid" ] || { echo "FAIL [publish-asset]: $repo answered for $tag without a release id, so nothing about it was measured"; exit 1; }
+release=$(gh api "repos/$repo/releases/$relid" 2>/dev/null) || {
+  echo "FAIL [publish-asset]: could not read release $relid ($tag) in $repo"; exit 1; }
 draft=$(printf '%s' "$release" | jq -r '.draft')
 
 for f in "$@"; do
