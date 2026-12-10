@@ -13,10 +13,14 @@
 #        --strict                                 exit 1 when anything is reported (not used yet)
 #
 # WHY IT DOES NOT GATE, measured on this tree on 10 Dec 2026: over 227 tracked shell files it reported 12
-# files and 22 helpers, and the hits inspected by hand were calls inside function bodies - a call on a line
-# inside a body is not executed when that line is read, and resolves perfectly well when the enclosing
-# function runs after the definition. So it reports a shape, not an execution order, and as a gate it would
-# have put twelve reds in the fleet for code the shell handles. Its real question is reachability: which
+# files and 22 helper occurrences, and they are a mixture. At least one is a real fault: in
+# stash-android-gate/run.sh the tap at line 536 runs at top level in an if/else branch and tap_text is not
+# defined until 1470, which is why four runs tapped nothing. Others are calls inside function bodies, which
+# the shell resolves when the enclosing function runs after the definition. It cannot tell the two apart, so
+# it reports a shape rather than an execution order: triage every line by hand, and do not gate on it. The
+# question worth gating is reachability - which top-level statements run before the definition and reach the
+# helper through the functions they call - and that needs a real parser, not brace counting: braces inside
+# strings and heredocs fooled a prototype into calling a top-level tap a body call. Its real question is reachability: which
 # top-level statements run before the definition and reach the helper through the functions they call. That
 # is a separate job, with planted cases both ways.
 #
