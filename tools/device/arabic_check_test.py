@@ -152,5 +152,38 @@ class NotUiWeTranslate(unittest.TestCase):
                                                    'div:nth-of-type(2)#panel>button:nth-of-type(1)', 'button')), [])
 
 
+class PairRowExplainsItself(unittest.TestCase):
+    """The pair row says which lines differ, or why it cannot name them - never nothing.
+
+    Run 48490769731 printed 97 visible lines against 94 and then no differing line at all, and a reader
+    could not tell whether the states painted the same text in a different grouping or whether the read
+    had failed.
+    """
+
+    @staticmethod
+    def prov(*texts):
+        return [{'t': t, 'sel': '#e', 'tag': 'div'} for t in texts]
+
+    def test_the_same_nodes_in_a_different_line_grouping_is_said_out_loud(self):
+        rows = ac.pair_difference(self.prov('a', 'b'), self.prov('a', 'b'), 97, 94)
+        self.assertEqual(len(rows), 1)
+        self.assertIn('same 2 text node(s)', rows[0])
+        self.assertIn('3-line', rows[0])
+
+    def test_a_line_painted_once_more_is_named_with_its_element(self):
+        rows = ac.pair_difference(self.prov('a', 'b', 'b'), self.prov('a', 'b'), 97, 94)
+        self.assertEqual(rows, ["only on the fresh install: 'b' from #e (painted 2 times there)"])
+
+    def test_an_unreadable_side_says_not_measured_instead_of_nothing(self):
+        rows = ac.pair_difference(self.prov('a'), [], 97, 94)
+        self.assertEqual(len(rows), 1)
+        self.assertIn('post-switch page', rows[0])
+        self.assertIn('NOT MEASURED', rows[0])
+
+    def test_the_fresh_install_being_the_unreadable_one_is_named(self):
+        rows = ac.pair_difference([], self.prov('a'), 97, 94)
+        self.assertIn('fresh install', rows[0])
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

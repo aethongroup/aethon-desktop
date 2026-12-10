@@ -349,6 +349,36 @@ def only_in(a, b):
     return out
 
 
+def pair_difference(prov1, prov3, n_lines, n_lines3):
+    """What the pair row prints under two counts that disagree: the lines, or why it cannot name them.
+
+    Two measures of the same page can disagree without a single text node differing: innerText groups the
+    same nodes into a different number of lines when an element wraps or a block boundary moves. So the
+    row reports the node counts beside the line counts, and when the node multisets are identical it says
+    so, because "the states are not the same surface" and "the same text is grouped differently" are
+    different findings and the next reader cannot tell them apart from two numbers.
+
+    When a side's provenance could not be read at all, the row says that instead of printing nothing: run
+    48490769731 printed 97 against 94 and then no differing line, and an empty result with no reason is
+    the row being silent about whether it looked.
+    """
+    if not prov1 or not prov3:
+        return ['the difference could not be read: %s painted no readable text nodes, so which lines differ '
+                'is NOT MEASURED' % ('the fresh install' if not prov1 else 'the post-switch page')]
+    out = []
+    for t, sel, n in only_in(prov1, prov3):
+        out.append('only on the fresh install: %r from %s%s'
+                   % (t, sel, '' if n < 2 else ' (painted %d times there)' % n))
+    for t, sel, n in only_in(prov3, prov1):
+        out.append('only after the language switch: %r from %s%s'
+                   % (t, sel, '' if n < 2 else ' (painted %d times there)' % n))
+    if not out:
+        out.append('the two states paint the same %d text node(s) in the same counts, so the %d-line '
+                   'difference is in how those nodes group into lines, not in what is painted'
+                   % (len(prov1), n_lines - n_lines3))
+    return out
+
+
 def has_english_word(s):
     """Is there a real English word on this line?
 
@@ -736,8 +766,9 @@ def main():
               % (st3.get('lang'), st3.get('dir'), st3.get('saved'), surf3.get('media'), surf3.get('clips'),
                  len(lines3), len(in_script_lines(chrome3, EXPECT_LANG)) if script_name != 'latin' else 0,
                  script_name, len(english_lines(chrome3))))
-        print('SURFACE STATES: fresh media=%s lines=%d | after the language switch media=%s lines=%d'
-              % (surface.get('media'), len(lines), surf3.get('media'), len(lines3)))
+        print('SURFACE STATES: fresh media=%s lines=%d nodes=%d | after the language switch media=%s lines=%d '
+              'nodes=%d' % (surface.get('media'), len(lines), len(chrome), surf3.get('media'), len(lines3),
+                            len(chrome3)))
         if st3.get('lang') != EXPECT_LANG:
             fails.append('the second starting state came up in lang=%s, not %s, so it measured a different '
                          'page than the fresh install and its count is not comparable' % (st3.get('lang'), EXPECT_LANG))
@@ -753,13 +784,8 @@ def main():
                          % (len(lines), len(lines3)))
             # The difference, with the element each line came from: a comparison row that reports only
             # counts leaves the next reader to guess, and the guess is usually about the wrong thing.
-            if prov1 and prov3:
-                for t, sel, n in only_in(prov1, prov3):
-                    print('only on the fresh install: %r from %s%s'
-                          % (t, sel, '' if n < 2 else ' (painted %d times there)' % n))
-                for t, sel, n in only_in(prov3, prov1):
-                    print('only after the language switch: %r from %s%s'
-                          % (t, sel, '' if n < 2 else ' (painted %d times there)' % n))
+            for row in pair_difference(prov1, prov3, len(lines), len(lines3)):
+                print(row)
 
     if fails:
         for f in fails:
