@@ -86,25 +86,6 @@ jobs:
           Write-Host "FAIL: neither artifact_run_id nor installer_url was given, so no installer was named"
           exit 1
 
-      - name: If it crashed, say where - the faulting module and offset, not just the code
-        if: always()
-        shell: pwsh
-        # 0xC0000005 is an address, not a diagnosis. On 1.9.97 the same code came with System.dll named in
-        # the event log, and that is the difference between "the installer crashes" and a fault somebody can
-        # find. This runs whatever the install did, because the answer is wanted exactly when it fails.
-        run: |
-          Write-Host "=== Application Error and WER events from the last ten minutes ==="
-          $since = (Get-Date).AddMinutes(-10)
-          try {
-            Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$since} -ErrorAction Stop |
-              Where-Object { $_.ProviderName -in @('Application Error','Windows Error Reporting','.NET Runtime') } |
-              Select-Object -First 8 |
-              ForEach-Object { Write-Host ("[" + $_.ProviderName + "] " + ($_.Message -replace "`r?`n", " | ")) }
-          } catch {
-            Write-Host "no Application Error or WER event was readable ($($_.Exception.Message))"
-          }
-          Write-Host "=== end of the event log ==="
-
       - name: Install it silently, launch it, and look for the uninstaller
         shell: pwsh
         # One instrument, already proved against a known-good app: install-measure.ps1 runs /S, waits with a
@@ -120,6 +101,9 @@ jobs:
           $code = $LASTEXITCODE
           $out | ForEach-Object { Write-Host $_ }
           $text = ($out | Out-String)
+          # Kept for the event-log step that follows: it needs to know whether the install failed before
+          # it can say anything useful about a missing crash record.
+          $text | Out-File -FilePath install-output.txt -Encoding utf8
           # Three assertions, each on its own line, from the values the measurement printed - never from
           # the script's exit code alone, because "installed" and "installs, launches and uninstalls" are
           # three different facts and a person needs each of them.
@@ -141,3 +125,38 @@ jobs:
           if (-not $uninst) { $failed++ }
           if ($failed -gt 0) { Write-Host "FAIL: $failed of 3 installer assertions failed"; exit 1 }
           Write-Host "PASS: the installer completes, launches, and leaves an uninstaller"
+
+      - name: If it crashed, say where - the faulting module and offset, not just the code
+        if: always()
+        shell: pwsh
+        # 0xC0000005 is an address, not a diagnosis. On 1.9.97 the same code came with System.dll named in
+        # the event log, and that is the difference between "the installer crashes" and a fault somebody can
+        # find. This runs whatever the install did, because the answer is wanted exactly when it fails.
+        #
+        # It used to sit BEFORE the install, which is how run 48590809576 went green with an empty event
+        # list: the step looked at the ten minutes before anything had been run, found nothing, and the job
+        # reported success. A reader that runs before the thing it reads is not a reader.
+        run: |
+          Write-Host "=== Application Error and WER events from the last ten minutes ==="
+          $since = (Get-Date).AddMinutes(-10)
+          $found = 0
+          try {
+            $evts = Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$since} -ErrorAction Stop |
+              Where-Object { $_.ProviderName -in @('Application Error','Windows Error Reporting','.NET Runtime') } |
+              Select-Object -First 8
+            foreach ($e in $evts) { $found++; Write-Host ("[" + $e.ProviderName + "] " + ($e.Message -replace "`r?`n", " | ")) }
+          } catch {
+            Write-Host "the event log could not be read ($($_.Exception.Message))"
+          }
+          Write-Host "=== end of the event log ==="
+          # If the installer failed and the log holds nothing, say that the faulting module is unknown
+          # rather than leaving a blank where an answer was asked for.
+          if (Test-Path install-output.txt) {
+            $t = Get-Content install-output.txt -Raw
+            if ($t -match 'INSTALL .*exit_code=(0x[0-9A-Fa-f]+)' -and $Matches[1] -notmatch '^0x0+$') {
+              if ($found -eq 0) {
+                Write-Host "COULD-NOT-MEASURE: the installer exited $($Matches[1]) and no Application Error or WER event was recorded, so the faulting module is unknown - this run cannot say where it crashed"
+                exit 3
+              }
+            }
+          }
