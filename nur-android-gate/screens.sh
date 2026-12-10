@@ -23,7 +23,7 @@ if [ -z "$APK" ] || [ -z "$PKG" ] || [ -z "$APP" ] || [ -z "$WALK" ]; then
 fi
 OUT=${OUT:-/downloads/screens/$APP}
 mkdir -p "$OUT" ev
-SHOTS=0; KEPT=0; DROPPED=0; HARNESS=0
+SHOTS=0; KEPT=0; DROPPED=0; HARNESS=0; WALK_FAILED=0; WALK_MISS=""
 mkdir -p ev; : > ev/kept-shas.txt
 
 echo "=== the build, checked before it is installed"
@@ -217,7 +217,14 @@ echo "=== the walk"
 while IFS= read -r step <&3; do
   case "$step" in
     ""|\#*) continue ;;
-    tap\ *) tap_text "${step#tap }" >/dev/null || echo "  MISS: '${step#tap }' is not on this screen, so the steps after it were skipped"; sleep 4 ;;
+    tap\ *) # A miss stops the walk. It used to print MISS and carry on, so every step after the miss
+            # photographed whatever happened to be on the glass and four frames of the console landing page
+            # were captured as evidence of screens that were never opened (IDENT, 10 Dec). A set that is
+            # incomplete by construction is not a set, so the miss is recorded and the app fails below.
+            if tap_text "${step#tap }" >/dev/null; then sleep 4; else
+              echo "  MISS: '${step#tap }' is not on this screen. The walk stops here rather than photographing whatever is on the glass next."
+              WALK_FAILED=1; WALK_MISS="${step#tap }"; break
+            fi ;;
     sleep\ *) sleep "${step#sleep }" ;;
     type\ *) # type <text>: typed into whatever has focus. A $NAME is expanded from the environment, so a
              # walk file can name an account without the account's password living in the repository.
@@ -242,6 +249,10 @@ echo "=== $APP: $SHOTS captured, $KEPT kept, $DROPPED dropped, $HARNESS without 
 echo "  version this set belongs to: ${INSTALLED_VER:-unread} (package $PKG, sha256 $GOT_SHA)"
 echo "  written to $OUT"
 ls -la "$OUT" 2>/dev/null | tail -n +2 | sed 's/^/  /'
+if [ "$WALK_FAILED" -eq 1 ]; then
+  echo "FAIL: the walk stopped at '$WALK_MISS', which was not on the glass, so this set is missing every screen after that step. $KEPT kept frame(s) are not a set. Exit 3"
+  exit 3
+fi
 if [ "$KEPT" -eq 0 ]; then
   echo "NOT MEASURED: not one screenshot proved the screen its name claims, so this app has no set and nothing was staged to make one. Exit 3"
   exit 3
