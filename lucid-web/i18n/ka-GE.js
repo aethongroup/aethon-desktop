@@ -195,7 +195,7 @@ window.LUCIDTR["ka-GE"] = {
  "Sound is blocked. Tap the screen and try again": "ხმა დაბლოკილია. შეეხე ეკრანს და სცადე ხელახლა",
  "Download app": "აპის ჩამოტვირთვა",
  "Install app": "აპის დაყენება",
- "Code Canvas": "Code Canvas",
+ "Code Canvas": "კოდის კანვა",
  "Code": "კოდი",
  "Split": "გაყოფა",
  "Run": "გაშვება",

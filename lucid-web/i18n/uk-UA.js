@@ -197,7 +197,7 @@ window.LUCIDTR["uk-UA"] = {
  "Sound is blocked. Tap the screen and try again": "Звук заблоковано. Торкніться екрана й спробуйте ще раз",
  "Download app": "Завантажити застосунок",
  "Install app": "Встановити застосунок",
- "Code Canvas": "Code Canvas",
+ "Code Canvas": "Кодова канва",
  "Code": "Код",
  "Split": "Розділити",
  "Run": "Запустити",

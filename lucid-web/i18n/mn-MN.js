@@ -195,7 +195,7 @@ window.LUCIDTR["mn-MN"] = {
  "Sound is blocked. Tap the screen and try again": "Дуу хаагдсан. Дэлгэц дээр товшоод дахин оролдоно уу",
  "Download app": "Апп татах",
  "Install app": "Апп суулгах",
- "Code Canvas": "Code Canvas",
+ "Code Canvas": "Цэнхэр",
  "Code": "Код",
  "Split": "Хуваах",
  "Run": "Ажиллуулах",

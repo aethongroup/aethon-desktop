@@ -27,9 +27,10 @@ const argv = process.argv.slice(2);
 const asJson = argv.includes('--json');
 const tokens = JSON.parse(fs.readFileSync('tools/release/i18n-token-sources.json', 'utf8')).strings;
 const TOKENS = new Set(tokens);
-/* Names that must survive verbatim. Longer names first so "Code Canvas AI" is not read as "Code Canvas". */
-const NAMES = ['Code Canvas AI', 'Code Canvas', 'LUCID AI', 'LUCID', 'PRISM', 'CORTEX', 'FORGE', 'EON',
-  'ORION', 'SENTRIX', 'STASH', 'AETHON', 'DATUM TECHNOLOGY GROUP', 'DATUM']
+/* Names that must survive verbatim, read from the one product list rather than kept here. A feature name
+   on this list is how "Code Canvas" - a surface inside LUCID - was enforced as a brand for weeks, because
+   the claim lived in a tool comment and nothing could contradict it. */
+const NAMES = JSON.parse(fs.readFileSync('tools/release/i18n-product-names.json', 'utf8')).products
   .sort((a, b) => b.length - a.length);
 const nameIn = (s) => NAMES.find((n) => new RegExp('(^|[^A-Za-z])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Za-z]|$)').test(String(s)));
 
@@ -98,7 +99,7 @@ for (const tree of trees) {
 
 if (argv.includes('--fault')) {
   /* A planted name must fail. If this passes, the check is not reading what it claims to read. */
-  const probe = { 'Code Canvas': 'Код Канвасы', 'Open Code Canvas': 'Відкрити' };
+  const probe = { 'PRISM': 'Призма', 'APK': 'ملف' };
   const caught = Object.entries(probe).filter(([k, v]) => (TOKENS.has(k) && v !== k) || (nameIn(k) && !v.includes(nameIn(k)))).length;
   console.log(caught === 2 ? 'fault PASS: a translated name is caught on both checks' : `fault FAIL: caught ${caught} of 2`);
   process.exit(caught === 2 ? 0 : 1);

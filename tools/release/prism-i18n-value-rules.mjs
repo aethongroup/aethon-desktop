@@ -21,9 +21,6 @@ export const BRANDS = new Set([
   'android', 'windows', 'linux', 'webgpu', 'webgl', 'srt', 'png', 'jpg', 'jpeg', 'mp4', 'mov', 'pdf',
   'json', 'html', 'css', 'url', 'api', 'cpu', 'gpu', 'svg', 'csv', 'id', 'ios', 'macos', 'pro', 'max',
   'plus', 'lite', 'studio', 'beta', 'app',
-  /* LUCID's product name. "Code Canvas" is a name and stays Latin in every pack, so an English
-     "Code Canvas" in a pack is the invariant holding, not an English gap to fill. */
-  'canvas',
   /* file formats and protocols a reader sees as themselves in every language */
   'gif', 'webm', 'mp4', 'mp3', 'wav', 'avi', 'hevc', 'h264', 'aac', 'zip', 'txt', 'https', 'http', 'rtmp',
   /* keys on a keyboard */

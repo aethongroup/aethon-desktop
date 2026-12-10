@@ -1,0 +1,19 @@
+{
+ "note": "Registered product names. A product is never renamed in any language: its form stays Latin in every pack, in the array side and the object side. A feature name is not on this list and is translated like any other words. Read by i18n_invariant_guard.mjs, prism-i18n-value-rules.mjs (BRANDS) and tools/i18n-pack-gate.mjs. Adding a feature name here is the mistake this file exists to prevent.",
+ "products": [
+  "CORTEX",
+  "DATUM",
+  "DATUM TECHNOLOGY GROUP",
+  "EON",
+  "FORGE",
+  "IDENT",
+  "LUCID",
+  "LUCID AI",
+  "NUR",
+  "ORION",
+  "PRISM",
+  "REDLINE",
+  "SENTRIX",
+  "STASH"
+ ]
+}

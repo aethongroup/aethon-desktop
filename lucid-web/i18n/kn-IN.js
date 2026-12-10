@@ -195,7 +195,7 @@ window.LUCIDTR["kn-IN"] = {
  "Sound is blocked. Tap the screen and try again": "ಧ್ವನಿ ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ. ಪರದೆಯನ್ನು ಸ್ಪರ್ಶಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
  "Download app": "ಅಪ್ಲಿಕೇಶನ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ",
  "Install app": "ಅಪ್ಲಿಕೇಶನ್ ಸ್ಥಾಪಿಸಿ",
- "Code Canvas": "Code Canvas",
+ "Code Canvas": "ಕೋಡ್ ಕ್ಯಾನ್ವಾಸ್",
  "Code": "ಕೋಡ್",
  "Split": "ವಿಭಜಿಸಿ",
  "Run": "ರನ್ ಮಾಡಿ",

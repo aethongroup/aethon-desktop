@@ -192,7 +192,7 @@ window.LUCIDTR["ug-CN"] = {
  "Sound is blocked. Tap the screen and try again": "ئاۋاز توسۇلۇپ قالدى. ئېكراننى چېكىپ قايتا سىناڭ",
  "Download app": "ئەپ چۈشۈرۈش",
  "Install app": "ئەپ قاچىلاڭ",
- "Code Canvas": "Code Canvas",
+ "Code Canvas": "كود كانۋاس",
  "Code": "كود",
  "Split": "پارچەلەش",
  "Run": "ئىجرا",

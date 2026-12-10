@@ -195,7 +195,7 @@ window.LUCIDTR["hy-AM"] = {
  "Sound is blocked. Tap the screen and try again": "Ձայնը արգելափակված է։ Սեղմիր էկրանին և փորձիր նորից",
  "Download app": "Ներբեռնել հավելվածը",
  "Install app": "Տեղադրել հավելվածը",
- "Code Canvas": "Code Canvas",
+ "Code Canvas": "Կոդի կտավ",
  "Code": "Կոդ",
  "Split": "Բաժանում",
  "Run": "Գործարկել",

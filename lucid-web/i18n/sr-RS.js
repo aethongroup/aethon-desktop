@@ -195,7 +195,7 @@ window.LUCIDTR["sr-RS"] = {
  "Sound is blocked. Tap the screen and try again": "Звук је блокиран. Додирни екран и покушај поново",
  "Download app": "Преузми апликацију",
  "Install app": "Инсталирај апликацију",
- "Code Canvas": "Code Canvas",
+ "Code Canvas": "Код канона",
  "Code": "Код",
  "Split": "Подела",
  "Run": "Покрени",

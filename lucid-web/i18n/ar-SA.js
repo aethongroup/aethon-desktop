@@ -197,7 +197,7 @@ window.LUCIDTR["ar-SA"] = {
  "Sound is blocked. Tap the screen and try again": "الصوت محظور. اضغط على الشاشة وحاول مرة أخرى",
  "Download app": "نزّل التطبيق",
  "Install app": "ثبّت التطبيق",
- "Code Canvas": "Code Canvas",
+ "Code Canvas": "قنفسة الكود",
  "Code": "شيفرة",
  "Split": "تقسيم",
  "Run": "تشغيل",
