@@ -388,3 +388,13 @@ Three rules for that command, because a copy of a rule is a second truth:
 `payload-freshness.sh` is deliberately not in it: it compares the tree against a live deployment, and a
 pre-push check that needs the network is the slow check this rule exists to avoid. It runs at pack time,
 where a stale copy would actually ship.
+
+### A rule about one file is not a rule, it is a fix
+
+The Nur lane's manifest address had to reach a third place neither lane had counted - `stage_upload.py`
+copies the manifest out of the tree, and the tree copy is written before any address exists, so a tree copy
+carrying the last cut's address is the stale pin again in a new place. The only reason anyone found it is
+that the check runs on every write path rather than on the file the two lanes were thinking about.
+
+So: checks belong on the paths, not on the artefacts. A rule that names a file has already assumed which file
+the next defect will be in.

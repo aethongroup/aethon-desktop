@@ -28,7 +28,10 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BASE = os.path.join(ROOT, 'tools', 'ci', 'pipe-status-baseline.json')
-MASKING = ('tee', 'head', 'tail', 'wc', 'grep', 'cat', 'sort', 'uniq', 'awk', 'sed')
+# Stages that consume a status and hand back their own. grep is deliberately absent: `echo "$V" | grep -q X`
+# is the ordinary idiom and grep's status IS the answer, so counting it buries the real findings. awk and sed
+# are absent for the same reason - they are filters whose own exit code is the interesting one.
+MASKING = ('tee', 'head', 'tail', 'wc', 'cat', 'sort', 'uniq')
 PASS, FAIL, COULD_NOT_RUN = 0, 1, 3
 
 
@@ -76,6 +79,11 @@ def findings_in(path):
                     continue
                 last = stages[-1].split()[0] if stages[-1].split() else ''
                 if os.path.basename(last) not in MASKING:
+                    continue
+                # A first stage with no status to lose - echo, printf - cannot be masked, so the pipeline is
+                # reading the command it means to read and there is nothing here to fix.
+                first = stages[0].split()[0] if stages[0].split() else ''
+                if os.path.basename(first) in ('echo', 'printf', 'true', ':'):
                     continue
                 # `|| true` is a deliberate swallow and it is visible in the line, so it is not a
                 # finding here - the finding is a pipeline whose status decides something. Counting the
