@@ -35,3 +35,8 @@ jobs:
         run: bash tests/lucid-a11y-bound.sh
       - name: Every ending the Wi-Fi task can have is classified
         run: bash tests/lucid-wifi-outcome.sh
+      # The reader that turns a typed sentence into the one task, a refusal, or a model turn. It runs
+      # its own six plants, so a suite that has stopped being able to see a question-read-as-order goes
+      # red here rather than on his phone.
+      - name: "The chat's device sentence: the one task, a refusal in words, or the model"
+        run: node tools/release/lucid-control-selftest.mjs --plant
