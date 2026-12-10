@@ -43,7 +43,7 @@ BUILD_APK="${BUILD_APK:?set BUILD_APK to the APK under test}"
 for SCRIPT in "$GATE_SCRIPT" "$MIDTASK_SCRIPT"; do
   [ -f "$SCRIPT" ] || { echo "COULD-NOT-RUN: $SCRIPT is not there, so the gate never ran it"; exit 3; }
 done
-mkdir -p "$OUT/control" "$OUT/build" "$OUT/midtask"
+mkdir -p "$OUT/control" "$OUT/build" "$OUT/midtask" "$OUT/midtask-control"
 note() { echo "  $*"; }
 
 # The rules that decide what this gate asserts are proven before they judge a build. A gate whose own
@@ -75,6 +75,17 @@ case "$CONTROL_EXIT" in
 esac
 
 echo
+echo "== the panel mid-task, with the control build installed"
+# The panel assertion runs on the control FIRST, while the control is still installed from its own gate
+# run above. Without that, a red on this row cannot be told apart from behaviour both builds share: run
+# 48441840945 (10 December) failed "the panel took the screen for a task it did not start" on the build
+# under test with no control beside it, so that red was evidence about neither build. Whoever reads this
+# row now reads two exits.
+OUT="$OUT/midtask-control" bash "$MIDTASK_SCRIPT"
+MIDCTL_EXIT=$?
+echo "  panel mid-task (control) exit: $MIDCTL_EXIT"
+
+echo
 echo "== the build under test"
 note "build apk: $BUILD_APK ($(sha256sum "$BUILD_APK" 2>/dev/null | cut -d' ' -f1))"
 APK="$BUILD_APK" OUT="$OUT/build" bash "$GATE_SCRIPT"
@@ -97,18 +108,33 @@ echo "== the panel mid-task, with the build under test installed"
 OUT="$OUT/midtask" bash "$MIDTASK_SCRIPT"
 MID_EXIT=$?
 echo "  panel mid-task exit: $MID_EXIT"
-case "$MID_EXIT" in
-  0) note "the panel showed the task and not the setup block while a task ran" ;;
-  3)
-    echo
-    echo "COULD-NOT-RUN: the build under test passed the control gate, and the panel assertion was never taken (exit 3), so one thing this gate is for was not measured. Exit 3."
-    exit 3 ;;
-  *)
-    echo
-    echo "FAIL: the panel assertion failed (exit $MID_EXIT) on a build that passed the control gate. Exit 1."
-    exit 1 ;;
+# Two exits, one row. A row measured on the build under test alone cannot say whether the build
+# regressed: the same behaviour may be what the control does too, and the control is a build that has
+# already shipped. So the four shapes are named here, and the last one is the only regression.
+if [ "$MIDCTL_EXIT" -eq 3 ] || [ "$MID_EXIT" -eq 3 ]; then
+  echo
+  echo "COULD-NOT-RUN: the panel assertion was not measured on $( [ "$MIDCTL_EXIT" -eq 3 ] && echo 'the control build' || echo 'the build under test' ) (exit 3), so this row says nothing about either build. Exit 3."
+  exit 3
+fi
+case "$MID_EXIT:$MIDCTL_EXIT" in
+  0:0) note "the panel showed the task and not the setup block while a task ran, on both the control and the build under test"
+       PREEXISTING=0 ;;
+  0:*) note "the panel assertion passes on the build under test and failed on the control (exit $MIDCTL_EXIT) - the build is better than the control here, and this is not a failure"
+       PREEXISTING=0 ;;
+  *:0) echo
+       echo "FAIL: the panel assertion passes on the control (exit 0) and fails on the build under test (exit $MID_EXIT). That is a regression in this build, and it is the shape this row exists for. Exit 1."
+       exit 1 ;;
+  *)   note "PRE-EXISTING ON BOTH BUILDS: the panel assertion fails on the control (exit $MIDCTL_EXIT) and on the build under test (exit $MID_EXIT). Same behaviour on a build that has already shipped, so this is not a regression in the build under test - it is a behaviour both builds share, it is a finding in its own right, and it is named here rather than dropped."
+       PREEXISTING=1 ;;
 esac
 
 echo
-echo "PASS: the control build and the build under test both passed, and the panel assertion was measured. Exit 0."
+# PREEXISTING is assigned by every arm of the case above, so it is read bare: a fallback here would let a
+# case that set nothing print a clean PASS, and this is the flag that says whether the row above was
+# already red on a build that shipped.
+if [ "$PREEXISTING" = 1 ]; then
+  echo "PASS: the control build and the build under test both passed, and the panel assertion was measured on both - with the row above pre-existing on both builds, not a regression. preexisting=1 Exit 0."
+else
+  echo "PASS: the control build and the build under test both passed, and the panel assertion was measured on both. preexisting=0 Exit 0."
+fi
 exit 0

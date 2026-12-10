@@ -26,17 +26,26 @@ cat > "$TMP/midtask.sh" <<'STUB'
 # The pair runs the panel assertion's own self-test before it judges anything (53175c2e), and a stub that
 # failed it would make every row stop at "this gate cannot judge a build" instead of reaching its own case.
 if [ "${1:-}" = "--selftest" ]; then echo "SELFTEST PASS (stub)"; exit 0; fi
-echo "  stub panel assertion exits $(cat "$STUB_MID_EXIT")"
-exit "$(cat "$STUB_MID_EXIT")"
+# The panel assertion now runs twice, once with the control installed and once with the build under test,
+# and the two exits are what the row compares. The stub tells them apart by the evidence directory the
+# pair hands each leg, so a row can plant "the control fails this row and the build does not" - the only
+# shape that is a regression.
+case "$OUT" in
+  */midtask-control) echo "  stub panel assertion (control) exits $(cat "$STUB_MID_CONTROL_EXIT")"
+                     exit "$(cat "$STUB_MID_CONTROL_EXIT")" ;;
+  *)                 echo "  stub panel assertion exits $(cat "$STUB_MID_EXIT")"
+                     exit "$(cat "$STUB_MID_EXIT")" ;;
+esac
 STUB
 chmod +x "$TMP/gate.sh" "$TMP/midtask.sh"
 : > "$TMP/control.apk"
 : > "$TMP/build.apk"
 
-check() { # name expected_exit expected_phrase control_exit build_exit mid_exit
-  local name="$1" want_rc="$2" want_phrase="$3" c="$4" b="$5" m="$6" rc out
+check() { # name expected_exit expected_phrase control_exit build_exit mid_control_exit mid_exit
+  local name="$1" want_rc="$2" want_phrase="$3" c="$4" b="$5" mc="$6" m="$7" rc out
   CASES=$((CASES+1))
-  echo "$c" > "$TMP/control-exit"; echo "$b" > "$TMP/build-exit"; echo "$m" > "$TMP/mid-exit"
+  echo "$c" > "$TMP/control-exit"; echo "$b" > "$TMP/build-exit"
+  echo "$mc" > "$TMP/mid-control-exit"; echo "$m" > "$TMP/mid-exit"
   # The stub reads its own exit from the file named for the leg it is running.
   cat > "$TMP/leg.sh" <<'STUB'
 #!/usr/bin/env bash
@@ -46,7 +55,7 @@ case "$APK" in
 esac
 STUB
   chmod +x "$TMP/leg.sh"
-  out=$(STUB_EXIT="$TMP/build-exit" STUB_MID_EXIT="$TMP/mid-exit" \
+  out=$(STUB_EXIT="$TMP/build-exit" STUB_MID_EXIT="$TMP/mid-exit" STUB_MID_CONTROL_EXIT="$TMP/mid-control-exit" \
         CONTROL_EXIT_FILE="$TMP/control-exit" BUILD_EXIT_FILE="$TMP/build-exit" \
         CONTROL_APK="$TMP/control.apk" BUILD_APK="$TMP/build.apk" OUT="$TMP/out" \
         GATE_SCRIPT="$TMP/leg.sh" MIDTASK_SCRIPT="$TMP/midtask.sh" \
@@ -61,14 +70,17 @@ STUB
   esac
 }
 
-# control, build, panel -> verdict
-check "both pass and the panel was measured"                0 "PASS: the control build and the build under test both passed" 0 0 0
-check "the build under test fails a real check"              1 "against a control that passed" 0 1 0
-check "the build under test cannot read the screen"          1 "the accessibility path is broken in this build" 0 3 0
-check "the control build cannot be measured"                 3 "the control build could not be measured" 3 0 0
-check "a build known to pass fails the gate"                 3 "a build known to pass this gate failed" 1 0 0
-check "the build passes and the panel was never measured"    3 "the panel assertion was never taken" 0 0 3
-check "the build passes and the panel assertion fails"       1 "the panel assertion failed" 0 0 1
+# control, build, panel-on-control, panel-on-build -> verdict
+check "both pass and the panel was measured on both"          0 "PASS: the control build and the build under test both passed" 0 0 0 0
+check "the build under test fails a real check"               1 "against a control that passed" 0 1 0 0
+check "the build under test cannot read the screen"           1 "the accessibility path is broken in this build" 0 3 0 0
+check "the control build cannot be measured"                  3 "the control build could not be measured" 3 0 0 0
+check "a build known to pass fails the gate"                  3 "a build known to pass this gate failed" 1 0 0 0
+check "the panel was never measured on the build"             3 "the panel assertion was not measured on the build under test" 0 0 0 3
+check "the panel was never measured on the control"           3 "the panel assertion was not measured on the control build" 0 0 3 0
+check "the panel row passes on the control and fails here"    1 "That is a regression in this build" 0 0 0 1
+check "the panel row fails on the control and here"           0 "PRE-EXISTING ON BOTH BUILDS" 0 0 1 1
+check "the panel row fails on the control and passes here"    0 "the build is better than the control here" 0 0 1 0
 
 # The rows above are the table; this proves the table is not one row wearing seven hats: the same stub
 # inputs must not produce the same exit for all of them.
