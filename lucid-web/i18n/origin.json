@@ -1,0 +1,44 @@
+{
+ "note": "Where the machine-made LUCID packs came from. A value listed here was produced by the datum-tr worker and has not been checked by a reader. It states an origin and a count; it does not claim verification.",
+ "origin": "machine-made, unverified",
+ "recorded_at": "2026-12-10",
+ "worker": "https://datum-tr.aethongroup.workers.dev/translate",
+ "model": "@cf/meta/m2m100-1.2b",
+ "rule": "a candidate that keeps source-language words where it should have translated them is not shipped; that slot stays English",
+ "locales": {
+  "fy-NL": {
+   "name": "Frysk",
+   "strings_asked": 232,
+   "translated": 227,
+   "left_english": 5
+  },
+  "yi": {
+   "name": "ייִדיש",
+   "strings_asked": 232,
+   "translated": 179,
+   "left_english": 53
+  }
+ },
+ "cannot_produce": {
+  "haw-US": {
+   "strings_asked": 232,
+   "translated": 0,
+   "reason": "the worker returns model_error 8006 \"Invalid data for language\" for this language, so it cannot be produced by this route at all"
+  },
+  "ny-MW": {
+   "strings_asked": 232,
+   "translated": 0,
+   "reason": "the worker returns model_error 8006 \"Invalid data for language\" for this language, so it cannot be produced by this route at all"
+  },
+  "sm-WS": {
+   "strings_asked": 232,
+   "translated": 0,
+   "reason": "the worker returns model_error 8006 \"Invalid data for language\" for this language, so it cannot be produced by this route at all"
+  },
+  "sn-ZW": {
+   "strings_asked": 232,
+   "translated": 0,
+   "reason": "the worker returns model_error 8006 \"Invalid data for language\" for this language, so it cannot be produced by this route at all"
+  }
+ }
+}

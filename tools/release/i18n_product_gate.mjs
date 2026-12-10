@@ -7,7 +7,8 @@
  *
  * What fails a row:
  *   - a language in the picker with no pack behind it (a reader who picks it sees English)
- *   - a language whose pack leaves English in a slot where English is not a brand or a technical token
+ *   - a language whose pack leaves English in a slot where English is not a brand or a technical token,
+ *     counting a slot the pack does not carry at all, since that falls back to English at runtime
  *
  * What does not fail a row: a pack with no picker entry, and two products offering different sets.
  *
@@ -57,11 +58,16 @@ function judge(product) {
     const pack = product.packs.get(o.code);
     if (!pack) continue;
     const base = o.code.split('-')[0];
+    /* A locale is judged against the key space its own mechanism uses: PRISM's page dictionaries are keyed
+       by identifier, its file packs by the English string, and mixing the two would report a whole locale
+       as missing. */
+    const sources = product.sourcesFor ? product.sourcesFor(o.code) : product.sources;
     let kept = 0;
-    for (const src of product.sources) {
+    for (const src of sources) {
+      /* A slot the pack does not carry falls back to English at runtime, so it is an English slot too. */
       const v = pack[src];
-      if (typeof v !== 'string' || !v.trim()) continue;
-      if (v.trim() === src.trim() && keptSourceWords(base, src).length) kept++;
+      const showsEnglish = (typeof v !== 'string' || !v.trim()) || v.trim() === src.trim();
+      if (showsEnglish && keptSourceWords(base, src).length) kept++;
     }
     english += kept;
     if (kept) perLocale.push(`${o.code} ${kept}`);
@@ -86,16 +92,19 @@ function prism() {
   /* The two inline dictionaries live in the page itself, not on disk, so they are packs too. */
   const html = read('prism/desk-src/app/index.html');
   const at = html.indexOf('const I18N=');
+  let inlineEn = null;
   if (at >= 0) {
     const start = html.indexOf('{', at);
     let depth = 0;
     for (let i = start; i < html.length; i++) {
       if (html[i] === '{') depth++;
-      else if (html[i] === '}') { depth--; if (!depth) { const obj = new Function('return ' + html.slice(start, i + 1))(); for (const code of Object.keys(obj)) if (!packs.has(code)) packs.set(code, obj[code]); break; } }
+      else if (html[i] === '}') { depth--; if (!depth) { const obj = new Function('return ' + html.slice(start, i + 1))(); inlineEn = obj.en || null; for (const code of Object.keys(obj)) if (!packs.has(code)) packs.set(code, obj[code]); break; } }
     }
   }
   const sources = Object.keys(packs.get('en') || {});
-  return { offered, packs, sources, dir, pickerNote: 'picker comes from i18n/index.json, generated from the packs on disk and the page dictionaries' };
+  const inlineCodes = new Set(['ar', 'en', 'fx', 'kf'].filter((c) => packs.has(c)));
+  const sourcesFor = (code) => (inlineCodes.has(code) && inlineEn ? Object.keys(inlineEn) : sources);
+  return { offered, packs, sources, sourcesFor, dir, pickerNote: 'picker comes from i18n/index.json, generated from the packs on disk and the page dictionaries' };
 }
 
 function lucid() {
