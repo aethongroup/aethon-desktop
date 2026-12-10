@@ -444,13 +444,42 @@ if launch_marks and inapp_marks:
         if abs(reads[i][2] - reads[i - 1][2]) <= MARK_SETTLE_PX:
             settled = (reads[i - 1], reads[i])
             break
-    if settled is None:
+    # The page's own declaration of the size it draws that mark at, read from the page the app
+    # loads (run.sh passes it). Demanding two readings of the app's mark demands a splash the app
+    # deliberately does not hold: hideSpl() sets the hold to 0 in app mode, so the mark is on screen
+    # for less than one capture interval and the strip catches it once. So the size is judged from
+    # one reading plus two declarations - the frame against the page's own declaration, and the
+    # declaration against the size the platform splash actually drew - and it still goes red when
+    # the frame disagrees with its declaration, which is the fault worth catching.
+    declared = os.environ.get('OPENING_MARK_DECLARED_DP', '').strip()
+    try:
+        declared = float(declared) if declared else None
+    except ValueError:
+        declared = None
+    if settled is None and declared is not None:
+        r = reads[0][3]
+        print('APP MARK DECLARED: the page declares its in-app opening mark at %.1f dp; %s reads %.1f dp '
+              '(difference %.1f dp) and the platform splash drew %.1f dp (difference %.1f dp)'
+              % (declared, reads[0][1], r, abs(r - declared), a, abs(declared - a)))
+        if len(reads) > 1:
+            print('NOTE: the mark was read %d times and no two agree, so the frame compared above is the '
+                  'first one - the hand-over itself - not a settled size' % len(reads))
+        if abs(r - declared) > MARK_SETTLE_PX / DENSITY:
+            bad.append('FAIL: the app\'s opening mark reads %.1f dp in %s and the page declares it at '
+                       '%.1f dp: the frame and the page disagree by %.1f dp'
+                       % (r, reads[0][1], declared, abs(r - declared)))
+        if abs(declared - a) > MARK_AGREEMENT_DP:
+            bad.append('FAIL: the page declares its opening mark at %.1f dp and the platform splash drew '
+                       '%.1f dp on this device: the hand-over jumps %.1f dp (allowed %.0f)'
+                       % (declared, a, abs(declared - a), MARK_AGREEMENT_DP))
+    elif settled is None:
         # A sample that cannot be settled is could-not-measure with every reading printed, not a
         # red about the app: nothing here measured a size, so nothing here says the hand-over jumps.
         not_measured.append(
             'COULD-NOT-MEASURE: the app\'s own opening mark was read %d time(s) (%s) and no two '
-            'readings agree within %.0f px, so its size is not settled and the hand-over is not '
-            'judged against the platform splash\'s %.1f dp'
+            'readings agree within %.0f px, and the page\'s own declaration of that mark was not read '
+            'on this run, so its size is not settled and the hand-over is not judged against the '
+            'platform splash\'s %.1f dp'
             % (len(reads), ', '.join('%.1f dp' % r[3] for r in reads), MARK_SETTLE_PX, a))
     else:
         b = settled[1][3]

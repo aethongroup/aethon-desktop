@@ -425,6 +425,8 @@ echo "instruments: fade-enabled and stall-enabled written into the app's externa
 # signal" and "the strip starved the page" were not distinguishable. This mode runs the two opening
 # launches with no strip, no burst, no camera and no keyboard, so the row is measured on a device with
 # nothing hammering it. Every other section is skipped by name below, and the verdict still prints.
+# defaulted-input-ok: an unset GATE_ONLY is the whole gate, which is what every dispatch before this
+# one runs; it is a mode switch, never a value standing in for a measurement
 GATE_ONLY=${GATE_ONLY:-}
 if [ "$GATE_ONLY" = "content-ready" ]; then
   echo "GATE_ONLY=content-ready: the cold-start strip, its frames, the main-thread probe, the second launch's strip, the burst, the camera, the keyboard and the rest are NOT run. Only the opening's two directions are."
@@ -1303,7 +1305,28 @@ echo "--- second launch timing"
 grep -E "firstframe ms=|pagepaint ms=" /tmp/almahdy-second-log.txt 2>/dev/null | tail -3 || true
 FIRSTFRAME2_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1)
 SECOND_VERDICT=0
+# The page's own declaration of the size it draws its in-app opening mark at. The mark's row judges
+# one frame against two declarations - the size the page says it draws, and the size the platform
+# splash actually drew - because demanding two frames demands a splash the app deliberately does not
+# hold (hideSpl() sets the hold to 0 in app mode). The page was already fetched by this run before the
+# gate started and its digest checked against the dispatch, so that copy is read here and this costs
+# the store no request of its own; the fetch below only runs when that copy is not on the machine.
+OPENING_DECLARED_DP=""
+PAGE_COPY=/tmp/page.html
+if [ ! -s "$PAGE_COPY" ]; then
+  PAGE_COPY=/tmp/almahdy-page-decl.html
+  # defaulted-input-ok: a run that names no store cannot fetch a page, and the else below prints
+  # NOT READ rather than a size nobody measured - the empty default never becomes a value
+  curl -sS --max-time 20 "${SITE_URL:-}/" -o "$PAGE_COPY" 2>/dev/null || PAGE_COPY=""
+fi
+if [ -n "${PAGE_COPY:-}" ] && [ -s "${PAGE_COPY:-}" ]; then
+  OPENING_DECLARED_DP=$(grep -o 'html\.inapp #spl \.splbox{[^}]*}' "$PAGE_COPY" 2>/dev/null | sed -n 's/.*width:\([0-9][0-9.]*\)px.*/\1/p' | head -1)
+  echo "opening mark declaration: $(grep -o "BUILD='[^']*'" "$PAGE_COPY" 2>/dev/null | head -1) declares html.inapp #spl .splbox at ${OPENING_DECLARED_DP:-NO WIDTH FOUND IN THE RULE} px, read from $PAGE_COPY"
+else
+  echo "opening mark declaration: NOT READ - neither the run's own copy of the page nor a fetch of it was available, so the app mark's row has only its frame and will say so"
+fi
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
+OPENING_MARK_DECLARED_DP=$OPENING_DECLARED_DP \
 FIRSTFRAME_MS=${FIRSTFRAME2_MS:-} \
 FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
 COVER_FADE_START_MS=${COVER_FADE2:-} COVER_GONE_MS=${COVER_GONE2:-} \
