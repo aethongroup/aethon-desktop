@@ -49,6 +49,14 @@ left_app() { # <label> <attempts>
     else
       outfront=$((outfront+1))
       echo "    read $i: in_front=${FOCUS_EVAL:-0} branch=not-front focus='${FOCUS_LINE:-none}'"
+      # The assertion the header should have pointed at: a read that prints our package in the focus
+      # line and still says not-in-front is the instrument contradicting itself. That is a
+      # could-not-measure, never a verdict, and it is checked here rather than described in a comment.
+      case "${FOCUS_LINE:-}" in
+        *"$PKG/"*)
+          echo "    INSTRUMENT FAULT: this read printed a focus line naming $PKG and still decided not-in-front, so the row is not measuring what it prints"
+          return 2 ;;
+      esac
     fi
     [ "$i" -lt "$attempts" ] && sleep 2
   done

@@ -12,7 +12,14 @@
 # never show Play Protect's scanning dialog at all, and saying so is the point.
 set -uo pipefail
 PKG=com.aethon.nur
-URL=${CAPTURE_URL:-https://aethon-dl.aethongroup.workers.dev/latest/nur/android}
+# Absence is loud. This used to default to the live download host, which meant a run with no input
+# silently exercised production and photographed whatever it served - a real answer to a question
+# nobody asked. No default stands in for an input: without one, the run says so and stops.
+URL="${CAPTURE_URL:-}"
+if [ -z "$URL" ]; then
+  echo "NOT MEASURED: CAPTURE_URL was not given, so there was no download to install and no host was exercised. This is the instrument, not the app. Exit 3."
+  exit 3
+fi
 mkdir -p ev
 SHOTS=0
 

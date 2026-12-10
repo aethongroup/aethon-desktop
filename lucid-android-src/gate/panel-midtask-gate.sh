@@ -147,6 +147,15 @@ state_now() { # label
 }
 harness_fail() { echo "HARNESS: $*"; HARNESS=$((HARNESS+1)); state_now "${STATE_LABEL:-before any section}"; }
 note() { echo "  $*"; }
+# An absent input is not a value. A name defaulted to 'unknown' or a duration defaulted to 0 and then
+# printed beside a comparison turns "nobody gave it" into a fact, and the sentence that follows reads
+# as a measurement. Absence is a harness fault with its own reason, so the run reports NOT REACHED
+# instead of inventing a plausible answer.
+need() { # name value what-it-was-for
+  [ -n "${2:-}" ] && return 0
+  harness_fail "$1 was not given, so $3 was not measured - an absent value is not a value"
+  return 1
+}
 
 # A dump that produced nothing says why, once, on the run's own page: uiautomator's refusal is the
 # difference between a screen that cannot be read and a dump that was never written.
@@ -350,10 +359,10 @@ tap_start() { # label
     AFTER_PKG=$(front_pkg)
     case "$(scroll_fault "$BEFORE_PKG" "$AFTER_PKG" "$PKG")" in
       before)
-        harness_fail "the window in front before scrolling is ${BEFORE_PKG:-none}, not the panel ($label), so this was not a read of the panel and Start was not looked for"
+        harness_fail "the window in front before scrolling is ${BEFORE_PKG:-NOT READ}, not the panel ($label), so this was not a read of the panel and Start was not looked for"
         return 1 ;;
       after)
-        harness_fail "the scroll gesture itself left the app ($label): the window in front after the swipe is ${AFTER_PKG:-none}, so the panel was not scrolled and Start was not looked for"
+        harness_fail "the scroll gesture itself left the app ($label): the window in front after the swipe is ${AFTER_PKG:-NOT READ}, so the panel was not scrolled and Start was not looked for"
         return 1 ;;
     esac
     if ! bring_panel_back "$label"; then
@@ -943,7 +952,8 @@ if tap_start stall; then
   HOME_WANT=$(adb_t shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tr -d '\r' | tail -1 | sed -n 's#^\([^/]*\)/.*#\1#p')
   sleep 2
   if dump_ui "$OUT/ui-after-home.xml"; then HOME_PKG=$(dump_package "$OUT/ui-after-home.xml"); else HOME_PKG=""; fi
-  SCREEN_TAKEN_BY="Home (${HOME_WANT:-unknown})"
+  need HOME_WANT "${HOME_WANT:-}" "which package was meant to take the screen away" || true
+  SCREEN_TAKEN_BY="Home (${HOME_WANT:-NOT GIVEN})"
   # The app brings its own screen back when it notices the person is elsewhere: run 48495056300's log has
   # "no switch yet; other windows were [com.android.systemui,]; bringing Settings back and looking again",
   # and the window in front after Home was com.android.settings again. Home is therefore not a way to hold
@@ -958,10 +968,10 @@ if tap_start stall; then
   fi
   if home_reached "$HOME_PKG" "$HOME_WANT" && screen_was_taken "$HOME_PKG" "$TASK_SCREEN"; then
     STALL_PREMISE=yes
-    note "took the screen away a second after Start (${SCREEN_TAKEN_BY:-unknown}): the window in front is now ${HOME_PKG}, and the task's screen was ${TASK_SCREEN:-unknown} (read from ${TASK_SCREEN_HOW:-nothing})"
+    note "took the screen away a second after Start (${SCREEN_TAKEN_BY:-NOT GIVEN}): the window in front is now ${HOME_PKG}, and the task's screen was ${TASK_SCREEN:-NOT READ} (read from ${TASK_SCREEN_HOW:-NOT READ})"
   else
     STALL_PREMISE=no
-    STALL_WHY="the screen could not be taken away - ${SCREEN_TAKEN_BY:-the leg asked for an unknown package} left the window in front as ${HOME_PKG:-unreadable}, with the task's own screen ${TASK_SCREEN:-unknown} (read from ${TASK_SCREEN_HOW:-nothing}), so nothing was stalled and the panel returning is not a takeover"
+    STALL_WHY="the screen could not be taken away - ${SCREEN_TAKEN_BY:-the leg asked for an unknown package} left the window in front as ${HOME_PKG:-NOT READ}, with the task's own screen ${TASK_SCREEN:-NOT READ} (read from ${TASK_SCREEN_HOW:-NOT READ}), so nothing was stalled and the panel returning is not a takeover"
     note "the screen-left-alone half is NOT MEASURED for this leg: ${STALL_WHY}"
   fi
   if await_task_end_named stall "$STEP_BASE"; then
@@ -977,7 +987,8 @@ if tap_start stall; then
         if [ "$STALL_PREMISE" != yes ]; then
           app_return_line stall
         elif ! stall_observed "$TASK_ENDED_AFTER"; then
-          STALL_WHY="the task ended within ${TASK_ENDED_AFTER:-0}s of Start, before Home landed at 1s"
+          if ! printf '%s' "${TASK_ENDED_AFTER:-}" | grep -qE '^[0-9]+$'; then harness_fail "TASK_ENDED_AFTER was not a number ('${TASK_ENDED_AFTER:-absent}'), so how long the task ran before Home landed was not measured"; fi
+          STALL_WHY="the task ended within ${TASK_ENDED_AFTER:-NOT READ}s of Start, before Home landed at 1s"
           note "the screen-left-alone half is NOT MEASURED for this leg: the task finished before Home landed, so no stalled task was observed to leave the screen alone"
         else
           note "the task was still running when Home landed (it ended ${TASK_ENDED_AFTER}s after Start) and ended with its own sentence: ${line#*LUCID-Control: }"

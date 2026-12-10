@@ -115,7 +115,16 @@ in_front() {
   # window is in front (mCurrentFocus=...MainActivity)" - the app, in front, in the message that said it had
   # gone. FOCUS_LINE is read from THIS dump, and left_app prints FOCUS_EVAL, FOCUS_LINE and the branch.
   FOCUS_LINE=$(printf '%s\n' "$dump" | grep -m1 mCurrentFocus | tr -d '\r')
-  if printf '%s\n' "$dump" | grep -qE "mCurrentFocus=.*[ /]$PKG/"; then FOCUS_EVAL=1; return 0; fi
+  # The printed line decides, and it is matched as a fixed string. 10 Dec, run 48503790849: four
+  # reads printed "mCurrentFocus=Window{fa17701 u0 com.aethon.nur/com.aethon.nur.MainActivity}" and
+  # returned not-in-front, so the row decided the app had left while its own evidence said it was in
+  # front - and the header of back-row.sh had described that same failure as already fixed. A comment
+  # that names an intention is not a fix; this assertion is, because the line the row prints is now
+  # the line the row judges, matched literally, with no regex and no space to get wrong.
+  if printf '%s\n' "$FOCUS_LINE" | grep -qF "$PKG/"; then FOCUS_EVAL=1; return 0; fi
+  if printf '%s\n' "$dump" | grep -qF "mCurrentFocus=" && printf '%s\n' "$dump" | grep -qF "$PKG/"; then
+    FOCUS_EVAL=1; return 0
+  fi
   FOCUS_EVAL=0; return 1
 }
 # 0 all pass, 1 a row failed, 3 a row could not be measured. A could-not-measure is not a pass and
@@ -314,6 +323,8 @@ for round in 1 2; do
     1) echo "  round $round: FAIL - opening a story took the app out of the foreground, before any back press was sent"
        why_left "story-$round"
        BACK_RC=7; break ;;
+    2) echo "  round $round: NOT MEASURED - a read printed the app in front and still decided not-in-front, so the in-front instrument contradicted its own evidence and nothing was decided"
+       BACK_RC=4; break ;;
     *) echo "  round $round: NOT MEASURED - the window list could not be read across the reads above, so whether the story opened in the app was not measured"
        BACK_RC=4; break ;;
   esac

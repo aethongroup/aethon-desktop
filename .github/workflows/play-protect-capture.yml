@@ -21,9 +21,8 @@ on:
         default: 'google_apis_playstore'
         type: string
       url:
-        description: The address a person would open to download the APK.
-        required: false
-        default: 'https://aethon-dl.aethongroup.workers.dev/latest/nur/android'
+        description: The address a person would open to download the APK. No default on purpose - a default that points at the live host means a run with no input silently exercises production instead of saying it was not given one.
+        required: true
         type: string
 permissions:
   contents: read
