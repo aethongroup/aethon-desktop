@@ -99,11 +99,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.tag }}-device-evidence
+          # THE FRAMES STAY. They used to be excluded here, and on 10 Dec a run whose log said it wrote
+          # eight PNGs with byte counts uploaded nine text files and no images at all - so the one piece of
+          # evidence that can answer "what did the composer look like at 411" was produced and thrown away.
+          # A gate that keeps its verdicts and drops its evidence is a report nobody can check. Videos are
+          # still left out; a frame is enough and a video is not worth the artifact size.
           path: |
             device-evidence/
-            !device-evidence/**/*.png
-            !device-evidence/**/*.jpg
-            !device-evidence/**/*.jpeg
             !device-evidence/**/*.mp4
           if-no-files-found: warn
 

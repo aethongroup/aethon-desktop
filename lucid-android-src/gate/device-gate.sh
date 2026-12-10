@@ -211,7 +211,12 @@ focus_composer() {
     fail "no composer rect is recorded for ${CSSW} CSS px, so the gate does not know where the composer is on this layout; measure it with the QA probe (document.getElementById('composer').getBoundingClientRect()) and add it to composer-rect.json"
     return 1
   fi
-  note "tapping the composer at $xy, the centre of its own rect at ${CSSW} CSS px"
+  # Every number this gate prints carries its unit and the space it is in. A tap in device pixels and a
+  # rect in CSS pixels read the same in a log line, and on 10 Dec the 411 leg printed "539 1668" beside
+  # "180 703" for the 360 leg with nothing to say whether those were the same kind of number. They were -
+  # both device pixels, because the 360 leg sets density 160 so dpr is 1 - but the reader had to derive
+  # that from two other lines. Now the line says it.
+  note "tapping the composer at device ${xy} (dpr $(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}") from ${CSSW} CSS px), the centre of the rect recorded at CSS ${CSSW} in composer-rect.json"
   adb_t shell input tap $xy
   sleep 2
   if [ "$(ime_shown)" = "mInputShown=true" ]; then note "the composer took focus ($(ime_shown))"; return 0; fi
@@ -239,7 +244,7 @@ send_message() {
     fail "no send-button rect is recorded for ${CSSW} CSS px, so the gate does not know where the send button is on this layout; read it from the QA probe (document.getElementById('sendBtn').getBoundingClientRect()) and add it to composer-rect.json"
     return 1
   fi
-  note "tapping the send button at $xy, the centre of its own rect at ${CSSW} CSS px"
+  note "tapping the send button at device ${xy} (dpr $(awk "BEGIN{printf \"%.3f\", ${DENS:-160}/160}") from ${CSSW} CSS px), the centre of the rect recorded at CSS ${CSSW} in composer-rect.json"
   adb_t exec-out screencap > "$before" 2>/dev/null
   adb_t shell input tap $xy
   sleep 6
