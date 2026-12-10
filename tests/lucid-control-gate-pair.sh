@@ -92,6 +92,10 @@ check "the panel row fails on both builds, reasons differ"     3 "not on the sam
 # Better than the control is not a pass: no build on this image passed the leg, so the run publishes nothing
 # and blames nobody until something known-good does.
 check "the panel row fails on the control and passes here"    3 "no build on this image has passed this leg" 0 0 1 0
+# The panel-after row is fixture-proven, not paired: when the control's only failures are on that row and the
+# build passes the leg, the row counts on the fixtures and this run's dumps. Named as fixture-proven so nobody
+# reads it as a comparison that happened.
+check "the control fails only the fixture-proven row, the build passes"  0 "established by fixtures rather than by a pair" 0 0 1 0 "after the task the window in front is com.android.settings, not the panel" ""
 
 # The rows above are the table; this proves the table is not one row wearing seven hats: the same stub
 # inputs must not produce the same exit for all of them.

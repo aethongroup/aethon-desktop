@@ -20,6 +20,11 @@
 #   build PASS, panel assertion not taken (exit 3)   -> 3  COULD-NOT-RUN: one assertion was never measured
 #   control FAILs a leg, build PASSES it             -> 3  NOT MEASURED: better than the control is not a pass
 #                                                          when no build on this image has passed that leg
+#   ...unless every row the control failed is         -> 0  PASS, named fixture-proven: those rows have no
+#   fixture-proven (panel-after, start)                     known-good build because 1.9.97 fails them itself,
+#                                                          so a recorded screen that passes and one that fails
+#                                                          are their known-good, and the build still has to pass
+#                                                          the row live, in this run, with its dumps kept
 #   both FAIL, same reasons                          -> 0  PASS with preexisting=1: one behaviour, already shipped
 #   both FAIL, different reasons                     -> 3  NOT MEASURED with reasons_differ=1: two defects, not
 #                                                          one. The panel leg has no known-good in that run, so
@@ -31,7 +36,8 @@
 #   (exit 2 was this pair's old reading of that case; the repo spells could-not-run 3, per
 #    tools/release/gate/README.md, and the panel assertion now says 3 too)
 #
-# Every leg has its own known-good - the control's run of the same leg, on the same image, minutes earlier -
+# Every leg has its own known-good - the control's run of the same leg, on the same image, minutes earlier,
+# except the two rows no shipped build can pass, whose known-good is a fixture pair (see below) -
 # and the verdict line names each leg's state, so a leg the control also failed is visible as having no
 # known-good and is excluded from the comparison instead of being counted against the build. Run 48457803021
 # printed "the build under test failed 1 against a control that passed" while the panel assertion had failed
@@ -125,6 +131,38 @@ if [ "${PAIR_TEST_DEPTH:-0}" -eq 0 ]; then
   fi
   echo
 fi
+
+# Two rows cannot be paired against 1.9.97, the only shipped build, because 1.9.97 fails them itself:
+#
+#   panel-after  - it presses the switch on the Wi-Fi Settings screen and leaves the person there instead of
+#                  coming back to its panel (run 48461507111, six reads of WifiSettingsActivity in front).
+#   start        - at 360 it showed the setup block instead of its Start button, so no task could be put in
+#                  flight (same run: "the panel never showed 'Start the task' in 4 reads with scrolling").
+#
+# A build that cannot pass a row cannot be that row's known-good, so neither row has a known-good build. What
+# they have instead is a fixture pair: a recorded screen that passes and a recorded screen that fails, replayed
+# through the same decision the gate runs (lucid-android-src/gate/fixtures/panel-after/cases.txt, run by the
+# panel gate's --selftest, which this pair runs before it judges anything). That proves the check can say yes
+# and can say no. It does not prove a release: the build under test still has to pass the row live, in this run,
+# and the run keeps its own dumps so the pass can be replayed.
+#
+# So a row established this way is named fixture-proven, never as a pair that happened, and 1.9.97 keeps its
+# planted-negative status for both rows - it stays out of their control slot permanently.
+fixture_proven_reason() {
+  printf '%s\n' "$1" | grep -Eq 'after the task the window in front|does not carry the task it just ran|the panel never showed .Start the task'
+}
+# The control's failures that are NOT on a fixture-proven row. If none are left, the leg's only failures are
+# rows no shipped build can pass, and the build's own pass on them is judged on the fixtures.
+control_pair_reasons() {
+  local line
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    fixture_proven_reason "$line" && continue
+    printf '%s\n' "$line"
+  done <<EOF2
+$(reasons_of "$OUT/midtask-control.log")
+EOF2
+}
 
 # The rules that decide what this gate asserts are proven before they judge a build. A gate whose own
 # classifier is broken cannot say anything about LUCID, and its failure is the instrument's, not the
@@ -222,6 +260,10 @@ else
     # build and nothing to compare. Named as such, and not a word about the build under test.
     PANEL_STATE=excluded
     PANEL_WHY="the panel assertion was not measured on the control build (exit 3), so this leg has no known-good and is excluded - whatever the build under test did here, nothing passed it"
+  elif [ "$MID_EXIT" -eq 0 ] && [ -z "$(control_pair_reasons)" ]; then
+    # The build passed the whole leg, and the control's failures are all on the fixture-proven row.
+    PANEL_STATE=fixture_proven
+    PANEL_WHY="the build under test passed the panel leg, and every row the control failed is fixture-proven rather than paired (no shipped build passes it; 1.9.97 is the recorded negative): $(reasons_of "$OUT/midtask-control.log" | tr '\n' ';')"
   elif [ "$MID_EXIT" -eq 3 ]; then
     PANEL_STATE=excluded
     PANEL_WHY="the panel assertion was not measured on the build under test either (exit 3), and the control failed it too (exit $MIDCTL_EXIT), so this leg has no known-good and is excluded"
@@ -280,6 +322,10 @@ fi
 if [ "$PANEL_STATE" = excluded ] || [ "$PANEL_STATE" = not_measured ]; then
   echo "NOT MEASURED: nothing failed on a leg with a known-good, and one leg was not compared - $PANEL_WHY. legs: $LEGS. $IDENT. Nothing here is a verdict on the build under test, and it must not be published on this run. Exit 3."
   exit 3
+fi
+if [ "$PANEL_STATE" = fixture_proven ]; then
+  echo "PASS: the build under test passed the panel leg, and every row the control failed is fixture-proven - established by fixtures rather than by a pair: a recorded screen that passes and one that fails prove the check both ways, and this run's own dumps are kept so the pass can be replayed. rows: $(reasons_of "$OUT/midtask-control.log" | tr '\n' ';'). legs: $LEGS. preexisting=0 reasons_differ=0 $IDENT. Exit 0."
+  exit 0
 fi
 if [ "$PANEL_STATE" = preexisting ]; then
   echo "PASS: the control build and the build under test both passed the gate script, and the panel assertion was measured on both - with that row pre-existing on both builds on the same reasons, not a regression. legs: $LEGS. preexisting=1 reasons_differ=0 $IDENT. Exit 0."

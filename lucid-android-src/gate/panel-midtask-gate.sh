@@ -659,7 +659,14 @@ emulator-5556	device
     while IFS='|' read -r fx_want fx_front fx_ending fx_file fx_why; do
       case "$fx_want" in ''|'#'*) continue ;; esac
       fx_n=$((fx_n+1))
-      if fx_reason=$(judge_panel_after "$fx_ending" "$fx_front" "$FX/$fx_file"); then fx_got=pass; else fx_got=fail; fi
+      case "$fx_why" in
+        start:*)
+          # The Start row: the same question tap_start asks - does this screen offer "Start the task".
+          if panel_text "$FX/$fx_file" | grep -q "Start the task"; then fx_got=pass; else fx_got=fail; fi
+          fx_reason="the Start row read $( [ "$fx_got" = pass ] && echo 'Start on the screen' || echo 'no Start on the screen' )" ;;
+        *)
+          if fx_reason=$(judge_panel_after "$fx_ending" "$fx_front" "$FX/$fx_file"); then fx_got=pass; else fx_got=fail; fi ;;
+      esac
       if [ "$fx_got" = "$fx_want" ]; then
         echo "  fixture $fx_got as recorded: $fx_file - $fx_why"
       else

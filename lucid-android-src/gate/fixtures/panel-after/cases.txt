@@ -13,3 +13,8 @@
 pass|com.aethon.lucid|LUCID-Control: task ended done: Wi-Fi is on.|1.10.2-after-412.xml|run 48461507111, the build under test returned to its panel after a 23s task and the panel carried that task
 fail|com.android.settings|LUCID-Control: task ended done: Wi-Fi is on.|1.9.97-after-412.xml|run 48461507111, 1.9.97 pressed the switch on the Wi-Fi Settings screen and left the person there; six reads, WifiSettingsActivity in front
 pass|com.aethon.lucid|LUCID-Control: task ended done: Wi-Fi is on.|1.9.97-gaveup-360.xml|run 48461507111, 1.9.97 at 360: the panel is in front showing the setup block, and this row records a boundary rather than a verdict - the panel-after decision only asks whether the panel came back carrying a task, and this screen does carry the task text; what failed on this screen was the Start check in tap_start, which is a different row
+# The Start row, same principle: the panel with Start on it, and the panel without it. These two are what
+# prove the Start check can say yes and no on recorded screens, so a build that passes it live is not being
+# compared against a build that cannot pass it.
+pass|com.aethon.lucid||1.10.2-start-412.xml|start: run 48461507111, the panel at 412 offering "Start the task" - the screen the gate tapped Start on
+fail|com.aethon.lucid||1.9.97-gaveup-360.xml|start: run 48461507111, 1.9.97 at 360 showing the setup block, where "Start the task" was never on screen
