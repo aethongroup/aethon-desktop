@@ -18,6 +18,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: The source still holds what the language and privacy work established
+        # The gate that runs on every push lives in workflow-hygiene; this repeats it here because this
+        # is the job that turns the tree into an installer. A build that would ship the retired domain
+        # or the old privacy claim stops before it spends forty minutes on it.
+        shell: bash
+        run: node tools/release/forge-desk-source-gate.mjs
       - name: Build the real installer (payload)
         shell: bash
         run: |

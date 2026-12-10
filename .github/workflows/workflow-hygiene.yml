@@ -140,6 +140,30 @@ jobs:
       - name: No job runs a repository file before checking the repository out
         run: python3 tools/ci/lint-checkout.py
 
+  forge-desk-source:
+    # FORGE desk has no deploy script, and every FORGE workflow is workflow_dispatch, so nothing about
+    # that tree runs unless somebody asks it to. Its language and privacy work landed as a patch read
+    # by hand: the retired pages domain was gone from the page, the product had one name, the picker
+    # was built from the manifest, follow-the-phone cleared its key, and the privacy text stopped
+    # claiming images are never sent. Each of those is one edit away from being false again, and the
+    # edit that makes it false is a one-line edit nobody would notice in a diff.
+    #
+    # This runs on every push because that is where the rot would enter, not at a build somebody
+    # remembers to dispatch. Its self-test plants each of the six defects in a copy first: a gate that
+    # cannot see a planted defect reports a clean tree as loudly as a real one, and one of these cases
+    # (the follow-the-phone branch) was passing until the check was narrowed to the branch that runs.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The check still catches the six defects it exists for
+        run: node tools/release/forge-desk-source-gate.mjs --self-test
+      - name: The FORGE desk source still holds what that work established
+        run: node tools/release/forge-desk-source-gate.mjs
+
   no-stray-packs:
     # forge-desk-src/app/i18n held 96 packs at 160 keys that nothing shipped: every FORGE packaging
     # job deletes that directory and copies in the packs release (96 packs at 295 keys). A second key
