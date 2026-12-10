@@ -7,6 +7,7 @@
 set -uo pipefail
 mkdir -p ev
 FAILS=0; UNMEASURED=0; PASSES=0; UNREADABLE=0
+TAP_DIAG=''
 STILL_DRAWING=""
 LAST_DUMP_SHA=''; LAST_DUMP_FILE=''; PREV_DUMP_FILE=''; UI_SEQ=0; UI_LAST_SHA=''; UI_LAST_LABEL=''
 # Initialised here, not inside shot(): ui_dump reads these when uiautomator refuses a dump, and this
@@ -26,6 +27,81 @@ unreadable() { echo "UNREADABLE: $1"; UNREADABLE=$((UNREADABLE+1)); }
 # which does not mean searching the log for a line.
 pass() { echo "PASS: $1"; PASSES=$((PASSES+1)); }
 note() { echo "  $*"; }
+# tap_text and audio_rows are defined here, above every line that calls them. They used to sit in the
+# audio section near the end of the file, which meant every call before that point ran a command that
+# did not exist yet: the tap silently did nothing and the row reported the app instead of the harness.
+# Gate #33 died on exactly that, at the Library row, when the diagnostic that names a missing label
+# read a variable the undefined function never set. Order is the fix; the check below proves it.
+audio_rows() { # the sheet's own texts, one per line
+  grep -o 'text="[^"]*"' "$1" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$'
+}
+tap_text() { # $1 = dump, $2 = the exact text to tap; taps if it can read the bounds
+  # Parses the dump's nodes instead of pattern-matching its text: a dump is not obliged to write text
+  # before bounds, and the matcher that assumed it found nothing on screens that did have the label.
+  # On no match it sets TAP_DIAG, naming the label and how many nodes it searched, so a caller can
+  # say why nothing was tapped instead of letting silence be read as a product result.
+  local c
+  c=$(python3 - "$1" "$2" <<'TAPPY'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
+# with "could not get idle state" and leaves no file, and an exception here turned that honest
+# NOT MEASURED into a traceback and a dead step.
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    print('nodump 0'); sys.exit(0)
+want = want.strip().lower()
+nodes = re.findall(r'<node\b[^>]*>', s)
+for n in nodes:
+    t = re.search(r'\btext="([^"]*)"', n)
+    if not t or t.group(1).strip().lower() != want:
+        continue
+    b = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if not b:
+        continue
+    print('ok %d %d' % ((int(b.group(1))+int(b.group(3)))//2, (int(b.group(2))+int(b.group(4)))//2))
+    sys.exit(0)
+print('nomatch %d' % len(nodes))
+TAPPY
+)
+  case "$c" in
+    ok\ *) set -- ${c#ok }; adb shell input tap "$1" "$2" ;;
+    nodump\ *) TAP_DIAG="the dump $1 could not be read, so \"$2\" was never looked for"; return 1 ;;
+    nomatch\ *) TAP_DIAG="no node in $1 reads \"$2\" (searched ${c#nomatch } nodes)"; return 1 ;;
+    *) TAP_DIAG="the tap helper printed '$c' for \"$2\" in $1"; return 1 ;;
+  esac
+}
+
+# Gate #33 died here: tap_text and audio_rows were defined near the end of this file, so every call
+# above that point ran a command that did not exist yet. The tap did nothing, the row blamed the app,
+# and when the new diagnostic read the variable the missing function never set, set -u killed the run.
+# Moving them up fixes the calls; this check refuses to start at all if the same shape comes back.
+python3 - "$0" <<'SELFCHECK' || exit 1
+import re, sys
+src = open(sys.argv[1], encoding='utf-8', errors='replace').read().splitlines()
+defs = {}
+for i, l in enumerate(src, 1):
+    m = re.match(r'^([A-Za-z_][A-Za-z0-9_]*)\(\)\s*\{', l)
+    if m:
+        defs[m.group(1)] = i
+bad = []
+for name, d in defs.items():
+    for i, l in enumerate(src, 1):
+        if i == d or l.lstrip().startswith('#'):
+            continue
+        if re.search(r'(^|[;&|(])\s*' + re.escape(name) + r'(\s|$)', l):
+            if i < d:
+                bad.append('%s is called on line %d but defined on line %d' % (name, i, d))
+            break
+if bad:
+    print('FAIL: a helper is called before it is defined, so the call would do nothing and the row would blame the app:')
+    for b in bad:
+        print('  ' + b)
+    sys.exit(1)
+print('PASS: all %d helpers are defined before the first line that calls them' % len(defs))
+SELFCHECK
+
 shot() { # $1 = name
   # Two hashes, one on each side of the pull. A hash taken only on the runner cannot tell "the screen
   # did not change" from "the pull handed back the file from before", and on 9 Dec the gate raised the
@@ -1463,46 +1539,6 @@ audio_field() { # prints "x y" for the URL field on the app's own screen, or not
   grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$1" 2>/dev/null \
     | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
     | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'
-}
-audio_rows() { # the sheet's own texts, one per line
-  grep -o 'text="[^"]*"' "$1" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$'
-}
-tap_text() { # $1 = dump, $2 = the exact text to tap; taps if it can read the bounds
-  # Parses the dump's nodes instead of pattern-matching its text: a dump is not obliged to write text
-  # before bounds, and the matcher that assumed it found nothing on screens that did have the label.
-  # On no match it sets TAP_DIAG, naming the label and how many nodes it searched, so a caller can
-  # say why nothing was tapped instead of letting silence be read as a product result.
-  local c
-  c=$(python3 - "$1" "$2" <<'TAPPY'
-import re, sys
-xml, want = sys.argv[1], sys.argv[2]
-# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
-# with "could not get idle state" and leaves no file, and an exception here turned that honest
-# NOT MEASURED into a traceback and a dead step.
-try:
-    s = open(xml, encoding='utf-8', errors='replace').read()
-except OSError:
-    print('nodump 0'); sys.exit(0)
-want = want.strip().lower()
-nodes = re.findall(r'<node\b[^>]*>', s)
-for n in nodes:
-    t = re.search(r'\btext="([^"]*)"', n)
-    if not t or t.group(1).strip().lower() != want:
-        continue
-    b = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-    if not b:
-        continue
-    print('ok %d %d' % ((int(b.group(1))+int(b.group(3)))//2, (int(b.group(2))+int(b.group(4)))//2))
-    sys.exit(0)
-print('nomatch %d' % len(nodes))
-TAPPY
-)
-  case "$c" in
-    ok\ *) set -- ${c#ok }; adb shell input tap "$1" "$2" ;;
-    nodump\ *) TAP_DIAG="the dump $1 could not be read, so \"$2\" was never looked for"; return 1 ;;
-    nomatch\ *) TAP_DIAG="no node in $1 reads \"$2\" (searched ${c#nomatch } nodes)"; return 1 ;;
-    *) TAP_DIAG="the tap helper printed '$c' for \"$2\" in $1"; return 1 ;;
-  esac
 }
 audio_landed() { # prints the new audio file since the after-listing, or nothing
   local lbl="$1"
