@@ -1,7 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The plate the mark sits on. The sheet's pick is the light-surface rendering, and the mark is a
-     mid green (#148F59), which needs a surface under it to hold on a dark wallpaper: 4.6:1 against
-     this plate. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-  <solid android:color="#FAFCFB"/>
-</shape>
+<!-- The plate the mark sits on, drawn the way the icon sheet draws it: a rounded rectangle inset
+     8 of the sheet's 512 units (1.6875dp of this 108dp canvas), radius 112 (23.625dp), filled with
+     the light surface and outlined in black at 15% (4 of 512 units = 0.84375dp). The outline is the
+     plate boundary the shipped set lost: without it the plate edge is invisible against a light
+     wallpaper, and the icon reads as a green arrow floating with no tile under it.
+     The mark is a mid green (#148F59), which needs a surface under it to hold on a dark wallpaper:
+     4.6:1 against this plate. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+  <path android:fillColor="#FAFCFB"
+      android:pathData="M25.3125,1.6875 H82.6875 A23.625,23.625 0 0 1 106.3125,25.3125 V82.6875 A23.625,23.625 0 0 1 82.6875,106.3125 H25.3125 A23.625,23.625 0 0 1 1.6875,82.6875 V25.3125 A23.625,23.625 0 0 1 25.3125,1.6875 Z"/>
+  <path android:strokeColor="#26000000" android:strokeWidth="0.84375" android:fillColor="#00000000"
+      android:pathData="M25.3125,1.6875 H82.6875 A23.625,23.625 0 0 1 106.3125,25.3125 V82.6875 A23.625,23.625 0 0 1 82.6875,106.3125 H25.3125 A23.625,23.625 0 0 1 1.6875,82.6875 V25.3125 A23.625,23.625 0 0 1 25.3125,1.6875 Z"/>
+</vector>
