@@ -203,11 +203,28 @@ function cortexDesk() {
   return { offered: [...packs.keys()].map((code) => ({ code, name: code })), packs, sources, dir, pickerNote: 'no picker list found in the desk page, so the pack directory is the offer' };
 }
 
+/* The website tree. It ships beside the desktop launcher and carries its own copy of the packs, so it gets
+   its own row: counted by the same rules as every other row, not by a different tool's rule, so the two
+   CORTEX numbers can be compared. */
+function cortexSite() {
+  const dir = 'cortex/site-src/public/i18n';
+  const packs = new Map();
+  for (const f of fs.readdirSync(path.join(ROOT, dir))) {
+    if (!f.endsWith('.json') || ['index.json', 'notice.json'].includes(f)) continue;
+    packs.set(f.replace('.json', ''), JSON.parse(fs.readFileSync(path.join(ROOT, dir, f), 'utf8')));
+  }
+  const sources = Object.keys(packs.get('en') || {});
+  return { offered: [...packs.keys()].map((code) => ({ code, name: code })), packs, sources, dir, pickerNote: 'the picker is generated from the packs on disk, so the pack directory is the offer' };
+}
+
 /* Where each product declares locales it ships in English on purpose. */
 const DECLARED_FILES = {
   PRISM: 'tools/release/prism-i18n-origin.json',
   LUCID: 'lucid-web/i18n/origin.json',
+  /* One declaration for both CORTEX trees: the locales it names are unfillable because the route has no
+     code for them, which is a property of the language, not of the tree the packs sit in. */
   'CORTEX desk': 'cortex/desk-src/app/i18n-origin.json',
+  'CORTEX site': 'cortex/desk-src/app/i18n-origin.json',
 };
 
 /* Exact source strings that are invariant across languages. A list, not a pattern: see the file's own note. */
@@ -221,6 +238,7 @@ const PRODUCTS = [
   ['EON', eon],
   ['FORGE site', forgeSite],
   ['CORTEX desk', cortexDesk],
+  ['CORTEX site', cortexSite],
 ];
 
 let failed = 0;
