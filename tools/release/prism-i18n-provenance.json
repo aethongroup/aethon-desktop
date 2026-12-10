@@ -27,6 +27,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Images",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example photo",
+   "at": "2026-12-09"
   }
  },
  "am": {
@@ -47,7 +54,14 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Feeled photo",
    "at": "2026-12-09"
   }
  },
@@ -71,7 +85,12 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
   }
  },
@@ -95,7 +114,14 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: VIDARIS",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Tagged photo",
    "at": "2026-12-09"
   }
  },
@@ -127,6 +153,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Images",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example photo",
+   "at": "2026-12-09"
   }
  },
  "bn": {
@@ -156,6 +189,13 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photographed",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The sample photo",
    "at": "2026-12-09"
   }
  },
@@ -187,6 +227,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Images",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample photo",
+   "at": "2026-12-09"
   }
  },
  "ca": {
@@ -215,6 +262,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Imagined",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Image of Exhibition",
+   "at": "2026-12-09"
   }
  },
  "ceb": {
@@ -235,7 +289,14 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Hourglass",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The sample photo",
    "at": "2026-12-09"
   }
  },
@@ -267,6 +328,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "image",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Demonstration photo",
+   "at": "2026-12-09"
   }
  },
  "cy": {
@@ -288,6 +356,11 @@
    "at": "2026-12-09"
   },
   "Image": {
+   "source": "fallback",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
    "source": "fallback",
    "reason": "back-translation lost the meaning: Tagged with",
    "at": "2026-12-09"
@@ -319,6 +392,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Picture",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Test photo",
+   "at": "2026-12-09"
   }
  },
  "de": {
@@ -346,6 +426,13 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "image is",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example image",
    "at": "2026-12-09"
   }
  },
@@ -375,6 +462,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Pictured",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample of Photography",
+   "at": "2026-12-09"
   }
  },
  "eo": {
@@ -394,6 +488,11 @@
    "at": "2026-12-09"
   },
   "Image": {
+   "source": "fallback",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
    "source": "fallback",
    "reason": "back-translation unavailable",
    "at": "2026-12-09"
@@ -425,6 +524,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Images",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photo of example",
+   "at": "2026-12-09"
   }
  },
  "et": {
@@ -455,6 +561,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Pictured",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example photo",
+   "at": "2026-12-09"
   }
  },
  "eu": {
@@ -475,7 +588,12 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
   }
  },
@@ -504,6 +622,13 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Pictured",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example photo",
    "at": "2026-12-09"
   }
  },
@@ -535,6 +660,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Pictured",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example of picture",
+   "at": "2026-12-09"
   }
  },
  "fr": {
@@ -563,6 +695,13 @@
    "source": "fallback",
    "reason": "declared fallback",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The photo sample",
+   "at": "2026-12-09"
   }
  },
  "fy": {
@@ -585,7 +724,14 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Defeated",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photographer",
    "at": "2026-12-09"
   }
  },
@@ -607,7 +753,12 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
   }
  },
@@ -637,6 +788,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Images are",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photo of show",
+   "at": "2026-12-09"
   }
  },
  "gu": {
@@ -659,7 +817,14 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample photo",
    "at": "2026-12-09"
   }
  },
@@ -685,7 +850,12 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Hentai",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Toughened Meat",
    "at": "2026-12-09"
   }
  },
@@ -707,7 +877,12 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
   }
  },
@@ -739,6 +914,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Pictured",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example of Picture",
+   "at": "2026-12-09"
   }
  },
  "hi": {
@@ -763,7 +945,14 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample photo",
    "at": "2026-12-09"
   }
  },
@@ -795,6 +984,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "picture",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "sample photo",
+   "at": "2026-12-09"
   }
  },
  "ht": {
@@ -822,6 +1018,13 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Images of",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "A sample photo",
    "at": "2026-12-09"
   }
  },
@@ -851,6 +1054,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Pictured",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example of photo",
+   "at": "2026-12-09"
   }
  },
  "hy": {
@@ -872,6 +1082,11 @@
    "at": "2026-12-09"
   },
   "Image": {
+   "source": "fallback",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
    "source": "fallback",
    "reason": "back-translation unavailable",
    "at": "2026-12-09"
@@ -905,6 +1120,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Pictured",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photo Example",
+   "at": "2026-12-09"
   }
  },
  "ig": {
@@ -927,7 +1149,14 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Drawing",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photographs",
    "at": "2026-12-09"
   }
  },
@@ -959,6 +1188,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Pictured",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample picture",
+   "at": "2026-12-09"
   }
  },
  "it": {
@@ -986,6 +1222,13 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Imagined",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photo of Example",
    "at": "2026-12-09"
   }
  },
@@ -1017,6 +1260,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Imagined",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The sample photo.",
+   "at": "2026-12-09"
   }
  },
  "ka": {
@@ -1045,6 +1295,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photographer",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photographed",
+   "at": "2026-12-09"
   }
  },
  "kk": {
@@ -1067,7 +1324,14 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photographer",
    "at": "2026-12-09"
   }
  },
@@ -1093,6 +1357,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The image",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photographer",
+   "at": "2026-12-09"
   }
  },
  "kn": {
@@ -1113,7 +1384,14 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Featured photo",
    "at": "2026-12-09"
   }
  },
@@ -1145,6 +1423,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Imagined",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The sample photo.",
+   "at": "2026-12-09"
   }
  },
  "ku": {
@@ -1165,7 +1450,12 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
   }
  },
@@ -1187,7 +1477,12 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
   }
  },
@@ -1209,7 +1504,12 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
   }
  },
@@ -1239,6 +1539,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Picture of",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photo by",
+   "at": "2026-12-09"
   }
  },
  "lo": {
@@ -1260,6 +1567,11 @@
    "at": "2026-12-09"
   },
   "Image": {
+   "source": "fallback",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
    "source": "fallback",
    "reason": "back-translation lost the meaning: 2nd",
    "at": "2026-12-09"
@@ -1293,6 +1605,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The image",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example photo",
+   "at": "2026-12-09"
   }
  },
  "lv": {
@@ -1321,6 +1640,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The image",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example Photography",
+   "at": "2026-12-09"
   }
  },
  "mg": {
@@ -1346,6 +1672,13 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photographs",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Examples of",
    "at": "2026-12-09"
   }
  },
@@ -1375,6 +1708,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "picture",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example photo",
+   "at": "2026-12-09"
   }
  },
  "ml": {
@@ -1403,6 +1743,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Picture is",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The sample photo.",
+   "at": "2026-12-09"
   }
  },
  "mn": {
@@ -1427,7 +1774,14 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Drawing",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photographs",
    "at": "2026-12-09"
   }
  },
@@ -1455,7 +1809,14 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Reply",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "No photographs",
    "at": "2026-12-09"
   }
  },
@@ -1485,6 +1846,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Imagined",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photo Example",
+   "at": "2026-12-09"
   }
  },
  "mt": {
@@ -1505,7 +1873,12 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
   }
  },
@@ -1527,7 +1900,12 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Tagged with",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
   }
  },
@@ -1556,6 +1934,13 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photographed",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Do not take pictures",
    "at": "2026-12-09"
   }
  },
@@ -1587,6 +1972,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Imagined",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example photo",
+   "at": "2026-12-09"
   }
  },
  "no": {
@@ -1617,6 +2009,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "image",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example image",
+   "at": "2026-12-09"
   }
  },
  "ny": {
@@ -1637,7 +2036,12 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
   }
  },
@@ -1669,6 +2073,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Images",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample photo",
+   "at": "2026-12-09"
   }
  },
  "pl": {
@@ -1696,6 +2107,13 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "image",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example photo",
    "at": "2026-12-09"
   }
  },
@@ -1725,6 +2143,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photography",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample photo",
+   "at": "2026-12-09"
   }
  },
  "pt": {
@@ -1752,6 +2177,13 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Images",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photo of Example",
    "at": "2026-12-09"
   }
  },
@@ -1781,6 +2213,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "image is",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photography for example",
+   "at": "2026-12-09"
   }
  },
  "ru": {
@@ -1809,6 +2248,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Imagined",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example of photo",
+   "at": "2026-12-09"
   }
  },
  "rw": {
@@ -1829,7 +2275,12 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
   }
  },
@@ -1859,6 +2310,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photographed",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Nemo Photographer",
+   "at": "2026-12-09"
   }
  },
  "si": {
@@ -1886,6 +2344,13 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The picture",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The peaceful photo.",
    "at": "2026-12-09"
   }
  },
@@ -1917,6 +2382,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "image",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example Photography",
+   "at": "2026-12-09"
   }
  },
  "sl": {
@@ -1945,6 +2417,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Picture",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Exemplary photo",
+   "at": "2026-12-09"
   }
  },
  "sm": {
@@ -1965,7 +2444,12 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
   }
  },
@@ -1987,7 +2471,12 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
   }
  },
@@ -2011,7 +2500,14 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Tagged with",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photographer",
    "at": "2026-12-09"
   }
  },
@@ -2043,6 +2539,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Imagined",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photo for example",
+   "at": "2026-12-09"
   }
  },
  "sr": {
@@ -2070,6 +2573,13 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Pictured",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Picture of Oracle",
    "at": "2026-12-09"
   }
  },
@@ -2101,6 +2611,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "image",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample image",
+   "at": "2026-12-09"
   }
  },
  "sw": {
@@ -2129,6 +2646,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photographs",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photo of sample",
+   "at": "2026-12-09"
   }
  },
  "ta": {
@@ -2149,7 +2673,12 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: The Order",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
   }
  },
@@ -2170,6 +2699,11 @@
    "at": "2026-12-09"
   },
   "Image": {
+   "source": "fallback",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
    "source": "fallback",
    "reason": "back-translation unavailable",
    "at": "2026-12-09"
@@ -2193,7 +2727,12 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
   }
  },
@@ -2225,6 +2764,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photographs",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample model",
+   "at": "2026-12-09"
   }
  },
  "tl": {
@@ -2253,6 +2799,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Photographer",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample of Sample",
+   "at": "2026-12-09"
   }
  },
  "tr": {
@@ -2279,7 +2832,14 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: painting",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example of photo",
    "at": "2026-12-09"
   }
  },
@@ -2309,6 +2869,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Images",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Example Photography",
+   "at": "2026-12-09"
   }
  },
  "ur": {
@@ -2337,6 +2904,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Pictured",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Model photo",
+   "at": "2026-12-09"
   }
  },
  "uz": {
@@ -2359,7 +2933,14 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample photos",
    "at": "2026-12-09"
   }
  },
@@ -2391,6 +2972,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Images are",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Model of photo.",
+   "at": "2026-12-09"
   }
  },
  "xh": {
@@ -2413,7 +3001,14 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Writing",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample photos",
    "at": "2026-12-09"
   }
  },
@@ -2435,7 +3030,14 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: The child",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Tagged  photography",
    "at": "2026-12-09"
   }
  },
@@ -2459,7 +3061,12 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Warranty",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Tagged with",
    "at": "2026-12-09"
   }
  },
@@ -2491,6 +3098,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Pictured",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Examples of photos",
+   "at": "2026-12-09"
   }
  },
  "zh-TW": {
@@ -2521,6 +3135,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Pictured",
    "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Examples of photos",
+   "at": "2026-12-09"
   }
  },
  "zu": {
@@ -2543,29 +3164,41 @@
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Drawing",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Sample photo",
    "at": "2026-12-09"
   }
  },
  "index": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Image": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Sample photo": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  }
