@@ -54,7 +54,7 @@ jobs:
           BIN=$(find dist/linux-unpacked -maxdepth 1 -type f -executable -name 'redline*' | head -1)
           if [ -z "$BIN" ]; then echo "::error::the packaged Linux build has no executable to measure"; exit 1; fi
           REDLINE_DOTS_SHOT_DIR="$RUNNER_TEMP/dots" bash tools/release/dots-audit.sh "$BIN"
-      - name: not ported yet: the evidence release and the package handoff
+      - name: 'not ported yet - the evidence release and the package handoff'
         run: |
           echo "::notice::overdrive's own build.yml uploads the dot screenshots to a release on its own repository"
           echo "::notice::and hands dist/*.AppImage and dist/*.deb to a release job. Both write to aethongroup/overdrive"
