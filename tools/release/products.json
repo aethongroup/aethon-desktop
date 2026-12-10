@@ -126,7 +126,9 @@
       ],
       "build": {
         "file": "sw.js",
-        "regex": "const CACHE = 'cortex-([^']+)'"
+        "regex": "const CACHE = 'cortex-([^']+)'",
+        "content_addressed": true,
+        "stamped_in_tree": true
       },
       "min_files": 100,
       "dir": "cortex/site-src/public"
