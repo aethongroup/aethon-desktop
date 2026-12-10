@@ -230,6 +230,33 @@ A green gate on a build that reports nothing is the same false pass the whole fi
 so the run's verdict is now FAIL on the two surfaces and NOT MEASURED on the timing, and the
 build does not ship on it.
 
+## A branch that says "I could not measure" is a path, and it gets its own input
+
+The four above are rows that could not fail for the thing they named. This is the same fault one
+step out: a row whose *failure* branch was never run.
+
+fa973de2 read the page's opening declaration with
+
+    OPENING_DECLARED_DP=$(grep -o 'html\.inapp #spl \.splbox{[^}]*}' "$PAGE_COPY" | sed ... | head -1)
+
+`grep` exits 1 when it matches nothing, and under `set -e` with `pipefail` that ended the whole run
+at the assignment. The branch that exists to say "the page declared no width, so this row cannot be
+measured" could never run: a page with no such rule killed the gate instead of being reported. It
+was found by reading, not by a test, because the three paths that had been proven were the red on a
+real strip, the red on a planted frame and the green on a matching pair - and the fourth, the one
+that matters when the page says nothing, had never been given an input at all.
+
+The rule: **a branch that reports "I could not measure this" is a path like any other and gets its
+own planted input.** Prove it the way the other three are proved - a page with no rule, the same page
+after the fix printing `NO WIDTH FOUND IN THE RULE` and exiting 0, frames.py taking that empty
+declaration to exit 3 with the could-not-measure sentence, and run.sh mapping exit 3 to the row. Four
+paths, four inputs.
+
+Two habits that keep it honest: a read whose emptiness is meaningful is allowed to come back empty on
+purpose (`|| true` on the match, and parse with a command that cannot fail), and every could-not-measure
+line names which declaration was missing, so the next reader knows what to fetch rather than what to
+guess.
+
 ## A download link can serve the previous tag for ten minutes
 
 The site's `/dl/<os>` route answers 302 with a fixed location
