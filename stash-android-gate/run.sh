@@ -7,6 +7,7 @@
 set -uo pipefail
 mkdir -p ev
 FAILS=0; UNMEASURED=0; PASSES=0; UNREADABLE=0
+STILL_DRAWING=""
 LAST_DUMP_SHA=''; LAST_DUMP_FILE=''; PREV_DUMP_FILE=''; UI_SEQ=0; UI_LAST_SHA=''; UI_LAST_LABEL=''
 # Initialised here, not inside shot(): ui_dump reads these when uiautomator refuses a dump, and this
 # file runs under `set -u`, so a dump taken before any photograph would have aborted the whole gate on
@@ -133,6 +134,10 @@ ui_settle() { # $1 = label. Block until the app's frame counter reads the same t
     fi
   done
   note "  the window was still drawing at $label after 6 s, so the dump below is taken anyway and a refusal is reported as a refusal"
+  # Named, not just printed once in the middle of a long log: on 2026-12-10 the same line appeared 25
+  # times across 03-url-entered, 05-state-1 and 06-after-back, and the only way to see that was to
+  # count it. The list goes in the closing lines so the next reader sees which screens never idled.
+  case " $STILL_DRAWING " in *" $label "*) : ;; *) STILL_DRAWING="${STILL_DRAWING}${STILL_DRAWING:+ }$label" ;; esac
 }
 
 ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
@@ -1553,6 +1558,13 @@ PY2
 fi
 
 echo "=== summary: $PASSES passed, $FAILS failed, $UNMEASURED not measured, $UNREADABLE unreadable"
+if [ -n "${STILL_DRAWING:-}" ]; then
+  # A window that never stopped drawing is the reason uiautomator refuses its idle wait, and it is a
+  # fact about the app worth reading on its own: on 2026-12-10 it was a text field holding focus with
+  # a caret re-rendering twice a second, which costs battery and makes the screen invisible to TalkBack.
+  # The gate does not judge that; it names the screens where it happened.
+  echo "=== windows that never stopped drawing (frames still incrementing after 6 s): $STILL_DRAWING"
+fi
 [ "$FAILS" -eq 0 ] || { echo "=== the run ends here: $FAILS failed, $UNMEASURED not measured, $UNREADABLE unreadable, $PASSES passed"; exit 1; }
 [ "$UNMEASURED" -eq 0 ] || { echo "=== the run ends here: $UNMEASURED not measured, $FAILS failed, $UNREADABLE unreadable, $PASSES passed - the NOT MEASURED lines above say which questions were not answered"; exit 1; }
 # Exit 3 is not a failure and not a pass: the harness could not read a screen, so the app was never
