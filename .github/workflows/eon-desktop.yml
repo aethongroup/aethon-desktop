@@ -1,0 +1,62 @@
+name: EON desktop
+
+# EON's caller. The work is in desktop-release.yml; this names the product's facts so the next
+# desktop cut is a dispatch with a version, not a new pinned file per release.
+#
+# It replaces the pinned eon-desk-111x / eon-mac-111x family, which is how 1.12.12 shipped while
+# 1.12.13 did not: every release meant a new workflow file, so the desktop package stayed behind
+# whenever nobody wrote one. The guard job below is the other half of that fix - a cut whose version
+# the live site is not serving stops before anything is built, and it names both numbers.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version the desktop app carries (must equal the live site's version)
+        required: true
+        default: '1.12.13'
+        type: string
+      publish:
+        description: 'Publish when every platform has published its assets'
+        required: false
+        default: 'true'
+        type: string
+
+permissions:
+  contents: write
+  actions: write   # desktop-release.yml's finalize job dispatches the feed rebuild
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The site this package wraps must be serving this version
+        run: |
+          set -e
+          VJ=$(curl -fsS --max-time 30 https://aethon-eon.pages.dev/version.json) || {
+            echo "FAIL: could not read https://aethon-eon.pages.dev/version.json, so whether the site serves ${{ inputs.version }} was not measured"; exit 1; }
+          LIVE=$(printf '%s' "$VJ" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("version",""),d.get("build",""))')
+          LV=${LIVE%% *}; LB=${LIVE##* }
+          echo "site version: $LV, build: $LB; this cut: ${{ inputs.version }}"
+          if [ "$LV" != "${{ inputs.version }}" ]; then
+            echo "FAIL: the desktop package would carry ${{ inputs.version }} while the site serves $LV (web build $LB)."
+            echo "      A desktop cut that is behind the web ships a window that loads a different build than the"
+            echo "      version it names. Publish the site first, or cut the version the site is serving."
+            exit 1
+          fi
+          echo "OK: the site serves ${{ inputs.version }}, so the package and the window it loads agree"
+
+  release:
+    needs: guard
+    uses: ./.github/workflows/desktop-release.yml
+    with:
+      product: EON
+      slug: eon
+      app_id: com.aethon.eon
+      site: https://aethon-eon.pages.dev
+      tag: eon-desktop-v${{ inputs.version }}
+      version: ${{ inputs.version }}
+      icon: eon-android-src/www/icon-512.png
+      fetcher: eon-android-src/gate/fetch-live.py
+      background: '#030c1b'
+      publish: ${{ inputs.publish }}
