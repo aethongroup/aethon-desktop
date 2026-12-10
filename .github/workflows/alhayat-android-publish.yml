@@ -180,14 +180,16 @@ jobs:
         run: |
           set -e
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            echo "release $TAG already exists; its assets are replaced with this run's bytes"
+            echo "release $TAG already exists; the publisher decides whether this run's bytes may replace them (a draft may be replaced, a published release may not)"
           else
             gh release create "$TAG" --repo "${{ github.repository }}" --draft --target "$AH_COMMIT" \
               --title "Al-Hayat Android $VERSION" \
               --notes "الحياة for Android $VERSION, wrapping the page ${{ inputs.page_sha }} at commit $AH_COMMIT on a GitHub runner."
           fi
-          gh release upload "$TAG" "$ASSET" "$ASSET.sha256" --repo "${{ github.repository }}" --clobber
-          echo "uploaded $ASSET and $ASSET.sha256 to $TAG"
+          # Was a bare upload with --clobber, which replaced the bytes of a published release without
+          # asking anyone. The publisher allows a draft to be replaced and refuses a published release.
+          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "$ASSET" "$ASSET.sha256"
+          echo "published $ASSET and $ASSET.sha256 to $TAG through the publisher"
 
       - name: The release's provenance, read back from the release itself
         shell: bash
