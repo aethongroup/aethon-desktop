@@ -136,7 +136,15 @@ PY
 }
 
 shot_keep() { # name | marker | one line
-  local name="${1%%|*}" rest="${1#*|}" marker="${rest%%|*}" line="${rest#*|}"
+  # One assignment per line: bash expands every word of a `local` statement before it assigns any of them,
+  # so a single `local a=... b="${a#...}"` reads b before a exists, and under `set -u` that is fatal. It was
+  # fatal here from the moment this file was written: the first `shot` step killed the shell, which is why
+  # the first capture run reported "0 captured, 0 kept" and no drops at all.
+  local step_in="${1:-}"
+  local name="${step_in%%|*}"
+  local rest="${step_in#*|}"
+  local marker="${rest%%|*}"
+  local line="${rest#*|}"
   if ! wait_drawn "$name" 4; then
     DROPPED=$((DROPPED+1)); HARNESS=$((HARNESS+1))
     echo "  DROPPED $name: the page never drew - four looks and still nothing labelled on the glass - so there was nothing to prove. This is the instrument, not a missing screen."
@@ -196,7 +204,7 @@ while IFS= read -r step; do
     sleep\ *) sleep "${step#sleep }" ;;
     type\ *) # type <text>: typed into whatever has focus. A $NAME is expanded from the environment, so a
              # walk file can name an account without the account's password living in the repository.
-             TXT=$(printf '%s' "${step#type }" | envsubst) 
+             TXT=$(printf '%s' "${step#type }" | envsubst 2>/dev/null || printf '%s' "${step#type }")
              adb shell input text "$TXT" >/dev/null 2>&1 || echo "  NOT MEASURED: could not type"
              sleep 1 ;;
     shot\ *) shot_keep "${step#shot }" ;;
