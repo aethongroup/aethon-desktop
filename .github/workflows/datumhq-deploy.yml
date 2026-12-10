@@ -1,0 +1,62 @@
+name: datumhq deploy
+# datumhq is a private repository, and a private repository in this org cannot start a job: every run there
+# fails in seconds at zero steps with "the job was not started because recent account payments have failed or
+# your spending limit needs to be increased". This repository is public, so its runners are free. Do not move
+# this workflow back to datumhq until that account has paid minutes - moved back, it stops running silently.
+#
+# The work is datumhq's own: tools/deploy.sh, then tools/release/check-site-pins.mjs, unchanged. This workflow
+# only supplies the machine, the checkout and the token.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: branch or tag of aethongroup/datumhq to deploy
+        required: true
+        default: main
+        type: string
+concurrency:
+  group: deploy-datumhq
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the datumhq tree
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/datumhq
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.RELEASE_TOKEN }}
+          path: datumhq
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: require the Pages token
+        env:
+          TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::CF_API_TOKEN is not set. The site cannot be deployed without it, and this workflow does not skip."
+            exit 1
+          fi
+      - name: build, deploy, verify
+        working-directory: datumhq
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          DEPLOY_LOG_DIR: ${{ runner.temp }}/deploy-logs
+        run: sh tools/deploy.sh
+      - name: the served pins are the versions the feed publishes
+        working-directory: datumhq
+        run: node tools/release/check-site-pins.mjs
+      - name: keep the logs
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: datumhq-deploy-logs
+          path: ${{ runner.temp }}/deploy-logs
+          if-no-files-found: ignore
