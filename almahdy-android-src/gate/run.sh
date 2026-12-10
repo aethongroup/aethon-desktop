@@ -598,12 +598,18 @@ echo "instruments: fade-enabled and stall-enabled written into the app's externa
 # defaulted-input-ok: an unset GATE_ONLY is the whole gate, which is what every dispatch before this
 # one runs; it is a mode switch, never a value standing in for a measurement
 GATE_ONLY=${GATE_ONLY:-}
-# The site this run is measuring. The workflow passes SITE for every dispatch; a run that does not is
-# the live store, which is what every dispatch before this one measured. Two checks below used to
-# compare a hardcoded production URL, and run 48529591502 went red on both ("the app never reported
-# loading the store site", "back did not land on the store's first page") for a staging page that had
-# loaded perfectly - a red that names the product and is about the harness.
-SITE=${SITE:-https://almahdy-store.pages.dev}
+# The site this run is measuring, required and never defaulted. Two checks below used to compare a
+# hardcoded production URL, and run 48529591502 went red on both ("the app never reported loading the
+# store site", "back did not land on the store's first page") for a staging page that had loaded
+# perfectly - a red that names the product and is about the harness. A default is the same defect one
+# step further out: a gate that falls back to the live store when a caller forgets the parameter will
+# one day compare a staging build against production and call a correct build a failure. The caller
+# names the host, and a run that names none says so and stops.
+SITE=${SITE:-}
+if [ -z "$SITE" ]; then
+  echo "FAIL: no SITE was given, so this run has no store to measure and will not guess one. Pass SITE=<url> (the workflow's 'site' input) and dispatch again."
+  exit 1
+fi
 SITE_HOST=${SITE#http://}; SITE_HOST=${SITE_HOST#https://}; SITE_HOST=${SITE_HOST%/}
 echo "site under test: $SITE_HOST"
 if [ "$GATE_ONLY" = "content-ready" ]; then

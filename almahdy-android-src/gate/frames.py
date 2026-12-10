@@ -116,6 +116,10 @@ BAR_BOTTOM_DP = float(os.environ.get('FRAME_BAR_BOTTOM_DP', '60'))  # nav / gest
 # box, in the page's own coordinates scaled to the frame, and the row says the fraction.
 SHELL_CARD = os.environ.get('SHELL_CARD', '').strip()
 SHELL_INK_MIN = float(os.environ.get('FRAME_SHELL_INK_MIN', '0.02'))
+# The rule about the interval between the mark and the card lives in cardgap.py, next to this file,
+# so it can be proved in both directions without a device (tests/card-paint-test.sh).
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cardgap
 
 
 def shell_ink(path):
@@ -940,25 +944,57 @@ if marks:
                 bad.append('FAIL: ' + line + '; a blank screen that long is one a person sees, on a '
                            'launch the app ended on its own cap')
         else:
-            # The frame after the mark is either the page or nothing. Which one is a measurement
-            # inside the page's own card box, not a count of colours over the whole screen.
-            cov = shell_ink(nxt[0][1])
-            if cov is None:
-                bad.append('FAIL: %s%s has almost nothing on it (%d colours) right after the mark, and '
-                           'the page printed no card box for the ink probe to look inside, so whether '
-                           'its own loading card was drawn cannot be read: the mark is gone and nothing '
-                           'here says the app is up'
-                           % (who, blank_frame, nxt[0][3]))
-            elif cov >= SHELL_INK_MIN:
-                print('SHELL INK: %s%s is the page\'s own loading card: %.1f%% of its own box (%s) is '
-                      'drawn, so the app is up and showing its shell - the frame after the mark is the '
-                      'page, not an empty window'
-                      % (who, blank_frame, cov * 100.0, SHELL_CARD))
+            # 4b. The mark must not leave before the card paints, and the row that says so is the
+            # interval, not the single frame after the mark. Run 48529591502's warm launch
+            # photographed the platform splash on f02-f04 and then two frames of the browser's own
+            # canvas (146 colours, the page's own card box 0.0% drawn) before the store arrived 1.4 s
+            # later: the page took its mark off when its data landed, which on a warm cache is before
+            # the card has painted anything. So every frame between the mark's last frame and the
+            # card's first frame has to BE the mark - the app's own opening mark held over the
+            # hand-over. A frame in there with the card at 0.0% drawn and no mark on it is a window a
+            # person sees, and it is what this row fails on.
+            card_first, inks, scanned = None, {}, []
+            for r in nxt:
+                v = shell_ink(r[1])
+                inks[r[0]] = v
+                scanned.append((r[0], v))
+                if v is not None and v >= SHELL_INK_MIN:
+                    card_first = r
+                    break
+            if card_first is None:
+                cov = shell_ink(nxt[0][1]) if nxt else None
+                if cov is None:
+                    bad.append('FAIL: %s%s has almost nothing on it (%d colours) right after the mark, and '
+                               'the page printed no card box for the ink probe to look inside, so whether '
+                               'its own loading card was drawn cannot be read: the mark is gone and nothing '
+                               'here says the app is up'
+                               % (who, blank_frame, nxt[0][3]))
+                else:
+                    bad.append('FAIL: %s%s has almost nothing on it (%d colours) and the page\'s own card '
+                               'box (%s) is never drawn in the %d frame(s) after the mark: the mark is gone '
+                               'and the card never arrives'
+                               % (who, blank_frame, nxt[0][3], SHELL_CARD, len(nxt)))
             else:
-                bad.append('FAIL: %s%s has almost nothing on it (%d colours) right after the mark and '
-                           'the page\'s own card box is only %.1f%% drawn (%s): the mark is gone and '
-                           'the app is not up'
-                           % (who, blank_frame, nxt[0][3], cov * 100.0, SHELL_CARD))
+                _cf, between, naked, held = cardgap.first_card_and_gap(
+                    set(m[0] for m in marks), scanned, SHELL_INK_MIN)
+                by_key = dict((r[0], r) for r in nxt)
+                naked = [by_key[k] for k, _ink in naked]
+                line = ('%s%s at %s is the first frame with the page\'s own card box drawn (%.1f%% of '
+                        '%s); %d frame(s) between the mark\'s last frame (%s) and it, %d of them the '
+                        'mark still on screen'
+                        % (who, os.path.basename(card_first[1]), 'the mark\'s next frame' if not between
+                           else '+%dms' % (ts.get(card_first[0]) or 0), inks[card_first[0]] * 100.0,
+                           SHELL_CARD, len(between), os.path.basename(marks[-1][1]), len(held)))
+                if naked:
+                    bad.append('FAIL: %s; %s shows neither the mark nor the page - its card box is %.1f%% '
+                               'drawn and no mark is on it. The mark left before the card painted, so a '
+                               'person sees an empty screen for %d frame(s) between %s and %s'
+                               % (line, os.path.basename(naked[0][1]), inks[naked[0][0]] * 100.0,
+                                  len(naked), os.path.basename(marks[-1][1]),
+                                  os.path.basename(card_first[1])))
+                else:
+                    print('PASS: ' + line + '; every frame in between has the mark on it, so there is '
+                          'no frame where the card is 0.0% drawn and nothing else is there either')
 
 # 5. Both halves of the opening screen, from PRISM's chrome check: the mark
 # must be gone within 2.5 s, and what is left must be the app. A splash that

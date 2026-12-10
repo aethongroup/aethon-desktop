@@ -30,9 +30,8 @@ on:
         default: '10000'
         type: string
       site:
-        description: URL of the store
+        description: "URL of the store this run measures. Required and with no default: the gate has no fallback host, because a run that forgot this one would measure production while claiming to check something else."
         required: true
-        default: 'https://almahdy-store.pages.dev'
         type: string
       publish:
         description: Publish the signed APK to its release
@@ -102,7 +101,7 @@ jobs:
     env:
       VERSION: ${{ inputs.version || '1.0.0' }}
       VCODE: ${{ inputs.version_code || '10000' }}
-      SITE: ${{ inputs.site || 'https://almahdy-store.pages.dev' }}
+      SITE: ${{ inputs.site }}
       PUBLISH: ${{ inputs.publish || 'false' }}
     steps:
       - uses: actions/checkout@v4
@@ -116,7 +115,7 @@ jobs:
       - name: Stamp the store URL this run opens from its own site input
         shell: bash
         env:
-          SITE_IN: ${{ inputs.site || 'https://almahdy-store.pages.dev' }}
+          SITE_IN: ${{ inputs.site }}
         run: |
           set -e
           J=almahdy-android-src/app/src/main/java/com/aethon/almahdy/MainActivity.java
@@ -148,6 +147,7 @@ jobs:
           bash almahdy-android-src/gate/tests/valve-test.sh
           bash almahdy-android-src/gate/tests/strip-baseline-test.sh
           bash almahdy-android-src/gate/tests/strip-verdict-test.sh
+          bash almahdy-android-src/gate/tests/card-paint-test.sh
           bash almahdy-android-src/gate/tests/publish-permitted-test.sh
           bash almahdy-android-src/gate/tests/anr-window-test.sh
           bash almahdy-android-src/gate/tests/coldstart-verdict-test.sh
@@ -441,7 +441,7 @@ jobs:
         env:
           # The gate has no default host: it measures what the caller names. The store is named
           # here, at the call site, so a run of this workflow cannot drift onto another host.
-          SITE: ${{ inputs.site || 'https://almahdy-store.pages.dev' }}
+          SITE: ${{ inputs.site }}
           # The published build the upgrade path installs first. It is the version the phone in his
           # hand is expected to carry, and the gate refuses to guess it.
           PREV_VER: ${{ inputs.prev_version || '1.0.21' }}
