@@ -779,6 +779,36 @@ if [ -n "${FADE_STEP_FIRST:-}" ] && [ -n "${FADE_STEP_LAST:-}" ] && [ "$FADE_STE
   FADE_STEP_SPREAD=$((FADE_STEP_LAST - FADE_STEP_FIRST))
 fi
 echo "fade ramp: $FADE_STEPS step(s) logged, spread ${FADE_STEP_SPREAD:-UNREADABLE} ms, removal span ${FADE_SPAN:-UNREADABLE} ms"
+
+# --- the splash's own frame timeline, from SurfaceFlinger
+# The platform splash's exit is what the user watches when the app holds no cover, and no camera on
+# this emulator can sample a 180 ms fade. SurfaceFlinger's own frame timeline can: it keeps the
+# timestamps of the frames it presented for a layer, in its own clock, whatever the recorder manages.
+# This run is a measurement, not a verdict: it prints what SurfaceFlinger says about the splash layer
+# and keeps it in ev/, and no row is judged from it until the numbers have been read once.
+echo "--- the splash layer, as SurfaceFlinger saw it"
+SF_LIST=$(adb shell "dumpsys SurfaceFlinger --list" 2>/dev/null | tr -d '\r' || true)
+printf '%s\n' "$SF_LIST" | grep -iE 'splash|almahdy' | head -20 | sed 's/^/sf: /' || true
+# The burst reads the splash layer's timeline at the instant the app asks for its reveal, which is the
+# only moment the layer is still there to ask about; this pulls what it wrote.
+adb pull /sdcard/frames-fade/sf.txt /tmp/sf-splash.txt >/dev/null 2>&1 || true
+if [ -s /tmp/sf-splash.txt ]; then
+  head -6 /tmp/sf-splash.txt | sed 's/^/sf: /' || true
+  # The last frame it presented, in nanoseconds of the display clock, and the app's own fade line in
+  # elapsedRealtime milliseconds: both count from boot, so the difference is the splash's own exit.
+  SPLAST=$(awk 'NF==3 && $2+0 > 0 {t=$2} END{if (t) printf "%.0f", t/1000000}' /tmp/sf-splash.txt 2>/dev/null || true)
+  echo "sf: the splash layer's last presented frame is ${SPLAST:-UNREADABLE} ms of the display clock; the fade line of the same launch is ${FADE_START_MS:-UNREADABLE} ms of elapsedRealtime"
+  if [ -n "${SPLAST:-}" ] && [ -n "${FADE_START_MS:-}" ]; then
+    awk -v a="$SPLAST" -v b="$FADE_START_MS" 'BEGIN{printf "sf: the splash was last presented %.0f ms after the app asked for its reveal, on the same launch\n", a-b}'
+  fi
+else
+  echo "sf: the burst wrote no splash timeline, so the splash's own frames were not read this run (its list line above says whether the layer existed)"
+fi
+adb shell "dumpsys frametimeline" 2>/dev/null | tr -d '\r' | head -120 > /tmp/sf-frametimeline.txt || true
+echo "sf: $(grep -c . /tmp/sf-frametimeline.txt 2>/dev/null || echo 0) line(s) of frametimeline kept"
+cp /tmp/sf-splash.txt ev/sf-splash-timeline.txt 2>/dev/null || true
+cp /tmp/sf-frametimeline.txt ev/sf-frametimeline.txt 2>/dev/null || true
+
 # The wait between asking for the fade and the first frame the app could draw is its own number:
 # run 48308014316 ran all six steps in one millisecond 487 ms late, which is a blocked main thread,
 # and a blocked thread at launch is a defect whether or not the fade ever becomes visible.

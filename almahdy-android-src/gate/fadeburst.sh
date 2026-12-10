@@ -70,6 +70,18 @@ if ! printf '%s\n' "$SEEN" | grep -q "fade start at="; then
 fi
 echo "fadeburst: fade marker seen after $((NOW - T0)) ms of watching, $i look(s) in"
 printf '%s\n' "$SEEN"
+# SurfaceFlinger's own frame timeline for the splash layer, read at the instant the app asks for its
+# reveal. The splash's exit is what a person watches when the app holds no cover of its own, and no
+# screencap on this device can sample a 180 ms fade - the recorder keeps 1.6 to 4 fps and a screencap
+# costs 610 to 2370 ms here. SurfaceFlinger keeps the timestamps of the frames it presented, in its own
+# clock, whatever the camera can do. The layer is only in the list while it exists, which is why this is
+# read here and not after the burst.
+SFL=$(dumpsys SurfaceFlinger --list 2>/dev/null | grep -i splash | head -1)
+echo "fadeburst: splash layer at $(nowms) ms: ${SFL:-none in SurfaceFlinger's list}"
+if [ -n "$SFL" ]; then
+  dumpsys SurfaceFlinger --latency "$SFL" 2>/dev/null > $D/sf.txt
+  echo "fadeburst: $(grep -c . $D/sf.txt 2>/dev/null || echo 0) line(s) of the splash timeline written"
+fi
 n=0
 while [ "$n" -lt "$N" ]; do
   n=$((n + 1))
