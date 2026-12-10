@@ -42,7 +42,7 @@ for (const path of MISSING) {
   try { parsed = JSON.parse(body); } catch { /* reported below */ }
   const okType = type.startsWith('application/json');
   const okBody = !!parsed && parsed.error === 'not found' && parsed.path === path;
-  const detail = `${res.status} ${type || 'no type'} ${body.length}B ${okBody ? 'json{error,path}' : (parsed ? 'json but wrong fields' : 'not json: ' + body.slice(0, 40).replace(/\s+/g, ' '))}`;
+  const detail = `${res.status} ${type || 'no type'} ${Buffer.byteLength(body)}B ${okBody ? 'json{error,path}' : (parsed ? 'json but wrong fields' : 'not json: ' + body.slice(0, 40).replace(/\s+/g, ' '))}`;
   line(res.status === 404 && okType && okBody, path, detail);
 }
 
@@ -50,7 +50,7 @@ for (const [path, wantStatus, wantType] of REAL) {
   let res, body = '';
   try { res = await fetch(base + path); body = await res.text(); } catch (e) { line(false, path, `could not fetch: ${e.message}`); continue; }
   const type = (res.headers.get('content-type') || '').toLowerCase();
-  line(res.status === wantStatus && type.startsWith(wantType), path, `${res.status} ${type} ${body.length}B (real path, must stay ${wantStatus} ${wantType})`);
+  line(res.status === wantStatus && type.startsWith(wantType), path, `${res.status} ${type} ${Buffer.byteLength(body)}B (real path, must stay ${wantStatus} ${wantType})`);
 }
 
 if (expectHtml) {
