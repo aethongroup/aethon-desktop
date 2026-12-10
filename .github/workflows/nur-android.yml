@@ -424,8 +424,11 @@ jobs:
           EXPECTED=$(python3 -c "import json;print(len(json.load(open('nur-desktop/nur-files.json'))['files']))")
           AUDIO=$(wc -l < "$GITHUB_WORKSPACE/bundled-audio.txt" 2>/dev/null || echo 0)
           echo "files inside the APK's assets/www: $FOUND; the manifest names $EXPECTED (the eight .gz entries as .gz.bin); the build bundled $AUDIO recitations; expected $((EXPECTED + AUDIO)) plus the stamp"
+          # The live address is read from the same place every other step reads it, so the currency
+          # check below compares the package to the site this build was told to package.
+          export ENTRY_SITE="${ENTRY_SITE:-$SITE}"
           python3 - "$WWW" nur-desktop/nur-files.json "$GITHUB_WORKSPACE/bundled-audio.txt" <<'PYAPK'
-          import hashlib, json, os, sys
+          import hashlib, json, os, re, sys
           www, man, alist = sys.argv[1], sys.argv[2], sys.argv[3]
           def sha(p):
               return hashlib.sha256(open(p, 'rb').read()).hexdigest()
@@ -487,7 +490,37 @@ jobs:
                                ("FILES NOTHING DECLARED", extra)):
               if items:
                   print("  %s: %d, first ten: %s" % (label, len(items), ', '.join(items[:10])))
-          if missing or wrong or audio_missing or audio_wrong or extra:
+          # The package has to be the cut the web is serving now, not the cut that was current when
+          # somebody last touched the pin. 1.0.4 shipped green and serving with a payload six cuts
+          # old: every check above compares the APK to the manifest this build itself resolved, and
+          # none of them compares it to the live site. One fetch settles it, and a release that
+          # ships an older payload than the web is not a version, it is a regression with a number.
+          live = None
+          site = (os.environ.get('ENTRY_SITE') or os.environ.get('SITE') or '').rstrip('/')
+          if site:
+              try:
+                  import urllib.request
+                  with urllib.request.urlopen(site + '/build.json', timeout=30) as r:
+                      live = json.loads(r.read().decode('utf-8')).get('stamp')
+              except Exception as e:
+                  print("  the live site's build.json could not be read: %s" % e)
+          packed_stamp = None
+          ip = os.path.join(www, 'index.html')
+          if os.path.isfile(ip):
+              mm = re.search(r'<meta name="build" content="([^"]*)"', open(ip, encoding='utf-8', errors='replace').read())
+              if mm:
+                  packed_stamp = mm.group(1)
+          print("payload stamp in the package: %s; the live site: %s" % (packed_stamp or 'unread', live or 'unread'))
+          behind = False
+          if not packed_stamp or not live:
+              print("NOT MEASURED: the package's own stamp or the live site's stamp could not be read, so whether this release is the current cut was not established")
+              behind = True
+          elif packed_stamp != live:
+              print("FAIL: the package carries %s and the site is serving %s, so this release would ship a payload older than the web" % (packed_stamp, live))
+              behind = True
+          else:
+              print("PASS: the package carries the cut the site is serving now (%s)" % live)
+          if missing or wrong or audio_missing or audio_wrong or extra or behind:
               print("FAIL: the APK is not the package this build meant to ship")
               sys.exit(1)
           print("PASS: the APK holds every file the manifest names at the manifest's own bytes, and every recitation the build bundled")
