@@ -184,7 +184,11 @@ measure() {
   # Counted, never failed on: an ANR line is a fact about this run, and this gate's verdict is the
   # ratio. Failing on it would put the host back in charge of the answer.
   anr=$(grep -cE "am_anr.*${pkg}|ANR in .*${pkg}" "$log" 2>/dev/null || true)
-  crash=$(grep -c 'FATAL EXCEPTION' "$log" 2>/dev/null || true)
+  # "FATAL EXCEPTION" names no package, so counting it over the whole buffer counts other processes'
+  # exceptions as this app's. Attribute first: the app's own pid, or a line that names it.
+  . "$(dirname "$0")/logcat-attribution.sh"
+  app_lines "$log" "$log.app-lines" "$pkg" "${ADB:-adb}"
+  crash=$(grep -c 'FATAL EXCEPTION' "$log.app-lines" 2>/dev/null || true)
   printf '%s %s %s %s %s\n' "${total:-NA}" "${wait:-NA}" "${probe:-NA}" "${anr:-NA}" "${crash:-NA}"
 }
 
