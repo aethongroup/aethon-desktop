@@ -155,7 +155,13 @@ jobs:
             # derivation, because the two disagreeing is the defect: the tree was changed and never
             # restamped, and a deploy of it would fail at step 1 before packing anything.
             REPO=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR")
+            # build-id.py prints the carried id with the product's own prefix (forge-v1964d28) and the
+            # derivation bare (v1964d28), so comparing the two raw strings made every FORGE pack fail with
+            # "carries forge-v1964d28 and the tree's own bytes derive v1964d28" - two names for one id, read
+            # as a disagreement, in the one message that decides whether a release proceeds. The prefix is
+            # stripped here and only here. A real mismatch still differs, so the guard still fires.
             CARRIED=$(python3 tools/release/build-id.py "$PRODUCT" "$WEBDIR/sw.js" || true)
+            CARRIED=$(printf '%s' "$CARRIED" | sed -E 's/^[A-Za-z0-9_]+-//')
             echo "live site build at pack time: $LIVE; the tree's own bytes derive $REPO; its sw.js carries ${CARRIED:-nothing}"
             STAMPED=$(jq -r --arg p "$PRODUCT" '.[$p].web.build.stamped_in_tree // false' tools/release/products.json)
             if [ "$STAMPED" = "true" ] && [ -n "$CARRIED" ] && [ "$CARRIED" != "$REPO" ]; then
