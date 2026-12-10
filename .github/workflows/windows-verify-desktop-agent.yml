@@ -50,15 +50,6 @@ jobs:
             exit 1
           }
 
-      - name: Publish this job's verdict files to the job that reads them
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: provision-verdicts-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/verdicts
-          if-no-files-found: warn
-          retention-days: 7
-
   verify:
     needs: [provision-ocr]
     if: always()
@@ -602,14 +593,6 @@ jobs:
       # The baseline row is measured in the provision job, so its verdict arrives here as a file rather than
       # being written in this job. Downloaded before the reader and allowed to be absent: a missing artifact
       # then reads as MISSING with the reason on the line, which is the honest state, not a crash.
-      - name: Collect the verdicts measured in the other job
-        if: always()
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: provision-verdicts-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/verdicts
-
       - name: Every best-effort row's verdict, read from the files its own steps wrote
         if: always()
         shell: bash
