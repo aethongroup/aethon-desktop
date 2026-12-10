@@ -67,6 +67,279 @@
    "route": "instruct",
    "model": "llama",
    "at": "2026-12-10"
+  },
+  "validation passed": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "applied {0} → v{1}": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "item deleted": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "new version deployed": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "testing {0}": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "proposal created": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "created": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "identity {0} {1}": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "chat turn": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "derived {0}": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "by owner": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "derived from {0}": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "entity deleted": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "received result {0} \\({1}\\)": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "squad \"{0}\" created with {1} members": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "change rejected by tests: {0}": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "daily brain limit reached": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "installed from template \"{0}\" by {1}": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "all memory deleted by owner": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "accepted {0} from {1} \\(granted {2}\\)": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "rolled back v{0} → v{1}": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "starter": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "market": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "limit": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "security": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "rejected {0}": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "relationship": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "lifecycle": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "task": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "added: {0}": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "requested {0}": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "daily limit {0}": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "goal": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "error": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "delete": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "failed: {0}": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "rejected message with bad signature": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "squad": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "lineage": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
   }
  }
 }
