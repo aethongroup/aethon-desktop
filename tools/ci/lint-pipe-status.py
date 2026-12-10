@@ -96,6 +96,12 @@ def findings_in(path):
                 # meant and could not do. The other stages need a guard or an `if` to count, because a bare
                 # `cmd | head` is usually a value read whose status is discarded anyway.
                 is_assignment = bool(re.match(r'^[A-Za-z_][A-Za-z0-9_]*=', stripped))
+                # A pipeline after a `;` or `then` on the same line is usually being printed inside a branch -
+                # `if [ -n "$APK" ]; then unzip -l "$APK" | grep ... | head -14; else ...` - and its status is
+                # not a verdict. Only a line that IS the pipeline, or one carrying a guard, is a finding.
+                in_branch = bool(re.search(r'(;|\bthen\b)[^|]*\|', stripped)) and not re.search(r'\|\|', stripped)
+                if in_branch:
+                    continue
                 if os.path.basename(last) == 'tee' and not is_assignment:
                     used_as_check = True
                 else:

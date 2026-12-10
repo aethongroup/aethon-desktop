@@ -273,13 +273,7 @@
   },
   {
    "file": ".github/workflows/nur-android.yml",
-   "line": 407,
-   "text": "if [ -n \"$APK\" ]; then unzip -l \"$APK\" | grep 'assets/www/data/hd/' | head -14; else echo \"  no APK in the workspace\"; fi",
-   "why": "the pipeline reads head's status, not if's"
-  },
-  {
-   "file": ".github/workflows/nur-android.yml",
-   "line": 785,
+   "line": 787,
    "text": "sha256sum \"$GITHUB_WORKSPACE/Nour.apk\" | tee \"$GITHUB_WORKSPACE/Nour.apk.txt\"",
    "why": "the pipeline reads tee's status, not sha256sum's"
   },
@@ -428,22 +422,10 @@
    "why": "the pipeline reads head's status, not true)'s"
   },
   {
-   "file": ".github/workflows/prism-desk-1060.yml",
-   "line": 515,
-   "text": "if [ -n \"$APPDIR\" ]; then chmod +x \"$APPDIR\"; rm -rf /tmp/sq && mkdir /tmp/sq && (cd /tmp/sq && \"$OLDPWD/$APPDIR\" --appimage-extract >/dev/null 2>&1); ASAR=$(find /tmp/sq -name app.asar | head -1); fi",
-   "why": "the pipeline reads head's status, not if's"
-  },
-  {
    "file": ".github/workflows/prism-desk-1061.yml",
    "line": 150,
    "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png ../work/app/icon-512.png 2>/dev/null || true) | head -1); test -n \"$PNG\" || {",
    "why": "the pipeline reads head's status, not true)'s"
-  },
-  {
-   "file": ".github/workflows/prism-desk-1061.yml",
-   "line": 516,
-   "text": "if [ -n \"$APPDIR\" ]; then chmod +x \"$APPDIR\"; rm -rf /tmp/sq && mkdir /tmp/sq && (cd /tmp/sq && \"$OLDPWD/$APPDIR\" --appimage-extract >/dev/null 2>&1); ASAR=$(find /tmp/sq -name app.asar | head -1); fi",
-   "why": "the pipeline reads head's status, not if's"
   },
   {
    "file": ".github/workflows/prism-device-gate.yml",
