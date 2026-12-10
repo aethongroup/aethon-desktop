@@ -19,7 +19,12 @@ fi
 case "$MODE" in discover|capture) : ;; *) echo "COULD-NOT-RUN: MODE=$MODE is not a mode this script has (discover, capture), so nothing was done."; exit 3 ;; esac
 APKDIR=${APKDIR:-apk}
 OUTDIR=${OUTDIR:-screens}
-export APKDIR
+# The table this pass works from. It is a file at a fixed path, so the default is not a guess; a caller
+# overrides it to shoot one app instead of four (the EON store capture does), and every loop below reads
+# the same file so the count and the loop can never describe different tables.
+# defaulted-input-ok: fixed repository path, overridden only by an explicit caller.
+MANIFEST=${MANIFEST:-nur-android-gate/store-manifest.txt}
+export APKDIR MANIFEST
 if [ "$MODE" = "discover" ]; then exec bash nur-android-gate/discover.sh; fi
 
 # The account a walk creates is made inside the app, in the run, and its password is generated here so that
@@ -73,7 +78,7 @@ walk(){ # walk <app> <pkg> <asset> <sha> <walk file>
 # fd 3, not stdin: a command in the loop body can read the manifest off stdin and end the loop after the
 # first app, which is what happened to the discovery pass on 10 Dec.
 FAILED=0
-WANT=$(grep -vc '^#' nur-android-gate/store-manifest.txt)
+WANT=$(grep -vc '^#' "$MANIFEST")
 SEEN=0
 echo "=== English pass: the manifest names $WANT app(s)"
 while IFS='|' read -r app pkg tag asset sha <&3; do
@@ -100,7 +105,7 @@ while IFS='|' read -r app pkg tag asset sha <&3; do
     fi
   fi
   adb uninstall "$pkg" >/dev/null 2>&1 || true
-done 3< nur-android-gate/store-manifest.txt
+done 3< "$MANIFEST"
 
 if grep -qE '^shot ' nur-android-gate/walks/*-ar.walk 2>/dev/null; then
   echo "=== Arabic pass: the device is put in ar-EG and every app with an Arabic walk is shot again"
@@ -110,7 +115,7 @@ if grep -qE '^shot ' nur-android-gate/walks/*-ar.walk 2>/dev/null; then
     echo "================ $app (ar)"
     walk "$app" "$pkg" "$asset" "$sha" "nur-android-gate/walks/$app-ar.walk" || FAILED=$((FAILED+1))
     adb uninstall "$pkg" >/dev/null 2>&1 || true
-  done 3< nur-android-gate/store-manifest.txt
+  done 3< "$MANIFEST"
   set_locale en-US
 else
   echo "=== Arabic pass: NOT MEASURED - no walk file carries shot lines yet (walks/<app>-ar.walk)"

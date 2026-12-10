@@ -16,6 +16,14 @@ on:
         default: discover
         type: choice
         options: [discover, capture]
+      apps:
+        # A whole-table run is the default, but a lane that was asked for one product's set should not
+        # install four builds to get it: the EON capture runs with apps=eon, and the scoped table is what
+        # every step after this one reads.
+        description: Comma-separated app names to shoot (ident, prism, lucid, eon). Blank shoots every row in the table.
+        required: false
+        default: ''
+        type: string
 # contents: write, not read: a draft release is visible only to a token that can push, and LUCID's
 # build is a draft. The job writes nothing to the repository - it only needs to be allowed to see it.
 permissions:
@@ -50,6 +58,25 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p apk
+          # The table this run works from: the whole one, or only the rows the caller named. The install
+          # loop below and every later step read this same file, so a scoped run cannot download one set
+          # of apps and then shoot another, and a name with no row stops the run here rather than
+          # quietly shooting nothing.
+          SCOPED="$RUNNER_TEMP/store-manifest.txt"
+          APPS='${{ inputs.apps }}'
+          if [ -n "$APPS" ]; then
+            { grep '^#' nur-android-gate/store-manifest.txt || true
+              for a in ${APPS//,/ }; do
+                grep -E "^${a}\\|" nur-android-gate/store-manifest.txt \
+                  || { echo "FAIL: the table has no row for '$a'"; exit 1; }
+              done
+            } > "$SCOPED"
+            echo "this run shoots $(grep -vc '^#' "$SCOPED") app(s) of the table: $APPS"
+          else
+            cp nur-android-gate/store-manifest.txt "$SCOPED"
+            echo "this run shoots every app in the table: $(grep -vc '^#' "$SCOPED")"
+          fi
+          echo "MANIFEST=$SCOPED" >> "$GITHUB_ENV"
           # A draft release answers 404 on the tag endpoint, so gh cannot take LUCID's build that way; the
           # release list does include drafts for an authenticated token, so the fallback asks for the
           # asset id and downloads it as bytes. Both routes end in the same file and the same sha check.
@@ -75,7 +102,7 @@ jobs:
             GOT=$(sha256sum "apk/$asset" | cut -d' ' -f1)
             echo "    $(stat -c%s "apk/$asset") bytes sha256 $GOT"
             if [ "$GOT" != "$sha" ]; then echo "FAIL: $app is $GOT and the table says $sha"; exit 1; fi
-          done < <(grep -v '^#' nur-android-gate/store-manifest.txt)
+          done < <(grep -v '^#' "$SCOPED")
           ls -la apk
 
       - name: Install, open and record (or walk and capture)

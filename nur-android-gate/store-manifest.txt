@@ -9,4 +9,7 @@
 ident|app.sentrix|ident-android-v2.2.29|IDENT-Android-2.2.29.apk|38948289de35ebb57ca103090e539661a75e6a5fe0f0903e507b33eaa7615829
 prism|dev.aethongroup.prism|prism-android-v1.0.119|PRISM-Android-1.0.119-release.apk|451ec60c6bb258f775ebdaf613edb47a4d5031695adf7c4af6eb55481329959e
 lucid|com.aethon.lucid|lucid-android-v1.10.7|LUCID-1.10.7-release.apk|4af04c8810aaf8d21bdb4e9d8ff76fcd4d2d01a389510dd9e0792ed8a083a35e
-eon|com.aethon.eon|eon-android-v1.12.14|EON-Android-1.12.14.apk|0f77258a3a3a9ca2590de83fb486ef88eee577bfe35c449769afc604efd221bb
+# EON moved to 1.12.16 at 18:52 EET on 10 Dec: both Worker routes select it, the sidecar matches the
+# staged APK and the manifest reads 1.12.16 / 11216. The 1.12.14 frames are findings, not a set. The
+# file this run installs is hashed here: 5,623,031 bytes, sha256 ec8a13a3bd1c496dcfca21e2d9bb95e0e1f32cf6f153ed4d6ff7f79a19fdcfc4.
+eon|com.aethon.eon|eon-android-v1.12.16|EON-Android-1.12.16.apk|ec8a13a3bd1c496dcfca21e2d9bb95e0e1f32cf6f153ed4d6ff7f79a19fdcfc4
