@@ -102,6 +102,15 @@ echo "$(grep -oE 'const C = "v[0-9a-z]+"' work/www/sw.js | grep -oE 'v[0-9a-z]+'
 node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/www/version.json',JSON.stringify({product:'LUCID',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/www/version.json','utf8').replace(/\\s+/g,' '))"
 WEB=$(cat work/expected-web.txt)
 grep -qF "const C = \"$WEB\"" work/www/sw.js || { echo "FAIL: bundled web is not the expected build"; exit 1; }
+# The line above compares the payload's www against the payload's own sw.js, which is a tautology: it
+# can only fail if the tarball is internally inconsistent, and it passes a payload that is a month
+# old. So the payload is also measured against what the site is serving right now. A desktop build
+# that packages an older web than the live site ships an old product under a new version number, and
+# nobody sees it - which is exactly how Windows ended up at 1.9.97 while web and Linux were 1.10.5.
+LIVE_WEB=$(curl -fsSL --retry 3 --retry-all-errors -m 30 https://lucid-aethon.pages.dev/version.json | jq -r '.build // empty')
+[ -n "$LIVE_WEB" ] || { echo "COULD NOT MEASURE: the live site gave no build id, so the payload cannot be compared with it and this build must not publish"; exit 3; }
+echo "web in this payload: $WEB; web the site serves: $LIVE_WEB"
+test "$WEB" = "$LIVE_WEB" || { echo "FAIL: the payload carries web $WEB but the site serves $LIVE_WEB - a desktop build from this payload would ship an older web under a new version"; exit 1; }
 python3 work/visible_check.py work/www || { echo "FAIL: visible uppercase AETHON in the packaged web"; exit 1; }
 grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
 test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
