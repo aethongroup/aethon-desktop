@@ -141,8 +141,9 @@ ${p.stacks.map(([n, sel]) => (sel === 'body'
 
 <script>
 const PHRASES=${JSON.stringify(PHRASES)};
+const PROPS=['fontSize','fontWeight','fontStyle','fontStretch','fontFeatureSettings','fontVariationSettings','fontKerning','letterSpacing','wordSpacing','textRendering','fontVariant','fontVariantLigatures','fontVariantCaps','fontVariantNumeric','fontOpticalSizing','fontSynthesis','textTransform','direction','unicodeBidi'];
 const meas=(el,t)=>{const s=document.createElement('span');s.style.whiteSpace='nowrap';s.style.position='absolute';s.style.visibility='hidden';s.style.left='-9999px';
-  const cs=getComputedStyle(el); for(const k of ['fontFamily','fontSize','fontWeight','fontStyle','letterSpacing','wordSpacing','fontFeatureSettings']) s.style[k]=cs[k];
+  const cs=getComputedStyle(el); s.style.fontFamily=cs.fontFamily; for(const k of PROPS) s.style[k]=cs[k];
   s.textContent=t; document.body.appendChild(s); const w=s.getBoundingClientRect().width; s.remove(); return +w.toFixed(2);};
 document.fonts.ready.then(async()=>{
   const out={stacks:{}};
@@ -156,7 +157,6 @@ document.fonts.ready.then(async()=>{
      span is how a first version of the tracking fixture called a clean element broken. */
   /* The candidate face is measured with the stack's own spacing and feature settings, not just its family and
      size: leaving letter-spacing behind made every comparison differ by about a pixel, so nothing matched. */
-  const PROPS=['fontSize','fontWeight','fontStyle','fontStretch','fontFeatureSettings','fontVariationSettings','fontKerning','letterSpacing','wordSpacing','textRendering'];
   const at=(cs,fam,t)=>{const s=document.createElement('span');s.style.whiteSpace='nowrap';s.style.position='absolute';s.style.visibility='hidden';s.style.left='-9999px';
     for(const k of PROPS) s.style[k]=cs[k]; s.style.fontFamily=fam;
     s.textContent=t;document.body.appendChild(s);const w=s.getBoundingClientRect().width;s.remove();return +w.toFixed(2);};
