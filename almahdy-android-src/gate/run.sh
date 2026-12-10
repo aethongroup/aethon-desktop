@@ -2610,6 +2610,11 @@ MODE_PROOF_OUT=$(bash almahy-android-src/gate/mode-proof.sh "${SITE_URL:-}" "$PK
 printf '%s\n' "$MODE_PROOF_OUT" | grep -E '^(COMBO|MODE PROOF)' || true
 if [ "${MODE_RC:-1}" = "3" ]; then
   row COULD-NOT-MEASURE "$(inp "mode proof:refused")" "$(printf '%s\n' "$MODE_PROOF_OUT" | grep -m1 '^MODE PROOF' | sed 's/^MODE PROOF: //')"
+elif [ "${MODE_RC:-1}" != "0" ]; then
+  # The instrument ran and died without saying why: run 48584914798 turned that into eight rows reading
+  # "produced no line", which tells a reader nothing about which of the two it was. One row, the exit
+  # code, and the script's own last lines, so the next run names its cause instead of its symptom.
+  row COULD-NOT-MEASURE "$(inp "mode proof:refused")" "the four combinations were not read: mode-proof.sh exited ${MODE_RC} without reaching a combination, and its last output was: $(printf '%s\n' "$MODE_PROOF_OUT" | tail -3 | tr '\n' ' ' | cut -c1-300)"
 else
   for _c in no-dk no-lt yes-dk yes-lt; do
     _l=$(printf '%s\n' "$MODE_PROOF_OUT" | grep "^COMBO RESULT $_c:" || true)
