@@ -151,3 +151,30 @@ test('the press carries exactly these identity fields, and a new or missing one 
   assert.equal(r2.ok, true);
   assert.deepEqual(Object.keys(seenBare[0]).sort(), ['controlType', 'index', 'name']);
 });
+
+test('a press whose tree carried no rectangle says so, and one that carried it does not', async () => {
+  const full = [];
+  const depsFull = baseDeps({
+    uia: {
+      dump: async () => ({ ok: true, elements: PAGE }),
+      invoke: async (sel) => { full.push(sel); return { ok: true, pressed: 'invoke', element: { name: 'Send' } }; }
+    }
+  });
+  const rFull = await executors.run({ kind: 'browser_click', name: 'Send' }, depsFull, {});
+  assert.equal(rFull.ok, true);
+  assert.equal(rFull.data.identity, 'rect');
+  assert.equal(rFull.data.identity_note, '');
+
+  const bare = [];
+  const depsBare = baseDeps({
+    uia: {
+      dump: async () => ({ ok: true, elements: [{ name: 'Send', controlType: 'Button', automationId: 'btn-send' }] }),
+      invoke: async (sel) => { bare.push(sel); return { ok: true, pressed: 'invoke', element: { name: 'Send' } }; }
+    }
+  });
+  const rBare = await executors.run({ kind: 'browser_click', name: 'Send' }, depsBare, {});
+  assert.equal(rBare.ok, true);
+  assert.equal(rBare.data.identity, 'no_rect');
+  assert.equal(rBare.data.identity_note, 'identity checked without a rectangle, the tree carried none',
+    'a press checked without the rectangle must say so: ' + JSON.stringify(rBare.data));
+});

@@ -18,6 +18,16 @@ function fail(summary_ar, reason, detail) { return { ok: false, summary_ar, reas
 // The identity of the element the tree gave us. The press happens a moment later, so ps/uia.ps1
 // checks these against whatever sits at that index then and refuses when it is not this control.
 // Only the fields the tree actually carried are sent: an undefined rectangle is not an identity.
+// Whether the identity this press carries includes the rectangle. A tree that did not carry one still gets the
+// press, checked by name, index, automation id and control type - but the guard is weaker on that press than on
+// one with a rectangle, so the result says so in its own words rather than leaving the limit in the shape of the
+// object, where nobody reading a verdict later could see it.
+function identityNote(el) {
+  const hasRect = ['x', 'y', 'width', 'height'].every((k) => Number.isFinite(Number(el[k])));
+  return hasRect ? { identity: 'rect', identity_note: '' }
+    : { identity: 'no_rect', identity_note: 'identity checked without a rectangle, the tree carried none' };
+}
+
 function elementSelector(el, index) {
   const s = { name: el.name, index };
   for (const k of ['automationId', 'controlType', 'x', 'y', 'width', 'height']) {
@@ -246,12 +256,12 @@ async function run(step, deps, ctx) {
         }
         return fail('لقيت "' + hit.element.name + '" بس الضغط ما نفعش.', r.reason, r.detail);
       }
-      return ok('ضغطت "' + hit.element.name + '"', {
+      return ok('ضغطت "' + hit.element.name + '"', Object.assign({
         name: hit.element.name,
         controlType: hit.element.controlType,
         pressed: r.pressed || '',
         matched_by: hit.how
-      });
+      }, identityNote(hit.element)));
     }
 
     case 'browser_type': {

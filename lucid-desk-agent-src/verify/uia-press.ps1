@@ -43,8 +43,18 @@ $label = $null
 # The child is the product host, and the parent pumps its own message loop while the child runs:
 # UIA marshals a press onto the window's thread, so a parent that sat blocked waiting would deadlock
 # the very press it asked for.
+# How many presses this row made, and how many of them carried the rectangle. A press checked by name, index,
+# automation id and control type alone is a weaker check than one that also compares where the control was, and
+# the verdict says the number rather than leaving the difference invisible.
+$script:presses = 0
+$script:pressesNoRect = 0
+
 function Invoke-Uia {
   param([hashtable]$Params)
+  if ($Params['Mode'] -eq 'invoke') {
+    $script:presses++
+    if (-not $Params.ContainsKey('ExpectRect')) { $script:pressesNoRect++ }
+  }
   $out = Join-Path $env:TEMP ('uia-press-' + [guid]::NewGuid().ToString('N') + '.json')
   $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $uiaPs1)
   foreach ($k in $Params.Keys) { $argList += @("-$k", [string]$Params[$k]) }
@@ -209,6 +219,8 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $json = [pscustomobject]@{
   state = $state
   why = $why
+  presses = $script:presses
+  presses_without_rect = $script:pressesNoRect
   drawn = $drawn
   host = (Get-Command $powershell -ErrorAction SilentlyContinue).Source
   cases = $cases
@@ -221,7 +233,7 @@ foreach ($k in $cases.Keys) {
   $md += ('- ' + $(if ($c.ok) { 'pass' } else { 'FAIL' }) + ' `' + $k + '` ' + ($c.detail | ConvertTo-Json -Compress -Depth 4))
 }
 Write-Output ($md -join "`n")
-Write-Output ('::notice title=VERDICT:uia-press::' + $state + ' | ' + $why)
+Write-Output ('::notice title=VERDICT:uia-press::' + $state + ' | ' + $why + ' | presses=' + $script:presses + ' without_rect=' + $script:pressesNoRect + ' (a press checked without the rectangle was checked by name, index, automation id and control type only)')
 
 $verdictRoot = $env:RUNNER_TEMP
 if (-not $verdictRoot) { $verdictRoot = $env:TEMP }
