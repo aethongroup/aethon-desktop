@@ -36,6 +36,10 @@
   IfErrors datum_ucl_nolog
 
   FileWrite $0 '@echo off$\r$\n'
+  ; start outside the target: a process whose current directory is $INSTDIR holds the directory
+  ; itself open, and rmdir then fails with "The process cannot access the file because it is being
+  ; used by another process" while still returning errorlevel 0 (measured: run 48526288499).
+  FileWrite $0 'cd /d "%TEMP%"$\r$\n'
   FileWrite $0 'set LOG=%TEMP%\${LOGNAME}$\r$\n'
   FileWrite $0 'echo [%DATE% %TIME%] uninstall cleanup start, INSTDIR=$INSTDIR >> "%LOG%"$\r$\n'
   FileWrite $0 'ping -n 11 127.0.0.1 >nul$\r$\n'
