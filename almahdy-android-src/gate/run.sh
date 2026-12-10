@@ -769,7 +769,10 @@ if [ -s /tmp/start.mp4 ]; then
   # message - in exactly the case this block exists to describe, zero frames. Run 48446863050 died
   # there, 32 ms after the pull, before a single row could say why. find exits 0 whether or not it
   # finds anything, so the count is a count and not a tripwire.
-  REC_PNGS=$(find /tmp/rec -maxdepth 1 -name 'f*.png' 2>/dev/null | wc -l | tr -d ' ')
+  # find exits 1 when the path itself is missing, so without the || true this reads "0 frames" only
+  # when /tmp/rec happens to exist and kills the run when it does not - the same fault one directory
+  # further out. A block that describes zero frames has to survive there being no directory at all.
+  REC_PNGS=$(find /tmp/rec -maxdepth 1 -name 'f*.png' 2>/dev/null | wc -l | tr -d ' ' || true)
   echo "record: ${REC_PNGS} frame(s) read out of $(stat -c%s /tmp/start.mp4) bytes of recording"
   # The recording itself, and what its readers said about it, go into the evidence. The gate could say
   # "0 frames" and nothing else, and that left the reason to whoever read the log: run 48444087140's
