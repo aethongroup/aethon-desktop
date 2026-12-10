@@ -655,6 +655,23 @@ PY
     PREV_DUMP_FILE=$LAST_DUMP_FILE
     ui_changed 06-after-back
     FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06-after-back.xml 2>/dev/null | head -1)
+    # A refused dump comes in a window, not for the rest of the run: on 10 Dec every attempt between
+    # 08:41:35 and 08:42:50 was refused, and the next dump twenty-five seconds later succeeded with 19
+    # text nodes. So when this one did not happen, the screen is read again after the window before
+    # anything downstream is called unreadable or a second download is given up on.
+    if [ -z "$FIELD2" ] && [ "$UI_DUMP_TRUSTED" != "1" ]; then
+      for late in 1 2 3; do
+        sleep 15
+        ui "06-after-back-late-$late"
+        if [ "$UI_DUMP_TRUSTED" = "1" ]; then
+          FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "ev/ui-06-after-back-late-$late.xml" 2>/dev/null | head -1)
+          if [ -n "$FIELD2" ]; then
+            note "the screen was readable again after the refusal window: late read $late, $(stat -c%s "ev/ui-06-after-back-late-$late.xml") bytes, with the URL field on it"
+            break
+          fi
+        fi
+      done
+    fi
     if [ -n "$BACKED" ]; then
       note "the app's own log says the sheet closed by $BACKED: a new sheet line appeared after the back press"
     else
@@ -718,14 +735,17 @@ PY
         # A second link does not need the URL field. The app is a share target, so the link can go in
         # as the share it already accepts, and the app's own log says whether a sheet opened on it.
         # That is a measurement of the second download without a screen being read at all.
-        adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$SECOND_URL" -n "$PKG/$ACT" >/dev/null 2>&1 || true
+        # The activity manager's own answer is evidence, so it is kept: a start that was refused and a
+        # sheet the app never opened look the same from the outside, and only this line tells them apart.
+        AM_OUT=$(adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$SECOND_URL" -n "$PKG/$ACT" 2>&1 | tr -d '\r')
+        note "the activity manager said: ${AM_OUT:-nothing at all}"
         SHARED=''
         for i in 1 2 3 4 5 6; do
           sleep 2
           if sheetlog | grep -Fq "sheet open: $SECOND_URL"; then SHARED=1; break; fi
         done
         if [ -z "$SHARED" ]; then
-          unreadable "the first sheet closed ($BACKED) and the second link $SECOND_URL opened no sheet in 12 s, so the second download was never started and the screen could not be read to ask again"
+          unreadable "the first sheet closed ($BACKED) and the second link $SECOND_URL opened no sheet in 12 s, so the second download was never started; the activity manager said [${AM_OUT:-nothing at all}] and the screen could not be read to ask again"
         else
           note "the second link went in as a share intent and the app's own log shows \"sheet open: $SECOND_URL\", so the second sheet opened without a screen being read"
           ui 06-second-shared
@@ -1116,17 +1136,25 @@ else
     ( cd "$MERGE_DIR" && exec python3 -m http.server "$MERGE_PORT" --bind 0.0.0.0 >/dev/null 2>&1 ) &
     SERVER_PID=$!
     sleep 2
-    adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$MERGE_URL" -n "$PKG/$ACT" >/dev/null 2>&1 || true
+    MAM_OUT=$(adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$MERGE_URL" -n "$PKG/$ACT" 2>&1 | tr -d '\r')
+    note "the activity manager said for the fixture: ${MAM_OUT:-nothing at all}"
     MERGE_OPEN=''
     for i in 1 2 3 4 5 6; do
       sleep 2
       if sheetlog | grep -Fq "sheet open: $MERGE_URL"; then MERGE_OPEN=1; break; fi
     done
     if [ -z "$MERGE_OPEN" ]; then
-      unmeasured "the two-stream fixture $MERGE_URL opened no sheet (the app's log gained no 'sheet open' line for it), so the merge was not measured"
+      unmeasured "the two-stream fixture $MERGE_URL opened no sheet (the app's log gained no 'sheet open' line for it), so the merge was not measured; the activity manager said [${MAM_OUT:-nothing at all}]"
     else
       note "the fixture opened its own sheet: the app's log says \"sheet open: $MERGE_URL\""
       ui 07-merge-sheet
+      if [ "$UI_DUMP_TRUSTED" != "1" ]; then
+        for late in 1 2 3; do
+          sleep 15
+          ui "07-merge-sheet-late-$late"
+          [ "$UI_DUMP_TRUSTED" = "1" ] && break
+        done
+      fi
       ROW=''
       if [ "$UI_DUMP_TRUSTED" = "1" ]; then
         ROW=$(audio_rows ev/ui-07-merge-sheet.xml | grep -iE '^[0-9]+p$' | head -1)
