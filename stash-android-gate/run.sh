@@ -359,6 +359,19 @@ note "continuous logcat capture started (pid $LIVE_PID) into $LIVE, filtered to 
 # the end of the script, so the capture ended at 04:12:59 and the failure was at 04:15:32.
 trap 'adb logcat -d -s STASH:V STASH-Engine:V > ev/logcat-final.txt 2>/dev/null || true; if [ -n "${LIVE_PID:-}" ]; then kill "$LIVE_PID" 2>/dev/null || true; fi; cp "${LIVE:-/dev/null}" ev/logcat-live-final.txt 2>/dev/null || true' EXIT
 
+# ---- the launcher's own rendering of the icon -----------------------------------------------
+# The launcher icon is a vector on the adaptive canvas, and a preview drawn from the same numbers is
+# not the launcher's rendering of it. This opens the app's own info screen, which draws the icon with
+# the mask the launcher applies, and photographs it. It is a picture for a person to look at, and the
+# gate says where it is and what the screen was; it is not a verdict on the drawing.
+adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d "package:$PKG" >/dev/null 2>&1 || true
+sleep 4
+shot 00-app-info
+ui 00-app-info
+note "the app's own info screen was photographed at ev/00-app-info.png: it draws the launcher icon with the mask the launcher applies, which is the rendering a preview cannot make"
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 2
+
 echo "=== launch"
 adb shell am start -W -n "$PKG/$ACT" > ev/start.txt 2>&1
 sed 's/^/  /' ev/start.txt
