@@ -55,14 +55,31 @@ adb install -r LUCID.apk || { echo "FAIL: LUCID.apk did not install, so nothing 
 adb logcat -c || true
 adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1 || true
 
-P=""
+# Is the app up? One read cannot say: an empty answer from a failed adb looks exactly like an app that is
+# not running, and a single non-empty read cannot tell "it is up" from "I looked once and saw what I
+# expected". So the process is read twice a second apart, and adb's own status is counted separately from
+# "the app is not there" - a bench that cannot look is not a bench that found the app missing.
+P=""; READ_FAILS=0; TRIES=0
 for i in $(seq 1 30); do
-  P=$(adb shell pidof com.aethon.lucid | tr -d '\r')
-  if [ -n "$P" ]; then echo "com.aethon.lucid is running as pid $P"; break; fi
+  TRIES=$i
+  out=$(adb shell pidof com.aethon.lucid 2>&1); rc=$?
+  P=$(printf '%s' "$out" | tr -d '\r')
+  if [ "$rc" -ne 0 ]; then READ_FAILS=$((READ_FAILS + 1)); P=""; sleep 2; continue; fi
+  if [ -n "$P" ]; then
+    sleep 1
+    P2=$(adb shell pidof com.aethon.lucid 2>/dev/null | tr -d '\r')
+    if [ -n "$P2" ]; then echo "com.aethon.lucid is running as pid $P2 (read twice, one second apart: $P then $P2)"; P=$P2; break; fi
+    echo "com.aethon.lucid answered pid $P and then nothing one second later, so it is not up; looking again"
+    P=""
+  fi
   sleep 2
 done
 if [ -z "$P" ]; then
-  echo "FAIL: LUCID never started, so there is no WebView to measure"
+  if [ "$READ_FAILS" -gt 0 ]; then
+    echo "COULD-NOT-RUN: adb pidof failed on $READ_FAILS of $TRIES reads, so whether LUCID is running was not measured - this is the instrument, not the app"
+    exit 3
+  fi
+  echo "FAIL: LUCID never started ($TRIES reads, none of them failed), so there is no WebView to measure"
   adb logcat -d | tail -40
   exit 1
 fi
