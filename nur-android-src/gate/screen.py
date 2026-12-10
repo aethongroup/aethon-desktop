@@ -22,7 +22,14 @@ PLAY_WORDS = ("play", "استمع", "تشغيل", "سماع", "▶", "ابدأ")
 # A dismissive control is never the thing to open. On 10 Dec the drive tapped a node labelled "Close"
 # as the first story card, so nothing opened, the audio probe never fired and the row reported NOT
 # MEASURED for a page that was fine - a chooser that picks the way out of the page is not a chooser.
-DISMISS_WORDS = ("close", "إغلاق", "اغلاق", "cancel", "إلغاء", "الغاء", "×", "✕", "x")
+DISMISS_WORDS = ("close", "إغلاق", "اغلاق", "cancel", "إلغاء", "الغاء", "×", "✕")
+# Android's own "isn't responding" dialog is not a page. On 10 Dec the card chooser took its "Close app"
+# button for a story card, tapped it, and killed the app in the middle of the audio row - the row then
+# reported NOT MEASURED for a page that had been fine, and the process restart it caused confused every
+# reading after it. The dialog is recognised by its own sentence and answered with Wait, which is what a
+# person does; "Close app" is never a control this drive presses.
+ANR_WORDS = ("isn't responding", "is not responding", "لا يستجيب", "لا تستجيب")
+WAIT_WORDS = ("wait", "انتظار", "انتظر")
 
 
 def parse(path):
@@ -97,6 +104,10 @@ def first_card(nodes, height):
     """
     if not nodes:
         return None
+    # A screen showing Android's "isn't responding" dialog has no card on it, whatever its text says:
+    # the dialog's own title was being handed back as the card on 10 Dec.
+    if any(any(w in (n["text"] or "").lower() for w in ANR_WORDS) for n in nodes):
+        return None
     width = max(n["box"][2] for n in nodes) or 1
     screen = float(max(width, 1) * max(height, 1))
     big = [
@@ -105,7 +116,7 @@ def first_card(nodes, height):
         if n["clickable"]
         and in_body(n, height)
         and not n["class"].endswith("EditText")
-        and n["text"].strip().lower() not in DISMISS_WORDS
+        and not says_dismiss(n["text"])
         and area_of(n) >= screen * 0.03
     ]
     if big:
@@ -120,12 +131,35 @@ def first_card(nodes, height):
         if n["text"]
         and in_body(n, height)
         and not n["class"].endswith("EditText")
-        and n["text"].strip().lower() not in DISMISS_WORDS
+        and not says_dismiss(n["text"])
     ]
     if not labelled:
         return None
     labelled.sort(key=lambda n: (0 if n["clickable"] else 1, n["box"][1]))
     return labelled[0]
+
+
+def says_dismiss(text):
+    """A label that is a way out of what is over the page, not a way into the page.
+
+    Exact equality was not enough: the ANR dialog's button is labelled "Close app", which is not the
+    string "close", so the chooser that refused a bare "Close" walked straight into it.
+    """
+    t = (text or "").strip().lower()
+    if not t:
+        return False
+    return any(t == w or t.startswith(w + " ") or t.endswith(" " + w) or (w in t and len(w) > 2)
+               for w in DISMISS_WORDS)
+
+
+def anr_dialog(nodes, height):
+    """The Wait control of Android's "isn't responding" dialog, if that is what is on the screen."""
+    texts = [(n["text"] or "").lower() for n in nodes if n["text"]]
+    if not any(any(w in t for w in ANR_WORDS) for t in texts):
+        return None
+    waits = [n for n in nodes
+             if n["clickable"] and any(w in (n["text"] or "").lower() for w in WAIT_WORDS)]
+    return waits[0] if waits else None
 
 
 def dismiss_control(nodes, height):
@@ -180,6 +214,19 @@ def main():
         if d:
             x, y = centre(d["box"])
             print(f"{x} {y} {d['text']}")
+        return
+    if mode == "--anr":
+        # Nothing on the screen means no dialog. "0 0 none" means a dialog with no Wait control, which
+        # the caller must not answer by tapping anything.
+        texts = [(n["text"] or "").lower() for n in nodes if n["text"]]
+        if not any(any(w in t for w in ANR_WORDS) for t in texts):
+            return
+        d = anr_dialog(nodes, height)
+        if not d:
+            print("0 0 none")
+            return
+        x, y = centre(d["box"])
+        print(f"{x} {y} {d['text']}")
         return
     if mode == "--first-card":
         found = first_card(nodes, height)

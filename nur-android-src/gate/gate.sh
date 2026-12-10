@@ -70,6 +70,25 @@ sig() { python3 nur-android-src/gate/screen.py --signature "$1" 2>/dev/null; }
 # there to catch (a blank page under a correct URL).
 route_now() { adb logcat -d 2>/dev/null | grep -oE 'history=[^ ]+ canBack=[a-z]+' | tail -1; }
 nodes_of() { printf '%s' "${1:-}" | sed -n 's/.*n=\([0-9]*\).*/\1/p'; }
+# Android's own "isn't responding" dialog is not the app's page, and its "Close app" button is not a way
+# into it. On 10 Dec the audio row's card chooser tapped "Close app" as if it were a story card and killed
+# the app mid-run: the row then read NOT MEASURED about a page that was fine, and the process restart it
+# caused confused every reading after it. The drive answers the dialog the way a person does - Wait - and
+# says so. With no Wait control it stops rather than pressing the button that ends the app.
+anr_guard(){ # <dump file>; 0 = a dialog was answered, 1 = there was none, 3 = one that could not be answered
+  local out=${1:-ev/anr.xml} a
+  dump_ui "$out"
+  a=$(python3 nur-android-src/gate/screen.py --anr "$out" 2>/dev/null)
+  [ -n "$a" ] || return 1
+  set -- $a
+  if [ "${1:-0}" = "0" ] || [ "${2:-0}" = "0" ]; then
+    echo "    ANR: Android is showing a 'not responding' dialog for the app and there is no Wait control, so nothing was pressed"
+    return 3
+  fi
+  echo "    ANR: Android is showing a 'not responding' dialog for the app; pressing Wait at $1,$2 (\"${3:-no label}\")"
+  adb shell input tap "$1" "$2"; sleep 4
+  return 0
+}
 settled_sig() { # <name> <outfile>; sets SETTLED_SIG and SETTLED_N
   local name=$1 out=$2 prev="" cur="" i
   SETTLED_N=0
@@ -204,7 +223,13 @@ if [ -z "$AUDIO" ]; then
   # So the drive looks again, with the stub-retrying dump, and prints how many text nodes each look saw:
   # "no card" from a page with 0 nodes is a stub, and from a page with 40 nodes it is a real absence.
   CARD=""
+  ANR_UNANSWERED=0
   for look in 1 2 3 4 5 6; do
+    anr_guard ev/anr.xml
+    case $? in
+      0) : ;;   # the dialog was answered; the page is dumped below, once
+      3) ANR_UNANSWERED=1; break ;;
+    esac
     dump_page ev/audio-home.xml || true
     N=$(sig ev/audio-home.xml | sed -n 's/^n=\([0-9]*\).*/\1/p'); N=${N:-0}
     # What is over the page is not the page. Run 48508444522 dumped a home screen whose only text node was
@@ -226,7 +251,9 @@ if [ -z "$AUDIO" ]; then
     echo "    look $look: no card yet ($N text node(s) on the screen); waiting for the page to draw"
     sleep 4
   done
-  if [ -n "$CARD" ]; then
+  if [ "$ANR_UNANSWERED" = 1 ]; then
+    echo "    NOT MEASURED: the app was showing Android's 'not responding' dialog and it has no Wait control, so the page was never reached and the audio probe was never asked"
+  elif [ -n "$CARD" ]; then
     set -- $CARD
     if [ "${1:-0}" = "0" ] || [ "${2:-0}" = "0" ]; then
       echo "    no card tap: the chooser returned ${1},${2} (\"${3:-no label}\"); the corner of the screen is not a tap, so nothing was tapped"
@@ -339,6 +366,12 @@ BACK_RC=0
 [ "$RELAUNCH_OK" = 1 ] || BACK_RC=5
 for round in 1 2; do
   [ "$RELAUNCH_OK" = 1 ] || break
+  anr_guard ev/anr.xml
+  case $? in
+    0) dump_page ev/home.xml || true ;;
+    3) echo "  round $round: NOT MEASURED - Android is showing a 'not responding' dialog for the app and it has no Wait control, so nothing was tapped and back from a story was not measured"
+       BACK_RC=9; break ;;
+  esac
   CARD=$(python3 nur-android-src/gate/screen.py --first-card ev/home.xml 2>/dev/null)
   if [ -z "$CARD" ]; then
     echo "  round $round: NOT MEASURED - no story card could be found in ev/home.xml"
@@ -502,6 +535,7 @@ case $BACK_RC in
   6) NM=1; echo "NOT MEASURED: the control that puts another app in front did not read as the app leaving, so the green above is not trusted" ;;
   3) NM=1; echo "NOT MEASURED: the drive could not open a story (no card, or a tap that opened nothing), so back from a story was not proven" ;;
   8) NM=1; echo "NOT MEASURED: the tap changed the screen but the app logged no route for it, so the story was not proven open and back from it was not measured" ;;
+  9) NM=1; echo "NOT MEASURED: the app was showing Android's 'not responding' dialog with no Wait control, so nothing was tapped and back from a story was not measured" ;;
   4) echo "NOT MEASURED: the window list could not be read, so whether back from a story left the app was not proven"; FOCUS_FAULT=1 ;;
   5) NM=1; echo "NOT MEASURED: the relaunch did not come back, so back from a story was never reached" ;;
   7) fail "opening a story took the app out of the foreground" ;;

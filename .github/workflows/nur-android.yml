@@ -682,11 +682,12 @@ jobs:
         run: |
           set -e
           bash nur-android-src/gate/back-row-test.sh
-      # The chooser that picks what to open has now been wrong twice: it picked a Close control as the
-      # first story card, and the obvious fix for that - accept an unlabelled clickable node - would pick
-      # the same control again behind any overlay. The planted dumps below include the case that broke it,
-      # a Close control and a card on one screen, and it has to answer with the card.
-      - name: The chooser opens a card and never a way out of the page
+      # The chooser that picks what to open has now been wrong three times: it picked a Close control as
+      # the first story card, the obvious fix would have picked it again behind any overlay, and on 10 Dec
+      # it read Android's "isn't responding" dialog as a page and tapped that dialog's "Close app" button,
+      # which killed the app mid-run. The planted dumps below include every one of those shapes, and the
+      # ANR cases have to come back with Wait or with nothing - never with Close app.
+      - name: The chooser opens a card, answers a not-responding dialog with Wait, and never taps a way out
         shell: bash
         run: |
           set -e

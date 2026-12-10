@@ -42,6 +42,15 @@ ZERO_SKIP = ('<node class="android.view.View" text="\u062a\u062e\u0637\u064e\u06
              'bounds="[0,0][0,0]" />')
 PLAY_BTN = ('<node class="android.widget.Button" text="\u062a\u0634\u063a\u064a\u0644" clickable="true" '
             'bounds="[400,900][700,1000]" />')
+# Android's own "isn't responding" dialog, which the chooser read as a page on 10 Dec: it took the
+# dialog's "Close app" button for a story card, tapped it, and killed the app in the middle of the audio
+# row. Its button is labelled "Close app", not "Close", which is how it got past an exact-match rule.
+ANR_TITLE = ('<node class="android.widget.TextView" text="\u0646\u0648\u0631 isn\'t responding" '
+             'clickable="false" bounds="[133,759][947,832]" />')
+ANR_CLOSE = ('<node class="android.widget.Button" text="Close app" clickable="true" '
+             'bounds="[70,871][1010,997]" />')
+ANR_WAIT = ('<node class="android.widget.Button" text="Wait" clickable="true" '
+            'bounds="[70,997][1010,1123]" />')
 
 CASES = [
     # name, nodes, mode, expected substring ("" means the chooser must print nothing)
@@ -53,6 +62,13 @@ CASES = [
     ("no text and no clickable region", TAB, "--first-card", ""),
     ("a zero-area skip control above a real play button", ZERO_SKIP + PLAY_BTN, "--play", "550 950 \u062a\u0634\u063a\u064a\u0644 named"),
     ("only a zero-area control on the story screen", ZERO_SKIP, "--play", ""),
+    # The ANR dialog: answered with Wait, never read as a page, and never answered by pressing the button
+    # that ends the app.
+    ("the not-responding dialog: Wait is the control", ANR_TITLE + ANR_CLOSE + ANR_WAIT, "--anr", "Wait"),
+    ("the not-responding dialog is not a page", ANR_TITLE + ANR_CLOSE + ANR_WAIT, "--first-card", ""),
+    ("a not-responding dialog with no Wait control", ANR_TITLE + ANR_CLOSE, "--anr", "0 0 none"),
+    ("a dialog with no Wait control is not a page", ANR_TITLE + ANR_CLOSE, "--first-card", ""),
+    ("a real page is not a not-responding dialog", CARD, "--anr", ""),
 ]
 
 
