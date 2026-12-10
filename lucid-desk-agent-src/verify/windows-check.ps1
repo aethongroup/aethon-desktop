@@ -179,10 +179,11 @@ Check 'uia-dump' {
   # earlier version dumped the foreground window and passed on any element at all, and on run
   # 48460538130 it passed with an empty sample - elements came back, none of them carried a name.
   #
-  # The pair belongs beside the row, not in a report: the failing observation is that run, and the
-  # passing half is the sample field this row now returns - a run of this row is only evidence when its
-  # notice carries sample=<a name>, because a dump that returns elements without names is the defect the
-  # row exists to catch and it used to pass.
+  # The pair belongs beside the row, not in a report, and both halves are runs:
+  #   48460538130 - passed with an empty sample, elements with no names. The defect.
+  #   48467727786 - passed with named=1, count=1, sample=["Save"], window lucid-uia-dump. The row working.
+  # A run of this row is evidence only when its notice carries sample=<a name>, because a dump that returns
+  # elements without names is the defect the row exists to catch and it used to pass on exactly that.
   Add-Type -AssemblyName System.Windows.Forms
   Add-Type -AssemblyName System.Drawing
   $form = New-Object System.Windows.Forms.Form
