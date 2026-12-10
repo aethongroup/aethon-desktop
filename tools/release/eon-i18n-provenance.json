@@ -48,5 +48,25 @@
    "model": "m2m100",
    "at": "2026-12-10"
   }
+ },
+ "zh-TW": {
+  "build": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "state_validating": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "state_evolving": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
  }
 }
