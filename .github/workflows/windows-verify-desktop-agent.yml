@@ -246,6 +246,7 @@ jobs:
           # through that same call and looks at what came back.
           $ocrText = ''
           $ocrLines = 0
+          $arabicRead = '(not attempted)'
           $ocrRead = '(not attempted: the app''s call could not build an engine)'
           $ocrHasArabic = $false
           # An instrument that threw is not a product that failed. The two are kept apart below, because a
@@ -274,6 +275,9 @@ jobs:
               if ($ocr.ok) {
                 $ocrText = (($ocr.lines | ForEach-Object { $_.text }) -join ' ').Trim()
                 $ocrLines = @($ocr.lines).Count
+                # the image was drawn with this word in it, so whether it comes back is
+                # the difference between "read 63 lines" and "read it correctly"
+                if ($ocrText -like '*مرحبا*') { $arabicRead = 'yes' } else { $arabicRead = 'no' }
                 $ocrRead = 'the app''s own call read: ' + $(if ($ocrText) { $ocrText } else { '(no text)' })
                 $ocrHasArabic = [bool]($ocrText -match '[\u0600-\u06FF]')
               } else {
@@ -318,6 +322,7 @@ jobs:
             ('Image round trip: ' + $ocrRead), '',
             ('Lines read back: ' + $ocrLines), '',
             ('Text read back: ' + $(if ($ocrText) { $ocrText } else { '(none)' })), '',
+            ('Arabic word drawn into the image, read back: ' + $arabicRead), '',
             ('Not tested: a new logon session, which CI cannot create; this step is a new process started after the install'), '',
             $verdict, '')
           Write-Output ($md -join "`n")
@@ -326,7 +331,7 @@ jobs:
           # can see: the job page shows annotations, and the summary body does not
           # come back to an unauthenticated reader at all. One line, so the four
           # answers can be read from outside the org.
-          $annotation = 'lang: ar | lines: ' + $ocrLines + ' | text: ' + (($ocrText -replace '\s+', ' ').Trim()) + ' | attempted: ' + ($tried -join '; ') + ' | before: ' + $inventory + ' | after: ' + $inventoryAfter + ' | restart: ' + $restartText + ' | engine: ' + ($langs -join ', ') + ' | create_ar: ' + $createAr + ' | shapes: ' + ($shapes -join ' | ') + ' | shape_host: ' + $probeHost + ' | planted: ' + $planted + ' | basic: ' + $basicTried
+          $annotation = 'lang: ar | lines: ' + $ocrLines + ' | arabic_word_read: ' + $arabicRead + ' | text: ' + (($ocrText -replace '\s+', ' ').Trim()) + ' | attempted: ' + ($tried -join '; ') + ' | before: ' + $inventory + ' | after: ' + $inventoryAfter + ' | restart: ' + $restartText + ' | engine: ' + ($langs -join ', ') + ' | create_ar: ' + $createAr + ' | shapes: ' + ($shapes -join ' | ') + ' | shape_host: ' + $probeHost + ' | planted: ' + $planted + ' | basic: ' + $basicTried
           Write-Output ('::notice title=OCR verdict::' + $verdict + ' || ' + $annotation)
           # The step's own claim is what it verified. It is best effort, so a pack
           # that will not install does not colour the build - but it may not report
