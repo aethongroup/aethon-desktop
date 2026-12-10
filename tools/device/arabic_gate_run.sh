@@ -25,7 +25,7 @@ adb shell "setprop ctl.restart zygote" || true
 sleep 25
 echo "--- device locale now: $(adb shell getprop persist.sys.locale)"
 adb install -r apk/*.apk
-python3 tools/device/arabic_check.py | tee arabic.txt
+python3 tools/device/arabic_check.py | tee arabic.txt || echo red > /tmp/gate_rc
 # A red gate must not cost the second proof. The verdict is remembered and the step still
 # fails on it, but the legal-row capture runs either way: one emulator session is the scarcest
 # thing here, and a run that proves one thing and skips the other spends it twice.

@@ -358,13 +358,23 @@ def main():
         return 1
     print('launch 1 settled: lang=%s dir=%s saved=%r navLangs=%s'
           % (st.get('lang'), st.get('dir'), st.get('saved'), st.get('navLangs')))
-    seeded = ev(ws, SEED_JS) if ws else None
-    print('surface: seeding the sample project -> %s' % (seeded or 'the page did not answer'))
-    time.sleep(4)
-    try:
-        surface = json.loads((ev(ws, SURFACE_JS) if ws else '') or '{}')
-    except Exception:
-        surface = {}
+    def read_surface():
+        try:
+            return json.loads((ev(ws, SURFACE_JS) if ws else '') or '{}')
+        except Exception:
+            return {}
+
+    # Idempotent: seed only when the surface is empty. Seeding unconditionally added a second sample to
+    # a page that already had one, which made the surface 104 lines on one run and 97 on another - the
+    # same non-determinism, arriving from the fix for it.
+    surface = read_surface()
+    if not surface.get('media'):
+        seeded = ev(ws, SEED_JS) if ws else None
+        print('surface: seeding the sample project -> %s' % (seeded or 'the page did not answer'))
+        time.sleep(4)
+        surface = read_surface()
+    else:
+        print('surface: the page already carried %s media item(s); nothing was seeded' % surface.get('media'))
     print('surface: media=%s clips=%s project=%s' % (surface.get('media'), surface.get('clips'), surface.get('pid')))
     if not surface.get('media') or not surface.get('clips'):
         print('VERDICT COULD-NOT-RUN [%s] (api %s, locale %s): the sample project could not be seeded '
