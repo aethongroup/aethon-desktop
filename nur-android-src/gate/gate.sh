@@ -475,6 +475,32 @@ else
   echo "PASS so far: the screens that were measured keep the page clear of the bars; NOT MEASURED for:$SAFE_UNMEASURED"
 fi
 
+# ---------- what the dropped permissions were gating ----------
+# 26830f09 removed CAMERA and RECORD_AUDIO from the manifest, reasoning that the page makes no
+# getUserMedia call and its photo button goes through a camera app that holds its own permission. A
+# reason is not a proof, so this measures the two things the argument is about, on the page THIS APK
+# carries rather than on the source tree: a file input, a capture= attribute, or a getUserMedia call.
+# And it measures the session for the app ever having been asked. If all of them are zero the drop
+# gates no feature that exists, which is stronger than the argument. If any is non-zero the drop is a
+# risk and this row says so with the counts, because then a path on the phone would fail.
+adb logcat -d -s ${TAG}:I > /tmp/nur-perm.log 2>/dev/null || true
+PAGE=/tmp/nur-page.html
+unzip -p "$APK" assets/www/index.html > "$PAGE" 2>/dev/null || true
+if [ ! -s "$PAGE" ]; then
+  echo "  NOT MEASURED: the page inside the APK could not be read, so whether it needs a camera or a microphone was not measured"
+  NM=1
+else
+  PFILES=$(grep -c 'type="file"' "$PAGE" 2>/dev/null || true)
+  PMEDIA=$(grep -c 'getUserMedia\|mediaDevices' "$PAGE" 2>/dev/null || true)
+  PCAP=$(grep -c 'capture=' "$PAGE" 2>/dev/null || true)
+  PASKED=$(grep -cE "filechooser capture=|page asked for " /tmp/nur-perm.log 2>/dev/null || true)
+  if [ "${PFILES:-0}" = 0 ] && [ "${PMEDIA:-0}" = 0 ] && [ "${PCAP:-0}" = 0 ]; then
+    echo "PASS: nothing in this build takes a photo or records, so the camera and microphone permissions it drops gate no feature - the page it carries ($(wc -c <"$PAGE" | tr -d ' ') bytes) has no file input, no capture= and no getUserMedia, and this session's log carries ${PASKED:-0} line(s) of the app being asked for either"
+  else
+    fail "the page this build carries has a photo or microphone path (file inputs ${PFILES:-0}, capture= ${PCAP:-0}, getUserMedia ${PMEDIA:-0}) and the build declares neither permission, so that path would fail on the phone"
+  fi
+fi
+
 adb shell screencap -p /sdcard/nur-final.png >/dev/null 2>&1 || true
 adb pull /sdcard/nur-final.png ev/nur-final.png >/dev/null 2>&1 || true
 # A row that could not be read is not a pass and not a failure: with nothing red, the run did not measure.

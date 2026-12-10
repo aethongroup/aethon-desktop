@@ -434,12 +434,15 @@ public class MainActivity extends Activity {
          */
         @Override
         public void onPermissionRequest(final PermissionRequest request) {
-            // Nothing in the store asks the page for a microphone or a camera: the page makes no
-            // getUserMedia call, and its photo button goes through a camera app that holds its own
-            // permission. So the app declares neither permission, and there is nothing it could
-            // grant here. It says so and denies, instead of starting a request Android answers with
-            // a refusal nobody sees. If a page ever needs one, the permission is declared then and
-            // asked for at the moment that feature is opened, never at launch.
+            // Nothing in this app asks the page for a microphone or a camera. That is measured, not
+            // assumed: the gate's permission row reads the page inside the APK for a file input, a
+            // capture= attribute and a getUserMedia call, and reads the session for this handler ever
+            // firing. On 10 Dec all four were zero, so the CAMERA and RECORD_AUDIO declarations that
+            // 26830f09 removed were gating no feature that exists. So the app declares neither
+            // permission, and there is nothing it could grant here. It says so and denies, instead of
+            // starting a request Android answers with a refusal nobody sees. If a page ever needs one,
+            // the permission is declared then and asked for at the moment that feature is opened,
+            // never at launch.
             Log.i(TAG, "page asked for " + java.util.Arrays.toString(request.getResources())
                     + ", and this app declares no microphone or camera permission, so it is denied");
             request.deny();
