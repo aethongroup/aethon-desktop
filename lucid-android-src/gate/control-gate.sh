@@ -479,12 +479,42 @@ sleep 1
 
 require_service "the task: turn the Wi-Fi on" || true
 
+# The app's own notification record, not the whole dump: grep over the whole dump finds the word "Stop"
+# in anything - a channel description, another app's notification, our own prose - and a pass earned that
+# way says nothing about whether Stop is reachable. Run 48457803021 is why this is a block and not a grep:
+# the control matched somewhere in the dump and the build under test did not, on the same image, minutes
+# apart, and neither reading could say which notification it had matched.
+notif_block() {
+  printf '%s\n' "$READ_OUT" | awk -v pkg="$PKG" '
+    /pkg=/ { inblk = (index($0, pkg) > 0) }
+    inblk { print }
+  '
+}
+
 echo "== the task: turn the Wi-Fi on"
 adb_t shell svc wifi disable >/dev/null 2>&1
 wait_wifi 0 20 || fail "the emulator's Wi-Fi would not go off before the task, so the task had nothing to turn on"
 note "wifi_on before the task: $(wifi_state)"
 adb_t logcat -c >/dev/null 2>&1
 tap_label "Start the task" || true
+# The running notification only exists while the task runs. 1.10.3 finishes this task in 4.1 s - run
+# 48492928952: step 1/4 at 07:15:50.322, "task ended done" at .413, the app's own return at .421 - so a
+# read taken after the task finds the app's finished record, which carries no Stop, and calls Stop
+# missing. The record is taken here, while the task is known to be in flight, and the block below uses
+# this one when it carries Stop.
+NOTIF_EARLY=""
+for _ne in 1 2; do
+  if read_out adb_t shell dumpsys notification; then
+    NOTIF_EARLY=$(notif_block)
+    printf '%s\n' "$NOTIF_EARLY" | grep -qi "Stop" && break
+  fi
+  sleep 1
+done
+if printf '%s\n' "${NOTIF_EARLY:-}" | grep -qi "Stop"; then
+  note "the running notification was read while the task was in flight (attempt $_ne, right after Start)"
+else
+  note "no Stop action was found in the notification in $_ne attempt(s) while the task was starting; the read after the task will try again"
+fi
 sleep 4
 shot task-running-412
 # Full window and activity dumps taken right after Start and kept whole, so "which window is in front"
@@ -512,6 +542,16 @@ for i in 1 2 3 4 5 6; do
   case "$FG" in *settings*) break ;; esac
   sleep 1
 done
+# Was the task still running when this sample was taken? The sample is four seconds after the tap, and
+# 1.10.3 finishes this task in 4.1 s: in run 48492928952 the switch was pressed at 07:15:54.413, the app
+# said "task ended done" at .413 and started its own panel at .421, so this row read the return and
+# called it the app failing to get out of the way. An assertion about what is in front while a task runs
+# has to say the task was running; when it was not, the app's own log is the evidence that it did get out
+# of the way, and the row says which read answered it.
+TASK_ENDED_AT_READ=$(adb_t logcat -d 2>/dev/null | grep -c "LUCID-Control: task ended" || true)
+if [ "${TASK_ENDED_AT_READ:-0}" -gt 0 ]; then
+  note "the task had already ended when the window in front was read (${TASK_ENDED_AT_READ} 'task ended' line(s) in the app's log, last: $(ending_line)); the panel being in front is the return the mid-task gate measures, and the task's own log is what answers this row"
+else
 case "$FG" in
   *settings*) note "the target app is the focused window, so the service has a screen to read" ;;
   *"$PKG"*)
@@ -526,6 +566,7 @@ case "$FG" in
     ;;
   *) note "focused window after Start: ${FG:-none}" ;;
 esac
+fi
 # The line the fix has to produce, kept as evidence and not as an opinion: the start of the target
 # screen must not have been blocked, and it must have been asked for by a foreground service. A pass
 # without this is a pass on some other cause.
@@ -535,18 +576,12 @@ if grep -i "Background activity start" "$OUT/activity-starts.txt" | grep -qi "bl
    && grep -i "Background activity start" "$OUT/activity-starts.txt" | grep -qi "$PKG"; then
   fail "the system blocked a background activity start for this app, so the target screen was never allowed to open (see $OUT/activity-starts.txt)"
 fi
-# The app's own notification record, not the whole dump: grep over the whole dump finds the word "Stop"
-# in anything - a channel description, another app's notification, our own prose - and a pass earned that
-# way says nothing about whether Stop is reachable. Run 48457803021 is why this is a block and not a grep:
-# the control matched somewhere in the dump and the build under test did not, on the same image, minutes
-# apart, and neither reading could say which notification it had matched.
-notif_block() {
-  printf '%s\n' "$READ_OUT" | awk -v pkg="$PKG" '
-    /pkg=/ { inblk = (index($0, pkg) > 0) }
-    inblk { print }
-  '
-}
+# The app's own notification record, not the whole dump: notif_block above is that block, and it is
+# used twice - once while the task runs and once after it.
 NOTIF_TRIES=0; NOTIF_BLOCK=""; NOTIF_WHY=""
+if printf '%s\n' "${NOTIF_EARLY:-}" | grep -qi "Stop"; then
+  NOTIF_BLOCK="$NOTIF_EARLY"; NOTIF_TRIES="early"
+else
 while [ "$NOTIF_TRIES" -lt 3 ]; do
   NOTIF_TRIES=$((NOTIF_TRIES+1))
   if read_out adb_t shell dumpsys notification; then
@@ -558,6 +593,7 @@ while [ "$NOTIF_TRIES" -lt 3 ]; do
   fi
   sleep 1
 done
+fi
 if [ -n "$NOTIF_BLOCK" ]; then
   note "the app's own notification record, as the gate read it: $(printf '%s' "$NOTIF_BLOCK" | tr '\n' ' ' | cut -c1-400)"
   printf '%s\n' "$NOTIF_BLOCK" | grep -q "lucid_control" \
