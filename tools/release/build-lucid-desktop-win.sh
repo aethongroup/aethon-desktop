@@ -343,8 +343,10 @@ JSEOF
 # person make LUCID do something on this machine", and it runs against the app this build just made,
 # through the surface preload.js ships - no hook is added for it. The window above is still open and the
 # agent was started with the shell, so nothing here starts either of them.
-node tools/release/lucid-agent-drain.mjs
-_drain_rc=$?
+# Captured with || so set -e cannot kill the step before its own sentence prints: a red drain that
+# reports only an exit code is the silent failure this row exists to catch.
+_drain_rc=0
+node tools/release/lucid-agent-drain.mjs || _drain_rc=$?
 if [ $_drain_rc -ne 0 ]; then
   if [ $_drain_rc -eq 3 ]; then echo "COULD NOT MEASURE: the drain row could not run against this app"; exit 3; fi
   echo "FAIL: the packaged shell could not carry one command out and back; nothing is published from this build"; exit 1
@@ -355,8 +357,8 @@ fi
 # that allowed it. This runs before the tag, so a build that cannot install cannot be published.
 INSTALLER=$(ls work/dist/*.exe 2>/dev/null | head -1)
 [ -n "$INSTALLER" ] || { echo "FAIL: no installer was built, so there is nothing to measure"; exit 1; }
-pwsh -NoProfile -ExecutionPolicy Bypass -File tools/release/install-measure.ps1 -Installer "$INSTALLER" -ExeName LUCID.exe -ExpectVersion "$VERSION" -ProductName lucid
-_im_rc=$?
+_im_rc=0
+pwsh -NoProfile -ExecutionPolicy Bypass -File tools/release/install-measure.ps1 -Installer "$INSTALLER" -ExeName LUCID.exe -ExpectVersion "$VERSION" -ProductName lucid || _im_rc=$?
 if [ $_im_rc -ne 0 ]; then
   if [ $_im_rc -eq 3 ]; then echo "COULD NOT MEASURE: this build's own installer could not be exercised, so it must not be published"; exit 3; fi
   echo "FAIL: this build's own installer did not install, launch and leave an uninstaller; nothing is published from this build"; exit 1
