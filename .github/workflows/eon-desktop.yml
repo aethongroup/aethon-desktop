@@ -38,7 +38,7 @@ on:
       mac_unrun_note:
         description: 'What the release note says about macOS, passed from here because it is a fact about this product and not about the shared workflow.'
         required: false
-        default: 'No macOS build of EON has ever been run on a Mac: we have no Mac, and a dmg nobody has launched is a claim we cannot back.'
+        default: 'The macOS build is unsigned and has not been verified on Apple hardware.'
         type: string
 
 permissions:
