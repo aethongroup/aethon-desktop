@@ -527,5 +527,24 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
   }catch(e){}
 })();</script>
 
-<script src="https://datumhq.pages.dev/datum-account.js" defer></script></body>
+<script src="https://datumhq.pages.dev/datum-account.js" defer></script><script>/* The composer grows and shrinks with the text, the safe area and the update card, so how far it
+reaches into the scroll area is measured rather than assumed, and the scroll content reserves that
+plus a gap. Without this the last card cleared the composer by one pixel and a 25px growth put it
+underneath. */
+(function(){
+  var sc=document.querySelector('.chat-scroll'), cw=document.querySelector('.composer-wrap');
+  if(!sc||!cw) return;
+  function sync(){
+    try{
+      var s=sc.getBoundingClientRect(), c=cw.getBoundingClientRect();
+      var overlap=Math.max(0, Math.round(s.bottom-c.top));
+      document.documentElement.style.setProperty('--composer-reserve',(overlap+16)+'px');
+    }catch(e){}
+  }
+  sync();
+  if(window.ResizeObserver){ try{ new ResizeObserver(sync).observe(cw); new ResizeObserver(sync).observe(sc); }catch(e){} }
+  window.addEventListener('resize',sync);
+  setTimeout(sync,400); setTimeout(sync,1200);
+})();</script>
+</body>
 </html>

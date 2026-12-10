@@ -947,3 +947,11 @@ html[dir="rtl"] .brand-txt b{letter-spacing:.14em!important}
 .stall-retry{margin-top:10px;display:flex;gap:8px}
 .pv-note .retry-btn,.stall-retry .retry-btn{border:1px solid var(--line2);background:var(--bg2);color:var(--txt);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;cursor:pointer}
 .pv-note .retry-btn:hover,.stall-retry .retry-btn:hover{border-color:#7c5cff}
+
+/* The last card must clear the composer by a real margin, at every window height. It used to clear
+   it by one pixel, which is why nobody saw that the margin was already gone: when the composer grew
+   by 25px the card went under it and the desktop gate caught it. The composer's own reach into the
+   scroll area is measured at paint and on every resize (see the script in index.html) and reserved
+   under the scroll content, so the clearance does not depend on the arithmetic staying still. */
+.welcome{padding-bottom:var(--composer-reserve,16px)}
+.messages{padding-bottom:var(--composer-reserve,16px)}
