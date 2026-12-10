@@ -1,0 +1,51 @@
+name: Play Protect capture - what a phone actually shows when our APK is sideloaded
+# Photographs the install of one of our APKs on a real Android image, driven the way a person does
+# it: a browser, a download, a tap on the file. The store lane can prove the page and the download
+# from a desktop browser wearing a phone user agent, and no desktop can produce the Play Protect
+# dialog; four documentation sources disagree about its button order, so the page must not be
+# written from any of them.
+#
+# A run with no signed-in Google account may show only the unknown-sources permission and the
+# installer's own confirm. That is a finding, and the run says so rather than dressing it up.
+on:
+  workflow_dispatch:
+    inputs:
+      api-level:
+        description: Android API level. 34 is Android 14, the image the store lane's page is written for.
+        required: false
+        default: '34'
+        type: string
+      target:
+        description: Emulator target. google_apis_playstore carries Play Services and the Play Store.
+        required: false
+        default: 'google_apis_playstore'
+        type: string
+      url:
+        description: The address a person would open to download the APK.
+        required: false
+        default: 'https://aethon-dl.aethongroup.workers.dev/latest/nur/android'
+        type: string
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install, tap through the install, photograph every screen
+        uses: ./.github/actions/android-emu
+        env:
+          CAPTURE_URL: ${{ inputs.url }}
+        with:
+          script: bash nur-android-gate/playprotect.sh
+          api-level: ${{ inputs.api-level }}
+          target: ${{ inputs.target }}
+          audio: 'false'
+      - name: Save the screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: play-protect-screens
+          path: ev/
+          if-no-files-found: warn
