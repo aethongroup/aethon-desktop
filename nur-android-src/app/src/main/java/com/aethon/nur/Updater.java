@@ -64,7 +64,11 @@ final class Updater {
                 try {
                     rel = newestRelease();
                 } catch (Throwable t) {
-                    Log.i(TAG, "update check skipped: " + t);
+                    // Not "up to date". A check that read nothing has not measured anything, and it
+                    // says which path it looked for rather than leaving a quiet line that reads like a
+                    // clean result - an updater that reports current because it found nothing is worse
+                    // than one that fails, because nobody ever sees it.
+                    Log.i(TAG, "update check could not measure: " + t);
                 }
                 checking = false;
                 if (rel == null) return;
@@ -80,6 +84,17 @@ final class Updater {
                 });
             }
         }).start();
+    }
+
+    /** The keys a JSON object actually carries, for a message that says what was there. */
+    private static String keys(JSONObject o) {
+        StringBuilder sb = new StringBuilder("{");
+        java.util.Iterator<String> it = o.keys();
+        while (it.hasNext()) {
+            if (sb.length() > 1) sb.append(", ");
+            sb.append(it.next());
+        }
+        return sb.append("}").toString();
     }
 
     private static Release newestRelease() throws Exception {
@@ -105,16 +120,29 @@ final class Updater {
         JSONObject products = root.optJSONObject("products");
         if (products == null) throw new Exception("the version list carries no products");
         JSONObject product = products.optJSONObject(PRODUCT);
-        if (product == null) throw new Exception("the version list carries no " + PRODUCT);
-        JSONObject entry = product.optJSONObject(PLATFORM);
+        if (product == null) throw new Exception("the version list carries no products." + PRODUCT);
+        // The feed publishes products.<product>.platforms.<platform>. That is one shape for every
+        // product, and datum-dl, the store and the site all read it - so this app was the side that
+        // was wrong when it read products.<product>.android and found nothing there, on every check,
+        // and reported "no nur android build is listed" as if the feed were empty.
+        //
+        // No fallback to the old path on purpose: a reader that quietly tries two shapes hides a
+        // shape change instead of reporting it, which is exactly how this one stayed invisible.
+        JSONObject platforms = product.optJSONObject("platforms");
+        if (platforms == null) {
+            throw new Exception("the " + PRODUCT + " entry carries no platforms object; it has "
+                    + keys(product));
+        }
+        JSONObject entry = platforms.optJSONObject(PLATFORM);
         if (entry == null) {
-            Log.i(TAG, "release list: no " + PRODUCT + " " + PLATFORM + " build is listed");
-            return null;
+            throw new Exception("the feed carries no products." + PRODUCT + ".platforms." + PLATFORM
+                    + "; platforms has " + keys(platforms));
         }
         String version = entry.optString("version", "");
         String url = entry.optString("url", "");
         if (version.isEmpty() || url.isEmpty()) {
-            throw new Exception("the " + PRODUCT + " " + PLATFORM + " entry carries no version or no url");
+            throw new Exception("products." + PRODUCT + ".platforms." + PLATFORM
+                    + " carries no version or no url; it has " + keys(entry));
         }
         Release rel = new Release();
         rel.version = version;
