@@ -270,6 +270,16 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 })().catch(e=>{console.log('FAIL: '+e);process.exit(1);});
 
 JSEOF
+# One command out through the packaged shell, and what comes back. This is the row that answers "can a
+# person make LUCID do something on this machine", and it runs against the app this build just made,
+# through the surface preload.js ships - no hook is added for it. The window above is still open and the
+# agent was started with the shell, so nothing here starts either of them.
+node tools/release/lucid-agent-drain.mjs
+_drain_rc=$?
+if [ $_drain_rc -ne 0 ]; then
+  if [ $_drain_rc -eq 3 ]; then echo "COULD NOT MEASURE: the drain row could not run against this app"; exit 3; fi
+  echo "FAIL: the packaged shell could not carry one command out and back; nothing is published from this build"; exit 1
+fi
 ASAR=work/dist/win-unpacked/resources/app.asar
 npx --yes @electron/asar@3 extract "$ASAR" rb || { echo "FAIL: asar extract failed"; exit 1; }
 node tools/release/requires-guard.mjs --main rb/main.js --root rb || { echo "FAIL: the packaged main.js loads a file that is not in the package"; exit 1; }

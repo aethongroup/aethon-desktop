@@ -1,0 +1,98 @@
+#!/usr/bin/env node
+/* One command out through the packaged shell, and what comes back.
+ *
+ * The app under test is the one the build just made: win-unpacked/LUCID.exe, already launched with
+ * --remote-debugging-port=9333 by build-lucid-desktop-win.sh. This connects to its own renderer over
+ * CDP and uses nothing but the surface the product ships - window.aethonDesktop.agent, from preload.js.
+ * There is no test hook here and none is added: the question is whether a person's command reaches the
+ * desk agent and its answer reaches the card, so the row asks the same object the card asks.
+ *
+ * Endings: 0 the command went out and an answer came back, 1 it did not, 3 nothing could be measured
+ * (no renderer, no agent surface in it). A failure names what did come back, because "no answer" and
+ * "an answer nobody read" look identical from outside and are different defects.
+ */
+import http from 'node:http';
+import fs from 'node:fs';
+import WebSocket from 'ws';
+
+const PORT = process.env.LUCID_CDP_PORT || '9333';
+const get = (u) => new Promise((res, rej) => http.get(u, (s) => { let d = ''; s.on('data', (c) => (d += c)); s.on('end', () => res(d)); }).on('error', rej));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const out = (s) => console.log(s);
+
+async function main() {
+  let target = null;
+  for (let i = 0; i < 20; i++) {
+    try {
+      const list = JSON.parse(await get(`http://127.0.0.1:${PORT}/json`));
+      target = list.find((t) => t.type === 'page' && String(t.url).includes('index.html'));
+      if (target) break;
+    } catch (e) {}
+    await sleep(1000);
+  }
+  if (!target) { out('COULD NOT MEASURE: no renderer to drive on the debug port'); return 3; }
+
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); });
+  let id = 0;
+  const pend = new Map();
+  ws.on('message', (m) => { const o = JSON.parse(m); if (o.id && pend.has(o.id)) { pend.get(o.id)(o); pend.delete(o.id); } });
+  const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+  const ev = async (expr) => {
+    const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+    if (r.result && r.result.exceptionDetails) return { __threw: (r.result.exceptionDetails.exception || {}).description || 'threw' };
+    return r.result && r.result.result ? r.result.result.value : undefined;
+  };
+
+  const has = await ev('!!(window.aethonDesktop && window.aethonDesktop.agent)');
+  if (has !== true) { out('COULD NOT MEASURE: the packaged preload exposes no agent surface, so there is nothing to send a command to'); return 3; }
+
+  const state = await ev('window.aethonDesktop.agent.state()');
+  out('agent state: ' + JSON.stringify(state));
+  if (!state || state.connected !== true) {
+    out('FAIL: the packaged shell did not connect to its own desk agent, so no command could go out: ' + JSON.stringify(state));
+    return 1;
+  }
+
+  // The wire itself, with the smallest possible command: state in, state event back.
+  const pong = await ev('window.aethonDesktop.agent.request("state", {}, 8000)');
+  out('state command answered with: ' + JSON.stringify(pong));
+  if (!pong || pong.ok !== true || pong.event !== 'state') {
+    out('FAIL: a state command came back as ' + JSON.stringify(pong) + ' - the shell sent it and did not get the agent\'s answer');
+    return 1;
+  }
+
+  // Now a real command: the planner maps "شوف الشاشة" to a screenshot step, the step writes a file, and
+  // the row reads the path out of the agent's own result. Collect every event on the way so the row can
+  // say what the card would have shown.
+  await ev('window.__drainEvents = []; window.aethonDesktop.agent.onEvent(function(e){ try{ window.__drainEvents.push(e); }catch(_){} }); 1');
+  const plan = await ev('window.aethonDesktop.agent.request("task", { instruction: "شوف الشاشة" }, 20000)');
+  out('task came back as: ' + JSON.stringify(plan && { ok: plan.ok, event: plan.event, planId: plan.planId, code: plan.code, steps: (plan.steps || []).map((s) => s.kind) }));
+  if (!plan || plan.event !== 'plan' || !plan.planId) {
+    out('FAIL: the task did not come back as a plan: ' + JSON.stringify(plan));
+    return 1;
+  }
+
+  const done = await ev(`window.aethonDesktop.agent.request("approve", { planId: ${JSON.stringify(plan.planId)} }, 90000)`);
+  out('approve came back as: ' + JSON.stringify(done && { ok: done.ok, event: done.event, code: done.code, message_ar: done.message_ar }));
+  const seen = await ev('JSON.stringify(window.__drainEvents || [])');
+  const events = JSON.parse(seen || '[]');
+  out('events the card would have shown: ' + events.map((e) => e.event || '?').join(', '));
+
+  // The effect on the machine: a PNG the agent wrote while operating it. The path is the agent's own.
+  const blob = JSON.stringify(events) + ' ' + JSON.stringify(done || {});
+  const png = (blob.match(/[A-Za-z]:\\\\[^"']*?\.png/) || blob.match(/[A-Za-z]:\\[^"']*?\.png/) || [])[0];
+  if (!png) {
+    out('FAIL: the command ran but no file the agent wrote is named in its result, so there is no effect to point at');
+    return 1;
+  }
+  const file = png.replace(/\\\\/g, '\\');
+  if (!fs.existsSync(file)) { out('FAIL: the agent named ' + file + ' and it is not on disk'); return 1; }
+  const size = fs.statSync(file).size;
+  out('effect: ' + file + ' (' + size + ' bytes)');
+  if (!(done && done.ok === true)) { out('FAIL: the step did not finish ok: ' + JSON.stringify(done)); return 1; }
+  out('PASS: one command went out through the packaged shell, the agent answered, and the machine changed');
+  return 0;
+}
+
+main().then((rc) => { try { process.exit(rc); } catch (e) { process.exit(1); } }).catch((e) => { console.log('COULD NOT MEASURE: the drain row threw: ' + (e && e.message)); process.exit(3); });
