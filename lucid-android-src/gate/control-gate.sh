@@ -724,13 +724,6 @@ if [ "$HARNESS_FAILS" -gt 0 ]; then
   echo "This run says nothing about the app: the checks that depend on a screen were measured with no service to read it. Fix the harness, then run it again."
   exit 2
 fi
-# A row whose instrument failed is not a row. This is its own exit so no caller can read it as either
-# verdict: the app was not cleared, and it was not failed either.
-if [ "$READ_FAULTS" -gt 0 ]; then
-  echo "NOT MEASURED: $READ_FAULTS check(s) could not be read at all ($(elapsed)); the NOT MEASURED lines above carry the instrument's own words."
-  echo "COULD-NOT-RUN: this run is not a verdict on the app - a probe that could not look must not be summarised as a clean screen."
-  exit 3
-fi
 # Whether Stop was pressed is a fact the summary needs: a green run where the task finished before the
 # gate could press it has not tested stopping, and must not be summarised as if it had.
 if [ -n "${GITHUB_ENV:-}" ]; then echo "GATE_STOP=$STOP_PRESSED" >> "$GITHUB_ENV"; fi
@@ -752,11 +745,25 @@ if [ "${UNREADABLE:-0}" -gt 0 ]; then
   echo "COULD-NOT-RUN: the accessibility service was bound and the app's own log says it could not read a screen (${UNREADABLE} time(s), 'task ended unreadable'). Nothing about this build was measured - this is the instrument, not a verdict. Exit 3."
   exit 3
 fi
+# Order of the three endings, and it matters: a row that actually failed outranks a row that could not
+# be read. A dead probe must not turn a real defect into "could not run", which would let the defect hide
+# behind an unrelated read fault - the same lie this change exists to remove, one level up.
+#   any failed row -> FAIL (exit 1); else any read fault -> COULD-NOT-RUN (exit 3); else PASS (exit 0).
 if [ "$FAILS" -eq 0 ]; then
+  # A row whose instrument failed is not a row, and with nothing else red this run is not a verdict on
+  # the app at all: its own exit so no caller can read it as either verdict.
+  if [ "$READ_FAULTS" -gt 0 ]; then
+    echo "RESULT: verdict=COULD-NOT-RUN checks_failed=0 read_faults=$READ_FAULTS $IDENT $(elapsed)"
+    echo "COULD-NOT-RUN: $READ_FAULTS check(s) could not be read at all ($(elapsed)); the NOT MEASURED lines above carry the instrument's own words. Nothing failed, so this is not a red run either - it is a run that did not measure."
+    exit 3
+  fi
   echo "RESULT: verdict=PASS $IDENT $(elapsed)"
   echo "GATE: PASS - $(elapsed)"
   exit 0
 fi
-echo "RESULT: verdict=FAIL checks_failed=$FAILS $IDENT $(elapsed)"
+echo "RESULT: verdict=FAIL checks_failed=$FAILS read_faults=$READ_FAULTS $IDENT $(elapsed)"
 echo "GATE: FAIL - $FAILS check(s) failed - $(elapsed)"
+if [ "$READ_FAULTS" -gt 0 ]; then
+  echo "NOT MEASURED: a further $READ_FAULTS check(s) could not be read at all and are counted in neither direction; the failures above stand on their own and this run is red regardless."
+fi
 exit 1
