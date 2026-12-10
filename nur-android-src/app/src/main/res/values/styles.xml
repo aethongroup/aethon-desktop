@@ -1,7 +1,13 @@
 <resources>
-    <style name="NurTheme" parent="@android:style/Theme.Material.NoActionBar">
-        <!-- The launch surface: the shop's own fill (#f4efe8 light, #12161b in
-             the night theme) with its own brick mark centred in a square box of
+    <!-- The app theme is the phone's theme, in the phone's own terms.
+         A WebView answers prefers-color-scheme from the theme its activity carries, not from the
+         configuration: a dark platform theme made every phone report dark to the page, and on a
+         light phone the page obeyed and painted dark (measured: mqDark=true while
+         cmd uimode night said no). This variant is the light one, and values-night carries the
+         dark one, so the answer the page gets is the phone's own answer. -->
+    <style name="NurTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <!-- The launch surface: the shop's own fill (#f6f1e6 light, #0a0d0b in
+             the night theme) with its own mark centred in a square box of
              0.296 of the short side. It is a static layer-list on purpose: the
              system inflates the starting window in its own process, so a
              <drawable class> from this app throws there and leaves no mark. -->

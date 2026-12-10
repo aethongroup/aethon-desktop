@@ -147,7 +147,50 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void report(String line) {
             Log.i(TAG, "probe=" + line);
+            followPageTheme(line);
         }
+    }
+
+    /* The surface behind the WebView is the page's theme, not the phone's and not a colour fixed
+       when the app was built. Two things make those differ: the person can store a choice that
+       overrides the system, and the page's canvas is its own value. So the surface follows the
+       colour the page reports it is actually painting, and nothing else: a dark page on a light
+       phone then has a dark surface under it instead of a cream strip along the bottom.
+
+       The page already sends this line (probe home-painted ... theme=dark bodyBg=rgb(10, 13, 11)),
+       so there is one source and it is the page's own. Absent a bodyBg, the theme's field is used,
+       and absent both, the surface stays as the configuration resolved it. */
+    private void followPageTheme(String line) {
+        if (line == null || !line.contains("home-painted")) return;
+        String hex = null;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("bodyBg=rgb\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)\\s*\\)")
+                .matcher(line);
+        if (m.find()) {
+            hex = String.format("#%02X%02X%02X", Integer.parseInt(m.group(1)),
+                    Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)));
+        } else if (line.contains(" theme=dark")) {
+            hex = "#0a0d0b";
+        } else if (line.contains(" theme=light")) {
+            hex = "#f6f1e6";
+        }
+        if (hex == null || hex.equals(pageBgHex)) return;
+        pageBgHex = hex;
+        final int colour;
+        try {
+            colour = Color.parseColor(hex);
+        } catch (Throwable t) {
+            Log.i(TAG, "the page named a surface colour this app cannot read: " + hex);
+            return;
+        }
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (root != null) root.setBackgroundColor(colour);
+                if (web != null) web.setBackgroundColor(colour);
+                Log.i(TAG, "surface followed the page: " + hex);
+            }
+        });
     }
 
     /**
@@ -401,6 +444,7 @@ public class MainActivity extends Activity {
             @android.webkit.JavascriptInterface
             public void report(String line) {
                 Log.i(TAG, "probe " + line);
+                followPageTheme(line);
             }
         }, "NurProbe");
         // The sheet that holds the screen until the page has drawn is the

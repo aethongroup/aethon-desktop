@@ -190,7 +190,18 @@ UISET=$(adb shell settings get secure ui_night_mode 2>/dev/null | tr -d '\r')
 # The page's own account, which is stronger than any picture: how many cards it painted, and
 # whether the theme it chose is the theme the system reports. A screenshot can show a dark screen;
 # only this line says the page and the phone agree about why.
-PAINTED=$(grep -o 'probe home-painted .*' "$LOG" 2>/dev/null | tail -1)
+# The probe line arrives after the page paints, which is after the snapshot taken at launch, so a
+# read of that snapshot reports the line absent while it sits in the log. Three runs on 10 Dec
+# printed NOT MEASURED for a line that was already in the file they had saved: the instrument lost
+# the value and then reported on its absence. Take a fresh capture, read the saved pid log too, and
+# say which file the line came from.
+adb logcat -d -s ${TAG}:I > /tmp/nur-probe-now.log 2>/dev/null || true
+PAINTED=""; PAINTED_FROM=""
+for f in "$LOG" /tmp/nur-pid.log /tmp/nur-probe-now.log; do
+  L=$(grep -o 'probe home-painted .*' "$f" 2>/dev/null | tail -1)
+  if [ -n "$L" ]; then PAINTED="$L"; PAINTED_FROM="$f"; fi
+done
+[ -n "$PAINTED_FROM" ] && note "the page's probe line was read from $PAINTED_FROM"
 note "the page's own report: ${PAINTED:-nothing printed}"
 if [ -z "$PAINTED" ]; then
   unmeasured "the page printed no home-painted line, so how many cards it painted and whether its theme matched the system was not measured"

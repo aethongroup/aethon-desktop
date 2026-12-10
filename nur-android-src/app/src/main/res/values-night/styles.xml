@@ -1,0 +1,12 @@
+<resources>
+    <!-- The night variant of NurTheme: the same theme with the dark platform parent, so a dark
+         phone still carries a dark theme and the page is told dark. Nothing here pins the page to
+         one theme; the qualifier is the phone's own night mode. -->
+    <style name="NurTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:colorBackground">@color/splash_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>
