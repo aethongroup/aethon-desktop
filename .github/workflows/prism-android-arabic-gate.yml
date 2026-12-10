@@ -107,8 +107,9 @@ jobs:
             # A red gate must not cost the second proof. The verdict is remembered and the step still
             # fails on it, but the legal-row capture runs either way: one emulator session is the scarcest
             # thing here, and a run that proves one thing and skips the other spends it twice.
-            GATE_RC=0
-            grep -qF "VERDICT PASS [$EXPECT_LANG]" arabic.txt || GATE_RC=1
+            # This runner gives each line of the script its own shell, so a variable set on one line is
+            # gone on the next. The verdicts are carried in marker files instead of in shell variables.
+            grep -qF "VERDICT PASS [$EXPECT_LANG]" arabic.txt || echo red > /tmp/gate_rc
             # The policy row is measured in the app, in Arabic, in this same run: the browser number
             # (352x29 at 390 wide) settles the page and not the WebView, and a WebView is not a browser.
             # The device is switched to ar-EG for it, because the page follows the device's language and
@@ -125,23 +126,18 @@ jobs:
             adb shell am force-stop dev.aethongroup.prism || true
             adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
             sleep 12
-            LEGAL_RC=0
-            python3 tools/device/prism_legal_row.py | tee legalrow.txt || LEGAL_RC=1
-            grep -qF "LEGAL ROW: PASS" legalrow.txt || LEGAL_RC=1
-            [ "$GATE_RC" = "0" ] || echo "=== the locale verdict is red (see arabic.txt); the legal row was measured anyway"
-            [ "$LEGAL_RC" = "0" ] || echo "=== the legal row did not measure; see legalrow.txt"
-            # One rule, the same one every gate here now uses: any failed row is RED, else any instrument
-            # fault is COULD-NOT-RUN, else GREEN - and the counts go on the RESULT line. The step used to
-            # end on a bare boolean, so it could fail with nothing behind it and pass with nothing measured.
-            ROWS=$(grep -c 'LEGAL ROW:' legalrow.txt 2>/dev/null || true)
-            LINES=$(grep -c . arabic.txt 2>/dev/null || true)
-            if [ "${ROWS:-0}" -eq 0 ]; then
-              echo "RESULT: COULD-NOT-RUN - the legal row printed no measurement at all (locale lines $LINES, legal rows 0)"; exit 1
-            fi
-            if [ "$GATE_RC" != "0" ] || [ "$LEGAL_RC" != "0" ]; then
-              echo "RESULT: RED - locale verdict $([ "$GATE_RC" = "0" ] && echo pass || echo fail), legal row $([ "$LEGAL_RC" = "0" ] && echo pass || echo fail) (locale lines $LINES, legal rows $ROWS)"; exit 1
-            fi
-            echo "RESULT: GREEN - locale verdict pass, legal row pass (locale lines $LINES, legal rows $ROWS)"
+            python3 tools/device/prism_legal_row.py | tee legalrow.txt || echo red > /tmp/legal_rc
+            grep -qF "LEGAL ROW: PASS" legalrow.txt || echo red > /tmp/legal_rc
+            test -f /tmp/gate_rc && echo "=== the locale verdict is red (see arabic.txt); the legal row was measured anyway" || true
+            test -f /tmp/legal_rc && echo "=== the legal row is red (see legalrow.txt)" || true
+            # One rule, the same one every gate here uses: any failed row is RED, else an instrument fault
+            # with no measurement at all is COULD-NOT-RUN, else GREEN - with the counts on the RESULT line.
+            # The step used to end on a bare boolean, so it could fail with nothing behind it and pass with
+            # nothing measured (the empty-verdict shape at lines 127-129).
+            test -s legalrow.txt || { echo "RESULT: COULD-NOT-RUN - the legal row wrote nothing at all (legal rows 0)"; exit 1; }
+            test -f /tmp/gate_rc && { echo "RESULT: RED - locale verdict fail, legal row $([ -f /tmp/legal_rc ] && echo fail || echo pass) (locale lines $(grep -c . arabic.txt), legal rows $(grep -c 'LEGAL ROW:' legalrow.txt))"; exit 1; } || true
+            test -f /tmp/legal_rc && { echo "RESULT: RED - locale verdict pass, legal row fail (locale lines $(grep -c . arabic.txt), legal rows $(grep -c 'LEGAL ROW:' legalrow.txt))"; exit 1; } || true
+            echo "RESULT: GREEN - locale verdict pass, legal row pass (locale lines $(grep -c . arabic.txt), legal rows $(grep -c 'LEGAL ROW:' legalrow.txt))"
 
       - uses: actions/upload-artifact@v4
         if: always()
