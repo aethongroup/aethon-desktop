@@ -256,7 +256,11 @@ jobs:
           # before. The feed kept describing the previous file while the door served the new one, and the
           # only reason anyone noticed is that a size check compared them. The publisher refuses different
           # bytes on a published tag and says cut a new version; identical bytes are a retry and pass.
-          bash tools/release/publish-release-asset.sh "$TAG" dist/*.dmg "CORTEX-$VERSION-mac.sha256"
+          # Anchored, because this step is two directories deep: it ran `cd work` above, and `work` holds the
+          # build, not the repo. A relative path here resolves to work/tools/... and the first real publish
+          # dies with "No such file or directory" - found 2026-12-10 while proving this step outside CI.
+          bash "${GITHUB_WORKSPACE:-$(git rev-parse --show-toplevel)}/tools/release/publish-release-asset.sh" \
+            "$TAG" dist/*.dmg "CORTEX-$VERSION-mac.sha256"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
           # What is inside this dmg, on the page rather than left to whoever rebuilds it.
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > body.md || : > body.md
