@@ -107,6 +107,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The app opens one URL, and until now that URL was a literal in the Java source: the `site`
+      # input fed the curl checks around the gate and never the app itself, so a run pointed at
+      # another host would have measured the screens of the page it was NOT asking about, and a
+      # green row would have been about the wrong page. One stamp, from the same input, and a
+      # failure if the constant is not exactly where it is expected: a silent no-op here is a run
+      # that measures the live store while claiming to check something else.
+      - name: Stamp the store URL this run opens from its own site input
+        shell: bash
+        env:
+          SITE_IN: ${{ inputs.site || 'https://almahdy-store.pages.dev' }}
+        run: |
+          set -e
+          J=almahdy-android-src/app/src/main/java/com/aethon/almahdy/MainActivity.java
+          U="$SITE_IN"
+          case "$U" in */) : ;; *) U="$U/" ;; esac
+          N=$(grep -c 'static final String SITE = ' "$J" || true)
+          test "$N" -eq 1 || { echo "FAIL: expected exactly one SITE constant in $J, found $N - refusing to build an app whose store URL cannot be set"; exit 1; }
+          sed -i -E "s|static final String SITE = \"[^\"]*\";|static final String SITE = \"$U\";|" "$J"
+          GOT=$(grep -o 'static final String SITE = "[^"]*";' "$J")
+          echo "$GOT" | grep -qF "\"$U\"" || { echo "FAIL: the constant did not take $U; the file still says: $GOT"; exit 1; }
+          echo "this run's app opens $U"
+
       # The gate's own instruments, before the emulator and before the build. Each of these tests
       # plants evidence and proves both directions, and each was written after a real fault in this
       # workflow: a row that judged nothing, a launch rate that called a busy box a red, a cap that
@@ -669,7 +691,10 @@ jobs:
     # release and no reason". What decides a release is not the android job's status - it cannot tell
     # exit 3 (this machine could not measure some rows) from exit 1 (a row went red) - but the gate's own
     # verdict file, read in the step below. Cancelled is not measured, so it is not shipped.
-    if: always() && inputs.publish == 'true' && needs.android.result != 'cancelled' && needs.opening-pre12.result != 'failure' && needs.opening-pre12.result != 'cancelled'
+    # The last clause is the one that keeps a staging run from ever shipping: the app carries the
+    # site it was built against, so an APK built against anything but the live store must not reach
+    # a release, however green its rows are.
+    if: always() && inputs.publish == 'true' && inputs.site == 'https://almahdy-store.pages.dev' && needs.android.result != 'cancelled' && needs.opening-pre12.result != 'failure' && needs.opening-pre12.result != 'cancelled'
     env:
       VERSION: ${{ inputs.version || '1.0.0' }}
       PUBLISH: ${{ inputs.publish || 'false' }}
