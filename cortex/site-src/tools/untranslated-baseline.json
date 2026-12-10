@@ -1,12 +1,5 @@
 {
  "am": [
-  "Developer Studio",
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Squircle",
-  "Storm",
   "☁️ CORTEX Cloud Identity & Sync"
  ],
  "ar": [
@@ -17,13 +10,7 @@
   "Storm"
  ],
  "bn": [
-  "Developer Studio",
-  "Enter CORTEX",
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm"
+  "Enter CORTEX"
  ],
  "el": [
   "Cloud Identity",
@@ -63,12 +50,7 @@
  "kk": [
   "Cloud Identity & Sync",
   "DEMO WORLD",
-  "Notifications from CORTEX and your apps appear here.",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm",
-  "Synthwave"
+  "Notifications from CORTEX and your apps appear here."
  ],
  "km": [
   "Crimson Arena",
@@ -78,13 +60,7 @@
   "Showers"
  ],
  "kn": [
-  "Developer Studio",
-  "Enter CORTEX",
-  "Fog",
   "Notifications from CORTEX and your apps appear here.",
-  "Rain",
-  "Showers",
-  "Snow",
   "Storm"
  ],
  "ko": [
@@ -106,14 +82,6 @@
   "Galaxy",
   "☁️ CORTEX Cloud Identity & Sync"
  ],
- "ml": [
-  "Developer Studio",
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm"
- ],
  "mn": [
   "Cloud Identity & Sync",
   "DEMO WORLD",
@@ -122,13 +90,8 @@
   "NETWORK WORLD"
  ],
  "mr": [
-  "Developer Studio",
   "Enter CORTEX",
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm"
+  "Showers"
  ],
  "my": [
   "Aurora Glass",
@@ -140,31 +103,13 @@
   "Synthwave"
  ],
  "ne": [
-  "Developer Studio",
-  "Fog",
   "Notifications from CORTEX and your apps appear here.",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm",
-  "☁️ CORTEX Cloud Identity & Sync"
+  "Showers"
  ],
  "or": [
-  "Developer Studio",
-  "Fog",
-  "Notifications from CORTEX and your apps appear here.",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm"
+  "Notifications from CORTEX and your apps appear here."
  ],
  "pa": [
-  "Developer Studio",
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm",
   "☁️ CORTEX Cloud Identity & Sync"
  ],
  "ps": [
@@ -182,16 +127,6 @@
   "Snow",
   "Storm"
  ],
- "sd": [
-  "Cloud Identity & Sync",
-  "Developer Studio",
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm",
-  "☁️ CORTEX Cloud Identity & Sync"
- ],
  "si": [
   "CPU cores",
   "Developer Studio",
@@ -207,13 +142,7 @@
   "Storm"
  ],
  "ta": [
-  "Developer Studio",
-  "Enter CORTEX",
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm"
+  "Showers"
  ],
  "tg": [
   "Cloud Identity & Sync"
@@ -322,15 +251,6 @@
   "OFFLINE"
  ],
  "ur": [
-  "Fog",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm"
- ],
- "yi": [
-  "Developer Studio",
-  "Fajr",
   "Fog",
   "Rain",
   "Showers",
