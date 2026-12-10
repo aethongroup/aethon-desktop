@@ -24,6 +24,24 @@ test('a plain task runs end to end and reports what it did', async () => {
   assert.strictEqual(h.steps().filter((s) => s.status === 'done').length, 1);
 });
 
+test('a screen read with no Arabic OCR pack says so and names the capability', async () => {
+  const win = fakeWin({
+    screen: {
+      capture: async () => ({ ok: true, path: '/tmp/shot.png' }),
+      understand: async () => ({ ok: false, reason: 'no_vision' }),
+      ocr: async () => ({ ok: false, reason: 'lang_unavailable', available: ['en-US'] })
+    }
+  });
+  const r = await executors.run(makeStep('screenshot', {}), { win }, {});
+  assert.strictEqual(r.ok, true);
+  assert.match(r.summary_ar, /حزمة OCR العربي مش متسطبة/);
+  assert.doesNotMatch(r.summary_ar, /^قرأت الشاشة/);
+  assert.strictEqual(r.data.ocr_reason, 'lang_unavailable');
+  assert.strictEqual(r.data.capability, 'Language.OCR~~~ar-SA~0.0.1.0');
+  assert.deepStrictEqual(r.data.available_languages, ['en-US']);
+  assert.match(r.data.ocr_hint_ar, /Add-WindowsCapability/);
+});
+
 test('sending stops at the card, and a deny sends nothing', async () => {
   const h = new Harness({ contacts: book });
   const plan = await h.task('ابعت لسارة التقرير.pdf');

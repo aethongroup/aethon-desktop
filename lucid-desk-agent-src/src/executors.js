@@ -29,6 +29,22 @@ async function run(step, deps, ctx) {
       let ocr = null;
       if (!understood.ok) ocr = await deps.win.screen.ocr(cap.path, 'ar');
       const text = understood.ok ? understood.text_ar : (ocr && ocr.ok ? (ocr.lines || []).map((l) => l.text).join(' ') : '');
+      // A machine without the Arabic OCR capability reads no text at all. Saying
+      // "I read the screen" over an empty string is the silent failure this whole
+      // capability exists to avoid, so the gap is named and so is the thing that
+      // fixes it. Arabic OCR is an optional Windows feature, not a LUCID bug, and
+      // the person is the one who has to add it.
+      const ocrGap = !understood.ok && ocr && !ocr.ok && String(ocr.reason || '').indexOf('lang_unavailable') >= 0;
+      if (ocrGap) {
+        return ok('شوفت الشاشة، بس مش عارف أقرا الكلام: حزمة OCR العربي مش متسطبة على الجهاز ده.', {
+          path: cap.path,
+          elements: [],
+          ocr_reason: ocr.reason,
+          available_languages: ocr.available || [],
+          capability: 'Language.OCR~~~ar-SA~0.0.1.0',
+          ocr_hint_ar: 'تتسطّب من PowerShell كمسؤول: Add-WindowsCapability -Online -Name Language.OCR~~~ar-SA~0.0.1.0'
+        });
+      }
       return ok('قرأت الشاشة' + (text ? ' - ' + text.slice(0, 160) : ''), {
         path: cap.path,
         elements: understood.ok ? understood.elements : [],

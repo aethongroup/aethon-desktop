@@ -84,24 +84,36 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
-          $before = @(Get-WindowsCapability -Online -Name 'Language.OCR*' | Where-Object { $_.State -eq 'Installed' } | Select-Object -ExpandProperty Name)
-          Write-Output ('ocr installed before: ' + ($before -join ', '))
+          # What the image offers, not what we assume it offers. The capability name
+          # carries a version and Add only accepts the exact name, so the name is
+          # read from the image and printed either way.
+          $all = @(Get-WindowsCapability -Online -Name 'Language.OCR*' | Select-Object Name, State)
+          $inventory = (($all | ForEach-Object { $_.Name + '=' + $_.State }) -join ', ')
+          Write-Output ('ocr capability inventory before: ' + $inventory)
+          $before = @($all | Where-Object { $_.State -eq 'Installed' } | Select-Object -ExpandProperty Name)
+          $capName = ''
+          $match = @($all | Where-Object { $_.Name -match 'Language\.OCR~~~ar' })
+          if ($match.Count -gt 0) { $capName = [string]$match[0].Name }
           $tried = @()
-          foreach ($cap in @('Language.OCR~~~ar-SA~0.0.1.0')) {
+          $restartNeeded = ''
+          if ($capName) {
             try {
-              $r = Add-WindowsCapability -Online -Name $cap -ErrorAction Stop
-              $tried += ($cap + ' -> ok, restart needed: ' + $r.RestartNeeded)
+              $r = Add-WindowsCapability -Online -Name $capName -ErrorAction Stop
+              $restartNeeded = [string]$r.RestartNeeded
+              $tried += ($capName + ' -> ok, restart needed: ' + $restartNeeded)
             } catch {
-              $tried += ($cap + ' -> failed: ' + $_.Exception.Message)
+              $tried += ($capName + ' -> failed: ' + $_.Exception.Message)
             }
+          } else {
+            $tried += 'nothing to install: this image lists no Arabic OCR capability'
           }
-          $after = @(Get-WindowsCapability -Online -Name 'Language.OCR*' | Where-Object { $_.State -eq 'Installed' } | Select-Object -ExpandProperty Name)
+          $after = @(Get-WindowsCapability -Online -Name 'Language.OCR*' | Select-Object Name, State)
+          $inventoryAfter = (($after | ForEach-Object { $_.Name + '=' + $_.State }) -join ', ')
           # Ask the engine, not the capability list. On run 48434863904 this step
-          # reported success while the pack was not there: Add-WindowsCapability
-          # said ok and the OCR row afterwards asked for ar-SA and was told the
-          # engine had en-US only. A step that installs the pack has to check with
-          # the thing that will read with it, or it is a step that succeeds without
-          # doing the thing it names.
+          # reported success while the pack was not there; on 48437036304 the list
+          # showed ar-SA and the engine refused to create a recognizer. The list and
+          # the engine are two different facts, and only the second is what the
+          # product needs.
           $langs = @()
           $createAr = $false
           $engineHost = ''
@@ -111,15 +123,28 @@ jobs:
             if ($raw.ok) { $langs = @($raw.available); $createAr = [bool]$raw.create_ar; $engineHost = [string]$raw.host }
             else { $engineError = [string]$raw.reason }
           } catch { $engineError = $_.Exception.Message }
-          # The question that counts is the one the row asks: can an ar-SA
-          # recognizer be created. The language list is reported next to it because
-          # on run 48437036304 the two disagreed - the list showed ar-SA and the row
-          # was refused an engine and listed en-US - and the row was right.
           $verdict = 'OCR verdict: the engine created an ar-SA recognizer.'
           if (-not $createAr) {
             $verdict = 'OCR verdict: the pack did not take. An ar-SA recognizer could not be created; the engine lists ' + ($langs -join ', ') + $(if ($engineError) { ' (engine error: ' + $engineError + ')' } else { '' }) + '.'
+            if (-not $capName) {
+              $verdict = 'OCR verdict: this image offers no Arabic OCR capability at all, so there is nothing to install. The ocr row is the truth for this machine.'
+            }
           }
-          $md = @('### Windows OCR, Arabic', '', 'Attempted: ' + ($tried -join '; '), '', 'OCR capabilities installed now: ' + ($after -join ', '), '', 'Asked through: ' + $engineHost, 'Engine languages after the install: ' + ($langs -join ', '), 'ar-SA recognizer created: ' + $createAr, '', $verdict, '')
+          # Every element is parenthesised: in PowerShell the comma binds tighter
+          # than +, so 'label: ' + $value, '' split each line into a label and a
+          # value on the page.
+          $restartText = '(no install ran)'
+          if ($restartNeeded) { $restartText = $restartNeeded }
+          $md = @(
+            '### Windows OCR, Arabic', '',
+            ('Attempted: ' + ($tried -join '; ')), '',
+            ('Capabilities before: ' + $inventory), '',
+            ('Capabilities after: ' + $inventoryAfter), '',
+            ('Restart needed: ' + $restartText), '',
+            ('Asked through: ' + $engineHost), '',
+            ('Engine languages after the install: ' + ($langs -join ', ')), '',
+            ('ar-SA recognizer created: ' + $createAr), '',
+            $verdict, '')
           Write-Output ($md -join "`n")
           if ($env:GITHUB_STEP_SUMMARY) { Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ($md -join "`n") -Encoding utf8 }
           # The step's own claim is what it verified. It is best effort, so a pack
@@ -127,7 +152,6 @@ jobs:
           # success either, and continue-on-error keeps the job green while this
           # step shows as failed with the reason.
           if (-not $createAr) { exit 1 }
-
       # The rows this machine can measure, and the ones that decide the job:
       # capture, input, typing, the accessibility tree, files, the pipe. A failing
       # row here is red. A row this machine could not measure stays on the page
