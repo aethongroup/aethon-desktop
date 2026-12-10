@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
             boolean painted;
             @Override protected void onAttachedToWindow() {
                 super.onAttachedToWindow();
-                h.postDelayed(() -> { ready = true; invalidate(); }, 2100);
+                h.postDelayed(() -> { ready = true; invalidate(); }, 4000);
             }
             @Override protected void onDraw(Canvas c) {
                 int w = getWidth(), ht = getHeight();

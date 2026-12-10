@@ -21,6 +21,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Prove the focus formatter independently
+        run: bash tests/frame-strip-parity/focus-proof.sh
       - name: Build the offline test APK
         run: |
           cp tests/frame-strip-parity/MainActivity.java tools/release/gate/refapp/app/src/main/java/com/aethon/refgate/MainActivity.java
