@@ -22,7 +22,17 @@ case "$KIND" in
   *) echo "FAIL: kind must be store or full, got '$KIND'"; exit 1 ;;
 esac
 W=$(mktemp -d)
-"$BT/aapt2" dump badging "$APK" > "$W/badging.txt" 2>&1 || true
+# One dump, guarded, and every check below reads this file instead of running aapt2 again. The old
+# `|| true` here meant a broken aapt2 or an unreadable APK surfaced as "package is not app.sentrix",
+# a verdict about the product produced by an instrument that had measured nothing.
+if ! "$BT/aapt2" dump badging "$APK" > "$W/badging.txt" 2>&1; then
+  echo "COULD-NOT-RUN: aapt2 could not read $APK, so nothing was measured"; sed -n '1,5p' "$W/badging.txt"; exit 3
+fi
+[ -s "$W/badging.txt" ] || { echo "COULD-NOT-RUN: aapt2 produced no output for $APK, so nothing was measured"; exit 3; }
+grep -q "^package:" "$W/badging.txt" || { echo "COULD-NOT-RUN: aapt2's output carries no package line, so nothing was measured"; sed -n '1,5p' "$W/badging.txt"; exit 3; }
+if ! "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" > "$W/manifest.txt" 2>&1 || [ ! -s "$W/manifest.txt" ]; then
+  echo "COULD-NOT-RUN: aapt2 could not dump the manifest of $APK, so the manifest was not measured"; exit 3
+fi
 head -20 "$W/badging.txt"
 grep -q "package: name='app.sentrix'" "$W/badging.txt" || { echo "FAIL: package is not app.sentrix"; exit 1; }
 grep -q "versionCode='$VC'" "$W/badging.txt" || { echo "FAIL: versionCode is not $VC"; exit 1; }
@@ -37,7 +47,7 @@ echo "PASS: label, package, version, sdk levels and permissions are the $KIND se
 grep -q "launchable-activity: name='app.sentrix.MainActivity'" "$W/badging.txt" || { echo "FAIL: the launch activity is not app.sentrix.MainActivity"; exit 1; }
 echo "PASS: the launch activity is app.sentrix.MainActivity"
 if [ "$KIND" = "store" ]; then
-  if "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -qE 'E: (service|receiver)'; then
+  if grep -qE 'E: (service|receiver)' "$W/manifest.txt"; then
     echo "FAIL: the store build declares a service or receiver"; exit 1
   fi
   echo "PASS: no services and no receivers declared"
@@ -47,10 +57,11 @@ head -4 "$W/certs.txt"
 grep -q "CN=Sentrix" "$W/certs.txt" || { echo "FAIL: the certificate subject is not CN=Sentrix"; exit 1; }
 grep -q "O=Aethon Group" "$W/certs.txt" || { echo "FAIL: the certificate organisation is not O=Aethon Group"; exit 1; }
 echo "PASS: signed by the key the phones already trust (CN=Sentrix, O=Aethon Group)"
-ROUNDS=$(unzip -l "$APK" | grep -c 'mipmap-.*/ic_launcher_round.png' || true)
+unzip -l "$APK" > "$W/zip.txt" 2>&1 || { echo "COULD-NOT-RUN: unzip could not list $APK, so its contents were not measured"; exit 3; }
+ROUNDS=$(grep -c 'mipmap-.*/ic_launcher_round.png' "$W/zip.txt" || true)
 echo "ic_launcher_round densities in the APK: $ROUNDS"
 [ "$ROUNDS" -ge 5 ] || { echo "FAIL: the APK carries $ROUNDS ic_launcher_round files, not five"; exit 1; }
-"$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -q 'roundIcon' || { echo "FAIL: the manifest declares no roundIcon, so a launcher asking for one has to guess"; exit 1; }
+grep -q 'roundIcon' "$W/manifest.txt" || { echo "FAIL: the manifest declares no roundIcon, so a launcher asking for one has to guess"; exit 1; }
 echo "PASS: a round icon exists at every density and the manifest declares it"
 # "Sentrix" is judged on what a person can read. Scripts, styles and comments are code: the live page
 # tests the WebView's user agent against /SentrixApp/, which no one sees.
@@ -76,7 +87,7 @@ echo "PASS: nothing a person can read in the page says Sentrix, and the page rea
 n=$(unzip -p "$APK" assets/i18n.js 2>/dev/null | grep -o "Sentrix" | wc -l)
 [ "$n" -eq 0 ] || { echo "FAIL: assets/i18n.js still shows Sentrix $n time(s), and every user-visible string lives in it"; exit 1; }
 echo "PASS: the strings file that carries every user-visible string reads IDENT, and the page reads IDENT as rendered"
-unzip -l "$APK" | awk '{print $4}' | grep -E '^assets/.*\.(js|html|json)$' > "$W/assets.txt" || true
+awk '{print $4}' "$W/zip.txt" | grep -E '^assets/.*\.(js|html|json)$' > "$W/assets.txt" || true
 echo "Sentrix elsewhere in the bundle (identifiers and comments, not shown to anyone):"
 while read -r a; do
   n=$(unzip -p "$APK" "$a" 2>/dev/null | grep -o "Sentrix" | wc -l)
