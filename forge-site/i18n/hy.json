@@ -144,7 +144,7 @@
  "Signed out.": "Դուրս եք եկել:",
  "Could not open DATUM sign-in (network). Try again.": "Հնարավոր չեղավ բացել DATUM մուտքը (ցանց): Փորձեք կրկին:",
  "Sign-in did not complete. Try again.": "Մուտքը չավարտվեց: Փորձեք կրկին:",
- "Basic mode builds from fixed templates, so it cannot follow a description like this exactly and would build something different. For real generation of what you described, turn on Forge AI (with your consent). Or I can build the basic template version.": "Basic mode builds from fixed templates, so it cannot follow a description like this exactly and would build something different. For real generation of what you described, turn on Forge AI (with your consent). Or I can build the basic template version.",
+ "Basic mode builds from fixed templates, so it cannot follow a description like this exactly and would build something different. For real generation of what you described, turn on Forge AI (with your consent). Or I can build the basic template version.": "Բազային ռեժիմը կառուցվում է ֆիքսված ձևարկումներից, այդ պատճառով այն չի կարող հետևել այս նկարագրությանը ճիշտ և կառուցի ինչ-որ բան այլ։ Իրական ստեղծման համար ձեր նկարագրած բանի, միացրեք Forge AI-ը (ձեր համաձայնությ",
  "✨ Turn on AI and build it": "✨ Միացնել AI-ն և կառուցել",
  "Build the basic version": "Կառուցել հիմնական տարբերակը",
  "Automatic": "Ավտոմատ",

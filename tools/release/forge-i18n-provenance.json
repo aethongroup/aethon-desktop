@@ -1,0 +1,44 @@
+{
+ "el": {
+  "Brutalist": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "he": {
+  "Bento": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "e.g. change the title to My Shop, make it blue, add a pricing section with 3 plans": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Brutalist": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Basic mode builds from fixed templates, so it cannot follow a description like this exactly and would build something different. For real generation of what you described, turn on Forge AI (with your consent). Or I can build the basic template version.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "hy": {
+  "Basic mode builds from fixed templates, so it cannot follow a description like this exactly and would build something different. For real generation of what you described, turn on Forge AI (with your consent). Or I can build the basic template version.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ }
+}
