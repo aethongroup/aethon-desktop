@@ -91,7 +91,7 @@ export function renderFiles(body, params = {}) {
       <div class="f-list">
         ${cwd !== '/' ? `<button class="f-row" id="f-up">↩ ..</button>` : ''}
         ${here.map(f => `<div class="f-line"><button class="f-row" data-id="${f.id}">
-          <span class="f-ico">${mark(f.folder ? 'folder' : f.bin ? 'clip' : 'file')}</span><span class="f-meta" dir="auto"><b>${E(f.name)}</b>
+          <span class="f-ico">${mark(f.folder ? 'folder' : f.bin ? 'clip' : 'file')}</span><span class="f-meta" dir="auto"><b><bdi dir="auto">${E(f.name)}</bdi></b>
           <span class="muted small">${f.folder ? '' : f.bin ? E(f.mime || '') : E((f.content || '').slice(0, 40))}</span></span>
         </button><button class="ghost small" data-ren="${f.id}" title="${t('Rename')}">${mark('edit')}</button><button class="ghost small" data-rm="${f.id}" title="${t('Delete')}">${mark('trash')}</button></div>`).join('') || `<p class="muted pad">${t('Empty folder.')}</p>`}
       </div>
@@ -181,7 +181,7 @@ function openNote(f, files, back, body) {
   if (f.bin) {
     const m = f.mime || '';
     const view = /^image\//.test(m) ? `<img class="f-prev" alt="" src="${f.data}">` : /^audio\//.test(m) ? `<audio controls src="${f.data}"></audio>` : /^video\//.test(m) ? `<video controls playsinline class="f-prev" src="${f.data}"></video>` : `<p class="muted pad">${t('No preview for this file type. You can download it.')}</p>`;
-    body.innerHTML = `<div class="files"><div class="f-bar"><b>${mark('clip')} ${E(f.name)}</b><span class="f-actions"><button class="ghost small" id="n-dl">${t('Download')}</button><button class="danger small" id="n-del">${t('Delete')}</button><button class="ghost small" id="n-back">${t('Back')}</button></span></div><div class="pad center">${view}<p class="muted small">${E(m)} · ${Math.round((f.size || 0) / 1024)} KB</p></div></div>`;
+    body.innerHTML = `<div class="files"><div class="f-bar"><b>${mark('clip')} <bdi dir="auto">${E(f.name)}</bdi></b><span class="f-actions"><button class="ghost small" id="n-dl">${t('Download')}</button><button class="danger small" id="n-del">${t('Delete')}</button><button class="ghost small" id="n-back">${t('Back')}</button></span></div><div class="pad center">${view}<p class="muted small">${E(m)} · ${Math.round((f.size || 0) / 1024)} KB</p></div></div>`;
     body.querySelector('#n-back').onclick = back;
     // A stored file is a data: URL; the shell takes it as bytes so the download lands in the phone's Downloads.
     body.querySelector('#n-dl').onclick = async () => {
@@ -194,7 +194,7 @@ function openNote(f, files, back, body) {
   body.innerHTML = `
   <div class="files">
     <div class="f-bar">
-      <b>📄 ${E(f.name)}</b>
+      <b>📄 <bdi dir="auto">${E(f.name)}</bdi></b>
       <span class="f-actions">
         <button class="ghost small" id="n-save">${t('Save')}</button>
         <button class="ghost small" id="n-dl">${t('Download')}</button>

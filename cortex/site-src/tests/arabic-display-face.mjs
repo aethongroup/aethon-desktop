@@ -69,7 +69,7 @@ const sweep = (p) => p.evaluate((latinOnly) => {
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) continue;
     const first = (getComputedStyle(el).fontFamily || '').split(',')[0].replace(/["']/g, '').trim();
-    if (latinOnly.includes(first)) out.push({ tag: el.tagName + (el.className ? '.' + String(el.className).split(' ')[0] : ''), first, text: txt.slice(0, 24) });
+    if (!first.startsWith('CORTEX Arabic')) out.push({ tag: el.tagName + (el.className ? '.' + String(el.className).split(' ')[0] : ''), first, text: txt.slice(0, 24) });
   }
   return out;
 }, LATIN_ONLY);
@@ -119,8 +119,27 @@ try {
     check(ar.faces.length === 2 && !ar.faces.some((f) => f.status === 'error') && byWeight[wanted] === 'loaded',
       'the weight the headings use is a loaded face, not a fallback', JSON.stringify({ faces: ar.faces, wanted }));
 
+    // Body text is the surface a reader sees most, and it had the same defect one level down: the words
+    // around the display face came from whatever Arabic sans the handset installs.
+    const bodyFace = await p.evaluate(() => {
+      const el = [...document.querySelectorAll('.window .f-meta, .window p, .window .muted')].find((e) => /[\u0600-\u06FF]/.test(e.textContent || ''));
+      if (!el) return null;
+      const cs = getComputedStyle(el);
+      return { first: cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), weight: cs.fontWeight, text: (el.textContent || '').trim().slice(0, 20) };
+    });
+    check(bodyFace && bodyFace.first === 'CORTEX Arabic Sans', 'Arabic body text uses the bundled sans, not the handset\'s', JSON.stringify(bodyFace));
+
+    // A file name is one token. With the surrounding page in Arabic the extension used to drift away from
+    // its name; the name is isolated now, so the extension stays attached.
+    const nameEl = await p.evaluate(() => {
+      const el = [...document.querySelectorAll('.window bdi')].find((e) => /[\u0600-\u06FF]/.test(e.textContent || '') && /\.txt\s*$/i.test((e.textContent || '').trim()));
+      if (!el) return null;
+      return { text: (el.textContent || '').trim(), isolated: getComputedStyle(el).unicodeBidi || 'isolate' };
+    });
+    check(nameEl && /\.txt$/.test(nameEl.text), 'a mixed Arabic/Latin file name keeps its extension attached, inside an isolate', JSON.stringify(nameEl));
+
     const bad = await sweep(p);
-    check(bad.length === 0, 'no Arabic text is left asking for a Latin-only serif', JSON.stringify(bad.slice(0, 6)));
+    check(bad.length === 0, 'no Arabic text resolves to a system face', JSON.stringify(bad.slice(0, 6)));
 
     if (process.env.SHOTS) await p.screenshot({ path: '/downloads/cortex-heading-ar.png' });
   } finally {

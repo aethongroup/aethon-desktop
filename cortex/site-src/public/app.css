@@ -983,6 +983,35 @@ html[lang="ar"] .calc-display, html[lang="ar"] .clock-time, html[lang="ar"] .cv-
 html[lang="ar"] .store-meta b, html[lang="ar"] .about .tagline,
 html[lang="ar"] .hero-time, html[lang="ar"] .hero-hi, html[lang="ar"] .ov-name, html[lang="ar"] .wl-name,
 html[lang="ar"] .calc-key { font-family: var(--serif-ar); }
+/* Body text was the same complaint one level down: with the Arabic display face in place, the words
+   around it still came from whatever Arabic sans the handset installs, so the reading surface looked like
+   the phone and not like CORTEX. Noto Sans Arabic (SIL OFL, subsetted the same way) sits beside the Latin
+   sans the shell already asks for; the unicode-range keeps it off every Latin character, so English text
+   inside an Arabic page is untouched. 37KB per weight, two weights. */
+@font-face {
+  font-family: "CORTEX Arabic Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/noto-sans-arabic-400.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
+}
+@font-face {
+  font-family: "CORTEX Arabic Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/noto-sans-arabic-700.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
+}
+html[lang="ar"] body, html[lang="ar"] button, html[lang="ar"] input, html[lang="ar"] textarea, html[lang="ar"] select,
+html[lang="ar"] .ai-name, html[lang="ar"] .lbl, html[lang="ar"] .badge, html[lang="ar"] .muted, html[lang="ar"] .small,
+html[lang="ar"] .f-meta, html[lang="ar"] .sr, html[lang="ar"] .w-badge { font-family: "CORTEX Arabic Sans", var(--font, "Segoe UI"), system-ui, sans-serif; }
+/* A file name is one token. In a right-to-left page the extension used to be resolved against the
+   surrounding text and drift away from its name; an isolate makes the name decide its own direction, so
+   ".txt" stays attached to the Arabic it belongs to. */
+bdi { unicode-bidi: isolate; }
+
 html[lang="ar"] h1, html[lang="ar"] h2 { font-size: 1.06em; }
 html[lang="ar"] .w-title { font-size: 14.4px; letter-spacing: 0; }
 html[lang="ar"] #tb-title { font-size: 13.6px; letter-spacing: 0; }
