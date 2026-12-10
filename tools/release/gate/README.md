@@ -68,7 +68,23 @@ dump was taken under a timeout so a truncated tree is not mistaken for a small s
 out is a missing dump: NOT MEASURED with the timeout named, never a failed row and never an empty tree
 read as an empty screen.
 
-## 5. No exemptions
+## 5. A path one step writes and another reads is a contract
+
+REDLINE's capture wrote its frames to `out/perms`, because that is where the release lane looks for them,
+while the capture lane's own frame check read `out/*.png`. Each lane followed its own convention, the join
+between them was never checked, and the run printed "the capture produced no PNG" beside eight PNGs
+sitting in the artifact. Copying the files up a level fixed that one script and taught nothing.
+
+Two conventions agreeing is not a path that exists. When one step writes a file and a later step judges
+it, the path is an input on both sides and gets the same proof as any other input:
+
+- name it on both sides, in the same words, so a reader can see the contract;
+- have the judging step read the path it was told about, and refuse when the file that arrived is not the
+  file it was told about;
+- a file that is missing is NOT MEASURED naming the path - never "the step produced nothing", which is a
+  claim about the step made from a fact about a directory.
+
+## 6. No exemptions
 
 An allowlist, a skip or an exemption is the wrong answer by default. A rule that flags a correct gate is
 fixed by fixing the rule or the gate, not by teaching the rule to ignore it.
