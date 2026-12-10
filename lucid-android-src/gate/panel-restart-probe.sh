@@ -26,7 +26,17 @@ PANEL="$PKG/.MainActivity"
 ADB=${ADB:-adb}
 OUT=${OUT:-/tmp/lucid-panel-restart}
 ADB_TIMEOUT=${ADB_TIMEOUT:-90}
-APK=${APK:-${GITHUB_WORKSPACE:-}/release.apk}
+# APK is required (the header says so). It used to default to "$GITHUB_WORKSPACE/release.apk", which with
+# neither set is /release.apk: a path that does not exist reads as a target, and the probe then fails on
+# the install instead of saying the target was never named.
+if [ -z "${APK:-}" ]; then
+  if [ -n "${GITHUB_WORKSPACE:-}" ]; then
+    APK="$GITHUB_WORKSPACE/release.apk"
+  else
+    echo "COULD-NOT-RUN: no APK was named and GITHUB_WORKSPACE is not set, so there is no artifact to install"
+    exit 3
+  fi
+fi
 mkdir -p "$OUT"
 T0=$(date +%s)
 elapsed() { echo "+$(( $(date +%s) - T0 ))s"; }

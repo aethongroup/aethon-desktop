@@ -292,6 +292,8 @@ open_panel() {
     note "the app's process is being replaced while the panel is opened: ${p0:-none} -> ${p1:-none}"
     p0="$p1"
   done
+  # defaulted-input-ok: printed in the note below and never compared - the pid is evidence for a reader,
+  # not something a verdict is decided on
   PANEL_OPENED_PID="${p1:-none}"
   note "opening the panel on pid ${PANEL_OPENED_PID}"
   if [ "${1:-soft}" = hard ]; then
@@ -510,6 +512,8 @@ for _ne in 1 2; do
   fi
   sleep 1
 done
+# defaulted-input-ok: NOTIF_EARLY is set to "" a few lines above, so the default never fires; an empty
+# read takes the branch that says no Stop action was found, and the read after the task tries again
 if printf '%s\n' "${NOTIF_EARLY:-}" | grep -qi "Stop"; then
   note "the running notification was read while the task was in flight (attempt $_ne, right after Start)"
 else
@@ -579,6 +583,8 @@ fi
 # The app's own notification record, not the whole dump: notif_block above is that block, and it is
 # used twice - once while the task runs and once after it.
 NOTIF_TRIES=0; NOTIF_BLOCK=""; NOTIF_WHY=""
+# defaulted-input-ok: NOTIF_EARLY is set to "" a few lines above, so the default never fires; an empty
+# read takes the branch that says no Stop action was found, and the read after the task tries again
 if printf '%s\n' "${NOTIF_EARLY:-}" | grep -qi "Stop"; then
   NOTIF_BLOCK="$NOTIF_EARLY"; NOTIF_TRIES="early"
 else

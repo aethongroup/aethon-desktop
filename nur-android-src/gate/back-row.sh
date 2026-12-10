@@ -34,6 +34,9 @@
 # default a caller may override.
 : "${PKG:=com.aethon.nur}"
 
+# defaulted-input-ok: FOCUS_LINE is set by in_front from the dump it judged, before any read of it; an
+# empty one means in_front has not run, and the only comparison it feeds is the instrument-fault case,
+# which an empty line cannot match
 focus_line() { printf '%s' "${FOCUS_LINE:-}"; }
 focus_read() { in_front; }        # 0 in front, 1 not in front; sets FOCUS_READ and FOCUS_WHY
 proc_pid() { adb shell pidof "$PKG" 2>/dev/null | tr -d '\r'; }

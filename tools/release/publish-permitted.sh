@@ -34,6 +34,8 @@ echo "verdict=$verdict passed=$passed failed=$failed could_not_run=$cnr could_no
 # A count that is not a number is not a zero. The gate that wrote this file has already been wrong
 # once in the other direction (14 refused strips read as "the mark never appeared"), so an unreadable
 # count refuses rather than passing for zero.
+# defaulted-input-ok: the empty case is what this line refuses - it prints REFUSED and exits 1, so an
+# unreadable count cannot become a zero
 case "${failed:-}" in
   ''|*[!0-9]*) echo "REFUSED: the failed count is '${failed:-unreadable}', which is not a number. Nothing is shipped on a count nobody can read."; exit 1 ;;
 esac

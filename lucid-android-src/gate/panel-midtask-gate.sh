@@ -953,11 +953,20 @@ fi
 # fires on the app's first look at its source screen - the app's own "kept source <pkg>" line - and sends
 # Home in the same breath, so the screen is gone while the task is still reading it.
 STALL_STEPS_BASE=$(adb_t logcat -d 2>/dev/null | grep -c "step 2/4" || true)
-case "${STALL_STEPS_BASE:-}" in ''|*[!0-9]*) STALL_STEPS_BASE=0 ;; esac
+case "$STALL_STEPS_BASE" in
+  ''|*[!0-9]*)
+    # An unreadable baseline used to become 0, and 0 makes every stale "step 2/4" line still in the log
+    # look like a new one: the watcher would send Home before the tap and the leg would measure the wrong
+    # moment. A count nobody can read is not a zero, and the watcher cannot be started without it.
+    echo "COULD-NOT-RUN: the log's step 2/4 count is '$STALL_STEPS_BASE', so a new step cannot be told from an old one and Home would fire at the wrong moment"
+    exit 3 ;;
+esac
 TASK_SCREEN_FILE="$OUT/task-screen.txt"; : > "$TASK_SCREEN_FILE"
 (
   for _w in $(seq 1 150); do
     now=$(adb_t logcat -d 2>/dev/null | grep -c "step 2/4" || true)
+    # defaulted-input-ok: this is the loop's poll, and 0 means "no new step line yet" - the loop waits
+    # again, and the comparison it feeds cannot pass on a count it never read
     case "${now:-}" in ''|*[!0-9]*) now=0 ;; esac
     if [ "$now" -gt "$STALL_STEPS_BASE" ]; then
       src=$(adb_t logcat -d 2>/dev/null | grep -o "LUCID-Control: kept source [a-zA-Z0-9._]*" | tail -1 | awk '{print $NF}')
@@ -1016,6 +1025,8 @@ if tap_start stall; then
     note "took the screen away a second after Start (${SCREEN_TAKEN_BY:-NOT GIVEN}): the window in front is now ${HOME_PKG}, and the task's screen was ${TASK_SCREEN:-NOT READ} (read from ${TASK_SCREEN_HOW:-NOT READ})"
   else
     STALL_PREMISE=no
+    # defaulted-input-ok: HOME_PKG and TASK_SCREEN appear only inside STALL_WHY, which is printed as the
+    # reason the half was not measured - neither is compared to anything
     STALL_WHY="the screen could not be taken away - ${SCREEN_TAKEN_BY:-the leg asked for an unknown package} left the window in front as ${HOME_PKG:-NOT READ}, with the task's own screen ${TASK_SCREEN:-NOT READ} (read from ${TASK_SCREEN_HOW:-NOT READ}), so nothing was stalled and the panel returning is not a takeover"
     note "the screen-left-alone half is NOT MEASURED for this leg: ${STALL_WHY}"
   fi
@@ -1033,6 +1044,8 @@ if tap_start stall; then
           keep_leg_log stall
           app_return_line stall
         elif ! stall_observed "$TASK_ENDED_AFTER"; then
+          # defaulted-input-ok: the empty case is exactly what this line refuses - a value that is not a
+          # number is a harness fault with its own message, never a zero
           if ! printf '%s' "${TASK_ENDED_AFTER:-}" | grep -qE '^[0-9]+$'; then harness_fail "TASK_ENDED_AFTER was not a number ('${TASK_ENDED_AFTER:-absent}'), so how long the task ran before Home landed was not measured"; fi
           STALL_WHY="the task ended within ${TASK_ENDED_AFTER:-NOT READ}s of Start, before Home landed at 1s"
           note "the screen-left-alone half is NOT MEASURED for this leg: the task finished before Home landed, so no stalled task was observed to leave the screen alone"

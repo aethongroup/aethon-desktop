@@ -30,6 +30,8 @@ theme_row() {
   PSRC=$(printf '%s' "$PAINTED" | grep -oE ' source=[a-z]+' | cut -d= -f2)
   PSTORE=$(printf '%s' "$PAINTED" | grep -oE ' stored=[a-z]+' | cut -d= -f2)
   if [ -z "$PMQ" ]; then
+    # defaulted-input-ok: PTHEME and PSYS are printed inside the unmeasured reason, which is the message
+    # that says the row was not measured - neither is compared
     unmeasured "the page's probe carries no mqDark field (theme=${PTHEME:-nothing} system=${PSYS:-nothing}), so the media query the WebView answers was not read; only a build from nur-web-v165 or later carries it"
     return
   fi
@@ -42,6 +44,7 @@ theme_row() {
       ;;
   esac
   if [ -z "$DEVTHEME" ]; then
+    # defaulted-input-ok: printed inside the unmeasured reason for a night mode that was not read
     unmeasured "the phone said '${DEVNIGHT:-nothing}' about its night mode, so the page's mqDark=$PMQ was not held to it"
     return
   fi
