@@ -223,8 +223,12 @@ def _is_bare_read(side):
     """True when this operand is a command substitution that can print nothing."""
     if '$(' not in side:
         return False
-    if side.lstrip('"').startswith('$(( '):
-        return False          # arithmetic expansion, not a read
+    if side.lstrip('"').startswith('$(('):
+        # Arithmetic expansion, not a read, whether or not a space follows the double parenthesis:
+        # `$((attempt % 4))` was flagged as a comparison an empty read could decide, and it cannot be,
+        # because arithmetic always prints a number. The guard matched only the spaced spelling, which
+        # is the same mistake as writing a rule against the one example in front of you.
+        return False
     if COUNTER.search(side) or GREP_C.match(side):
         return False          # a counter always prints a number
     return True
