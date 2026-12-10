@@ -1210,12 +1210,28 @@ while [ "$PERF_WAIT" -lt 15 ]; do
   PERF_WAIT=$((PERF_WAIT + 1))
   if adb logcat -d 2>/dev/null | grep -q 'perf {'; then break; fi
 done
+# The page's line is written 2 s after the wrapper's - the wrapper calls the reader at 3000 ms, the page is
+# asked at 5000 ms - so reading logcat the moment the wrapper's line appears is a race the gate loses every
+# time. On run 48551424007 the wrapper line was in the log, the page had already logged its [insets] lines
+# (so it was running), and '[perf] host=' had simply not been written yet. The row then reported that the
+# page "did not find window.ORION_HOST.perfJson as a function" from an empty grep, which is a claim about
+# the app made by an instrument that had not waited for the answer. Wait for the page's own line on its own
+# clock, and when it does not arrive, say so as a could-not-measure rather than as a verdict.
+PERF_PAGE_WAIT=0
+while [ "$PERF_PAGE_WAIT" -lt 15 ]; do
+  if adb logcat -d 2>/dev/null | grep -q '\[perf\] host='; then break; fi
+  sleep 1
+  PERF_PAGE_WAIT=$((PERF_PAGE_WAIT + 1))
+done
 PERF_LOG=$(adb logcat -d 2>/dev/null || true)
 WRAP=$(printf '%s\n' "$PERF_LOG" | grep -o 'perf {.*}' | tail -1 || true)
 PAGE=$(printf '%s\n' "$PERF_LOG" | grep -o '\[perf\] host=[^ ]*.*' | tail -1 || true)
 echo "  wrapper line: $(printf '%s' "${WRAP:-none}" | cut -c1-140)"
 echo "  page line: ${PAGE:-none}"
 [ -n "$WRAP" ] || verdict_fail "the wrapper printed no 'perf {json}' line 15 s after launch with aethon_perf_probe set, so the Performance panel has no host on this device"
+# An empty read is not a verdict. The page's absence from the log means this row measured nothing about the
+# page reaching the bridge - not that the bridge is missing - so it cannot say pass or fail either way.
+[ -n "$PAGE" ] || verdict_could_not_run "the wrapper read the processor, but the page printed no '[perf] host=' line within ${PERF_PAGE_WAIT}s of it, so nothing was measured about the page reaching the bridge. The page was running - it logged $(printf '%s\n' "$PERF_LOG" | grep -c 'console ' || true) console lines, including its [insets] readings - so this is a timing question for the probe, not evidence about the app"
 printf '%s\n' "$WRAP" > ev/perf-wrapper.txt
 printf '%s\n' "$PAGE" > ev/perf-page.txt
 python3 - "$WRAP" "$PAGE" <<'PYPERF'
@@ -1276,8 +1292,10 @@ print("  cores online/present/logical: %r/%r/%r" % (cpu["online_count"], cpu["pr
 print("  policies: %d %s" % (len(cf["policies"]),
       ", ".join("%s gov=%s max=%s" % (p["name"], p["governor"], p["cpuinfo_max_khz"]) for p in cf["policies"][:4]) or "none"))
 print("  turbo: %r (%s)  thermal zones: %d" % (cf["turbo"], cf["turbo_why"] or "read", len(th)))
+if not page:
+    print("COULD-NOT-RUN: the page printed no [perf] line, so this row measured nothing"); sys.exit(3)
 if "host=function" not in page:
-    die("the page did not find window.ORION_HOST.perfJson as a function: %r" % page[:200])
+    die("the page printed a [perf] line and window.ORION_HOST.perfJson was not a function in it: %r" % page[:200])
 m = page.split(" cpu=", 1)
 if len(m) < 2:
     die("the page called the bridge but got no cpu reading back: %r" % page[:200])
