@@ -21,6 +21,7 @@
 // Usage: node tools/release/derive-downloads.mjs --out downloads [--token PATH] [--check-links]
 
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { duplicateNames, summaryLine, writeFeedPair } from './duplicate-names.mjs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -671,6 +672,103 @@ ${hidden.length ? `<section><h2>Reachable, not advertised</h2><ul>${hidden.map((
 </body>
 </html>
 `;
+// The link check runs before anything is written, so a row that disagrees with the bytes at its URL
+// stops the feed being written rather than being recorded and shipped.
+if (CHECK_LINKS) {
+  // Two different things used to share one verdict here, and the deploy went red on the wrong one.
+  // A fetch that failed (timeout, connection reset, 5xx, 429) says nothing about the feed: the row may
+  // be perfect and the network was not. A row whose asset answers 404 says the feed names a file that
+  // is not there, which is a real defect and will still be true in five minutes. So the first is
+  // retried with backoff and the second is not, and the verdict says which happened. If retries run
+  // out that is still a failure: a row nobody could check is not a row that checked out.
+  const ATTEMPTS = 3;
+  // 403 is deliberately not in this list: it is a verdict about the asset, not weather. If a 403 is
+  // ever seen passing on a retry, this list is what is wrong, not the feed - a rate limiter that
+  // answers 403 rather than 429 belongs here, and that observation is the reason to add it.
+  const TRANSIENT_STATUS = new Set([0, 408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524]);
+  // Test-only fault injection, so the retry path can be seen firing in a real run rather than described.
+  // FEED_LINK_FAULT=transient fails the first attempt of the first row; =mismatch answers that row 404.
+  const FAULT = process.env.FEED_LINK_FAULT || '';
+  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const FAKE_SHA = process.env.FEED_CHECK_FAKE_SHA || '';
+  const rows = [];
+  for (const product of Object.keys(PRODUCTS)) {
+    for (const os of PAGE_PLATFORMS) {
+      const r = resolved[product][os];
+      if (r && r.ok) rows.push([product, os, r.url, r]);
+    }
+  }
+  let checked = 0, retried = 0, mismatch = 0, unfetchable = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const [product, os, url, row] = rows[i];
+    checked++;
+    let verdict = null, detail = '', gotSha = '';
+    for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+      let status = null, err = '';
+      try {
+        if (FAULT === 'transient' && i === 0 && attempt === 1) throw new Error('synthetic transient failure (FEED_LINK_FAULT=transient)');
+        if (FAULT === 'mismatch' && i === 0) status = 404;
+        else {
+          // A name the edge logs. Without it these arrive as "node", which is what every
+          // unattributed fetch in the org also looks like, and on 2026-12-10 it took an hour of
+          // Cloudflare analytics to work out that 5,345 of them were this loop.
+          // A 200 says the file is there. It does not say the file is the one the row describes: the row
+          // carries a size and a sha256, and until 2026-12-10 nothing ever read the bytes to check them.
+          // So this reads the body and hashes it, and the result is written onto the row as checkedAt +
+          // checkedSha256 - the confirmation beside the claim. An install page must not depend on those
+          // two fields: a run without --check-links does not write them at all.
+          const res = await fetch(url, { redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
+          status = res.status;
+          if (status === 200) {
+            // FEED_CHECK_FAKE_SHA=<hex> answers with that hash; =row answers with the row's own, which is how
+            // the agreement path is exercised without downloading a gigabyte. Test-only, like FEED_LINK_FAULT.
+            if (FAKE_SHA === 'row') gotSha = row.sha256 || '';
+            else if (FAKE_SHA) gotSha = FAKE_SHA;
+            else {
+              const h = createHash('sha256');
+              for await (const chunk of res.body) h.update(chunk);
+              gotSha = h.digest('hex');
+            }
+          }
+        }
+      } catch (e) {
+        err = String((e && e.message) || e).slice(0, 140);
+      }
+      if (status === 200) { verdict = 'ok'; break; }
+      const transient = err !== '' || status === null || TRANSIENT_STATUS.has(status);
+      detail = err !== '' ? err : `HTTP ${status}`;
+      if (!transient) { verdict = 'mismatch'; break; }
+      if (attempt < ATTEMPTS) { retried++; await sleep(400 * attempt + Math.floor(Math.random() * 250)); }
+      else verdict = 'unfetchable';
+    }
+    if (verdict === 'mismatch') {
+      mismatch++;
+      console.log(`MISMATCH ${product}/${os} names a file that is not there: ${detail} ${url}`);
+      console.error(`FAIL: the feed row ${product}/${os} names a file that is not there (${detail}). That is about the feed, not the network, so it was not retried.`);
+      process.exit(1);
+    }
+    if (verdict === 'ok') {
+      row.checkedAt = new Date().toISOString();
+      row.checkedSha256 = gotSha;
+      if (row.sha256 && gotSha && row.sha256 !== gotSha) {
+        console.log(`MISMATCH ${product}/${os} the row states sha256 ${row.sha256} and the bytes at its URL hash to ${gotSha}: ${url}`);
+        console.error(`FAIL: the feed row ${product}/${os} disagrees with the file it names. The row is a claim; the fetch is the confirmation, and they differ.`);
+        process.exit(1);
+      }
+    }
+    if (verdict === 'unfetchable') {
+      unfetchable++;
+      console.log(`UNFETCHABLE ${product}/${os} could not be fetched after ${ATTEMPTS} attempts: ${detail} ${url}`);
+    }
+  }
+  console.log(`link check: ${checked} row(s) checked, ${retried} transient retry(ies), ${mismatch} mismatch(es), ${unfetchable} could not be fetched`);
+  if (unfetchable) {
+    console.error(`FAIL: ${unfetchable} feed row(s) could not be fetched after ${ATTEMPTS} attempts. A row nobody could check is not a row that checked out.`);
+    process.exit(1);
+  }
+  console.log('every generated link resolves 200');
+}
+
 writeFileSync(join(OUT, 'index.html'), html);
 
 // The update feeds: the same body the worker returns, so an app that reads either gets one answer.
@@ -688,6 +786,10 @@ for (const product of Object.keys(PRODUCTS)) {
       // versions.json, which is a guard that reports nothing to anyone.
       if (r.regression) platforms[os].regression = r.regression;
       if (r.assetChanged) platforms[os].assetChanged = r.assetChanged;
+      // The confirmation beside the claim: what the link check actually read at this row's URL, and when.
+      // Absent on a run without --check-links, on purpose: no install page may require these two fields,
+      // and a row that was never checked says nothing rather than claiming a check that did not happen.
+      if (r.checkedAt) { platforms[os].checkedAt = r.checkedAt; platforms[os].checkedSha256 = r.checkedSha256 || null; }
       if (r.compare) platforms[os].compare = r.compare;
       if (os === 'web') {
         platforms[os].build = r.build === undefined ? null : r.build;
@@ -965,71 +1067,3 @@ if (orderReport) {
 }
 console.log(`\n${resolvedCount} platform(s) resolved, ${missing} declared-but-unpublished, ${shaFiles} checksum(s) published, ${Object.keys(PRODUCTS).length} products`);
 
-if (CHECK_LINKS) {
-  // Two different things used to share one verdict here, and the deploy went red on the wrong one.
-  // A fetch that failed (timeout, connection reset, 5xx, 429) says nothing about the feed: the row may
-  // be perfect and the network was not. A row whose asset answers 404 says the feed names a file that
-  // is not there, which is a real defect and will still be true in five minutes. So the first is
-  // retried with backoff and the second is not, and the verdict says which happened. If retries run
-  // out that is still a failure: a row nobody could check is not a row that checked out.
-  const ATTEMPTS = 3;
-  // 403 is deliberately not in this list: it is a verdict about the asset, not weather. If a 403 is
-  // ever seen passing on a retry, this list is what is wrong, not the feed - a rate limiter that
-  // answers 403 rather than 429 belongs here, and that observation is the reason to add it.
-  const TRANSIENT_STATUS = new Set([0, 408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524]);
-  // Test-only fault injection, so the retry path can be seen firing in a real run rather than described.
-  // FEED_LINK_FAULT=transient fails the first attempt of the first row; =mismatch answers that row 404.
-  const FAULT = process.env.FEED_LINK_FAULT || '';
-  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  const rows = [];
-  for (const product of Object.keys(PRODUCTS)) {
-    for (const os of PAGE_PLATFORMS) {
-      const r = resolved[product][os];
-      if (r && r.ok) rows.push([product, os, r.url]);
-    }
-  }
-  let checked = 0, retried = 0, mismatch = 0, unfetchable = 0;
-  for (let i = 0; i < rows.length; i++) {
-    const [product, os, url] = rows[i];
-    checked++;
-    let verdict = null, detail = '';
-    for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-      let status = null, err = '';
-      try {
-        if (FAULT === 'transient' && i === 0 && attempt === 1) throw new Error('synthetic transient failure (FEED_LINK_FAULT=transient)');
-        if (FAULT === 'mismatch' && i === 0) status = 404;
-        else {
-          // A name the edge logs. Without it these arrive as "node", which is what every
-          // unattributed fetch in the org also looks like, and on 2026-12-10 it took an hour of
-          // Cloudflare analytics to work out that 5,345 of them were this loop.
-          const res = await fetch(url, { method: 'HEAD', redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
-          status = res.status;
-        }
-      } catch (e) {
-        err = String((e && e.message) || e).slice(0, 140);
-      }
-      if (status === 200) { verdict = 'ok'; break; }
-      const transient = err !== '' || status === null || TRANSIENT_STATUS.has(status);
-      detail = err !== '' ? err : `HTTP ${status}`;
-      if (!transient) { verdict = 'mismatch'; break; }
-      if (attempt < ATTEMPTS) { retried++; await sleep(400 * attempt + Math.floor(Math.random() * 250)); }
-      else verdict = 'unfetchable';
-    }
-    if (verdict === 'mismatch') {
-      mismatch++;
-      console.log(`MISMATCH ${product}/${os} names a file that is not there: ${detail} ${url}`);
-      console.error(`FAIL: the feed row ${product}/${os} names a file that is not there (${detail}). That is about the feed, not the network, so it was not retried.`);
-      process.exit(1);
-    }
-    if (verdict === 'unfetchable') {
-      unfetchable++;
-      console.log(`UNFETCHABLE ${product}/${os} could not be fetched after ${ATTEMPTS} attempts: ${detail} ${url}`);
-    }
-  }
-  console.log(`link check: ${checked} row(s) checked, ${retried} transient retry(ies), ${mismatch} mismatch(es), ${unfetchable} could not be fetched`);
-  if (unfetchable) {
-    console.error(`FAIL: ${unfetchable} feed row(s) could not be fetched after ${ATTEMPTS} attempts. A row nobody could check is not a row that checked out.`);
-    process.exit(1);
-  }
-  console.log('every generated link resolves 200');
-}
