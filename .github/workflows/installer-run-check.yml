@@ -263,8 +263,16 @@ jobs:
           # folder went or not: a green row proves the hook ran, a red row names the reason it stopped.
           $hookLog = Get-ChildItem $env:TEMP -Filter '*uninst*.log' -ErrorAction SilentlyContinue | Select-Object -First 1
           if ($hookLog) {
-            Write-Host "the uninstall hook wrote $($hookLog.FullName):"
+            Write-Host "the uninstall hook wrote $($hookLog.FullName), $($hookLog.Length) bytes:"
             Get-Content $hookLog.FullName -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $_" }
+            # The cleanup is a command file the hook writes at uninstall time, so when the log is empty
+            # the command file is the thing to look at: it says whether the hook wrote a script at all
+            # and what that script was going to do.
+            $hookCmd = Get-ChildItem $env:TEMP -Filter '*uninst*.cmd' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($hookCmd) {
+              Write-Host "the hook wrote this command file ($($hookCmd.Length) bytes):"
+              Get-Content $hookCmd.FullName -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  | $_" }
+            } else { Write-Host "THE HOOK WROTE NO COMMAND FILE: only the log, so nothing was ever going to run" }
           } else {
             $marker = Get-ChildItem $env:TEMP -Filter '*uninst*.nolog' -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($marker) { Write-Host "THE HOOK COULD NOT WRITE ITS LOG: $(Get-Content $marker.FullName -Raw)" }
