@@ -234,6 +234,67 @@ def lines_of(st):
     return out
 
 
+LINES_JS = ("JSON.stringify((function(){"
+           "function path(el){var p=[];while(el&&el.nodeType===1&&el!==document.body){var i=1,s=el;"
+           "while((s=s.previousElementSibling)){if(s.tagName===el.tagName)i++;}"
+           "p.unshift(el.tagName.toLowerCase()+':nth-of-type('+i+')'+(el.id?'#'+el.id:''));"
+           "el=el.parentElement;}return p.join('>');}"
+           "var out=[],w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{"
+           "acceptNode:function(n){var el=n.parentElement;if(!el)return NodeFilter.FILTER_REJECT;"
+           "var st=getComputedStyle(el);if(st.display==='none'||st.visibility==='hidden')"
+           "return NodeFilter.FILTER_REJECT;return NodeFilter.FILTER_ACCEPT;}}),n;"
+           "while((n=w.nextNode())){var t=(n.textContent||'').replace(/\\s+/g,' ').trim();if(!t)continue;"
+           "var el=n.parentElement;out.push({t:t,sel:path(el),tag:el.tagName.toLowerCase()});}"
+           "return out;})())")
+
+# An element a person presses is chrome: a button carrying the same words as a sample's name is a label
+# to translate, not the person's data.
+INTERACTIVE = ('button', 'a', 'input', 'select', 'textarea', 'label', 'summary')
+
+
+def lines_prov(ws):
+    """Every visible line with the element it came from: [{t, sel, tag}], or [] when the page cannot say.
+
+    A count answers "how many"; this answers "which", which is what a reader needs when two counts of the
+    same page disagree or one line is left where none should be.
+    """
+    if not ws:
+        return []
+    try:
+        raw = ev(ws, LINES_JS)
+        got = json.loads(raw) if raw else []
+    except Exception:
+        return []
+    return [x for x in got if isinstance(x, dict) and x.get('t')]
+
+
+def name_elements(prov, names):
+    """The selectors of the elements that carry a stored name: identity, not string equality.
+
+    Subtracting by text would drop a UI label that happened to read the same words as a sample's name, so
+    the chrome row would lose a line it was supposed to judge. The element is the thing that says which
+    of the two it is.
+    """
+    out = set()
+    for x in prov:
+        if x['t'] in names and x.get('tag') not in INTERACTIVE:
+            out.add(x['sel'])
+    return out
+
+
+def chrome_of(prov, name_sels, fallback):
+    """The visible lines that are ours to translate: everything not carried by a stored-name element."""
+    if not prov:
+        return fallback
+    return [x['t'] for x in prov if x['sel'] not in name_sels]
+
+
+def only_in(a, b):
+    """[(line, element)] present in a and not in b, by text."""
+    bt = set(x['t'] for x in b)
+    return [(x['t'], x['sel']) for x in a if x['t'] not in bt]
+
+
 def has_english_word(s):
     """Is there a real English word on this line?
 
@@ -465,6 +526,7 @@ def main():
         time.sleep(1.5)
         st = read_once(ws) or st
     lines = lines_of(st)
+    prov1 = lines_prov(ws)
     if len(lines) < VISIBLE_MIN:
         # A quiet page is not a painted page, so a short first launch is retried once before this run is
         # called unmeasured. Every short read so far has been a partial paint; a second launch costs about
@@ -489,7 +551,10 @@ def main():
         lines = lines_of(st)
     script_name, _ = script_of(EXPECT_LANG)
     names = stored_names(surface)
-    chrome = [s for s in lines if s not in names]
+    name_sels = name_elements(prov1, names)
+    chrome = chrome_of(prov1, name_sels, [s for s in lines if s not in names])
+    if name_sels:
+        print('stored names: carried by %d element(s) - %s' % (len(name_sels), ', '.join(sorted(name_sels))))
     if names:
         outside = [n for n in names if script_name != 'latin' and not ARABIC.search(n)] if EXPECT_LANG == 'ar' else []
         print('stored names: %d in this project, %d not in %s script - reported, not failed: a name written '
@@ -547,9 +612,18 @@ def main():
         fails.append('the page never settled after the switch to fr')
         after = read_once(ws)
     lines2 = lines_of(after)
-    left2 = [] if script_name == 'latin' else in_script_lines([s for s in lines2 if s not in names], EXPECT_LANG)
+    prov2 = lines_prov(ws)
+    left2 = [] if script_name == 'latin' else in_script_lines(chrome_of(prov2, name_sels, [s for s in lines2 if s not in names]), EXPECT_LANG)
     print('after the app switch to fr: lang=%s dir=%s saved=%r, %d %s-script line(s) left (switch reported %s)'
           % (after.get('lang'), after.get('dir'), after.get('saved'), len(left2), script_name, setv))
+    # The row names the line it counts: "1 line left" is either the seeded name (this row is red for the
+    # wrong reason) or a label we failed to translate, and only the text says which.
+    if left2 and prov2:
+        rx = script_of(EXPECT_LANG)[1]
+        for x in prov2:
+            if x['sel'] in name_sels or not rx.search(x['t']):
+                continue
+            print('still in %s script: %r from %s' % (script_name, x['t'], x['sel']))
     if setv == 'no-setlang':
         fails.append('the page has no setLang function to drive its own switch')
     elif after.get('lang') != 'fr' or after.get('dir') != 'ltr':
@@ -583,6 +657,8 @@ def main():
         except Exception:
             surf3 = {}
         lines3 = lines_of(st3 or {})
+        prov3 = lines_prov(ws)
+        chrome3 = chrome_of(prov3, name_sels, [s for s in lines3 if s not in names])
         ws3.close()
     if not st3:
         print('SURFACE STATES: fresh media=%s lines=%d | after the language switch NOT MEASURED'
@@ -592,8 +668,8 @@ def main():
         print('launch 3 (after the language switch) settled: lang=%s dir=%s saved=%r, media=%s clips=%s, '
               '%d visible lines, %d in %s script, %d still English'
               % (st3.get('lang'), st3.get('dir'), st3.get('saved'), surf3.get('media'), surf3.get('clips'),
-                 len(lines3), len(in_script_lines([s for s in lines3 if s not in names], EXPECT_LANG)) if script_name != 'latin' else 0,
-                 script_name, len(english_lines([s for s in lines3 if s not in names]))))
+                 len(lines3), len(in_script_lines(chrome3, EXPECT_LANG)) if script_name != 'latin' else 0,
+                 script_name, len(english_lines(chrome3))))
         print('SURFACE STATES: fresh media=%s lines=%d | after the language switch media=%s lines=%d'
               % (surface.get('media'), len(lines), surf3.get('media'), len(lines3)))
         if st3.get('lang') != EXPECT_LANG:
@@ -609,6 +685,13 @@ def main():
             fails.append('the same page painted %d visible lines from a fresh install and %d after the '
                          'language switch, so the two states are not the same surface'
                          % (len(lines), len(lines3)))
+            # The difference, with the element each line came from: a comparison row that reports only
+            # counts leaves the next reader to guess, and the guess is usually about the wrong thing.
+            if prov1 and prov3:
+                for t, sel in only_in(prov1, prov3):
+                    print('only on the fresh install: %r from %s' % (t, sel))
+                for t, sel in only_in(prov3, prov1):
+                    print('only after the language switch: %r from %s' % (t, sel))
 
     if fails:
         for f in fails:
