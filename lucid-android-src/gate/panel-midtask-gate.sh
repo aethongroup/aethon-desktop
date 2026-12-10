@@ -571,6 +571,17 @@ app_return_line() { # label
 # still ended "done: Wi-Fi is on." four seconds later - it had its screen, so nothing was stalled and the panel
 # that came back was the product working, not a takeover. The premise of this leg is a fact about where the
 # screen is after Home, so it is read rather than assumed. Both directions are planted in the self-test.
+# Home is a request the launcher may ignore, decline, or satisfy after the read. So the screen is taken by
+# starting another package, and the leg requires that package to be the one in front before it judges anything -
+# a fact it read, not a hope it pressed. This is the same rule as screen_was_taken: the premise of an assertion
+# is read, and a premise that was not read makes the row not measured rather than red.
+home_reached() { # foreground_package wanted_package
+  local here="$1" want="$2"
+  [ -n "$here" ] || return 1
+  [ -n "$want" ] || return 1
+  [ "$here" = "$want" ]
+}
+
 screen_was_taken() { # foreground_package task_screen_package
   local here="$1" task="$2"
   [ -n "$here" ] || return 1
@@ -618,6 +629,13 @@ if [ "${1:-}" = "--selftest" ]; then
     && { echo "SELFTEST FAIL: a screen with no known task screen was read as taken away"; rc=1; }
   screen_was_taken "com.android.launcher3" "com.android.settings" \
     || { echo "SELFTEST FAIL: a screen that really was taken away was read as still there"; rc=1; }
+  # And the package the leg asked for has to be the one it got, or the taking was not observed either.
+  home_reached "com.android.launcher3" "com.android.launcher3" \
+    || { echo "SELFTEST FAIL: the package the leg started was not read as in front"; rc=1; }
+  home_reached "com.android.settings" "com.android.launcher3" \
+    && { echo "SELFTEST FAIL: a different package in front was read as the one the leg started"; rc=1; }
+  home_reached "" "com.android.launcher3" \
+    && { echo "SELFTEST FAIL: an unreadable screen was read as the package the leg started"; rc=1; }
   cls() { # want_build_failures want_harness_faults steps_in_log log_broken
     FAILS=0; HARNESS=0
     local want_f="$1" want_h="$2" steps="$3" broken="$4"
@@ -796,14 +814,20 @@ if tap_start stall; then
   # What the task put in front is the screen this leg takes away, and it is read before Home rather than
   # named by the gate: the task decides it, and a leg that assumed it would compare against a guess.
   if dump_ui "$OUT/ui-task-screen.xml"; then TASK_SCREEN=$(dump_package "$OUT/ui-task-screen.xml"); else TASK_SCREEN=""; fi
-  adb_t shell input keyevent KEYCODE_HOME >/dev/null 2>&1
-  sleep 1
+  # Taken by starting another package rather than by pressing Home: Home is a request the launcher can ignore
+  # or satisfy after the read, and run 48465220182 showed a leg that pressed it, assumed, and convicted a build
+  # for returning to a person who was still on the task's screen.
+  HOME_OUT=$(adb_t shell am start -a android.intent.action.MAIN -c android.intent.category.HOME 2>&1 | tr -d '\r')
+  HOME_WANT=$(printf '%s\n' "$HOME_OUT" | sed -n 's/.*cmp=\([^/ ]*\).*/\1/p' | head -1)
+  sleep 2
   if dump_ui "$OUT/ui-after-home.xml"; then HOME_PKG=$(dump_package "$OUT/ui-after-home.xml"); else HOME_PKG=""; fi
-  if screen_was_taken "$HOME_PKG" "$TASK_SCREEN"; then
-    note "took the screen away a second after Start (Home): the window in front is now ${HOME_PKG:-unreadable}, and the task's screen was ${TASK_SCREEN:-unknown}"
+  if home_reached "$HOME_PKG" "$HOME_WANT" && screen_was_taken "$HOME_PKG" "$TASK_SCREEN"; then
+    STALL_PREMISE=yes
+    note "took the screen away a second after Start (started ${HOME_WANT:-unknown}): the window in front is now ${HOME_PKG}, and the task's screen was ${TASK_SCREEN:-unknown}"
   else
-    STALL_WHY="Home did not take the screen away: the window in front is still ${HOME_PKG:-unreadable} rather than the task's own screen, so nothing was stalled and the panel returning is not a takeover"
-    note "the screen-left-alone half is NOT MEASURED for this leg: Home did not take the screen away (the window in front is still ${HOME_PKG:-unreadable}), so no stalled task was observed"
+    STALL_PREMISE=no
+    STALL_WHY="the screen could not be taken away - the leg asked for ${HOME_WANT:-an unknown package} and the window in front is ${HOME_PKG:-unreadable}, with the task's own screen ${TASK_SCREEN:-unknown}, so nothing was stalled and the panel returning is not a takeover"
+    note "the screen-left-alone half is NOT MEASURED for this leg: ${STALL_WHY}"
   fi
   if await_task_end_named stall "$STEP_BASE"; then
     sleep 1
@@ -815,7 +839,7 @@ if tap_start stall; then
         # was over before the screen was taken and nothing was observed; a task that ended later was
         # running with its screen gone, which is exactly the moment this leg exists to judge - and it is
         # judged, rather than declared unmeasurable because its ending happened to say "done".
-        if ! screen_was_taken "$HOME_PKG" "$TASK_SCREEN"; then
+        if [ "$STALL_PREMISE" != yes ]; then
           app_return_line stall
         elif ! stall_observed "$TASK_ENDED_AFTER"; then
           STALL_WHY="the task ended within ${TASK_ENDED_AFTER:-0}s of Start, before Home landed at 1s"
@@ -828,7 +852,7 @@ if tap_start stall; then
       *)
         note "the task ended with its own sentence rather than silence: ${line#*LUCID-Control: }"
         app_return_line stall
-        if screen_was_taken "$HOME_PKG" "$TASK_SCREEN"; then assert_screen_left_alone stall || true; fi ;;
+        if [ "$STALL_PREMISE" = yes ]; then assert_screen_left_alone stall || true; fi ;;
     esac
   fi
 fi

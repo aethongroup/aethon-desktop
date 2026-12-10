@@ -72,3 +72,34 @@ read as an empty screen.
 
 An allowlist, a skip or an exemption is the wrong answer by default. A rule that flags a correct gate is
 fixed by fixing the rule or the gate, not by teaching the rule to ignore it.
+
+## 6. An assertion names the read that establishes its premise
+
+Every assertion rests on a fact about the world: the task had finished, the screen was taken away, the
+window in front was the app's. If the row did not read that fact, it is guessing, and a guess that goes
+against the app is a red the app did not earn.
+
+Four rows in this tree have now failed this way, and every one of them convicted a build:
+
+- a stall judged from the word "done" in the task's ending line, when the fact was when the task ended
+  (6b279b82: a task ending at 1s was over before Home landed, 2s or more was not);
+- a panel-after row reading a 360 screen it had not judged, so the failure was recorded against the wrong
+  row (89eeb0ae);
+- a press with no identity check, so the element at the index was pressed and the press was called done
+  (27f9e031);
+- a stall leg that pressed Home and then assumed the screen was gone, when the task kept its screen,
+  finished its work, and the panel's return was the product working (5888a1c1).
+
+So: the premise is read, in the same row, before the assertion runs, and the read is printed. When the
+premise could not be read, the row is **NOT MEASURED** - exit 3, counted in neither direction - not red.
+A red is for a fact the row observed and the app failed; anything else is the instrument talking about
+itself.
+
+Two corollaries, both learned the hard way:
+
+- **A request is not a fact.** Home, a tap, a key event and an intent are things the system may ignore,
+  delay, or satisfy differently. If the row needs the world to have changed, it reads the world back and
+  requires the change it asked for - the package it started has to be the package in front.
+- **The app's own words beat the gate's inference.** When the product decides something and logs why, the
+  row prints that line beside its own read. A wrong decision and a right decision that read the screen
+  wrongly are different fixes, and the gate cannot tell them apart from the screen alone.
