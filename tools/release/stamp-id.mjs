@@ -18,11 +18,27 @@
  * passes: a caller that compares against nothing has checked nothing.
  */
 import fs from 'node:fs';
+import path from 'node:path';
 
 /* The one shape. A counter and a content hash are both ids; anything else is not one. */
 export const ID = /^v[0-9a-z]+$/;
-export const CACHE = /prism-static-v([0-9a-z]+)/;
 export const STAMP = /<meta name="build" content="([^"]*)">/;
+
+/* Where a product keeps its id is the product's business, declared in products.json - the same entry
+ * stamp-build.mjs writes through and build-id.py blanks before hashing. This file used to carry PRISM's
+ * field as "the one shape", which read a LUCID tree (const C = "v...") and a CORTEX tree (cortex-v...) as
+ * carrying no id at all: a healthy tree would have read as a defect the first time a caller was pointed
+ * at one, and the FAIL text would have said "no prism-static-v<id> cache name" about a tree that is not
+ * PRISM's. A product with no entry throws, because a reader that cannot find the field must not answer
+ * "no id" - those are different sentences and only one of them is about the product. */
+const here = path.dirname(new URL(import.meta.url).pathname);
+const products = JSON.parse(fs.readFileSync(path.join(here, 'products.json'), 'utf8'));
+
+export function buildSpec(product) {
+  const spec = products && products[product] && products[product].web && products[product].web.build;
+  if (!spec || !spec.regex) throw new Error(`products.json has no web.build.regex for ${product}, so where its build id lives is unknown`);
+  return spec;
+}
 
 export function idFromPage(html) {
   const m = STAMP.exec(String(html || ''));
@@ -30,15 +46,17 @@ export function idFromPage(html) {
   return ID.test(m[1]) ? m[1] : null;
 }
 
-export function idFromSw(source) {
-  const m = CACHE.exec(String(source || ''));
-  return m ? 'v' + m[1] : null;
+export function idFromSw(source, product = 'prism') {
+  const m = new RegExp(buildSpec(product).regex).exec(String(source || ''));
+  if (!m) return null;
+  const v = String(m[1]).replace(/^v/, '');
+  return ID.test('v' + v) ? 'v' + v : null;
 }
 
-export function idFromCacheName(value) {
+export function idFromCacheName(value, product = 'prism') {
   const s = String(value || '');
-  const m = CACHE.exec(s);
-  if (m) return 'v' + m[1];
+  const m = new RegExp(buildSpec(product).regex).exec(s);
+  if (m) { const v = String(m[1]).replace(/^v/, ''); return ID.test('v' + v) ? 'v' + v : null; }
   return ID.test(s.trim()) ? s.trim() : null;
 }
 
@@ -57,22 +75,24 @@ async function main() {
   const page = pick('--page');
   const sw = pick('--sw');
   const cacheName = pick('--cache-name');
+  const product = pick('--product') || 'prism';
   if (!page && !sw && !cacheName) {
-    console.error('usage: stamp-id.mjs --page FILE|URL | --sw FILE|URL | --cache-name STRING');
+    console.error('usage: stamp-id.mjs --page FILE|URL | --sw FILE|URL | --cache-name STRING [--product NAME]');
     process.exit(2);
   }
   let id = null;
   let what = '';
   try {
     if (page) { what = page; id = idFromPage(await read(page)); }
-    else if (sw) { what = sw; id = idFromSw(await read(sw)); }
-    else { what = cacheName; id = idFromCacheName(cacheName); }
+    else if (sw) { what = sw; id = idFromSw(await read(sw), product); }
+    else { what = cacheName; id = idFromCacheName(cacheName, product); }
   } catch (e) {
     console.error(`FAIL: could not read ${what}: ${e.message}`);
     process.exit(1);
   }
   if (!id) {
-    const shape = page ? 'carries no <meta name="build"> with an id in it' : sw ? 'carries no prism-static-v<id> cache name' : 'carries no build id';
+    const field = (() => { try { const b = buildSpec(product); return `${b.file} carries no line matching ${b.regex}`; } catch (e) { return e.message; } })();
+    const shape = page ? 'carries no <meta name="build"> with an id in it' : sw ? field : 'carries no build id';
     console.error(`FAIL: ${what} ${shape}`);
     process.exit(1);
   }

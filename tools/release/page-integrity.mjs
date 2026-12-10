@@ -41,9 +41,13 @@ console.log(`inline scripts: ${scripts.length} compiled, ${bad} broken`);
 
 /* The id's shape lives in tools/release/stamp-id.mjs, not in a pattern here: this file read the cache
    name as vNNN and reported a v92be51a build as disagreeing with a cache name that in fact matched. */
-const swId = idFromSw(sw);
-if (!swId) { console.error('FAIL: the service worker has no prism-static-v<id> cache name'); failed++; }
-else console.log(`service worker cache: prism-static-${swId}`);
+/* The product's own field, from products.json: this runs on PRISM's tree today (deploy-prism.sh,
+   prism-page-integrity.yml, pre-push-consistency.sh all pass prism/desk-src/app), but the reader no longer
+   assumes PRISM, so pointing it at another product reads that product's field instead of reporting that a
+   healthy tree carries no build id. */
+const swId = idFromSw(sw, 'prism');
+if (!swId) { console.error('FAIL: the service worker carries no line matching products.json prism web.build.regex'); failed++; }
+else console.log(`service worker cache: v${swId.replace(/^v/, '')}`);
 /* The build stamp: the source tree must carry the placeholder, so nobody can hardcode a number that drifts
    the first time the cache name moves; a directory about to be deployed must carry the build it is. */
 {

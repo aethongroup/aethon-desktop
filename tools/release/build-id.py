@@ -26,6 +26,26 @@ import hashlib, json, os, re, sys, urllib.request
 # number travels with the id: the stamp records it, and a comparison across two of them is not a drift.
 ID_DEF = 2
 
+# Every product's id-bearing field, straight from products.json: {file, regex}. Read once, here, so the
+# derivation and the stamp cannot disagree about where a product keeps its build id.
+def _build_fields():
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        products = json.load(open(os.path.join(here, "products.json"), encoding="utf-8"))
+    except Exception:
+        return []
+    out = []
+    for name, body in products.items():
+        if not isinstance(body, dict):
+            continue
+        spec = (body.get("web") or {}).get("build") or {}
+        if spec.get("file") and spec.get("regex"):
+            out.append({"product": name, "file": spec["file"], "regex": spec["regex"]})
+    return out
+
+
+BUILD_FIELDS = _build_fields()
+
 
 def tree_id(webdir, definition=None):
     """The id of the bytes in a web tree: a hash of every file, with the id-bearing fields blanked."""
@@ -57,14 +77,20 @@ def tree_id(webdir, definition=None):
     h = hashlib.sha256()
     for rel, path in sorted(files):
         data = open(path, "rb").read()
-        if rel == "sw.js":
-            data = re.sub(rb'const C\s*=\s*"[^"]*"', b'const C = "vID"', data)
-            # CORTEX names its cache 'cortex-vXXXXXXX'; the stamp writes that name, so hashing it as
-            # written would make the id depend on itself.
-            data = re.sub(rb"const CACHE = 'cortex-v[0-9a-z]*'", b"const CACHE = 'cortex-vID'", data)
-            # PRISM writes its cache name without spaces and with the id inside it, so the derivation has to
-            # blank that field too - otherwise the id would be hashing the value it is about to write.
-            data = re.sub(rb'const CACHE="prism-static-v[0-9a-z]*"', b'const CACHE="prism-static-vID"', data)
+        # The id-bearing field is blanked wherever a product declares one, using that product's own file
+        # and regex from products.json - the same entry stamp-build.mjs writes through. This used to be
+        # three literals here, one per product, which worked exactly until a fourth product arrived: a
+        # tree whose field shape is not in this list would be hashed WITH the id it is about to be
+        # overwritten with, so the id would depend on itself, the second stamp would disagree with the
+        # first, and nothing would fail.
+        for _spec in BUILD_FIELDS:
+            if _spec["file"] != rel:
+                continue
+            _re = re.compile(_spec["regex"].encode("utf-8"))
+            def _blank(m):
+                whole = m.group(0)
+                return whole[:m.start(1) - m.start(0)] + b"vID" + whole[m.end(1) - m.start(0):]
+            data = _re.sub(_blank, data)
         if rel == "index.html":
             data = re.sub(rb'(<meta name="(?:build|lucid-build)" content=")[^"]*(")', rb"\1vID\2", data)
             # Only this origin's own assets: a ?v= on another origin names that file's version, and
