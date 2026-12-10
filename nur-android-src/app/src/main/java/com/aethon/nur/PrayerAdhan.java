@@ -100,7 +100,13 @@ public final class PrayerAdhan {
      * prayer arriving, and NOT MEASURED is not the same as works.
      */
     static void playNow(Context ctx, String sound) {
-        String s = (sound == null || sound.isEmpty()) ? "assets/www/audio/012004.mp3" : sound;
+        // No default sound here: the old default was a Quran ayah file, which let a test "play the
+        // adhan" with something that is not one. The caller names the adhan or nothing plays.
+        if (sound == null || sound.isEmpty()) {
+            Log.i(TAG, "adhan now: no sound named, nothing played");
+            return;
+        }
+        String s = sound;
         Intent svc = new Intent(ctx, AdhanService.class);
         svc.putExtra(KEY_NEXT_SOUND, s);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

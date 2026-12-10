@@ -723,9 +723,40 @@ echo "--- the adhan fires with the app closed"
 # trigger that fires the adhan path the moment it is asked - the foreground service, the audio focus,
 # the player - and the proof is the player's own clock: two position readings that moved. A service
 # that starts and plays nothing cannot pass as a played adhan.
+# 11 Dec: this row used to start the service on assets/www/audio/012004.mp3, which is surah 12 ayah 4,
+# and passed on the player's clock moving. The app had no adhan at all (audio/adhan.mp3 was a 404 and the
+# page never called the alarm bridge) and the row still said "PASS: the adhan played". A clock is not an
+# ear, and a recitation is not an adhan. So the sound under test is the one the page itself declares as
+# its default, read out of the APK, and the row fails when there is none or when it is a Quran ayah.
+ADHAN_JSON=$(unzip -p "$APK" assets/www/adhan.json 2>/dev/null || true)
+ADHAN_FILE=$(printf '%s' "$ADHAN_JSON" | python3 -c '
+import sys, json
+try:
+    d = json.load(sys.stdin)
+    dflt = d.get("default")
+    hit = [a for a in d.get("adhans", []) if a.get("id") == dflt]
+    print(hit[0]["file"] if hit else "")
+except Exception:
+    print("")
+' 2>/dev/null || true)
+ADHAN_OK=1
+if [ -z "$ADHAN_FILE" ]; then
+  echo "FAIL: the APK carries no default adhan (assets/www/adhan.json is missing, unreadable or names no default), so there is no adhan to play"
+  fail "the app ships no adhan"; ADHAN_OK=0
+elif printf '%s' "$ADHAN_FILE" | grep -Eq '(^|/)[0-9]{6}\.mp3$'; then
+  echo "FAIL: the default adhan is $ADHAN_FILE, which is a Quran ayah file (surah+ayah), not an adhan"
+  fail "the default adhan is a recitation"; ADHAN_OK=0
+elif ! unzip -l "$APK" 2>/dev/null | awk '{print $4}' | grep -qx "assets/www/$ADHAN_FILE"; then
+  echo "FAIL: adhan.json names $ADHAN_FILE but the APK does not carry assets/www/$ADHAN_FILE"
+  fail "the default adhan file is not in the APK"; ADHAN_OK=0
+else
+  echo "the default adhan the page declares: $ADHAN_FILE ($(unzip -l "$APK" | awk -v f="assets/www/$ADHAN_FILE" '$4==f{print $1}') bytes in the APK)"
+fi
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
-adb shell am start -n "$ACT" --ez nur_adhan_now true --es nur_adhan_sound assets/www/audio/012004.mp3 >/dev/null 2>&1 || true
+if [ "$ADHAN_OK" = 1 ]; then
+  adb shell am start -n "$ACT" --ez nur_adhan_now true --es nur_adhan_sound "assets/www/$ADHAN_FILE" >/dev/null 2>&1 || true
+fi
 PLAYED=""
 i=0
 while [ $i -lt 10 ]; do
@@ -763,7 +794,7 @@ if [ -n "$PLAYED" ]; then
   if [ "$N" -ge 2 ]; then
     WALL=$(( LMS - FMS )); MOVE=$(( LP - FP ))
     if [ "$WALL" -gt 0 ] && [ "$MOVE" -ge $(( (WALL + 1) / 2 )) ]; then
-      echo "PASS: the adhan played - the player's clock moved ${MOVE}ms (${FP}ms at ${FTS} to ${LP}ms at ${LTS}) while ${WALL}ms of wall time passed"
+      echo "PASS: the declared default adhan ($ADHAN_FILE) played in the app's service - the player's clock moved ${MOVE}ms (${FP}ms at ${FTS} to ${LP}ms at ${LTS}) while ${WALL}ms of wall time passed"
     else
       echo "FAIL: the adhan service started but its clock did not keep up with the wall clock: ${FP}ms at ${FTS} to ${LP}ms at ${LTS}, so ${MOVE}ms of position in ${WALL}ms of time"
       fail "the adhan did not play"
