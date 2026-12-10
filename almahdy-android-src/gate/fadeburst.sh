@@ -27,6 +27,11 @@
 # /sdcard/frames-fade/ready appears once the watch has started, which is when the launch may be
 # issued: a burst that starts after the fade line has nothing to photograph.
 #
+# The app writes one of two lines into the marker: "fade start at=" when it holds a cover of its own,
+# and "reveal start at=" when the platform splash is the opening screen and the reveal is the window
+# manager's. Either is the moment this burst wants - the instant the app asks for its reveal - so the
+# watch accepts both, and what SurfaceFlinger says 300 ms later is the reveal's own row.
+#
 # usage: sh /sdcard/fadeburst.sh [frames]
 N=${1:-4}
 D=/sdcard/frames-fade
@@ -54,7 +59,7 @@ while :; do
   if [ -f $M ]; then
     while read -r ln; do SEEN="$ln"; done < $M
   fi
-  case "$SEEN" in *"fade start at="*) break ;; esac
+  case "$SEEN" in *" start at="*) break ;; esac
   i=$((i + 1))
   NOW=$(nowms)
   [ $((NOW - T0)) -lt 8000 ] || break
@@ -62,13 +67,14 @@ while :; do
 done
 NOW=$(nowms)
 printf '%s\n' "$SEEN" > $D/log.txt
-if ! printf '%s\n' "$SEEN" | grep -q "fade start at="; then
+if ! printf '%s\n' "$SEEN" | grep -q " start at="; then
   echo "fadeburst: no fade marker after $((NOW - T0)) ms of watching and $i look(s); nothing was photographed"
   echo "fadeburst: the marker held: ${SEEN:-<empty>}"
   echo "fadeburst: the app writes it only when /sdcard/Android/data/com.aethon.almahdy/files/fade-enabled exists"
   exit 0
 fi
 echo "fadeburst: fade marker seen after $((NOW - T0)) ms of watching, $i look(s) in"
+M0=$NOW
 printf '%s\n' "$SEEN"
 # SurfaceFlinger's own frame timeline for the splash layer, read at the instant the app asks for its
 # reveal. The splash's exit is what a person watches when the app holds no cover of its own, and no
@@ -77,7 +83,15 @@ printf '%s\n' "$SEEN"
 # clock, whatever the camera can do. The layer is only in the list while it exists, which is why this is
 # read here and not after the burst.
 SFL=$(dumpsys SurfaceFlinger --list 2>/dev/null | grep -i splash | head -1)
-echo "fadeburst: splash layer at $(nowms) ms: ${SFL:-none in SurfaceFlinger's list}"
+SFC=$(nowms)
+SFD=$((SFC - M0))
+echo "fadeburst: splash layer at $SFC ms: ${SFL:-none in SurfaceFlinger's list}"
+# The list is read inside dumpsys, which costs a few hundred ms here, so the number below is the
+# moment the answer was in hand, not the moment it was asked for: "no splash layer by N ms after the
+# reveal" is a bound, and the gate says it in those words. Written to the device as well as printed,
+# so the evidence can tell "looked and found none" from "never looked".
+echo "fadeburst: the splash check ran $SFD ms after the app asked for its reveal"
+printf 'check_ms_after_reveal=%s\nlayer=%s\n' "$SFD" "${SFL:-none}" > $D/sfcheck.txt
 if [ -n "$SFL" ]; then
   dumpsys SurfaceFlinger --latency "$SFL" 2>/dev/null > $D/sf.txt
   echo "fadeburst: $(grep -c . $D/sf.txt 2>/dev/null || echo 0) line(s) of the splash timeline written"

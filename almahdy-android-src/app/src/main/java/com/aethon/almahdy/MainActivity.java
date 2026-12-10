@@ -282,15 +282,35 @@ public class MainActivity extends Activity {
         // The sheet that holds the screen until the page has drawn is the
         // launch surface itself, not a flat fill: the mark stays where it was
         // instead of disappearing for the length of the page load.
-        cover = new View(this);
         // The cover is the same layer-list as the starting window: the mark at
         // 83 dp of ink on the fill. Both Android surfaces carry that same 83 dp,
         // because the platform's own splash icon comes to 83 dp on every phone
         // and a cover that followed the short side would pop at the hand-over.
-        cover.setBackgroundResource(R.drawable.launch_background);
-        root.addView(cover, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT));
+        //
+        // It is only needed where there is no platform splash to hold. From Android 12 the platform's
+        // splash is the app's opening screen - the same fill, the same mark - it is held until the page
+        // draws, and its exit is the window transition the system runs. A cover on top of that would be
+        // a second opening screen that can only fade by animating on this thread, and at launch this
+        // thread is inside the WebView's construction and its first draws: the watchdog measured 320 ms
+        // there and two stalls of 340 and 321 ms inside performDraw (run 48441535608), which is exactly
+        // where the cover's 180 ms fade was asked for and could not run.
+        //
+        // The cover is the symptom and the block is the disease: run 48444087140 put 454 ms of
+        // WebViewChromium.init at createWeb (MainActivity.java:221) on the main thread at 722 ms of the
+        // launch. This buys Android 12 and newer and leaves API 30 and below exactly as they are - the
+        // same block sits behind the same cover there, and the span will still read long on those
+        // phones. The durable fix is to build the WebView off the main thread, or before the reveal
+        // rather than during it, and it is not this change.
+        if (Build.VERSION.SDK_INT < 31) {
+            cover = new View(this);
+            cover.setBackgroundResource(R.drawable.launch_background);
+            root.addView(cover, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT));
+        } else {
+            Log.i(TAG, "reveal: no cover on this API level - the platform splash is the opening screen,"
+                    + " it is held until the page draws, and the system's window transition is the reveal");
+        }
         web.loadUrl(SITE);
         /* The gate's console probe: `am start ... --ez aethon_console_probe true` makes the wrapper
            call console.log inside the page's own JS context. A page that prints nothing on its own
@@ -973,7 +993,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void noteFadeStartForInstrument(final long atMs) {
+    private void noteMomentForInstrument(final String what, final long atMs) {
         if (!fadeMarkerArmed) {
             return;
         }
@@ -988,7 +1008,7 @@ public class MainActivity extends Activity {
                     java.io.FileOutputStream out =
                             new java.io.FileOutputStream(new java.io.File(dir, "fade-marker.txt"), true);
                     try {
-                        out.write(("fade start at=" + atMs + "\n").getBytes("UTF-8"));
+                        out.write((what + atMs + "\n").getBytes("UTF-8"));
                     } finally {
                         out.close();
                     }
@@ -1102,6 +1122,17 @@ public class MainActivity extends Activity {
         final View c = cover;
         cover = null;
         if (c == null) {
+            // No cover on this API level: the platform splash is the opening screen, it is held until
+            // the page draws, and letting go of it is the system's own window transition. The instant
+            // is still logged and still written to the gate's marker file, because it is the moment the
+            // app asks for its reveal on every API level - the burst watches for it either way, and
+            // what it finds 300 ms later (a splash layer still in SurfaceFlinger's list, or none) is
+            // the reveal's own row. Without this line the instrument would have nothing to watch and
+            // would report a launch it never saw.
+            final long revealAt = SystemClock.elapsedRealtime();
+            Log.i(TAG, "reveal: the platform splash is released ms=" + (SystemClock.uptimeMillis() - createdMs)
+                    + " clock=elapsedRealtime at=" + revealAt);
+            noteMomentForInstrument("reveal start at=", revealAt);
             return;
         }
         // The platform splash is released on this same instant - shouldKeepOnScreen() returns
@@ -1128,7 +1159,7 @@ public class MainActivity extends Activity {
         Log.i(TAG, "cover fade starts ms=" + (SystemClock.uptimeMillis() - createdMs)
                 + " duration=" + coverFadeMs
                 + " clock=elapsedRealtime at=" + fadeAt);
-        noteFadeStartForInstrument(fadeAt);
+        noteMomentForInstrument("fade start at=", fadeAt);
         // The fade belongs to the compositor, not to this thread.
         // A ramp posted frame by frame from here draws only when this thread delivers a frame, and at
         // launch this thread is loading the page. Run 48314334372 asked for the fade on the same

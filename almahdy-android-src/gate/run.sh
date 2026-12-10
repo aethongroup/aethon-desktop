@@ -142,15 +142,23 @@ verdict() {  # verdict [state] [exit code]
     return 0
   fi
   VERDICT_PRINTED=1
-  local pass red cnr
+  local pass red cnr cnm na
   pass=$(grep -c '^PASS|' "$ROWS" 2>/dev/null || true)
   red=$(grep -c '^FAIL|' "$ROWS" 2>/dev/null || true)
   cnr=$(grep -c '^COULD-NOT-RUN|' "$ROWS" 2>/dev/null || true)
+  # Two more states, counted the same way as the others and neither of them a pass. COULD-NOT-MEASURE
+  # is a row this machine cannot resolve: the instrument ran and the number is below what it can see,
+  # so it keeps the run off green exactly as a could-not-run row does. NOT APPLICABLE is a row that
+  # does not describe this device at all - the app runs no opening animation of its own from Android
+  # 12 - and it is printed and counted rather than dropped, because a row deleted is a row nobody
+  # reads, and this one says which device shape it stopped applying to.
+  cnm=$(grep -c '^COULD-NOT-MEASURE|' "$ROWS" 2>/dev/null || true)
+  na=$(grep -c '^NOT APPLICABLE|' "$ROWS" 2>/dev/null || true)
   # grep -c prints 0 for "no line matched" and nothing at all when the file cannot be read, so an
   # empty count is not "none": it is a verdict that cannot be counted. Defaulting it to 0 would report
   # a run as green on the strength of a file nobody could read, which is a comparison decided by a
   # default nobody chose. It stops and says so instead.
-  if [ -z "$pass" ] || [ -z "$red" ] || [ -z "$cnr" ]; then
+  if [ -z "$pass" ] || [ -z "$red" ] || [ -z "$cnr" ] || [ -z "$cnm" ] || [ -z "$na" ]; then
     VERDICT_STATE=FAILED
     echo "VERDICT: FAILED - the row register could not be read, so this run's rows cannot be counted and nothing about it is known. The register was $ROWS: $(ls -l "$ROWS" 2>&1 | head -1)"
     return 0
@@ -168,6 +176,8 @@ verdict() {  # verdict [state] [exit code]
       state=FAILED
     elif [ "$cnr" -gt 0 ]; then
       state=COULD-NOT-RUN
+    elif [ "$cnm" -gt 0 ]; then
+      state=COULD-NOT-MEASURE
     elif [ "$QUARANTINE" = "1" ]; then
       state=QUARANTINED
     else
@@ -175,7 +185,7 @@ verdict() {  # verdict [state] [exit code]
     fi
   fi
   VERDICT_STATE=$state
-  echo "--- every row this run judged ($pass passed, $red failed, $cnr could not run)"
+  echo "--- every row this run judged ($pass passed, $red failed, $cnr could not run, $cnm could not be measured, $na not applicable)"
   sed 's/|/ - /' "$ROWS" 2>/dev/null | sed 's/^/  /' || true
   case "$state" in
     PASS)
@@ -184,6 +194,8 @@ verdict() {  # verdict [state] [exit code]
       echo "VERDICT: FAILED - $red red row(s), $cnr could-not-run row(s), $pass passed. Every row is listed above with its own state, so one failure is not read as eleven." ;;
     COULD-NOT-RUN)
       echo "VERDICT: COULD-NOT-RUN - $cnr row(s) could not be measured on this machine, $pass passed and $red failed. This is not a pass: a row nothing could measure is a row nobody knows." ;;
+    COULD-NOT-MEASURE)
+      echo "VERDICT: COULD-NOT-MEASURE - $cnm row(s) this machine cannot resolve, $pass passed, $red failed, $cnr could not run, $na not applicable. Not a pass: each of those rows says above what it could not measure and with what numbers, and none of them was dropped to make this green." ;;
     QUARANTINED)
       echo "VERDICT: QUARANTINED - $pass row(s) passed, $red failed, $cnr could not run, and the timing rows this machine could not support are named above. Neither a pass nor a failure; a run on a quiet machine decides them." ;;
   esac
@@ -710,6 +722,8 @@ while [ "$REC_STOP_WAITS" -lt 60 ]; do
 done
 echo "record: the recorder stopped on its own after ${REC_STOP_WAITS} second(s) of waiting"
 adb shell cat /sdcard/sr.txt 2>/dev/null | tr -d '\r' | sed 's/^/record: /' || true
+mkdir -p ev
+adb shell cat /sdcard/sr.txt 2>/dev/null | tr -d '\r' > ev/start-recording-device.txt || true
 adb pull /sdcard/start.mp4 /tmp/start.mp4 > /tmp/rec-pull.txt 2>&1 || true
 tr -d '\r' < /tmp/rec-pull.txt | sed 's/^/record: /' || true
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-rec-log.txt 2>/dev/null || true
@@ -718,7 +732,23 @@ rm -f /tmp/rec/*.png /tmp/rec/pts.txt 2>/dev/null || true
 if [ -s /tmp/start.mp4 ]; then
   ffprobe -v error -select_streams v -show_entries frame=pts_time -of csv=p=0 /tmp/start.mp4 > /tmp/rec/pts.txt 2>/tmp/rec/ffprobe.txt || true
   ffmpeg -loglevel error -i /tmp/start.mp4 -vsync 0 -y /tmp/rec/f%04d.png >/tmp/rec/ffmpeg.txt 2>&1 || true
-  echo "record: $(ls /tmp/rec/f*.png 2>/dev/null | wc -l | tr -d ' ') frame(s) read out of $(stat -c%s /tmp/start.mp4) bytes of recording"
+  mkdir -p ev
+  REC_PNGS=$(ls /tmp/rec/f*.png 2>/dev/null | wc -l | tr -d ' ')
+  echo "record: ${REC_PNGS} frame(s) read out of $(stat -c%s /tmp/start.mp4) bytes of recording"
+  # The recording itself, and what its readers said about it, go into the evidence. The gate could say
+  # "0 frames" and nothing else, and that left the reason to whoever read the log: run 48444087140's
+  # file was 279244 bytes for 10 s at 8 Mbps asked - 223 kbps, about 3 percent - with the recorder
+  # stopped cleanly at its own limit and no error printed. So "closed rather than killed" was necessary
+  # and is not sufficient, and the next run answers no-moov / no-packets / encoder-refused from the
+  # file instead of from a hypothesis.
+  cp /tmp/start.mp4 ev/start-recording.mp4 2>/dev/null || true
+  head -12 /tmp/rec/ffprobe.txt 2>/dev/null | sed 's/^/record: ffprobe: /' || true
+  head -12 /tmp/rec/ffmpeg.txt 2>/dev/null | sed 's/^/record: ffmpeg: /' || true
+  cp /tmp/rec/ffprobe.txt ev/start-recording-ffprobe.txt 2>/dev/null || true
+  cp /tmp/rec/ffmpeg.txt ev/start-recording-ffmpeg.txt 2>/dev/null || true
+  cp /tmp/rec/pts.txt ev/start-recording-pts.txt 2>/dev/null || true
+  REC_BYTES=$(stat -c%s /tmp/start.mp4 2>/dev/null || echo 0)
+  REC_KBPS=$(( REC_BYTES * 8 / (RECORD_SECONDS * 1000) ))
   python3 almahdy-android-src/gate/launch-record.py /tmp/rec /tmp/rec/pts.txt /tmp/almahdy-rec-log.txt --evidence ev > /tmp/rec-out.txt 2>&1 || REC_RC=$?
   cat /tmp/rec-out.txt
   REC_PAINT=$(sed -n 's/.*RESULT paint_ms=\([-0-9]*\).*/\1/p' /tmp/rec-out.txt | tail -1)
@@ -728,7 +758,7 @@ if [ -s /tmp/start.mp4 ]; then
   case "$REC_RC" in
     0) row PASS "the recorded launch: the page's content arrives ${REC_PAINT} ms after the launch surface and the cover's hand-over spans ${REC_HAND} ms, read from ${REC_FRAMES} frames at ${REC_STEP} ms per frame - so neither number is finer than ${REC_STEP} ms, and a launch wants 20-plus frames rather than this" ;;
     1) row FAIL "the recorded launch measured a launch surface to page of ${REC_PAINT} ms and a cover hand-over of ${REC_HAND} ms, read from ${REC_FRAMES} frames at ${REC_STEP} ms per frame (so the resolution is ${REC_STEP} ms); the lines above say which of the two is out" ;;
-    *) row COULD-NOT-RUN "the recording could not settle the launch: the reason is printed above, and the strip's own rows stay as the record of what was on screen" ;;
+    *) row COULD-NOT-RUN "the recording could not settle the launch: ${REC_BYTES} bytes came back for ${RECORD_SECONDS} s asked at 8 Mbps, which is ${REC_KBPS} kbps, and ${REC_PNGS} frame(s) were read out of it. What its readers said is printed above and the file is kept in ev/, and the strip's own rows stay as the record of what was on screen" ;;
   esac
 else
   row COULD-NOT-RUN "no recording came back from the device, so the launch surface and the fade were not measured at the device's own frame rate"
@@ -786,6 +816,23 @@ echo "fade ramp: $FADE_STEPS step(s) logged, spread ${FADE_STEP_SPREAD:-UNREADAB
 # timestamps of the frames it presented for a layer, in its own clock, whatever the recorder manages.
 # This run is a measurement, not a verdict: it prints what SurfaceFlinger says about the splash layer
 # and keeps it in ev/, and no row is judged from it until the numbers have been read once.
+# Whether the app holds an opening surface of its own, read once from its own log. From Android 12 it
+# does not: the platform splash is the opening screen, it is held until the page draws, and the reveal
+# is the window manager's own window transition. Three rows below depend on which of those two worlds
+# this run is in, so it is decided once here and each of them says which world it judged.
+NO_COVER=$(grep -c 'reveal: no cover on this API level' /tmp/almahdy-cold-log.txt 2>/dev/null || true)
+[ -n "$NO_COVER" ] || NO_COVER=UNREADABLE
+case "$NO_COVER" in
+  1) echo "reveal: the app holds no cover on this API level - the platform splash is the opening screen and the window manager's transition is the reveal" ;;
+  0) echo "reveal: the app holds a cover of its own and fades it out over the page" ;;
+  *) echo "reveal: the app's log could not be read, so whether it holds a cover is unknown (${NO_COVER})" ;;
+esac
+# What the burst found when it looked at SurfaceFlinger's layer list, and how long after the app asked
+# for its reveal it looked. That is a bound on the system's own transition, and on this machine it is
+# the only thing that can be said about it.
+BURST_COST=$(sed -n 's/^burst: screencap costs \(.*\) here, so .*/\1/p' /tmp/fadeburst.txt 2>/dev/null | tail -1 || true)
+SF_CHECK_MS=$(sed -n 's/^fadeburst: the splash check ran \([0-9][0-9]*\) ms after.*/\1/p' /tmp/fadeburst.txt 2>/dev/null | tail -1 || true)
+SF_LAYER=$(sed -n 's/^fadeburst: splash layer at [0-9][0-9]* ms: \(.*\)$/\1/p' /tmp/fadeburst.txt 2>/dev/null | tail -1 || true)
 echo "--- the splash layer, as SurfaceFlinger saw it"
 SF_LIST=$(adb shell "dumpsys SurfaceFlinger --list" 2>/dev/null | tr -d '\r' || true)
 printf '%s\n' "$SF_LIST" | grep -iE 'splash|almahdy' | head -20 | sed 's/^/sf: /' || true
@@ -830,6 +877,22 @@ rm -rf /tmp/frames-first
 mv /tmp/frames /tmp/frames-first 2>/dev/null || true
 mkdir -p ev/frames-first && cp /tmp/frames-first/*.png ev/frames-first/ 2>/dev/null || true
 echo "evidence: $(ls ev/frames-first/*.png 2>/dev/null | wc -l) first-launch frames kept in ev/frames-first"
+# The launch before this one is the burst's own, and a cold start asks for the camera and the
+# microphone again. Run 48444087140 left a GrantPermissionsActivity owning the screen and all 40 frames
+# of this strip were refused for it. The grants are already held, so the harness re-asserts them
+# non-interactively and clears any window left over, and says what it found and what it did.
+FOCUS2=$(adb shell "dumpsys window | grep -m1 mCurrentFocus" 2>/dev/null | tr -d '\r' || true)
+echo "strip: focus before the second launch: ${FOCUS2:-UNREADABLE}"
+case "$FOCUS2" in
+  *GrantPermissionsActivity*)
+    adb shell "pm grant $PKG android.permission.CAMERA" >/dev/null 2>&1 || true
+    adb shell "pm grant $PKG android.permission.RECORD_AUDIO" >/dev/null 2>&1 || true
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    sleep 2
+    FOCUS2B=$(adb shell "dumpsys window | grep -m1 mCurrentFocus" 2>/dev/null | tr -d '\r' || true)
+    echo "strip: a permission window held the screen before the second launch; both grants were re-asserted and the window cleared, focus now: ${FOCUS2B:-UNREADABLE}"
+    ;;
+esac
 STRIP2_T0=$(adb shell 'date +"%m-%d %H:%M:%S"' 2>/dev/null | tr -d '\r' || true)
 echo "strip: second capture window starts at ${STRIP2_T0:-UNREADABLE}"
 ACT="$ACT" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || true
@@ -867,7 +930,21 @@ esac
 # a fail-fast gate that fails at its first instrument leaves every instrument behind it unmeasured,
 # and the same run has to be spent again to learn anything else. The numbers are the same numbers,
 # read from the same lines; only the order of the assertions changed, and the run still ends red.
-if [ "$ANIM_SCALES" = "zero" ]; then
+# On this API level the app holds no cover, so there is no app-side hand-over to time and the reveal
+# is the window manager's. The row does not go away with the cover: it is judged on the one thing this
+# machine can see about the system's reveal - whether the platform splash was still in SurfaceFlinger's
+# layer list when the burst looked. A bound and not a length, and it can still go red: a splash layer
+# still listed means the reveal is stalled with nothing of the app's own to blame for it.
+if [ "$NO_COVER" = "1" ]; then
+  in_front || fail "the app is not the window in front after the reveal"
+  if [ -z "${SF_CHECK_MS:-}" ] || [ -z "${SF_LAYER:-}" ]; then
+    row COULD-NOT-MEASURE "the app holds no cover on this API level, so the reveal is the window manager's, and this run has no splash check from SurfaceFlinger to judge it by - neither the reveal's length nor even its bound was measured here"
+  elif [ "$SF_LAYER" = "none in SurfaceFlinger's list" ]; then
+    row PASS "the platform splash was gone from SurfaceFlinger's layer list by ${SF_CHECK_MS} ms after the app asked for its reveal, so the reveal is not stalled on this machine. Gone by ${SF_CHECK_MS} ms is a bound, not a length: the splash's last presented frame was not read, and no frame of the burst could land inside a fade this machine cannot photograph"
+  else
+    row FAIL "the platform splash layer was still in SurfaceFlinger's list ${SF_CHECK_MS} ms after the app asked for its reveal (${SF_LAYER}): the reveal is stalled, and on this API level there is no cover of the app's own to blame for it"
+  fi
+elif [ "$ANIM_SCALES" = "zero" ]; then
   # The span is the whole point of this run. The ramp replaced an Animator precisely so that
   # animator_duration_scale could not scale the fade, so this is the run that proves it - with the
   # same 120 to 400 ms window as default mode, not a looser one. A span that comes back near 21 ms
@@ -912,18 +989,29 @@ awk '/cover ramp frame/ {
        if (maxg > 100) exit 2;
        exit 0;
      }' /tmp/almahdy-cold-log.txt || FADE_TRACE_RC=$?
+if [ "$NO_COVER" = "1" ]; then
+  # Not a 0 that means "we stopped looking": on this API level there is no animation of the app's own
+  # to log a frame of, and the row names the animation that replaced it instead of reading 0 steps as
+  # a fade that never advanced.
+  row NOT APPLICABLE "on this API level the app runs no opening animation of its own: the reveal is the window manager's window transition, so there are no ramp frames to judge. The 0 step(s) logged above mean 'this build animates nothing here', not 'the animation never advanced'"
+else
 case "$FADE_TRACE_RC" in
   0) row PASS "the fade's own animation frames span 120 to 400 ms with no gap over 100 ms between them" ;;
   1) row FAIL "the fade's animation frames do not span 120 to 400 ms: the span printed above is what the animation actually ran, not what it asked for" ;;
   2) row FAIL "the fade's animation frames span the right time but one gap between them is over 100 ms, which is the main thread holding the animation: the cover sat still and then jumped" ;;
   *) row COULD-NOT-RUN "the app logged fewer than two animation frames for the fade, so the fade was not seen running and nothing here is a pass" ;;
 esac
+fi
+if [ "$NO_COVER" = "1" ]; then
+  row COULD-NOT-MEASURE "no photograph of the hand-over exists on this machine and none can: the app holds no cover on this API level, so it asks for no fade, and the burst's own frames cost ${BURST_COST:-UNREADABLE} ms each against a 180 ms fade. The reveal's visibility is unmeasured here - not skipped, not softened, and not a pass"
+else
 case "$FADE_VERDICT" in
   0) row PASS "the cover faded, and a frame of the burst began its capture inside the fade on the app's own clock" ;;
   2) row COULD-NOT-RUN "the app's fade lasted longer than 0 ms, but the burst's frames cost more than the fade did, so no frame could land inside it - the fade's existence is the app's own log, its visibility is not measured" ;;
   3) row COULD-NOT-RUN "the app never logged both ends of the fade, so there was nothing to time" ;;
   *) fail "the cover was cut instead of faded: the app's own two log lines put the fade at 0 ms or less" ;;
 esac
+fi
 sleep 4
 
 # Android's own "Viewing full screen" panel is not the app: clear it so the
@@ -1503,5 +1591,6 @@ verdict auto 0
 case "$VERDICT_STATE" in
   FAILED) exit 1 ;;
   COULD-NOT-RUN) exit 3 ;;
+  COULD-NOT-MEASURE) exit 3 ;;
   *) exit 0 ;;
 esac
