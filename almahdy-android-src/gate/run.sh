@@ -598,6 +598,14 @@ echo "instruments: fade-enabled and stall-enabled written into the app's externa
 # defaulted-input-ok: an unset GATE_ONLY is the whole gate, which is what every dispatch before this
 # one runs; it is a mode switch, never a value standing in for a measurement
 GATE_ONLY=${GATE_ONLY:-}
+# The site this run is measuring. The workflow passes SITE for every dispatch; a run that does not is
+# the live store, which is what every dispatch before this one measured. Two checks below used to
+# compare a hardcoded production URL, and run 48529591502 went red on both ("the app never reported
+# loading the store site", "back did not land on the store's first page") for a staging page that had
+# loaded perfectly - a red that names the product and is about the harness.
+SITE=${SITE:-https://almahdy-store.pages.dev}
+SITE_HOST=${SITE#http://}; SITE_HOST=${SITE_HOST#https://}; SITE_HOST=${SITE_HOST%/}
+echo "site under test: $SITE_HOST"
 if [ "$GATE_ONLY" = "content-ready" ]; then
   echo "GATE_ONLY=content-ready: the cold-start strip, its frames, the main-thread probe, the second launch's strip, the burst, the camera, the keyboard and the rest are NOT run. Only the opening's two directions are."
   adb shell pm grant "$PKG" android.permission.CAMERA >/dev/null 2>&1 || true
@@ -1924,7 +1932,7 @@ fi
 
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-launch-log.txt 2>/dev/null || true
 tail -6 /tmp/almahdy-launch-log.txt || true
-grep -q "loaded=https://almahdy-store.pages.dev" /tmp/almahdy-launch-log.txt \
+grep -q "loaded=https://${SITE_HOST}" /tmp/almahdy-launch-log.txt \
   || fail "the app never reported loading the store site"
 row PASS "$(inp "launch log:read")" "the app loaded the store site"
 
@@ -2007,7 +2015,7 @@ if ! grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/almahdy-b
 fi
 grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/almahdy-back-log2.txt \
   || fail "the back button did not walk the page history"
-grep -qE " +${PID} +${PID} I ALMAHDY : history=https://almahdy-store.pages.dev/ canBack=false" /tmp/almahdy-back-log2.txt \
+grep -qE " +${PID} +${PID} I ALMAHDY : history=https://${SITE_HOST}/ canBack=false" /tmp/almahdy-back-log2.txt \
   || fail "back did not land on the store's first page"
 row PASS "$(inp "back log:read")" "the back button walked the page history"
 in_front || fail "back left the app"
