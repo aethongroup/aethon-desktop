@@ -14,7 +14,7 @@ name: Gate red reaches a person
 # run that failed.
 on:
   workflow_run:
-    workflows: ["Workflow hygiene"]
+    workflows: ["Workflow hygiene", "Gate rules"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -35,6 +35,7 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REPO: ${{ github.repository }}
       RUN: ${{ github.event.workflow_run.id }}
+      WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
       INPUT_RUN_ID: ${{ inputs.run_id }}
       CONCLUSION: ${{ github.event.workflow_run.conclusion }}
       SHA: ${{ github.event.workflow_run.head_sha }}
@@ -47,7 +48,14 @@ jobs:
           # this repo's own tool-absence check enforces on shell files applies to this block too.
           command -v gh >/dev/null 2>&1 || { echo "FAIL: gh is not on this runner, so a red could not be reported"; exit 1; }
 
-          TITLE='[hygiene] the gate is red'
+          # Which gate this is about. A report has to name its own workflow, or a red in one gate
+          # closes another gate's issue: the title is the key this script searches and comments on.
+          case "${WORKFLOW_NAME:-Workflow hygiene}" in
+            "Workflow hygiene") TAG=hygiene; WF_FILE=workflow-hygiene.yml ;;
+            "Gate rules")       TAG=gate-rules; WF_FILE=gate-rules.yml ;;
+            *) echo "FAIL: this reporter was told about '${WORKFLOW_NAME}', which it has no tag for, so its red would be filed under another gate"; exit 1 ;;
+          esac
+          TITLE="[$TAG] the gate is red"
 
           # A hand-run report names its run. A scheduled one is told by the event. If neither says
           # which run, stop and say so: a report about no run is worse than no report.
@@ -68,7 +76,7 @@ jobs:
             exit 0
           fi
 
-          OPEN=$(gh issue list --repo "$REPO" --state open --search "[hygiene] in:title" --json number -q '.[0].number // empty')
+          OPEN=$(gh issue list --repo "$REPO" --state open --search "[$TAG] in:title" --json number -q '.[0].number // empty')
 
           if [ "$CONCLUSION" = success ]; then
             if [ -n "${OPEN:-}" ]; then
@@ -83,7 +91,7 @@ jobs:
 
           # The streak: consecutive failures, newest first, stopping at the first green. A cancelled
           # run neither extends the streak nor breaks it, because it measured nothing.
-          gh run list --repo "$REPO" --workflow workflow-hygiene.yml --limit 60 --json conclusion -q '.[].conclusion' > /tmp/conclusions.txt
+          gh run list --repo "$REPO" --workflow "$WF_FILE" --limit 60 --json conclusion -q '.[].conclusion' > /tmp/conclusions.txt
           STREAK=0
           while read -r c; do
             if [ "$c" = failure ]; then

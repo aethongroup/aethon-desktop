@@ -1,0 +1,35 @@
+name: Gate rules
+# The rules that are true of every gate live in gate-common/gate-rules.md, and tools/ci/lint-gate-rules.py
+# holds the lanes to it: every lane README points at the list, a numbered rule section is a copy, and a
+# baselined section that disappears fails unless the rule it named reached the list.
+#
+# Why this is its own workflow rather than a job in Workflow hygiene. That workflow cancels in progress on
+# purpose - 199 runs in eight hours against 374 commits, most of them reporting on a tree that had already
+# been replaced - and a cancelled job is a check that measured nothing. For most of the hygiene jobs that is
+# the right trade: the next push runs them again. For this one it is not, because the thing being checked is
+# a file that only changes when someone merges, so a run cancelled by a push from another lane means the
+# merge was never checked at all. On 2026-12-10 the merge landed at 47e2758b, its job passed, and every run
+# after it was cancelled: five in a row, which is a check nobody could rely on.
+#
+# So: its own concurrency group, and it does not cancel. Two python steps, seconds each, so a queue of them
+# is cheap; a cancelled one is not.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: gate-rules-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  gate-rules:
+    name: The gate rules live in one file, and a lane that keeps its own copy says so
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The rule still catches a planted copy, and leaves a pointer alone
+        run: python3 tools/ci/lint-gate-rules.py --self-test
+      - name: Every lane README points at the shared list and carries no rule of its own
+        run: python3 tools/ci/lint-gate-rules.py

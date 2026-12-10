@@ -494,23 +494,7 @@ jobs:
       - name: Every cast in a command argument carries its own parentheses
         run: python3 tools/ci/lint-powershell-casts.py
 
-  # Five lanes kept five copies of the gate rules, and on 2026-12-10 that meant a rule that fired in
-  # one lane did not fire in the next: the same defect was found in three trees within an hour, and two
-  # rows were still open at the end of it (almahdy absent-input, nur defaulted-inputs). The rules now
-  # live in gate-common/gate-rules.md, and later that day the two lanes that kept a numbered rule set
-  # beside their pointer were merged into it as well - seventeen rules and fourteen, including the one
-  # this whole sweep is named for, which the shared list had never carried.
-  #
-  # This is a ratchet, not a report: every lane README must point at the shared list, a numbered rule
-  # section or a heading that names a shared rule without citing it fails, and a baselined section that
-  # disappears fails unless the rule it named reached the list.
-  gate-rules:
-    name: The gate rules live in one file, and a lane that keeps its own copy says so
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - name: The rule still catches a planted copy, and leaves a pointer alone
-        run: python3 tools/ci/lint-gate-rules.py --self-test
-      - name: Every lane README points at the shared list and carries no rule of its own
-        run: python3 tools/ci/lint-gate-rules.py
+  # The gate-rules check is its own workflow (gate-rules.yml) since 2026-12-10, because this workflow
+  # cancels in progress and that made the check uncatchable: five runs in a row cancelled after the merge
+  # it was meant to verify. Everything here still cancels; the one check whose subject is a file that only
+  # changes on a merge does not.
