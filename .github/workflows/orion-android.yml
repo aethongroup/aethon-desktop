@@ -62,6 +62,17 @@ jobs:
       PUBLISH: ${{ inputs.publish || 'false' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
 
       - name: The version comes from the tree, and a dispatch cannot disagree with it
         shell: bash
@@ -704,6 +715,17 @@ jobs:
       {}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
 
       - name: The version this proof looks for is the tree's, not a dispatch default
         shell: bash
@@ -968,6 +990,17 @@ jobs:
       # no checkout the file is not there and the shell says "No such file or directory". The step is gated on
       # a publishing run with a passing updater proof, which is why it had never run before the check found it.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
 
       - name: The tag this gate names is the tree's version
         shell: bash

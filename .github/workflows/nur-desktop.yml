@@ -61,6 +61,17 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
       - name: The fetcher's own planted cases, before it is trusted with a package
         # Three Nur legs refused index.html for a comparison that could never pass, and the same three would
         # have accepted a tree that had drifted. A gate that has only been seen to pass has not been seen to

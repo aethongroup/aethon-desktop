@@ -20,6 +20,17 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
       - name: Get signed APK
         run: |
           curl -fL 'https://drive.usercontent.google.com/download?id=1pDqPjBUKT-QBZJpmrYBZHX5AVR2-XWVe&export=download&confirm=t' -o OMNIVERSE-5.1.0.apk

@@ -710,6 +710,17 @@ jobs:
       # This job asks the feed to rebuild by running tools/release/ask-feed-rebuild.sh, and it had no
       # checkout, so the script was never in the workspace - the same fault that broke Nur's finalize.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
       - uses: actions/download-artifact@v4
         with:
           name: setup-PRISM-141
