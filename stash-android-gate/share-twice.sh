@@ -116,13 +116,20 @@ idle_probe() { # $1 = label -> PASS/FAIL about whether the window stops drawing 
     d=$((f - prev)); total=$((total + d)); seq="$seq $d"; prev=$f
   done
   tail=$(printf '%s\n' $seq | awk '{a[NR]=$1} END{n=NR; if(n<3){print "short"; exit} print (a[n]==0 && a[n-1]==0 && a[n-2]==0) ? "settled" : "drawing"}')
+  # The largest burst this run has produced is carried along and printed in every row, so the ratio
+  # between the observed burst and the bound is visible on the row itself: a build that starts launching
+  # with 22 frames shows it next to the 30, instead of the bound quietly becoming tight and then failing
+  # for a reason that reads like a regression. The bound's own provenance is named in the row as well.
+  [ "$total" -gt "${BURST_MAX:-0}" ] && BURST_MAX=$total
+  BOUND=30
+  PROVENANCE="three times the largest launch burst measured across builds, 10 frames on 1.0.9-test/11"
   note "frames rendered around $label: $prev, so $total frames in 6 s, one-second deltas:$seq ($(focus))"
-  if [ "$total" -gt 30 ]; then
-    fail "the window drew $total frames in 6 s at $label, above the 30-frame bound (three times the largest launch burst measured across builds, 10 frames on 1.0.9-test/11); one-second deltas:$seq"
+  if [ "$total" -gt "$BOUND" ]; then
+    fail "the window drew $total frames in 6 s at $label, above the $BOUND-frame bound ($PROVENANCE), largest burst this run ${BURST_MAX:-$total}; one-second deltas:$seq"
   elif [ "$tail" = settled ]; then
-    pass "the window settled at $label and stayed settled: one-second deltas:$seq, $total frames in 6 s against a 30-frame bound"
+    pass "the window settled at $label and stayed settled: one-second deltas:$seq, $total frames in 6 s against a $BOUND-frame bound ($PROVENANCE), largest burst this run ${BURST_MAX:-$total}"
   else
-    fail "the window kept drawing at $label: one-second deltas:$seq, so the counter never held still for three seconds running, which is why a dump that waits for an idle window never lands"
+    fail "the window kept drawing at $label: one-second deltas:$seq, so the counter never held still for three seconds running, which is why a dump that waits for an idle window never lands; $total frames in 6 s against a $BOUND-frame bound ($PROVENANCE)"
   fi
 }
 
