@@ -513,7 +513,23 @@ def main():
     # with the app's own data behind it. Two runs of this gate already disagreed on the surface, 104 lines
     # against 97, and the larger one was the defect. A verdict is only worth something if it is the same
     # verdict, on the same surface, from both states - so both counts print and a disagreement is a red.
-    st3, ws3 = launch(clear_saved=True)
+    # The switch test leaves the app's own saved choice on fr, and clearing the key from the socket did
+    # not move it: two runs came up fr on launch 3 with saved='fr' after the removal reported nothing. So
+    # the app's own setter puts it back - the same setLang(x, true) the switch test used, which provably
+    # persists, since launch 2 read saved='fr' back off it.
+    p3 = pid_of()
+    if p3:
+        wsc = connect(p3)
+        if wsc:
+            print('launch 3: setting the app back to %s before the cold start -> %s'
+                  % (EXPECT_LANG, ev(wsc, SET_LANG_JS % EXPECT_LANG)))
+            time.sleep(1.5)
+            wsc.close()
+        else:
+            print('launch 3: no devtools socket answered, so the app was not set back to %s' % EXPECT_LANG)
+    else:
+        print('launch 3: nothing was running, so the app was not set back to %s' % EXPECT_LANG)
+    st3, ws3 = launch()
     surf3, lines3 = {}, []
     if ws3:
         try:
