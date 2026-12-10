@@ -1,5 +1,5 @@
 {
- "note": "Frozen findings for lint-pipe-status.py. This list may only shrink.",
+ "note": "Frozen findings for lint-pipe-status.py, matched on file and text with the line as a hint. This list may only shrink.",
  "findings": [
   {
    "file": ".github/workflows/almahdy-android.yml",
@@ -9,19 +9,19 @@
   },
   {
    "file": ".github/workflows/cortex-android-build.yml",
-   "line": 299,
+   "line": 327,
    "text": "\"$APKSIGNER\" verify --print-certs -v \"$APK\" | tee /tmp/certs.txt",
    "why": "the pipeline reads tee's status, not \"$APKSIGNER\"'s"
   },
   {
    "file": ".github/workflows/cortex-android-build.yml",
-   "line": 328,
+   "line": 356,
    "text": "sha256sum \"$APK\" | tee /tmp/apk.sha256",
    "why": "the pipeline reads tee's status, not sha256sum's"
   },
   {
    "file": ".github/workflows/cortex-android-build.yml",
-   "line": 384,
+   "line": 412,
    "text": "|| { echo \"FAIL: the baseline is not an APK zip ($(stat -c%s \"$BASE\") bytes, $(head -c 40 \"$BASE\" | tr -d '\\0' | head -1))\"; exit 1; }",
    "why": "the pipeline reads head's status, not {'s"
   },
@@ -105,13 +105,13 @@
   },
   {
    "file": ".github/workflows/forge-android.yml",
-   "line": 249,
+   "line": 279,
    "text": "python3 tools/release/perm-audit.py \"$APK\" | tee /tmp/perms.txt",
    "why": "the pipeline reads tee's status, not python3's"
   },
   {
    "file": ".github/workflows/forge-android.yml",
-   "line": 264,
+   "line": 294,
    "text": "sha256sum \"$APK\" | tee \"$APK.sha256\"",
    "why": "the pipeline reads tee's status, not sha256sum's"
   },
@@ -135,6 +135,12 @@
   },
   {
    "file": ".github/workflows/forge-desk-1015.yml",
+   "line": 97,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/forge-desk-1015.yml",
    "line": 468,
    "text": "test -n \"$PACKDIR\" || { echo \"FAIL: no i18n directory anywhere under $RES\"; find \"$RES\" -maxdepth 3 -type d | head -20; exit 1; }",
    "why": "the pipeline reads head's status, not {'s"
@@ -146,8 +152,8 @@
    "why": "the pipeline reads head's status, not {'s"
   },
   {
-   "file": ".github/workflows/forge-desk-1015.yml",
-   "line": 97,
+   "file": ".github/workflows/forge-desk-1016.yml",
+   "line": 98,
    "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
    "why": "the pipeline reads head's status, not true)'s"
   },
@@ -164,12 +170,6 @@
    "why": "the pipeline reads head's status, not {'s"
   },
   {
-   "file": ".github/workflows/forge-desk-1016.yml",
-   "line": 98,
-   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
-   "why": "the pipeline reads head's status, not true)'s"
-  },
-  {
    "file": ".github/workflows/forge-desktop2.yml",
    "line": 130,
    "text": "test -f \"$PAGE\" || { echo \"FAIL: the package carries no app/index.html at $PAGE\"; find \"$RES\" -name index.html | head -5; exit 1; }",
@@ -178,18 +178,6 @@
   {
    "file": ".github/workflows/forge-main-source-check.yml",
    "line": 66,
-   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
-   "why": "the pipeline reads head's status, not true)'s"
-  },
-  {
-   "file": ".github/workflows/ident-desk-2224.yml",
-   "line": 73,
-   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
-   "why": "the pipeline reads head's status, not true)'s"
-  },
-  {
-   "file": ".github/workflows/ident-desktop-release.yml",
-   "line": 260,
    "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
    "why": "the pipeline reads head's status, not true)'s"
   },
@@ -267,7 +255,7 @@
   },
   {
    "file": ".github/workflows/lucid-web-deploy.yml",
-   "line": 305,
+   "line": 309,
    "text": "node tools/release/publish-web-release.mjs --product lucid --build \"${BUILD#v}\" --server \"$SERVER\" --version \"$VERSION\" --zip \"/tmp/lucid-$BUILD-web.zip\" --publish-only | tee /tmp/publish.txt",
    "why": "the pipeline reads tee's status, not node's"
   },
@@ -279,7 +267,7 @@
   },
   {
    "file": ".github/workflows/orion-android.yml",
-   "line": 137,
+   "line": 171,
    "text": "sha256sum \"$WWW/index.html\" | tee /tmp/web.sha256",
    "why": "the pipeline reads tee's status, not sha256sum's"
   },
@@ -357,13 +345,13 @@
   },
   {
    "file": ".github/workflows/prism-build-android.yml",
-   "line": 149,
+   "line": 197,
    "text": "test -n \"$ENTRY\" || { echo \"FAIL: the payload carries no app/index.html\"; find /tmp/pl -maxdepth 3 | head -30; exit 1; }",
    "why": "the pipeline reads head's status, not {'s"
   },
   {
    "file": ".github/workflows/prism-build-android.yml",
-   "line": 412,
+   "line": 505,
    "text": "( cd \"$(dirname \"$APK\")\" && sha256sum \"$(basename \"$APK\")\" ) | tee \"$APK.sha256\"",
    "why": "the pipeline reads tee's status, not ('s"
   },
@@ -620,18 +608,6 @@
    "why": "the pipeline reads head's status, not true)'s"
   },
   {
-   "file": ".github/workflows/sentrix-desk-2216.yml",
-   "line": 74,
-   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
-   "why": "the pipeline reads head's status, not true)'s"
-  },
-  {
-   "file": ".github/workflows/sentrix-desk-229.yml",
-   "line": 51,
-   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
-   "why": "the pipeline reads head's status, not true)'s"
-  },
-  {
    "file": ".github/workflows/sentrix-mac-214.yml",
    "line": 33,
    "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
@@ -732,12 +708,6 @@
    "line": 33,
    "text": "shasum -a 256 dist/*.dmg | tee ../Sentrix-macOS.sha256",
    "why": "the pipeline reads tee's status, not shasum's"
-  },
-  {
-   "file": ".github/workflows/sentrix-win-221-preview.yml",
-   "line": 51,
-   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
-   "why": "the pipeline reads head's status, not true)'s"
   },
   {
    "file": ".github/workflows/stash-build.yml",
