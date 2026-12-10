@@ -1,0 +1,79 @@
+name: STASH icons - regenerate the launcher set from the sheet's geometry
+
+# The launcher PNGs are generated, not drawn by hand, and until this workflow existed nothing in the
+# repository could produce them. That is how the set that shipped in 1.0.12 lost its plate boundary:
+# the generator lived outside the repository, so the next person had no source to compare the shipped
+# bytes against, and the boundary - a 4-of-512-unit outline of black at 15% - was simply absent.
+#
+# This runs only when a person asks it to, never on a push, and it commits what the generator wrote, so
+# the bytes in res/ are always the ones the code in tools/make-icon.py makes. It also refuses to commit
+# a set whose plate has no boundary, which is the specific defect it exists to prevent.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  regen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Generate the icon set
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet --disable-pip-version-check pillow
+          python3 stash-android-src/tools/make-icon.py | tee /tmp/icons.txt
+
+      - name: Refuse a set with no plate boundary, or a tile with no shape
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from PIL import Image
+          # The plate boundary is a 0.78%-wide line, so at 48px it is a third of a pixel: it is real,
+          # it is just not opaque. The measurement therefore flattens the tile onto white first and
+          # compares what a person would actually see, instead of requiring an opaque pixel - which is
+          # how the first version of this check passed the set it was written to reject.
+          PLATE_LUMA = (250 + 252 + 251) / 3.0
+          bad = []
+          for dpi, px in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
+              for name in ("ic_launcher.png", "ic_launcher_round.png"):
+                  path = "stash-android-src/app/res/mipmap-%s/%s" % (dpi, name)
+                  im = Image.open(path).convert("RGBA")
+                  w, h = im.size
+                  if w != px or h != px:
+                      bad.append("%s is %dx%d, not %dx%d" % (path, w, h, px, px))
+                      continue
+                  flat = Image.new("RGB", im.size, (255, 255, 255))
+                  flat.paste(im, (0, 0), im)
+                  band = max(2, int(px * 0.10))
+                  darkest = min(sum(flat.getpixel((x, h // 2))) / 3.0 for x in range(band))
+                  if PLATE_LUMA - darkest < 6:
+                      bad.append("%s has no plate boundary: the darkest pixel in its outer tenth reads %.1f, "
+                                 "and the plate reads %.1f" % (path, darkest, PLATE_LUMA))
+                  if im.getpixel((0, 0))[3] != 0:
+                      bad.append("%s has an opaque corner, so the tile has no shape" % path)
+          if bad:
+              for line in bad:
+                  print("FAIL: " + line)
+              raise SystemExit("the generated icon set does not carry the plate boundary this workflow exists to keep")
+          print("PASS: every density carries the plate boundary and a transparent corner")
+          PY
+
+      - name: Commit what changed
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stash-android-src/app/res
+          if git diff --cached --quiet; then
+            echo "PASS: the committed icon set is already the generated one, so there is nothing to commit"
+            exit 0
+          fi
+          git commit -m "STASH icons: the launcher set regenerated from the sheet's geometry, plate boundary included"
+          git push
+          echo "PASS: the generated set is committed"
