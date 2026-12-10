@@ -75,6 +75,26 @@ PROBE = r'''<script>(function(){
         document.body.appendChild(s); var w=textWidth(s); s.remove(); return Math.round(w*100)/100;
       }
       out.guard={tracked:phrase('3px'), plain:phrase('normal')};
+      // The rule that caused this, named at the rule: a monospace stack that WINS on an Arabic
+      // surface. Winning is the condition, not merely matching - input,textarea carries ui-monospace in
+      // the base rule and is overridden under html[lang=ar], so a matching-only scan would go red on a
+      // healthy page. Remove the override and this fires, which is what makes it a check.
+      var mono=/monospace|ui-monospace|menlo|consolas|courier|monaco|sf mono/i, hits=[];
+      for (var si=0; si<document.styleSheets.length; si++){
+        var rules; try{ rules=document.styleSheets[si].cssRules; }catch(e){ continue; }
+        for (var ri=0; ri<rules.length; ri++){
+          var rule=rules[ri];
+          if(!rule.style || !rule.selectorText) continue;
+          var ff=rule.style.fontFamily||rule.style.font||'';
+          if(!mono.test(ff)) continue;
+          var reaches=false;
+          surfaces.forEach(function(pair){ try{
+            if(pair[1].matches(rule.selectorText) && mono.test(getComputedStyle(pair[1]).fontFamily)) reaches=true;
+          }catch(e){} });
+          if(reaches) hits.push({selector:rule.selectorText, font:ff});
+        }
+      }
+      out.monospace=hits;
       var pre=document.createElement('pre'); pre.id='ajr'; pre.textContent=JSON.stringify(out);
       document.body.appendChild(pre); document.title='ajr-done';
     }catch(err){
@@ -122,6 +142,12 @@ for r in served['surfaces']:
     if abs(r['widthWithSpacing'] - r['widthNoSpacing']) > 0.5:
         bad.append('%-12s SPACED      %s widens the word %.2f -> %.2f px' % (r['surface'], r['letterSpacing'], r['widthNoSpacing'], r['widthWithSpacing']))
     print('  %-12s ratio %.3f  spacing %-8s  %s' % (r['surface'], r['ratio'], r['letterSpacing'], r['font']))
+for h in served.get('monospace') or []:
+    bad.append('monospace    RULE REACHES ARABIC TEXT  %s { font-family: %s }' % (h['selector'], h['font']))
+if served.get('monospace'):
+    print('  monospace    %d rule(s) put a monospace face on an Arabic surface' % len(served['monospace']))
+else:
+    print('  monospace    no monospace rule reaches an Arabic surface')
 g = served['guard']
 print('  guard        phrase with 3px tracking %.2f px, plain %.2f px' % (g['tracked'], g['plain']))
 if abs(g['tracked'] - g['plain']) > 0.5:
