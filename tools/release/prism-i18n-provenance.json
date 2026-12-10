@@ -20,29 +20,41 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The failure example:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Images",
+   "at": "2026-12-09"
   }
  },
  "am": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the model returned the English string",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: The certificate:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
  "az": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: The PRISM",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
@@ -54,14 +66,19 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
  "be": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: PRISM has been published",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
@@ -73,7 +90,12 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: I didn’t get out:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: VIDARIS",
    "at": "2026-12-09"
   }
  },
@@ -98,6 +120,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The example failed:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Images",
+   "at": "2026-12-09"
   }
  },
  "bn": {
@@ -120,6 +149,13 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The sample failed.",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photographed",
    "at": "2026-12-09"
   }
  },
@@ -144,6 +180,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample failed:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Images",
+   "at": "2026-12-09"
   }
  },
  "ca": {
@@ -163,24 +206,36 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: The show failed:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Imagined",
    "at": "2026-12-09"
   }
  },
  "ceb": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: The PRISM",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Not in English, but in English.",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: They answered:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Hourglass",
    "at": "2026-12-09"
   }
  },
@@ -205,12 +260,19 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The sample failed:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "image",
+   "at": "2026-12-09"
   }
  },
  "cy": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Customized PRISM",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
@@ -222,7 +284,12 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: The samples are falch:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Tagged with",
    "at": "2026-12-09"
   }
  },
@@ -243,7 +310,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model returned the English string",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Picture",
    "at": "2026-12-09"
   }
  },
@@ -264,14 +338,21 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model returned the English string",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "image is",
    "at": "2026-12-09"
   }
  },
  "el": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: PRISM has been informed",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
@@ -287,22 +368,34 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Failure of samples",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Pictured",
+   "at": "2026-12-09"
   }
  },
  "eo": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
@@ -323,7 +416,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: The show failed.",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Images",
    "at": "2026-12-09"
   }
  },
@@ -348,29 +448,41 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The Failed Example:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Pictured",
+   "at": "2026-12-09"
   }
  },
  "eu": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
  "fa": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Prism is on.",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
@@ -385,6 +497,13 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Examples that failed:",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Pictured",
    "at": "2026-12-09"
   }
  },
@@ -409,6 +528,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The example failed:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Pictured",
+   "at": "2026-12-09"
   }
  },
  "fr": {
@@ -432,12 +558,17 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Failure of the sample",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
   }
  },
  "fy": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: PRISM is up to date",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
@@ -449,24 +580,34 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: The Mistake:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Defeated",
    "at": "2026-12-09"
   }
  },
  "ga": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: This is an amaryllis on it.",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: “God is the God of the world, and He is the God of the world.”",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: About the Amaryllis:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
@@ -487,7 +628,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model returned the English string",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Images are",
    "at": "2026-12-09"
   }
  },
@@ -501,12 +649,17 @@
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: (تيْحي أَمثَان سُورِيُويْتو)",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Nothing to do with",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
@@ -527,24 +680,34 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Sample has downloaded:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Hentai",
    "at": "2026-12-09"
   }
  },
  "haw": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
@@ -569,6 +732,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The Failed Example:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Pictured",
+   "at": "2026-12-09"
   }
  },
  "hi": {
@@ -588,7 +758,12 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model returned the English string",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
@@ -613,6 +788,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The sample failed:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "picture",
+   "at": "2026-12-09"
   }
  },
  "ht": {
@@ -632,7 +814,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: A missing sample:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Images of",
    "at": "2026-12-09"
   }
  },
@@ -653,14 +842,21 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model returned the English string",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Pictured",
    "at": "2026-12-09"
   }
  },
  "hy": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the model returned the English string",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
@@ -672,7 +868,12 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: He made a mistake.",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
@@ -697,12 +898,19 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The failed sample:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Pictured",
+   "at": "2026-12-09"
   }
  },
  "ig": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: PRISM transformers",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
@@ -714,7 +922,12 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Rate of speed:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Drawing",
    "at": "2026-12-09"
   }
  },
@@ -739,6 +952,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Examples of failure:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Pictured",
+   "at": "2026-12-09"
   }
  },
  "it": {
@@ -758,7 +978,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: The failed champion:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Imagined",
    "at": "2026-12-09"
   }
  },
@@ -783,6 +1010,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The sample failed:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Imagined",
+   "at": "2026-12-09"
   }
  },
  "ka": {
@@ -802,14 +1036,21 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photographer",
    "at": "2026-12-09"
   }
  },
  "kk": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Primary Prism",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
@@ -821,41 +1062,58 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Yippidy yi yi yippity yay.",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
  "km": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: PRISM is installed",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Features of unsuccessful:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The image",
    "at": "2026-12-09"
   }
  },
  "kn": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: PRISM Application",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: And then the following:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
@@ -880,56 +1138,78 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The failed sample:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Imagined",
+   "at": "2026-12-09"
   }
  },
  "ku": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
  "ky": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
  "la": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
@@ -950,7 +1230,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: and failed:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Picture of",
    "at": "2026-12-09"
   }
  },
@@ -964,12 +1251,17 @@
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Unresolved categories:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: 2nd",
    "at": "2026-12-09"
   }
  },
@@ -994,6 +1286,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The example was unsuccessful:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The image",
+   "at": "2026-12-09"
   }
  },
  "lv": {
@@ -1013,14 +1312,21 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model returned the English string",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The image",
    "at": "2026-12-09"
   }
  },
  "mg": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: The PRISM is developed.",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
@@ -1032,7 +1338,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: The failure is:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photographs",
    "at": "2026-12-09"
   }
  },
@@ -1053,7 +1366,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model returned the English string",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "picture",
    "at": "2026-12-09"
   }
  },
@@ -1074,7 +1394,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model returned the English string",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Picture is",
    "at": "2026-12-09"
   }
  },
@@ -1095,7 +1422,12 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Not rated:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Drawing",
    "at": "2026-12-09"
   }
  },
@@ -1120,12 +1452,17 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Examples of failure:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Reply",
+   "at": "2026-12-09"
   }
  },
  "ms": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: PRISM is now packed",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
@@ -1141,39 +1478,56 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Failure of sample:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Imagined",
+   "at": "2026-12-09"
   }
  },
  "mt": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
  "my": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: English page page page page page page page page page page",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Without copyright:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Tagged with",
    "at": "2026-12-09"
   }
  },
@@ -1194,7 +1548,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: and failure:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photographed",
    "at": "2026-12-09"
   }
  },
@@ -1219,6 +1580,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample has failed:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Imagined",
+   "at": "2026-12-09"
   }
  },
  "no": {
@@ -1242,22 +1610,34 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Examples that failed:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "image",
+   "at": "2026-12-09"
   }
  },
  "ny": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
@@ -1282,6 +1662,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample error:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Images",
+   "at": "2026-12-09"
   }
  },
  "pl": {
@@ -1301,7 +1688,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model returned the English string",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "image",
    "at": "2026-12-09"
   }
  },
@@ -1322,7 +1716,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model returned the English string",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photography",
    "at": "2026-12-09"
   }
  },
@@ -1343,7 +1744,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model returned the English string",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Images",
    "at": "2026-12-09"
   }
  },
@@ -1364,7 +1772,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model returned the English string",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "image is",
    "at": "2026-12-09"
   }
  },
@@ -1385,24 +1800,36 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: The pattern failed:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Imagined",
    "at": "2026-12-09"
   }
  },
  "rw": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
@@ -1423,7 +1850,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: The model is wrong:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photographed",
    "at": "2026-12-09"
   }
  },
@@ -1444,7 +1878,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Results of failure:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "The picture",
    "at": "2026-12-09"
   }
  },
@@ -1469,6 +1910,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The sample failed:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "image",
+   "at": "2026-12-09"
   }
  },
  "sl": {
@@ -1488,48 +1936,65 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model returned the English string",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Picture",
    "at": "2026-12-09"
   }
  },
  "sm": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
  "sn": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
  "so": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: PRISM can be used",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
@@ -1541,7 +2006,12 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Requirements for women:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Tagged with",
    "at": "2026-12-09"
   }
  },
@@ -1566,6 +2036,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Examples of failure:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Imagined",
+   "at": "2026-12-09"
   }
  },
  "sr": {
@@ -1585,7 +2062,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Oracle failed to:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Pictured",
    "at": "2026-12-09"
   }
  },
@@ -1610,12 +2094,19 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample failed with:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "image",
+   "at": "2026-12-09"
   }
  },
  "sw": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: PRISM is published",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
@@ -1631,56 +2122,78 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Examples of failure:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photographs",
+   "at": "2026-12-09"
   }
  },
  "ta": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Download with PRISM.",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: They don’t have the power to do it, they’re going to see the world.",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: The Loss of Cyclone:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: The Order",
    "at": "2026-12-09"
   }
  },
  "te": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
  "tg": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation unavailable",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model produced no value for this locale",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
@@ -1705,6 +2218,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Failed Examples:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photographs",
+   "at": "2026-12-09"
   }
  },
  "tl": {
@@ -1724,7 +2244,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: The samples are not:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Photographer",
    "at": "2026-12-09"
   }
  },
@@ -1749,6 +2276,11 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Sample has failed:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: painting",
+   "at": "2026-12-09"
   }
  },
  "uk": {
@@ -1768,7 +2300,14 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model returned the English string",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Images",
    "at": "2026-12-09"
   }
  },
@@ -1789,14 +2328,21 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "the model returned the English string",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Pictured",
    "at": "2026-12-09"
   }
  },
  "uz": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Prism o’z o’z.",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
@@ -1808,7 +2354,12 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: O’Z O’Z O’Z O’Z O’Z",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
    "at": "2026-12-09"
   }
  },
@@ -1833,12 +2384,19 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The failure sample:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Images are",
+   "at": "2026-12-09"
   }
  },
  "xh": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: PRISM launched",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
@@ -1850,31 +2408,41 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Products available:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Writing",
    "at": "2026-12-09"
   }
  },
  "yi": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: PRISM is administered",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Tagged as: ubiquitous ubiquitous ubiquitous",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: and failure:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: The child",
    "at": "2026-12-09"
   }
  },
  "yo": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Prism advanced",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
@@ -1886,7 +2454,12 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Filed to:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Warranty",
    "at": "2026-12-09"
   }
  },
@@ -1911,6 +2484,13 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The sample failed:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Pictured",
+   "at": "2026-12-09"
   }
  },
  "zh-TW": {
@@ -1934,12 +2514,19 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "The sample failed:",
    "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "@cf/meta/m2m100-1.2b",
+   "back_translation": "Pictured",
+   "at": "2026-12-09"
   }
  },
  "zu": {
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: PRISM established",
+   "reason": "declared fallback",
    "at": "2026-12-09"
   },
   "Language pack unavailable, showing English": {
@@ -1951,7 +2538,34 @@
   },
   "Sample failed: ": {
    "source": "fallback",
-   "reason": "back-translation lost the meaning: Related sample:",
+   "reason": "declared fallback",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation lost the meaning: Drawing",
+   "at": "2026-12-09"
+  }
+ },
+ "index": {
+  "PRISM was updated": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Language pack unavailable, showing English": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
+   "at": "2026-12-09"
+  },
+  "Image": {
+   "source": "fallback",
+   "reason": "back-translation unavailable",
+   "at": "2026-12-09"
+  },
+  "Sample failed: ": {
+   "source": "fallback",
+   "reason": "the model produced no value for this locale",
    "at": "2026-12-09"
   }
  }

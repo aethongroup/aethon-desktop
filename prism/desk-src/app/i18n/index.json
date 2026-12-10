@@ -203,5 +203,9 @@
   "zh-CN": "中文 (中国)",
   "zh-TW": "中文 (台湾)",
   "zu": "isiZulu"
- }
+ },
+ "Image": "Image",
+"PRISM was updated": "PRISM was updated",
+"Language pack unavailable, showing English": "Language pack unavailable, showing English",
+"Sample failed: ": "Sample failed: "
 }

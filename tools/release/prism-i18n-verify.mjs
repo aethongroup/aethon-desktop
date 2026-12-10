@@ -35,6 +35,10 @@ const CHECKS = [
   { key: 'Language pack unavailable, showing English',
     test: (t) => ['language', 'pack', 'unavail', 'not avail', 'english', 'show', 'display', 'missing']
       .filter((w) => t.toLowerCase().includes(w)).length >= 2 },
+  { key: 'Image',
+    /* A media tile's label. The value may be a short word or an abbreviation, so the test accepts any of
+       the words a back-translation of "image" lands on, in the scripts the packs use. */
+    test: (t) => /imag|photo|picture|bild|imagen|immagine|obraz|изображ|תמונה|صورة|תמונה|画像|이미지|รูป|gambar|afbeelding|billede|kuva/i.test(t) },
   { key: 'Sample failed: ',
     test: (t) => /sample|example|demo/i.test(t) && /fail|error|not work|could not|unsuccess/i.test(t) },
 ];
