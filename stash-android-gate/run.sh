@@ -492,6 +492,66 @@ else
   else
     unmeasured "a file could not be put in the app's download folder before the over-install, so whether the upgrade keeps an existing file was not measured: $(tail -2 ev/upgrade-push.txt | tr '\n' ' ')"
   fi
+  # ---- the queue the published build itself fills ---------------------------------------------
+  # The seeded file above tests the update path. It does not test the app's own bookkeeping, and the
+  # bookkeeping is what a person actually has: a queue of things they asked for. So the published
+  # build is asked to download something this emulator can really reach - a plain https file, no site
+  # that bot-walls the runner - and the queue it writes is read off the device before the over-install
+  # and again after it. The row is captured while the download is still live, because a download in
+  # flight when an update lands is the state an update is most likely to lose; a row that had already
+  # cleared itself would prove nothing either way.
+  #
+  # The queue lives in SharedPreferences, so it is read from the app's own data directory, which needs
+  # root on the emulator. When root is not available that is NOT MEASURED with that reason, never a
+  # pass: a queue nobody could read is not a queue that survived.
+  V4_URL='https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_5MB.mp4'
+  V4_PREFS_MODE=unread
+  prefsread() { # $1 = label -> ev/prefs-$1.txt; echoes root or noroot
+    adb root >/dev/null 2>&1 || true
+    sleep 2
+    adb wait-for-device >/dev/null 2>&1 || true
+    if adb shell id 2>/dev/null | grep -q 'uid=0'; then
+      adb shell "cat /data/data/$PKG/shared_prefs/*.xml 2>&1" | tr -d '\r' > "ev/prefs-$1.txt" 2>&1
+      printf 'root'
+    else
+      printf 'noroot'
+    fi
+  }
+  adb shell am start -W -n "$PKG/$ACT" > ev/v4-start.txt 2>&1 || true
+  sleep 6
+  ui upgrade-v4-home
+  V4_FIELD=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-upgrade-v4-home.xml 2>/dev/null | head -1)
+  if [ -z "$V4_FIELD" ]; then
+    unmeasured "the published build showed no URL field (dump state $(dump_state "$UI_DUMP_TRUSTED")), so a download could not be started on it and whether its queue survives an update was not measured"
+  else
+    B=$(printf '%s' "$V4_FIELD" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+    set -- $B
+    adb shell input tap "$(( ($1 + $3) / 2 ))" "$(( ($2 + $4) / 2 ))"; sleep 2
+    adb shell input text "$V4_URL"; sleep 2
+    ui upgrade-v4-url
+    V4_BTN=$(grep -o 'text="[^"]*"' ev/ui-upgrade-v4-url.xml 2>/dev/null | sed 's/text="//;s/"$//' | grep -iE 'download|تحميل|fetch|grab|formats|get formats' | grep -viE '^paste$' | head -1)
+    if [ -z "$V4_BTN" ]; then
+      unmeasured "the published build showed no button whose text reads as download, so its queue was never given anything and whether the queue survives an update was not measured"
+    else
+      tap_text ev/ui-upgrade-v4-url.xml "$V4_BTN" >/dev/null 2>&1 || true
+      for i in 1 2 3 4 5 6 7 8; do
+        sleep 5
+        V4_PREFS_MODE=$(prefsread "v4-$i")
+        [ "$V4_PREFS_MODE" = root ] || break
+        grep -qF "$V4_URL" "ev/prefs-v4-$i.txt" 2>/dev/null && break
+      done
+      if [ "$V4_PREFS_MODE" != root ]; then
+        unmeasured "the app's stored preferences could not be read (root is not available on this emulator, adb shell id did not report uid=0), so the queue the published build wrote was not read and its survival was not measured"
+      elif grep -lqF "$V4_URL" ev/prefs-v4-*.txt 2>/dev/null; then
+        cp "$(grep -lF "$V4_URL" ev/prefs-v4-*.txt 2>/dev/null | tail -1)" ev/prefs-v4-before.txt 2>/dev/null || true
+        V4_QUEUE_BEFORE=yes
+        note "the published build wrote the item into its stored queue: $(grep -o 'name="queue"[^<]*' ev/prefs-v4-before.txt 2>/dev/null | cut -c1-200)"
+      else
+        V4_QUEUE_BEFORE=no
+        unmeasured "the published build started a download but nothing in its stored preferences named $V4_URL after 40 s, so its queue was not read and whether the queue survives an update was not measured"
+      fi
+    fi
+  fi
   echo "=== install the new APK over it"
   adb install -r "$APK" > ev/install.txt 2>&1
   sed 's/^/  /' ev/install.txt
@@ -515,6 +575,28 @@ else
       fail "the file that was in the download folder before the over-install has different bytes after it ($UP_NAME, $UP_BEFORE -> $UP_AFTER)"
     else
       pass "the upgrade kept the file that was in the download folder before it ($UP_NAME, sha256 $UP_AFTER unchanged across the over-install)"
+    fi
+  fi
+  if [ "${V4_QUEUE_BEFORE:-no}" = yes ]; then
+    V4_PREFS_MODE=$(prefsread v4-after)
+    if [ "$V4_PREFS_MODE" != root ]; then
+      unmeasured "the app's stored preferences could not be read after the over-install (root is not available), so whether the published build's queue survived was not measured"
+    elif grep -qF "$V4_URL" ev/prefs-v4-after.txt 2>/dev/null; then
+      pass "the queue row the published build wrote for $V4_URL is still in the app's stored preferences after the over-install"
+    else
+      fail "the queue row the published build wrote for $V4_URL is gone from the app's stored preferences after the over-install, so this upgrade loses the queue a person had"
+    fi
+    V4_KEYS_BEFORE=$(grep -o 'name="[a-zA-Z_]*"' ev/prefs-v4-before.txt 2>/dev/null | sort -u)
+    V4_LOST=""
+    for k in $V4_KEYS_BEFORE; do
+      grep -qF "$k" ev/prefs-v4-after.txt 2>/dev/null || V4_LOST="$V4_LOST $k"
+    done
+    if [ -n "$V4_KEYS_BEFORE" ] && [ -z "$V4_LOST" ]; then
+      pass "every preference the published build had stored is still stored after the over-install ($(printf '%s' "$V4_KEYS_BEFORE" | grep -c . ) key(s))"
+    elif [ -n "$V4_LOST" ]; then
+      fail "the over-install dropped stored preferences:$V4_LOST"
+    else
+      unmeasured "no preference keys were read before the over-install, so nothing could be compared"
     fi
   fi
   # The installed file read back off the device: that certificate is the one Android accepted, which is
