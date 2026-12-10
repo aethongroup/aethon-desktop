@@ -57,6 +57,24 @@ check "the window list cannot be read" 2 "unread unread unread unread" "4242" "n
 # A first read that fails, then the instrument dies: still nothing decided, still not a pass.
 check "one bad read, then nothing readable" 2 "out unread unread unread" "4242" "nothing was decided" "the app is in front"
 
+# The assertion the row now carries, planted so it is seen to refuse: a read that prints our package in
+# the focus line and still decides not-in-front is the instrument contradicting itself, and that is a
+# could-not-measure, never a verdict on the app. Run 48503790849 printed exactly that four times and the
+# row failed anyway, so the case that reproduces it belongs here.
+CASES=$((CASES+1))
+echo "  case: a read prints our package and still says not-in-front"
+out=$(
+  focus_read() { FOCUS_READ=yes; FOCUS_WHY=; FOCUS_LINE="mCurrentFocus=Window{fa17701 u0 $PKG/$PKG.MainActivity}"; return 1; }
+  proc_pid() { printf '4242'; }
+  left_app "planted" 4
+); rc=$?
+printf '%s\n' "$out" | sed 's/^/    /'
+bad=""
+[ "$rc" = 2 ] || bad="verdict $rc, wanted 2"
+case "$out" in *"INSTRUMENT FAULT"*) ;; *) bad="${bad:+$bad; }the row did not name the instrument fault" ;; esac
+case "$out" in *"com.aethon.nur"*) ;; *) bad="${bad:+$bad; }the reading it contradicted itself about was not printed" ;; esac
+if [ -n "$bad" ]; then FAILS=$((FAILS+1)); echo "  -> FAIL ($bad)"; else echo "  -> ok (verdict $rc)"; fi
+
 echo "--- $CASES planted cases, $FAILS wrong"
 if [ "$FAILS" -ne 0 ]; then
   echo "VERDICT FAIL [back row] $FAILS of $CASES planted cases read wrong"

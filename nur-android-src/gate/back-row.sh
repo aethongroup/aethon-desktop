@@ -28,6 +28,12 @@
 
 # No separate focus_line read any more: the message and the verdict must come from the same dump, or the
 # row can print the app in front while deciding it left. FOCUS_LINE is set by in_front from the dump it judged.
+# The package under test. gate.sh sets this before sourcing this file; the planted test sources it on its
+# own, and an unbound variable inside the decision that says whether the app left is the same class of
+# fault as a value defaulted to a plausible one. It is named once, here, with Nur's package as the
+# default a caller may override.
+: "${PKG:=com.aethon.nur}"
+
 focus_line() { printf '%s' "${FOCUS_LINE:-}"; }
 focus_read() { in_front; }        # 0 in front, 1 not in front; sets FOCUS_READ and FOCUS_WHY
 proc_pid() { adb shell pidof "$PKG" 2>/dev/null | tr -d '\r'; }

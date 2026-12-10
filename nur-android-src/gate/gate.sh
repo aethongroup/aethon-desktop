@@ -121,10 +121,10 @@ in_front() {
   # front - and the header of back-row.sh had described that same failure as already fixed. A comment
   # that names an intention is not a fix; this assertion is, because the line the row prints is now
   # the line the row judges, matched literally, with no regex and no space to get wrong.
+  # Only the focused-window line decides. A match anywhere in the dump is not the same fact: the dump
+  # names every window the app owns, so a package string found in a non-focused line said "in front"
+  # for an app that was behind. The planted cases caught that within the hour, which is what they are for.
   if printf '%s\n' "$FOCUS_LINE" | grep -qF "$PKG/"; then FOCUS_EVAL=1; return 0; fi
-  if printf '%s\n' "$dump" | grep -qF "mCurrentFocus=" && printf '%s\n' "$dump" | grep -qF "$PKG/"; then
-    FOCUS_EVAL=1; return 0
-  fi
   FOCUS_EVAL=0; return 1
 }
 # 0 all pass, 1 a row failed, 3 a row could not be measured. A could-not-measure is not a pass and
