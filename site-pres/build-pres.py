@@ -239,6 +239,7 @@ def variant_js(js, v):
     js = js.replace('"/install/"', 'PB+"/install/"')
     js = js.replace('href = B ? (B.href || "/") : "/"', 'href = B ? (B.href || PB+"/") : PB+"/"')
     js = js.replace('href = "/";', 'href = PB+"/";')
+    js = js.replace('"/api/install/rows?product="', '"https://datumhq.pages.dev/api/install/rows?product="')
     return js
 
 def wrap(page, v):
