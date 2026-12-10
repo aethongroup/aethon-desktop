@@ -17,8 +17,10 @@ elapsed() { echo "+$(( $(date +%s) - T0 ))s"; }
 # for fifteen, which is how a gate stops being run.
 adb_t() { timeout "${ADB_TIMEOUT:-90}" "$ADB" "$@"; }
 FAILS=0
+UNMEAS=0
 mkdir -p "$OUT"
 fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
+unmeasured() { echo "NOT MEASURED: $*"; UNMEAS=$((UNMEAS+1)); }
 note() { echo "  $*"; }
 # A frame that came back empty is not a photograph of the app: absence of the gate's own input is a FAIL.
 shot() {
@@ -69,13 +71,26 @@ adb_t shell wm size reset; adb_t shell wm density reset
 
 echo "=== 6. crashes"; elapsed
 adb_t logcat -d > "$OUT/logcat.txt" 2>/dev/null
-if grep -qE "FATAL EXCEPTION|ANR in $PKG" "$OUT/logcat.txt"; then
-  grep -nE "FATAL EXCEPTION|ANR in $PKG" "$OUT/logcat.txt" | head -5 | sed 's/^/  /'
-  fail "the log carries a crash or ANR"
+# Only the app's own lines can be a crash. "ANR in $PKG" already names the package; "FATAL EXCEPTION" does
+# not, and on 2026-12-10 the PRISM gate printed a Google Play Services process's exception and its ENOENT
+# as the app's own root cause for an app whose process had never existed.
+. "$(dirname "$0")/logcat-attribution.sh"
+app_lines "$OUT/logcat.txt" "$OUT/app-lines.txt" "$PKG" "$ADB"
+if grep -qE "FATAL EXCEPTION|ANR in $PKG" "$OUT/app-lines.txt"; then
+  grep -nE "FATAL EXCEPTION|ANR in $PKG" "$OUT/app-lines.txt" | head -5 | sed 's/^/  /'
+  fail "the log carries a crash or ANR from $PKG"
+elif [ ! -s "$OUT/app-lines.txt" ]; then
+  SURF=$(surface_errors "$OUT/logcat.txt")
+  if [ "${SURF:-0}" -gt 0 ]; then
+    unmeasured "$PKG wrote no line at all in this window and the guest logged $SURF colour-buffer/surface error(s), so the emulator could not draw and no crash was measured"
+  else
+    unmeasured "$PKG wrote no line at all in this window, so whether it crashed was not measured"
+  fi
 else
-  note "no FATAL EXCEPTION, no ANR in the log"
+  note "no FATAL EXCEPTION, no ANR in the app's own $(wc -l < "$OUT/app-lines.txt" | tr -d ' ') line(s)"
 fi
 
 echo "=== summary"; elapsed
 if [ "$FAILS" -gt 0 ]; then echo "RESULT: $FAILS check(s) failed"; exit 1; fi
+if [ "$UNMEAS" -gt 0 ]; then echo "RESULT: COULD-NOT-RUN - $UNMEAS check(s) could not be measured, so nothing is claimed about this build"; exit 3; fi
 echo "RESULT: no check failed. The screenshots are the evidence."
