@@ -79,7 +79,11 @@ _missing=""
 for _f in $(jq -r '.desktop_files | keys[]' /tmp/manifest.json); do
   [ -e "/tmp/p/$_f" ] || _missing="$_missing $_f"
 done
-test -z "$_missing" || { echo "FAIL: the payload manifest names files the desktop tarball does not carry:$_missing"; exit 1; }
+test -z "$_missing" || { echo "FAIL: the payload manifest names files the desktop tarball does not carry:$_missing";
+  echo "  what is in /tmp/p:"; ls -la /tmp/p 2>&1 | head -8;
+  echo "  what the tarball holds:"; tar tzf /tmp/payload.tar.gz 2>&1 | head -6;
+  echo "  the manifest keys:"; jq -r '.desktop_files | keys[]' /tmp/manifest.json | head -6;
+  exit 1; }
 echo "payload tarball carries every one of the $(jq -r '.desktop_files | keys | length' /tmp/manifest.json) file(s) the manifest names"
 rm -rf work/www && cp -a /tmp/p/www work/www
 # The payload's package.json is the only copy of what ships. Until now a second copy inside
