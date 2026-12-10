@@ -156,6 +156,50 @@
    "hy": {
     "value": "Մասին",
     "back": "About"
+   },
+   "hy-AM": {
+    "value": "Մասին",
+    "back": "About"
+   },
+   "ja": {
+    "value": "について",
+    "back": "About"
+   },
+   "jw": {
+    "value": "Mengenai",
+    "back": "About"
+   },
+   "ka": {
+    "value": "შესახებ",
+    "back": "About"
+   },
+   "kk": {
+    "value": "Туралы",
+    "back": "About"
+   },
+   "km": {
+    "value": "អំពី",
+    "back": "About"
+   },
+   "km-KH": {
+    "value": "អំពី",
+    "back": "About"
+   },
+   "kn": {
+    "value": "ಬಗ್ಗೆ",
+    "back": "About"
+   },
+   "kn-IN": {
+    "value": "ಬಗ್ಗೆ",
+    "back": "About"
+   },
+   "ko": {
+    "value": "정보",
+    "back": "Information"
+   },
+   "ku": {
+    "value": "Derbarê",
+    "back": "About"
    }
   },
   "App Runtime": {
@@ -218,6 +262,42 @@
    "hy": {
     "value": "Ծրագրի աշխատաժամանակ",
     "back": "Program runtime"
+   },
+   "hy-AM": {
+    "value": "Ծրագրի աշխատաժամանակ",
+    "back": "Program runtime"
+   },
+   "ja": {
+    "value": "アプリ実行環境",
+    "back": "Application Runtime Environment"
+   },
+   "jw": {
+    "value": "Wektu App",
+    "back": "Time App"
+   },
+   "ka": {
+    "value": "აპლიკაციის გაშვება",
+    "back": "Run Application"
+   },
+   "kk": {
+    "value": "Әплікация орындағышы",
+    "back": "Application runner"
+   },
+   "kn": {
+    "value": "ಅಪ್ಲಿಕೇಶನ್ ರನ್‌ಟೈಮ್",
+    "back": "Application Runtime"
+   },
+   "kn-IN": {
+    "value": "ಅಪ್ಲಿಕೇಶನ್ ರನ್‌ಟೈಮ್",
+    "back": "Application Runtime"
+   },
+   "ko": {
+    "value": "앱 실행 환경",
+    "back": "Application Runtime Environment"
+   },
+   "ku": {
+    "value": "Demjimêra Apê",
+    "back": "Timer App"
    }
   },
   "Asr": {
@@ -288,6 +368,42 @@
    "hy": {
     "value": "Ակտիվացնել/Կասեցնել",
     "back": null
+   },
+   "hy-AM": {
+    "value": "Ակտիվացնել/Կասեցնել",
+    "back": null
+   },
+   "ja": {
+    "value": "音声認識",
+    "back": null
+   },
+   "ka": {
+    "value": "აქტიურია/არ არის აქტიური",
+    "back": null
+   },
+   "kk": {
+    "value": "Актіў/Жойылған",
+    "back": null
+   },
+   "km": {
+    "value": "បន្ទាប់ពីស្រាប់",
+    "back": null
+   },
+   "km-KH": {
+    "value": "បន្ទាប់ពីស្រាប់",
+    "back": null
+   },
+   "kn": {
+    "value": "ಅಸ್ರ್",
+    "back": null
+   },
+   "kn-IN": {
+    "value": "ಅಸ್ರ್",
+    "back": null
+   },
+   "ko": {
+    "value": "음성인식",
+    "back": null
    }
   },
   "Attach file": {
@@ -354,6 +470,34 @@
    "hy": {
     "value": "Ներբեռնել ֆայլ",
     "back": "Download file"
+   },
+   "hy-AM": {
+    "value": "Ներբեռնել ֆայլ",
+    "back": "Download file"
+   },
+   "ja": {
+    "value": "ファイルを添付する",
+    "back": "Attach file"
+   },
+   "jw": {
+    "value": "Lampirke Berkas",
+    "back": "Attach File"
+   },
+   "ka": {
+    "value": "ფაილის მიკერება",
+    "back": "File merging"
+   },
+   "kk": {
+    "value": "Файл жүктеу",
+    "back": "Download file"
+   },
+   "ko": {
+    "value": "파일 첨부",
+    "back": "Attach file"
+   },
+   "ku": {
+    "value": "Pêvekê bijêre",
+    "back": "View details"
    }
   },
   "Aurora": {
@@ -423,6 +567,42 @@
    },
    "hy": {
     "value": "Ավրորա",
+    "back": "Aurora"
+   },
+   "hy-AM": {
+    "value": "Ավրորա",
+    "back": "Aurora"
+   },
+   "ja": {
+    "value": "オーロラ",
+    "back": "Aurora"
+   },
+   "ka": {
+    "value": "ავრორა",
+    "back": "Aurora"
+   },
+   "kk": {
+    "value": "Аурора",
+    "back": "Aurora"
+   },
+   "km": {
+    "value": "អូរ៉ូរ៉ា",
+    "back": "Aurora"
+   },
+   "km-KH": {
+    "value": "អូរ៉ូរ៉ា",
+    "back": "Aurora"
+   },
+   "kn": {
+    "value": "ಔರೋರಾ",
+    "back": "Aurora"
+   },
+   "kn-IN": {
+    "value": "ಔರೋರಾ",
+    "back": "Aurora"
+   },
+   "ko": {
+    "value": "오로라",
     "back": "Aurora"
    }
   },
@@ -494,6 +674,50 @@
    "hy": {
     "value": "Ինքնաբերաբար",
     "back": "Automatically"
+   },
+   "hy-AM": {
+    "value": "Ինքնաբերաբար",
+    "back": "Automatically"
+   },
+   "ja": {
+    "value": "自動",
+    "back": "Automatic"
+   },
+   "jw": {
+    "value": "Otomatis",
+    "back": "Automatic"
+   },
+   "ka": {
+    "value": "ავტომატური",
+    "back": "Automatic"
+   },
+   "kk": {
+    "value": "Автоматтық",
+    "back": "Automatic"
+   },
+   "km": {
+    "value": "ស្វ័យប្រវត្តិ",
+    "back": "Automatically"
+   },
+   "km-KH": {
+    "value": "ស្វ័យប្រវត្តិ",
+    "back": "Automatically"
+   },
+   "kn": {
+    "value": "ಸ್ವಯಂಚಾಲಿತ",
+    "back": "Automated"
+   },
+   "kn-IN": {
+    "value": "ಸ್ವಯಂಚಾಲಿತ",
+    "back": "Automated"
+   },
+   "ko": {
+    "value": "자동",
+    "back": "Automatic"
+   },
+   "ku": {
+    "value": "Otomatîk",
+    "back": "Automatic"
    }
   },
   "Avatar": {
@@ -559,6 +783,42 @@
    },
    "hy": {
     "value": "Ավատար",
+    "back": "Avatar"
+   },
+   "hy-AM": {
+    "value": "Ավատար",
+    "back": "Avatar"
+   },
+   "ja": {
+    "value": "アバター",
+    "back": "Avatar"
+   },
+   "ka": {
+    "value": "ავატარი",
+    "back": "Avatar"
+   },
+   "kk": {
+    "value": "Аватар",
+    "back": "Avatar"
+   },
+   "km": {
+    "value": "អាវតារ",
+    "back": "Avatar"
+   },
+   "km-KH": {
+    "value": "អាវតារ",
+    "back": "Avatar"
+   },
+   "kn": {
+    "value": "ಅವತಾರ",
+    "back": "Avatar"
+   },
+   "kn-IN": {
+    "value": "ಅವತಾರ",
+    "back": "Avatar"
+   },
+   "ko": {
+    "value": "아바타",
     "back": "Avatar"
    }
   },
@@ -630,6 +890,46 @@
    "hy": {
     "value": "Բեռլին",
     "back": "Berlin"
+   },
+   "hy-AM": {
+    "value": "Բեռլին",
+    "back": "Berlin"
+   },
+   "ja": {
+    "value": "ベルリン",
+    "back": "Berlin"
+   },
+   "ka": {
+    "value": "ბერლინი",
+    "back": "Berlin"
+   },
+   "kk": {
+    "value": "Берлин",
+    "back": "Berlin"
+   },
+   "km": {
+    "value": "ទីក្រុងប៊ែកឡាំង",
+    "back": "Berlin"
+   },
+   "km-KH": {
+    "value": "ទីក្រុងប៊ែកឡាំង",
+    "back": "Berlin"
+   },
+   "kn": {
+    "value": "ಬರ್ಲಿನ್",
+    "back": "Berlin"
+   },
+   "kn-IN": {
+    "value": "ಬರ್ಲಿನ್",
+    "back": "Berlin"
+   },
+   "ko": {
+    "value": "베를린",
+    "back": "Berlin"
+   },
+   "ku": {
+    "value": "Berlîn",
+    "back": "Berlin"
    }
   },
   "Boing": {
@@ -696,6 +996,46 @@
    "hy": {
     "value": "Բում",
     "back": "Boom"
+   },
+   "hy-AM": {
+    "value": "Բում",
+    "back": "Boom"
+   },
+   "ja": {
+    "value": "バウンド",
+    "back": "Bounce"
+   },
+   "jw": {
+    "value": "Bungkam",
+    "back": "Mute"
+   },
+   "ka": {
+    "value": "ბოინგი",
+    "back": "Boeing"
+   },
+   "kk": {
+    "value": "Соққы",
+    "back": "Strike"
+   },
+   "km": {
+    "value": "ប៉ូលីង",
+    "back": "Polling"
+   },
+   "km-KH": {
+    "value": "ប៉ូលីង",
+    "back": "Polling"
+   },
+   "kn": {
+    "value": "ಬೋಯಿಂಗ್",
+    "back": "Boeing"
+   },
+   "kn-IN": {
+    "value": "ಬೋಯಿಂಗ್",
+    "back": "Boeing"
+   },
+   "ko": {
+    "value": "보잉",
+    "back": "Boeing"
    }
   },
   "Bouncing dots": {
@@ -754,6 +1094,42 @@
    "hy": {
     "value": "Փողկոտող կետեր",
     "back": "Bouncing dots"
+   },
+   "hy-AM": {
+    "value": "Փողկոտող կետեր",
+    "back": "Bouncing dots"
+   },
+   "ja": {
+    "value": "点滅中…",
+    "back": "Flashing..."
+   },
+   "jw": {
+    "value": "Titik ngobeng",
+    "back": "Corner point"
+   },
+   "ka": {
+    "value": "მოძრავი წერტილები",
+    "back": "Moving Points"
+   },
+   "kk": {
+    "value": "Серпінді нүктелер",
+    "back": "Pending points"
+   },
+   "kn": {
+    "value": "ಬೌನ್ಸಿಂಗ್ ಡಾಟ್ಸ್",
+    "back": "Bouncing Dots"
+   },
+   "kn-IN": {
+    "value": "ಬೌನ್ಸಿಂಗ್ ಡಾಟ್ಸ್",
+    "back": "Bouncing Dots"
+   },
+   "ko": {
+    "value": "점점점 효과",
+    "back": "Dotted effect"
+   },
+   "ku": {
+    "value": "Nîşanên bilbilûkê",
+    "back": "Night Mode Signs"
    }
   },
   "CPU cores": {
@@ -824,6 +1200,42 @@
    "hy": {
     "value": "CPU միջուկներ",
     "back": "CPU Cores"
+   },
+   "hy-AM": {
+    "value": "CPU միջուկներ",
+    "back": "CPU Cores"
+   },
+   "ja": {
+    "value": "CPUコア数",
+    "back": "Number of CPU Cores"
+   },
+   "jw": {
+    "value": "Inti CPU",
+    "back": "Central Processing Unit"
+   },
+   "ka": {
+    "value": "CPU ბირთვები",
+    "back": "CPU Cores"
+   },
+   "kk": {
+    "value": "CPU ядролары",
+    "back": "CPU Cores"
+   },
+   "kn": {
+    "value": "ಸಿಪಿಯು ಕೋರ್‌ಗಳು",
+    "back": "CPU Cores"
+   },
+   "kn-IN": {
+    "value": "ಸಿಪಿಯು ಕೋರ್‌ಗಳು",
+    "back": "CPU Cores"
+   },
+   "ko": {
+    "value": "CPU 코어",
+    "back": "CPU Core"
+   },
+   "ku": {
+    "value": "Berkirî yên CPU",
+    "back": "CPU Settings"
    }
   },
   "Cloud Identity": {
@@ -890,6 +1302,34 @@
    "hy": {
     "value": "Ամպային Ինքնություն",
     "back": "Cloud Identity"
+   },
+   "hy-AM": {
+    "value": "Ամպային Ինքնություն",
+    "back": "Cloud Identity"
+   },
+   "ja": {
+    "value": "クラウドID",
+    "back": "Cloud ID"
+   },
+   "ka": {
+    "value": "კლაუდ იდენტობა",
+    "back": "Cloud Identity"
+   },
+   "kk": {
+    "value": "Булуттағы Идентификатор",
+    "back": "Cloud Identifier"
+   },
+   "jw": {
+    "value": "Idéntitas Cloud",
+    "back": "Cloud Identity"
+   },
+   "ko": {
+    "value": "클라우드 아이디티",
+    "back": "Cloud Identity"
+   },
+   "ku": {
+    "value": "Kimyayeta Bulûta",
+    "back": "Cloud Chemistry"
    }
   },
   "Contact": {
@@ -960,6 +1400,34 @@
    "hy": {
     "value": "Հպարտականներ",
     "back": "Favorites"
+   },
+   "hy-AM": {
+    "value": "Հպարտականներ",
+    "back": "Favorites"
+   },
+   "ja": {
+    "value": "連絡先",
+    "back": "Contacts"
+   },
+   "jw": {
+    "value": "Kontak",
+    "back": "Contact"
+   },
+   "ka": {
+    "value": "კონტაქტი",
+    "back": "Contact"
+   },
+   "kk": {
+    "value": "Байланыс",
+    "back": "Connection"
+   },
+   "ko": {
+    "value": "연락처",
+    "back": "Contacts"
+   },
+   "ku": {
+    "value": "Têkilî",
+    "back": "Connection"
    }
   },
   "Creator Pro": {
@@ -1001,6 +1469,18 @@
    },
    "hi": {
     "value": "क्रिएटर प्रो",
+    "back": "Creator Pro"
+   },
+   "ja": {
+    "value": "クリエーター プロ",
+    "back": "Creator Pro"
+   },
+   "kn": {
+    "value": "ಕ್ರಿಯೇಟರ್ ಪ್ರೊ",
+    "back": "Creator Pro"
+   },
+   "kn-IN": {
+    "value": "ಕ್ರಿಯೇಟರ್ ಪ್ರೊ",
     "back": "Creator Pro"
    }
   },
@@ -1068,6 +1548,30 @@
    "hy": {
     "value": "Կարմիր Արենա",
     "back": "Red Arena"
+   },
+   "hy-AM": {
+    "value": "Կարմիր Արենա",
+    "back": "Red Arena"
+   },
+   "ja": {
+    "value": "クリムゾンアリーナ",
+    "back": "Crimson Arena"
+   },
+   "ka": {
+    "value": "კრიმსონ არენა",
+    "back": "Crimson Arena"
+   },
+   "kk": {
+    "value": "Қызыл Арена",
+    "back": "Red Arena"
+   },
+   "kn": {
+    "value": "ಕ್ರಿಮ್ಸನ್ ಅರೇನಾ",
+    "back": "Crimson Arena"
+   },
+   "kn-IN": {
+    "value": "ಕ್ರಿಮ್ಸನ್ ಅರೇನಾ",
+    "back": "Crimson Arena"
    }
   },
   "Cyber Yellow": {
@@ -1133,6 +1637,30 @@
    },
    "hy": {
     "value": "Կիբեր Դեղին",
+    "back": "Cyber Yellow"
+   },
+   "hy-AM": {
+    "value": "Կիբեր Դեղին",
+    "back": "Cyber Yellow"
+   },
+   "kk": {
+    "value": "Кибер Сары",
+    "back": "Cyber Map"
+   },
+   "ja": {
+    "value": "サイバーイエロー",
+    "back": "Cyber Yellow"
+   },
+   "ka": {
+    "value": "საიბერ ყვითელი",
+    "back": "Cyber Yellow"
+   },
+   "kn": {
+    "value": "ಸೈಬರ್ ಹಳದಿ",
+    "back": "Cyber Yellow"
+   },
+   "kn-IN": {
+    "value": "ಸೈಬರ್ ಹಳದಿ",
     "back": "Cyber Yellow"
    }
   },
@@ -1204,6 +1732,38 @@
    "hy": {
     "value": "ԴԵՄՈ",
     "back": null
+   },
+   "hy-AM": {
+    "value": "ԴԵՄՈ",
+    "back": null
+   },
+   "kk": {
+    "value": "ДЕМО",
+    "back": null
+   },
+   "ja": {
+    "value": "デモ",
+    "back": null
+   },
+   "ka": {
+    "value": "დემო",
+    "back": null
+   },
+   "km": {
+    "value": "បង្ហាញឧទាហរណ៍",
+    "back": null
+   },
+   "km-KH": {
+    "value": "បង្ហាញឧទាហរណ៍",
+    "back": null
+   },
+   "kn": {
+    "value": "ಪ್ರಾತ್ಯಕ್ಷಿಕೆ",
+    "back": null
+   },
+   "kn-IN": {
+    "value": "ಪ್ರಾತ್ಯಕ್ಷಿಕೆ",
+    "back": null
    }
   },
   "DEMO WORLD": {
@@ -1274,6 +1834,38 @@
    "hy": {
     "value": "ԴԵՄՈ ԱՇԽԱՐՀ",
     "back": "DEMO WORLD"
+   },
+   "hy-AM": {
+    "value": "ԴԵՄՈ ԱՇԽԱՐՀ",
+    "back": "DEMO WORLD"
+   },
+   "kk": {
+    "value": "ДЕМО ӘЛЕМІ",
+    "back": "DEMO WORLD"
+   },
+   "ja": {
+    "value": "デモワールド",
+    "back": "Demo World"
+   },
+   "jw": {
+    "value": "DÉMO DUNIA",
+    "back": "Demo World"
+   },
+   "ka": {
+    "value": "დემო მსოფლიო",
+    "back": "Demo World"
+   },
+   "kn": {
+    "value": "ಡೆಮೋ ವರ್ಲ್ಡ್",
+    "back": "Demo World"
+   },
+   "kn-IN": {
+    "value": "ಡೆಮೋ ವರ್ಲ್ಡ್",
+    "back": "Demo World"
+   },
+   "ku": {
+    "value": "Cîhanê Demo",
+    "back": "Demo World"
    }
   },
   "Developer Studio": {
@@ -1340,6 +1932,38 @@
    "hy": {
     "value": "Մշակողի ստուդիա",
     "back": "Developer Studio"
+   },
+   "hy-AM": {
+    "value": "Մշակողի ստուդիա",
+    "back": "Developer Studio"
+   },
+   "kk": {
+    "value": "Даму Студиясы",
+    "back": "DATUM Studio"
+   },
+   "ja": {
+    "value": "デベロッパースタジオ",
+    "back": "Developer Studio"
+   },
+   "jw": {
+    "value": "Studio Pangembang",
+    "back": "Developer Studio"
+   },
+   "ka": {
+    "value": "დეველოპერ სტუდია",
+    "back": "Developer Studio"
+   },
+   "kn": {
+    "value": "ಡೆವಲಪರ್ ಸ್ಟುಡಿಯೋ",
+    "back": "Developer Studio"
+   },
+   "kn-IN": {
+    "value": "ಡೆವಲಪರ್ ಸ್ಟುಡಿಯೋ",
+    "back": "Developer Studio"
+   },
+   "ku": {
+    "value": "Stûdyoya Pêşwazê",
+    "back": "Developer Studio"
    }
   },
   "Digital Souk": {
@@ -1386,6 +2010,22 @@
    "hy": {
     "value": "Թվային Սուկ",
     "back": "Digital Suk"
+   },
+   "hy-AM": {
+    "value": "Թվային Սուկ",
+    "back": "Digital Suk"
+   },
+   "ja": {
+    "value": "デジタル・スーク",
+    "back": "Digital Souk"
+   },
+   "ka": {
+    "value": "დიჯიტალ სუკი",
+    "back": "Digital Sukhi"
+   },
+   "kk": {
+    "value": "Цифрлық Суқ",
+    "back": "Digital Market"
    }
   },
   "Download MP4": {
@@ -1408,6 +2048,22 @@
    "hi": {
     "value": "एमपी४ डाउनलोड करें",
     "back": "Download MP4"
+   },
+   "jw": {
+    "value": "Unduh MP4",
+    "back": "Download MP4"
+   },
+   "kn": {
+    "value": "ಡೌನ್‌ಲೋಡ್ ಎಂಪಿ೪",
+    "back": "Download MP4"
+   },
+   "kn-IN": {
+    "value": "ಡೌನ್‌ಲೋಡ್ ಎಂಪಿ೪",
+    "back": "Download MP4"
+   },
+   "ku": {
+    "value": "Daîn MP4",
+    "back": "Open MP4"
    }
   },
   "Dubai": {
@@ -1478,6 +2134,42 @@
    "hy": {
     "value": "Դուբայ",
     "back": "Dubai"
+   },
+   "hy-AM": {
+    "value": "Դուբայ",
+    "back": "Dubai"
+   },
+   "ja": {
+    "value": "ドバイ",
+    "back": "Dubai"
+   },
+   "ka": {
+    "value": "დუბაი",
+    "back": "Dubai"
+   },
+   "kk": {
+    "value": "Дубай",
+    "back": "Dubai"
+   },
+   "km": {
+    "value": "ឌូបៃ",
+    "back": "Dubai"
+   },
+   "km-KH": {
+    "value": "ឌូបៃ",
+    "back": "Dubai"
+   },
+   "kn": {
+    "value": "ದುಬೈ",
+    "back": "Dubai"
+   },
+   "kn-IN": {
+    "value": "ದುಬೈ",
+    "back": "Dubai"
+   },
+   "ko": {
+    "value": "두바이",
+    "back": "Dubai"
    }
   },
   "Export manifest": {
@@ -1540,6 +2232,34 @@
    "hy": {
     "value": "Մանիֆեստի արտահանում",
     "back": "Manifest export"
+   },
+   "hy-AM": {
+    "value": "Մանիֆեստի արտահանում",
+    "back": "Manifest export"
+   },
+   "ja": {
+    "value": "マニフェストのエクスポート",
+    "back": "Export Manifest"
+   },
+   "jw": {
+    "value": "Ekspor manifest",
+    "back": "Export Manifest"
+   },
+   "ka": {
+    "value": "მანიფესტის ექსპორტი",
+    "back": "Manifest Export"
+   },
+   "kk": {
+    "value": "Экспорт манифесті",
+    "back": "Export Manifest"
+   },
+   "ko": {
+    "value": "매니페스트 내보내기",
+    "back": "Export Manifest"
+   },
+   "ku": {
+    "value": "Belgeya Çapkirinê",
+    "back": "Print Document"
    }
   },
   "FAQ": {
@@ -1609,6 +2329,50 @@
    },
    "hy": {
     "value": "ՀԱՑ",
+    "back": null
+   },
+   "hy-AM": {
+    "value": "ՀԱՑ",
+    "back": null
+   },
+   "ja": {
+    "value": "よくある質問",
+    "back": null
+   },
+   "jw": {
+    "value": "Pitulung",
+    "back": null
+   },
+   "ka": {
+    "value": "ხშირად დასმული შეკითხვები",
+    "back": null
+   },
+   "kk": {
+    "value": "ЖЖҚ",
+    "back": null
+   },
+   "km": {
+    "value": "សំណួរដែលឆ្លើយយ៉ាងទៀងទាត់",
+    "back": null
+   },
+   "km-KH": {
+    "value": "សំណួរដែលឆ្លើយយ៉ាងទៀងទាត់",
+    "back": null
+   },
+   "kn": {
+    "value": "ಸಾಮಾನ್ಯ ಪ್ರಶ್ನೆಗಳು",
+    "back": null
+   },
+   "kn-IN": {
+    "value": "ಸಾಮಾನ್ಯ ಪ್ರಶ್ನೆಗಳು",
+    "back": null
+   },
+   "ko": {
+    "value": "자주 묻는 질문",
+    "back": null
+   },
+   "ku": {
+    "value": "PÊŞNIYARÊ TEVLÎHEVAN",
     "back": null
    }
   },
@@ -1680,6 +2444,50 @@
    "hy": {
     "value": "Բնութագրեր",
     "back": "Properties"
+   },
+   "hy-AM": {
+    "value": "Բնութագրեր",
+    "back": "Properties"
+   },
+   "ja": {
+    "value": "機能",
+    "back": "Function"
+   },
+   "jw": {
+    "value": "Fitur",
+    "back": "Features"
+   },
+   "ka": {
+    "value": "ფუნქციები",
+    "back": "Functions"
+   },
+   "kk": {
+    "value": "Мүмкіндіктер",
+    "back": "Capabilities"
+   },
+   "km": {
+    "value": "លក្ខណៈពិសេស",
+    "back": "Features"
+   },
+   "km-KH": {
+    "value": "លក្ខណៈពិសេស",
+    "back": "Features"
+   },
+   "kn": {
+    "value": "ವೈಶಿಷ್ಟ್ಯಗಳು",
+    "back": "Features"
+   },
+   "kn-IN": {
+    "value": "ವೈಶಿಷ್ಟ್ಯಗಳು",
+    "back": "Features"
+   },
+   "ko": {
+    "value": "기능",
+    "back": "Feature"
+   },
+   "ku": {
+    "value": "Taybetî",
+    "back": "Private"
    }
   },
   "Federated messages": {
@@ -1746,6 +2554,34 @@
    "hy": {
     "value": "Ֆեդերացված հաղորդագրություններ",
     "back": "Federated Messaging"
+   },
+   "hy-AM": {
+    "value": "Ֆեդերացված հաղորդագրություններ",
+    "back": "Federated Messaging"
+   },
+   "ja": {
+    "value": "連携メッセージ",
+    "back": "Collaboration Message"
+   },
+   "jw": {
+    "value": "Pesan Federasi",
+    "back": "Federation Message"
+   },
+   "ka": {
+    "value": "ფედერირებული შეტყობინებები",
+    "back": "Federated Notifications"
+   },
+   "kk": {
+    "value": "Федералды хабарламалар",
+    "back": "Federal Messages"
+   },
+   "ko": {
+    "value": "연결 메시지",
+    "back": "Connection Message"
+   },
+   "ku": {
+    "value": "Nîşanên Federated",
+    "back": "Federated Icons"
    }
   },
   "Fog": {
@@ -1816,6 +2652,50 @@
    "hy": {
     "value": "Մշուշ",
     "back": null
+   },
+   "hy-AM": {
+    "value": "Մշուշ",
+    "back": null
+   },
+   "ja": {
+    "value": "もや",
+    "back": null
+   },
+   "jw": {
+    "value": "Kabut",
+    "back": null
+   },
+   "ka": {
+    "value": "საჰაერო",
+    "back": null
+   },
+   "kk": {
+    "value": "Тұман",
+    "back": null
+   },
+   "km": {
+    "value": "ក្រុមហោប៉ុន្មាន",
+    "back": null
+   },
+   "km-KH": {
+    "value": "ក្រុមហោប៉ុន្មាន",
+    "back": null
+   },
+   "kn": {
+    "value": "ಮಂಜು",
+    "back": null
+   },
+   "kn-IN": {
+    "value": "ಮಂಜು",
+    "back": null
+   },
+   "ko": {
+    "value": "안개",
+    "back": null
+   },
+   "ku": {
+    "value": "Mistirale",
+    "back": null
    }
   },
   "Freemium": {
@@ -1882,6 +2762,42 @@
    "hy": {
     "value": "Ֆրիմիում",
     "back": "Free Trial"
+   },
+   "hy-AM": {
+    "value": "Ֆրիմիում",
+    "back": "Free Trial"
+   },
+   "ja": {
+    "value": "フリーミアム",
+    "back": "Freemium"
+   },
+   "ka": {
+    "value": "ფრიმიუმი",
+    "back": "Premium"
+   },
+   "kk": {
+    "value": "Фримиум",
+    "back": "Freemium"
+   },
+   "km": {
+    "value": "សេរី/ទូទាត់",
+    "back": "Free/Trial"
+   },
+   "km-KH": {
+    "value": "សេរី/ទូទាត់",
+    "back": "Free/Trial"
+   },
+   "kn": {
+    "value": "ಮುಕ್ತ/ಶುಲ್ಕಯುತ",
+    "back": "Free/Paid"
+   },
+   "kn-IN": {
+    "value": "ಮುಕ್ತ/ಶುಲ್ಕಯುತ",
+    "back": "Free/Paid"
+   },
+   "ko": {
+    "value": "프리미엄",
+    "back": "Premium"
    }
   },
   "Galaxy": {
@@ -1952,6 +2868,46 @@
    "hy": {
     "value": "Գալակտիկա",
     "back": "Galaxy"
+   },
+   "hy-AM": {
+    "value": "Գալակտիկա",
+    "back": "Galaxy"
+   },
+   "ja": {
+    "value": "ギャラクシー",
+    "back": "Galaxy"
+   },
+   "jw": {
+    "value": "Galaksi",
+    "back": "Galaxy"
+   },
+   "ka": {
+    "value": "გალაქტიკა",
+    "back": "Galaxy"
+   },
+   "kk": {
+    "value": "Галактика",
+    "back": "Galaxy"
+   },
+   "km": {
+    "value": "ហ្គាលាក់ស៊ី",
+    "back": "Galaxy"
+   },
+   "km-KH": {
+    "value": "ហ្គាលាក់ស៊ី",
+    "back": "Galaxy"
+   },
+   "kn": {
+    "value": "ಗ್ಯಾಲಕ್ಸಿ",
+    "back": "Galaxy"
+   },
+   "kn-IN": {
+    "value": "ಗ್ಯಾಲಕ್ಸಿ",
+    "back": "Galaxy"
+   },
+   "ko": {
+    "value": "갤럭시",
+    "back": "Galaxy"
    }
   },
   "Genesis Plaza": {
@@ -2001,6 +2957,38 @@
    },
    "hy": {
     "value": "Գենեզիս Պլազա",
+    "back": "Genesis Plaza"
+   },
+   "hy-AM": {
+    "value": "Գենեզիս Պլազա",
+    "back": "Genesis Plaza"
+   },
+   "ja": {
+    "value": "ジェネシスプラザ",
+    "back": "Genesis Plaza"
+   },
+   "ka": {
+    "value": "გენეზის პლაზა",
+    "back": "Genesis Plaza"
+   },
+   "km": {
+    "value": "ហ្គេនេសីស ផ្លាសា",
+    "back": "Genesis Plaza"
+   },
+   "km-KH": {
+    "value": "ហ្គេនេសីស ផ្លាសា",
+    "back": "Genesis Plaza"
+   },
+   "kn": {
+    "value": "ಜೆನೆಸಿಸ್ ಪ್ಲಾಸಾ",
+    "back": "Genesis Plaza"
+   },
+   "kn-IN": {
+    "value": "ಜೆನೆಸಿಸ್ ಪ್ಲಾಸಾ",
+    "back": "Genesis Plaza"
+   },
+   "ko": {
+    "value": "제네시스 플라자",
     "back": "Genesis Plaza"
    }
   },
@@ -2072,6 +3060,50 @@
    "hy": {
     "value": "ՀԱԲ",
     "back": null
+   },
+   "hy-AM": {
+    "value": "ՀԱԲ",
+    "back": null
+   },
+   "ja": {
+    "value": "ハブ",
+    "back": null
+   },
+   "jw": {
+    "value": "Sentral",
+    "back": null
+   },
+   "ka": {
+    "value": "ჰაბი",
+    "back": null
+   },
+   "kk": {
+    "value": "ХАБ",
+    "back": null
+   },
+   "km": {
+    "value": "មជ្ឈមណ្ឌល",
+    "back": null
+   },
+   "km-KH": {
+    "value": "មជ្ឈមណ្ឌល",
+    "back": null
+   },
+   "kn": {
+    "value": "ಹಬ್",
+    "back": null
+   },
+   "kn-IN": {
+    "value": "ಹಬ್",
+    "back": null
+   },
+   "ko": {
+    "value": "허브",
+    "back": null
+   },
+   "ku": {
+    "value": "Navend",
+    "back": null
    }
   },
   "Hero": {
@@ -2141,6 +3173,50 @@
    },
    "hy": {
     "value": "Հերոս",
+    "back": null
+   },
+   "hy-AM": {
+    "value": "Հերոս",
+    "back": null
+   },
+   "ja": {
+    "value": "ヒーロー",
+    "back": null
+   },
+   "jw": {
+    "value": "Pahlawan",
+    "back": null
+   },
+   "ka": {
+    "value": "გმირი",
+    "back": null
+   },
+   "kk": {
+    "value": "Батыр",
+    "back": null
+   },
+   "km": {
+    "value": "វីរបុរស",
+    "back": null
+   },
+   "km-KH": {
+    "value": "វីរបុរស",
+    "back": null
+   },
+   "kn": {
+    "value": "ಹೀರೋ",
+    "back": null
+   },
+   "kn-IN": {
+    "value": "ಹೀರೋ",
+    "back": null
+   },
+   "ko": {
+    "value": "히어로",
+    "back": null
+   },
+   "ku": {
+    "value": "Qehrêman",
     "back": null
    }
   },
@@ -2212,6 +3288,34 @@
    "hy": {
     "value": "Հոտսպոտ",
     "back": "Hotspot"
+   },
+   "hy-AM": {
+    "value": "Հոտսպոտ",
+    "back": "Hotspot"
+   },
+   "ja": {
+    "value": "ホットスポット",
+    "back": "Hotspot"
+   },
+   "ka": {
+    "value": "სპოტი",
+    "back": "Spot"
+   },
+   "kk": {
+    "value": "Жылу орталығы",
+    "back": "Heat Center"
+   },
+   "kn": {
+    "value": "ಹಾಟ್‌ಸ್ಪಾಟ್",
+    "back": "Hotspot"
+   },
+   "kn-IN": {
+    "value": "ಹಾಟ್‌ಸ್ಪಾಟ್",
+    "back": "Hotspot"
+   },
+   "ku": {
+    "value": "Xala Bikaranînê",
+    "back": "Cancel Button"
    }
   },
   "Intro animation": {
@@ -2258,6 +3362,46 @@
    "hy": {
     "value": "Ներածության անիմացիա",
     "back": "Introduction animation"
+   },
+   "hy-AM": {
+    "value": "Ներածության անիմացիա",
+    "back": "Introduction animation"
+   },
+   "ja": {
+    "value": "イントロアニメーション",
+    "back": "Introduction Animation"
+   },
+   "jw": {
+    "value": "Animasi mukadimah",
+    "back": "Introduction Animation"
+   },
+   "ka": {
+    "value": "შესავალი ანიმაცია",
+    "back": "Introduction Animation"
+   },
+   "km": {
+    "value": "ចលនាបឋមកម្ម",
+    "back": "Primary Action"
+   },
+   "km-KH": {
+    "value": "ចលនាបឋមកម្ម",
+    "back": "Primary Action"
+   },
+   "kn": {
+    "value": "ಪರಿಚಯ ಅನಿಮೇಷನ್",
+    "back": "Introduction Animation"
+   },
+   "kk": {
+    "value": "Кіріспе анимациясы",
+    "back": "Intro animation"
+   },
+   "kn-IN": {
+    "value": "ಪರಿಚಯ ಅನಿಮೇಷನ್",
+    "back": "Introduction Animation"
+   },
+   "ku": {
+    "value": "Animasyona Destpêkê",
+    "back": "Startup Animation"
    }
   },
   "Istanbul": {
@@ -2328,6 +3472,42 @@
    "hy": {
     "value": "Ստամբուլ",
     "back": "Istanbul"
+   },
+   "hy-AM": {
+    "value": "Ստամբուլ",
+    "back": "Istanbul"
+   },
+   "ja": {
+    "value": "イスタンブール",
+    "back": "Istanbul"
+   },
+   "ka": {
+    "value": "სტამბოლი",
+    "back": "Istanbul"
+   },
+   "kk": {
+    "value": "Стамбұл",
+    "back": "Istanbul"
+   },
+   "km-KH": {
+    "value": "អ៊ីស្តង់ប៊ុល",
+    "back": "Istanbul"
+   },
+   "kn": {
+    "value": "ಇಸ್ತಂಬುಲ್",
+    "back": "Istanbul"
+   },
+   "km": {
+    "value": "អ៊ីស្តង់ប៊ុល",
+    "back": "Istanbul"
+   },
+   "kn-IN": {
+    "value": "ಇಸ್ತಂಬುಲ್",
+    "back": "Istanbul"
+   },
+   "ku": {
+    "value": "Stenbol",
+    "back": "Dashboard"
    }
   },
   "Johannesburg": {
@@ -2397,6 +3577,30 @@
    },
    "hy": {
     "value": "Յոհաննեսբուրգ",
+    "back": "Johannesburg"
+   },
+   "hy-AM": {
+    "value": "Յոհաննեսբուրգ",
+    "back": "Johannesburg"
+   },
+   "ja": {
+    "value": "ヨハネスブルグ",
+    "back": "Johannesburg"
+   },
+   "ka": {
+    "value": "იოჰანესბურგი",
+    "back": "Johannesburg"
+   },
+   "kk": {
+    "value": "Йоханнесбург",
+    "back": "Johannesburg"
+   },
+   "kn": {
+    "value": "ಜೋಹಾನಸ್‌ಬರ್ಗ್",
+    "back": "Johannesburg"
+   },
+   "kn-IN": {
+    "value": "ಜೋಹಾನಸ್‌ಬರ್ಗ್",
     "back": "Johannesburg"
    }
   },
@@ -2468,6 +3672,38 @@
    "hy": {
     "value": "Լագոս",
     "back": "Lagos"
+   },
+   "hy-AM": {
+    "value": "Լագոս",
+    "back": "Lagos"
+   },
+   "ja": {
+    "value": "ラゴス",
+    "back": "Lagos"
+   },
+   "ka": {
+    "value": "ლაგოსი",
+    "back": "Lagos"
+   },
+   "km-KH": {
+    "value": "ឡាហ្គោស",
+    "back": "Lagos"
+   },
+   "kk": {
+    "value": "Лагос",
+    "back": "Lagos"
+   },
+   "km": {
+    "value": "ឡាហ្គោស",
+    "back": "Lagos"
+   },
+   "kn": {
+    "value": "ಲಾಗೋಸ್",
+    "back": "Lagos"
+   },
+   "kn-IN": {
+    "value": "ಲಾಗೋಸ್",
+    "back": "Lagos"
    }
   },
   "Lap": {
@@ -2537,6 +3773,42 @@
    },
    "hy": {
     "value": "Լապտոպ",
+    "back": null
+   },
+   "hy-AM": {
+    "value": "Լապտոպ",
+    "back": null
+   },
+   "ka": {
+    "value": "ლეპტოპი",
+    "back": null
+   },
+   "ja": {
+    "value": "ラップ",
+    "back": null
+   },
+   "km": {
+    "value": "ឡាប់តូប",
+    "back": null
+   },
+   "km-KH": {
+    "value": "ឡាប់តូប",
+    "back": null
+   },
+   "kk": {
+    "value": "Лаптастың түрі",
+    "back": null
+   },
+   "kn": {
+    "value": "ಲ್ಯಾಪ್‌ಟಾಪ್",
+    "back": null
+   },
+   "kn-IN": {
+    "value": "ಲ್ಯಾಪ್‌ಟಾಪ್",
+    "back": null
+   },
+   "ku": {
+    "value": "LapTop",
     "back": null
    }
   },
@@ -2608,6 +3880,26 @@
    "hy": {
     "value": "Լավանդ",
     "back": "Favorite"
+   },
+   "hy-AM": {
+    "value": "Լավանդ",
+    "back": "Favorite"
+   },
+   "ja": {
+    "value": "ラベンダー",
+    "back": "Lavender"
+   },
+   "ka": {
+    "value": "ლავანდა",
+    "back": "Lavender"
+   },
+   "kk": {
+    "value": "Лаванда",
+    "back": "Lavender"
+   },
+   "kn-IN": {
+    "value": "ಲ್ಯಾವೆಂಡರ್",
+    "back": "Lavender"
    }
   },
   "Light Frost": {
@@ -2654,6 +3946,34 @@
    "hy": {
     "value": "Մեղմ Սառնամանիք",
     "back": "Mild Frost"
+   },
+   "hy-AM": {
+    "value": "Մեղմ Սառնամանիք",
+    "back": "Mild Frost"
+   },
+   "jw": {
+    "value": "Esuk Frost",
+    "back": "Morning Frost"
+   },
+   "ja": {
+    "value": "軽い霜",
+    "back": "Light Frost"
+   },
+   "ka": {
+    "value": "ნათელი სერი",
+    "back": "LUCID Series"
+   },
+   "kk": {
+    "value": "Жеңіл мұздақ",
+    "back": "Light Frost"
+   },
+   "kn-IN": {
+    "value": "ಹಲಕತರ ಮಂಜು",
+    "back": "Light Snow"
+   },
+   "ku": {
+    "value": "Befrîna Rûshtî",
+    "back": "Advanced Settings"
    }
   },
   "Links": {
@@ -2720,6 +4040,38 @@
    "hy": {
     "value": "Հղումներ",
     "back": "References"
+   },
+   "hy-AM": {
+    "value": "Հղումներ",
+    "back": "References"
+   },
+   "ja": {
+    "value": "リンク",
+    "back": "Link"
+   },
+   "jw": {
+    "value": "Pranala",
+    "back": "Link"
+   },
+   "ka": {
+    "value": "ლინკები",
+    "back": "Links"
+   },
+   "kk": {
+    "value": "Сілтемелер",
+    "back": "Links"
+   },
+   "kn-IN": {
+    "value": "ಕೊಂಡಿಗಳು",
+    "back": "Links"
+   },
+   "ko": {
+    "value": "링크",
+    "back": "Link"
+   },
+   "ku": {
+    "value": "Girêdanên",
+    "back": "Bookmarks"
    }
   },
   "London": {
@@ -2789,6 +4141,38 @@
    },
    "hy": {
     "value": "Լոնդոն",
+    "back": "London"
+   },
+   "hy-AM": {
+    "value": "Լոնդոն",
+    "back": "London"
+   },
+   "ja": {
+    "value": "ロンドン",
+    "back": "London"
+   },
+   "ka": {
+    "value": "ლონდონი",
+    "back": "London"
+   },
+   "kk": {
+    "value": "Лондон",
+    "back": "London"
+   },
+   "km": {
+    "value": "ឡុងដ៍",
+    "back": "Login"
+   },
+   "km-KH": {
+    "value": "ឡុងដ៍",
+    "back": "Login"
+   },
+   "kn-IN": {
+    "value": "ಲಂಡನ್",
+    "back": "London"
+   },
+   "ko": {
+    "value": "런던",
     "back": "London"
    }
   },
@@ -2860,6 +4244,38 @@
    "hy": {
     "value": "Լոս Անջելես",
     "back": "Los Angeles"
+   },
+   "hy-AM": {
+    "value": "Լոս Անջելես",
+    "back": "Los Angeles"
+   },
+   "ja": {
+    "value": "ロサンゼルス",
+    "back": "Los Angeles"
+   },
+   "ka": {
+    "value": "ლოს-ანჯელესი",
+    "back": "Los Angeles"
+   },
+   "kk": {
+    "value": "Лос-Анджелес",
+    "back": "Los Angeles"
+   },
+   "km": {
+    "value": "ឡូសអានជឺឡែស",
+    "back": "Los Angeles"
+   },
+   "km-KH": {
+    "value": "ឡូសអានជឺឡែស",
+    "back": "Los Angeles"
+   },
+   "kn-IN": {
+    "value": "ಲಾಸ್ ಏಂಜಲೀಸ್",
+    "back": "Los Angeles"
+   },
+   "ko": {
+    "value": "로스앤젤레스",
+    "back": "Los Angeles"
    }
   },
   "Maghrib": {
@@ -2926,6 +4342,42 @@
    "hy": {
     "value": "Մաղրիբ",
     "back": "Maghrib"
+   },
+   "hy-AM": {
+    "value": "Մաղրիբ",
+    "back": "Maghrib"
+   },
+   "ja": {
+    "value": "マグリブ",
+    "back": "Maghreb"
+   },
+   "jw": {
+    "value": "ꦩꦒꦿꦶꦧ꧀",
+    "back": "Write"
+   },
+   "ka": {
+    "value": "მაღრიბი",
+    "back": "Maghrib"
+   },
+   "kk": {
+    "value": "Магриб намазы",
+    "back": "Maghrib prayer"
+   },
+   "kn": {
+    "value": "ಮಗ್ರಿಬ್",
+    "back": "Maghreb"
+   },
+   "kn-IN": {
+    "value": "ಮಗ್ರಿಬ್",
+    "back": "Maghreb"
+   },
+   "ko": {
+    "value": "마그리브",
+    "back": "Maghreb"
+   },
+   "ku": {
+    "value": "Eşênî",
+    "back": "Friends"
    }
   },
   "Mini games": {
@@ -2988,6 +4440,38 @@
    "hy": {
     "value": "Մինի խաղեր",
     "back": "Mini Games"
+   },
+   "hy-AM": {
+    "value": "Մինի խաղեր",
+    "back": "Mini Games"
+   },
+   "ja": {
+    "value": "ミニゲーム",
+    "back": "Mini Game"
+   },
+   "jw": {
+    "value": "Mini gim",
+    "back": "Minimum value"
+   },
+   "ka": {
+    "value": "მინი თამაშები",
+    "back": "Mini Games"
+   },
+   "kk": {
+    "value": "Мини ойындар",
+    "back": "Mini Games"
+   },
+   "kn": {
+    "value": "ಮಿನಿ ಗೇಮ್ಸ್",
+    "back": "Mini Games"
+   },
+   "kn-IN": {
+    "value": "ಮಿನಿ ಗೇಮ್ಸ್",
+    "back": "Mini Games"
+   },
+   "ko": {
+    "value": "미니 게임",
+    "back": "Mini Game"
    }
   },
   "Mint Fresh": {
@@ -3058,6 +4542,34 @@
    "hy": {
     "value": "Մենթի հովանավորությամբ",
     "back": "Powered by Mentis"
+   },
+   "hy-AM": {
+    "value": "Մենթի հովանավորությամբ",
+    "back": "Powered by Mentis"
+   },
+   "ja": {
+    "value": "ミントフレッシュ",
+    "back": "Mint Fresh"
+   },
+   "ka": {
+    "value": "მწვანე სტაფილო",
+    "back": "green asparagus"
+   },
+   "kk": {
+    "value": "Минтті тазалық",
+    "back": "Mint Condition"
+   },
+   "kn": {
+    "value": "ಮಿಂಟ್ ಫ್ರೆಶ್",
+    "back": "Mint Fresh"
+   },
+   "kn-IN": {
+    "value": "ಮಿಂಟ್ ಫ್ರೆಶ್",
+    "back": "Mint Fresh"
+   },
+   "ku": {
+    "value": "Tazê ya Mint",
+    "back": "New Tab"
    }
   },
   "Model": {
@@ -3127,6 +4639,46 @@
    },
    "hy": {
     "value": "Մոդել",
+    "back": "Model"
+   },
+   "hy-AM": {
+    "value": "Մոդել",
+    "back": "Model"
+   },
+   "ja": {
+    "value": "モデル",
+    "back": "Model"
+   },
+   "jw": {
+    "value": "Modhel",
+    "back": "Model"
+   },
+   "ka": {
+    "value": "მოდელი",
+    "back": "Model"
+   },
+   "kk": {
+    "value": "Модель",
+    "back": "Model"
+   },
+   "km": {
+    "value": "គំរូ",
+    "back": "Template"
+   },
+   "km-KH": {
+    "value": "គំរូ",
+    "back": "Template"
+   },
+   "kn": {
+    "value": "ಮಾದರಿ",
+    "back": "Model"
+   },
+   "kn-IN": {
+    "value": "ಮಾದರಿ",
+    "back": "Model"
+   },
+   "ko": {
+    "value": "모델",
     "back": "Model"
    }
   },
@@ -3198,6 +4750,50 @@
    "hy": {
     "value": "Ժամանակակից",
     "back": "Modern"
+   },
+   "hy-AM": {
+    "value": "Ժամանակակից",
+    "back": "Modern"
+   },
+   "ja": {
+    "value": "モダン",
+    "back": "Modern"
+   },
+   "jw": {
+    "value": "Modèrn",
+    "back": "Modern"
+   },
+   "ka": {
+    "value": "თანამედროვე",
+    "back": "Modern"
+   },
+   "kk": {
+    "value": "Жаңартылған",
+    "back": "Updated"
+   },
+   "km": {
+    "value": "ទំនើប",
+    "back": "Update"
+   },
+   "km-KH": {
+    "value": "ទំនើប",
+    "back": "Update"
+   },
+   "kn": {
+    "value": "ಆಧುನಿಕ",
+    "back": "Modern"
+   },
+   "kn-IN": {
+    "value": "ಆಧುನಿಕ",
+    "back": "Modern"
+   },
+   "ko": {
+    "value": "모던",
+    "back": "Modern"
+   },
+   "ku": {
+    "value": "Nûjen",
+    "back": "Update"
    }
   },
   "Mumbai": {
@@ -3263,6 +4859,38 @@
    },
    "hy": {
     "value": "Մումբայ",
+    "back": "Mumbai"
+   },
+   "hy-AM": {
+    "value": "Մումբայ",
+    "back": "Mumbai"
+   },
+   "ja": {
+    "value": "ムンバイ",
+    "back": "Mumbai"
+   },
+   "ka": {
+    "value": "მუმბაი",
+    "back": "Mumbai"
+   },
+   "kk": {
+    "value": "Мумбаи",
+    "back": "Mumbai"
+   },
+   "km": {
+    "value": "មូមបៃ",
+    "back": "Mute"
+   },
+   "km-KH": {
+    "value": "មូមបៃ",
+    "back": "Mute"
+   },
+   "kn": {
+    "value": "ಮುಂಬೈ",
+    "back": "Mumbai"
+   },
+   "kn-IN": {
+    "value": "ಮುಂಬೈ",
     "back": "Mumbai"
    }
   },
@@ -3330,6 +4958,38 @@
    "hy": {
     "value": "ցանցի աշխարհ",
     "back": "Network World"
+   },
+   "hy-AM": {
+    "value": "ցանցի աշխարհ",
+    "back": "Network World"
+   },
+   "ja": {
+    "value": "ネットワークワールド",
+    "back": "Network World"
+   },
+   "jw": {
+    "value": "DONYA NETWORK",
+    "back": "WORLD NETWORK"
+   },
+   "ka": {
+    "value": "ქსელის მსოფლიო",
+    "back": "Global Network"
+   },
+   "kn": {
+    "value": "ನೆಟ್‌ವರ್ಕ್ ವರ್ಲ್ಡ್",
+    "back": "Network World"
+   },
+   "kn-IN": {
+    "value": "ನೆಟ್‌ವರ್ಕ್ ವರ್ಲ್ಡ್",
+    "back": "Network World"
+   },
+   "ko": {
+    "value": "네트워크 월드",
+    "back": "Network World"
+   },
+   "ku": {
+    "value": "CÎHANA TORÊ",
+    "back": "Open World"
    }
   },
   "Nebula": {
@@ -3395,6 +5055,42 @@
    },
    "hy": {
     "value": "Նեբուլա",
+    "back": "Nebula"
+   },
+   "hy-AM": {
+    "value": "Նեբուլա",
+    "back": "Nebula"
+   },
+   "ka": {
+    "value": "ნებულა",
+    "back": "Allowed"
+   },
+   "ja": {
+    "value": "ネビュラ",
+    "back": "Nebula"
+   },
+   "km-KH": {
+    "value": "ណែបយូឡា",
+    "back": "New Year"
+   },
+   "kk": {
+    "value": "Небула",
+    "back": "Nebula"
+   },
+   "km": {
+    "value": "ណែបយូឡា",
+    "back": "New Year"
+   },
+   "kn": {
+    "value": "ನೆಬುಲಾ",
+    "back": "Nebula"
+   },
+   "kn-IN": {
+    "value": "ನೆಬುಲಾ",
+    "back": "Nebula"
+   },
+   "ko": {
+    "value": "네불라",
     "back": "Nebula"
    }
   },
@@ -3466,6 +5162,38 @@
    "hy": {
     "value": "Նյու Յորք",
     "back": "New York"
+   },
+   "hy-AM": {
+    "value": "Նյու Յորք",
+    "back": "New York"
+   },
+   "ja": {
+    "value": "ニューヨーク",
+    "back": "New York"
+   },
+   "ka": {
+    "value": "ნიუ-იორკი",
+    "back": "New York"
+   },
+   "km": {
+    "value": "ញូវយ៉ក",
+    "back": "New York"
+   },
+   "km-KH": {
+    "value": "ញូវយ៉ក",
+    "back": "New York"
+   },
+   "kk": {
+    "value": "Нью-Йорк",
+    "back": "New York"
+   },
+   "kn": {
+    "value": "ನ್ಯೂ ಯಾರ್ಕ್",
+    "back": "New York"
+   },
+   "kn-IN": {
+    "value": "ನ್ಯೂ ಯಾರ್ಕ್",
+    "back": "New York"
    }
   },
   "Numbers": {
@@ -3536,6 +5264,46 @@
    "hy": {
     "value": "Թվեր",
     "back": "Numbers"
+   },
+   "hy-AM": {
+    "value": "Թվեր",
+    "back": "Numbers"
+   },
+   "ja": {
+    "value": "番号",
+    "back": "Number"
+   },
+   "jw": {
+    "value": "Nomor",
+    "back": "Number"
+   },
+   "ka": {
+    "value": "რიცხვები",
+    "back": "Numbers"
+   },
+   "kk": {
+    "value": "Сандар",
+    "back": "Hours"
+   },
+   "km": {
+    "value": "លេខ",
+    "back": "Number"
+   },
+   "km-KH": {
+    "value": "លេខ",
+    "back": "Number"
+   },
+   "kn-IN": {
+    "value": "ಸಂಖ್ಯೆಗಳು",
+    "back": "Numbers"
+   },
+   "ko": {
+    "value": "숫자",
+    "back": "Number"
+   },
+   "ku": {
+    "value": "Jimare",
+    "back": "Number"
    }
   },
   "OFF": {
@@ -3605,6 +5373,50 @@
    },
    "hy": {
     "value": "ԱՐԹԻՎ",
+    "back": null
+   },
+   "hy-AM": {
+    "value": "ԱՐԹԻՎ",
+    "back": null
+   },
+   "ja": {
+    "value": "オフ",
+    "back": null
+   },
+   "jw": {
+    "value": "MATI",
+    "back": null
+   },
+   "ka": {
+    "value": "გამორთული",
+    "back": null
+   },
+   "kk": {
+    "value": "Өшіру",
+    "back": null
+   },
+   "km": {
+    "value": "បំបាត់",
+    "back": null
+   },
+   "km-KH": {
+    "value": "បំបាត់",
+    "back": null
+   },
+   "kn": {
+    "value": "ಆಫ್",
+    "back": null
+   },
+   "kn-IN": {
+    "value": "ಆಫ್",
+    "back": null
+   },
+   "ko": {
+    "value": "꺼짐",
+    "back": null
+   },
+   "ku": {
+    "value": "BIRÇÎHÎN",
     "back": null
    }
   },
@@ -3676,6 +5488,30 @@
    "hy": {
     "value": "ԱՌԾԵՎԱՅԻՆ",
     "back": "ONLINE"
+   },
+   "hy-AM": {
+    "value": "ԱՌԾԵՎԱՅԻՆ",
+    "back": "ONLINE"
+   },
+   "ja": {
+    "value": "オフライン",
+    "back": "Offline"
+   },
+   "ka": {
+    "value": "ოფლაინი",
+    "back": "Offline"
+   },
+   "kn": {
+    "value": "ಆಫ್‌ಲೈನ್",
+    "back": "Offline"
+   },
+   "kn-IN": {
+    "value": "ಆಫ್‌ಲೈನ್",
+    "back": "Offline"
+   },
+   "ku": {
+    "value": "BÊ HÎNERÊ",
+    "back": "Cancel"
    }
   },
   "Office Hub": {
@@ -3746,6 +5582,34 @@
    "hy": {
     "value": "Օֆիս Հաբ",
     "back": "Office Hub"
+   },
+   "hy-AM": {
+    "value": "Օֆիս Հաբ",
+    "back": "Office Hub"
+   },
+   "jw": {
+    "value": "Hub Kantor",
+    "back": "Office Hub"
+   },
+   "ka": {
+    "value": "ოფის ჰაბი",
+    "back": "Office Hub"
+   },
+   "ja": {
+    "value": "オフィスハブ",
+    "back": "Office Hub"
+   },
+   "kk": {
+    "value": "Офис Хаб",
+    "back": "Office Hub"
+   },
+   "kn-IN": {
+    "value": "ಆಫೀಸ್ ಹಬ್",
+    "back": "Office Hub"
+   },
+   "ku": {
+    "value": "Navenda Ofîsê",
+    "back": "Office Center"
    }
   },
   "Offline": {
@@ -3816,6 +5680,26 @@
    "hy": {
     "value": "անլայն",
     "back": "Narrow"
+   },
+   "hy-AM": {
+    "value": "անլայն",
+    "back": "Narrow"
+   },
+   "ja": {
+    "value": "オフライン",
+    "back": "Offline"
+   },
+   "ka": {
+    "value": "ოფლაინი",
+    "back": "Offline"
+   },
+   "kk": {
+    "value": "Онлайн емес",
+    "back": "Offline"
+   },
+   "kn-IN": {
+    "value": "ಆಫ್‌ಲೈನ್",
+    "back": "Offline"
    }
   },
   "Online": {
@@ -3885,6 +5769,34 @@
    },
    "hy": {
     "value": "Օնլայն",
+    "back": "Online"
+   },
+   "hy-AM": {
+    "value": "Օնլայն",
+    "back": "Online"
+   },
+   "ka": {
+    "value": "ონლაინი",
+    "back": "Online"
+   },
+   "km-KH": {
+    "value": "អនឡាញ់",
+    "back": "Online"
+   },
+   "ja": {
+    "value": "オンライン",
+    "back": "Online"
+   },
+   "kk": {
+    "value": "Онлайн",
+    "back": "Online"
+   },
+   "km": {
+    "value": "អនឡាញ់",
+    "back": "Online"
+   },
+   "kn-IN": {
+    "value": "ಆನ್‌ಲೈನ್",
     "back": "Online"
    }
   },
@@ -3956,6 +5868,34 @@
    "hy": {
     "value": "Ուղեծիր",
     "back": "Orbit"
+   },
+   "hy-AM": {
+    "value": "Ուղեծիր",
+    "back": "Orbit"
+   },
+   "ka": {
+    "value": "ორბიტა",
+    "back": "Orbit"
+   },
+   "kk": {
+    "value": "Орбит",
+    "back": "Orbit"
+   },
+   "km-KH": {
+    "value": "ផ្កាយរណប",
+    "back": "Starlight"
+   },
+   "ja": {
+    "value": "軌道",
+    "back": "Orbit"
+   },
+   "km": {
+    "value": "ផ្កាយរណប",
+    "back": "Starlight"
+   },
+   "kn-IN": {
+    "value": "ಕಕ್ಷೆಯ",
+    "back": "Orbit"
    }
   },
   "PREVIEW 3D": {
@@ -4026,6 +5966,30 @@
    "hy": {
     "value": "ՆԱԽԱՀԱՐՔ 3D",
     "back": "START 3D"
+   },
+   "hy-AM": {
+    "value": "ՆԱԽԱՀԱՐՔ 3D",
+    "back": "START 3D"
+   },
+   "jw": {
+    "value": "PRATINJAU 3D",
+    "back": "3D Preview"
+   },
+   "ka": {
+    "value": "წინასწარი 3D",
+    "back": "Preview 3D"
+   },
+   "kk": {
+    "value": "3D АЛДЫН АЛА КӨРСЕТУ",
+    "back": "3D Preview"
+   },
+   "ja": {
+    "value": "3Dプレビュー",
+    "back": "3D Preview"
+   },
+   "kn-IN": {
+    "value": "3ಡಿ ಮುನ್ನೋಟ",
+    "back": "3D Preview"
    }
   },
   "Paris": {
@@ -4095,6 +6059,38 @@
    },
    "hy": {
     "value": "Փարիզ",
+    "back": "Paris"
+   },
+   "hy-AM": {
+    "value": "Փարիզ",
+    "back": "Paris"
+   },
+   "ja": {
+    "value": "パリ",
+    "back": "Paris"
+   },
+   "ka": {
+    "value": "პარიზი",
+    "back": "Paris"
+   },
+   "kk": {
+    "value": "Париж",
+    "back": "Paris"
+   },
+   "km": {
+    "value": "ទីក្រុងប៉ារីស",
+    "back": "Paris"
+   },
+   "km-KH": {
+    "value": "ទីក្រុងប៉ារីស",
+    "back": "Paris"
+   },
+   "kn-IN": {
+    "value": "ಪ್ಯಾರಿಸ್",
+    "back": "Paris"
+   },
+   "ko": {
+    "value": "파리",
     "back": "Paris"
    }
   },
@@ -4166,6 +6162,42 @@
    "hy": {
     "value": "Նկարներ",
     "back": "Pictures"
+   },
+   "hy-AM": {
+    "value": "Նկարներ",
+    "back": "Pictures"
+   },
+   "ja": {
+    "value": "フォト",
+    "back": "Photo"
+   },
+   "jw": {
+    "value": "Foto",
+    "back": "Photo"
+   },
+   "ka": {
+    "value": "ფოტოები",
+    "back": "Photos"
+   },
+   "kk": {
+    "value": "Суреттер",
+    "back": "Pictures"
+   },
+   "km": {
+    "value": "រូបភាព",
+    "back": "Image"
+   },
+   "km-KH": {
+    "value": "រូបភាព",
+    "back": "Image"
+   },
+   "kn-IN": {
+    "value": "ಫೋಟೋಗಳು",
+    "back": "Photos"
+   },
+   "ko": {
+    "value": "사진",
+    "back": "Photo"
    }
   },
   "Pixelate": {
@@ -4236,6 +6268,34 @@
    "hy": {
     "value": "Փիքսելավորել",
     "back": "Pixelate"
+   },
+   "hy-AM": {
+    "value": "Փիքսելավորել",
+    "back": "Pixelate"
+   },
+   "ja": {
+    "value": "ドット化",
+    "back": "Pixelate"
+   },
+   "jw": {
+    "value": "Pikselasi",
+    "back": "Pixelation"
+   },
+   "ka": {
+    "value": "პიქსელირება",
+    "back": "Pixelation"
+   },
+   "kk": {
+    "value": "Пикселдеу",
+    "back": "Pixelate"
+   },
+   "kn-IN": {
+    "value": "ಪಿಕ್ಸೆಲ್ ಮಾಡು",
+    "back": "Make Pixel"
+   },
+   "ko": {
+    "value": "픽셀화",
+    "back": "Pixelation"
    }
   },
   "Planner": {
@@ -4298,6 +6358,42 @@
    "hy": {
     "value": "Պլանավորող",
     "back": "Planner"
+   },
+   "hy-AM": {
+    "value": "Պլանավորող",
+    "back": "Planner"
+   },
+   "ja": {
+    "value": "プランナー",
+    "back": "Planner"
+   },
+   "ka": {
+    "value": "პლანერი",
+    "back": "Planner"
+   },
+   "kk": {
+    "value": "Жоспарлауыш",
+    "back": "Planner"
+   },
+   "km": {
+    "value": "ផែនការ",
+    "back": "Plan"
+   },
+   "km-KH": {
+    "value": "ផែនការ",
+    "back": "Plan"
+   },
+   "kn": {
+    "value": "ಯೋಜನಕಾರ",
+    "back": "Designer"
+   },
+   "kn-IN": {
+    "value": "ಯೋಜನಕಾರ",
+    "back": "Designer"
+   },
+   "ko": {
+    "value": "계획서",
+    "back": "Plan"
    }
   },
   "Portfolio": {
@@ -4368,6 +6464,38 @@
    "hy": {
     "value": "Պորտֆելի",
     "back": "Portfolio"
+   },
+   "hy-AM": {
+    "value": "Պորտֆելի",
+    "back": "Portfolio"
+   },
+   "ja": {
+    "value": "ポートフォリオ",
+    "back": "Portfolio"
+   },
+   "jw": {
+    "value": "Portofolio",
+    "back": "Portfolio"
+   },
+   "ka": {
+    "value": "პორტფოლიო",
+    "back": "Portfolio"
+   },
+   "kk": {
+    "value": "Портфолио",
+    "back": "Portfolio"
+   },
+   "kn": {
+    "value": "ಪೋರ್ಟ್‌ಫೋಲಿಯೊ",
+    "back": "Portfolio"
+   },
+   "kn-IN": {
+    "value": "ಪೋರ್ಟ್‌ಫೋಲಿಯೊ",
+    "back": "Portfolio"
+   },
+   "ko": {
+    "value": "포트폴리오",
+    "back": "Portfolio"
    }
   },
   "Pricing": {
@@ -4434,6 +6562,46 @@
    "hy": {
     "value": "Գնային ցանկ",
     "back": "Shopping list"
+   },
+   "hy-AM": {
+    "value": "Գնային ցանկ",
+    "back": "Shopping list"
+   },
+   "ja": {
+    "value": "価格設定",
+    "back": "Pricing"
+   },
+   "jw": {
+    "value": "Rega",
+    "back": "Region"
+   },
+   "ka": {
+    "value": "ფასები",
+    "back": "Prices"
+   },
+   "kk": {
+    "value": "Бағалар",
+    "back": "Prices"
+   },
+   "km": {
+    "value": "តម្លៃ",
+    "back": "Price"
+   },
+   "km-KH": {
+    "value": "តម្លៃ",
+    "back": "Price"
+   },
+   "kn": {
+    "value": "ಬೆಲೆ",
+    "back": "Price"
+   },
+   "kn-IN": {
+    "value": "ಬೆಲೆ",
+    "back": "Price"
+   },
+   "ko": {
+    "value": "가격",
+    "back": "Price"
    }
   },
   "Redone.": {
@@ -4496,6 +6664,38 @@
    "hy": {
     "value": "Վերածված",
     "back": "Converted"
+   },
+   "hy-AM": {
+    "value": "Վերածված",
+    "back": "Converted"
+   },
+   "ja": {
+    "value": "再実行",
+    "back": "Rerun"
+   },
+   "jw": {
+    "value": "Dibatalake",
+    "back": "Cancel"
+   },
+   "ka": {
+    "value": "განახლებული",
+    "back": "Refreshed"
+   },
+   "kk": {
+    "value": "Қайта жасау",
+    "back": "Redo"
+   },
+   "kn": {
+    "value": "ಮರುಮಾಡಿ",
+    "back": "Redo"
+   },
+   "kn-IN": {
+    "value": "ಮರುಮಾಡಿ",
+    "back": "Redo"
+   },
+   "ko": {
+    "value": "다시하기",
+    "back": "Retry"
    }
   },
   "Reflex": {
@@ -4553,6 +6753,38 @@
    },
    "hy": {
     "value": "Ռեֆլեքս",
+    "back": "Reflex"
+   },
+   "hy-AM": {
+    "value": "Ռեֆլեքս",
+    "back": "Reflex"
+   },
+   "ja": {
+    "value": "リフレックス",
+    "back": "Reflex"
+   },
+   "jw": {
+    "value": "Refleks",
+    "back": "Reflex"
+   },
+   "ka": {
+    "value": "რეფლექსი",
+    "back": "Reflex"
+   },
+   "kk": {
+    "value": "Рефлекс",
+    "back": "Reflex"
+   },
+   "kn": {
+    "value": "ಪ್ರತಿಫಲನ",
+    "back": "Reflection"
+   },
+   "kn-IN": {
+    "value": "ಪ್ರತಿಫಲನ",
+    "back": "Reflection"
+   },
+   "ko": {
+    "value": "리플렉스",
     "back": "Reflex"
    }
   },
@@ -4616,6 +6848,38 @@
    "hy": {
     "value": "Վերականգնել պահուստը",
     "back": "Restore backup"
+   },
+   "hy-AM": {
+    "value": "Վերականգնել պահուստը",
+    "back": "Restore backup"
+   },
+   "ja": {
+    "value": "バックアップを復元",
+    "back": "Restore Backup"
+   },
+   "jw": {
+    "value": "Pulihaken Backup",
+    "back": "Restore from Backup"
+   },
+   "ka": {
+    "value": "სარეზერვო კოპიის აღდგენა",
+    "back": "Restore Backup Copy"
+   },
+   "kk": {
+    "value": "Бэкапты қалпына келтіру",
+    "back": "Restore Backup"
+   },
+   "kn": {
+    "value": "ಬ್ಯಾಕಪ್ ಮರುಸ್ಥಾಪಿಸು",
+    "back": "Restore Backup"
+   },
+   "kn-IN": {
+    "value": "ಬ್ಯಾಕಪ್ ಮರುಸ್ಥಾಪಿಸು",
+    "back": "Restore Backup"
+   },
+   "ko": {
+    "value": "백업 복원",
+    "back": "Backup Restore"
    }
   },
   "Riyadh": {
@@ -4686,6 +6950,42 @@
    "hy": {
     "value": "Ռիադ",
     "back": "Riyadh"
+   },
+   "hy-AM": {
+    "value": "Ռիադ",
+    "back": "Riyadh"
+   },
+   "ja": {
+    "value": "リヤド",
+    "back": "Riyadh"
+   },
+   "ka": {
+    "value": "ერ-რიადი",
+    "back": "Er-Riyad"
+   },
+   "kk": {
+    "value": "Рияд",
+    "back": "Riyadh"
+   },
+   "km": {
+    "value": "រីយាដ",
+    "back": "Refresh"
+   },
+   "km-KH": {
+    "value": "រីយាដ",
+    "back": "Refresh"
+   },
+   "kn": {
+    "value": "ರಿಯಾದ್",
+    "back": "Ready"
+   },
+   "kn-IN": {
+    "value": "ರಿಯಾದ್",
+    "back": "Ready"
+   },
+   "ko": {
+    "value": "리야드",
+    "back": "Riyadh"
    }
   },
   "Round": {
@@ -4732,6 +7032,42 @@
    "hi": {
     "value": "गोल",
     "back": "Circle"
+   },
+   "hy": {
+    "value": "Շրջանաձև",
+    "back": "Circular"
+   },
+   "hy-AM": {
+    "value": "Շրջանաձև",
+    "back": "Circular"
+   },
+   "ja": {
+    "value": "円形",
+    "back": "Circular"
+   },
+   "jw": {
+    "value": "Bundar",
+    "back": "Folder"
+   },
+   "ka": {
+    "value": "მრგვალი",
+    "back": "Round"
+   },
+   "kk": {
+    "value": "Шеңбер",
+    "back": "Circle"
+   },
+   "km": {
+    "value": "ជុំវិញ",
+    "back": "Around"
+   },
+   "km-KH": {
+    "value": "ជុំវិញ",
+    "back": "Around"
+   },
+   "ko": {
+    "value": "반경",
+    "back": "Radius"
    }
   },
   "Sakura": {
@@ -4798,6 +7134,46 @@
    "hi": {
     "value": "साकुरा",
     "back": "Sakura"
+   },
+   "hy": {
+    "value": "Սակուրա",
+    "back": "Sakura"
+   },
+   "hy-AM": {
+    "value": "Սակուրա",
+    "back": "Sakura"
+   },
+   "ja": {
+    "value": "さくら",
+    "back": "Cherry Blossom"
+   },
+   "ka": {
+    "value": "საკურა",
+    "back": "Cherry Blossom"
+   },
+   "kk": {
+    "value": "Сакура",
+    "back": "Cherry blossom"
+   },
+   "km-KH": {
+    "value": "សាកូរ៉ា",
+    "back": "Sakura"
+   },
+   "km": {
+    "value": "សាកូរ៉ា",
+    "back": "Sakura"
+   },
+   "kn": {
+    "value": "ಸಕುರಾ",
+    "back": "Cherry Blossom"
+   },
+   "kn-IN": {
+    "value": "ಸಕುರಾ",
+    "back": "Cherry Blossom"
+   },
+   "ko": {
+    "value": "사쿠라",
+    "back": "Sakura"
    }
   },
   "Sao Paulo": {
@@ -4848,6 +7224,46 @@
    "hi": {
     "value": "साओ पाउलो",
     "back": "Sao Paulo"
+   },
+   "hy": {
+    "value": "Սան Պաուլո",
+    "back": "Sao Paulo"
+   },
+   "hy-AM": {
+    "value": "Սան Պաուլո",
+    "back": "Sao Paulo"
+   },
+   "jw": {
+    "value": "São Paulo",
+    "back": "Sao Paulo"
+   },
+   "ka": {
+    "value": "სან-პაულუ",
+    "back": "Sao Paulo"
+   },
+   "km-KH": {
+    "value": "សាវប៉ាវឡូ",
+    "back": "Save as"
+   },
+   "ja": {
+    "value": "サンパウロ",
+    "back": "Sao Paulo"
+   },
+   "kk": {
+    "value": "Сан-Паулу",
+    "back": "Sao Paulo"
+   },
+   "km": {
+    "value": "សាវប៉ាវឡូ",
+    "back": "Save as"
+   },
+   "kn": {
+    "value": "ಸಾವೋ ಪೌಲೋ",
+    "back": "Sao Paulo"
+   },
+   "kn-IN": {
+    "value": "ಸಾವೋ ಪೌಲೋ",
+    "back": "Sao Paulo"
    }
   },
   "Sharp": {
@@ -4897,6 +7313,34 @@
    },
    "hi": {
     "value": "शार्प",
+    "back": "Sharp"
+   },
+   "hy": {
+    "value": "Սուր",
+    "back": "Sharp"
+   },
+   "hy-AM": {
+    "value": "Սուր",
+    "back": "Sharp"
+   },
+   "ja": {
+    "value": "シャープ",
+    "back": "Sharp"
+   },
+   "ka": {
+    "value": "მახვილი",
+    "back": "Sharp"
+   },
+   "km-KH": {
+    "value": "សាប់",
+    "back": "Save"
+   },
+   "km": {
+    "value": "សាប់",
+    "back": "Save"
+   },
+   "kn-IN": {
+    "value": "ಷಾರ್ಪ್",
     "back": "Sharp"
    }
   },
@@ -4952,6 +7396,38 @@
    "hi": {
     "value": "शॉवर",
     "back": "Shower"
+   },
+   "hy": {
+    "value": "Ջրհորդներ",
+    "back": "Waterways"
+   },
+   "hy-AM": {
+    "value": "Ջրհորդներ",
+    "back": "Waterways"
+   },
+   "ja": {
+    "value": "シャワー",
+    "back": "Shower"
+   },
+   "jw": {
+    "value": "Pancuran",
+    "back": "Shower"
+   },
+   "ka": {
+    "value": "სადუღები",
+    "back": "Boiler"
+   },
+   "kk": {
+    "value": "Душ кабиналары",
+    "back": "Shower cabins"
+   },
+   "kn": {
+    "value": "ಸ್ನಾನದ ನೀರಿನ ಧಾರೆಗಳು",
+    "back": "Shower water streams"
+   },
+   "kn-IN": {
+    "value": "ಸ್ನಾನದ ನೀರಿನ ಧಾರೆಗಳು",
+    "back": "Shower water streams"
    }
   },
   "Slideshow": {
@@ -5017,6 +7493,34 @@
    },
    "hi": {
     "value": "स्लाइडशो",
+    "back": "Slideshow"
+   },
+   "hy": {
+    "value": "Սլայդ շոու",
+    "back": "Slide Show"
+   },
+   "hy-AM": {
+    "value": "Սլայդ շոու",
+    "back": "Slide Show"
+   },
+   "ka": {
+    "value": "სლაიდშოუ",
+    "back": "Slide Show"
+   },
+   "km-KH": {
+    "value": "បង្ហាញរូបភាពជាបន្តបន្ទាប់",
+    "back": "Show slideshow"
+   },
+   "ja": {
+    "value": "スライドショー",
+    "back": "Slide Show"
+   },
+   "km": {
+    "value": "បង្ហាញរូបភាពជាបន្តបន្ទាប់",
+    "back": "Show slideshow"
+   },
+   "kn-IN": {
+    "value": "ಸ್ಲೈಡ್‌ಶೋ",
     "back": "Slideshow"
    }
   },
@@ -5084,6 +7588,42 @@
    "hi": {
     "value": "मुलायम",
     "back": null
+   },
+   "hy": {
+    "value": "Մեղմ",
+    "back": null
+   },
+   "hy-AM": {
+    "value": "Մեղմ",
+    "back": null
+   },
+   "jw": {
+    "value": "Alus",
+    "back": null
+   },
+   "ka": {
+    "value": "პარამეტრები",
+    "back": null
+   },
+   "km-KH": {
+    "value": "សូត្រិ៍",
+    "back": null
+   },
+   "ja": {
+    "value": "ソフト",
+    "back": null
+   },
+   "km": {
+    "value": "សូត្រិ៍",
+    "back": null
+   },
+   "kn": {
+    "value": "ಮೃದು",
+    "back": null
+   },
+   "kn-IN": {
+    "value": "ಮೃದು",
+    "back": null
    }
   },
   "Status": {
@@ -5150,6 +7690,38 @@
    "hi": {
     "value": "स्थिति",
     "back": "Status"
+   },
+   "hy": {
+    "value": "Կարգավիճակ",
+    "back": "Status"
+   },
+   "hy-AM": {
+    "value": "Կարգավիճակ",
+    "back": "Status"
+   },
+   "km-KH": {
+    "value": "ស្ថានភាព",
+    "back": "Status"
+   },
+   "ja": {
+    "value": "状態",
+    "back": "Status"
+   },
+   "ka": {
+    "value": "სტატუსი",
+    "back": "Status"
+   },
+   "km": {
+    "value": "ស្ថានភាព",
+    "back": "Status"
+   },
+   "kn": {
+    "value": "ಸ್ಥಿತಿ",
+    "back": "Status"
+   },
+   "kn-IN": {
+    "value": "ಸ್ಥಿತಿ",
+    "back": "Status"
    }
   },
   "Steps": {
@@ -5212,6 +7784,42 @@
    "hi": {
     "value": "चरण",
     "back": "Step"
+   },
+   "hy": {
+    "value": "Քայլեր",
+    "back": "Steps"
+   },
+   "hy-AM": {
+    "value": "Քայլեր",
+    "back": "Steps"
+   },
+   "jw": {
+    "value": "Langkah-langkah",
+    "back": "Steps"
+   },
+   "ja": {
+    "value": "ステップ",
+    "back": "Step"
+   },
+   "kk": {
+    "value": "Қадамдар",
+    "back": "Steps"
+   },
+   "km-KH": {
+    "value": "ជំហាន",
+    "back": "Step"
+   },
+   "ka": {
+    "value": "ნაბიჯები",
+    "back": "Steps"
+   },
+   "km": {
+    "value": "ជំហាន",
+    "back": "Step"
+   },
+   "kn-IN": {
+    "value": "ಹೆಜ್ಜೆಗಳು",
+    "back": "Steps"
    }
   },
   "Storm": {
@@ -5277,6 +7885,38 @@
    },
    "hi": {
     "value": "तूफान",
+    "back": "Storm"
+   },
+   "hy": {
+    "value": "Ամպրոպ",
+    "back": "Thunderstorm"
+   },
+   "hy-AM": {
+    "value": "Ամպրոպ",
+    "back": "Thunderstorm"
+   },
+   "ja": {
+    "value": "嵐",
+    "back": "Storm"
+   },
+   "jw": {
+    "value": "Badai",
+    "back": "Storm"
+   },
+   "kk": {
+    "value": "Дауыл",
+    "back": "Storm"
+   },
+   "km-KH": {
+    "value": "ព្យុះ",
+    "back": "Storm"
+   },
+   "ka": {
+    "value": "შტორმი",
+    "back": "Storm"
+   },
+   "km": {
+    "value": "ព្យុះ",
     "back": "Storm"
    }
   },
@@ -5344,6 +7984,42 @@
    "hi": {
     "value": "सिडनी",
     "back": "Sydney"
+   },
+   "hy": {
+    "value": "Սիդնեյ",
+    "back": "Sydney"
+   },
+   "hy-AM": {
+    "value": "Սիդնեյ",
+    "back": "Sydney"
+   },
+   "ja": {
+    "value": "シドニー",
+    "back": "Sydney"
+   },
+   "ka": {
+    "value": "სიდნეი",
+    "back": "Sydney"
+   },
+   "kk": {
+    "value": "Сидней",
+    "back": "Sydney"
+   },
+   "km": {
+    "value": "ស៊ីដនី",
+    "back": "Sydney"
+   },
+   "km-KH": {
+    "value": "ស៊ីដនី",
+    "back": "Sydney"
+   },
+   "kn-IN": {
+    "value": "ಸಿಡ್ನಿ",
+    "back": "Sydney"
+   },
+   "ko": {
+    "value": "시드니",
+    "back": "Sydney"
    }
   },
   "Synthwave": {
@@ -5410,6 +8086,42 @@
    "hi": {
     "value": "सिंथवेव",
     "back": "Synthwave"
+   },
+   "hy": {
+    "value": "Սինթվեյվ",
+    "back": "Synthwave"
+   },
+   "hy-AM": {
+    "value": "Սինթվեյվ",
+    "back": "Synthwave"
+   },
+   "ja": {
+    "value": "シンセウェーブ",
+    "back": "Synth Wave"
+   },
+   "ka": {
+    "value": "სინთვეივი",
+    "back": "Synthwave"
+   },
+   "kk": {
+    "value": "Синтвейв",
+    "back": "Soundwave"
+   },
+   "km": {
+    "value": "សិនធវេវ",
+    "back": "Sin Daveth"
+   },
+   "km-KH": {
+    "value": "សិនធវេវ",
+    "back": "Sin Daveth"
+   },
+   "kn-IN": {
+    "value": "ಸಿಂಥ್‌ವೇವ್",
+    "back": "Synthwave"
+   },
+   "ko": {
+    "value": "신스웨이브",
+    "back": "New Wave"
    }
   },
   "Testimonials": {
@@ -5456,6 +8168,34 @@
    "he-IL": {
     "value": "עדויות",
     "back": "Testimonies"
+   },
+   "hy": {
+    "value": "Վկայականներ",
+    "back": "Certificates"
+   },
+   "hy-AM": {
+    "value": "Վկայականներ",
+    "back": "Certificates"
+   },
+   "ja": {
+    "value": "お客様の声",
+    "back": "Customer Voices"
+   },
+   "jw": {
+    "value": "Tetemoni",
+    "back": "Agreement"
+   },
+   "ka": {
+    "value": "რეკომენდაციები",
+    "back": "Recommendations"
+   },
+   "kk": {
+    "value": "Кәсіби пікірлер",
+    "back": "Professional reviews"
+   },
+   "ko": {
+    "value": "고객의소리",
+    "back": "Customer Voice"
    }
   },
   "Tokyo": {
@@ -5522,6 +8262,46 @@
    "hi": {
     "value": "टोक्यो",
     "back": "Tokyo"
+   },
+   "hy": {
+    "value": "Տոկիո",
+    "back": "Tokyo"
+   },
+   "hy-AM": {
+    "value": "Տոկիո",
+    "back": "Tokyo"
+   },
+   "ja": {
+    "value": "東京",
+    "back": "Tokyo"
+   },
+   "ka": {
+    "value": "ტოკიო",
+    "back": "Tokyo"
+   },
+   "kk": {
+    "value": "Токио",
+    "back": "Tokyo"
+   },
+   "km": {
+    "value": "តូក្យូ",
+    "back": "Tokyo"
+   },
+   "km-KH": {
+    "value": "តូក្យូ",
+    "back": "Tokyo"
+   },
+   "kn": {
+    "value": "ಟೋಕಿಯೊ",
+    "back": "Tokyo"
+   },
+   "kn-IN": {
+    "value": "ಟೋಕಿಯೊ",
+    "back": "Tokyo"
+   },
+   "ko": {
+    "value": "도쿄",
+    "back": "Tokyo"
    }
   },
   "UNAVAILABLE": {
@@ -5584,6 +8364,34 @@
    "hi": {
     "value": "अनुपलब्ध",
     "back": "Unavailable"
+   },
+   "hy": {
+    "value": "Անհասանելի",
+    "back": "Unavailable"
+   },
+   "hy-AM": {
+    "value": "Անհասանելի",
+    "back": "Unavailable"
+   },
+   "ja": {
+    "value": "利用不可",
+    "back": "Not available for use"
+   },
+   "jw": {
+    "value": "ORAWEK",
+    "back": "Settings"
+   },
+   "ka": {
+    "value": "მიუღებელი",
+    "back": "Unacceptable"
+   },
+   "kk": {
+    "value": "Жоқ",
+    "back": "None"
+   },
+   "ko": {
+    "value": "사용 불가",
+    "back": "Not available"
    }
   },
   "Volume": {
@@ -5650,6 +8458,46 @@
    "hi": {
     "value": "आयतन",
     "back": "Volume"
+   },
+   "hy-AM": {
+    "value": "Հնչյունային Ծավալ",
+    "back": "Sound Volume"
+   },
+   "ja": {
+    "value": "ボリューム",
+    "back": "Volume"
+   },
+   "ka": {
+    "value": "ხმამაღალობა",
+    "back": "Volume"
+   },
+   "hy": {
+    "value": "Հնչյունային Ծավալ",
+    "back": "Sound Volume"
+   },
+   "kk": {
+    "value": "Дыбыс деңгейі",
+    "back": "Volume level"
+   },
+   "km": {
+    "value": "បរិមាណសំឡេង",
+    "back": "Volume"
+   },
+   "km-KH": {
+    "value": "បរិមាណសំឡេង",
+    "back": "Volume"
+   },
+   "kn": {
+    "value": "ವಾಲ್ಯೂಮ್",
+    "back": "Volume"
+   },
+   "kn-IN": {
+    "value": "ವಾಲ್ಯೂಮ್",
+    "back": "Volume"
+   },
+   "ko": {
+    "value": "음량",
+    "back": "Volume"
    }
   },
   "Whoosh": {
@@ -5704,6 +8552,50 @@
    "hi": {
     "value": "हूश",
     "back": "Hush"
+   },
+   "hy-AM": {
+    "value": "Ուշ",
+    "back": "Late"
+   },
+   "ja": {
+    "value": "スッ",
+    "back": "Refresh"
+   },
+   "jw": {
+    "value": "Swosh",
+    "back": "Swipe"
+   },
+   "ka": {
+    "value": "ვუში",
+    "back": "Search"
+   },
+   "hy": {
+    "value": "Ուշ",
+    "back": "Late"
+   },
+   "kk": {
+    "value": "Ушылу",
+    "back": "Login"
+   },
+   "km": {
+    "value": "ហោរា",
+    "back": "Hour"
+   },
+   "km-KH": {
+    "value": "ហោរា",
+    "back": "Hour"
+   },
+   "kn": {
+    "value": "ವೂಶ್",
+    "back": "Flush"
+   },
+   "kn-IN": {
+    "value": "ವೂಶ್",
+    "back": "Flush"
+   },
+   "ko": {
+    "value": "후우쉬",
+    "back": "Whew"
    }
   },
   "Zap": {
@@ -5770,6 +8662,46 @@
    "hi": {
     "value": "ज़ैप",
     "back": null
+   },
+   "hy-AM": {
+    "value": "Զապ",
+    "back": null
+   },
+   "ja": {
+    "value": "電撃",
+    "back": null
+   },
+   "ka": {
+    "value": "ჩართვა/გათიშვა",
+    "back": null
+   },
+   "hy": {
+    "value": "Զապ",
+    "back": null
+   },
+   "kk": {
+    "value": "Заптай/Ашық",
+    "back": null
+   },
+   "km": {
+    "value": "ចោលចេញ",
+    "back": null
+   },
+   "km-KH": {
+    "value": "ចោលចេញ",
+    "back": null
+   },
+   "kn": {
+    "value": "ಝಾಪ್",
+    "back": null
+   },
+   "kn-IN": {
+    "value": "ಝಾಪ್",
+    "back": null
+   },
+   "ko": {
+    "value": "자르기",
+    "back": null
    }
   },
   "blendModes": {
@@ -5816,12 +8748,56 @@
    "he-IL": {
     "value": "מצבי ערבוב",
     "back": "Mixing Modes"
+   },
+   "hy": {
+    "value": "Միախառնման ռեժիմներ",
+    "back": "Merge Modes"
+   },
+   "hy-AM": {
+    "value": "Միախառնման ռեժիմներ",
+    "back": "Merge Modes"
+   },
+   "ja": {
+    "value": "ブレンドモード",
+    "back": "Blend Mode"
+   },
+   "jw": {
+    "value": "modus blend",
+    "back": "Blend Mode"
+   },
+   "ka": {
+    "value": "შერწყმის რეჟიმები",
+    "back": "Merge Modes"
+   },
+   "kk": {
+    "value": "Араласу реттері",
+    "back": "Mixed modes"
+   },
+   "kn": {
+    "value": "ಮಿಶ್ರಣ ಕ್ರಮಗಳು",
+    "back": "Blend Sequences"
+   },
+   "kn-IN": {
+    "value": "ಮಿಶ್ರಣ ಕ್ರಮಗಳು",
+    "back": "Blend Sequences"
+   },
+   "ko": {
+    "value": "블렌드 모드",
+    "back": "Blend Mode"
    }
   }
  },
  "refused": {
   "Cyber Yellow": {
-   "ar": "mixed_script"
+   "ar": "mixed_script",
+   "ja": "model_error",
+   "jw": "identical",
+   "ka": "back_translation_failed",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "model_error",
+   "ko": "model_error",
+   "ku": "identical"
   },
   "Download MP4": {
    "ar": "untranslated_fragment",
@@ -5835,19 +8811,38 @@
    "gu-IN": "untranslated_fragment",
    "he": "untranslated_fragment",
    "he-IL": "untranslated_fragment",
-   "hy": "untranslated_fragment"
+   "hy": "untranslated_fragment",
+   "hy-AM": "untranslated_fragment",
+   "ja": "untranslated_fragment",
+   "ka": "untranslated_fragment",
+   "kk": "untranslated_fragment",
+   "km": "untranslated_fragment",
+   "km-KH": "untranslated_fragment",
+   "ko": "untranslated_fragment"
   },
   "Export manifest": {
    "ar": "mixed_script",
-   "hi": "back_translation_drift"
+   "hi": "back_translation_drift",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "back_translation_drift",
+   "kn-IN": "back_translation_drift"
   },
   "Bouncing dots": {
    "as": "back_translation_drift",
    "dv": "back_translation_drift",
-   "hi": "back_translation_drift"
+   "hi": "back_translation_drift",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift"
   },
   "Crimson Arena": {
-   "as": "back_translation_drift"
+   "as": "back_translation_drift",
+   "jw": "identical",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "model_error",
+   "ko": "model_error",
+   "ku": "identical"
   },
   "Digital Souk": {
    "as": "back_translation_drift",
@@ -5855,10 +8850,24 @@
    "dv": "back_translation_drift",
    "gu": "back_translation_drift",
    "gu-IN": "back_translation_drift",
-   "hi": "back_translation_drift"
+   "hi": "back_translation_drift",
+   "ja": "model_error",
+   "jw": "identical",
+   "ka": "model_error",
+   "kk": "back_translation_failed",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "back_translation_drift",
+   "kn-IN": "back_translation_drift",
+   "ko": "model_error",
+   "ku": "identical"
   },
   "Federated messages": {
-   "as": "back_translation_drift"
+   "as": "back_translation_drift",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "back_translation_drift",
+   "kn-IN": "back_translation_drift"
   },
   "Intro animation": {
    "as": "back_translation_drift",
@@ -5866,7 +8875,9 @@
    "el": "mixed_script",
    "gu": "back_translation_drift",
    "gu-IN": "back_translation_drift",
-   "hi": "back_translation_drift"
+   "hi": "back_translation_drift",
+   "kk": "back_translation_failed",
+   "ko": "back_translation_failed"
   },
   "Light Frost": {
    "as": "back_translation_drift",
@@ -5874,38 +8885,60 @@
    "dv": "back_translation_drift",
    "gu": "back_translation_drift",
    "gu-IN": "back_translation_drift",
-   "hi": "back_translation_drift"
+   "hi": "back_translation_drift",
+   "ja": "model_error",
+   "ka": "model_error",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "model_error",
+   "ko": "model_error"
   },
   "Links": {
-   "as": "back_translation_drift"
+   "as": "back_translation_drift",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "model_error"
   },
   "Mini games": {
    "as": "back_translation_drift",
-   "dv": "back_translation_drift"
+   "dv": "back_translation_drift",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "ku": "back_translation_drift"
   },
   "Restore backup": {
    "as": "back_translation_drift",
-   "fa": "back_translation_drift"
+   "fa": "back_translation_drift",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift"
   },
   "Round": {
    "as": "back_translation_drift",
    "bn": "back_translation_drift",
    "dv": "back_translation_drift",
    "gu": "back_translation_drift",
-   "gu-IN": "back_translation_drift"
+   "gu-IN": "back_translation_drift",
+   "kn": "back_translation_drift",
+   "kn-IN": "back_translation_drift"
   },
   "Sao Paulo": {
    "as": "back_translation_drift",
    "dv": "back_translation_drift",
    "gu": "back_translation_drift",
-   "gu-IN": "back_translation_drift"
+   "gu-IN": "back_translation_drift",
+   "ja": "model_error",
+   "kk": "back_translation_failed",
+   "km": "back_translation_failed",
+   "ko": "back_translation_failed"
   },
   "blendModes": {
    "as": "back_translation_drift",
    "bn": "back_translation_drift",
    "gu": "back_translation_drift",
    "gu-IN": "back_translation_drift",
-   "hi": "back_translation_drift"
+   "hi": "back_translation_drift",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift"
   },
   "Creator Pro": {
    "be": "identical",
@@ -5914,61 +8947,105 @@
    "bg-BG": "identical",
    "el": "identical",
    "fa": "identical",
-   "hy": "untranslated_fragment"
+   "hy": "untranslated_fragment",
+   "hy-AM": "untranslated_fragment",
+   "jw": "identical",
+   "ka": "identical",
+   "kk": "identical",
+   "km": "untranslated_fragment",
+   "km-KH": "untranslated_fragment",
+   "kn": "back_translation_failed",
+   "ko": "back_translation_failed",
+   "ku": "identical"
   },
   "Genesis Plaza": {
    "be": "identical",
    "be-BY": "identical",
    "bg": "identical",
    "bg-BG": "identical",
-   "el": "identical"
+   "el": "identical",
+   "jw": "identical",
+   "kk": "identical",
+   "ku": "identical"
   },
   "Sharp": {
    "be": "identical",
    "be-BY": "identical",
    "gu": "back_translation_drift",
-   "gu-IN": "back_translation_drift"
+   "gu-IN": "back_translation_drift",
+   "jw": "identical",
+   "kk": "identical",
+   "km": "back_translation_failed",
+   "kn": "back_translation_failed",
+   "ko": "back_translation_failed"
   },
   "App Runtime": {
    "bg": "back_translation_drift",
-   "bg-BG": "back_translation_drift"
+   "bg-BG": "back_translation_drift",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift"
   },
   "Whoosh": {
    "bg": "too_long",
    "bg-BG": "too_long",
-   "dv": "back_translation_drift"
+   "dv": "back_translation_drift",
+   "hy": "model_error"
   },
   "Avatar": {
-   "bn": "back_translation_drift"
+   "bn": "back_translation_drift",
+   "jw": "identical",
+   "ku": "identical"
   },
   "Redone.": {
    "bn": "back_translation_drift",
-   "dv": "back_translation_drift"
+   "dv": "back_translation_drift",
+   "kk": "back_translation_failed",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift"
   },
   "Testimonials": {
    "bn": "back_translation_drift",
    "dv": "back_translation_drift",
    "gu": "back_translation_drift",
    "gu-IN": "back_translation_drift",
-   "hi": "back_translation_drift"
+   "hi": "back_translation_drift",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "model_error",
+   "kn-IN": "back_translation_drift"
   },
   "About": {
    "dv": "back_translation_drift"
   },
   "Attach file": {
-   "dv": "back_translation_drift"
+   "dv": "back_translation_drift",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "back_translation_drift",
+   "kn-IN": "back_translation_drift"
   },
   "Boing": {
-   "dv": "back_translation_drift"
+   "dv": "back_translation_drift",
+   "ku": "identical"
   },
   "Maghrib": {
-   "dv": "back_translation_drift"
+   "dv": "back_translation_drift",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift"
   },
   "Mumbai": {
-   "dv": "back_translation_drift"
+   "dv": "back_translation_drift",
+   "jw": "identical",
+   "ko": "mixed_script",
+   "ku": "identical"
   },
   "Nebula": {
-   "dv": "back_translation_drift"
+   "dv": "back_translation_drift",
+   "ja": "back_translation_failed",
+   "jw": "identical",
+   "kk": "back_translation_failed",
+   "km": "back_translation_failed",
+   "ku": "identical"
   },
   "Pricing": {
    "dv": "back_translation_drift"
@@ -5976,34 +9053,313 @@
   "Showers": {
    "dv": "back_translation_drift",
    "gu": "back_translation_drift",
-   "gu-IN": "back_translation_drift"
+   "gu-IN": "back_translation_drift",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "ko": "model_error"
   },
   "Steps": {
-   "dv": "back_translation_drift"
+   "dv": "back_translation_drift",
+   "ja": "model_error",
+   "ka": "model_error",
+   "km": "model_error",
+   "kn": "model_error",
+   "ko": "model_error"
   },
   "UNAVAILABLE": {
-   "dv": "back_translation_drift"
+   "dv": "back_translation_drift",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "back_translation_drift",
+   "kn-IN": "back_translation_drift"
   },
   "Cloud Identity": {
-   "el": "untranslated_fragment"
+   "el": "untranslated_fragment",
+   "jw": "back_translation_failed",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "back_translation_drift",
+   "kn-IN": "back_translation_drift"
   },
   "Developer Studio": {
-   "el": "identical"
+   "el": "identical",
+   "ja": "model_error",
+   "jw": "model_error",
+   "ka": "model_error",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "model_error",
+   "ko": "model_error"
   },
   "Freemium": {
-   "el": "identical"
+   "el": "identical",
+   "jw": "identical",
+   "ku": "identical"
   },
   "NETWORK WORLD": {
-   "el": "identical"
+   "el": "identical",
+   "kk": "identical",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift"
   },
   "Planner": {
    "gu": "back_translation_drift",
-   "gu-IN": "back_translation_drift"
+   "gu-IN": "back_translation_drift",
+   "jw": "identical"
   },
   "Reflex": {
    "gu": "back_translation_drift",
    "gu-IN": "back_translation_drift",
-   "hi": "back_translation_drift"
+   "hi": "back_translation_drift",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift"
+  },
+  "Volume": {
+   "hy": "back_translation_failed",
+   "jw": "identical"
+  },
+  "Zap": {
+   "hy": "model_error",
+   "jw": "identical"
+  },
+  "DEMO": {
+   "ja": "model_error",
+   "jw": "identical",
+   "ka": "model_error",
+   "kn": "model_error",
+   "ko": "model_error",
+   "ku": "identical"
+  },
+  "DEMO WORLD": {
+   "ja": "model_error",
+   "jw": "back_translation_failed",
+   "ka": "model_error",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "model_error",
+   "ko": "model_error"
+  },
+  "Lap": {
+   "ja": "model_error",
+   "jw": "identical",
+   "kk": "model_error",
+   "kn": "model_error",
+   "ko": "model_error"
+  },
+  "Lavender": {
+   "ja": "model_error",
+   "jw": "identical",
+   "ka": "model_error",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "back_translation_failed",
+   "ko": "model_error",
+   "ku": "identical"
+  },
+  "OFFLINE": {
+   "ja": "back_translation_failed",
+   "jw": "identical",
+   "ka": "back_translation_failed",
+   "kk": "back_translation_failed",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "ko": "model_error"
+  },
+  "Office Hub": {
+   "ja": "back_translation_failed",
+   "kk": "model_error",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "back_translation_failed",
+   "ko": "model_error"
+  },
+  "Offline": {
+   "ja": "model_error",
+   "jw": "identical",
+   "ka": "back_translation_failed",
+   "kk": "model_error",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "back_translation_failed",
+   "ko": "model_error",
+   "ku": "back_translation_failed"
+  },
+  "Online": {
+   "ja": "back_translation_failed",
+   "jw": "identical",
+   "ka": "model_error",
+   "kk": "model_error",
+   "km": "model_error",
+   "kn": "model_error",
+   "ko": "model_error",
+   "ku": "back_translation_failed"
+  },
+  "Orbit": {
+   "ja": "model_error",
+   "jw": "identical",
+   "ka": "model_error",
+   "km": "model_error",
+   "kn": "model_error",
+   "ko": "model_error",
+   "ku": "identical"
+  },
+  "PREVIEW 3D": {
+   "ja": "model_error",
+   "ka": "model_error",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "model_error",
+   "ko": "model_error",
+   "ku": "model_error"
+  },
+  "Slideshow": {
+   "ja": "model_error",
+   "jw": "identical",
+   "ka": "back_translation_failed",
+   "kk": "back_translation_failed",
+   "km": "back_translation_failed",
+   "kn": "back_translation_failed",
+   "ko": "model_error"
+  },
+  "Soft": {
+   "ja": "model_error",
+   "kk": "model_error",
+   "km": "model_error",
+   "ko": "model_error"
+  },
+  "Status": {
+   "ja": "model_error",
+   "jw": "identical",
+   "ka": "back_translation_failed",
+   "kk": "model_error",
+   "km": "model_error",
+   "ko": "model_error"
+  },
+  "Storm": {
+   "ja": "model_error",
+   "jw": "model_error",
+   "ka": "model_error",
+   "km": "model_error",
+   "kn": "model_error",
+   "kn-IN": "back_translation_drift",
+   "ko": "model_error"
+  },
+  "Asr": {
+   "jw": "identical",
+   "ku": "identical"
+  },
+  "Aurora": {
+   "jw": "identical",
+   "ku": "identical"
+  },
+  "Berlin": {
+   "jw": "identical"
+  },
+  "Dubai": {
+   "jw": "identical",
+   "ku": "identical"
+  },
+  "Hotspot": {
+   "jw": "identical",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "ko": "back_translation_failed"
+  },
+  "Istanbul": {
+   "jw": "identical",
+   "km": "back_translation_failed",
+   "ko": "mixed_script"
+  },
+  "Johannesburg": {
+   "jw": "identical",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "back_translation_failed",
+   "ko": "back_translation_failed",
+   "ku": "identical"
+  },
+  "Lagos": {
+   "jw": "identical",
+   "kk": "back_translation_failed",
+   "km": "back_translation_failed",
+   "kn": "model_error",
+   "ko": "model_error",
+   "ku": "identical"
+  },
+  "London": {
+   "jw": "identical",
+   "kn": "model_error",
+   "ku": "identical"
+  },
+  "Los Angeles": {
+   "jw": "identical",
+   "kn": "model_error",
+   "ku": "identical"
+  },
+  "Mint Fresh": {
+   "jw": "back_translation_drift",
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "ko": "mixed_script"
+  },
+  "New York": {
+   "jw": "identical",
+   "kk": "back_translation_failed",
+   "ko": "back_translation_failed",
+   "ku": "identical"
+  },
+  "Paris": {
+   "jw": "identical",
+   "kn": "model_error"
+  },
+  "Riyadh": {
+   "jw": "identical"
+  },
+  "Sakura": {
+   "jw": "identical",
+   "km": "back_translation_failed"
+  },
+  "Sydney": {
+   "jw": "identical",
+   "kn": "model_error"
+  },
+  "Synthwave": {
+   "jw": "identical",
+   "kn": "model_error"
+  },
+  "Tokyo": {
+   "jw": "identical"
+  },
+  "CPU cores": {
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift"
+  },
+  "Contact": {
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "back_translation_drift",
+   "kn-IN": "back_translation_drift"
+  },
+  "Pixelate": {
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift",
+   "kn": "model_error"
+  },
+  "Portfolio": {
+   "km": "back_translation_drift",
+   "km-KH": "back_translation_drift"
+  },
+  "Numbers": {
+   "kn": "back_translation_failed"
+  },
+  "Photos": {
+   "kn": "model_error"
+  },
+  "Galaxy": {
+   "ku": "identical"
+  },
+  "Model": {
+   "ku": "identical"
   }
  }
 }
