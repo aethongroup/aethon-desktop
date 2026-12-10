@@ -22,6 +22,16 @@ on:
   schedule:
     - cron: '41 2 * * *'
   workflow_dispatch:
+# Every push still gets a run against its own tree - nothing is filtered out, which is the point of
+# the note above. What goes away is the queue of runs whose tree has already been replaced: measured
+# 2026-12-10, 199 runs of this workflow in eight hours against 374 commits, so most of them were
+# reporting on a tree that no longer existed by the time they started. A cancelled run here leaves
+# no half-done state, because this job writes nothing: permissions is contents: read, and no step
+# pushes, releases or deploys. Cancelled is also not read as red anywhere - main has no branch
+# protection and no ruleset (checked with the API on 2026-12-10), and no badge names this workflow.
+concurrency:
+  group: workflow-hygiene-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

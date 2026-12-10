@@ -21,6 +21,20 @@ on:
         type: boolean
         default: false
 
+# Same lever as Workflow hygiene, for the same reason: measured 2026-12-10, 177 runs in eight hours,
+# most of them against a main that had already moved. The check globs the product trees at run time,
+# so a path list would be a hand-maintained approximation of what it reads and would go quiet instead
+# of red the moment it drifted. Nothing is filtered; only superseded runs are dropped.
+#
+# Safe to cancel: neither job writes. The token is scoped to contents: read here rather than left at
+# the repository default, and no step pushes, releases or deploys. Nothing reads this workflow's
+# status as a gate - main has no branch protection and no ruleset, and no badge names it.
+permissions:
+  contents: read
+concurrency:
+  group: datum-oauth-single-source-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   tree:
     name: the tree
