@@ -225,14 +225,6 @@ def wrap(page, v):
     subject = subject_of(page)
     head = page[:m.end()] + band(v, subject)
     tail = page[m.end():]
-    if v == 'v2':
-        # v2's whole point is that the page's subject leads at headline size. The band has just printed
-        # it, so the page's own h1 is the same words twice in a row - the first screenshot showed
-        # "Install DATUM apps" immediately under "Install DATUM apps". The band is the headline here;
-        # the page keeps its sub-line and everything below it.
-        def drop(mo):
-            text = re.sub(r'<[^>]+>', '', mo.group(2)).strip()
-            return '' if text == subject else mo.group(0)
     return rewrite(head + tail, v)
 
 if os.path.isdir(OUT):
@@ -241,6 +233,15 @@ os.makedirs(OUT)
 
 shutil.copytree(SRC, OUT, dirs_exist_ok=True,
                 ignore=shutil.ignore_patterns('.git', 'functions', 'trailers', 'node_modules'))
+
+# /privacy and /terms have no extension, so Cloudflare has no type to infer and serves them as
+# application/octet-stream: a phone downloads the policy instead of reading it. The real site declares
+# /privacy in _headers for exactly this reason and the variant tree did not, which the first screenshot
+# run found by hanging - Chrome was saving the file, not rendering it.
+with io.open(os.path.join(OUT, '_headers'), 'a', encoding='utf8') as hf:
+    for name in variants:
+        for page in ('privacy', 'terms'):
+            hf.write('/%s/%s\n  Content-Type: text/html; charset=utf-8\n' % (name, page))
 
 for name, (inner, order) in variants.items():
     s = hero(inner)
