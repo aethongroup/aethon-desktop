@@ -18,6 +18,11 @@ concurrency:
 
 permissions:
   contents: write
+  # The updater and release-gate jobs read this run's own job list to find out whether the publish step
+  # ran at all. Without actions: read that call answers 403, the answer reads as "unknown", and the wait
+  # goes on for twenty minutes for a release that cannot come - which is exactly what run 48512556354
+  # did while its android job was already red. A permission the row depends on is part of the row.
+  actions: read
 
 on:
   workflow_dispatch:
