@@ -678,8 +678,35 @@ jobs:
           # run publishes end to end, and write the number and its runs here when you do.
           # 80 attempts of 15 s is the 20 minutes above, counted rather than read off the clock, so
           # that nothing here depends on the runner's time agreeing with anything.
+          # A consequence of an earlier red is not a finding. The publish step lives in the android job,
+          # after the emulator row, so a red row there means no release can ever appear - and this loop
+          # would spend twenty minutes learning that and then report it as an updater failure. So read
+          # whether the publish step has already ended without publishing; if it has, say so once, name
+          # the step that stopped it, and stop waiting.
+          publish_state() {
+            curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" \
+              | jq -r '[.jobs[]? | select(.name=="android") | .steps[]? | select(.name=="Publish the APK to its release")][0] | (.conclusion // .status // "unknown")' 2>/dev/null || echo unknown
+          }
+          first_red() {
+            curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" \
+              | jq -r '[.jobs[]? | select(.name=="android") | .steps[]? | select(.conclusion=="failure")][0] | .name' 2>/dev/null || echo unknown
+          }
+          stop_if_no_publish() {  # <publish step state>
+            case "$1" in
+              skipped|failure|cancelled)
+                echo "NOT MEASURED: the android job did not publish (the publish step ended as '$1'), so"
+                echo "      orion-android-v$VERSION never appeared and the installed build has nothing newer to find."
+                echo "      The cause is the earlier red in the android job - '$(first_red)' - not the updater. Stopping"
+                echo "      here rather than waiting twenty minutes for a release that cannot come."
+                exit 0 ;;
+            esac
+          }
+          stop_if_no_publish "$(publish_state)"
           got=0
           for attempt in $(seq 1 80); do
+            if [ $((attempt % 4)) -eq 0 ]; then stop_if_no_publish "$(publish_state)"; fi
             JSON=$(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
                      "https://api.github.com/repos/${{ github.repository }}/releases/tags/orion-android-v$VERSION" || true)
             DRAFT=$(printf '%s' "$JSON" | jq -r 'if .tag_name then (.draft|tostring) else empty end' 2>/dev/null || true)
@@ -811,12 +838,29 @@ jobs:
           VERSION: ${{ inputs.version || '0.4.0' }}
           UPDATER: ${{ needs.updater.result }}
           ANDROID: ${{ needs.android.result }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           echo "android: $ANDROID, updater: $UPDATER, publish: $PUBLISH"
           if [ "$PUBLISH" != "true" ]; then
             echo "NOT MEASURED: this run published nothing (publish=$PUBLISH), so there is no release whose"
             echo "      updater behaviour this gate could require. The updater job says the same for the same reason."
+            exit 0
+          fi
+          # "publish=true" is a request, not an event. On 10 Dec this row printed "this run published
+          # orion-android-v0.5.2" when the android job had died at the emulator row before its publish
+          # step ran, and no such tag or release existed anywhere. A row asserting an event that did not
+          # happen is worse than a wrong verdict: it writes a false statement into the record. So read the
+          # publish step's own outcome first, and hold the run to the updater proof only when it published.
+          STATE=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" \
+            | jq -r '[.jobs[]? | select(.name=="android") | .steps[]? | select(.name=="Publish the APK to its release")][0] | (.conclusion // .status // "unknown")' 2>/dev/null || echo unknown)
+          echo "the publish step ended as: $STATE"
+          if [ "$STATE" != "success" ]; then
+            echo "NOT MEASURED: this run asked to publish (publish=$PUBLISH) but the publish step ended as"
+            echo "      '$STATE', so orion-android-v$VERSION was never published and there is no shipped build"
+            echo "      whose updater behaviour this gate could require. The reason is the red in the android"
+            echo "      job, not the updater proof: nothing was published, so nothing shipped."
             exit 0
           fi
           if [ "$UPDATER" != "success" ]; then
