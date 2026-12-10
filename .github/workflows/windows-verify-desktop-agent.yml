@@ -50,6 +50,15 @@ jobs:
             exit 1
           }
 
+      - name: Publish this job's verdict files to the job that reads them
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: provision-verdicts-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verdicts
+          if-no-files-found: warn
+          retention-days: 7
+
   verify:
     needs: [provision-ocr]
     if: always()
@@ -168,6 +177,12 @@ jobs:
             }
           } catch { $baseDetail = 'the engine call threw: ' + $_.Exception.Message }
           Write-Output ('::notice title=VERDICT:unprovisioned-windows-cannot-ocr-arabic::' + $baseState + ' | before any install | ' + $baseDetail)
+          # As a file too, because the reader in the measuring job reads files: this row is measured here, in
+          # the job that has no pack installed, and the file has to cross to the other job as an artifact or
+          # the reader reports it MISSING - which is what run 48452022822 did, and it was right to: a row
+          # measured in another job is not a row this job can see.
+          New-Item -ItemType Directory -Force -Path ($env:RUNNER_TEMP + '/verdicts') | Out-Null
+          Set-Content -Path ($env:RUNNER_TEMP + '/verdicts/unprovisioned-windows-cannot-ocr-arabic.txt') -Value $baseState
           # What the image offers, not what we assume it offers. The capability name
           # carries a version and Add only accepts the exact name, so the name is
           # read from the image and printed either way.
@@ -584,6 +599,17 @@ jobs:
       # So it reads the files each step writes in $RUNNER_TEMP/verdicts, in the same job, on the same disk: the
       # same fact the notice carries, with no lag and no API. The API listing stays below as what a reader
       # without a login can see, and it is allowed to be empty mid-run as long as it says so.
+      # The baseline row is measured in the provision job, so its verdict arrives here as a file rather than
+      # being written in this job. Downloaded before the reader and allowed to be absent: a missing artifact
+      # then reads as MISSING with the reason on the line, which is the honest state, not a crash.
+      - name: Collect the verdicts measured in the other job
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: provision-verdicts-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verdicts
+
       - name: Every best-effort row's verdict, read from the files its own steps wrote
         if: always()
         shell: bash
@@ -620,7 +646,8 @@ jobs:
           fi
           step_for() {
             case "$1" in
-              ocr|unprovisioned-windows-cannot-ocr-arabic) echo "Windows OCR, Arabic (best effort)" ;;
+              ocr) echo "Windows OCR, Arabic (best effort)" ;;
+              unprovisioned-windows-cannot-ocr-arabic) echo "Install the Arabic OCR capability (in the provision job, not this one)" ;;
               primitives-ocr) echo "Windows primitives that need OCR or a converter (rows only)" ;;
               capabilities-office) echo "Capabilities that need Office (rows only)" ;;
               excel) echo "Excel paths (rows only)" ;;
