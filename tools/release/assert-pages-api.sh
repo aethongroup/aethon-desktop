@@ -20,7 +20,12 @@ EXPECT_JSON=${3:-}
 URL="${BASE%/}/${APIPATH#/}"
 hdr=$(mktemp); body=$(mktemp)
 trap 'rm -f "$hdr" "$body"' EXIT
-code=$(curl -sS -D "$hdr" -o "$body" -w '%{http_code}' --retry 3 --retry-all-errors "$URL" 2>/dev/null || echo 000)
+code=$(curl -sS -D "$hdr" -o "$body" -w '%{http_code}' --retry 3 --retry-all-errors "$URL" 2>/dev/null) || code=000
+# curl prints its -w string even when the transfer failed, so `|| echo 000` appended a second 000 and the
+# sentinel below never matched: an unreachable site was reported as "did not return JSON" and sent the
+# next reader after a content-type problem that did not exist. The code is assigned once, and empty means
+# the same thing as 000.
+code=${code:-000}
 ctype=$(grep -i '^content-type:' "$hdr" 2>/dev/null | tail -1 | tr -d '\r' | sed 's/^[^:]*:[[:space:]]*//' || true)
 bytes=$(stat -c%s "$body" 2>/dev/null || echo 0)
 head512=$(head -c 512 "$body" 2>/dev/null | tr -d '\000' || true)
