@@ -202,6 +202,41 @@ published `lucid-android-v1.9.97` cannot be checked this way at all: its APK car
 built. That is why the sweep above had to be done by hand, and it is the reason the identity lives
 inside the APK from 1.10.x onward.
 
+## A duration is only a measurement of where its clock started
+
+On 2026-12-10 three LUCID Island runs on three commits printed the same line and nobody could say what
+it meant:
+
+    [pipe] op=state took 599976ms answered=True
+    [pipe] step=notify start=14:21:02.245
+
+Read as a measurement it says the app answered the state op after ten minutes and then stopped
+answering. Read against the code it says something else. `Invoke-Pipe` in `verify-island.ps1` writes the
+request and flushes it, and only then computes `$deadline = now + $timeoutMs`. `Invoke-PipeTimed` starts
+its clock before calling it. So the 599976ms was spent inside `WriteLine`/`Flush`, and the reply window -
+five seconds, the function's default, because the state, notify and state2 calls pass no timeout - had
+not started yet. The reply arrived inside that window, which is why it reported `answered=True`.
+
+Three things follow, and they are the reason this is written down beside the draft-404 note above:
+
+- `answered=True` meant "a line whose id matched arrived inside the window", not "the app replied". The
+  window began after the write returned, so the number attached to the op was never the op's reply time.
+- The reads were never the suspect: `LinePump.TryRead` is `BlockingCollection.TryTake(out s, timeoutMs)`,
+  a bounded wait, and the harness self-test already proves it times out cleanly. A stall in a bounded
+  read is not a candidate; an unbounded write is.
+- The ten minutes belong to something outside the harness - the app stopped reading the pipe, and the
+  write blocked once the buffer filled. A constant that lands twice within 60ms of 600000ms is a
+  ten-minute timer somewhere, not weather.
+
+What makes the difference, for anyone writing the next one of these: print the write and the reply
+separately and print the window with them (`write=... reply=... window=...`); bound the write the way the
+bridge conversation already is, so a write that can hold a run is an outcome rather than a stall; give
+each attempt a unique id so a late reply to an earlier attempt cannot match; and count the lines that
+will not parse instead of `catch { continue }`, which makes a broken reply look exactly like silence.
+
+The fixes went to the island lane's branch, which already had the write deadline and the `> / <` lines
+by the time this was read, and not to main's copy of the file. One harness, one place to change it.
+
 ## This rule makes lucid-web-deploy fail on purpose
 
 `tools/release/version-has-release.sh` refuses a deploy whose `version.json` names a version with no
