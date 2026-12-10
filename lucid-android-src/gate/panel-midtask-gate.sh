@@ -38,8 +38,19 @@ set -u
 PKG=com.aethon.lucid
 SVC="$PKG/com.aethon.lucid.control.LucidControlService"
 PANEL="$PKG/.MainActivity"
+# The inputs this gate uses, and the one it will not choose for itself.
+#
+# OUT and ADB keep a default because a default output directory and a default adb binary do not change
+# what is measured. The device does: with two emulators attached, bare `adb` answers for whichever the
+# daemon picks, and a green would then be a statement about a phone nobody named. So the device is
+# resolved from the instrument's own list, named on the row, and refused rather than defaulted. Every
+# default this gate does use is printed on the row, so a green says what it measured with.
 OUT="${OUT:-/tmp/lucid-panel-midtask}"
 ADB="${ADB:-adb}"
+DEVICE="${DEVICE:-}"
+ADB_TIMEOUT="${ADB_TIMEOUT:-90}"
+TASK_WAIT="${TASK_WAIT:-90}"
+PANEL_SETTLE="${PANEL_SETTLE:-1}"
 FAILS=0
 OBSERVED=0
 AFTER=0
@@ -60,7 +71,22 @@ if [ ! -f "$HERE/a11y-bound.sh" ]; then
 fi
 . "$HERE/a11y-bound.sh"
 
-adb_t() { timeout "${ADB_TIMEOUT:-90}" "$ADB" "$@"; }
+adb_t() {
+  if [ -n "$DEVICE" ]; then timeout "$ADB_TIMEOUT" "$ADB" -s "$DEVICE" "$@"
+  else timeout "$ADB_TIMEOUT" "$ADB" "$@"; fi
+}
+# Which device this run measures. Takes the instrument's own list, so the rule can be proven without an
+# emulator: one device is named on the row, none or several is a gate that could not look.
+resolve_device() { # "adb devices" output
+  local out="$1" serials n
+  serials=$(printf '%s\n' "$out" | awk 'NR>1 && $2=="device" {print $1}')
+  n=$(printf '%s\n' "$serials" | grep -c .)
+  case "$n" in
+    1) printf '%s\n' "$serials" ;;
+    0) echo "COULD-NOT-RUN: no device is attached (adb devices lists none in state 'device'), so there is nothing to measure. Attach one, or set DEVICE=<serial> to name it."; return 1 ;;
+    *) echo "COULD-NOT-RUN: $n devices are attached ($(printf '%s' "$serials" | tr '\n' ' ' | sed 's/ $//')) and this gate will not pick one for you. Set DEVICE=<serial> to name the device this run is about."; return 1 ;;
+  esac
+}
 fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
 # A command whose refusal changes what this gate measured. Its output is kept, never thrown away: the
 # sentence a tool prints when it refuses is the only thing that separates "the app was never asked" from
@@ -98,9 +124,9 @@ state_now() { # label
   a=$(adb_t shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|ResumedActivity' | tr -d '\r')
   note "state when it gave up ($label): resumed activity: ${a:-none read}"
   if n=$(log_count "task ended"); then
-    note "state when it gave up ($label): the app's log holds $n ending line(s), base was $END_BASE; waited ${TASK_WAIT:-90}s"
+    note "state when it gave up ($label): the app's log holds $n ending line(s), base was $END_BASE; waited ${TASK_WAIT}s"
   else
-    note "state when it gave up ($label): the app's log could not be read at all; waited ${TASK_WAIT:-90}s"
+    note "state when it gave up ($label): the app's log could not be read at all; waited ${TASK_WAIT}s"
   fi
   if [ -n "${START_SAID:-}" ]; then
     note "state when it gave up ($label): the start request said: $START_SAID"
@@ -152,7 +178,7 @@ wait_for_panel() { # label file [tries]
     [ "$LAST_PKG" = "$PKG" ] && return 0
     [ "$i" -lt "$tries" ] || break
     note "the window in front is $LAST_PKG, not the panel yet ($label); waiting for the app (read $i of $tries)"
-    sleep "${PANEL_SETTLE:-1}"
+    sleep "$PANEL_SETTLE"
   done
   return 1
 }
@@ -230,7 +256,7 @@ bring_panel_back() { # label
     esac
     note "the window in front is not the app ($label): $(printf '%s' "$front" | cut -c1-160) - putting the app back"
     must "the panel start (bringing it back)" adb_t shell am start -n "$PANEL" --ez aethon_control_panel true
-    sleep "${PANEL_SETTLE:-1}"
+    sleep "$PANEL_SETTLE"
   done
   return 1
 }
@@ -390,12 +416,12 @@ await_task_end_named() { # label base
   case "$started" in
     0)
       laststep=$(adb_t logcat -d 2>/dev/null | grep "LUCID-Control: step " | tail -1 | tr -d '\r')
-      fail "task_never_ended ($label): the app's own log shows a task in flight and no ending line within ${TASK_WAIT:-90}s. Last step it reached: ${laststep#*LUCID-Control: }"
+      fail "task_never_ended ($label): the app's own log shows a task in flight and no ending line within ${TASK_WAIT}s. Last step it reached: ${laststep#*LUCID-Control: }"
       state_now "$label"
       return 1
       ;;
     1)
-      harness_fail "no task started on this leg ($label): the app's log shows no step line within ${TASK_WAIT:-90}s, so the app was never driven and nothing about the panel could be measured${START_SAID:+; the start request said: $START_SAID}"
+      harness_fail "no task started on this leg ($label): the app's log shows no step line within ${TASK_WAIT}s, so the app was never driven and nothing about the panel could be measured${START_SAID:+; the start request said: $START_SAID}"
       return 1
       ;;
     *)
@@ -408,7 +434,7 @@ await_task_end_named() { # label base
 await_task_end() { # label
   local label="$1" i now
   local blind=0
-  for i in $(seq 1 "${TASK_WAIT:-90}"); do
+  for i in $(seq 1 "$TASK_WAIT"); do
     if now=$(log_count "task ended"); then
       if [ "$now" -gt "$END_BASE" ]; then note "the app's log says the task ended ($label) after ${i}s"; return 0; fi
     else
@@ -416,7 +442,7 @@ await_task_end() { # label
     fi
     sleep 1
   done
-  [ "$blind" -gt 0 ] && note "the app's log could not be read on ${blind} of ${TASK_WAIT:-90} attempt(s) while waiting ($label)"
+  [ "$blind" -gt 0 ] && note "the app's log could not be read on ${blind} of $TASK_WAIT attempt(s) while waiting ($label)"
   return 1
 }
 
@@ -485,7 +511,28 @@ if [ "${1:-}" = "--selftest" ]; then
 Override size: 360x800" || { echo "SELFTEST FAIL: width_is rejected an applied 360x800 override"; rc=1; }
   width_is 360x800 "Physical size: 1080x2400" && { echo "SELFTEST FAIL: width_is accepted no override at all"; rc=1; }
   width_is 360x800 "Override size: 1080x2400" && { echo "SELFTEST FAIL: width_is accepted the wrong override"; rc=1; }
-  [ "$rc" -eq 0 ] && echo "SELFTEST PASS: yes to a task screen, no to a setup screen, a task that never ended is the build's failure, a refused command and the start request's own sentence reach the line, and the 360 override is read back"
+  # The device is an input, not a default. One attached device is named; none or several is a refusal
+  # that names DEVICE, because a gate that picks a phone for you can go green on a phone nobody chose.
+  d1=$(resolve_device "List of devices attached
+emulator-5554	device
+")
+  [ "$d1" = "emulator-5554" ] || { echo "SELFTEST FAIL: resolve_device did not name the one attached device (got '$d1')"; rc=1; }
+  d0=$(resolve_device "List of devices attached
+
+" 2>&1)
+  case "$d0" in
+    "COULD-NOT-RUN: no device"*"DEVICE="*) ;;
+    *) echo "SELFTEST FAIL: no attached device was not refused naming DEVICE: $d0"; rc=1 ;;
+  esac
+  d2=$(resolve_device "List of devices attached
+emulator-5554	device
+emulator-5556	device
+" 2>&1)
+  case "$d2" in
+    "COULD-NOT-RUN: 2 devices are attached"*"DEVICE="*) ;;
+    *) echo "SELFTEST FAIL: two attached devices were not refused naming DEVICE: $d2"; rc=1 ;;
+  esac
+  [ "$rc" -eq 0 ] && echo "SELFTEST PASS: yes to a task screen, no to a setup screen, a task that never ended is the build's failure, a refused command and the start request's own sentence reach the line, the 360 override is read back, and a device is named or refused rather than guessed"
   exit "$rc"
 fi
 
@@ -545,6 +592,20 @@ assert_screen_left_alone() { # label
   note "the screen was left alone ($label): the window in front is $spkg, and this task was not started from the panel"
   LONE=$((LONE+1))
 }
+
+# The inputs this run is using, printed once so a green names them, and the device resolved or refused
+# before any row is measured on it.
+if [ -n "$DEVICE" ]; then
+  note "inputs: device=$DEVICE (named by DEVICE), adb=$ADB, adb_timeout=${ADB_TIMEOUT}s, task_wait=${TASK_WAIT}s, panel_settle=${PANEL_SETTLE}s, out=$OUT"
+else
+  if ! resolved=$(resolve_device "$("$ADB" devices 2>&1)"); then
+    echo "$resolved"
+    echo "NOT REACHED: the gate never got the device it measures, so nothing was measured on anything."
+    exit 2
+  fi
+  DEVICE="$resolved"
+  note "inputs: device=$DEVICE (the only one attached), adb=$ADB, adb_timeout=${ADB_TIMEOUT}s, task_wait=${TASK_WAIT}s, panel_settle=${PANEL_SETTLE}s, out=$OUT"
+fi
 
 echo "== the panel mid-task (observation only): 412dp"
 STATE_LABEL="412"
