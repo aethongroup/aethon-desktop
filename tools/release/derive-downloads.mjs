@@ -999,7 +999,10 @@ if (CHECK_LINKS) {
         if (FAULT === 'transient' && i === 0 && attempt === 1) throw new Error('synthetic transient failure (FEED_LINK_FAULT=transient)');
         if (FAULT === 'mismatch' && i === 0) status = 404;
         else {
-          const res = await fetch(url, { method: 'HEAD', redirect: 'follow' });
+          // A name the edge logs. Without it these arrive as "node", which is what every
+          // unattributed fetch in the org also looks like, and on 2026-12-10 it took an hour of
+          // Cloudflare analytics to work out that 5,345 of them were this loop.
+          const res = await fetch(url, { method: 'HEAD', redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
           status = res.status;
         }
       } catch (e) {
