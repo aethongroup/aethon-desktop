@@ -249,3 +249,42 @@ from the artifact. The historical mismatches in the table above (1.9.95, 1.9.97,
 true would be worse than a tag that says it is wrong. From 1.10.x onward the identity travels inside
 the APK and the read is possible; that is the line between the releases that can be checked and the
 ones that can only be described.
+
+## A stub the test invents proves the path the test imagined
+
+The press row's notice has ten fields. On 10 December it was measured on two commits, and the pair is
+the lesson.
+
+`b653def5` (run 48477175844), the first run carrying the empty-value guard:
+
+    failed | a notice field is not a value ... | pressed=invoke |
+    element=(BUG: the case ran and produced nothing for this field) |
+    automationId=(BUG: the case ran and produced nothing for this field) |
+    label=ولا حاجة -> اتحفظ | ... | presses=5 without_rect=3
+
+Eight fields carried their values, two carried nothing, and the row said so instead of printing a
+blank. The cause was in the fields: `ps/uia.ps1`'s invoke path returns the flat Describe object plus
+`ok`, `pressed` and `reason`, so `$press.name` and `$press.automationId` exist and `$press.element.name`
+does not. Both call sites read the second form, so those two fields had been empty in every run since
+they were added, and the row was green through all of them.
+
+The test that shipped beside the row could not catch it, and that is the part to carry: it built its own
+stub press object with whatever member names the call sites asked for. A stub the test invents confirms
+the property path the test imagined. That is the harness that composed its own output, one level down:
+first a test that built the notice itself, then a stub that mirrored the caller's assumptions.
+
+`0cc658bd` (run 48480513150), with the stub built from the members `ps/uia.ps1`'s Describe block
+actually returns, read out of that file at test time:
+
+    passed | six cases ... | pressed=invoke | element=احفظ | automationId=saveGood |
+    label=ولا حاجة -> اتحفظ | effect_visible=True | not_found=not_found |
+    past_end=index_out_of_range count=2 | stale=tree_changed differs=automationId,rect |
+    would_have_read=غلط | menu=invoke expand=Expanded | presses=5 without_rect=3
+
+All ten are values. Both directions are held: with `element` put back to `$press.element.name` the node
+test fails with "these can only ever be empty: ["$press.element"]", and the PowerShell test fails naming
+the members the result does have.
+
+The rule: when a test stands in for a component, build the stand-in from that component's own
+definition - read it out of the file, at test time - and make a mismatch name what the component does
+have. A stub written by hand from the caller's side is a second copy of the caller's belief.
