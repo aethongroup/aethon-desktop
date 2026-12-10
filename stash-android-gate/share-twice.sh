@@ -53,14 +53,15 @@ drawing_diagnostic() { # $1 = label. Called after an idle probe failed: say what
   # that can hold a window busy is doing it: a repeating timer that repaints, an animation that has not
   # finished, or a focused text field whose cursor blinks twice a second. They are told apart by cadence
   # and by removing the candidate, so this prints the cadence and then takes the text field away.
-  local label="$1" i prev f d g1 g2 tap_x tap_y
+  local label="$1" i prev f d g1 g2 tap_x tap_y drew=0
   prev=$(frames)
   note "frame cadence at $label, one sample a second:"
   for i in 1 2 3 4 5 6; do
     sleep 1; f=$(frames)
     case "${prev}${f}" in
       ''|*[!0-9]*) note "  t=${i}s frames=${f:-unreadable}" ;;
-      *) note "  t=${i}s frames=$f delta=$((f - prev))" ;;
+      *) d=$((f - prev)); [ "$d" -gt 0 ] && drew=1
+         note "  t=${i}s frames=$f delta=$d" ;;
     esac
     prev=$f
   done
@@ -80,7 +81,13 @@ drawing_diagnostic() { # $1 = label. Called after an idle probe failed: say what
     ''|*[!0-9]*) unreadable "the frame counters after tapping away at $label read '${g1}' and '${g2}', so whether the drawing stopped was not measured" ;;
     *) d=$((g2 - g1))
        note "frames after a tap away from the composer at $label: $g1 then $g2, so $d frames in 6 s"
-       if [ "$d" -le 2 ]; then
+       # The tap only proves something about focus if the counter was moving before it. On 10 Dec this
+       # diagnostic printed "the drawing stopped when the composer lost focus" over six samples that all
+       # read delta=0 - the window had already stopped, and the sentence attributed that to the tap. An
+       # instrument that names a cause it did not observe is worse than one that says it does not know.
+       if [ "$drew" = 0 ]; then
+         note "  the counter was already flat for all six samples before the tap, so the tap proves nothing about focus: the drawing had stopped before it"
+       elif [ "$d" -le 2 ]; then
          note "  the drawing stopped when the composer lost focus, so the blinking cursor of a focused text field is what was drawing"
        else
          note "  the drawing continued with nothing focused, so it is a timer or an animation, not a cursor"
