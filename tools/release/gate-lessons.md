@@ -435,3 +435,22 @@ as such.
 The lesson these share is one line: a gate that does not know which app it is looking at will report
 that the app is missing. A default naming one product, inside a gate every product calls, is not
 configuration - it is an assumption that reads as configuration.
+
+## A "not found" from a release lookup is not a verdict about the release
+
+Two workflows hit this on 10 December, independently, and each one read the answer as a fact about the
+product.
+
+`alhayat-win-install-check.yml`, first dispatch: the job needed the Windows installer out of
+`alhayat-desktop-v2.6.2` to run it, and `gh release download` answered `release not found`. The release
+existed - it was a draft, published eleven minutes later - and a draft is invisible to a token without
+push access, even inside its own repository. The step then threw "no x64 installer on
+alhayat-desktop-v2.6.2", which is a sentence about a release that was sitting right there.
+
+The LUCID device gate hit the same wall the same day: `release not found` for `lucid-android-v1.10.8`
+while the release existed.
+
+The rule, so neither has to be relearned: a workflow that reads a release either holds push access or
+runs after the release is published. And a release lookup that answers "not found" is a statement about
+what the token can see. It is never evidence that the release, or the asset, or the product is missing,
+and it must not be reported as one.
