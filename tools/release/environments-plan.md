@@ -46,10 +46,20 @@ Two environments, because no job in this repo needs a Cloudflare key and a signi
 - `cloudflare-deploy`: `CF_API_TOKEN`. Consumers: the 13 workflows in section 5.
 - `android-signing`: the 24 keystore secrets. Consumers: the 11 build workflows in section 5.
 
-Note on names that are not repository secrets. These are referenced by workflows but are not among the 29:
-`AH_KEYSTORE_B64`, `AH_KEYSTORE_PASSWORD`, `AH_KEY_ALIAS`, `PRISM_KEYSTORE_BASE64`, `PRISM_KEYSTORE_PASSWORD`,
-`PRISM_KEY_ALIAS`, `PRISM_KEY_PASSWORD`, `FORGE_KEYSTORE_BASE64`, `CF_ACCOUNT_ID`. They are either org-level
-secrets (which this account's token cannot enumerate: `GET /orgs/aethongroup/actions/secrets` -> 404) or absent.
+### Migration blocker: nine names referenced by workflows, none of them repository-level
+
+Seven are primary and two are fallbacks: `AH_KEYSTORE_B64`, `AH_KEYSTORE_PASSWORD`, `AH_KEY_ALIAS` (read by
+`alhayat-android-publish.yml`), `PRISM_KEYSTORE_BASE64`, `PRISM_KEYSTORE_PASSWORD`, `PRISM_KEY_ALIAS`,
+`PRISM_KEY_PASSWORD` (read by `prism-build-android.yml`), plus `FORGE_KEYSTORE_BASE64` (the fallback in
+`forge-android.yml`) and `CF_ACCOUNT_ID` (read by `console-drift.yml`).
+
+They are either org-level secrets or absent, and this cannot be settled from here: `GET
+/orgs/aethongroup/actions/secrets` answers 404 to this account's token, which has `repo, workflow` and no
+`admin:org`. It is a blocker rather than a task because of one property of org-level secrets: they cannot be
+scoped to an environment. A workflow that depends on one cannot be migrated until the value exists as a
+repository-level environment secret, and only the account owner can put it there.
+
+This is a fact about what the owner has to do, not work for this lane.
 Org-level secrets cannot be scoped to an environment, so any workflow that depends on one cannot be migrated
 until that value exists as a repository-level environment secret. Each of those workflows guards the absence
 loudly (`alhayat-android-publish.yml` prints `NOT MEASURED` and exits; `prism-build-android.yml` prints whether
