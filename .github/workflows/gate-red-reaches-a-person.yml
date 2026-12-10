@@ -1,0 +1,142 @@
+name: Gate red reaches a person
+# Workflow hygiene was red on 85 of the 90 runs that followed its last green on 2026-12-10, measured
+# with the Actions API at 08:31Z: one green at 07:05:40Z (da5cd98b), then 85 failures and 2
+# cancellations, about one run every 72 seconds. It was naming three real defects the whole time and
+# nobody read a single one, because a red run in a list is not a message to anybody.
+#
+# This workflow is the message. It watches the gate's conclusion and turns a red into an issue that
+# names the checks that failed and the file each one names, so the failure lands somewhere with a
+# count on it. It posts on the first red after a green and on every tenth consecutive red, which
+# keeps a long streak to one issue with a running count instead of a hundred notifications. A green
+# closes the issue.
+#
+# It reads the run, never a tree: no checkout, no local state, nothing that could disagree with the
+# run that failed.
+on:
+  workflow_run:
+    workflows: ["Workflow hygiene"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The Workflow hygiene run id to report on, when reporting by hand
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+      INPUT_RUN_ID: ${{ inputs.run_id }}
+      CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      # Report again on every this-many-th consecutive red. One issue, with the count on it, is the
+      # point: ten is far enough apart that a long red is not a notification storm and close enough
+      # that a red does not vanish.
+      EVERY: 10
+    steps:
+      - name: Report a red, or close the issue on a green
+        run: |
+          set -eu
+
+          # A count or a verdict is read out of a tool this script never checked was there: the rule
+          # this repo's own tool-absence check enforces on shell files applies to this block too.
+          command -v gh >/dev/null 2>&1 || { echo "FAIL: gh is not on this runner, so a red could not be reported"; exit 1; }
+
+          TITLE='[hygiene] the gate is red'
+
+          # A hand-run report names its run. A scheduled one is told by the event. If neither says
+          # which run, stop and say so: a report about no run is worse than no report.
+          if [ -z "${RUN:-}" ]; then
+            if [ -z "${INPUT_RUN_ID:-}" ]; then
+              echo "FAIL: no run id. Dispatch this with run_id set to the gate run to report on."
+              exit 1
+            fi
+            RUN="$INPUT_RUN_ID"
+            CONCLUSION=$(gh api "repos/$REPO/actions/runs/$RUN" --jq .conclusion)
+            SHA=$(gh api "repos/$REPO/actions/runs/$RUN" --jq .head_sha)
+          fi
+          echo "run $RUN concluded '$CONCLUSION' at ${SHA:-unknown}"
+
+          # A cancelled run is the concurrency lever working: superseded work, not a verdict.
+          if [ "$CONCLUSION" = cancelled ] || [ "$CONCLUSION" = skipped ]; then
+            echo "cancelled or skipped: this run measured nothing, so there is nothing to report"
+            exit 0
+          fi
+
+          OPEN=$(gh issue list --repo "$REPO" --state open --search "[hygiene] in:title" --json number -q '.[0].number // empty')
+
+          if [ "$CONCLUSION" = success ]; then
+            if [ -n "${OPEN:-}" ]; then
+              gh issue comment "$OPEN" --repo "$REPO" --body "Green again: run $RUN at $SHA. Closing."
+              gh issue close "$OPEN" --repo "$REPO"
+              echo "green: closed #$OPEN"
+            else
+              echo "green, and no open issue to close"
+            fi
+            exit 0
+          fi
+
+          # The streak: consecutive failures, newest first, stopping at the first green. A cancelled
+          # run neither extends the streak nor breaks it, because it measured nothing.
+          gh run list --repo "$REPO" --workflow workflow-hygiene.yml --limit 60 --json conclusion -q '.[].conclusion' > /tmp/conclusions.txt
+          STREAK=0
+          while read -r c; do
+            if [ "$c" = failure ]; then
+              STREAK=$((STREAK + 1))
+            elif [ "$c" = success ]; then
+              break
+            fi
+          done < /tmp/conclusions.txt
+          echo "consecutive red runs: $STREAK"
+
+          POST=no
+          if [ "$STREAK" -eq 1 ]; then POST=yes; fi
+          if [ $((STREAK % EVERY)) -eq 0 ]; then POST=yes; fi
+          # Nothing has ever reached a person for this streak: an issue that does not exist is the
+          # loudest case there is, so post whatever the streak count says.
+          if [ -z "${OPEN:-}" ]; then POST=yes; fi
+
+          if [ "$POST" = no ]; then
+            echo "red #$STREAK of a streak already reported on issue #$OPEN; not posting again"
+            exit 0
+          fi
+
+          {
+            echo "**Workflow hygiene is red. $STREAK consecutive runs have failed.**"
+            echo
+            echo "Newest: [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`."
+            echo
+            echo "## Checks that failed"
+            gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '.jobs[] | select(.conclusion == "failure") | "- `\(.name)`"' || echo "- the job list could not be read; open the run above"
+            echo
+            echo "## Files the checks name"
+            echo
+            gh run view "$RUN" --repo "$REPO" --log-failed 2>/dev/null \
+              | grep -aoE '[A-Za-z0-9_][A-Za-z0-9_./-]*\.(sh|yml|mjs|js|py):[0-9]+' \
+              | sort -u | head -40 | sed 's/^/- /' || echo "- the failed log could not be read; open the run above"
+            echo
+            echo "## What this means"
+            echo
+            echo "Each line above is a check naming a file and a line it will not pass. Fix the file. If"
+            echo "the check is wrong, fix the check: a check that is wrong is the same defect wearing a"
+            echo "badge, and switching it off is how the next one gets through."
+            echo
+            echo "This issue closes itself on the next green run, and is commented again every ${EVERY}th"
+            echo "consecutive red so the count stays here rather than in a run list nobody opens."
+          } > /tmp/body.md
+
+          if [ -n "${OPEN:-}" ]; then
+            gh issue comment "$OPEN" --repo "$REPO" --body-file /tmp/body.md
+            echo "commented on #$OPEN (red #$STREAK)"
+          else
+            gh issue create --repo "$REPO" --title "$TITLE" --body-file /tmp/body.md
+          fi
