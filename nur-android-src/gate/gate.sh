@@ -297,7 +297,15 @@ if [ -z "$AUDIO" ]; then
       echo "    NOT MEASURED: the story screen names no play control (playAll or playBtn), so nothing was pressed"
     fi
   else
-    echo "    NOT MEASURED: no node the page names as a story card was on the glass after $SCROLLS scroll(s), so nothing was opened"
+    # What is on the glass matters. On run 48671713659 all six looks saw Android's "not responding"
+    # dialog, and this row said "no story card on the glass" - which reads as a page that had no card
+    # rather than an app that never answered. An instrument that could not look must say that, not the
+    # other thing.
+    if [ -n "$(python3 nur-android-src/gate/screen.py --anr ev/audio-home.xml 2>/dev/null)" ]; then
+      echo "    NOT MEASURED: the app was showing Android's 'not responding' dialog through every look and $SCROLLS scroll(s), so there was never a page to look at and no story card to open"
+    else
+      echo "    NOT MEASURED: no node the page names as a story card was on the glass after $SCROLLS scroll(s), so nothing was opened"
+    fi
   fi
   for i in $(seq 1 10); do
     adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true
@@ -339,7 +347,11 @@ sleep 6
 dump_ui ev/quran-home.xml
 QT=$(python3 nur-android-src/gate/screen.py --quran-tile ev/quran-home.xml 2>/dev/null)
 if [ -z "$QT" ]; then
-  echo "NOT MEASURED: the Quran tile was not on the home screen, so no surah was opened and no ayah was pressed"
+  if [ -n "$(python3 nur-android-src/gate/screen.py --anr ev/quran-home.xml 2>/dev/null)" ]; then
+    echo "NOT MEASURED: the app was showing Android's 'not responding' dialog instead of its home screen, so no surah was opened and no ayah was pressed"
+  else
+    echo "NOT MEASURED: the Quran tile was not on the home screen, so no surah was opened and no ayah was pressed"
+  fi
 else
   set -- $QT
   echo "    opening the Quran at $1,$2 (\"${3:-no label}\")"
