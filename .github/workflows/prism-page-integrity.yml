@@ -17,3 +17,15 @@ jobs:
           node-version: '22'
       - name: Every inline script compiles, and the cache name is a real build number
         run: node tools/release/page-integrity.mjs prism/desk-src/app
+
+  where-this-would-have-been-caught:
+    # A red run should teach the lane something it can use next time. This is the one sentence that turns
+    # "the fleet is red again" into "there was a way to know before I pushed" - said at the moment the
+    # person is reading the failure, which is the only moment it lands.
+    needs: [integrity]
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: The same rules run in the lane, before the push
+        run: |
+          echo "::notice::This failure would have been caught before the push by tools/ci/pre-push-consistency.sh - run 'bash tools/ci/pre-push-consistency.sh' in your clone, or install it once with 'bash tools/ci/install-pre-push-hook.sh'."
