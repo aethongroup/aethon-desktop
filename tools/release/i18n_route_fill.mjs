@@ -1,5 +1,6 @@
 import fs from 'fs'; import vm from 'vm';
 import { spawnSync } from 'child_process';
+import { check as fragmentCheck } from './i18n_fragment_lint.mjs';
 const codes = "as dv eo eu haw ku ky la mi mt ny rw sm sn te tg tk ug".split(' ');
 const [,, name, dir, kind, budgetMin] = process.argv;
 // Usage: node i18n_route_fill.mjs <PRODUCT> <dir> <json|js> <budget-minutes>
@@ -38,6 +39,10 @@ for (const code of codes) {
     const j = await r.json().catch(() => ({}));
     for (const x of j.results || []) {
       if (!x.out) { if (x.rejected && x.rejected !== 'model_error') kept.push(x.in); continue; }
+      // The worker's guard cannot see an instruction appended to a Latin-script value - "Color" ->
+      // "Color \nshould be \nColores" passed it twice - so the pack-side lint runs here, before the
+      // write, and a value it refuses is kept English rather than written and reverted later.
+      if (fragmentCheck(x.in, x.out)) { kept.push(x.in); continue; }
       const re = new RegExp('("' + esc(JSON.stringify(x.in).slice(1, -1)) + '"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"');
       if (!re.test(text)) { kept.push(x.in); continue; }
       text = text.replace(re, (_, a) => a + JSON.stringify(x.out));
