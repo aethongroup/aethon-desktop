@@ -217,6 +217,24 @@ enable_phone_control() {
 # "the panel does not offer Start" about a panel that offers it. control-gate.sh already scrolls for the
 # same button; this does the same, and taps as soon as it is on screen. A control below the fold is not a
 # control that is missing, and a gate that cannot tell the two apart is judging the viewport.
+# The app can leave the front on its own while this gate scrolls. On 48437032142 the launcher took the
+# screen at 360dp between two dumps and the leg reported "the panel never showed Start" about a screen
+# that was not the panel. Worse, the tap itself is blind: whatever is in front receives it. So the app is
+# put back, and no tap is sent unless the window in front is the app at that moment.
+bring_panel_back() { # label
+  local label="$1" i front
+  for i in 1 2 3; do
+    front=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+    case "$front" in
+      *"$PKG"*) return 0 ;;
+    esac
+    note "the window in front is not the app ($label): $(printf '%s' "$front" | cut -c1-160) - putting the app back"
+    must "the panel start (bringing it back)" adb_t shell am start -n "$PANEL" --ez aethon_control_panel true
+    sleep "${PANEL_SETTLE:-1}"
+  done
+  return 1
+}
+
 tap_start() { # label
   local label="$1" i w h xy="" size here
   # The dump's bounds and adb's input coordinates are the same space, and `wm size` names it: the Override
@@ -261,12 +279,20 @@ tap_start() { # label
     note "'Start the task' is not on screen yet ($label); scrolling and reading again (attempt $i of 4)"
     adb_t shell input swipe $((w/2)) $((h*9/10)) $((w/2)) $((h*2/5)) 250 >/dev/null 2>&1
     sleep 1
+    if ! bring_panel_back "$label"; then
+      harness_fail "the app could not be brought back to the front after scrolling for Start ($label), so Start was not tapped and nothing was measured"
+      return 1
+    fi
   done
   if [ -z "${xy:-}" ]; then
     case "$(panel_text "$OUT/ui-before-$label.xml")" in
       *"Start the task"*) fail "Start was in the dump but its rect could not be read ($label)" ;;
       *) fail "the panel never showed 'Start the task' in 4 reads with scrolling ($label), so no task could be put in flight (last read: $(panel_text "$OUT/ui-before-$label.xml" | cut -c1-200))" ;;
     esac
+    return 1
+  fi
+  if ! bring_panel_back "$label"; then
+    harness_fail "the window in front is not the app at the moment of the tap ($label), so Start was not tapped - a tap here would land on whatever took the screen"
     return 1
   fi
   adb_t shell input tap $xy
@@ -550,25 +576,31 @@ if await_task_end_named 360 "$STEP_BASE"; then assert_panel_after_task 360 || tr
 adb_t shell wm size reset >/dev/null 2>&1
 adb_t shell wm density reset >/dev/null 2>&1
 
-echo "== a task started from the service, not the panel, leaves the screen alone"
-STATE_LABEL="service"
-# The panel comes back only for a task the panel started. This starts the same service with no flag - the
-# path any other entry point would take - and requires that the panel does NOT take the screen when it ends.
+echo "== a task that loses its screen ends with a sentence, not silence"
+STATE_LABEL="stall"
+# This leg used to start the service from adb, and 48437032142's own log says why that can never work:
+#   "Error: Requires permission not exported from uid 10174"
+# ControlTaskService is not exported, and it should not be: an exported control service is a hole in the
+# product so that a test can drive it. So the leg does what a person does - starts the task from the
+# panel - and then takes away the screen the task needs. What it measures is the watchdog: with its
+# source gone, the app must end the task with a sentence of its own rather than go silent.
 END_BASE=$(log_count "task ended" 2>/dev/null) || END_BASE=0
 case "$END_BASE" in ''|*[!0-9]*) END_BASE=0 ;; esac
 STEP_BASE=$(log_count "step " 2>/dev/null) || STEP_BASE=0
 case "$STEP_BASE" in ''|*[!0-9]*) STEP_BASE=0 ;; esac
-START_SAID=""
-start_out=$(adb_t shell am start-foreground-service -n "$PKG/com.aethon.lucid.control.ControlTaskService" -a com.aethon.lucid.control.RUN 2>&1); start_rc=$?
-START_SAID=$(printf '%s' "$start_out" | tr -d '\r' | tr '\n' ' ' | cut -c1-300)
-if [ "$start_rc" -ne 0 ]; then
-  harness_fail "the start request was refused (exit $start_rc): ${START_SAID:-no output}"
-else
-  note "the start request said (service): ${START_SAID:-nothing}"
-fi
-if await_task_end_named service "$STEP_BASE"; then
-  sleep 2
-  assert_screen_left_alone service || true
+if tap_start stall; then
+  adb_t shell input keyevent KEYCODE_HOME >/dev/null 2>&1
+  note "took the screen away a second after Start (Home): the screen the task was working on is gone"
+  sleep 1
+  if await_task_end_named stall "$STEP_BASE"; then
+    sleep 1
+    line=$(adb_t logcat -d 2>/dev/null | grep "LUCID-Control: task ended" | tail -1 | tr -d '\r')
+    case "$line" in
+      *"done:"*) note "the task still reported done after its screen was taken away (${line#*LUCID-Control: }) - the press may have landed before Home did, so this is not a stall test and is not counted as one" ;;
+      *) note "the task ended with its own sentence rather than silence: ${line#*LUCID-Control: }" ;;
+    esac
+    assert_screen_left_alone stall || true
+  fi
 fi
 
 echo
