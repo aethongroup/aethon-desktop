@@ -1,0 +1,52 @@
+{
+ "lo": {
+  "Scout": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "state_validating": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "state_evolving": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "sr": {
+  "state_validating": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "ru": {
+  "state_evolving": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "uk": {
+  "state_validating": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "state_evolving": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ }
+}

@@ -83,7 +83,18 @@ for (const code of (list.length ? list : codes)) {
   const pack = load(p);
   if (!pack) continue;
   const allow = sourcesByLocale ? new Set(sourcesByLocale[code] || []) : null;
-  const keys = Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v === k && !skip.has(k) && (!onlyKey || k === onlyKey) && (!allow || allow.has(k))).map(([k]) => k);
+  /* When the gate dumped the slots, its list is the definition of a target, not "the value equals the key".
+     The gate counts a slot when the value reads as English, and a cell can read as English without being
+     byte-identical to the key: EON zh-TW had 47 counted slots and the equality test found none of them, so
+     a fill that looked like it ran moved nothing. Filling one set and counting another is how a number
+     stops meaning anything. */
+  const add = [];
+  /* The English pack is the list of strings the product actually asks for, so a slot the gate counted and
+     this pack lacks can be written, and a stale slot the English pack does not carry cannot. */
+  const enPack = load(`${dir}/en.${kind}`) || {};
+  const keys = allow
+    ? [...allow].filter((k) => !skip.has(k) && (!onlyKey || k === onlyKey) && (typeof pack[k] === 'string' || k in enPack))
+    : Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v === k && !skip.has(k) && (!onlyKey || k === onlyKey)).map(([k]) => k);
   if (!keys.length) continue;
   let text = fs.readFileSync(p, 'utf8');
   let filled = 0; const slp = []; const kept = [];
@@ -99,6 +110,10 @@ for (const code of (list.length ? list : codes)) {
       body: JSON.stringify(payload),
     });
     const j = await r.json().catch(() => ({}));
+    /* An empty answer is not a clean run. The worker returns no results at all for a target code it has no
+       vocabulary for (zh-TW against m2m100 is one), and that used to print "filled 0" and read as "nothing
+       to do here". It is a route gap and it says so. */
+    if (!(j.results || []).length) { console.error(`${code}: route returned no results for target "${code}"${j.error ? ' - ' + j.error : ''}; nothing was written for this batch`); }
     for (const x of j.results || []) {
       if (!x.out) { if (x.rejected && x.rejected !== 'model_error') kept.push(x.in); continue; }
       // The worker's guard cannot see an instruction appended to a Latin-script value - "Color" ->
@@ -106,7 +121,11 @@ for (const code of (list.length ? list : codes)) {
       // write, and a value it refuses is kept English rather than written and reverted later.
       if (fragmentCheck(x.in, x.out) || brandCheck(x.in, x.out) || refuses(x.in, x.out)) { kept.push(x.in); continue; }
       const re = new RegExp('("' + esc(JSON.stringify(x.in).slice(1, -1)) + '"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"');
-      if (!re.test(text)) { kept.push(x.in); continue; }
+      /* A key the pack does not carry is not a kept-English cell, it is a cell the reader gets in English
+         because the pack has no entry. The gate counts it, so the fill has to be able to write it. It is
+         collected here and appended once the locale is done, then the whole pack is reloaded and compared
+         against the copy read at the start: a pack that comes back different is reverted, not trusted. */
+      if (!re.test(text)) { add.push([x.in, x.out]); continue; }
       text = text.replace(re, (_, a) => a + JSON.stringify(x.out));
       filled++;
       if (prov) {
@@ -115,6 +134,20 @@ for (const code of (list.length ? list : codes)) {
       }
     }
     for (const s of j.short_label_path || []) slp.push(s);
+  }
+  if (add.length) {
+    const before = JSON.stringify(pack);
+    const cut = text.lastIndexOf('}');
+    const added = add.map(([k, v]) => JSON.stringify(k) + ': ' + JSON.stringify(v)).join(', ');
+    const next = text.slice(0, cut) + (text.slice(0, cut).trimEnd().endsWith('{') ? '' : ', ') + added + text.slice(cut);
+    fs.writeFileSync(p, next);
+    const after = load(p);
+    const ok = after && JSON.stringify(after) !== null && add.every(([k, v]) => after[k] === v) &&
+      Object.keys(pack).every((k) => after[k] === pack[k]);
+    if (!ok) { fs.writeFileSync(p, text); kept.push(...add.map(([k]) => k)); console.error(`${code}: ${add.length} new key(s) reverted - the pack did not read back the same`); }
+    else { filled += add.length; text = next;
+      if (prov) for (const [k] of add) { prov[code] = prov[code] || {}; prov[code][k] = { source: 'machine', route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10), added: true }; }
+    }
   }
   fs.writeFileSync(p, text);
   if (prov) fs.writeFileSync(provFile, JSON.stringify(prov, null, 1));
