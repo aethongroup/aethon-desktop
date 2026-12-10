@@ -253,6 +253,13 @@ PAGEB=$(node tools/release/stamp-id.mjs --page /tmp/live-page.html) \
 echo "   /version.json answers JSON build=$VJB, the page carries $PAGEB"
 
 echo "== 5/6 publish prism-web-${B} and prove the route (CI, not memory)"
+# A deploy and the release behind it are two outcomes, not one. This script used to end with a single
+# exit code for both, and on 10 Dec 2026 that produced the bad half twice in one afternoon: vc3c9c83
+# went live and its release step died on an HTTP 422, so the site served a build with no download
+# behind it and the run read as "deploy failed" - inviting the next reader to redeploy something
+# already live. So the release half runs in its own shell with its own verdict, and both are printed.
+REL=PASS
+( set -euo pipefail
 START=$(date -u +%s)
 # The release checks the tree out at the commit that deployed these bytes: the build id is a hash of
 # the tree, so cutting the release from a later main stamps a different id and the build step refuses
@@ -297,3 +304,10 @@ NUM=${B#v}
 GOTV=$(curl -s "https://aethon-dl.aethongroup.workers.dev/version/prism/web?refresh=1" | tee /tmp/webroute.json | jq -r '.version // empty')
 test "$GOTV" = "$NUM" || { echo "FAIL: prism/web answers version '$GOTV', not $NUM"; head -c 300 /tmp/webroute.json; echo; exit 1; }
 echo "PASS: $B deployed and prism/web answers version $GOTV (run $ID)"
+) || REL=FAIL
+echo "OUTCOME deploy: PASS - $B is live on https://${PROJECT}-axd.pages.dev"
+echo "OUTCOME release: $REL - prism-web-$B"
+if [ "$REL" != "PASS" ]; then
+  echo "FAIL: the deploy published $B and the release behind it did not publish, so the site is live with no download behind it. That is not a failed deploy - do not redeploy to fix it. Rerun prism-web-release.yml for $B."
+  exit 3
+fi
