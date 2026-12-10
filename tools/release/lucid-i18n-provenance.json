@@ -412,6 +412,12 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  },
  "mr-IN": {
@@ -545,6 +551,92 @@
    "source": "machine",
    "route": "m2m",
    "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "ku-TR": {
+  "Web": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Model:": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Reflex": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Shortcuts": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "ka-GE": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Reflex": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "sd-PK": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Reflex": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "ky-KG": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Reflex": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  }
