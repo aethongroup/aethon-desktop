@@ -209,12 +209,12 @@ jobs:
         run: |
           set -e
           git config --global user.name "aethon-ci"; git config --global user.email "ci@users.noreply.github.com"
-          git checkout --orphan prism1037-evidence-PRISM
+          git checkout --orphan prism1038-evidence-PRISM
           git rm -rf . >/dev/null 2>&1 || true
           mkdir -p ev && cp -r evidence/* ev/ 2>/dev/null || true
           git add ev
           git commit -m "installer evidence" || exit 0
-          git push -f origin prism1037-evidence-PRISM
+          git push -f origin prism1038-evidence-PRISM
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -381,11 +381,11 @@ jobs:
           git config --global user.name "aethon-ci"; git config --global user.email "ci@users.noreply.github.com"
           git clone --depth 1 https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/aethongroup/aethon-desktop.git repo || exit 0
           cd repo
-          git fetch origin prism1037-evidence-PRISM && git checkout prism1037-evidence-PRISM || git checkout --orphan prism1037-evidence-PRISM
+          git fetch origin prism1038-evidence-PRISM && git checkout prism1038-evidence-PRISM || git checkout --orphan prism1038-evidence-PRISM
           mkdir -p ev/linux-ui && cp -r ../evidence-linux/* ev/linux-ui/ 2>/dev/null || true
           git add ev
           git commit -m "linux ui flows evidence" || exit 0
-          git push origin prism1037-evidence-PRISM || git push -f origin prism1037-evidence-PRISM
+          git push origin prism1038-evidence-PRISM || git push -f origin prism1038-evidence-PRISM
   publish:
     needs: [build, linux, linux-ui]
     runs-on: ubuntu-latest

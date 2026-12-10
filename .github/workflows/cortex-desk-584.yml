@@ -361,12 +361,12 @@ jobs:
         run: |
           set -e
           git config --global user.name "aethon-ci"; git config --global user.email "ci@users.noreply.github.com"
-          git checkout --orphan cortex512-evidence-CORTEX
+          git checkout --orphan cortex584-evidence-CORTEX
           git rm -rf . >/dev/null 2>&1 || true
           mkdir -p ev && cp -r evidence/* ev/ 2>/dev/null || true
           git add ev
           git commit -m "installer evidence" || exit 0
-          git push -f origin cortex512-evidence-CORTEX
+          git push -f origin cortex584-evidence-CORTEX
   publish:
     needs: build
     runs-on: ubuntu-latest

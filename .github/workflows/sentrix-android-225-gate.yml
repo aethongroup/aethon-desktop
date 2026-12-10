@@ -143,8 +143,8 @@ jobs:
         run: |
           git config user.name evidence
           git config user.email evidence@users.noreply.github.com
-          git checkout --orphan sentrix-android-224-evidence
+          git checkout --orphan sentrix-android-225-evidence
           git rm -rf -q --cached . || true
           git add -f ev
           git commit -m 'Sentrix Android 2.2.5 safe-area and launch evidence'
-          git push -f origin sentrix-android-224-evidence
+          git push -f origin sentrix-android-225-evidence
