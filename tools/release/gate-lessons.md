@@ -421,6 +421,12 @@ names the product and the run, so it can be checked rather than taken on trust.
 | PRISM (`dev.aethongroup.prism`) | `47775284641` Opening screen gate, red | `NOT MEASURED: no window frame for 'dev.aethongroup.prism'` | same parser, same cause. The red was the instrument, not the app. |
 | LUCID (`com.aethon.lucid`) | `48574533808` opening gate re-run, 10 Dec | nine strips, each ending `the strip has no frame of the app's own opening mark`; eight reported `39 of 40 frames are not the app's own window`, one `40 of 40` | `frames.py` decided ownership against an `APP_ACTIVITY` that defaulted to `com.aethon.almahdy/`, so every frame `com.aethon.lucid/.MainActivity` owned was dropped as another app's window and the one frame nobody claimed was judged. Fixed in `e86143c2`: the default is gone, an unset value is a harness fault at rc=3, and `opening.sh` passes the package it is testing. |
 
+What these did not do, which a reader needs next to them or will assume the worse case: none of them
+published anything. `47775257757` and `47775284641` are runs of `opening-gate.yml` dispatched on `main`, a
+gate with no release step, and on 7 December no release in the repository was published at all - the only
+release created that day is an untagged LUCID macOS draft that is still a draft. `48574533808` was a re-run
+whose only product was a verdict. The instrument was wrong; nothing shipped on it.
+
 Not withdrawn, because it is a real machine fault and it said so: the same 10 December run's
 `COULD-NOT-MEASURE: this strip cannot see a launch: one frame's own shutter was 3460 ms (allowed 2000)`.
 That strip could not photograph a launch, which is a fact about the emulator, and the gate classified it
