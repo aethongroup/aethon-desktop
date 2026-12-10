@@ -548,6 +548,8 @@ else
         note "the published build wrote the item into its stored queue: $(grep -o 'name="queue"[^<]*' ev/prefs-v4-before.txt 2>/dev/null | cut -c1-200)"
       else
         V4_QUEUE_BEFORE=no
+        note "the published build's stored preferences name these keys: $(grep -o 'name=\"[a-zA-Z_]*\"' ev/prefs-v4-8.txt 2>/dev/null | sort -u | tr '\n' ' ')"
+        note "and the queue value it holds reads: $(grep -o 'name=\"queue\">[^<]*' ev/prefs-v4-8.txt 2>/dev/null | cut -c1-200)"
         unmeasured "the published build started a download but nothing in its stored preferences named $V4_URL after 40 s, so its queue was not read and whether the queue survives an update was not measured"
       fi
     fi
@@ -743,15 +745,29 @@ echo "=== one download, from whichever source answers this emulator's IP"
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 ui 02-home
 # The app's own screen, not a shell listing: the file seeded before the over-install is the one the
-# upgrade was asked to keep, and whether the new build still shows it is the app's answer.
+# upgrade was asked to keep, and whether the new build still shows it is the app's answer. It is the
+# Library screen that lists files - Home holds the URL card and the queue - so the Library tab is
+# tapped by its own label first. Gate #31 read this on the Home dump and failed a build for a file
+# that screen never lists, which is a check that could not pass: the screen has to be the right one.
 if [ -n "${UP_NAME:-}" ] && [ -s ev/ui-02-home.xml ]; then
-  if grep -q "$UP_NAME" ev/ui-02-home.xml; then
-    pass "the new build's own file screen shows $UP_NAME, a file that was in the folder before it was installed"
+  LIB_TAPPED=""
+  for LBL in Library المكتبة; do
+    if tap_text ev/ui-02-home.xml "$LBL" >/dev/null 2>&1; then LIB_TAPPED="$LBL"; sleep 2; break; fi
+  done
+  if [ -z "$LIB_TAPPED" ]; then
+    unmeasured "no tab labelled Library was on the app's screen, so the file that was in the folder before the over-install was not looked for where it would be listed: $(audio_rows ev/ui-02-home.xml 2>/dev/null | head -8 | tr '\n' '|')"
   else
-    fail "the new build's own file screen does not show $UP_NAME, a file that was in the folder before it was installed"
+    ui 02-library
+    if [ ! -s ev/ui-02-library.xml ]; then
+      unreadable "the Library tab was tapped by its label and no dump of it landed, so whether the new build lists $UP_NAME was not measured"
+    elif grep -q "$UP_NAME" ev/ui-02-library.xml; then
+      pass "the new build's own Library screen shows $UP_NAME, a file that was in the folder before it was installed (tab reached by its label \"$LIB_TAPPED\")"
+    else
+      fail "the new build's own Library screen does not show $UP_NAME, a file that was in the folder before it was installed (tab reached by its label \"$LIB_TAPPED\")"
+    fi
   fi
 elif [ -n "${UP_NAME:-}" ]; then
-  unreadable "there is no dump of the file screen (ev/ui-02-home.xml), so whether the new build lists $UP_NAME was not measured"
+  unreadable "there is no dump of the app's screen after launch (ev/ui-02-home.xml), so whether the new build lists $UP_NAME was not measured"
 fi
 # The URL is entered where the app offers a field. The field is found by its class, not by a guessed id, and a
 # missing field is NOT MEASURED rather than a failed download.
@@ -1605,18 +1621,24 @@ else
   ui 07-audio-home
   AF=$(audio_field ev/ui-07-audio-home.xml)
   if [ -z "$AF" ]; then
-    # The app comes back on the sheet it was left on - on 9 Dec the same 5737-byte sheet was still in
-    # front after the restart - so the home screen behind it has no URL field until something closes
-    # it. That is the app's own state, not a harness state: press back once, the way the person
-    # would, and read again. Whether back worked is not this check's verdict; the sheet check above
-    # owns that.
-    note "the app came back with something in front of its home screen (no URL field): pressing back once and reading again"
-    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1; sleep 2
+    # The app comes back on the screen it was left on, and after a share that screen is the queue
+    # (MainActivity.show(1)), not Home. The URL field exists only on Home - HomeScreen.build() adds it
+    # unconditionally, so a dump without an EditText is not Home, whatever it looks like. Pressing back
+    # was a guess at where the system puts the app next; the app's own nav bar is not a guess, so the
+    # Home tab is tapped by its label instead.
+    note "the app came back with no URL field, which means it is not on Home: tapping the Home tab by its label"
+    for LBL in Home الرئيسية; do
+      if tap_text ev/ui-07-audio-home.xml "$LBL" >/dev/null 2>&1; then sleep 2; break; fi
+    done
     ui_changed 07-audio-home-back
     AF=$(audio_field ev/ui-07-audio-home-back.xml)
   fi
   if [ -z "$AF" ]; then
-    unmeasured "the app's own screen after a restart still had no URL field after one back press, so the audio sample was never entered and the conversion path was not measured"
+    # Name the screen, not only the absence: a row that says "no URL field" leaves the next person to
+    # guess whether the app lost its field or the harness was reading a different screen.
+    note "no EditText on that screen; classes present: $(grep -o 'class="[^"]*"' ev/ui-07-audio-home-back.xml 2>/dev/null | sort | uniq -c | sort -rn | head -6 | tr '\n' ' ')"
+    note "texts on that screen: $(audio_rows ev/ui-07-audio-home-back.xml 2>/dev/null | head -12 | tr '\n' '|')"
+    unmeasured "the app's own screen after a restart showed no URL field and tapping Home by its label did not bring one back; the classes and texts above name the screen it was on, so this is either the app not showing its URL field or the harness reading the wrong screen, and the next run says which"
   else
     set -- $AF
     adb shell input tap "$1" "$2"; sleep 2
@@ -1838,6 +1860,35 @@ PY3
   note "the gate removed $STATUS_DIR/$STATUS_FILE again"
 fi
 
+
+# ---- the same link, shared twice ---------------------------------------------------------------
+# A share target that opens a sheet the first time and does nothing the second time - because the
+# sheet it already has is showing that same URL - is a defect nobody sees until they try it. The
+# other second download in this run shares a DIFFERENT link, so it cannot answer this question; this
+# shares one link twice on purpose and counts the app's own sheet-open lines for that exact URL.
+# No screen is read here: the app's log is the whole evidence, so a sheet that opens and closes faster
+# than a dump could be taken cannot be missed.
+echo "=== the same link, shared twice"
+TWICE_URL='https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_5MB.mp4'
+sheetopens() { adb logcat -d -s STASH:V 2>/dev/null | grep -cF "sheet open: $TWICE_URL" || true; }
+n0=$(sheetopens)
+adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$TWICE_URL" -n "$PKG/$ACT" > ev/twice-1.txt 2>&1 || true
+sleep 10
+n1=$(sheetopens)
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 4
+adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$TWICE_URL" -n "$PKG/$ACT" > ev/twice-2.txt 2>&1 || true
+sleep 10
+n2=$(sheetopens)
+note "sheet-open lines for the shared link: $n0 before, $n1 after the first share, $n2 after the same link was shared again"
+adb logcat -d -s STASH:V 2>/dev/null | grep -E 'share intent text=|sheet open:|sheet back|sheet closed' | tail -10 | sed 's/^/    /' || true
+if [ "$n1" -gt "$n0" ] && [ "$n2" -gt "$n1" ]; then
+  pass "the same link shared twice opened a sheet both times ($n0 -> $n1 -> $n2 sheet-open lines for that exact URL)"
+elif [ "$n1" -gt "$n0" ]; then
+  fail "the same link shared twice opened a sheet the first time and not the second ($n0 -> $n1 -> $n2), so a person who shares a link they already shared gets nothing"
+else
+  unreadable "the same link shared twice opened no sheet even the first time ($n0 -> $n1 -> $n2), so the second share was not measured"
+fi
 
 echo "=== who holds the cursor (a focused text field blinks about twice a second, and that is the difference between a screen that settles and one that never idles)"
 for src in ev/logcat-live.txt ev/logcat-stash.txt; do
