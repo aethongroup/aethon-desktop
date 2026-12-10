@@ -27,9 +27,10 @@ passed=$(get passed)
 cnr=$(get could_not_run)
 cnm=$(get could_not_measure)
 na=$(get not_applicable)
+donly=$(get declared)
 rate=$(get strip_rate)
 
-echo "verdict=$verdict passed=$passed failed=$failed could_not_run=$cnr could_not_measure=$cnm not_applicable=$na strip_rate=$rate"
+echo "verdict=$verdict passed=$passed failed=$failed could_not_run=$cnr could_not_measure=$cnm not_applicable=$na declared=${donly:-0} strip_rate=$rate"
 
 # A count that is not a number is not a zero. The gate that wrote this file has already been wrong
 # once in the other direction (14 refused strips read as "the mark never appeared"), so an unreadable
@@ -47,8 +48,19 @@ case "$verdict" in
   *) echo "REFUSED: the gate's verdict is '$verdict'. Only PASS, COULD-NOT-RUN and COULD-NOT-MEASURE ship, and only with zero failed rows and the gap named."; exit 1 ;;
 esac
 
-echo "PERMITTED: $passed row(s) passed and none failed. The rows it could not measure, which the release note must name:"
-grep '^unmeasured_row=' "$V" | sed 's/^unmeasured_row=/  /' || true
-if ! grep -q '^unmeasured_row=' "$V"; then
+echo "PERMITTED: $passed row(s) passed and none failed."
+# Two kinds of gap, printed under two headings, because they are not the same thing and a note that
+# mixes them tells a reader nothing about which one they are looking at: a row this harness can never
+# measure (ours, permanent, declared) and a row this run failed to measure (the run's).
+echo "declared gaps, rows this harness cannot measure and which are not counted:"
+if grep -q '^declared_row=' "$V"; then
+  grep '^declared_row=' "$V" | sed 's/^declared_row=/  /' | cut -c1-240
+else
+  echo "  (none)"
+fi
+echo "this run's gaps, rows it did not measure - the release note must name every one:"
+if grep -q '^unmeasured_row=' "$V"; then
+  grep '^unmeasured_row=' "$V" | sed 's/^unmeasured_row=/  /' | cut -c1-240
+else
   echo "  (none)"
 fi

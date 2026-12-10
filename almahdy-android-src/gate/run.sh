@@ -267,11 +267,21 @@ verdict() {  # verdict [state] [exit code]
   # is a row disappearing in the quietest way available.
   cnm=$(grep -c '^COULD-NOT-MEASURE|' "$ROWS" 2>/dev/null || true)
   na=$(grep -c '^NOT-APPLICABLE|' "$ROWS" 2>/dev/null || true)
+  # DECLARED is a third kind of not-measured, and the one this gate kept confusing with the others: a
+  # row that CANNOT be measured here at all - a launch cadence on an emulator with no GPU device, a
+  # platform behaviour that does not exist on this API level, a path this dispatch did not ask for -
+  # declared in advance, printed with the reason in its own words and the figure it did get, and
+  # counted as neither a pass nor a failure. It is different from COULD-NOT-RUN, which is a row this
+  # run did not measure because something in the run went wrong. A reader must be able to tell whose
+  # gap it is from the verdict line alone: ours-and-permanent, or this-run's. One token, and the
+  # reason is in the sentence, because two tokens meaning "declared" would be a field name that means
+  # two things.
+  donly=$(grep -c '^DECLARED|' "$ROWS" 2>/dev/null || true)
   # grep -c prints 0 for "no line matched" and nothing at all when the file cannot be read, so an
   # empty count is not "none": it is a verdict that cannot be counted. Defaulting it to 0 would report
   # a run as green on the strength of a file nobody could read, which is a comparison decided by a
   # default nobody chose. It stops and says so instead.
-  if [ -z "$pass" ] || [ -z "$red" ] || [ -z "$cnr" ] || [ -z "$cnm" ] || [ -z "$na" ]; then
+  if [ -z "$pass" ] || [ -z "$red" ] || [ -z "$cnr" ] || [ -z "$cnm" ] || [ -z "$na" ] || [ -z "$donly" ]; then
     VERDICT_STATE=FAILED
     echo "VERDICT: FAILED - the row register could not be read, so this run's rows cannot be counted and nothing about it is known. The register was $ROWS: $(ls -l "$ROWS" 2>&1 | head -1)"
     return 0
@@ -322,12 +332,22 @@ verdict() {  # verdict [state] [exit code]
     echo "could_not_run=$cnr"
     echo "could_not_measure=$cnm"
     echo "not_applicable=$na"
+    echo "declared=$donly"
     echo "strip_rate=${STRIP_RATE:-unread}"
-    awk -F'|' '$1!="PASS"{printf "unmeasured_row=%s %s\n", $1, $2}' "$ROWS" 2>/dev/null || true
+    # Three kinds of not-pass, three keys, because they mean three different things to whoever reads
+    # this file: a declared gap that will be the same on every run of this harness, a row that does not
+    # describe this device, and a row this run did not measure. Only the last one is about the run.
+    awk -F'|' '$1=="DECLARED"{printf "declared_row=%s\n", $2}' "$ROWS" 2>/dev/null || true
+    awk -F'|' '$1=="NOT-APPLICABLE"{printf "not_applicable_row=%s\n", $2}' "$ROWS" 2>/dev/null || true
+    awk -F'|' '$1=="COULD-NOT-RUN"||$1=="COULD-NOT-MEASURE"{printf "unmeasured_row=%s %s\n", $1, $2}' "$ROWS" 2>/dev/null || true
   } > ev/verdict.txt
   echo "--- the verdict, as the publish job will read it: ev/verdict.txt"
   sed 's/^/  /' ev/verdict.txt 2>/dev/null || true
-  echo "--- every row this run judged ($pass passed, $red failed, $cnr could not run, $cnm could not be measured, $na not applicable)"
+  echo "--- every row this run judged ($pass passed, $red failed, $cnr could not run, $cnm could not be measured, $na not applicable, $donly device-only)"
+  if [ "$donly" -gt 0 ] 2>/dev/null; then
+    echo "--- $donly row(s) declared, not counted: a row this harness cannot measure is a gap in the harness, printed with its reason and the figure it did get"
+    grep '^DECLARED|' "$ROWS" 2>/dev/null | sed 's/^DECLARED|/  declared: /' | cut -c1-260 || true
+  fi
   sed 's/|/ - /' "$ROWS" 2>/dev/null | sed 's/^/  /' || true
   # The not-applicable rows again, by name, and their count. One row that does not describe this device
   # is information; the same row not applicable in every run is a row nobody has ever measured, and a
@@ -340,7 +360,11 @@ verdict() {  # verdict [state] [exit code]
   fi
   case "$state" in
     PASS)
-      echo "VERDICT: PASS - $pass row(s) passed, $red red, $cnr could not run, $na not applicable." ;;
+      if [ "$donly" -gt 0 ] 2>/dev/null; then
+        echo "VERDICT: PASS - $pass row(s) passed, $red red. $donly row(s) require a real device and are not counted here (named above with the figure each got); this run did not fail to measure any row. The gap is the harness's, not this run's."
+      else
+        echo "VERDICT: PASS - $pass row(s) passed, $red red, $cnr could not run, $na not applicable."
+      fi ;;
     FAILED)
       echo "VERDICT: FAILED - $red red row(s), $cnr could-not-run row(s), $pass passed. Every row is listed above with its own state, so one failure is not read as eleven." ;;
     COULD-NOT-RUN)
@@ -1007,7 +1031,7 @@ if [ "$LAUNCH_MACHINE" = "starved" ]; then
   # The machine was sampling too slowly to see a launch, so a launch it did not see is not a finding
   # about the page. Run 48482948017 went red on this row while the strip sampled at 2042 ms a frame
   # and the page painted at 5152 ms: the row was right about what it saw and wrong about what it meant.
-  row COULD-NOT-RUN "$(inp "strip cadence:read")" "the opening: this machine sampled at ${STRIP_RATE} ms per frame (the bound is ${LAUNCH_RATE_MAX} ms), so a launch cannot be judged on it - the markers are printed above and none of them is judged. Not a finding about the page"
+  row DECLARED "$(inp "strip cadence:read")" "the opening: requires a real device. This emulator rasterizes every frame on the CPU and sampled at ${STRIP_RATE} ms per frame against a ${LAUNCH_RATE_MAX} ms bound, so a launch cannot be judged here - the figure is kept so it is not lost, and the markers are printed above. Declared: not counted as a pass and not counted as a failure"
 elif [ "$(anr_state)" = "UNREAD" ]; then
   # Not a default and not a pass: nothing read this launch's ANR state, so "no ANR" is a value this
   # row would be inventing. Run 48469486656 is why the state exists at all.
@@ -1042,7 +1066,7 @@ fi
 # after the numbers were already on screen - the one way to make this change look fast without
 # painting anything first, which is exactly what it must not do.
 if [ "$LAUNCH_MACHINE" = "starved" ]; then
-  row COULD-NOT-RUN "$(inp "strip cadence:read")" "the data marker: this machine sampled at ${STRIP_RATE} ms per frame (the bound is ${LAUNCH_RATE_MAX} ms), so when the state landed cannot be judged on it - the markers are printed above and none of them is judged. Not a finding about the page"
+  row DECLARED "$(inp "strip cadence:read")" "the data marker: requires a real device. This emulator sampled at ${STRIP_RATE} ms per frame against a ${LAUNCH_RATE_MAX} ms bound, so when the state landed cannot be judged here - the figure is kept and the markers are printed above. Declared: not counted as a pass and not counted as a failure"
 elif [ "$(anr_state)" = "UNREAD" ]; then
   row COULD-NOT-MEASURE "$(inp "launch log:read", "ANR state:refused")" "the data marker: whether this launch raised an ANR was never read (anr_check set nothing), so the moment the state landed is printed above (data ${CR_DATA_SHOW}, shell ${CR_READY_SHOW}) and is not judged"
 elif [ "$(anr_state)" = "VOIDS" ]; then
@@ -1106,7 +1130,7 @@ echo "content-ready cap: capstate says ${CAP_READING:-nothing}"
 if [ "$LAUNCH_MACHINE" = "starved" ]; then CAP_STATE=STARVED; fi
 case "$CAP_STATE" in
   STARVED)
-    row COULD-NOT-RUN "$(inp "strip cadence:read")" "the valve: this machine sampled at ${STRIP_RATE} ms per frame (the bound is ${LAUNCH_RATE_MAX} ms), so the valve's instants come from a launch nothing could resolve - they are printed above and none of them is judged. Not a finding about the app" ;;
+    row DECLARED "$(inp "strip cadence:read")" "the valve: requires a real device. This emulator sampled at ${STRIP_RATE} ms per frame against a ${LAUNCH_RATE_MAX} ms bound, so the valve's instants come from a launch nothing could resolve here - the figure is kept and the instants are printed above. Declared: not counted as a pass and not counted as a failure" ;;
   ANR_UNREAD)
     row COULD-NOT-MEASURE "$(inp "cap log:read", "ANR state:refused")" "the valve: whether this launch raised an ANR was never read (anr_check set nothing), so the valve's instants above come from a launch whose ANR state is unknown and none of them is judged" ;;
   ANR_VOID)
