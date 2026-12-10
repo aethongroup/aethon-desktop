@@ -1489,6 +1489,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "be": {
@@ -2848,6 +2853,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "bs": {
@@ -3310,6 +3320,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "ca": {
@@ -3768,6 +3783,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "ceb": {
@@ -5441,6 +5461,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "da": {
@@ -5527,11 +5552,12 @@
    "at": "2026-12-10"
   },
   "by DATUM": {
-   "source": "fallback",
-   "route": "brand lockup",
-   "model": "none",
-   "back_translation": "",
-   "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "DATUM"
+   ],
    "at": "2026-12-10"
   },
   "Navigation": {
@@ -7062,6 +7088,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "eo": {
@@ -7720,6 +7751,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "es": {
@@ -8214,6 +8250,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "et": {
@@ -9268,6 +9309,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "fa": {
@@ -10650,6 +10696,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "fy": {
@@ -11322,7 +11373,7 @@
   },
   "PRISM was updated": {
    "source": "fallback",
-   "reason": "the pack held an unrelated Irish sentence here (\"Tá tús á chur amárach le rá.\"), not a translation of this string; reverted to English rather than guess",
+   "reason": "the route could not keep PRISM verbatim, so the cell is the English source rather than a guess",
    "at": "2026-12-10"
   },
   "Follow the phone": {
@@ -11561,13 +11612,21 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
   },
   "Open your browser or device settings, allow it for PRISM, then come back here.": {
-   "source": "fallback",
-   "reason": "the pack held an unrelated Irish sentence here (\"13) Cumann Uaimheadóireachta na hÉireann (cuid de Chumann Ta\"), not a translation of this string; reverted to English rather than guess",
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "PRISM"
+   ],
    "at": "2026-12-10"
   },
   "PRISM asks when a feature needs access, and your browser remembers your answer.": {
-   "source": "fallback",
-   "reason": "the pack held an unrelated Irish sentence here (\"13) Cumann Uaimheadóireachta na hÉireann (cuid de Chumann Ta\"), not a translation of this string; reverted to English rather than guess",
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "PRISM"
+   ],
    "at": "2026-12-10"
   }
  },
@@ -12031,6 +12090,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "gu": {
@@ -12953,6 +13017,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "haw": {
@@ -14585,6 +14654,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "PRISM {v} is ready. You have {cur}.": {
+   "source": "fallback",
+   "reason": "the route could not keep PRISM verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "hr": {
@@ -16893,6 +16967,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "ig": {
@@ -16966,11 +17045,12 @@
    "at": "2026-12-10"
   },
   "by DATUM": {
-   "source": "fallback",
-   "route": "brand lockup",
-   "model": "none",
-   "back_translation": "",
-   "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "DATUM"
+   ],
    "at": "2026-12-10"
   },
   "The download did not match its checksum, so it was deleted": {
@@ -17522,6 +17602,15 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "DATUM PRESENTS": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "DATUM"
+   ],
+   "at": "2026-12-10"
   }
  },
  "is": {
@@ -18435,6 +18524,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "ja": {
@@ -19891,6 +19985,24 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "Open your browser or device settings, allow it for PRISM, then come back here.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "PRISM"
+   ],
+   "at": "2026-12-10"
+  },
+  "PRISM asks when a feature needs access. Status below is what the device reports right now.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "PRISM"
+   ],
+   "at": "2026-12-10"
   }
  },
  "km": {
@@ -20372,6 +20484,15 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "Open your browser or device settings, allow it for PRISM, then come back here.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "PRISM"
+   ],
+   "at": "2026-12-10"
   }
  },
  "kn": {
@@ -20813,6 +20934,24 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "PRISM asks when a feature needs access, and your browser remembers your answer.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "PRISM"
+   ],
+   "at": "2026-12-10"
+  },
+  "PRISM asks when a feature needs access. Status below is what the device reports right now.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "PRISM"
+   ],
+   "at": "2026-12-10"
   }
  },
  "ko": {
@@ -21284,6 +21423,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "PRISM {v} is ready. You have {cur}.": {
+   "source": "fallback",
+   "reason": "the route could not keep PRISM verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "ku": {
@@ -21976,6 +22120,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "ky": {
@@ -22330,10 +22479,7 @@
   },
   "by DATUM": {
    "source": "fallback",
-   "route": "brand lockup",
-   "model": "none",
-   "back_translation": "",
-   "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+   "reason": "the route could not keep DATUM verbatim, so the cell is the English source rather than a guess",
    "at": "2026-12-10"
   },
   "Video": {
@@ -23307,6 +23453,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "lb": {
@@ -26254,9 +26405,13 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
   },
   "PRISM transcribes the audio on Cloudflare's servers and adds a caption track. Nothing is sent until you press Transcribe.": {
-   "source": "unrecorded",
-   "stamped_at": "2026-12-10",
-   "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "PRISM"
+   ],
+   "at": "2026-12-10"
   },
   "Audio source": {
    "source": "unrecorded",
@@ -26309,9 +26464,13 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
   },
   "PRISM could not reach the caption service. Check your connection and try again. Your captions were not changed.": {
-   "source": "unrecorded",
-   "stamped_at": "2026-12-10",
-   "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "PRISM"
+   ],
+   "at": "2026-12-10"
   },
   "Auto captions are not available right now. Your audio and captions were not changed.": {
    "source": "unrecorded",
@@ -26572,6 +26731,15 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "This page cannot ask for access here. Open PRISM from its https link or the installed app.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "PRISM"
+   ],
+   "at": "2026-12-10"
   }
  },
  "mn": {
@@ -27986,6 +28154,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "mt": {
@@ -28648,6 +28821,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "my": {
@@ -29148,11 +29326,9 @@
  },
  "ne": {
   "PRISM was updated": {
-   "source": "machine",
-   "route": "m2m",
-   "model": "@cf/meta/m2m100-1.2b",
-   "back_translation": "Updated by Princeton",
-   "at": "2026-12-09"
+   "source": "fallback",
+   "reason": "the route could not keep PRISM verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   },
   "Language pack unavailable, showing English": {
    "source": "machine",
@@ -29608,6 +29784,24 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "Open your browser or device settings, allow it for PRISM, then come back here.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "PRISM"
+   ],
+   "at": "2026-12-10"
+  },
+  "PRISM asks when a feature needs access. Status below is what the device reports right now.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "PRISM"
+   ],
+   "at": "2026-12-10"
   }
  },
  "nl": {
@@ -32137,6 +32331,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "ps": {
@@ -33069,6 +33268,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "ro": {
@@ -33527,6 +33731,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "ru": {
@@ -33981,6 +34190,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "PRISM {v} is ready. You have {cur}.": {
+   "source": "fallback",
+   "reason": "the route could not keep PRISM verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "rw": {
@@ -34650,6 +34864,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "sd": {
@@ -36535,6 +36754,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "sm": {
@@ -38206,6 +38430,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "sq": {
@@ -38876,9 +39105,9 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
   },
   "PRISM transcribes the audio on Cloudflare's servers and adds a caption track. Nothing is sent until you press Transcribe.": {
-   "source": "unrecorded",
-   "stamped_at": "2026-12-10",
-   "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+   "source": "fallback",
+   "reason": "the route could not keep PRISM verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   },
   "Audio source": {
    "source": "unrecorded",
@@ -38931,9 +39160,9 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
   },
   "PRISM could not reach the caption service. Check your connection and try again. Your captions were not changed.": {
-   "source": "unrecorded",
-   "stamped_at": "2026-12-10",
-   "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+   "source": "fallback",
+   "reason": "the route could not keep PRISM verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   },
   "Auto captions are not available right now. Your audio and captions were not changed.": {
    "source": "unrecorded",
@@ -38946,9 +39175,9 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
   },
   "PRISM could not read audio from this file. Try a video or an audio file.": {
-   "source": "unrecorded",
-   "stamped_at": "2026-12-10",
-   "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+   "source": "fallback",
+   "reason": "the route could not keep PRISM verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   },
   "Cancelled. Your captions were not changed.": {
    "source": "unrecorded",
@@ -39149,6 +39378,16 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "Open your browser or device settings, allow it for PRISM, then come back here.": {
+   "source": "fallback",
+   "reason": "the route could not keep PRISM verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
+  },
+  "PRISM asks when a feature needs access, and your browser remembers your answer.": {
+   "source": "fallback",
+   "reason": "the route could not keep PRISM verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "sv": {
@@ -40214,6 +40453,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "ta": {
@@ -41059,10 +41303,7 @@
   },
   "by DATUM": {
    "source": "fallback",
-   "route": "brand lockup",
-   "model": "none",
-   "back_translation": "",
-   "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+   "reason": "the route could not keep DATUM verbatim, so the cell is the English source rather than a guess",
    "at": "2026-12-10"
   },
   "Pill": {
@@ -41284,6 +41525,16 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
+  },
+  "DATUM PRESENTS": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "tg": {
@@ -41850,6 +42101,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "th": {
@@ -42309,6 +42565,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "tl": {
@@ -42468,11 +42729,12 @@
    "at": "2026-12-10"
   },
   "by DATUM": {
-   "source": "fallback",
-   "route": "brand lockup",
-   "model": "none",
-   "back_translation": "",
-   "reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "DATUM"
+   ],
    "at": "2026-12-10"
   },
   "Rendering part": {
@@ -43129,6 +43391,24 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "DATUM PRESENTS": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "DATUM"
+   ],
+   "at": "2026-12-10"
+  },
+  "DATUM account": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "pinned_names": [
+    "DATUM"
+   ],
+   "at": "2026-12-10"
   }
  },
  "tr": {
@@ -43578,6 +43858,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "uk": {
@@ -45420,6 +45705,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "xh": {
@@ -45872,6 +46162,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "yi": {
@@ -46841,6 +47136,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "zh-CN": {
@@ -47297,6 +47597,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "PRISM {v} is ready. You have {cur}.": {
+   "source": "fallback",
+   "reason": "the route could not keep PRISM verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "zh-TW": {
@@ -48226,6 +48531,11 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "A PRODUCT OF DATUM TECHNOLOGY GROUP": {
+   "source": "fallback",
+   "reason": "the route could not keep DATUM TECHNOLOGY GROUP verbatim, so the cell is the English source rather than a guess",
+   "at": "2026-12-10"
   }
  },
  "index": {

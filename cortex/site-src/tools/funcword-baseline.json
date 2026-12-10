@@ -1,6 +1,12 @@
 {
+ "am": [
+  "Download the APK from the DATUM release page. Android may ask you to allow installs from this source the first time."
+ ],
  "ga": [
   "Notifications from CORTEX and your apps appear here."
+ ],
+ "hi": [
+  "Download the APK from the DATUM release page. Android may ask you to allow installs from this source the first time."
  ],
  "kk": [
   "Notifications from CORTEX and your apps appear here."
@@ -13,6 +19,9 @@
  ],
  "or": [
   "Notifications from CORTEX and your apps appear here."
+ ],
+ "sr": [
+  "Download the APK from the DATUM release page. Android may ask you to allow installs from this source the first time."
  ],
  "uz": [
   "Notifications from CORTEX and your apps appear here."
