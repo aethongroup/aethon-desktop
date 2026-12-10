@@ -27,8 +27,24 @@ tmp=$(mktemp -d)
 # tones survive by construction. What is checked is what a build step could actually break - a plate
 # drawn behind the opening mark, the wrong size, or a blank surface.
 corner_clear() { # <file> <label>
-  local px; px=$("$MAGICK" "$1" -format '%[pixel:p{0,0}]' info:)
-  case "$px" in *",0)"|*",0.0)"|*none*) : ;; *) echo "FAIL: $2 has an opaque corner $px - a plate behind the opening mark"; exit 1 ;; esac
+  # Four corners, not one. A plate that covers everything except the top-left pixel is still a plate,
+  # and the single-pixel version of this check passed it while the row's own sentence claimed there was
+  # nothing behind the mark.
+  local px w h x y
+  read -r w h <<<"$("$MAGICK" identify -format '%w %h' "$1")"
+  for corner in "0,0" "$((w-1)),0" "0,$((h-1))" "$((w-1)),$((h-1))"; do
+    px=$("$MAGICK" "$1" -format "%[pixel:p{${corner}}]" info:)
+    case "$px" in *",0)"|*",0.0)"|*none*) : ;; *) echo "FAIL: $2 has an opaque corner $px at ${corner} - a plate behind the opening mark"; exit 1 ;; esac
+  done
+}
+no_plate() { # <file> <label>: the mark must not be sitting on a filled rectangle
+  # The corners alone cannot tell a mark on transparency from a mark on a plate that is transparent
+  # only at its corners. What separates them is how much of the surface is opaque at all: a drawn mark
+  # is a fraction of its box, a plate is all of it. Nur's own mark measures well under half.
+  local share
+  share=$("$MAGICK" "$1" -alpha extract -format '%[fx:mean]' info:)
+  echo "  $2: $(awk -v s="$share" 'BEGIN{printf "%.3f", s}') of the surface opaque"
+  awk -v s="$share" -v l="$2" 'BEGIN{ if (s+0 > 0.90) { printf "FAIL: %s is %.0f%% opaque, so it is a filled plate and not a mark on nothing\n", l, s*100; exit 1 } }'
 }
 has_ink() { # <file> <label>
   local share
@@ -104,13 +120,14 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
       "$MAGICK" -background none "$MD" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${cvpx}x${cvpx}" "PNG32:$res/drawable-night-$d/splash_icon.png"
       dims "$res/drawable-night-$d/splash_mark.png" "night splash_mark $d" "$inkpx" "$inkpx"
       corner_clear "$res/drawable-night-$d/splash_mark.png" "night splash_mark $d"
+      no_plate "$res/drawable-night-$d/splash_mark.png" "night splash_mark $d"
       has_ink "$res/drawable-night-$d/splash_mark.png" "night splash_mark $d"
     fi
   else
     "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${inkpx}x${inkpx}" "PNG32:$p"
     "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${cvpx}x${cvpx}" "PNG32:$p2"
   fi
-  dims "$p" "splash_mark $d" "$inkpx" "$inkpx"; corner_clear "$p" "splash_mark $d"; has_ink "$p" "splash_mark $d"
+  dims "$p" "splash_mark $d" "$inkpx" "$inkpx"; corner_clear "$p" "splash_mark $d"; no_plate "$p" "splash_mark $d"; has_ink "$p" "splash_mark $d"
   dims "$p2" "splash_icon $d" "$cvpx" "$cvpx"; corner_clear "$p2" "splash_icon $d"; has_ink "$p2" "splash_icon $d"
   echo "  $d: launcher ${lapx}px, mark ${inkpx}px of ink, canvas ${cvpx}px"
 done
