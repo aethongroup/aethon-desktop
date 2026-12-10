@@ -216,7 +216,7 @@ window.LUCIDTR["gu-IN"] = {
  "Print / PDF": "પ્રિન્ટ / PDF",
  "Save code": "કોડ સાચવો",
  "Audio": "ઑડિયો",
- "Reflex": "Reflex",
+ "Reflex": "પ્રતિક્રિયા",
  "Smart XO": "Smart XO",
  "Memory": "મેમરી",
  "New project name": "નવા પ્રોજેક્ટનું નામ",

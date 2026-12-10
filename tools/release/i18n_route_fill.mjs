@@ -102,9 +102,14 @@ for (const code of (list.length ? list : codes)) {
     if (Date.now() > deadline) { console.log(`STOPPED at budget in ${code} after ${filled} fills`); break; }
     const batch = keys.slice(i, i + BATCH);
     const endpoint = route === 'translate' ? '/translate' : '/translate-instruct';
+    /* LUCID names its packs with a region (he-IL, gu-IN, mr-IN) and the route has no such target, so it
+       answered nothing and the run printed filled 0 three times. The route target is the bare code; the
+       pack keeps its own name. zh-TW is deliberately not stripped: zh is Simplified, and a Simplified
+       string in a Traditional pack is a wrong value, not a near miss. */
+    const target = /^zh-TW$/i.test(code) ? code : (code.includes('-') ? code.split('-')[0] : code);
     const payload = route === 'translate'
-      ? { strings: batch, source: 'en', target: code }
-      : { strings: batch, source: 'en', target: code, model: 'llama', max_tokens: 320, concurrency: 4 };
+      ? { strings: batch, source: 'en', target }
+      : { strings: batch, source: 'en', target, model: 'llama', max_tokens: 320, concurrency: 4 };
     const r = await fetch('https://datum-tr.aethongroup.workers.dev' + endpoint, {
       method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' },
       body: JSON.stringify(payload),
@@ -113,7 +118,7 @@ for (const code of (list.length ? list : codes)) {
     /* An empty answer is not a clean run. The worker returns no results at all for a target code it has no
        vocabulary for (zh-TW against m2m100 is one), and that used to print "filled 0" and read as "nothing
        to do here". It is a route gap and it says so. */
-    if (!(j.results || []).length) { console.error(`${code}: route returned no results for target "${code}"${j.error ? ' - ' + j.error : ''}; nothing was written for this batch`); }
+    if (!(j.results || []).length) { console.error(`${code}: route returned no results for target "${target}"${j.error ? ' - ' + j.error : ''}; nothing was written for this batch`); }
     for (const x of j.results || []) {
       if (!x.out) { if (x.rejected && x.rejected !== 'model_error') kept.push(x.in); continue; }
       // The worker's guard cannot see an instruction appended to a Latin-script value - "Color" ->

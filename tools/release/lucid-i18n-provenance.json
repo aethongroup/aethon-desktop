@@ -1,0 +1,38 @@
+{
+ "he-IL": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "Reflex": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "gu-IN": {
+  "Reflex": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "mr-IN": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "Reflex": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ }
+}
