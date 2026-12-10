@@ -41,6 +41,26 @@ ratchet: converting one lowers its entry in the same commit, a baseline that shr
 as loudly as a new block, and a block that is gone because what it guarded went away gets a `retired` entry
 saying where that went.
 
+## Two failures that look alike and are not: billing and capacity
+
+Both leave a run red with no work done, and they need opposite responses.
+
+`The job was not started because recent account payments have failed or your spending limit needs to be
+increased` is **billing**. The job has zero steps and fails in seconds. It happens only in private
+repositories, because public repositories' runners are free and are not metered. Re-dispatching changes
+nothing, and nothing inside a repository can clear it: the lever is to run the workflow in a public
+repository, which is why product workflows live here (see below), or to put a card on the account.
+
+`The job was not acquired by Runner of type hosted even after multiple attempts` is **capacity**. The job
+queued, the hosted runner never came, and after the queue timeout the job is cancelled while the run reports
+failure. Zero steps. Re-dispatching is the correct response, and so is waiting: it is GitHub's pool, not the
+workflow.
+
+Read the annotation before deciding. Measured on 10 December: CORTEX's macOS run 48577619615 queued from
+15:13:49Z and was cancelled at 15:29:15Z with the capacity annotation, while seven private repositories
+(lucid-island, overdrive, forge, datumhq, bench-alhayat, sentrix, almahdy) failed at zero steps with the
+billing annotation. Same red, same afternoon, different fault, different fix.
+
 ## Where a check sits
 
 A check placed after the step it guards always passes, and a guard with nothing left to see is worse than no
