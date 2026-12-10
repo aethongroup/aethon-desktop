@@ -226,14 +226,21 @@ jobs:
             const wf=await ev('fetch("/api/workflows",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:"RenameGate",graph:{nodes:[{id:"t",type:"trigger.manual",data:{}}],edges:[]}})}).then(r=>r.json())');
             const wid=wf&&(wf.id||(wf.workflow&&wf.workflow.id));
             if(!wid){console.log('OLDPROBE create failed: '+JSON.stringify(wf).slice(0,200));process.exit(1);}
-            console.log('OLDPROBE created '+wid);
+            console.log('OLDPROBE created '+wid+' create-response='+JSON.stringify(wf).slice(0,300));
+            const rd=async tag=>{const r=await ev('fetch("/api/workflows").then(async r=>({status:r.status,ws:r.headers.get("x-workspace"),body:(await r.text()).slice(0,300)}))');console.log('OLDPROBE '+tag+' '+JSON.stringify(r));};
+            await rd('list-1'); await sleep(2000); await rd('list-2');
+            console.log('OLDPROBE page-url '+t.url);
             process.exit(0);
           })();
           '@
           $oldApp = Start-Process -FilePath "$dir\Sentrix.exe" -ArgumentList '--remote-debugging-port=9337' -PassThru
           $o = node oldprobe.js
           Write-Host $o
-          Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 4
+          # Graceful stop first: close the window so the app can flush and checkpoint, wait, and only then force.
+          Get-Process Sentrix -ErrorAction SilentlyContinue | ForEach-Object { [void]$_.CloseMainWindow() }
+          $w = 0; while ((Get-Process Sentrix -ErrorAction SilentlyContinue) -and $w -lt 20) { Start-Sleep 1; $w++ }
+          Write-Host "graceful stop: waited ${w}s, still running: $([bool](Get-Process Sentrix -ErrorAction SilentlyContinue))"
+          Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
           # $o is a command's whole output, and a probe that prints a second line makes it an array.
           # -notmatch on an array is a filter, not a test: it returns the lines that do NOT match, so
           # any second line made this throw. Run 48343591091 went red on exactly that while printing
