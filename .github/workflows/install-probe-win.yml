@@ -205,6 +205,10 @@ jobs:
         # PRISM are one-click builds that installed on the older one. Same file on each label, so a
         # label that serves the newer image answers whether the crash is the assisted class or LUCID.
         app: [lucid, eon]
+        # The fault is intermittent - roughly one in four across eight runs of one file - so a single
+        # install on a label proves nothing. Four of each, and the row reports counts, not a verdict
+        # from the first leg that happened to pass.
+        repeat: [1, 2, 3, 4]
     steps:
       - name: Which image, and does LUCID install on it
         shell: pwsh
@@ -232,7 +236,7 @@ jobs:
           Start-Sleep -Seconds 5
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs","$env:ProgramFiles","${env:ProgramFiles(x86)}" -Filter $exeName -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
           $t0 = (Get-Date).AddMinutes(-5)
-          Write-Host ("RESULT app=$app label=${{ matrix.label }} exited=$exited exit_code=$code exe_found=" + [bool]$exe)
+          Write-Host ("RESULT app=$app label=${{ matrix.label }} repeat=${{ matrix.repeat }} exited=$exited exit_code=$code exe_found=" + [bool]$exe)
           Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$t0} -ErrorAction SilentlyContinue |
             Where-Object { $_.LevelDisplayName -eq 'Error' } | Select-Object -First 4 |
             ForEach-Object { Write-Host ("  ERR " + $_.ProviderName + ": " + ($_.Message -replace "`r?`n", ' | ')) }
