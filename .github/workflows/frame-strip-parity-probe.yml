@@ -1,0 +1,37 @@
+name: Frame strip parity probe (test APK only)
+on:
+  push:
+    branches: [diagnostic/frame-strip-parity]
+    paths: ['tests/frame-strip-parity/**', '.github/workflows/frame-strip-parity-probe.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['30', '33']
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build the offline test APK
+        run: |
+          cp tests/frame-strip-parity/MainActivity.java tools/release/gate/refapp/app/src/main/java/com/aethon/refgate/MainActivity.java
+          bash tools/release/gate/build-refapp.sh
+      - name: Check the ImageMagick reader dependency
+        run: |
+          if ! command -v magick; then
+            command -v convert
+            sudo ln -s "$(command -v convert)" /usr/local/bin/magick
+          fi
+      - uses: ./.github/actions/android-emu
+        with:
+          api-level: ${{ matrix.api }}
+          script: bash tests/frame-strip-parity/replay.sh
