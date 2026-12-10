@@ -79,6 +79,7 @@ for (const code of list) {
       /* back is the evidence a reviewer reads: a label whose back-translation does not match the label is
          the one to look at first, and the column makes that visible without reading the language. */
       matrix.rows[x.in][code] = { value: x.out, back: x.back || null };
+    if (matrix.refused[x.in]) delete matrix.refused[x.in][code];
       ok++;
     }
     /* A chunk where every single cell came back out-of-allocation means the account is done for the day.
