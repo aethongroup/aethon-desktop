@@ -341,5 +341,25 @@
    "at": "2026-12-10",
    "added": true
   }
+ },
+ "mk": {
+  "state_validating": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "state_evolving": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
  }
 }
