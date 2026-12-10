@@ -20,7 +20,18 @@ fail() { echo "FAIL: $1"; adb logcat -d -s ${TAG}:I 2>/dev/null | tail -40 || tr
 note() { echo "$*"; }
 dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
 sig() { python3 nur-android-src/gate/screen.py --signature "$1" 2>/dev/null; }
-in_front() { adb shell dumpsys window 2>/dev/null | grep -q "$PKG/$PKG.MainActivity"; }
+# A window list that could not be read is not "the app is not in front". The probe is the instrument,
+# so it records whether it managed to look at all, and the rows below say NOT MEASURED rather than FAIL
+# when it did not. FOCUS_READ is set on every call.
+FOCUS_READ=yes; FOCUS_WHY=""
+in_front() {
+  local dump
+  if ! dump=$(adb shell dumpsys window 2>&1) || [ -z "$dump" ]; then
+    FOCUS_READ=no; FOCUS_WHY="${dump:-no output from adb}"; return 1
+  fi
+  FOCUS_READ=yes
+  printf '%s\n' "$dump" | grep -q "$PKG/$PKG.MainActivity"
+}
 
 APK=$(find "${GITHUB_WORKSPACE:-.}" -maxdepth 1 -name '*.apk' | head -1)
 [ -n "$APK" ] || fail "no APK to install in ${GITHUB_WORKSPACE:-.}"
@@ -154,6 +165,10 @@ for round in 1 2; do
   adb shell input keyevent KEYCODE_BACK; sleep 4
   dump_ui "ev/back-$round.xml"
   if ! in_front; then
+    if [ "$FOCUS_READ" = no ]; then
+      echo "  round $round: NOT MEASURED - the window list could not be read (${FOCUS_WHY}), so whether back left the app was not measured"
+      BACK_RC=4; break
+    fi
     echo "  round $round: FAIL - back from a story left the app"
     BACK_RC=1; break
   fi
@@ -166,6 +181,7 @@ done
 case $BACK_RC in
   0) echo "PASS: two round trips into a story and back, with the app in front both times" ;;
   3) echo "NOT MEASURED: the drive found no story to open, so back from a story was not proven" ;;
+  4) echo "NOT MEASURED: the window list could not be read, so whether back from a story left the app was not proven"; FOCUS_FAULT=1 ;;
   *) fail "back from a story did not work" ;;
 esac
 
@@ -173,6 +189,8 @@ echo "--- back at the root, recorded and not asserted"
 adb shell input keyevent KEYCODE_BACK; sleep 3
 if in_front; then
   echo "RECORDED: back at the root left the app in front"
+elif [ "$FOCUS_READ" = no ]; then
+  echo "RECORDED: nothing - the window list could not be read (${FOCUS_WHY}), so what back at the root did is not recorded"
 else
   echo "RECORDED: back at the root finished the activity - MainActivity:1074 calls"
   echo "          super.onBackPressed() when the WebView cannot go back, which is the app's design"
@@ -330,4 +348,9 @@ fi
 
 adb shell screencap -p /sdcard/nur-final.png >/dev/null 2>&1 || true
 adb pull /sdcard/nur-final.png ev/nur-final.png >/dev/null 2>&1 || true
+# A row that could not be read is not a pass and not a failure: with nothing red, the run did not measure.
+if [ "${FOCUS_FAULT:-0}" = 1 ]; then
+  echo "COULD-NOT-RUN: a window-list read failed, so the back-navigation row was not measured; this run is not a verdict on the app."
+  exit 3
+fi
 echo "DONE"
