@@ -9,8 +9,10 @@
 # Three outcomes per app:
 #   PASS          the feed serves the tag and the file the table names
 #   MOVED         the feed serves a different version or file: the run stops, nothing is shot
-#   NOT ON THE FEED  the listing build is a draft, which the feed does not serve at all; the sha check in
-#                 the run is then the only identity there is, and the report says so
+#   NOT ON THE FEED  the table names a build the feed does not serve (a draft, or a tag that does not
+#                 exist): the run stops, because a listing pinned to a build nobody can download is a
+#                 claim nothing can satisfy. Changed 10 Dec on the parent's instruction: this used to be a
+#                 warning, which let a run go green while LUCID was pinned to an unpublished 1.10.7.
 #
 # FEED has no default, on purpose (10 Dec). A default host that is wrong, stale or cut short turns a
 # configuration mistake into a product verdict: every app reads as "the feed serves nothing for this
@@ -73,6 +75,7 @@ case "$PROBE" in
 esac
 
 MOVED=0
+DRAFTED=0
 ROWS=0
 NOTME=0
 while IFS='|' read -r app pkg tag asset sha <&3; do
@@ -101,9 +104,10 @@ while IFS='|' read -r app pkg tag asset sha <&3; do
   if [ "$F_TAG" = "$tag" ] && [ "$F_FILE" = "$asset" ] && [ "$F_SHA" = "$sha" ]; then
     echo "  $app: PASS - the feed serves $F_VER, tag $F_TAG, $F_FILE, sha256 ${F_SHA:0:16}..., which is the table"
   else
-    # A listing build can be a draft, which the feed never serves - LUCID's 1.10.7 is one. That is a fact to
-    # report, not a stop: the sha check in the run is then the only identity there is. A published build the
-    # feed has moved past is the other case, and that one stops the run.
+    # Two ways the table and the feed can disagree, and both stop the run. A published build the feed has
+    # moved past is MOVED. A build the feed never serves at all - a draft, or a tag that does not exist - is
+    # NOT ON THE FEED, and that stops too: it used to be a warning, which let a run shoot a listing against
+    # a build nobody can download (LUCID pinned to an unpublished 1.10.7 while the feed served 1.10.5).
     DRAFT=no
     if [ -n "${GH_TOKEN:-}" ]; then
       CODE=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
@@ -111,7 +115,8 @@ while IFS='|' read -r app pkg tag asset sha <&3; do
       [ "$CODE" = "404" ] && DRAFT=yes
     fi
     if [ "$DRAFT" = "yes" ]; then
-      echo "  $app: DRAFT - the table names $tag / $asset, which is not a published release; the feed serves $F_VER ($F_TAG). A person installing today gets $F_VER, so this listing is built on a build nobody can download yet."
+      echo "  $app: NOT ON THE FEED - the table names $tag / $asset, which is not a published release; the feed serves $F_VER ($F_TAG). A person installing today gets $F_VER, so this listing is built on a build nobody can download yet. The run stops here: either publish $tag or bring the table to $F_VER."
+      DRAFTED=$((DRAFTED+1))
     else
       echo "  $app: MOVED - the table says $tag / $asset / ${sha:0:16}... and the feed serves $F_VER / $F_TAG / $F_FILE / ${F_SHA:0:16}..."
       echo "        the table is the claim about what should be photographed; the feed is what a person installing today gets. The run stops here."
@@ -128,6 +133,10 @@ fi
 if [ "$NOTME" -eq "$ROWS" ]; then
   echo "NOT MEASURED: none of the $ROWS app(s) in the table answered anything usable at $FEED. That reads as the address, or as a feed that serves none of these products - not as builds that moved, and not as a pass. Nothing about a build was verified. Exit 2."
   exit 2
+fi
+if [ "$DRAFTED" -ne 0 ]; then
+  echo "FAIL: $DRAFTED app(s) in the table name a build the feed does not serve. Nothing was installed and nothing was captured: a set shot from a build nobody can download is a listing for the wrong app. Exit 3."
+  exit 3
 fi
 if [ "$MOVED" -ne 0 ]; then
   echo "FAIL: $MOVED app(s) moved on the feed since the table was written. Nothing was installed and nothing was captured. Exit 3."
