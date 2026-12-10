@@ -213,27 +213,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
-          set -e
-          # A release that is visible before its assets settle is a release another job can read half of.
-          # LUCID's v788 build died on "the android payload is not the one the manifest names" and the same
-          # three files hashed correctly minutes later, which is exactly a read during the write. So this
-          # downloads every asset the manifest names and holds it to the manifest's own hash.
-          TAG="${{ inputs.tag }}"
-          mkdir -p /tmp/back && rm -rf /tmp/back/*
-          gh release download "$TAG" --repo "${{ github.repository }}" --pattern '*' --dir /tmp/back --clobber
-          gh release download "$TAG" --repo "${{ github.repository }}" --pattern "$MANIFEST" --dir /tmp/back --clobber
-          for i in 1 2 3 4 5 6; do
-            OK=1
-            for key in $(jq -r '.assets | keys[]' "/tmp/back/$MANIFEST"); do
-              NAME=$(jq -r --arg k "$key" '.assets[$k].name' "/tmp/back/$MANIFEST")
-              WANT=$(jq -r --arg k "$key" '.assets[$k].sha256' "/tmp/back/$MANIFEST")
-              GOT=$(sha256sum "/tmp/back/$NAME" 2>/dev/null | cut -d' ' -f1)
-              if [ "$GOT" != "$WANT" ]; then echo "  $NAME: read $GOT, manifest says $WANT - not settled yet"; OK=0; fi
-            done
-            [ "$OK" = "1" ] && { echo "every asset the manifest names reads back with the hash the manifest declares"; exit 0; }
-            echo "  retrying in 10s (attempt $i of 6)"
-            sleep 10
-            gh release download "$TAG" --repo "${{ github.repository }}" --pattern '*' --dir /tmp/back --clobber
-          done
-          echo "FAIL: an asset this release publishes still does not match its manifest hash, so the release is not readable as a whole"
-          exit 1
+          # The rule lives in tools/release/payload-readback.sh so it can run without a runner
+          # (--self-test plants the faults in a box). It reads the exit codes from tools/gate/codes.json:
+          # 1 is a measured failure, 3 is a run that measured nothing - an unreachable release, a manifest
+          # that is not there - and 0 only when every asset the manifest names reads back with its hash.
+          bash tools/release/payload-readback.sh "${{ inputs.tag }}" "$MANIFEST"
