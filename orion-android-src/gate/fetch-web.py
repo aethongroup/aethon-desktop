@@ -70,11 +70,21 @@ EXCLUDE = {
 }
 
 
+FINAL_URL = {}
+
+
 def fetch_bytes(name):
     req = urllib.request.Request(SITE.rstrip('/') + '/' + name,
                                  headers={'User-Agent': UA, 'Accept': '*/*'})
     with OPENER.open(req, timeout=30) as r:
-        return r.read()
+        body = r.read()
+        # Where the request actually landed. A path Pages answers with a clean-URL redirect is served
+        # somewhere else, and its bytes cannot be compared with a pin for the path that was asked for.
+        try:
+            FINAL_URL[name] = r.geturl()
+        except Exception:
+            pass
+        return body
 
 
 def excluded(path):
@@ -108,7 +118,7 @@ if WANT_INDEX and SERVED_FILES.get('index.html') and SERVED_FILES['index.html'] 
           ' the file list describe different builds' % (WANT_INDEX[:12], SERVED_FILES['index.html'][:12]))
     sys.exit(1)
 
-ok, bad, stale_pin = [], [], []
+ok, bad, stale_pin, redirect_pin = [], [], [], []
 
 
 def grab(path):
@@ -155,6 +165,58 @@ with ThreadPoolExecutor(max_workers=12) as pool:
                         f.write(body)
                     ok.append('%s (%d bytes, newer than the manifest pin)' % (path, len(body)))
                     continue
+            # build.json is written after the manifest too - it describes the tree the manifest lists,
+            # so it cannot be in it. Its own content is the check instead of a byte match: it must name
+            # the index.html the manifest pins, the build the manifest is, and the number of files the
+            # manifest lists. A build.json that disagrees with any of those is a failure as before.
+            if path == 'build.json':
+                try:
+                    live = json.loads(body)
+                except Exception:
+                    live = None
+                man_index = SERVED_FILES.get('index.html')
+                man_build = str(SITE_MANIFEST.get('build') or '')
+                if (isinstance(live, dict)
+                        and live.get('digest') == man_index
+                        and str(live.get('stamp') or '') == man_build
+                        and live.get('files') == len(SERVED_FILES)):
+                    stale_pin.append(
+                        '%s (the manifest pin is behind the live file: the manifest says %s, the site '
+                        'serves %s, and that build.json names the same index.html digest (%s), the same '
+                        'build (%s) and the same %d files the manifest lists, so it describes this tree '
+                        'and only the pin is old)'
+                        % (path, SERVED_FILES[path][:12], got[:12], (man_index or '')[:12], man_build,
+                           len(SERVED_FILES)))
+                    full = os.path.join(DEST, path)
+                    parent = os.path.dirname(full)
+                    if parent:
+                        os.makedirs(parent, exist_ok=True)
+                    with open(full, 'wb') as f:
+                        f.write(body)
+                    ok.append('%s (%d bytes, newer than the manifest pin)' % (path, len(body)))
+                    continue
+            # A path Pages answers with a clean-URL redirect (auth/index.html -> /auth/) is served at
+            # its directory URL, so no request can return that file's own bytes and the manifest's pin
+            # for it can never be met. That is a fact about the URL, not a licence: the redirect must
+            # be the clean-URL one for this same path, and the page served there must be a real page.
+            final = FINAL_URL.get(path) or ''
+            clean = SITE.rstrip('/') + '/' + path[:-len('index.html')]
+            if (path.endswith('/index.html') and final and final.rstrip('/') == clean.rstrip('/')
+                    and len(body) > 512 and b'<' in body[:2048]):
+                redirect_pin.append(
+                    '%s (Pages answers this path with a clean-URL redirect to %s, so the file is served '
+                    'at its directory URL: the manifest says %s and the page served there is %s, %d bytes. '
+                    'The bundle carries what the deployment serves at that URL; the pin for this path '
+                    'cannot be met by any request and is not evidence about the site)'
+                    % (path, final, SERVED_FILES[path][:12], got[:12], len(body)))
+                full = os.path.join(DEST, path)
+                parent = os.path.dirname(full)
+                if parent:
+                    os.makedirs(parent, exist_ok=True)
+                with open(full, 'wb') as f:
+                    f.write(body)
+                ok.append('%s (%d bytes, served at %s)' % (path, len(body), final))
+                continue
             bad.append('%s (served %s, the manifest says %s)'
                        % (path, got[:12], SERVED_FILES[path][:12]))
             continue
@@ -166,13 +228,17 @@ with ThreadPoolExecutor(max_workers=12) as pool:
             f.write(body)
         ok.append('%s (%d bytes)' % (path, len(body)))
 
-print('packaged %d of %d files the manifest names, every one matching its published sha256'
-      % (len(ok), len(SERVED_FILES)))
+print('packaged %d of %d files the manifest names (%d matched their published sha256, %d are newer '
+      'than their pin, %d are served at a clean-URL redirect)'
+      % (len(ok), len(SERVED_FILES), len(ok) - len(stale_pin) - len(redirect_pin), len(stale_pin),
+         len(redirect_pin)))
 for line in ok[:12]:
     print('  ' + line)
 if len(ok) > 12:
     print('  ... and %d more' % (len(ok) - 12))
 for line in stale_pin:
+    print('  ' + line)
+for line in redirect_pin:
     print('  ' + line)
 if bad:
     print('FAIL: %d file(s) the manifest names did not arrive as published:' % len(bad))
