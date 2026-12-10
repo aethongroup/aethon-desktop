@@ -40,7 +40,10 @@ export function check(key, value) {
 const PRODUCTS = [
   ['PRISM', 'prism/desk-src/app/i18n', 'json'],
   ['LUCID', 'lucid-web/i18n', 'js'],
-  ['EON', 'eon-web/i18n', 'js'],
+  // EON ships from the Android tree, which is where the packs are built from; the web copy is a
+  // mirror, so both are scanned and neither is assumed to agree with the other.
+  ['EON', 'eon-android-src/www/i18n', 'js'],
+  ['EON-web', 'eon-web/i18n', 'js'],
   ['CORTEX', 'cortex/desk-src/app/i18n', 'json'],
   ['FORGE', 'forge-site/i18n', 'json'],
 ];

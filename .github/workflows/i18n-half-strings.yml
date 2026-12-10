@@ -13,6 +13,7 @@ on:
   push:
     paths:
       - '**/i18n/**'
+      - 'tools/release/i18n_fragment_lint.mjs'
       - 'tools/release/i18n-english-words.mjs'
       - 'tools/release/i18n-key-identity.mjs'
       - 'tools/release/i18n-english-words-common.mjs'
@@ -60,3 +61,22 @@ jobs:
         run: node tools/release/i18n-key-identity.mjs --dir "${{ matrix.dir }}" --by-count --ext "${{ startsWith(matrix.dir, 'prism') && 'json' || 'js' }}"
       - name: No pack in ${{ matrix.dir }} holds a half-translated sentence
         run: node tools/release/i18n-english-words.mjs --dir "${{ matrix.dir }}"
+
+  # A value that is a fragment of an instruction or a captured menu is not a bad translation, it is a
+  # broken screen: lucid-web/i18n/la.js shipped "Color \nshould be \nColores" and forge-site's Latin
+  # pack carried the same line, and five PRISM values had a numbered options list captured inside one
+  # label. Nothing caught either, because the translation guard runs in the worker on the way in and
+  # nothing checked a pack on the way out. This job is that check, and it is global: it reads every
+  # product's packs in one pass rather than one directory at a time.
+  fragments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The lint must go red on the real leaked line and green on a translated paragraph
+        run: node tools/release/i18n_fragment_lint.mjs --self-test
+      - name: No pack value is a leaked instruction or a captured menu
+        run: node tools/release/i18n_fragment_lint.mjs
