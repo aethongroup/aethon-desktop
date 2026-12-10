@@ -102,6 +102,7 @@ in_front() {
   # Every dump this row reads is kept as an artifact, because the row that was wrong on 10 Dec printed its
   # focus line and still decided the opposite, and the dump it decided on could not be replayed afterwards.
   # A row whose evidence cannot be re-read is a row nobody can argue with.
+  # defaulted-input-ok: a dump counter that starts at nothing and only names the file it writes.
   FOCUS_N=$(( ${FOCUS_N:-0} + 1 ))
   printf '%s\n' "$dump" > "${EV:-/tmp}/window-dump-${FOCUS_N}.txt" 2>/dev/null || true
   # Any window of this package in front counts, not one exact activity class. Run 48458918430 read
@@ -109,7 +110,13 @@ in_front() {
   # in front, in the row's own printed evidence - and the match on "$PKG/$PKG.MainActivity" still said
   # "another window is in front", because the focused component is not spelled that way. A test that
   # fails while its own evidence shows the opposite is worse than no test.
-  printf '%s\n' "$dump" | grep -qE "mCurrentFocus=.*[ /]$PKG/"
+  # The value the decision was made on, kept beside the decision. A row that prints a fresh reading next to
+  # a verdict taken from an earlier one can contradict itself on the page, and on 10 Dec it did: "another
+  # window is in front (mCurrentFocus=...MainActivity)" - the app, in front, in the message that said it had
+  # gone. FOCUS_LINE is read from THIS dump, and left_app prints FOCUS_EVAL, FOCUS_LINE and the branch.
+  FOCUS_LINE=$(printf '%s\n' "$dump" | grep -m1 mCurrentFocus | tr -d '\r')
+  if printf '%s\n' "$dump" | grep -qE "mCurrentFocus=.*[ /]$PKG/"; then FOCUS_EVAL=1; return 0; fi
+  FOCUS_EVAL=0; return 1
 }
 # 0 all pass, 1 a row failed, 3 a row could not be measured. A could-not-measure is not a pass and
 # not a red: the emulator ran out of memory for the page, or the app was never in a state to be

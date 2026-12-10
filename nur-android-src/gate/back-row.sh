@@ -26,7 +26,9 @@
 # The two primitives below are functions so back-row-test.sh can stand in for the device: a row about
 # the instrument has to be proved against a known instrument, not only against a phone.
 
-focus_line() { adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r'; }
+# No separate focus_line read any more: the message and the verdict must come from the same dump, or the
+# row can print the app in front while deciding it left. FOCUS_LINE is set by in_front from the dump it judged.
+focus_line() { printf '%s' "${FOCUS_LINE:-}"; }
 focus_read() { in_front; }        # 0 in front, 1 not in front; sets FOCUS_READ and FOCUS_WHY
 proc_pid() { adb shell pidof "$PKG" 2>/dev/null | tr -d '\r'; }
 
@@ -37,7 +39,7 @@ left_app() { # <label> <attempts>
     i=$((i+1))
     if focus_read; then
       infront=$((infront+1))
-      echo "    read $i: the app is in front"
+      echo "    read $i: in_front=1 branch=pass focus='${FOCUS_LINE:-none}'"
       break
     fi
     if [ "${FOCUS_READ:-yes}" = no ]; then
@@ -46,7 +48,7 @@ left_app() { # <label> <attempts>
       echo "    read $i: could not read the window list ($why)"
     else
       outfront=$((outfront+1))
-      echo "    read $i: another window is in front ($(focus_line))"
+      echo "    read $i: in_front=${FOCUS_EVAL:-0} branch=not-front focus='${FOCUS_LINE:-none}'"
     fi
     [ "$i" -lt "$attempts" ] && sleep 2
   done
