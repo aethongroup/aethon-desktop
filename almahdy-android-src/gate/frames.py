@@ -109,6 +109,42 @@ def dominant(path):
 BAR_TOP_DP = float(os.environ.get('FRAME_BAR_TOP_DP', '28'))     # status bar
 BAR_BOTTOM_DP = float(os.environ.get('FRAME_BAR_BOTTOM_DP', '60'))  # nav / gesture
 
+# The page's own loading card, as the page itself printed it: "shell card at x,y,w,h vw= vh=". A
+# colour count over the whole frame cannot tell a skeleton card on a dark ground from a dark window
+# with nothing on it - run 48510797012 called the second launch's shell "almost nothing on it (163
+# colours)" and nobody could say which of the two it was. So the ink is measured inside the card's own
+# box, in the page's own coordinates scaled to the frame, and the row says the fraction.
+SHELL_CARD = os.environ.get('SHELL_CARD', '').strip()
+SHELL_INK_MIN = float(os.environ.get('FRAME_SHELL_INK_MIN', '0.02'))
+
+
+def shell_ink(path):
+    """The fraction of the page's own card box that is drawn, or None when no box was logged."""
+    if not SHELL_CARD:
+        return None
+    try:
+        x, y, cw, ch, vw, vh = [float(v) for v in re.split(r'[ ,]+', SHELL_CARD)[:6]]
+    except (ValueError, IndexError):
+        return None
+    if vw <= 0 or vh <= 0 or cw <= 0 or ch <= 0:
+        return None
+    out = prop(path, '%[fx:w]x%[fx:h]')
+    w, h = [int(v) for v in out.split('x')]
+    sx, sy = w / vw, h / vh
+    bx, by = int(round(x * sx)), int(round(y * sy))
+    bw, bh = int(round(cw * sx)), int(round(ch * sy))
+    if bw < 4 or bh < 4 or bx < 0 or by < 0 or bx + bw > w or by + bh > h:
+        return None
+    dom = dominant(path)
+    r = subprocess.run(
+        ['magick', path, '-crop', '%dx%d+%d+%d' % (bw, bh, bx, by), '+repage',
+         '-fuzz', '8%', '-fill', 'none', '-opaque', 'rgb(%d,%d,%d)' % dom,
+         '-format', '%[fx:mean.a]', 'info:'], capture_output=True, text=True)
+    try:
+        return float(r.stdout.strip())
+    except ValueError:
+        return None
+
 
 def ink_box(path, fill, fuzz=8):
     """Bounding box of what is not the fill, inside the app's content area.
@@ -904,9 +940,25 @@ if marks:
                 bad.append('FAIL: ' + line + '; a blank screen that long is one a person sees, on a '
                            'launch the app ended on its own cap')
         else:
-            bad.append('FAIL: %s%s has almost nothing on it (%d colours) right after the mark: the '
-                       'mark is gone and the app is not up'
-                       % (who, blank_frame, nxt[0][3]))
+            # The frame after the mark is either the page or nothing. Which one is a measurement
+            # inside the page's own card box, not a count of colours over the whole screen.
+            cov = shell_ink(nxt[0][1])
+            if cov is None:
+                bad.append('FAIL: %s%s has almost nothing on it (%d colours) right after the mark, and '
+                           'the page printed no card box for the ink probe to look inside, so whether '
+                           'its own loading card was drawn cannot be read: the mark is gone and nothing '
+                           'here says the app is up'
+                           % (who, blank_frame, nxt[0][3]))
+            elif cov >= SHELL_INK_MIN:
+                print('SHELL INK: %s%s is the page\'s own loading card: %.1f%% of its own box (%s) is '
+                      'drawn, so the app is up and showing its shell - the frame after the mark is the '
+                      'page, not an empty window'
+                      % (who, blank_frame, cov * 100.0, SHELL_CARD))
+            else:
+                bad.append('FAIL: %s%s has almost nothing on it (%d colours) right after the mark and '
+                           'the page\'s own card box is only %.1f%% drawn (%s): the mark is gone and '
+                           'the app is not up'
+                           % (who, blank_frame, nxt[0][3], cov * 100.0, SHELL_CARD))
 
 # 5. Both halves of the opening screen, from PRISM's chrome check: the mark
 # must be gone within 2.5 s, and what is left must be the app. A splash that

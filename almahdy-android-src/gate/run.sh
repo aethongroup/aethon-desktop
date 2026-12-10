@@ -724,6 +724,13 @@ FRAME_RC=0
 # launch faster than the 500 ms capture cadence could only ever come back NOT MEASURED (ALMAHDY
 # 1.0.18, run 48051496742: frames 2..40 were already the page).
 FIRSTFRAME_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | head -1)
+# The page's own loading card, in the page's own coordinates, when this page prints one. frames.py
+# measures the ink inside that box instead of counting colours over the whole frame: a colour count
+# cannot tell a skeleton card on a dark ground from a dark window with nothing on it, and run
+# 48510797012 called the second launch's shell "almost nothing on it (163 colours)" without being able
+# to say which of the two it had.
+SHELL_CARD=$(sed -n 's/.*shell card at \([-0-9][0-9-]*,[0-9-]*,[0-9-]*,[0-9-]*\) vw=\([0-9][0-9]*\) vh=\([0-9][0-9]*\).*/\1 \2 \3/p' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 || true)
+echo "the page's own card box, for the ink probe: ${SHELL_CARD:-not printed by this page}"
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
 # The insets, read again AFTER the launch. The app logs them on every insets application, so a read
 # taken before the app has started has nothing to find: run 48475119096 read them before launching,
@@ -744,6 +751,7 @@ while : ; do
   FIRSTFRAME_MS=${FIRSTFRAME_MS:-} \
   FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
   FRAME_LAUNCH_LABEL="the first launch (cold, the page's own signal live)" \
+  SHELL_CARD=${SHELL_CARD:-} \
     python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png || FRAME_RC=$?
   if [ "$FRAME_RC" != "3" ] || [ "$STRIP_ATTEMPTS" -ge 3 ]; then break; fi
   echo "strip: frames.py could not settle on attempt $STRIP_ATTEMPTS of 3; reading the same frames again"
@@ -1673,6 +1681,8 @@ FIRSTFRAME2_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-
 # the splash's release and the page's arrival, because that gap is what the cap produces; a launch
 # the page ended is judged by the normal rule.
 SECOND_REVEAL=$(sed -n 's/.*platform splash is released ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1 || true)
+SHELL_CARD2=$(sed -n 's/.*shell card at \([-0-9][0-9-]*,[0-9-]*,[0-9-]*,[0-9-]*\) vw=\([0-9][0-9]*\) vh=\([0-9][0-9]*\).*/\1 \2 \3/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1 || true)
+echo "the page's own card box on the second launch, for the ink probe: ${SHELL_CARD2:-not printed by this page}"
 # Not defaulted to 0. Which of the two ended this launch's opening decides which rule judges it, so a
 # launch whose log could not be read must say so and be refused, not be judged by the normal rule as if
 # the page had ended it. Unread is its own value and reaches the strip as UNREAD.
@@ -1726,6 +1736,7 @@ FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAM
 COVER_FADE_START_MS=${COVER_FADE2:-} COVER_GONE_MS=${COVER_GONE2:-} \
 FRAME_LAUNCH_LABEL="the second launch (warm, the first launch already ran)" \
 FRAME_CAP_ENDED=${SECOND_CAP} SPLASH_RELEASE_MS=${SECOND_REVEAL} \
+SHELL_CARD=${SHELL_CARD2:-} \
   python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-16-second-launch.png 2>&1 | tee /tmp/second-strip.txt
 SECOND_VERDICT=${PIPESTATUS[0]:-0}
 set -e
