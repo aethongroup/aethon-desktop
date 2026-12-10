@@ -91,6 +91,65 @@ public final class Feed {
         return u;
     }
 
+    /**
+     * What the feed actually said, in words, when it carried nothing newer.
+     *
+     * pick() answers one question and answers it with null for four different facts: the feed came back
+     * empty, it is not readable JSON, it carries no release of this product at all, or it carries ours
+     * and none is newer. The caller used to turn all four into "none newer", so an absent entry - the
+     * feed renamed, the prefix changed, the release list not yet carrying the product - read as "you are
+     * up to date", which is the one answer nobody ever checks. This names which fact it was.
+     */
+    public static String explain(String body, String tagPrefix, int installedCode) {
+        if (body == null) return "the feed did not come back";
+        String s = body.trim();
+        if (s.length() == 0) return "the feed came back empty";
+        try {
+            if (s.charAt(0) == '[') {
+                JSONArray arr = new JSONArray(s);
+                int ours = 0;
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject r = arr.optJSONObject(i);
+                    if (r == null) continue;
+                    if (r.optBoolean("draft", false) || r.optBoolean("prerelease", false)) continue;
+                    String tag = r.optString("tag_name", "");
+                    if (tag == null || !tag.startsWith(tagPrefix)) continue;
+                    if (!isVersion(tag.substring(tagPrefix.length()))) continue;
+                    ours++;
+                }
+                if (ours == 0) {
+                    return "the feed answered with " + arr.length() + " release(s) and carries no "
+                            + tagPrefix + " entry";
+                }
+                return "the feed answered with " + ours + " " + tagPrefix + " entry(ies) and none is "
+                        + "newer than code " + installedCode;
+            }
+            JSONObject o = new JSONObject(s);
+            return "the feed carries one entry, code " + o.optInt("versionCode", 0)
+                    + ", and it is not newer than code " + installedCode;
+        } catch (Throwable t) {
+            return "the feed is not readable JSON (" + t.getClass().getSimpleName() + ")";
+        }
+    }
+
+    /** True when this body carries at least one release of ours at all, newer or not. */
+    public static boolean carriesEntry(String body, String tagPrefix) {
+        if (body == null) return false;
+        String s = body.trim();
+        if (s.length() == 0) return false;
+        try {
+            if (s.charAt(0) != '[') return true;   // a flat channel is a single entry by construction
+            JSONArray arr = new JSONArray(s);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject r = arr.optJSONObject(i);
+                if (r == null) continue;
+                String tag = r.optString("tag_name", "");
+                if (tag != null && tag.startsWith(tagPrefix)) return true;
+            }
+        } catch (Throwable t) { }
+        return false;
+    }
+
     /** The download URL of the small JSON asset inside a pointer release. */
     public static String jsonAssetUrl(String releaseJson) {
         if (releaseJson == null) return null;

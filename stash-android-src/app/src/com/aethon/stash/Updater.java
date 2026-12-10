@@ -97,6 +97,7 @@ public final class Updater {
         String localName = currentVersionName(c);
         UpdateInfo found = null;
         String why = "";
+        String feedBody = null;
         try {
             String pointer = getJson(API + "/tags/" + POINTER_TAG);
             if (pointer == null) {
@@ -107,7 +108,7 @@ public final class Updater {
                 else {
                     String body = getJson(feedUrl);
                     if (body == null) { why = "update.json unreadable"; }
-                    else found = Feed.pick(body, TAG_PREFIX, localName, local);
+                    else { feedBody = body; found = Feed.pick(body, TAG_PREFIX, localName, local); }
                 }
             }
         } catch (HttpError e) {
@@ -126,8 +127,19 @@ public final class Updater {
             r.update = found;
             r.detail = "found " + found.versionName + " code " + found.versionCode;
         } else if (why.length() == 0) {
-            r.status = UP_TO_DATE;
-            r.detail = "none newer";
+            // The feed was read and carried nothing newer. Which fact that is decides the answer: entries
+            // of ours that are all older is "up to date", and no entry of ours at all is a check that did
+            // not establish anything - it names the feed it read and reports FAILED, because "you are up
+            // to date" from a list that does not mention this product is the answer nobody checks.
+            String fact = Feed.explain(feedBody, TAG_PREFIX, local);
+            if (Feed.carriesEntry(feedBody, TAG_PREFIX)) {
+                r.status = UP_TO_DATE;
+                r.detail = fact;
+            } else {
+                r.status = FAILED;
+                r.detail = fact;
+                Log.i(TAG, "update check did not establish whether there is an update: " + fact);
+            }
         } else {
             r.status = FAILED;
             r.detail = why;
