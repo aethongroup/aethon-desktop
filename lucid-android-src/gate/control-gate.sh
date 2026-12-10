@@ -583,11 +583,19 @@ STOP_PRESSED=no
 # anywhere" - panel-tap.py matched prose - and then failed the build for not reporting "Stopped". So when
 # the log says the task ended, this run says so and does not press, rather than pressing and blaming.
 LOG_NOW=$(adb_t logcat -d 2>/dev/null)
+STEP_NOW=$(printf '%s' "$LOG_NOW" | grep -c "LUCID-Control: step 1/4" || true)
 ENDED_NOW=$(printf '%s' "$LOG_NOW" | grep -c "LUCID-Control: task ended" || true)
-if [ "${ENDED_NOW:-0}" -gt "${ENDED_BEFORE:-0}" ]; then
-  note "the task ended before the gate could press Stop (task ended ${ENDED_BEFORE:-0} -> ${ENDED_NOW:-0}), so nothing was in flight and this run does not exercise Stop"
+# Ask the log the direct question - is a task in flight right now - rather than comparing against a count
+# taken earlier in the same run. LOG_BEFORE is read after the panel has been opened, which on this image is
+# already after a one-second task has finished, so a baseline taken then can never see the end and every
+# press is reported as "while the task was still running" whether or not anything was running. Run
+# 48359239580 reported exactly that at 17:21:05 for a task that had ended at 17:20:29. The app writes one
+# "step 1/4" when a task starts and one "task ended" when it ends, so more starts than ends means one is
+# still in flight.
+if [ "${STEP_NOW:-0}" -le "${ENDED_NOW:-0}" ]; then
+  note "nothing is in flight in the app's own log (step 1/4 ${STEP_NOW:-0}, task ended ${ENDED_NOW:-0}): this task finished before the panel could be scrolled to its Stop control, so Stop is not pressed and this row is NOT MEASURED by this run"
 elif tap_label --optional "Stop"; then
-  STOP_PRESSED=yes; note "pressed Stop while the task was still running"
+  STOP_PRESSED=yes; note "pressed Stop with a task in flight in the app's own log (step 1/4 ${STEP_NOW:-0} > task ended ${ENDED_NOW:-0})"
 else
   LOG_AFTER=$(adb_t logcat -d 2>/dev/null)
   ENDED_AFTER=$(printf '%s' "$LOG_AFTER" | grep -c "LUCID-Control: task ended" || true)
