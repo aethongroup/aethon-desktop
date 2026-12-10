@@ -367,7 +367,13 @@ jobs:
           script: ALMAHDY_FAST=${{ inputs.fast }} ALMAHDY_ANIM_SCALES=${{ inputs.anim_scales }} bash almahdy-android-src/gate/run.sh
           audio: ${{ inputs.emu_audio }}
           gpu: ${{ inputs.emu_gpu }}
-          extra-emulator-options: -memory ${{ inputs.emu_memory }}
+          # RAM goes through the action's own memory input, never through the extras. The action
+          # composes "-memory 3072" into the launch line first and appends the extras after it, so
+          # passing -memory through extra-emulator-options launched the emulator with the flag twice
+          # and no one could assert which one won - the exact case the action's own memory input
+          # describes, and the reason it has an input at all. One input, one flag, and the number in
+          # this file is the number the guest gets.
+          memory: ${{ inputs.emu_memory }}
           # Deliberately the emulator's own synthetic camera scene: any image
           # at all must end in a card, so the gate does not dress the shot up.
 
