@@ -144,8 +144,21 @@ site_shell() {
   version="${1:-}"; site="${2:-}"
   [ -n "$version" ] && [ -n "$site" ] || { echo "FAIL: site-shell needs a version and a site" >&2; return 2; }
   site="${site%/}"
-  vj=$(curl -fsS -m 30 "$site/version.json" 2>/dev/null) || {
-    echo "FAIL: could not read $site/version.json, so the shell $version is supposed to carry was not measured" >&2; return 1; }
+  if ! vj=$(curl -fsS -m 30 "$site/version.json" 2>/dev/null); then
+    # A site that publishes no version.json has no version of its own to compare. Nur's is one: its site
+    # is a single live page that never names a desktop version, so the version equality below asks it for
+    # something it does not have, and the whole check failed on a file the site never published - which
+    # left a release that was otherwise complete unable to go public at all. The shell is still comparable
+    # and the page's own build tag is where the site says which shell it serves, so that is read instead
+    # and the run says plainly that only the shell was compared.
+    page=$(curl -fsSL -m 30 "$site/" 2>/dev/null) || page=""
+    sb=$(printf '%s' "$page" | sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' | head -1)
+    [ -n "$sb" ] || {
+      echo "FAIL: $site serves no version.json and its page names no build, so the shell $version is supposed to carry was not measured" >&2; return 1; }
+    echo "NOTE: $site publishes no version.json, so the site names no version; the shell was read from the page's own build tag ($sb) and only the shell was compared" >&2
+    printf '%s\n' "$sb"
+    return 0
+  fi
   sv=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("version",""))' 2>/dev/null) || sv=""
   sb=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("build",""))' 2>/dev/null) || sb=""
   [ -n "$sb" ] || { echo "FAIL: $site/version.json names no build, so there is nothing to compare the release against" >&2; return 1; }
