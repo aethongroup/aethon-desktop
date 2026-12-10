@@ -32,3 +32,29 @@ tree that was not. What each one cost is worth more than the method.
 
 A rename sweep has to cover every transliteration of the name, in both scripts and
 in escaped form, or it reports clean on a tree that is not.
+
+## How a translated label set is checked (PRISM, December 2026)
+
+Written down because every other product will need the same treatment. A filled
+cell is not a correct cell, and the acceptance test is "would a speaker notice".
+
+1. **Read the rendered page, not the pack.** Four languages, chosen for coverage
+   of word order and script: French, German, Japanese, Spanish. Read the labels
+   as the person sees them, in the panel where they live.
+2. **When a label reads wrong, go back to the English source first.** Ask whether
+   the English could mean two things. "Sale offer", "Countdown timer", "Closing
+   card", "Product promo" were all broken English, not broken translations, and
+   rewriting the source fixed every language at once. Only then retranslate.
+3. **A scan finds what reading cannot reach.** Two checks are cheap and provable
+   without knowing the language:
+   - lower-case first letters where the rest of the list is capitalised;
+   - two different labels carrying one identical value. At least one of them is
+     the wrong words, whatever the language says.
+   Neither substitutes for reading, and reading cannot cover 96 languages.
+4. **Where no confident rendering exists, keep English on purpose** and record it
+   in the provenance sidecar as `source: "fallback"` with the reason. That is a
+   decision, not a gap, and the served gate counts it as declared rather than
+   missing. A wrong translation is worse than English.
+5. **State what was read.** "Read in fr/de/ja/es, four values corrected, the other
+   92 languages not read" is the honest line. Claiming coverage from a filled
+   cell count is how a wrong label ships quietly.
