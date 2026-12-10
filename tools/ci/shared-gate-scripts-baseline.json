@@ -2,20 +2,6 @@
  "note": "Shared gate scripts: copies of a shared script, and missing-tool branches that do not exit 3. This list may only shrink.",
  "findings": [
   {
-   "rule": "absent-tool-exit-1",
-   "file": "almahdy-android-src/gate/cover-from-icon.sh",
-   "line": 27,
-   "text": "MAGICK=$(command -v magick || command -v convert) || { echo \"FAIL: no ImageMagick\"; exit 1; }",
-   "why": "a tool that is absent is could-not-run: exit 3, not 1"
-  },
-  {
-   "rule": "absent-tool-exit-1",
-   "file": "almahdy-android-src/gate/mark.sh",
-   "line": 44,
-   "text": "MAGICK=$(command -v magick || command -v convert) || { echo \"FAIL: no ImageMagick\"; exit 1; }",
-   "why": "a tool that is absent is could-not-run: exit 3, not 1"
-  },
-  {
    "rule": "copy",
    "file": "almahdy-android-src/gate/opening.sh",
    "line": 0,
@@ -28,13 +14,6 @@
    "line": 0,
    "text": "a copy of tools/release/safearea.py",
    "why": "a shared gate script is called, not copied - a copy falls behind the file it came from"
-  },
-  {
-   "rule": "absent-tool-exit-1",
-   "file": "cortex-android-src/gate-port/mark.sh",
-   "line": 22,
-   "text": "MAGICK=$(command -v magick || command -v convert) || { echo \"FAIL: no ImageMagick\"; exit 1; }",
-   "why": "a tool that is absent is could-not-run: exit 3, not 1"
   },
   {
    "rule": "copy",
@@ -51,34 +30,6 @@
    "why": "a shared gate script is called, not copied - a copy falls behind the file it came from"
   },
   {
-   "rule": "absent-tool-exit-1",
-   "file": "ident-console/tools/render-check.sh",
-   "line": 13,
-   "text": "command -v google-chrome >/dev/null || { echo \"FAIL: no google-chrome to render with\"; exit 1; }",
-   "why": "a tool that is absent is could-not-run: exit 3, not 1"
-  },
-  {
-   "rule": "absent-tool-exit-1",
-   "file": "nur-android-src/gate/adaptive.sh",
-   "line": 11,
-   "text": "MAGICK=$(command -v magick || command -v convert) || { echo \"FAIL: no ImageMagick\"; exit 1; }",
-   "why": "a tool that is absent is could-not-run: exit 3, not 1"
-  },
-  {
-   "rule": "absent-tool-exit-1",
-   "file": "nur-android-src/gate/icon.sh",
-   "line": 19,
-   "text": "MAGICK=$(command -v magick || command -v convert) || { echo \"FAIL: no ImageMagick\"; exit 1; }",
-   "why": "a tool that is absent is could-not-run: exit 3, not 1"
-  },
-  {
-   "rule": "absent-tool-exit-1",
-   "file": "nur-android-src/gate/mark.sh",
-   "line": 22,
-   "text": "MAGICK=$(command -v magick || command -v convert) || { echo \"FAIL: no ImageMagick\"; exit 1; }",
-   "why": "a tool that is absent is could-not-run: exit 3, not 1"
-  },
-  {
    "rule": "copy",
    "file": "nur-android-src/gate/opening.sh",
    "line": 0,
@@ -91,20 +42,6 @@
    "line": 0,
    "text": "a copy of tools/release/safearea.py",
    "why": "a shared gate script is called, not copied - a copy falls behind the file it came from"
-  },
-  {
-   "rule": "absent-tool-exit-1",
-   "file": "tools/splash/splash-check.sh",
-   "line": 25,
-   "text": "MAGICK=$(command -v magick || command -v convert) || { echo \"FAIL: no ImageMagick\"; exit 1; }",
-   "why": "a tool that is absent is could-not-run: exit 3, not 1"
-  },
-  {
-   "rule": "absent-tool-exit-1",
-   "file": "tools/splash/splash-mark.sh",
-   "line": 19,
-   "text": "MAGICK=$(command -v magick || command -v convert) || { echo \"FAIL: no ImageMagick\"; exit 1; }",
-   "why": "a tool that is absent is could-not-run: exit 3, not 1"
   }
  ]
 }

@@ -16,7 +16,7 @@
 # the starting window in its own process and a layer-list of bitmaps has nothing to load - the same
 # reason the mark was a bitmap when it was cut from the tile.
 set -euo pipefail
-MAGICK=$(command -v magick || command -v convert) || { echo "FAIL: no ImageMagick"; exit 1; }
+MAGICK=$(command -v magick || command -v convert) || { echo "COULD-NOT-RUN: no ImageMagick, so the icon was not measured"; exit 3; }
 RSVG=$(command -v rsvg-convert || true)
 src=${1:?icon}; res=${2:?res dir}; dp=${3:-83}; canvas_dp=${4:-288}
 mark_light=${5:-}

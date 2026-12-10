@@ -8,7 +8,7 @@
 # already sit inside the 66dp safe zone - the designer's export does, so nothing is rescaled here
 # beyond the density ladder. The legacy square and round PNGs stay for launchers below API 26.
 set -euo pipefail
-MAGICK=$(command -v magick || command -v convert) || { echo "FAIL: no ImageMagick"; exit 1; }
+MAGICK=$(command -v magick || command -v convert) || { echo "COULD-NOT-RUN: no ImageMagick, so the adaptive icon was not measured"; exit 3; }
 fg=${1:?foreground}; bg=${2:?background}; res=${3:?res dir}; legacy=${4:-}
 tmp=$(mktemp -d)
 

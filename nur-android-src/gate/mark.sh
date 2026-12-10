@@ -19,7 +19,7 @@
 # colour - one solid tone, no second tone anywhere.
 set -euo pipefail
 
-MAGICK=$(command -v magick || command -v convert) || { echo "FAIL: no ImageMagick"; exit 1; }
+MAGICK=$(command -v magick || command -v convert) || { echo "COULD-NOT-RUN: no ImageMagick, so the mark was not measured"; exit 3; }
 src=${1:?source mark}; res=${2:?res dir}; dp=${3:-83}; canvas_dp=${4:-288}; icon=${5:-$src}
 tmp=$(mktemp -d)
 

@@ -10,7 +10,7 @@ set -euo pipefail
 URL=${1:-https://sentrix.aethongroup.workers.dev}
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-command -v google-chrome >/dev/null || { echo "FAIL: no google-chrome to render with"; exit 1; }
+command -v google-chrome >/dev/null || { echo "COULD-NOT-RUN: no google-chrome to render with, so the page was not rendered"; exit 3; }
 curl -fsS -m 30 -o "$TMP/page.html" "$URL/?cb=$(date +%s)"
 python3 - "$TMP/page.html" "$TMP/hooked.html" <<'PY'
 import sys

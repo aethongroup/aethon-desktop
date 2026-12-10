@@ -24,7 +24,7 @@ MSG
 exit 1
 
 set -euo pipefail
-MAGICK=$(command -v magick || command -v convert) || { echo "FAIL: no ImageMagick"; exit 1; }
+MAGICK=$(command -v magick || command -v convert) || { echo "COULD-NOT-RUN: no ImageMagick, so the cover was not measured"; exit 3; }
 src=${1:?icon}; res=${2:?res dir}; dp=${3:-83}; canvas_dp=${4:-288}; mark=${5:-}
 tmp=$(mktemp -d)
 

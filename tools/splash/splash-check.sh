@@ -22,7 +22,7 @@
 # scored 0.883 against a 512 px icon while the same cut scored 0.996 at 320 px. The comparison
 # belongs at the same size as the thing being compared.
 set -euo pipefail
-MAGICK=$(command -v magick || command -v convert) || { echo "FAIL: no ImageMagick"; exit 1; }
+MAGICK=$(command -v magick || command -v convert) || { echo "COULD-NOT-RUN: no ImageMagick, so the splash was not measured"; exit 3; }
 
 # A gate that fails a good build is worse than no gate: it costs the build, it teaches everyone to
 # distrust the gate, and on 2026-12-09 a run of gate bugs nearly got a signing key regenerated that

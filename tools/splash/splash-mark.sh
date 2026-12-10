@@ -16,7 +16,7 @@
 # The ink keeps its own shape: it is fitted inside the ink box rather than stretched to fill it, so a
 # mark that is taller than it is wide stays that way, and a square mark is unchanged.
 set -euo pipefail
-MAGICK=$(command -v magick || command -v convert) || { echo "FAIL: no ImageMagick"; exit 1; }
+MAGICK=$(command -v magick || command -v convert) || { echo "COULD-NOT-RUN: no ImageMagick, so the splash mark was not measured"; exit 3; }
 src=${1:?icon}; res=${2:?res dir}; dp=${3:-108}; canvas_dp=${4:-288}
 tmp=$(mktemp -d)
 

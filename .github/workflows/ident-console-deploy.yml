@@ -133,6 +133,12 @@ jobs:
           set -uo pipefail
           RC=0
           bash ident-console/tools/render-check.sh "$SITE" || RC=$?
+          # 3 is could-not-run: no browser here, so nothing was rendered and nothing is known about the
+          # deploy. Rolling back on it would undo a deploy on the strength of a page nobody looked at.
+          if [ "$RC" = "3" ]; then
+            echo "COULD-NOT-RUN: the page could not be rendered here, so this deploy was not judged"
+            exit 3
+          fi
           if [ "$RC" != "0" ]; then
             echo "ROLLING BACK: the deployed page does not start, putting the previous script back"
             cd work
