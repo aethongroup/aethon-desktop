@@ -32,7 +32,7 @@ import sys
 # own splash_bg). Pass the fills with FRAME_FILL, comma separated.
 FILLS = tuple(
     tuple(int(h.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4))
-    for h in os.environ.get('FRAME_FILL', '#f4efe8,#12161b').split(',')
+    for h in os.environ.get('FRAME_FILL', '#12161b').split(',')
 )
 LIGHT, NIGHT = (FILLS + ((244, 239, 232), (18, 22, 27)))[:2]
 DENSITY = float(os.environ.get('FRAME_DENSITY', '3.0'))   # px per dp on the device

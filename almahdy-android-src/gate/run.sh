@@ -733,7 +733,7 @@ trap 'on_exit $?' EXIT
 # logs its own insets, so the strip is read after the launch rather than before.
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cold-log.txt 2>/dev/null || true
 INSET_BOTTOM=$(grep -o 'padBottom=[0-9]*' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 | cut -d= -f2 || true)
-echo "inset bottom for the strip: ${INSET_BOTTOM:-0} px (from the app's own insets log)"
+echo "inset bottom for the strip: ${INSET_BOTTOM:-not reported} px (from the app's own insets log)"
 FRAME_RC=0
 # The app dates its own first frame, and frames.py needs that number to tell "the launch was faster
 # than the instrument" apart from "the strip missed the launch". This path never passed it, so a
@@ -1813,7 +1813,12 @@ FRAME_LAUNCH_LABEL="the second launch (warm, the first launch already ran)" \
 FRAME_CAP_ENDED=${SECOND_CAP} SPLASH_RELEASE_MS=${SECOND_REVEAL} \
 SHELL_CARD=${SHELL_CARD2:-} \
   python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-16-second-launch.png 2>&1 | tee /tmp/second-strip.txt
-SECOND_VERDICT=${PIPESTATUS[0]:-0}
+# Not defaulted to 0. PIPESTATUS[0] is the judge's own status, and reading an unreadable status as 0 is
+# how a row that says "the strip was judged" prints over a judge that never spoke. 5 is its own state so
+# it cannot be mistaken for the judge's pass (0) or its could-not-measure (3). Captured into an array
+# first: any command run before the test would overwrite PIPESTATUS with its own status.
+SECOND_PIPE=("${PIPESTATUS[@]}")
+if [ -z "${SECOND_PIPE[0]:-}" ]; then SECOND_VERDICT=5; else SECOND_VERDICT=${SECOND_PIPE[0]}; fi
 set -e
 # A judge that crashed is not a judge that said no. Run 48544701689's second strip ended in a
 # NameError inside frames.py's own print branch and the run reported it as a red row, which reads as
@@ -1831,6 +1836,7 @@ case "$SECOND_VERDICT" in
      else
        row COULD-NOT-MEASURE "$(inp "second strip:refused")" "the second launch's strip came back could-not-measure (frames.py exit 3): a reading it needs would not settle, and its own COULD-NOT-MEASURE line above names which one and prints every reading it had. Nothing here is a pass, and nothing here is a finding about the app either"
      fi ;;
+  5) row COULD-NOT-MEASURE "$(inp "second strip:refused")" "the second launch's strip judge's exit status could not be read from the pipeline, so nothing here says the strip was judged: not a pass, and not a finding about the app either" ;;
   *) row FAIL "$(inp "second strip:read")" "the second launch's strip failed the launch rules above, and the lines above name it and say whether the cap or the page ended its opening. The rows after this one are still judged: run 48451083426 exited here and reported 5 rows out of 11, which reads as a verdict and is not one" ;;
 esac
 # The fade's own verdicts are asserted here, after the second strip, and not where they were
@@ -2158,7 +2164,12 @@ if ! grep -qE 'page permission granted after the dialog|page permission granted:
 else
 if grep -q 'probe=mic=granted' /tmp/almahdy-mic-log.txt; then
   BYTES=$(grep -o 'bytes=[0-9]*' /tmp/almahdy-mic-log.txt | tail -1 | cut -d= -f2 || true)
-  row PASS "$(inp "mic log:read")" "the page got the microphone and recorded ${BYTES:-0} bytes"
+  # Not "${BYTES:-0}": a byte count that was never in the log is not a recording of zero bytes.
+  if [ -n "${BYTES:-}" ]; then
+    row PASS "$(inp "mic log:read")" "the page got the microphone and recorded $BYTES bytes"
+  else
+    row PASS "$(inp "mic log:read")" "the page got the microphone (the probe printed no byte count, so how much it recorded is not claimed here)"
+  fi
 elif grep -q 'probe=mic=denied NotReadableError' /tmp/almahdy-mic-log.txt; then
   row PASS "$(inp "mic log:read")" "the dialog appeared and the page was granted the microphone."
   echo "NOTE: this emulator has no audio input device, so the capture itself returned"
@@ -2602,15 +2613,22 @@ fi
 # appears, and then change through a fade with a duration. Two assertions, because they fail
 # differently - a surface that changes is the app agreeing with the phone or the mode about its own
 # appearance, and a cut is a flash we designed in.
-MODE_RC=0
+# Not initialised to 0. A variable that starts at the passing answer is a check that cannot fail: if the
+# read below ever stopped running, every branch after it would take MODE_RC as a clean 0 and the four
+# combinations would go unjudged on a green run. Both arms are assigned from the instrument's own status,
+# so MODE_RC only ever means what mode-proof.sh actually exited with.
 # defaulted-input-ok: an empty site is what makes mode-proof.sh refuse with exit 3, and the branch below
 # turns that into a COULD-NOT-MEASURE row rather than a pass - the empty value is the signal, not a
 # stand-in for a number this gate did not read.
-MODE_PROOF_OUT=$(bash almahy-android-src/gate/mode-proof.sh "${SITE_URL:-}" "$PKG" 2>&1) || MODE_RC=$?
+if MODE_PROOF_OUT=$(bash almahy-android-src/gate/mode-proof.sh "${SITE_URL:-}" "$PKG" 2>&1); then
+  MODE_RC=0
+else
+  MODE_RC=$?
+fi
 printf '%s\n' "$MODE_PROOF_OUT" | grep -E '^(COMBO|MODE PROOF)' || true
-if [ "${MODE_RC:-1}" = "3" ]; then
+if [ "$MODE_RC" = "3" ]; then
   row COULD-NOT-MEASURE "$(inp "mode proof:refused")" "$(printf '%s\n' "$MODE_PROOF_OUT" | grep -m1 '^MODE PROOF' | sed 's/^MODE PROOF: //')"
-elif [ "${MODE_RC:-1}" != "0" ]; then
+elif [ "$MODE_RC" != "0" ]; then
   # The instrument ran and died without saying why: run 48584914798 turned that into eight rows reading
   # "produced no line", which tells a reader nothing about which of the two it was. One row, the exit
   # code, and the script's own last lines, so the next run names its cause instead of its symptom.
@@ -2646,7 +2664,7 @@ fi
 # pass and not a failure. It exits 4 and says which rows were quarantined, so the page cannot show a
 # red that the next quiet run would erase, and cannot show a green either.
 if [ "$QUARANTINE" = "1" ]; then
-  verdict QUARANTINED
+  verdict QUARANTINED 4
   exit 4
 fi
 verdict auto 0

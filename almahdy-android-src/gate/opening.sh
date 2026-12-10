@@ -12,6 +12,13 @@
 . "$(dirname "$0")/../../tools/ci/gate-codes.sh" || { echo "COULD-NOT-RUN: no tools/ci/gate-codes.sh, so this gate has no verdict vocabulary and measured nothing"; exit 3; }
 gate_codes_loaded || { echo "COULD-NOT-RUN: gate-codes.sh loaded but defined no codes, so this gate cannot report a verdict"; exit 3; }
 set -u
+# Required, not defaulted. PAINT_REQUIRED=1 is what makes a cold start that never reported its own
+# numbers fail this gate instead of passing it, and a default of 0 here was a check that could not
+# fail: nothing in the repo set it, so the strict branch below had never once been reachable. A caller
+# now states which claim it is making - 1 when this gate's pass covers the app's own paint clock, 0
+# when the paint numbers are judged elsewhere and this run claims only the strip and the safe area.
+: "${PAINT_REQUIRED:?opening.sh needs PAINT_REQUIRED=1 when this run claims the app own paint clock, or PAINT_REQUIRED=0 when it does not}"
+case "$PAINT_REQUIRED" in 0|1) ;; *) echo "FAIL: PAINT_REQUIRED must be 0 or 1, got '$PAINT_REQUIRED'"; exit 1 ;; esac
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
 PKG=${PKG:-com.aethon.almahdy}
@@ -114,7 +121,7 @@ run_strip() {
     echo "FAIL: the app's own clock puts the opening screen outside its ceiling or before its own paint" | tee -a "$EV/verdict.txt"
     PAINT_BAD=1
   fi
-  if [ "$PAINT_RC" = 3 ] && [ "${PAINT_REQUIRED:-0}" = "1" ]; then
+  if [ "$PAINT_RC" = 3 ] && [ "$PAINT_REQUIRED" = "1" ]; then
     echo "NOT MEASURED: this gate requires the cold start's own numbers (both halves and the overlay's clock) and the app did not report them" | tee -a "$EV/verdict.txt"
     PAINT_NM=1
   fi

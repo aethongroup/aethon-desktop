@@ -696,7 +696,7 @@ jobs:
           # CAPTURE_MODE=marks: one frame as the app starts, one at the instant the app
           # reports its page paint, and two at fixed offsets after it - not a 40-frame
           # loop that costs 35 s and dates the page to whatever frame came next.
-          script: PKG=com.aethon.almahdy ACT=com.aethon.almahdy/.MainActivity FRACTION=0.296 FRAME_FILL='#12161b' CAPTURE_SIZE=540x960 CAPTURE_DENSITY=240 CAPTURE_MODE=marks bash almahdy-android-src/gate/opening.sh
+          script: PKG=com.aethon.almahdy ACT=com.aethon.almahdy/.MainActivity FRACTION=0.296 FRAME_FILL='#12161b' PAINT_REQUIRED=0 CAPTURE_SIZE=540x960 CAPTURE_DENSITY=240 CAPTURE_MODE=marks bash almahdy-android-src/gate/opening.sh
       # Same rule as the API 33 leg: the frames are photographs of the yard's screen, so they stay on
       # the runner and this step says what they were and how big.
       - name: Say what was captured on Android 11, without publishing it
