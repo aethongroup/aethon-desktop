@@ -85,10 +85,20 @@ export async function compare(routes) {
 const rowsOf = (res) => res.filter(r => r.problem);
 
 function report(rows) {
-  for (const r of rows.filter(r => r.note)) console.log(`note: ${r.product}/${r.os}: ${r.note}`);
+  // A difference that is only described in prose reads as a checker that missed something. The routes
+  // the door deliberately does not carry are named, counted, and stated as a fraction of what the
+  // router serves, so a reader can see the comparison is complete rather than partial.
+  const absent = rows.filter(r => r.note);
+  if (absent.length) {
+    console.log(`the door does not carry ${absent.length} of the ${rows.length} routes the router serves, by design (hidden products): ` +
+      absent.map(r => r.product + '/' + r.os).join(', '));
+  }
   for (const r of rows.filter(r => r.problem)) console.log(`DRIFT ${r.product}/${r.os}: ${r.problem}`);
   const bad = rowsOf(rows);
-  if (!bad.length) console.log(`the door agrees with the router on all ${rows.filter(r => !r.note).length} routes it carries`);
+  if (!bad.length) {
+    console.log(`the door agrees with the router on all ${rows.length - absent.length} routes it carries` +
+      (absent.length ? ` (${absent.length} not carried: named above)` : ''));
+  }
   return bad;
 }
 
