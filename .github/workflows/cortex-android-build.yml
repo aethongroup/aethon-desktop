@@ -53,14 +53,42 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      VERSION: ${{ inputs.version }}
-      VCODE: ${{ inputs.version_code }}
       SITE: ${{ inputs.site }}
       EDITION: ${{ inputs.edition }}
       PUBLISH: ${{ inputs.publish }}
       PROVE: ${{ inputs.prove_update_from }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: The version comes from the tree, and a dispatch cannot disagree with it
+        shell: bash
+        run: |
+          # The workflow used to take versionName/versionCode as inputs, write them into
+          # cortex-android-src/app/build.gradle, build, and then assert the APK against those same
+          # inputs - a check that cannot fail. The gradle file is the product's own declaration of
+          # what it is; it is read here, and an input is only a second opinion that must agree.
+          set -e
+          G=cortex-android-src/app/build.gradle
+          VN=$(sed -n -E 's/.*versionName "([^"]+)".*/\1/p' "$G" | head -1)
+          VC=$(sed -n -E 's/.*versionCode ([0-9]+).*/\1/p' "$G" | head -1)
+          if [ -z "$VN" ] || [ -z "$VC" ]; then
+            echo "FAIL: $G does not declare both versionName and versionCode."; exit 1
+          fi
+          echo "tree says: versionName=$VN versionCode=$VC (read from $G)"
+          WANT_VN='${{ inputs.version }}'
+          WANT_VC='${{ inputs.version_code }}'
+          if [ -n "$WANT_VN" ] && [ "$WANT_VN" != "$VN" ]; then
+            echo "FAIL: this dispatch asks for versionName $WANT_VN but the tree says $VN."
+            echo "      The tree is the source. Set $G to the version you mean, then dispatch again."
+            exit 1
+          fi
+          if [ -n "$WANT_VC" ] && [ "$WANT_VC" != "$VC" ]; then
+            echo "FAIL: this dispatch asks for versionCode $WANT_VC but the tree says $VC."
+            echo "      The tree is the source. Set $G to the version you mean, then dispatch again."
+            exit 1
+          fi
+          echo "VERSION=$VN" >> "$GITHUB_ENV"
+          echo "VCODE=$VC" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
         with:
