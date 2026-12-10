@@ -19,6 +19,12 @@ try {
   let r = read();
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), id);
+  const provenanceReader = fileURLToPath(new URL('../tools/release/build-id.py', import.meta.url));
+  const provenance = () => spawnSync('python3', [provenanceReader, 'almahdy', path.join(root, 'version.json')], {encoding: 'utf8'});
+  assert.equal(provenance().stdout.trim(), 'v012abcd');
+  put('version.json', JSON.stringify({b: id}));
+  assert.equal(read().status, 0, 'pre-deploy tree needs a tag, not a deploy-only content id');
+  put('version.json', JSON.stringify({b: id, id: 'v012abcd'}));
   put('sw.js', `const C='mahdy-t235-older';`);
   r = read();
   assert.equal(r.status, 1, r.stderr);
