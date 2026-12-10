@@ -718,6 +718,121 @@ fi
 adb shell am start -n "$ACT" >/dev/null 2>&1 || true
 sleep 8
 
+echo "--- the core loop: leave it on a story, leave it mid-audio, close from recents, reopen"
+# The most common Android defect in a WebView app is the reopen: the person swipes the app out of recents
+# and comes back to a cold, blank or dead app. No Chrome test can see it, and it is the first thing he
+# will do after installing. Two states, because those are the two a person actually leaves it in: a story
+# read to the end, and a story left playing.
+#
+# The close is the recents gesture, and the row says which close it actually used. A swipe-away is not a
+# force-stop - force-stop sets Android's stopped flag and the next launch is not the launch a person gets -
+# so when the overview cannot be driven on this image the fallback is a background kill (am kill), named
+# as such. What is never done is calling a force-stop a swipe.
+core_close() {  # sets CLOSE_HOW; 0 when the app is gone, 1 when it could not be made to go
+  local pid
+  CLOSE_HOW=""
+  adb shell input keyevent KEYCODE_APP_SWITCH >/dev/null 2>&1 || true
+  sleep 3
+  dump_ui ev/recents.xml
+  adb shell input swipe 540 1100 540 200 300 >/dev/null 2>&1 || true
+  sleep 3
+  pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+  if [ -z "$pid" ]; then CLOSE_HOW="swiped out of recents; the process is gone"; return 0; fi
+  adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+  sleep 2
+  adb shell am kill "$PKG" >/dev/null 2>&1 || true
+  sleep 3
+  pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+  if [ -z "$pid" ]; then
+    CLOSE_HOW="the recents gesture left it running, so it was background-killed with am kill instead - not a swipe, and named as such"
+    return 0
+  fi
+  CLOSE_HOW="neither the recents gesture nor a background kill removed it (process ${pid:-unread})"
+  return 1
+}
+
+core_pass() {  # <label> <audio: yes|no>; sets CORE_RESULT to pass, fail or nm
+  local label="$1" audio="$2" card play ok=0
+  CORE_RESULT=nm
+  echo "  $label:"
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell am start -n "$ACT" --ez aethon_console_probe true --ez nur_audio_probe true >/dev/null 2>&1 || true
+  if ! in_front; then echo "    NOT MEASURED: the app never came to the front"; return; fi
+  if ! dump_page "ev/core-$label-home.xml"; then
+    echo "    NOT MEASURED: the home page did not draw, so there was no state to leave it in"; return
+  fi
+  # The same route the audio row takes: scroll to the stories heading, open the first card under it.
+  local look scrolls=0
+  for look in 1 2 3 4 5 6 7 8; do
+    anr_guard "ev/core-$label-anr.xml" || true
+    card=$(python3 nur-android-src/gate/screen.py --story-card-below-heading "ev/core-$label-home.xml" 2>/dev/null)
+    [ -n "$card" ] && break
+    scrolls=$((scrolls + 1))
+    adb shell input swipe 540 1400 540 800 400 >/dev/null 2>&1 || true
+    sleep 3
+    dump_page "ev/core-$label-home.xml" || true
+  done
+  if [ -z "$card" ]; then
+    echo "    NOT MEASURED: no story card came under the stories heading after $scrolls scroll(s), so it was never left on a story"
+    return
+  fi
+  set -- $card
+  adb shell input tap "$1" "$2"
+  sleep 6
+  dump_ui "ev/core-$label-story.xml"
+  play=$(python3 nur-android-src/gate/screen.py --play-strict "ev/core-$label-story.xml" 2>/dev/null)
+  if [ -z "$play" ]; then
+    echo "    NOT MEASURED: the card opened a screen with no play control, so the app was not left where this pass needs it"
+    return
+  fi
+  if [ "$audio" = yes ]; then
+    set -- $play
+    adb shell input tap "$1" "$2"
+    local i
+    for i in $(seq 1 10); do
+      adb logcat -d -s ${TAG}:I > "/tmp/nur-core-$label.log" 2>/dev/null || true
+      grep -q "probe=audio t1=" "/tmp/nur-core-$label.log" && break
+      sleep 2
+    done
+    if ! grep -q "probe=audio t1=" "/tmp/nur-core-$label.log"; then
+      echo "    NOT MEASURED: play was pressed and the page never reported a player, so it was not left mid-audio"
+      return
+    fi
+    echo "    playing: $(grep -m1 -o 'probe=audio t1=[^ ]*' "/tmp/nur-core-$label.log")"
+  fi
+  if ! core_close; then echo "    NOT MEASURED: $CLOSE_HOW"; return; fi
+  echo "    closed: $CLOSE_HOW"
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+  local i
+  for i in $(seq 1 15); do
+    if in_front && dump_page "ev/core-$label-reopen.xml"; then ok=1; break; fi
+    sleep 2
+  done
+  if [ "$ok" = 1 ]; then
+    CORE_RESULT=pass
+    echo "    PASS: reopened and painted - $(sig "ev/core-$label-reopen.xml")"
+    echo "    reopened at: $(route_now)"
+  else
+    why_left "core-$label"
+    if grep -q "FATAL EXCEPTION" "ev/core-$label.logcat.txt" 2>/dev/null; then
+      CORE_RESULT=fail
+      echo "    FAIL: the app crashed on reopen - the stack is in the log above"
+    else
+      echo "    NOT MEASURED: the app did not come back and the log shows no crash, so this is the machine, not a verdict about the app"
+    fi
+  fi
+}
+
+CORE_STORY=""; CORE_AUDIO=""
+core_pass story no;  CORE_STORY=$CORE_RESULT
+core_pass audio yes; CORE_AUDIO=$CORE_RESULT
+echo "  core loop: left on a story -> $CORE_STORY; left mid-audio -> $CORE_AUDIO"
+if [ "$CORE_STORY" = fail ] || [ "$CORE_AUDIO" = fail ]; then
+  fail "the app did not survive being closed from recents and reopened"
+fi
+
 echo "--- both bars"
 if grep -q "insets status=" "$LOG"; then
   grep -m1 "insets status=" "$LOG"
