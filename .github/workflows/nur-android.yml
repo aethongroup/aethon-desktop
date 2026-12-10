@@ -57,6 +57,41 @@ jobs:
       # every path the manifest names from the deployment and hashes it, so a runner that cannot reach
       # the site cannot package at all. The one thing a copy in the tree cannot do is describe the
       # deployment it is sitting inside, which is why the desktop build keeps one as its own pin.
+      - name: The version this run would carry is newer than the newest published one
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          # 10 Dec: a gate run dispatched with publish=false and no version inputs built 1.0.0/10000,
+          # which is older than the published 1.0.2, so the permission row refused the update and the
+          # emulator never ran. The dispatch was wrong and the run looked like the build was.
+          WANT="${{ inputs.version }}"
+          CODE="${{ inputs.version_code }}"
+          case "$CODE" in ''|*[!0-9]*) echo "FAIL: version_code must be a whole number, got '$CODE'"; exit 1 ;; esac
+          newest=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName \
+            --jq '[.[].tagName | select(startswith("nur-android-v")) | ltrimstr("nur-android-v") | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(split(".") | map(tonumber)) | last // ""')
+          echo "this run would carry $WANT ($CODE); the newest published tag is ${newest:-none}"
+          if [ -n "$newest" ]; then
+            higher=$(printf '%s\n%s\n' "$newest" "$WANT" | sort -V | tail -1)
+            if [ "$higher" != "$WANT" ] || [ "$WANT" = "$newest" ]; then
+              echo "FAIL: this run would carry $WANT and $newest is already published. A gate run that tests a downgrade cannot pass the update check, so it is red for a reason that is not the build. Pass the version this release is actually for."
+              exit 1
+            fi
+          fi
+          echo "PASS: $WANT is newer than ${newest:-nothing published}"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install ImageMagick and an SVG rasteriser
+        # librsvg is not optional here: the opening mark is the site's own SVG, and ImageMagick only
+        # rasterises SVG through a delegate. Without one it produced a blank mark and the build
+        # blamed the artwork.
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick librsvg2-bin
+      # Pinned as late as the run allows: this is the step immediately before packaging, so the gap
+      # between the cut this build resolves and the cut the alias serves is as small as it can be.
       - name: The manifest comes from the deployment, pinned by its immutable address
         shell: bash
         env:
@@ -91,39 +126,6 @@ jobs:
           bash tools/release/nur-manifest-from-deploy.sh "$PACK" --sample 40
           echo "manifest from the deployment ($PACK/nur-files.json): $(jq -r '.build.stamp // "no build block"' "$M"), $(jq -r '.count // 0' "$M") files, $(jq -r '.bytes // 0' "$M") bytes, digest $(jq -r '.build.digest // "none"' "$M")"
 
-      - name: The version this run would carry is newer than the newest published one
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -e
-          # 10 Dec: a gate run dispatched with publish=false and no version inputs built 1.0.0/10000,
-          # which is older than the published 1.0.2, so the permission row refused the update and the
-          # emulator never ran. The dispatch was wrong and the run looked like the build was.
-          WANT="${{ inputs.version }}"
-          CODE="${{ inputs.version_code }}"
-          case "$CODE" in ''|*[!0-9]*) echo "FAIL: version_code must be a whole number, got '$CODE'"; exit 1 ;; esac
-          newest=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName \
-            --jq '[.[].tagName | select(startswith("nur-android-v")) | ltrimstr("nur-android-v") | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(split(".") | map(tonumber)) | last // ""')
-          echo "this run would carry $WANT ($CODE); the newest published tag is ${newest:-none}"
-          if [ -n "$newest" ]; then
-            higher=$(printf '%s\n%s\n' "$newest" "$WANT" | sort -V | tail -1)
-            if [ "$higher" != "$WANT" ] || [ "$WANT" = "$newest" ]; then
-              echo "FAIL: this run would carry $WANT and $newest is already published. A gate run that tests a downgrade cannot pass the update check, so it is red for a reason that is not the build. Pass the version this release is actually for."
-              exit 1
-            fi
-          fi
-          echo "PASS: $WANT is newer than ${newest:-nothing published}"
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Install ImageMagick and an SVG rasteriser
-        # librsvg is not optional here: the opening mark is the site's own SVG, and ImageMagick only
-        # rasterises SVG through a delegate. Without one it produced a blank mark and the build
-        # blamed the artwork.
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick librsvg2-bin
       - name: Package the site into the APK
         shell: bash
         # The step's own ceiling. Every fetch inside it is now bounded per request, and this bounds the
@@ -495,43 +497,68 @@ jobs:
           # old: every check above compares the APK to the manifest this build itself resolved, and
           # none of them compares it to the live site. One fetch settles it, and a release that
           # ships an older payload than the web is not a version, it is a regression with a number.
-          live = None
-          site = (os.environ.get('ENTRY_SITE') or os.environ.get('SITE') or '').rstrip('/')
-          if site:
+          # A release is a snapshot of a cut, not of the alias. The package is judged against the
+          # deployment it pinned - an immutable address that cannot move under the run - and the alias is
+          # read only to report how far the web has moved since, as a note with a number. Comparing the
+          # package to the alias made this row a race by construction: the web cuts every twenty minutes
+          # and this run takes three, so losing the race produced "correct package, newer web" written up
+          # as a defect. The real FAIL is the one that bit us on 1.0.4 - a package that does not hold the
+          # cut it pinned - and those are different facts.
+          def stamp_of(host):
+              if not host:
+                  return None
               try:
                   import urllib.request
                   # A plain urllib request is refused with 403 by the site's edge, and on 10 Dec that
-                  # refusal was reported as "the APK is not the package this build meant to ship" - an
-                  # instrument that could not look, written up as a verdict on the product. The request
-                  # now names itself, and a refusal is its own answer below, never a FAIL on the APK.
-                  req = urllib.request.Request(site + '/build.json', headers={
+                  # refusal was reported as a verdict on the product. The request names itself.
+                  req = urllib.request.Request(host.rstrip('/') + '/build.json', headers={
                       'User-Agent': 'Mozilla/5.0 (compatible; aethon-ci-agent)',
                       'Accept': 'application/json'})
                   with urllib.request.urlopen(req, timeout=30) as r:
-                      live = json.loads(r.read().decode('utf-8')).get('stamp')
+                      return json.loads(r.read().decode('utf-8')).get('stamp')
               except Exception as e:
-                  print("  the live site's build.json could not be read: %s" % e)
+                  print("  %s/build.json could not be read: %s" % (host, e))
+                  return None
+          pinned = stamp_of(os.environ.get('PACK_SITE') or '')
+          alias = stamp_of(os.environ.get('ENTRY_SITE') or os.environ.get('SITE') or '')
           packed_stamp = None
           ip = os.path.join(www, 'index.html')
           if os.path.isfile(ip):
               mm = re.search(r'<meta name="build" content="([^"]*)"', open(ip, encoding='utf-8', errors='replace').read())
               if mm:
                   packed_stamp = mm.group(1)
-          print("payload stamp in the package: %s; the live site: %s" % (packed_stamp or 'unread', live or 'unread'))
-          # Two different reds, and they must not share a sentence. A package carrying an older cut than
-          # the web is a defect in the release. A live stamp that could not be read is a defect in this
+          print("payload stamp in the package: %s; the deployment it pinned: %s; the alias: %s" % (packed_stamp or 'unread', pinned or 'unread', alias or 'unread'))
+          # Two different reds, and they must not share a sentence. A package that does not hold the cut
+          # it pinned is a defect in the release. A stamp this check could not read is a defect in the
           # check, and it exits as COULD-NOT-RUN naming what it could not read - a verdict on the product
           # taken from an instrument that never looked is the failure this file exists to prevent.
           behind = False
           could_not_run = False
-          if not packed_stamp or not live:
-              print("COULD-NOT-RUN: the %s could not be read, so whether this release is the current cut was not established. The package passed every other check on this row." % ('package stamp' if not packed_stamp else "live site's build.json"))
+          if not packed_stamp or not pinned:
+              print("COULD-NOT-RUN: the %s could not be read, so whether the package holds the cut it pinned was not established. The package passed every other check on this row." % ('package stamp' if not packed_stamp else "pinned deployment's build.json"))
               could_not_run = True
-          elif packed_stamp != live:
-              print("FAIL: the package carries %s and the site is serving %s, so this release would ship a payload older than the web" % (packed_stamp, live))
+          elif packed_stamp != pinned:
+              print("FAIL: the package carries %s and the deployment it pinned serves %s, so the package is not the cut this build resolved" % (packed_stamp, pinned))
               behind = True
           else:
-              print("PASS: the package carries the cut the site is serving now (%s)" % live)
+              print("PASS: the package carries the cut it pinned (%s), byte for byte" % pinned)
+          # The alias may have moved during the run. That is a note with a number, never a failure: the
+          # installed app brings its payload forward, which is what the update-banner rows measure.
+          def cut_number(stamp):
+              mm2 = re.search(r'-v(\d+)$', stamp or '')
+              return int(mm2.group(1)) if mm2 else None
+          if packed_stamp and alias:
+              a, b = cut_number(packed_stamp), cut_number(alias)
+              if a is None or b is None:
+                  print("NOTE: packaged %s; the alias serves %s at publish - the lag in cuts could not be counted from those two stamps" % (packed_stamp, alias))
+              elif b - a <= 0:
+                  print("NOTE: packaged %s; the alias serves %s at publish, level with the web" % (packed_stamp, alias))
+              elif b - a <= 3:
+                  print("NOTE: packaged %s; the alias serves %s at publish, %d cut(s) behind - the app's update path closes that" % (packed_stamp, alias, b - a))
+              else:
+                  print("NOTE: packaged %s; the alias serves %s at publish, %d cuts behind - that is a wide gap for the update path to close, and the banner rows are what prove it closes" % (packed_stamp, alias, b - a))
+          elif not alias:
+              print("NOTE: the alias could not be read, so the lag against the web at publish was not counted; the package still holds the cut it pinned")
           if missing or wrong or audio_missing or audio_wrong or extra or behind:
               print("FAIL: the APK is not the package this build meant to ship")
               sys.exit(1)
