@@ -60,6 +60,13 @@ jobs:
           # LUCID's shipped shape, verbatim: assisted installer, directory picker on. EON ships
           # oneClick and no picker, so flipping exactly those two keys is the whole cross.
           cd /tmp/eon/desktop
+          # LUCID's script shape carries no custom NSIS include: its package.json sets oneClick,
+          # allowToChangeInstallationDirectory and the icons, and nothing else. EON's tree carries
+          # build/installer.nsh, which pulls in the shared uninstall-cleanup macro from aethon-desktop
+          # (fetched by EON's own release workflow at a pinned commit). electron-builder picks that file
+          # up automatically when it exists, so removing it is what makes this LUCID's script and not
+          # EON's - the first attempt died in that include, not in the installer.
+          rm -f build/installer.nsh
           npm install --no-audit --no-fund
           npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never \
             -c.nsis.oneClick=false -c.nsis.allowToChangeInstallationDirectory=true \
