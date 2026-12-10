@@ -73,6 +73,17 @@ function judge(product) {
     if (kept) perLocale.push(`${o.code} ${kept}`);
   }
   if (english) problems.push(`${english} slot(s) across ${perLocale.length} locale(s) show English that is not a brand (worst: ${perLocale.sort((a, b) => parseInt(b.split(' ')[1]) - parseInt(a.split(' ')[1])).slice(0, 6).join(', ')})`);
+  /* Two kinds of English, and they mean different things: a locale declared English for a structural reason
+     (no route exists) is finished as far as it can go, while English slots elsewhere are unfinished work.
+     One note for both would blur a decision into a backlog. */
+  if (product.declared && product.declared.length) {
+    const declaredCodes = new Set(product.declared.map((d) => d.code));
+    const offeredDeclared = product.declared.filter((d) => product.offered.some((o) => o.code === d.code));
+    const backlog = perLocale.filter((x) => !declaredCodes.has(x.split(' ')[0]));
+    const backlogSlots = backlog.reduce((a, x) => a + parseInt(x.split(' ')[1]), 0);
+    info.push(`declared English fallback, structural, no route exists (finished as far as it can go): ${offeredDeclared.map((d) => d.code).join(' ')} - ${offeredDeclared.map((d) => d.language + ': ' + d.reason).join('; ')}`);
+    info.push(`${backlogSlots} English slot(s) in ${backlog.length} locale(s) are unfinished work, not declarations (worst: ${backlog.slice(0, 4).join(', ') || 'none'})`);
+  }
   const unoffered = [...product.packs.keys()].filter((c) => !product.offered.some((o) => o.code === c));
   if (unoffered.length) info.push(`${unoffered.length} pack(s) not in the picker (${unoffered.slice(0, 8).join(' ')})`);
   return { problems, info };
@@ -168,6 +179,11 @@ function cortexDesk() {
   return { offered: [...packs.keys()].map((code) => ({ code, name: code })), packs, sources, dir, pickerNote: 'no picker list found in the desk page, so the pack directory is the offer' };
 }
 
+/* Where each product declares locales it ships in English on purpose. */
+const DECLARED_FILES = {
+  LUCID: 'lucid-web/i18n/origin.json',
+};
+
 const PRODUCTS = [
   ['PRISM', prism],
   ['LUCID', lucid],
@@ -181,6 +197,13 @@ const offeredSets = [];
 for (const [name, build] of PRODUCTS) {
   let p;
   try { p = build(); } catch (e) { console.log(`${name.padEnd(12)} RED    could not be read: ${String(e.message).slice(0, 80)}`); failed++; continue; }
+  const dpath = DECLARED_FILES[name];
+  if (dpath && fs.existsSync(path.join(ROOT, dpath))) {
+    try {
+      const r = JSON.parse(fs.readFileSync(path.join(ROOT, dpath), 'utf8'));
+      if (r.declared_english_fallback && Array.isArray(r.declared_english_fallback.locales)) p.declared = r.declared_english_fallback.locales;
+    } catch (e) { /* a broken origin record must not break the gate */ }
+  }
   const { problems, info } = judge(p);
   const verdict = problems.length ? 'RED' : 'PASS';
   if (problems.length) failed++;
