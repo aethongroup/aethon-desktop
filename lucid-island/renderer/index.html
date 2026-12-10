@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; media-src data: https:;" />
+<title>LUCID Island</title>
+<link rel="stylesheet" href="island.css" />
+</head>
+<body>
+<div id="stage">
+  <div id="island" class="view-idle" data-view="idle" aria-live="polite">
+    <!-- compact strip -->
+    <div class="strip">
+      <div class="mascot" id="mascot" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="100%" height="100%">
+          <defs>
+            <radialGradient id="orbBloom" cx="50%" cy="50%" r="50%">
+              <stop offset="52%" stop-color="#a878ff" stop-opacity=".55"/>
+              <stop offset="78%" stop-color="#8a56f0" stop-opacity=".28"/>
+              <stop offset="100%" stop-color="#7a4dff" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="orbBody" cx="38%" cy="30%" r="76%">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="16%" stop-color="#f0e4ff"/>
+              <stop offset="38%" stop-color="#c9a6ff"/>
+              <stop offset="66%" stop-color="#8f5cf5"/>
+              <stop offset="88%" stop-color="#5a24b8"/>
+              <stop offset="100%" stop-color="#38117a"/>
+            </radialGradient>
+            <radialGradient id="orbCore" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity=".95"/>
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+            </radialGradient>
+            <filter id="orbSoft" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="1.1"/>
+            </filter>
+          </defs>
+          <circle cx="16" cy="16" r="15.8" fill="url(#orbBloom)"/>
+          <circle cx="16" cy="16" r="12.3" fill="url(#orbBody)"/>
+          <circle cx="16" cy="16" r="12.3" fill="none" stroke="#ffffff" stroke-opacity=".30" stroke-width=".5"/>
+          <ellipse cx="12.2" cy="11.2" rx="5" ry="3.4" fill="url(#orbCore)" filter="url(#orbSoft)" transform="rotate(-24 12.2 11.2)"/>
+          <ellipse cx="19.4" cy="22.6" rx="5.4" ry="2.2" fill="#c9a6ff" opacity=".45" filter="url(#orbSoft)"/>
+          <g class="face">
+            <ellipse class="eye eye-l" cx="12.6" cy="16.6" rx="1.9" ry="2.35" fill="#170d2b"/>
+            <ellipse class="eye eye-r" cx="19.4" cy="16.6" rx="1.9" ry="2.35" fill="#170d2b"/>
+            <circle class="glint glint-l" cx="13.2" cy="15.6" r=".66" fill="rgba(255,255,255,.95)"/>
+            <circle class="glint glint-r" cx="20" cy="15.6" r=".66" fill="rgba(255,255,255,.95)"/>
+          </g>
+        </svg>
+      </div>
+
+      <div class="strip-media" data-slot="media">
+        <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="strip-text"><span class="t-title"></span><span class="t-artist"></span></div>
+        <img class="strip-art" alt="" />
+      </div>
+
+      <div class="strip-timer" data-slot="timer">
+        <svg class="ring" viewBox="0 0 36 36" aria-hidden="true">
+          <circle class="ring-bg" cx="18" cy="18" r="15.5"/>
+          <circle class="ring-fg" cx="18" cy="18" r="15.5"/>
+        </svg>
+        <span class="t-count"></span>
+      </div>
+
+      <div class="strip-clock" data-slot="clock"><span class="t-clock"></span></div>
+      <div class="strip-badge" data-slot="badge"><span></span></div>
+    </div>
+
+    <!-- hover peek: what is playing, and the controls for it -->
+    <div class="peek">
+      <img class="peek-art" alt="" />
+      <div class="peek-text"><span class="pk-title"></span><span class="pk-sub"></span></div>
+      <button class="pk" data-media="prev" title="Previous"><svg viewBox="0 0 24 24"><path d="M7 5h2v14H7zM19 5v14L9.5 12z"/></svg></button>
+      <button class="pk pk-main" data-media="toggle" title="Play / pause"><svg class="ic-play" viewBox="0 0 24 24"><path d="M8 5l12 7-12 7z"/></svg><svg class="ic-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM14 5h4v14h-4z"/></svg></button>
+      <button class="pk" data-media="next" title="Next"><svg viewBox="0 0 24 24"><path d="M15 5h2v14h-2zM5 5l9.5 7L5 19z"/></svg></button>
+      <button class="pk" data-act="expand" title="Open"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
+    </div>
+
+    <!-- expanded panel -->
+    <div class="panel">
+      <header class="p-head">
+        <div class="p-brand"><span class="p-orb"></span><span class="p-name">LUCID</span></div>
+        <div class="p-actions">
+          <button class="ghost" data-act="settings" data-i18n-title="settings" aria-label="settings"><svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3"/><circle cx="15" cy="7" r="1.9" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.9" fill="currentColor" stroke="none"/><circle cx="15" cy="17" r="1.9" fill="currentColor" stroke="none"/></g></svg></button>
+          <button class="ghost" data-act="collapse" data-i18n-title="close" aria-label="close"><svg viewBox="0 0 24 24"><path d="M6 14.5l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
+        </div>
+      </header>
+
+      <section class="card np" data-section="now">
+        <img class="np-art" alt="" />
+        <div class="np-body">
+          <div class="np-top"><span class="np-title"></span><span class="np-src"></span></div>
+          <div class="np-artist"></div>
+          <div class="np-lyric" data-section="lyric"></div>
+          <div class="np-bar"><div class="np-fill"></div><div class="np-knob"></div></div>
+          <div class="np-times"><span class="np-pos">0:00</span><span class="np-dur">0:00</span></div>
+          <div class="np-ctl">
+            <button class="ctl" data-media="prev"><svg viewBox="0 0 24 24"><path d="M7 5h2v14H7zM19 5v14L9.5 12z"/></svg></button>
+            <button class="ctl ctl-main" data-media="toggle"><svg class="ic-play" viewBox="0 0 24 24"><path d="M8 5l12 7-12 7z"/></svg><svg class="ic-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM14 5h4v14h-4z"/></svg></button>
+            <button class="ctl" data-media="next"><svg viewBox="0 0 24 24"><path d="M15 5h2v14h-2zM5 5l9.5 7L5 19z"/></svg></button>
+          </div>
+          <div class="np-vol" data-section="volume">
+            <button class="ctl small" data-act="mute" data-i18n-title="mute"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12L7.5 14.5H4z" fill="currentColor"/><path class="w1" d="M15.2 9.4a3.6 3.6 0 010 5.2M17.6 7a7 7 0 010 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+            <div class="vol-track"><div class="vol-fill"></div></div>
+            <span class="vol-pct">50</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card agent" data-section="agent" style="display:none">
+        <div class="ag-head">
+          <span class="ag-orb" aria-hidden="true"></span>
+          <span class="ag-title"></span>
+          <span class="ag-state" data-i18n="agentRunning">جارٍ التنفيذ</span>
+        </div>
+        <ol class="ag-steps"></ol>
+        <div class="ag-prog" hidden><i></i></div>
+        <p class="ag-foot"></p>
+        <div class="ag-note-row" hidden>
+          <p class="ag-note"></p>
+          <button class="chip sm ag-stop" data-act="agent-stop" data-i18n="agentStop">إيقاف</button>
+        </div>
+      </section>
+
+      <section class="card confirm" data-section="confirm" style="display:none">
+        <div class="cf-head">
+          <span class="cf-title"></span>
+        </div>
+        <ul class="cf-lines"></ul>
+        <div class="cf-flag" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l8.4 15.2H3.6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 9.4v4.2M12 16.4v.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+          <span class="cf-flag-text"></span>
+        </div>
+        <div class="cf-answers"></div>
+      </section>
+
+      <section class="card timer" data-section="timer">
+        <div class="tm-top">
+          <div class="tm-left">
+            <div class="tm-digits">00:00</div>
+            <div class="tm-label" data-i18n="timer">المؤقت</div>
+          </div>
+          <div class="tm-actions">
+            <button class="chip primary" data-timer="toggle" data-i18n="start">ابدأ</button>
+            <button class="chip sm" data-timer="reset" data-i18n="reset">تصفير</button>
+          </div>
+        </div>
+        <div class="tm-line">
+          <div class="tm-adjust">
+            <button class="chip sm" data-timer="sub" data-sec="60">−1m</button>
+            <button class="chip sm" data-timer="add" data-sec="60">+1m</button>
+          </div>
+          <div class="tm-presets">
+            <button class="chip sm" data-preset="5">5</button>
+            <button class="chip sm" data-preset="10">10</button>
+            <button class="chip sm" data-preset="25">25</button>
+            <button class="chip sm" data-preset="50">50</button>
+            <button class="chip sm pomo" data-preset="pomo" data-i18n="focus">تركيز</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card shelf" data-section="shelf">
+        <div class="sec-head"><span class="sec-title" data-i18n="shelf">الرف</span><button class="link" data-act="shelf-clear" data-i18n="clearAll">مسح الكل</button></div>
+        <div class="shelf-drop" id="shelfDrop"><span class="shelf-hint" data-i18n="dropFiles">أسقط الملفات هنا</span></div>
+      </section>
+
+      <section class="card todo" data-section="todo">
+        <div class="sec-head"><span class="sec-title" data-i18n="todo">المهام</span><span class="sec-count"></span></div>
+        <div class="todo-line">
+          <input id="todoInput" type="text" placeholder="أضف مهمة" data-i18n-ph="addTask" />
+          <button class="chip sm" data-act="todo-add" data-i18n="add">إضافة</button>
+        </div>
+        <ul class="todo-list"></ul>
+      </section>
+
+      <section class="card notes" data-section="notifications">
+        <div class="sec-head"><span class="sec-title" data-i18n="notifications">الإشعارات</span><button class="link" data-act="clear-notifications" data-i18n="clear">مسح</button></div>
+        <ul class="notif-list"></ul>
+      </section>
+
+      <section class="card cal" data-section="calendar">
+        <div class="cal-next">
+          <span class="cal-when"></span>
+          <span class="cal-title"></span>
+        </div>
+      </section>
+
+      <div class="ask">
+        <input id="askInput" type="text" placeholder="اسأل لوسيد" data-i18n-ph="askLucid" />
+        <button class="ask-send" data-act="ask"><svg viewBox="0 0 24 24"><path d="M5 12l14-7-5 14-2.4-5.2z" fill="currentColor"/></svg></button>
+      </div>
+    </div>
+
+    <!-- settings sheet -->
+    <div class="sheet" id="sheet">
+      <aside class="sheet-nav">
+        <div class="sheet-title" data-i18n="settings">الإعدادات</div>
+        <button class="nav on" data-tab="general" data-i18n="tabGeneral">عام</button>
+        <button class="nav" data-tab="display" data-i18n="tabDisplay">الشاشة</button>
+        <button class="nav" data-tab="appearance" data-i18n="tabAppearance">المظهر</button>
+        <button class="nav" data-tab="music" data-i18n="tabMusic">الموسيقى والكلمات</button>
+        <button class="nav" data-tab="timer" data-i18n="tabTimer">المؤقت</button>
+        <button class="nav" data-tab="shelf" data-i18n="tabShelf">الرف</button>
+        <button class="nav" data-tab="hud" data-i18n="tabHud">التنبيهات المنبثقة</button>
+        <button class="nav" data-tab="about" data-i18n="tabAbout">حول</button>
+      </aside>
+      <div class="sheet-body" id="sheetBody"></div>
+    </div>
+
+    <!-- transient notification card -->
+    <div class="toast" id="toast">
+      <div class="toast-icon"></div>
+      <div class="toast-body"><span class="toast-title"></span><span class="toast-text"></span></div>
+      <button class="toast-x" data-act="toast-dismiss" title="Dismiss"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
+    </div>
+  </div>
+</div>
+<script src="island.js"></script>
+</body>
+</html>
