@@ -257,8 +257,6 @@ purpose (`|| true` on the match, and parse with a command that cannot fail), and
 line names which declaration was missing, so the next reader knows what to fetch rather than what to
 guess.
 
-<<<<<<< Updated upstream
-=======
 ## A wake that waits on something outside is a cadence, never a one-shot
 
 The same rule one step out again. A one-shot wake with a trigger does not fire late when its trigger
@@ -273,7 +271,6 @@ one still comes.
 So: a wake that waits on something outside must be a cadence on that condition. A one-shot is for a
 clock time that matters in itself, and for that use it takes no trigger.
 
->>>>>>> Stashed changes
 ## A download link can serve the previous tag for ten minutes
 
 The site's `/dl/<os>` route answers 302 with a fixed location
