@@ -62,4 +62,8 @@ echo "- this gate is red on the sample project's two English strings (\`PRISM Sa
 test -s legalrow.txt || { echo "RESULT: COULD-NOT-RUN - the legal row wrote nothing at all (legal rows 0)"; exit 1; }
 test -f /tmp/gate_rc && { echo "RESULT: RED - locale verdict fail, legal row $([ -f /tmp/legal_rc ] && echo fail || echo pass) (locale lines $(grep -c . arabic.txt || true), legal rows $(grep -c 'LEGAL ROW:' legalrow.txt || true))"; exit 1; } || true
 test -f /tmp/legal_rc && { echo "RESULT: RED - locale verdict pass, legal row fail (locale lines $(grep -c . arabic.txt || true), legal rows $(grep -c 'LEGAL ROW:' legalrow.txt || true))"; exit 1; } || true
+# A green must never be reachable by measuring a smaller surface: the verdict's own floor is 60 visible
+# lines, and a read under it is an instrument fault, not a pass. The counts print either way, so a zero
+# reads as "0 of 0" on the row rather than as a quiet success.
+test "$(grep -c . arabic.txt || true)" -ge 60 || { echo "RESULT: COULD-NOT-RUN - the locale read carried $(grep -c . arabic.txt || true) visible lines, under the 60-line floor, so this run measured a surface too small to mean anything"; exit 1; }
 echo "RESULT: GREEN - locale verdict pass, legal row pass (locale lines $(grep -c . arabic.txt || true), legal rows $(grep -c 'LEGAL ROW:' legalrow.txt || true))"
