@@ -404,13 +404,19 @@ case "$frame" in
   [0-9]*" "[0-9]*)
     set -- $frame
     shot 9-idle-pill
-    read -r colors_note < <(python3 "$HERE/pixels.py" colors "$EV/9-idle-pill.png" "$1" "$2" "$5" "$6" 2>&1)
-    info "pill region ${5}x${6} at $1,$2: $colors_note"
-    n=$(echo "$colors_note" | grep -oE '^[0-9]+' || echo 0)
-    if [ "${n:-0}" -ge 3 ]; then
+    # The reading is a number or it is nothing. An answer that does not start with a number is not zero
+    # colours - it is a reading that did not happen, and on 2026-12-10 a Pillow deprecation warning on
+    # stderr was read as "0 distinct colour(s), so it reads as blank" and reported as a product failure.
+    colors_note=$(python3 "$HERE/pixels.py" colors "$EV/9-idle-pill.png" "$1" "$2" "$5" "$6" 2>/dev/null)
+    rc=$?
+    info "pill region ${5}x${6} at $1,$2: $colors_note (exit $rc)"
+    n=$(printf '%s' "$colors_note" | grep -oE '^[0-9]+' || true)
+    if [ "$rc" = "3" ] || [ -z "${n:-}" ]; then
+      cnr 9 "the pill region was not read (${colors_note:-no output from the pixel reader}), so a blank pill was not measured"
+    elif [ "${n:-0}" -ge 3 ]; then
       pass 9 "the idle pill is drawn, not blank ($colors_note)"
     else
-      fail 9 "the idle pill region has only ${n:-0} distinct colour(s), so it reads as blank"
+      fail 9 "the idle pill region has only ${n} distinct colour(s) of ${5}x${6}, so it reads as blank"
     fi
     ;;
   *) cnr 9 "there was no overlay window to capture for the idle pill";;
