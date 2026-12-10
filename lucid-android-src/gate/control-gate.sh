@@ -152,6 +152,10 @@ pid_settled() { # pkg
   return 3
 }
 
+# One process read, for printing beside a panel line. The settled read above is the one a verdict may use;
+# this one exists so a row can say which pid the panel landed on without spending three seconds on it.
+pid_now() { adb_t shell pidof "$PKG" 2>/dev/null | tr -d '\r'; }
+
 # The app's own ending line for the last task: "task ended <kind>: <sentence>".
 ending_line() { adb_t logcat -d 2>/dev/null | grep -o "LUCID-Control: task ended [a-z]*: .*" | tail -1 | sed 's/^LUCID-Control: //'; }
 
@@ -273,6 +277,23 @@ PY
 # read the app's cold-start state - and the only thing that also kills the bound accessibility service,
 # so it is used once, before the service is enabled, and never inside a retry loop.
 open_panel() {
+  # A process that is being replaced cannot be brought to the front. Run 48488366780 killed and restarted
+  # the app twice under one task (pids 4158 -> 7140 -> 7302) and the panel was then asked to come back on a
+  # process a second old: six reads over six seconds saw Settings in front and the row failed. Waiting for
+  # the pid to hold still is not a retry past a fault - each pid that changes is printed, so a restart is a
+  # fact in the log rather than something a longer wait hid.
+  local p0 p1 i
+  p0=$(pid_now)
+  p1="$p0"
+  for i in 1 2 3 4 5 6; do
+    sleep 1
+    p1=$(pid_now)
+    if [ "${p1:-none}" = "${p0:-none}" ]; then break; fi
+    note "the app's process is being replaced while the panel is opened: ${p0:-none} -> ${p1:-none}"
+    p0="$p1"
+  done
+  PANEL_OPENED_PID="${p1:-none}"
+  note "opening the panel on pid ${PANEL_OPENED_PID}"
   if [ "${1:-soft}" = hard ]; then
     adb_t shell am force-stop "$PKG" >/dev/null 2>&1
     sleep 1
@@ -333,7 +354,7 @@ open_panel() {
     esac
     sleep 1
   done
-  fail "the panel is not in front after six reads over six seconds (focused: ${fg:-none}), so nothing below would drive it"
+  fail "the panel is not in front after six reads over six seconds (focused: ${fg:-none}, app pid now $(pid_now), opened on ${PANEL_OPENED_PID:-unknown}), so nothing below would drive it"
 }
 
 echo "== install"
