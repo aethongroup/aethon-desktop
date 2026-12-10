@@ -71,16 +71,31 @@ front_activity() { adb shell dumpsys activity activities 2>/dev/null | tr -d '\r
 # A permission dialog is a real screen the app puts in front of a person, so it is reported as what
 # it is and then dismissed with the back key, which is the deny path - the gate does not grant a
 # permission on the app's behalf and then call the flow unobstructed.
+# The deny button is found by its own label in the accessibility tree of the dialog, because the
+# back key does not dismiss a permission dialog on this image - run 48472744321 pressed it and the
+# dialog was still there in the next capture. Nothing is granted: the gate only ever taps the
+# button that refuses.
 clear_permission_dialog() {
-  local front i
+  local front i bounds x1 y1 x2 y2
   for i in 1 2 3; do
     front=$(front_activity)
     case "$front" in
       *permissioncontroller*|*GrantPermissions*)
         note "a permission dialog is in front: $front"
-        note "dismissing it with the back key, which is the deny path; this gate does not grant permissions for the app"
-        adb shell input keyevent 4 >/dev/null 2>&1 || true
-        sleep 2 ;;
+        adb shell uiautomator dump /sdcard/dlg.xml >/dev/null 2>&1 || true
+        adb pull /sdcard/dlg.xml /tmp/dlg.xml >/dev/null 2>&1 || true
+        bounds=$(grep -oE 'text="(Don.t allow|Deny|لا تسمح|رفض)"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' /tmp/dlg.xml 2>/dev/null | head -1 | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | tr -dc '0-9,[]')
+        if [ -z "$bounds" ]; then
+          unmeasured "the permission dialog is in front and its deny button was not found in the tree, so the gate did not press anything rather than grant a permission it was not asked to grant"
+          return 1
+        fi
+        x1=$(printf '%s' "$bounds" | sed -E 's/^\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]$/\1/')
+        y1=$(printf '%s' "$bounds" | sed -E 's/^\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]$/\2/')
+        x2=$(printf '%s' "$bounds" | sed -E 's/^\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]$/\3/')
+        y2=$(printf '%s' "$bounds" | sed -E 's/^\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]$/\4/')
+        note "tapping the deny button at its own bounds $bounds, which is $(( (x1+x2)/2 )),$(( (y1+y2)/2 )) px"
+        adb shell input tap "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" >/dev/null 2>&1 || true
+        sleep 3 ;;
       *) return 0 ;;
     esac
   done
