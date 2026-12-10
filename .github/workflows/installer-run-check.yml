@@ -1,0 +1,99 @@
+name: Installer run check
+# Does a published Windows installer actually install on a clean machine?
+#
+# Why this exists: an archive test is not enough. PRISM 1.0.106 passes 7z t ("Everything is Ok") and
+# still refuses on a real Windows machine with "Installer integrity check failed", while every FORGE
+# installer fails 7z t on $R0/Uninstall <product>.exe. Neither reading alone says whether a person can
+# install the thing, so this runs the published bytes on a fresh Windows runner: silent install, read
+# the installed executable's version, then uninstall and say whether it went away.
+#
+# Nothing here publishes anything: it downloads what is already public and reports.
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        description: product label for the report
+        required: true
+      url:
+        description: exact installer URL to test
+        required: true
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download the published installer
+        shell: pwsh
+        run: |
+          $u = '${{ inputs.url }}'
+          $out = "$env:RUNNER_TEMP\setup.exe"
+          try {
+            Invoke-WebRequest -Uri $u -OutFile $out -UseBasicParsing -TimeoutSec 600
+          } catch {
+            Write-Host "DOWNLOAD FAILED: $($_.Exception.Message)"
+            exit 1
+          }
+          $f = Get-Item $out
+          Write-Host "downloaded $($f.Length) bytes"
+          Write-Host "sha256 $((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())"
+      - name: What the archive says about itself
+        shell: pwsh
+        run: |
+          $seven = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
+          if (-not $seven) { $seven = "C:\Program Files\7-Zip\7z.exe" }
+          if (-not (Test-Path $seven)) { Write-Host "NO ARCHIVE TEST: no 7z on this runner"; exit 0 }
+          & $seven t "$env:RUNNER_TEMP\setup.exe"
+          Write-Host "7z exit $LASTEXITCODE"
+      - name: Install silently, then read the installed version
+        shell: pwsh
+        run: |
+          $before = @(Get-ChildItem "$env:LOCALAPPDATA\Programs" -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList '/S' -PassThru
+          $done = $p.WaitForExit(300000)
+          if (-not $done) {
+            Write-Host "INSTALL HUNG: still running after 300s, killing it"
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            exit 1
+          }
+          Write-Host "installer exit code $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) {
+            Write-Host "INSTALL FAILED: the published installer returned $($p.ExitCode) on a clean Windows runner"
+            Get-EventLog -LogName Application -Newest 20 -ErrorAction SilentlyContinue | Where-Object { $_.Source -match 'Application Error|MsiInstaller' } | Format-List | Out-String | Write-Host
+            exit 1
+          }
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter *.exe -ErrorAction SilentlyContinue |
+                 Where-Object { $_.Name -notmatch 'Uninstall|elevate|squirrel' } | Select-Object -First 1
+          if (-not $exe) {
+            $exe = Get-ChildItem "$env:PROGRAMFILES" -Recurse -Filter *.exe -ErrorAction SilentlyContinue |
+                   Where-Object { $_.Name -match '^(FORGE|PRISM|LUCID|IDENT|EON|CORTEX|REDLINE)' } | Select-Object -First 1
+          }
+          if (-not $exe) {
+            Write-Host "INSTALLED BUT NOTHING FOUND: exit 0 and no application executable under Programs"
+            exit 1
+          }
+          Write-Host "installed: $($exe.FullName)"
+          Write-Host "file version: $($exe.VersionInfo.FileVersion)"
+          Write-Host "product version: $($exe.VersionInfo.ProductVersion)"
+          Write-Host "INSTALL OK: $($exe.Name) $($exe.VersionInfo.ProductVersion) launched from $($exe.DirectoryName)"
+          # it has to start, not just exist: an app that will not open is the same to a person as one that will not install
+          $app = Start-Process -FilePath $exe.FullName -PassThru
+          Start-Sleep -Seconds 25
+          if ($app.HasExited) {
+            Write-Host "APP EXITED EARLY: exit $($app.ExitCode) within 25s of launch"
+            exit 1
+          }
+          Write-Host "APP RUNNING: pid $($app.Id) still up after 25s"
+          Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+      - name: Uninstall and say whether it went away
+        if: always()
+        shell: pwsh
+        run: |
+          $un = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Uninstall*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $un) { Write-Host "NO UNINSTALLER: nothing to run"; exit 0 }
+          Write-Host "uninstaller: $($un.FullName)"
+          $p = Start-Process -FilePath $un.FullName -ArgumentList '/S' -PassThru
+          if (-not $p.WaitForExit(180000)) { Write-Host "UNINSTALL HUNG"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; exit 0 }
+          Write-Host "uninstaller exit $($p.ExitCode)"
+          if (Test-Path $un.DirectoryName) { Write-Host "STILL THERE: $($un.DirectoryName)" } else { Write-Host "UNINSTALL CLEAN: the program folder is gone" }
