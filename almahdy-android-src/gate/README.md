@@ -271,6 +271,24 @@ one still comes.
 So: a wake that waits on something outside must be a cadence on that condition. A one-shot is for a
 clock time that matters in itself, and for that use it takes no trigger.
 
+## A read-back that runs after the ref moves is not a read-back
+
+A commit is a claim about a branch, and the only thing that makes the claim true is reading the branch
+back. That check has to run against the state the commit was built on, before the ref is patched - or
+the write must be conditional on the ref still being where the commit expects it.
+
+On the night this was found, two lanes were editing the same file. The head moved under a commit, the
+stash pop came back conflicted, and the commit went out carrying three merge-conflict markers in
+gate/README.md. The read-back did report the failure - after the ref had already moved, which is the
+wrong order for it to be worth anything: by then the damage is on the branch and the report is a
+notification, not a gate.
+
+So: read the branch's head and the blob you are about to write *before* the write, refuse the write
+if the head is not what the commit was built on, and read the branch back after it. Both, in that
+order. And the corollary that cost the most: if a stash pop comes back conflicted, the commit stops,
+whatever the time is. Do not commit a file another lane's commit has just landed in without reading
+its head first.
+
 ## A download link can serve the previous tag for ten minutes
 
 The site's `/dl/<os>` route answers 302 with a fixed location
