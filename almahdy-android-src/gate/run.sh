@@ -438,6 +438,10 @@ elif [ "$FRAME_RC" != "0" ]; then
 fi
 sleep 8
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cold-log.txt 2>/dev/null || true
+echo "--- the app's own instruments"
+grep -E "fade: the marker is armed|stall: the watchdog is armed" /tmp/almahdy-cold-log.txt 2>/dev/null | sed 's/^[0-9T:.-]* *[0-9]* *[0-9]* I ALMAHDY : /  /' || true
+grep -q "stall: the watchdog is armed" /tmp/almahdy-cold-log.txt 2>/dev/null \
+  || echo "instruments: the app did not report the watchdog armed, so what holds its main thread will not be named on this run"
 echo "--- cold start timing"
 grep -E "firstframe ms=|pagepaint ms=|oncreate start" /tmp/almahdy-cold-log.txt || true
 grep -q "pagepaint ms=" /tmp/almahdy-cold-log.txt \
@@ -664,7 +668,16 @@ adb push "$(dirname "$0")/screenrecord-start.sh" /sdcard/screenrecord-start.sh >
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell "rm -f /sdcard/start.mp4 /sdcard/sr.txt" >/dev/null 2>&1 || true
 timeout 20 adb shell "sh /sdcard/screenrecord-start.sh $RECORD_SECONDS >/dev/null 2>&1 &" >/dev/null 2>&1 || true
-sleep 3
+# The launch is issued only once the recorder is actually writing: the file it writes appears when it
+# starts, and a launch fired before that is a launch no frame of which exists. Bounded, and it says how
+# long it waited either way.
+REC_WAITS=0
+while [ "$REC_WAITS" -lt 40 ]; do
+  if adb shell "[ -s /sdcard/start.mp4 ]" >/dev/null 2>&1; then break; fi
+  REC_WAITS=$((REC_WAITS + 1))
+  sleep 0.25
+done
+echo "record: the recorder was writing after $REC_WAITS wait(s) of 250 ms"
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -W -n "$ACT" > /tmp/rec-start.txt 2>&1 || true
 sleep 6
