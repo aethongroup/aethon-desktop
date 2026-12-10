@@ -1015,9 +1015,12 @@ else
     echo "    text nodes before: ${A0:-unread}; after the switch: ${A1:-unread}"
     AR0=$(printf '%s' "$A0" | sed -n 's/arabic=\([0-9]*\).*/\1/p'); LA0=$(printf '%s' "$A0" | sed -n 's/.*latin=\([0-9]*\).*/\1/p')
     AR1=$(printf '%s' "$A1" | sed -n 's/arabic=\([0-9]*\).*/\1/p'); LA1=$(printf '%s' "$A1" | sed -n 's/.*latin=\([0-9]*\).*/\1/p')
-    if [ -z "$AR0" ] || [ -z "$LA1" ]; then
-      echo "NOT MEASURED: the text counts could not be read from the dumps"
-    elif [ "${AR1:-99}" -lt "$((AR0 / 3))" ] && [ "${LA1:-0}" -gt "$((LA0 + 4))" ]; then
+    # Every count that feeds a comparison is required to exist. A missing one is not a zero and not a
+    # ninety-nine: it is a read that failed, and comparing against a substitute would let a switch that
+    # never happened pass as one that did.
+    if [ -z "$AR0" ] || [ -z "$LA0" ] || [ -z "$AR1" ] || [ -z "$LA1" ]; then
+      echo "NOT MEASURED: the text counts could not all be read from the dumps (before: ${A0:-unread}; after: ${A1:-unread}), so the switch was not judged"
+    elif [ "$AR1" -lt "$((AR0 / 3))" ] && [ "$LA1" -gt "$((LA0 + 4))" ]; then
       echo "PASS: the switch turned the page English - Arabic text nodes ${AR0} to ${AR1}, Latin ${LA0} to ${LA1}"
       adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
       adb shell am start -n "$ACT" >/dev/null 2>&1 || true
@@ -1025,21 +1028,25 @@ else
       dump_page ev/lang-relaunch.xml || true
       A2=$(python3 nur-android-src/gate/screen.py --script-count ev/lang-relaunch.xml 2>/dev/null)
       LA2=$(printf '%s' "$A2" | sed -n 's/.*latin=\([0-9]*\).*/\1/p')
-      if [ "${LA2:-0}" -ge "${LA1:-1}" ]; then
+      if [ -z "$LA2" ]; then
+        echo "    NOT MEASURED: the Latin count could not be read after the relaunch, so whether the choice survived was not measured"
+      elif [ "$LA2" -ge "$LA1" ]; then
         echo "    PASS: the language survived a relaunch (Latin text nodes ${LA2})"
       else
-        echo "    FAIL: the page was English before the relaunch and came back with ${LA2:-no} Latin text nodes"
-        fail "the language does not survive a relaunch"
+        echo "    FAIL: the page was English before the relaunch and came back with ${LA2} Latin text nodes"
+        fail "the language does not survive a relaunch (Latin text nodes $LA2, from $LA1 before it)"
       fi
       adb shell input tap "$LANG_X" "$LANG_Y"
       sleep 4
       dump_page ev/lang-back.xml || true
       A3=$(python3 nur-android-src/gate/screen.py --script-count ev/lang-back.xml 2>/dev/null)
       AR3=$(printf '%s' "$A3" | sed -n 's/arabic=\([0-9]*\).*/\1/p')
-      if [ "${AR3:-0}" -ge "$((AR0 * 2 / 3))" ]; then
+      if [ -z "$AR3" ]; then
+        echo "    NOT MEASURED: the Arabic count could not be read after the second tap, so the way back was not measured"
+      elif [ "$AR3" -ge "$((AR0 * 2 / 3))" ]; then
         echo "    PASS: and it went back to Arabic (Arabic text nodes ${AR3})"
       else
-        echo "    NOT MEASURED: after the second tap the page shows ${AR3:-no} Arabic text nodes, so the way back was not reached"
+        echo "    NOT MEASURED: after the second tap the page shows ${AR3} Arabic text nodes, so the way back was not reached"
       fi
     else
       echo "FAIL: the switch did not change the page (Arabic ${AR0:-?} to ${AR1:-?}, Latin ${LA0:-?} to ${LA1:-?})"
