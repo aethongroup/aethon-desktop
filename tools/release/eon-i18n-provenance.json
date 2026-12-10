@@ -361,5 +361,181 @@
    "model": "m2m100",
    "at": "2026-12-10"
   }
+ },
+ "fa": {
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10",
+   "added": true
+  }
+ },
+ "ur": {
+  "state_validating": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "state_evolving": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "ps": {
+  "state_evolving": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "sd": {
+  "state_validating": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "state_evolving": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "hi": {
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10",
+   "added": true
+  }
+ },
+ "ta": {
+  "state_evolving": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "mr": {
+  "state_validating": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "state_evolving": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "ml": {
+  "state_validating": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "state_evolving": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "pa": {
+  "state_validating": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "state_evolving": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "ne": {
+  "state_validating": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "state_evolving": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "No iOS build yet - see all platforms": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "si": {
+  "state_validating": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "state_evolving": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "th": {
+  "state_evolving": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "zh": {
+  "state_validating": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "state_evolving": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "mn": {
+  "state_evolving": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "yi": {
+  "state_evolving": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
  }
 }
