@@ -179,7 +179,11 @@ if [ "$SAFE_RC" = "3" ]; then
     echo "NOT MEASURED: this gate requires a safe-area measurement and the app reported nothing to measure" | tee -a "$EV/verdict.txt"
     SAFE_NM=1
   else
-    echo "NOTE: the safe area could not be measured on this run; it is not a pass" | tee -a "$EV/verdict.txt"
+    # The sentence used to read "it is not a pass" while the script went on to exit 0, so the words and
+    # the exit code disagreed about the same run. What is true is narrower: this run did not claim the
+    # safe area, and everything it did claim passed. SAFEAREA_REQUIRED=1 is how a caller says the safe
+    # area is part of the claim, and then a missing measurement is exit 3 above.
+    echo "NOT CLAIMED: the safe area was not measured on this run, so this gate's pass covers the opening only" | tee -a "$EV/verdict.txt"
   fi
 fi
 
