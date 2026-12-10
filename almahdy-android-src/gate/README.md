@@ -257,6 +257,23 @@ purpose (`|| true` on the match, and parse with a command that cannot fail), and
 line names which declaration was missing, so the next reader knows what to fetch rather than what to
 guess.
 
+<<<<<<< Updated upstream
+=======
+## A wake that waits on something outside is a cadence, never a one-shot
+
+The same rule one step out again. A one-shot wake with a trigger does not fire late when its trigger
+is unmet - it does not fire at all. A wait set that way looks scheduled and waits on nothing.
+
+On the night this was found, the wake that was supposed to read a CI run and then deploy was a
+one-shot at 05:58 with the trigger "the run has finished". The run was still going at 05:58, so the
+wake was dropped, and the deploy would have waited on a wake that had already gone. It is a cadence
+on that condition now: the same trigger, every ten minutes, so an unmet cycle is skipped and the next
+one still comes.
+
+So: a wake that waits on something outside must be a cadence on that condition. A one-shot is for a
+clock time that matters in itself, and for that use it takes no trigger.
+
+>>>>>>> Stashed changes
 ## A download link can serve the previous tag for ten minutes
 
 The site's `/dl/<os>` route answers 302 with a fixed location

@@ -433,6 +433,104 @@ if launch_marks and inapp_marks:
     # prints only the number it used cannot be checked by the person reading it.
     print('APP MARK READINGS: the app\'s own opening mark in %d frame(s), in order: %s'
           % (len(reads), '; '.join('%s %.1f dp (%d px)' % (n, dp, px) for _k, n, px, dp in reads)))
+    # 3c. The hand-over is not only a width. The mark's artwork and the fill behind it have to be
+    # the same on both surfaces as well, or the lift changes shape and colour even when the size is
+    # right: ALMAHDY run 48459193552 lifted from the shop's brown bricks on cream (f05) to a blue
+    # tile on the night fill (f09), same screen, one frame apart. Three legs, each judged on its own
+    # and each able to go red alone, because "the widths match" was the standard that let that
+    # through.
+    ARTWORK_TOL = int(os.environ.get('MARK_ARTWORK_TOL', '10'))
+    ASPECT_TOL = float(os.environ.get('MARK_ASPECT_TOL', '0.06'))
+
+    def ink_look(frame_path, fill, box):
+        """The ink's own colour and the shape of its box: what the mark looks like, not how big.
+
+        The ink is the most frequent colour inside the box that is not the fill. Read from the
+        pixels of the frame that was captured, so a mark drawn from a different file, or with a
+        plate behind it, cannot look like the other surface."""
+        if not box:
+            return None, None
+        bw, bh, bx, by = box[0], box[1], box[2], box[3]
+        if bw <= 0 or bh <= 0:
+            return None, None
+        r = subprocess.run(['magick', frame_path, '-crop', '%dx%d+%d+%d' % (bw, bh, bx, by), '+repage',
+                            '-format', '%c', 'histogram:info:-'], capture_output=True, text=True)
+        best, count = None, -1
+        for line in r.stdout.splitlines():
+            m = re.match(r'\s*(\d+):\s*\(([^)]*)\)', line)
+            if not m:
+                continue
+            n = int(m.group(1))
+            c = rgb(m.group(2))
+            if c == fill:                 # the fill behind the mark is not the mark
+                continue
+            if n > count:
+                count, best = n, c
+        return best, (bw / float(bh) if bh else None)
+
+    def hexc(c):
+        return '#%02x%02x%02x' % c if c else 'none'
+
+    def channel_gap(a, b):
+        return max(abs(a[i] - b[i]) for i in range(3))
+
+    rowmap = {r[0]: r for r in rows}
+    splash_k = launch_marks[-1][0]
+    app_k = inapp_marks[0][0]
+    s_kind, s_colours, s_dom, s_box = rowmap[splash_k][2:]
+    a_kind, a_colours, a_dom, a_box = rowmap[app_k][2:]
+    s_ink, s_asp = ink_look(rowmap[splash_k][1], s_dom, s_box)
+    a_ink, a_asp = ink_look(rowmap[app_k][1], a_dom, a_box)
+    print('HAND-OVER LOOK: %s artwork %s on fill %s, box %.3f; %s artwork %s on fill %s, box %.3f'
+          % (os.path.basename(rowmap[splash_k][1]), hexc(s_ink), hexc(s_dom), s_asp or 0,
+             os.path.basename(rowmap[app_k][1]), hexc(a_ink), hexc(a_dom), a_asp or 0))
+    if s_ink is None or a_ink is None:
+        not_measured.append(
+            'COULD-NOT-MEASURE: the hand-over artwork and fill were not read - %s'
+            % ('no ink was found in the launch frame' if s_ink is None
+               else 'no ink was found in the app\'s own opening frame'))
+    else:
+        if channel_gap(s_ink, a_ink) > ARTWORK_TOL:
+            bad.append('FAIL: the hand-over changes the artwork: the platform splash draws %s and the '
+                       'app\'s own opening draws %s (allowed %d per channel) - the lift is a different '
+                       'mark, not the same one at a different size'
+                       % (hexc(s_ink), hexc(a_ink), ARTWORK_TOL))
+        if s_asp and a_asp and abs(s_asp - a_asp) / s_asp > ASPECT_TOL:
+            bad.append('FAIL: the hand-over changes the mark\'s shape: the splash ink is %.3f wide to '
+                       'high and the app\'s own opening ink is %.3f (allowed %.0f%%) - a square tile and '
+                       'a brick mark cannot be the same artwork'
+                       % (s_asp, a_asp, ASPECT_TOL * 100))
+        if channel_gap(s_dom, a_dom) > ARTWORK_TOL:
+            bad.append('FAIL: the hand-over changes the fill: the platform splash sits on %s and the '
+                       'app\'s own opening sits on %s (allowed %d per channel) - the screen changes '
+                       'colour when the splash lifts'
+                       % (hexc(s_dom), hexc(a_dom), ARTWORK_TOL))
+        else:
+            print('HAND-OVER FILL: both surfaces sit on %s, so the lift changes no colour' % hexc(s_dom))
+    # And the second moment, which is allowed to change and must say so. The opening follows the
+    # phone's own light/dark setting because the platform splash cannot follow a stored preference
+    # (Android 12+ resolves the splash background before this process exists), so a person whose
+    # stored theme differs from the phone's sees the stored colour arrive when the content does.
+    # That is not a fault and it is not silent: the row says which of the two happened.
+    order = [r[0] for r in rows]
+    later = [r for r in rows[order.index(app_k) + 1:] if r[2] == 'page']
+    if later:
+        p_kind, p_colours, p_dom, p_box = later[0][2:]
+        gap = channel_gap(p_dom, a_dom)
+        if gap > ARTWORK_TOL:
+            print('CONTENT REVEAL: the page draws on %s after an opening on %s (%d apart per channel), '
+                  'so the stored theme arrives with the content and not with the lift - the splash '
+                  'cannot follow a stored preference, so this is where it lands, and it is not a fault'
+                  % (hexc(p_dom), hexc(a_dom), gap))
+        else:
+            print('CONTENT REVEAL: the page draws on %s against the opening\'s %s (%d apart per '
+                  'channel), so the stored theme and the phone\'s setting agree on this run and the '
+                  'reveal changes no colour' % (hexc(p_dom), hexc(a_dom), gap))
+    else:
+        not_measured.append('COULD-NOT-MEASURE: the content reveal was not judged - the strip caught '
+                            'no page frame after the app\'s own opening, so whether the stored theme '
+                            'arrives at the reveal is not known from this run')
+
     # The app's opening mark is a moving value: it scales as it plays, so one frame of it is one
     # sample and two runs catch it at different points (LUCID 1.9.26 read 122.0 dp on run 47743693532
     # and 107.3 dp on run 47744254965, against the same 114.0 dp splash). So the app's size is read
