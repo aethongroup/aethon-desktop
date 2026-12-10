@@ -90,6 +90,22 @@
 "back_translation": "",
 "reason": "the machine value \"einde kaart\" is two separate nouns; Afrikaans compounds them",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
+},
+"Video": {
+"source": "fallback",
+"route": "declared",
+"model": "none",
+"back_translation": "",
+"reason": "the model returned the English word itself for this short label, and the word is the same or acceptable in this language; declared so it is a decision rather than an undeclared gap",
+"at": "2026-12-10"
 }
 },
 "am": {
@@ -174,6 +190,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -374,6 +398,14 @@
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "be": {
@@ -418,6 +450,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -504,6 +544,14 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "bn": {
@@ -588,6 +636,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -683,6 +739,14 @@
 "back_translation": "",
 "reason": "first letter capitalised to match the recase pass on the other template labels; the words themselves are unchanged",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "ca": {
@@ -758,6 +822,14 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "ceb": {
@@ -820,6 +892,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -906,6 +986,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -1017,6 +1105,14 @@
 "back_translation": "",
 "reason": "the machine value did not say the label; no confident rendering on hand, so it stays English deliberately",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "da": {
@@ -1100,6 +1196,22 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
+},
+"Navigation": {
+"source": "fallback",
+"route": "declared",
+"model": "none",
+"back_translation": "",
+"reason": "the model returned the English word itself for this short label, and the word is the same or acceptable in this language; declared so it is a decision rather than an undeclared gap",
 "at": "2026-12-10"
 }
 },
@@ -1224,6 +1336,62 @@
 "back_translation": "",
 "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
+},
+"Show the whole timeline": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es",
+"model": "machine value replaced after reading it",
+"back_translation": "",
+"reason": "the machine value read wrong to a reader (a calendar for the timeline, 'open' for close, sea navigation, a mixed-language compound)",
+"at": "2026-12-10"
+},
+"Add design layer": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es",
+"model": "machine value replaced after reading it",
+"back_translation": "",
+"reason": "the machine value read wrong to a reader (a calendar for the timeline, 'open' for close, sea navigation, a mixed-language compound)",
+"at": "2026-12-10"
+},
+"Default colour": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es",
+"model": "machine value replaced after reading it",
+"back_translation": "",
+"reason": "the machine value read wrong to a reader (a calendar for the timeline, 'open' for close, sea navigation, a mixed-language compound)",
+"at": "2026-12-10"
+},
+"Video": {
+"source": "fallback",
+"route": "declared",
+"model": "none",
+"back_translation": "",
+"reason": "the model returned the English word itself for this short label, and the word is the same or acceptable in this language; declared so it is a decision rather than an undeclared gap",
+"at": "2026-12-10"
+},
+"More": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es",
+"model": "machine value replaced after reading it",
+"back_translation": "",
+"reason": "the machine value read wrong to a reader (a calendar for the timeline, 'open' for close, sea navigation, a mixed-language compound)",
+"at": "2026-12-10"
+},
+"Navigation": {
+"source": "fallback",
+"route": "declared",
+"model": "none",
+"back_translation": "",
+"reason": "the model returned the English word itself for this short label, and the word is the same or acceptable in this language; declared so it is a decision rather than an undeclared gap",
+"at": "2026-12-10"
 }
 },
 "el": {
@@ -1301,6 +1469,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -1654,6 +1830,22 @@
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
+},
+"Video": {
+"source": "fallback",
+"route": "declared",
+"model": "none",
+"back_translation": "",
+"reason": "the model returned the English word itself for this short label, and the word is the same or acceptable in this language; declared so it is a decision rather than an undeclared gap",
+"at": "2026-12-10"
 }
 },
 "es": {
@@ -1793,6 +1985,46 @@
 "back_translation": "",
 "reason": "\"Historia Anuncio\" is not Spanish: two nouns with no link, and it does not say what kind of announcement it is",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
+},
+"Show the whole timeline": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es",
+"model": "machine value replaced after reading it",
+"back_translation": "",
+"reason": "the machine value read wrong to a reader (a calendar for the timeline, 'open' for close, sea navigation, a mixed-language compound)",
+"at": "2026-12-10"
+},
+"Add design layer": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es",
+"model": "machine value replaced after reading it",
+"back_translation": "",
+"reason": "the machine value read wrong to a reader (a calendar for the timeline, 'open' for close, sea navigation, a mixed-language compound)",
+"at": "2026-12-10"
+},
+"Default colour": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es",
+"model": "machine value replaced after reading it",
+"back_translation": "",
+"reason": "the machine value read wrong to a reader (a calendar for the timeline, 'open' for close, sea navigation, a mixed-language compound)",
+"at": "2026-12-10"
+},
+"More": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es",
+"model": "machine value replaced after reading it",
+"back_translation": "",
+"reason": "the machine value read wrong to a reader (a calendar for the timeline, 'open' for close, sea navigation, a mixed-language compound)",
+"at": "2026-12-10"
 }
 },
 "et": {
@@ -1878,6 +2110,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -2231,6 +2471,14 @@
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "fa": {
@@ -2309,6 +2557,14 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "fi": {
@@ -2385,6 +2641,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -2479,6 +2743,54 @@
 "back_translation": "",
 "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
+},
+"Show the whole timeline": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es",
+"model": "machine value replaced after reading it",
+"back_translation": "",
+"reason": "the machine value read wrong to a reader (a calendar for the timeline, 'open' for close, sea navigation, a mixed-language compound)",
+"at": "2026-12-10"
+},
+"Add design layer": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es",
+"model": "machine value replaced after reading it",
+"back_translation": "",
+"reason": "the machine value read wrong to a reader (a calendar for the timeline, 'open' for close, sea navigation, a mixed-language compound)",
+"at": "2026-12-10"
+},
+"More": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es",
+"model": "machine value replaced after reading it",
+"back_translation": "",
+"reason": "the machine value read wrong to a reader (a calendar for the timeline, 'open' for close, sea navigation, a mixed-language compound)",
+"at": "2026-12-10"
+},
+"Close the creator studio": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es",
+"model": "machine value replaced after reading it",
+"back_translation": "",
+"reason": "the machine value read wrong to a reader (a calendar for the timeline, 'open' for close, sea navigation, a mixed-language compound)",
+"at": "2026-12-10"
+},
+"Navigation": {
+"source": "fallback",
+"route": "declared",
+"model": "none",
+"back_translation": "",
+"reason": "the model returned the English word itself for this short label, and the word is the same or acceptable in this language; declared so it is a decision rather than an undeclared gap",
+"at": "2026-12-10"
 }
 },
 "fy": {
@@ -2549,6 +2861,14 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "ga": {
@@ -2611,6 +2931,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -2696,6 +3024,14 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "gu": {
@@ -2757,6 +3093,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -2835,6 +3179,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -3197,6 +3549,14 @@
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "he": {
@@ -3289,6 +3649,14 @@
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "hi": {
@@ -3355,6 +3723,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -3450,6 +3826,22 @@
 "back_translation": "",
 "reason": "first letter capitalised to match the recase pass on the other template labels; the words themselves are unchanged",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
+},
+"Video": {
+"source": "fallback",
+"route": "declared",
+"model": "none",
+"back_translation": "",
+"reason": "the model returned the English word itself for this short label, and the word is the same or acceptable in this language; declared so it is a decision rather than an undeclared gap",
+"at": "2026-12-10"
 }
 },
 "ht": {
@@ -3535,6 +3927,14 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "hu": {
@@ -3618,6 +4018,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -3713,6 +4121,14 @@
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "id": {
@@ -3780,6 +4196,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -3851,6 +4275,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "first letter capitalised to match the recase pass on the other template labels; the words themselves are unchanged",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -3928,6 +4360,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -4018,6 +4458,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "first letter capitalised to match the recase pass on the other template labels; the words themselves are unchanged",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -4159,6 +4607,46 @@
 "model": "machine value replaced after a read of the rendered page",
 "back_translation": "",
 "reason": "the machine value read wrong to a reader (es '3-2-1 contagio', de '3-2-1 Abrechnung'); corrected by hand after the four-language read",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
+},
+"Navigation": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es",
+"model": "machine value replaced after reading it",
+"back_translation": "",
+"reason": "the machine value read wrong to a reader (a calendar for the timeline, 'open' for close, sea navigation, a mixed-language compound)",
+"at": "2026-12-10"
+},
+"Close the photo studio": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es",
+"model": "machine value replaced after reading it",
+"back_translation": "",
+"reason": "the machine value read wrong to a reader (a calendar for the timeline, 'open' for close, sea navigation, a mixed-language compound)",
+"at": "2026-12-10"
+},
+"Close the creator studio": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es",
+"model": "machine value replaced after reading it",
+"back_translation": "",
+"reason": "the machine value read wrong to a reader (a calendar for the timeline, 'open' for close, sea navigation, a mixed-language compound)",
+"at": "2026-12-10"
+},
+"Close the broadcast": {
+"source": "reviewed",
+"route": "read in fr/de/ja/es",
+"model": "machine value replaced after reading it",
+"back_translation": "",
+"reason": "the machine value read wrong to a reader (a calendar for the timeline, 'open' for close, sea navigation, a mixed-language compound)",
 "at": "2026-12-10"
 }
 },
@@ -4333,6 +4821,14 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "kk": {
@@ -4377,6 +4873,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -4479,6 +4983,14 @@
 "back_translation": "",
 "reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "kn": {
@@ -4516,6 +5028,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -4624,6 +5144,14 @@
 "model": "@cf/meta/m2m100-1.2b returned no value",
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -5026,6 +5554,22 @@
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
+},
+"Video": {
+"source": "fallback",
+"route": "declared",
+"model": "none",
+"back_translation": "",
+"reason": "the model returned the English word itself for this short label, and the word is the same or acceptable in this language; declared so it is a decision rather than an undeclared gap",
+"at": "2026-12-10"
 }
 },
 "ky": {
@@ -5376,6 +5920,22 @@
 "model": "@cf/meta/m2m100-1.2b returned no value",
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
+},
+"Video": {
+"source": "fallback",
+"route": "declared",
+"model": "none",
+"back_translation": "",
+"reason": "the model returned the English word itself for this short label, and the word is the same or acceptable in this language; declared so it is a decision rather than an undeclared gap",
 "at": "2026-12-10"
 }
 },
@@ -5737,6 +6297,30 @@
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
+},
+"Video": {
+"source": "fallback",
+"route": "declared",
+"model": "none",
+"back_translation": "",
+"reason": "the model returned the English word itself for this short label, and the word is the same or acceptable in this language; declared so it is a decision rather than an undeclared gap",
+"at": "2026-12-10"
+},
+"More": {
+"source": "fallback",
+"route": "declared",
+"model": "none",
+"back_translation": "",
+"reason": "the model returned the English word itself for this short label, and the word is the same or acceptable in this language; declared so it is a decision rather than an undeclared gap",
+"at": "2026-12-10"
 }
 },
 "lb": {
@@ -5828,6 +6412,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -5947,6 +6539,14 @@
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "lt": {
@@ -6024,6 +6624,14 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "lv": {
@@ -6099,6 +6707,22 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
+},
+"Video": {
+"source": "fallback",
+"route": "declared",
+"model": "none",
+"back_translation": "",
+"reason": "the model returned the English word itself for this short label, and the word is the same or acceptable in this language; declared so it is a decision rather than an undeclared gap",
+"at": "2026-12-10"
 }
 },
 "mg": {
@@ -6159,6 +6783,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -6235,6 +6867,14 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "ml": {
@@ -6310,6 +6950,14 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "mn": {
@@ -6370,6 +7018,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -6448,6 +7104,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -6534,6 +7198,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "first letter capitalised to match the recase pass on the other template labels; the words themselves are unchanged",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -6896,6 +7568,22 @@
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
+},
+"Video": {
+"source": "fallback",
+"route": "declared",
+"model": "none",
+"back_translation": "",
+"reason": "the model returned the English word itself for this short label, and the word is the same or acceptable in this language; declared so it is a decision rather than an undeclared gap",
+"at": "2026-12-10"
 }
 },
 "my": {
@@ -7063,6 +7751,14 @@
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "ne": {
@@ -7138,6 +7834,14 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "nl": {
@@ -7205,6 +7909,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -7291,6 +8003,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -7652,6 +8372,22 @@
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
+},
+"Navigation": {
+"source": "fallback",
+"route": "declared",
+"model": "none",
+"back_translation": "",
+"reason": "the model returned the English word itself for this short label, and the word is the same or acceptable in this language; declared so it is a decision rather than an undeclared gap",
+"at": "2026-12-10"
 }
 },
 "pa": {
@@ -7746,6 +8482,14 @@
 "back_translation": "",
 "reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "pl": {
@@ -7829,6 +8573,14 @@
 "back_translation": "",
 "reason": "first letter capitalised to match the recase pass on the other template labels; the words themselves are unchanged",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "ps": {
@@ -7903,6 +8655,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -7987,6 +8747,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -8080,6 +8848,22 @@
 "back_translation": "",
 "reason": "first letter capitalised to match the recase pass on the other template labels; the words themselves are unchanged",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
+},
+"Video": {
+"source": "fallback",
+"route": "declared",
+"model": "none",
+"back_translation": "",
+"reason": "the model returned the English word itself for this short label, and the word is the same or acceptable in this language; declared so it is a decision rather than an undeclared gap",
+"at": "2026-12-10"
 }
 },
 "ru": {
@@ -8145,6 +8929,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -8489,6 +9281,22 @@
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
+},
+"Video": {
+"source": "fallback",
+"route": "declared",
+"model": "none",
+"back_translation": "",
+"reason": "the model returned the English word itself for this short label, and the word is the same or acceptable in this language; declared so it is a decision rather than an undeclared gap",
+"at": "2026-12-10"
 }
 },
 "sd": {
@@ -8556,6 +9364,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -8696,6 +9512,14 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "sk": {
@@ -8790,6 +9614,14 @@
 "back_translation": "",
 "reason": "first letter capitalised to match the recase pass on the other template labels; the words themselves are unchanged",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "sl": {
@@ -8881,6 +9713,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "first letter capitalised to match the recase pass on the other template labels; the words themselves are unchanged",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -9233,6 +10073,14 @@
 "model": "@cf/meta/m2m100-1.2b returned no value",
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -9627,6 +10475,22 @@
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
+},
+"Navigation": {
+"source": "fallback",
+"route": "declared",
+"model": "none",
+"back_translation": "",
+"reason": "the model returned the English word itself for this short label, and the word is the same or acceptable in this language; declared so it is a decision rather than an undeclared gap",
+"at": "2026-12-10"
 }
 },
 "so": {
@@ -9705,6 +10569,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -9791,6 +10663,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -9931,6 +10811,14 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "sv": {
@@ -10025,6 +10913,14 @@
 "back_translation": "",
 "reason": "the machine value was two separate nouns with no compound",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "sw": {
@@ -10094,6 +10990,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -10246,6 +11150,14 @@
 "model": "@cf/meta/m2m100-1.2b returned no value",
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -10599,6 +11511,14 @@
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "tg": {
@@ -10942,6 +11862,14 @@
 "back_translation": "",
 "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "th": {
@@ -11017,6 +11945,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -11175,6 +12111,14 @@
 "back_translation": "",
 "reason": "the machine value did not say the label; no confident rendering on hand, so it stays English deliberately",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "tr": {
@@ -11235,6 +12179,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -11310,6 +12262,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -11402,6 +12362,14 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "uz": {
@@ -11463,6 +12431,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -11540,6 +12516,14 @@
 "back_translation": "",
 "reason": "first letter capitalised to match the recase pass on the other template labels; the words themselves are unchanged",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "xh": {
@@ -11593,6 +12577,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -11664,6 +12656,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "this label and another label were both given the same words, so at least one was wrong; no confident rendering on hand, so it stays English deliberately",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -11792,6 +12792,14 @@
 "back_translation": "",
 "reason": "the machine value did not say the label; no confident rendering on hand, so it stays English deliberately",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "zh-CN": {
@@ -11860,6 +12868,14 @@
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "zh-TW": {
@@ -11927,6 +12943,14 @@
 "model": "none",
 "back_translation": "",
 "reason": "a product name plus jargon: Reels, TikTok, YouTube and hook stay English in every language, which is the correct rendering and not a coverage gap",
+"at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
 "at": "2026-12-10"
 }
 },
@@ -12038,6 +13062,14 @@
 "back_translation": "",
 "reason": "the machine value did not say the label; no confident rendering on hand, so it stays English deliberately",
 "at": "2026-12-10"
+},
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 },
 "index": {
@@ -12065,6 +13097,16 @@
 "source": "fallback",
 "reason": "back-translation unavailable",
 "at": "2026-12-09"
+}
+},
+"en": {
+"by DATUM": {
+"source": "fallback",
+"route": "brand lockup",
+"model": "none",
+"back_translation": "",
+"reason": "the byline is a brand lockup, kept in Latin letters like Reels and TikTok rather than translated (DATUM reads as the word for 'date' in several languages)",
+"at": "2026-12-10"
 }
 }
 }
