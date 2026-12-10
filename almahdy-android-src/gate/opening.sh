@@ -156,7 +156,12 @@ run_strip() {
   fi
   echo "launch window insets: status bar ${INSET_TOP:-not reported}, navigation bar ${INSET_BOTTOM:-not reported}"
   FRAME_RC=0
-  FIRSTFRAME_MS=${FIRSTFRAME_MS:-} PAGE_PAINT_MS=${PAGE_PAINT_MS:-} FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_INSET_TOP=${INSET_TOP:-} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" || FRAME_RC=$?
+  # The judge's own words are kept: whether it refused the strip because it never saw a launch, or
+  # because the mark was absent from frames that did show one, are different facts and the caller
+  # must be able to tell them apart. Run 48486379076's Android 11 leg could not: 14 refused strips
+  # were counted as 14 launches in which the mark never painted, and the gate ended on a red.
+  FIRSTFRAME_MS=${FIRSTFRAME_MS:-} PAGE_PAINT_MS=${PAGE_PAINT_MS:-} FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_INSET_TOP=${INSET_TOP:-} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" > /tmp/strip-out.txt 2>&1 || FRAME_RC=$?
+  cat /tmp/strip-out.txt | tee -a "$EV/verdict.txt"
 }
 
 # Poll for the app's own opening mark, instead of assuming a fixed time to it.
@@ -169,6 +174,8 @@ run_strip() {
 MARK_TIMEOUT_S=${MARK_TIMEOUT_S:-240}
 poll_start=$(date +%s)
 strip_attempt=0
+strip_late=0
+strip_judged=0
 while :; do
   strip_attempt=$((strip_attempt + 1))
   if [ "$strip_attempt" -gt 1 ]; then
@@ -179,13 +186,24 @@ while :; do
   FRAME_RC=0
   run_strip
   if [ "$FRAME_RC" != "3" ]; then
+    strip_judged=$((strip_judged + 1))
     break
   fi
+  # A strip the judge refused because it never saw the launch is not a launch in which the mark did
+  # not paint. Counted apart, so the verdict below can only claim the mark never appeared if at least
+  # one strip was actually evidence of a launch and came back without it.
+  if grep -q 'cannot see a launch' /tmp/strip-out.txt 2>/dev/null; then
+    strip_late=$((strip_late + 1))
+  else
+    strip_judged=$((strip_judged + 1))
+  fi
   waited=$(( $(date +%s) - poll_start ))
-  echo "attempt $strip_attempt: the strip has no frame of the app's own opening mark after ${waited}s of ${MARK_TIMEOUT_S}s" | tee -a "$EV/verdict.txt"
+  echo "attempt $strip_attempt: the strip has no frame of the app's own opening mark after ${waited}s of ${MARK_TIMEOUT_S}s (strips that saw a launch: $strip_judged, strips refused as late or thin: $strip_late)" | tee -a "$EV/verdict.txt"
   if [ "$waited" -ge "$MARK_TIMEOUT_S" ]; then
-    echo "FAIL: the app's own opening mark never appeared in any of the $strip_attempt cold starts within ${MARK_TIMEOUT_S}s; an opening mark that never paints is the regression this gate exists for" | tee -a "$EV/verdict.txt"
-    FRAME_RC=1
+    # The rule lives in one place so it can be tested both ways without an emulator.
+    STRIP_MSG=$(bash "$(dirname "$0")/strip-verdict.sh" "$strip_attempt" "$strip_judged" "$strip_late" "$MARK_TIMEOUT_S")
+    FRAME_RC=$?
+    echo "$STRIP_MSG" | tee -a "$EV/verdict.txt"
     break
   fi
   sleep 2

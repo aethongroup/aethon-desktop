@@ -545,3 +545,31 @@ lifted anyway reads `CAP_AND_REVEAL`, a log with no cap line reads `NO_CAP_LINE`
 own source is checked for a reveal call inside the cap block, for a time bound left in the hold, and
 for the 8000 ms value. Planted against the pre-valve wrapper it fails on all five.
 
+
+## Rule fourteen: a strip measures from a baseline it read, and a refused strip is not an absent mark
+
+The Android 11 leg of run 48486379076 spent 240 s taking 14 cold starts and ended on
+`FAIL: the app's own opening mark never appeared in any of the 14 cold starts`. Nothing about that
+sentence was true of the app. Two faults in the instrument produced it:
+
+- **The clock zero was read through a shell that ate its quoting.** The baseline was
+  `adb shell cut -d' ' -f1 /proc/uptime`; the host shell removed the quotes, the device received
+  `cut -d -f1`, toybox refused it, the value came back empty, and every frame offset was computed
+  from zero. Fourteen launches read as 53 s to 281 s late and every strip was refused. It is one
+  command with nothing to quote now (`adb shell cat /proc/uptime`, field taken on this side, in
+  `uptime-base.sh`), and a baseline that is not a number is a loud could-not-measure that refuses the
+  strip instead of becoming a zero. In the same log the app's own clock said `firstframe ms=26-85` and
+  `pagepaint ms=1091-1892` on every launch, and the frames the strip did pull carried the mark at
+  centre 270,444 - the app was fine and the instrument was blind.
+- **A refused strip was counted as a launch where the mark did not paint.** The poll loop only knew
+  "the judge returned 3", which covers both "this strip never saw a launch" and "the mark is absent
+  from frames that did". `strip-verdict.sh` now takes the two counts separately: all strips refused
+  is `COULD NOT RUN`, exit 3, and says no photograph of a launch exists to read; a red needs at least
+  one strip that saw the launch and came back without the mark, and names how many of how many.
+
+The general rule: when a measurement has a zero, read the zero and refuse it if it is not a number,
+and never let a refused measurement stand in for a negative finding.
+
+`tests/strip-baseline-test.sh` and `tests/strip-verdict-test.sh` prove both directions with a planted
+device and planted counts. All five gate self-tests now run in the workflow before the build, so an
+instrument that stops telling two states apart fails the run before it measures anything.

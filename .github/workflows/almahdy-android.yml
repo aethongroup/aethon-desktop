@@ -107,6 +107,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The gate's own instruments, before the emulator and before the build. Each of these tests
+      # plants evidence and proves both directions, and each was written after a real fault in this
+      # workflow: a row that judged nothing, a launch rate that called a busy box a red, a cap that
+      # lifted the cover onto a blank window, a strip whose clock zero was read as empty and turned 14
+      # good launches into a red. Running them here is what makes them load-bearing: an instrument
+      # that stops being able to tell two states apart fails the run before it measures anything.
+      - name: The gate's own instruments, proved both ways
+        shell: bash
+        run: |
+          set -e
+          bash almahdy-android-src/gate/tests/row-inputs-test.sh
+          bash almahdy-android-src/gate/tests/launch-rate-test.sh
+          bash almahdy-android-src/gate/tests/valve-test.sh
+          bash almahdy-android-src/gate/tests/strip-baseline-test.sh
+          bash almahdy-android-src/gate/tests/strip-verdict-test.sh
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

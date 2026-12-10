@@ -132,7 +132,9 @@ if [ "$MODE" = "marks" ]; then
   adb shell rm -rf /sdcard/frames >/dev/null 2>&1 || true
   adb shell mkdir -p /sdcard/frames >/dev/null 2>&1 || true
   adb logcat -c >/dev/null 2>&1 || true
-  U0=$(adb shell cut -d' ' -f1 /proc/uptime | tr -d '\r')
+  # The baseline every frame offset is measured from, in one place and refused when it cannot be
+  # read: a quoting fault here made an empty U0 a zero and turned 14 good launches into "late" strips.
+  U0=$(bash "$(dirname "$0")/uptime-base.sh") || exit $?
   : > /tmp/frames/ts.raw
   # Every mark carries the window that held focus when its pixels were read, the same field the
   # loop strip writes, so a mark of somebody else's window is refused by the judge instead of being
