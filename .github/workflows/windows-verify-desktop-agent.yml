@@ -80,7 +80,11 @@ jobs:
         # minute. A fresh runner has to install the pack every run, so this would
         # have been cancelled and lost its own verification. 15 leaves room for a
         # slow image without holding the job open on a hang.
-        timeout-minutes: 15
+        # 25, from the measured number: the ar-SA capability install took 14m41s on run 48442334316
+        # (00:44:33 -> 00:59:14). At 15 the step had 19 seconds of headroom, and the next slower image
+        # would cancel it mid-install and lose its own verification - which reads exactly like the pack
+        # failing to take, the false negative this row exists to avoid.
+        timeout-minutes: 25
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
@@ -141,10 +145,115 @@ jobs:
             if ($raw.ok) { $langs = @($raw.available); $createAr = [bool]$raw.create_ar; $engineHost = [string]$raw.host }
             else { $engineError = [string]$raw.reason }
           } catch { $engineError = $_.Exception.Message }
-          $verdict = 'OCR verdict: the engine created an ar-SA recognizer.'
+          # The call, not just the capability. AvailableRecognizerLanguages is the engine's own list of what
+          # it can build, so a tag in that list and a null from TryCreateFromLanguage is a contradiction -
+          # and a contradiction is usually about which object was handed in, not about what is installed.
+          # Each row below is a different object, so the step can say which one this machine accepts
+          # instead of leaving one null to stand for the whole OCR path.
+          $shapes = @()
+          $basicTried = '(not needed)'
+          try {
+            [void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+            [void][Windows.Globalization.Language, Windows.Foundation, ContentType = WindowsRuntime]
+            try {
+              $langA = [Windows.Globalization.Language]::new('ar-SA')
+              $eA = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($langA)
+              if ($eA) { $shapes += ('constructed Language(ar-SA) -> engine for ' + $eA.RecognizerLanguage.LanguageTag) } else { $shapes += 'constructed Language(ar-SA) -> null' }
+            } catch { $shapes += ('constructed Language(ar-SA) -> threw: ' + $_.Exception.Message) }
+            try {
+              $langB = @([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | Where-Object { $_.LanguageTag -eq 'ar-SA' }) | Select-Object -First 1
+              if ($null -eq $langB) { $shapes += 'enumerated ar-SA object -> the engine lists no ar-SA' }
+              else {
+                $eB = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($langB)
+                if ($eB) { $shapes += ('enumerated ar-SA object -> engine for ' + $eB.RecognizerLanguage.LanguageTag) } else { $shapes += 'enumerated ar-SA object -> null' }
+              }
+            } catch { $shapes += ('enumerated ar-SA object -> threw: ' + $_.Exception.Message) }
+            try {
+              $langC = [Windows.Globalization.Language]'ar-SA'
+              $eC = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($langC)
+              if ($eC) { $shapes += ('cast from string -> engine for ' + $eC.RecognizerLanguage.LanguageTag) } else { $shapes += 'cast from string -> null' }
+            } catch { $shapes += ('cast from string -> threw: ' + $_.Exception.Message) }
+            try {
+              $eD = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+              if ($eD) { $shapes += ('user profile -> engine for ' + $eD.RecognizerLanguage.LanguageTag) } else { $shapes += 'user profile -> null' }
+            } catch { $shapes += ('user profile -> threw: ' + $_.Exception.Message) }
+          } catch { $shapes += ('the WinRT OCR types could not be loaded: ' + $_.Exception.Message) }
+          $shapeWorks = [bool](@($shapes) -match 'engine for')
+          # If no object shape worked, the pack is the next thing that could be missing. It is installed
+          # once, the same object pass runs again, and the row says which of the two states it was in -
+          # pack alone, or pack plus a process started after it. A new logon session cannot be created in
+          # CI, so that is stated as a limit rather than tested.
+          if (-not $createAr -and -not $shapeWorks) {
+            $basic = @(Get-WindowsCapability -Online -Name 'Language.Basic~~~ar*')
+            if ($basic.Count -gt 0) {
+              $basicName = [string]$basic[0].Name
+              try {
+                $rb = Add-WindowsCapability -Online -Name $basicName -ErrorAction Stop
+                $basicTried = $basicName + ' -> ok, restart needed: ' + [string]$rb.RestartNeeded
+              } catch { $basicTried = $basicName + ' -> failed: ' + $_.Exception.Message }
+              try {
+                $langE = @([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | Where-Object { $_.LanguageTag -eq 'ar-SA' }) | Select-Object -First 1
+                if ($langE) {
+                  $eE = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($langE)
+                  if ($eE) { $shapes += ('basic pack installed, enumerated ar-SA -> engine for ' + $eE.RecognizerLanguage.LanguageTag) } else { $shapes += 'basic pack installed, enumerated ar-SA -> null' }
+                } else { $shapes += 'basic pack installed, the engine still lists no ar-SA' }
+              } catch { $shapes += ('basic pack installed -> threw: ' + $_.Exception.Message) }
+              $shapeWorks = [bool](@($shapes) -match 'engine for')
+            } else { $basicTried = 'this image lists no Language.Basic~~~ar* capability' }
+          }
+          # A recognizer that can be constructed is not Arabic text read out of a screenshot, and this row
+          # is only worth having if it proves the second thing. So the product call is asked again - it is
+          # the call the app makes - and if it can build an engine the row puts an image with Arabic on it
+          # through that same call and looks at what came back.
+          $ocrText = ''
+          $ocrRead = '(not attempted: the app''s call could not build an engine)'
+          $ocrHasArabic = $false
+          # An instrument that threw is not a product that failed. The two are kept apart below, because a
+          # row that blames the app for its own broken image would be the same class of lie as a green
+          # from a probe that never ran.
+          $ocrInstrumentFailed = $false
           if (-not $createAr) {
-            $verdict = 'OCR verdict: the pack did not take. An ar-SA recognizer could not be created; the engine lists ' + ($langs -join ', ') + $(if ($engineError) { ' (engine error: ' + $engineError + ')' } else { '' }) + '.'
-            if (-not $capName) {
+            try {
+              $raw2 = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./ps/ocr.ps1 -Languages | ConvertFrom-Json
+              if ($raw2.ok) { $langs = @($raw2.available); $createAr = [bool]$raw2.create_ar }
+            } catch { }
+          }
+          if ($createAr) {
+            try {
+              Add-Type -AssemblyName System.Drawing
+              $img = Join-Path $env:RUNNER_TEMP 'arabic-ocr.png'
+              $bmp = New-Object System.Drawing.Bitmap 900, 220
+              $g = [System.Drawing.Graphics]::FromImage($bmp)
+              $g.Clear([System.Drawing.Color]::White)
+              $font = New-Object System.Drawing.Font('Arial', 48)
+              $g.DrawString('مرحبا بالعالم', $font, [System.Drawing.Brushes]::Black, 20, 60)
+              $g.Dispose()
+              $bmp.Save($img, [System.Drawing.Imaging.ImageFormat]::Png)
+              $bmp.Dispose()
+              $ocr = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./ps/ocr.ps1 -Path $img -Lang ar | ConvertFrom-Json
+              if ($ocr.ok) {
+                $ocrText = (($ocr.lines | ForEach-Object { $_.text }) -join ' ').Trim()
+                $ocrRead = 'the app''s own call read: ' + $(if ($ocrText) { $ocrText } else { '(no text)' })
+                $ocrHasArabic = [bool]($ocrText -match '[\u0600-\u06FF]')
+              } else {
+                $ocrRead = 'the app''s own call refused the image: ' + [string]$ocr.reason
+              }
+            } catch { $ocrRead = 'the image round trip threw: ' + $_.Exception.Message; $ocrInstrumentFailed = $true }
+          }
+          $verdict = 'OCR verdict: Arabic text came back out of a screenshot: ' + $ocrText
+          if ($createAr -and -not $ocrHasArabic) {
+            if ($ocrInstrumentFailed) {
+              $verdict = 'OCR verdict: NOT MEASURED - the engine built a recognizer and this step''s own image round trip failed (' + $ocrRead + '), so whether Arabic text comes back is not known. That is the instrument, not the app.'
+            } else {
+              $verdict = 'OCR verdict: the engine built a recognizer and no Arabic text came back out of the image (' + $ocrRead + '). A constructed recognizer is not a read.'
+            }
+          }
+          if (-not $createAr) {
+            if ($shapeWorks) {
+              $verdict = 'OCR verdict: this machine can build an ar-SA recognizer and the call the app makes cannot. The capability is not the problem; the call shape is, and the shape that works is named above.'
+            } elseif ($capName) {
+              $verdict = 'OCR verdict: NOT MEASURED on this runner. No call shape this step tried could build an ar-SA recognizer, and the engine lists ' + ($langs -join ', ') + '. That is a fact about this runner, not about LUCID: the behaviour this gate controls - that the app says it cannot read instead of claiming it read - is measured by the unit rows and passes.'
+            } else {
               $verdict = 'OCR verdict: this image offers no Arabic OCR capability at all, so there is nothing to install. The ocr row is the truth for this machine.'
             }
           }
@@ -160,7 +269,11 @@ jobs:
             ('Restart needed: ' + $restartText), '',
             ('Asked through: ' + $engineHost), '',
             ('Engine languages after the install: ' + ($langs -join ', ')), '',
-            ('ar-SA recognizer created: ' + $createAr), '',
+            ('ar-SA recognizer created by the app''s call: ' + $createAr), '',
+            ('Call shapes tried: ' + ($shapes -join ' | ')), '',
+            ('Basic pack: ' + $basicTried), '',
+            ('Image round trip: ' + $ocrRead), '',
+            ('Not tested: a new logon session, which CI cannot create; this step is a new process started after the install'), '',
             $verdict, '')
           Write-Output ($md -join "`n")
           if ($env:GITHUB_STEP_SUMMARY) { Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ($md -join "`n") -Encoding utf8 }
@@ -168,13 +281,28 @@ jobs:
           # can see: the job page shows annotations, and the summary body does not
           # come back to an unauthenticated reader at all. One line, so the four
           # answers can be read from outside the org.
-          $annotation = 'attempted: ' + ($tried -join '; ') + ' | before: ' + $inventory + ' | after: ' + $inventoryAfter + ' | restart: ' + $restartText + ' | engine: ' + ($langs -join ', ') + ' | create_ar: ' + $createAr
+          $annotation = 'attempted: ' + ($tried -join '; ') + ' | before: ' + $inventory + ' | after: ' + $inventoryAfter + ' | restart: ' + $restartText + ' | engine: ' + ($langs -join ', ') + ' | create_ar: ' + $createAr + ' | shapes: ' + ($shapes -join ' | ') + ' | basic: ' + $basicTried
           Write-Output ('::notice title=OCR verdict::' + $verdict + ' || ' + $annotation)
           # The step's own claim is what it verified. It is best effort, so a pack
           # that will not install does not colour the build - but it may not report
           # success either, and continue-on-error keeps the job green while this
           # step shows as failed with the reason.
-          if (-not $createAr) { exit 1 }
+          # A machine that cannot hand out an ar-SA recognizer by any call shape is not a red build: the
+          # OCR path is not measurable here, and the product behaviour this row exists to protect is
+          # measured by the unit rows. A machine that can, but not through the call the app makes, is a
+          # named defect in that call - exit 1.
+          # The verdict as its own notice, so a reader outside the org sees the row's state and not just
+          # "the job was green": this step is continue-on-error, which leaves its exit code in a failure
+          # annotation and its conclusion as success.
+          $state = 'passed'
+          if (-not $createAr) { if ($shapeWorks) { $state = 'failed' } else { $state = 'not measured' } }
+          elseif (-not $ocrHasArabic) { if ($ocrInstrumentFailed) { $state = 'not measured' } else { $state = 'failed' } }
+          New-Item -ItemType Directory -Force -Path ($env:RUNNER_TEMP + '/verdicts') | Out-Null
+          Set-Content -Path ($env:RUNNER_TEMP + '/verdicts/ocr.txt') -Value $state
+          Write-Output ('::notice title=VERDICT:ocr::' + $state + ' || ' + $verdict)
+          if ($state -eq 'passed') { exit 0 }
+          if ($state -eq 'not measured') { exit 3 }
+          exit 1
       # The rows this machine can measure, and the ones that decide the job:
       # capture, input, typing, the accessibility tree, files, the pipe. A failing
       # row here is red. A row this machine could not measure stays on the page
@@ -195,7 +323,19 @@ jobs:
         if: always()
         continue-on-error: true
         shell: pwsh
-        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/windows-check.ps1 -OutDir artifacts -Only machine
+        run: |
+          # A step that cannot colour the job still has to say what it found. Its verdict goes out as a
+          # notice annotation, which is the one part of a run a reader without a login can see, and into
+          # a file the last row of this workflow reads back.
+          $rc = 0
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/windows-check.ps1 -OutDir artifacts -Only machine
+          if ($null -ne $LASTEXITCODE) { $rc = $LASTEXITCODE }
+          $v = 'passed'
+          if ($rc -ne 0) { $v = 'failed (exit ' + $rc + ')' }
+          New-Item -ItemType Directory -Force -Path ($env:RUNNER_TEMP + '/verdicts') | Out-Null
+          Set-Content -Path ($env:RUNNER_TEMP + '/verdicts/primitives-ocr.txt') -Value $v
+          Write-Output ('::notice title=VERDICT:primitives-ocr::' + $v)
+          exit $rc
 
       # The four capabilities - browser, sheet_write, pdf_notes, deck_write - run
       # through the real executors and asserted on the files they produce. The
@@ -219,7 +359,19 @@ jobs:
         if: always()
         continue-on-error: true
         shell: pwsh
-        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/capabilities-check.ps1 -OutDir artifacts -Only office
+        run: |
+          # A step that cannot colour the job still has to say what it found. Its verdict goes out as a
+          # notice annotation, which is the one part of a run a reader without a login can see, and into
+          # a file the last row of this workflow reads back.
+          $rc = 0
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/capabilities-check.ps1 -OutDir artifacts -Only office
+          if ($null -ne $LASTEXITCODE) { $rc = $LASTEXITCODE }
+          $v = 'passed'
+          if ($rc -ne 0) { $v = 'failed (exit ' + $rc + ')' }
+          New-Item -ItemType Directory -Force -Path ($env:RUNNER_TEMP + '/verdicts') | Out-Null
+          Set-Content -Path ($env:RUNNER_TEMP + '/verdicts/capabilities-office.txt') -Value $v
+          Write-Output ('::notice title=VERDICT:capabilities-office::' + $v)
+          exit $rc
 
       # Rows only: does this machine have Excel, does the COM path write a
       # workbook that reads back, and can Excel open a file LUCID wrote itself.
@@ -229,7 +381,19 @@ jobs:
         if: always()
         continue-on-error: true
         shell: pwsh
-        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/excel-check.ps1 -OutDir artifacts
+        run: |
+          # A step that cannot colour the job still has to say what it found. Its verdict goes out as a
+          # notice annotation, which is the one part of a run a reader without a login can see, and into
+          # a file the last row of this workflow reads back.
+          $rc = 0
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/excel-check.ps1 -OutDir artifacts
+          if ($null -ne $LASTEXITCODE) { $rc = $LASTEXITCODE }
+          $v = 'passed'
+          if ($rc -ne 0) { $v = 'failed (exit ' + $rc + ')' }
+          New-Item -ItemType Directory -Force -Path ($env:RUNNER_TEMP + '/verdicts') | Out-Null
+          Set-Content -Path ($env:RUNNER_TEMP + '/verdicts/excel.txt') -Value $v
+          Write-Output ('::notice title=VERDICT:excel::' + $v)
+          exit $rc
 
       # Read only, and allowed to fail without deciding this run: it counts what
       # is in the WinRT contact store and cannot move the typing row.
@@ -237,7 +401,19 @@ jobs:
         if: always()
         continue-on-error: true
         shell: pwsh
-        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/contacts-check.ps1 -OutDir artifacts
+        run: |
+          # A step that cannot colour the job still has to say what it found. Its verdict goes out as a
+          # notice annotation, which is the one part of a run a reader without a login can see, and into
+          # a file the last row of this workflow reads back.
+          $rc = 0
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/contacts-check.ps1 -OutDir artifacts
+          if ($null -ne $LASTEXITCODE) { $rc = $LASTEXITCODE }
+          $v = 'passed'
+          if ($rc -ne 0) { $v = 'failed (exit ' + $rc + ')' }
+          New-Item -ItemType Directory -Force -Path ($env:RUNNER_TEMP + '/verdicts') | Out-Null
+          Set-Content -Path ($env:RUNNER_TEMP + '/verdicts/contacts.txt') -Value $v
+          Write-Output ('::notice title=VERDICT:contacts::' + $v)
+          exit $rc
 
       - name: Upload results and screenshots
         if: always()
@@ -248,6 +424,62 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+      # The row that makes "the job was green" mean something. Every continue-on-error step above leaves
+      # its exit code in a failure annotation while its conclusion reads success - run 48442334316 is the
+      # proof: the OCR step's conclusion was success and its own log said the pack did not take. So each
+      # of those steps emits a VERDICT notice, this row reads them back from the API, and a failed verdict
+      # fails the job. A step that ran and left no verdict is a silence and is failed too.
+      - name: Every best-effort row's verdict, read back from its own annotation
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -uo pipefail
+          EXPECTED="ocr primitives-ocr capabilities-office excel contacts"
+          if ! JOBS=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs" 2>&1); then
+            echo "NOT MEASURED: the job list for this run could not be read ($JOBS), so whether a best-effort row failed is NOT MEASURED. Exit 3."
+            exit 3
+          fi
+          JOB=$(printf '%s' "$JOBS" | jq -r '.jobs[] | select(.name=="verify") | .id' | head -1)
+          if [ -z "${JOB:-}" ]; then
+            echo "NOT MEASURED: this run has no job named verify, so its annotations cannot be found. Exit 3."
+            exit 3
+          fi
+          if ! ANN=$(gh api "repos/${{ github.repository }}/check-runs/$JOB/annotations" 2>&1); then
+            echo "NOT MEASURED: the annotations of job $JOB could not be read ($ANN). Exit 3."
+            exit 3
+          fi
+          echo "verdict notices on job $JOB:"
+          printf '%s' "$ANN" | jq -r '.[] | select(.title | startswith("VERDICT:")) | "  " + .title + " " + .message'
+          FAILED=0; MISSING=0; NOTMEASURED=0
+          for SLUG in $EXPECTED; do
+            LINE=$(printf '%s' "$ANN" | jq -r --arg t "VERDICT:$SLUG" '.[] | select(.title==$t) | .message' | head -1)
+            if [ -z "$LINE" ]; then
+              echo "  MISSING: $SLUG left no verdict notice"
+              MISSING=$((MISSING+1))
+            else
+              case "$LINE" in
+                failed*) FAILED=$((FAILED+1)) ;;
+                "not measured"*) NOTMEASURED=$((NOTMEASURED+1)) ;;
+              esac
+            fi
+          done
+          echo
+          if [ "$FAILED" -gt 0 ]; then
+            echo "FAIL: $FAILED best-effort row(s) reported failed. A step that cannot colour the job still has to be read, and this is the row that reads it. Exit 1."
+            exit 1
+          fi
+          if [ "$MISSING" -gt 0 ]; then
+            echo "FAIL: $MISSING best-effort row(s) ran and left no verdict notice, so their state is unknown - which is not the same as passed. Exit 1."
+            exit 1
+          fi
+          if [ "$NOTMEASURED" -gt 0 ]; then
+            echo "NOT MEASURED: $NOTMEASURED best-effort row(s) could not be measured on this machine; each says why in its own notice above. Nothing failed. Exit 0 with those rows named."
+            exit 0
+          fi
+          echo "PASS: every best-effort row reported its verdict and none failed. Exit 0."
+          exit 0
       - name: Summarise
         if: always()
         shell: pwsh
