@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 set -e
+# Every value read out of a JSON file on a Windows runner ends its line with CRLF, and a path, a tag or a
+# hash with a trailing carriage return is not that path, tag or hash: a check that compared one read that
+# way reported 260 files missing from a tarball that held every one of them (run 48573182999). One reader,
+# used everywhere, so the class cannot come back one call site at a time.
+jqr() { jq -r "$@" | tr -d '\r'; }
+
 cp -r lucid-desk-src work
 # The desk agent is what actually operates the machine, and the shell spawns it from resources/agent
 # (agent-client.js agentEntry). The payload's package.json, copied below, carries the extraResources
@@ -19,11 +25,11 @@ test -f work/agent/src/index.js || { echo "FAIL: work/agent/src/index.js is miss
 # Take the verified v73 payload from its own release and prove the bytes before packaging.
 MANIFEST="$PAYLOAD_TAG"
 curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "https://github.com/$REPO/releases/download/$MANIFEST/lucid-payload-manifest.json"
-_jq_payload_tag="$(jq -r .payload_tag /tmp/manifest.json || true)"
+_jq_payload_tag="$(jqr .payload_tag /tmp/manifest.json || true)"
 [ -n "${_jq_payload_tag}" ] || { echo "FAIL: nothing was compared: jq printed nothing for /tmp/manifest.json"; exit 1; }
 test "$_jq_payload_tag" = "$MANIFEST" || { echo "FAIL: the manifest does not belong to $MANIFEST"; exit 1; }
-DESK_NAME=$(jq -r '.assets.desktop.name' /tmp/manifest.json)
-DESK_SHA=$(jq -r '.assets.desktop.sha256' /tmp/manifest.json)
+DESK_NAME=$(jqr '.assets.desktop.name' /tmp/manifest.json)
+DESK_SHA=$(jqr '.assets.desktop.sha256' /tmp/manifest.json)
 curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz "https://github.com/$REPO/releases/download/$MANIFEST/$DESK_NAME"
 echo "payload: $DESK_NAME expected sha256 $DESK_SHA"
 _got_tmp_payload_tar_gz="$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1 || true)"
@@ -35,7 +41,7 @@ rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p && rm 
 # cut with, and its own version is checked against the version input. The branch supplies only the icons.
 cp /tmp/p/package.json work/package.json
 _got_work_package_json="$(sha256sum work/package.json | cut -d' ' -f1 || true)"
-_want_work_package_json="$(jq -r '.desktop_files["package.json"]' /tmp/manifest.json || true)"
+_want_work_package_json="$(jqr '.desktop_files["package.json"]' /tmp/manifest.json || true)"
 [ -n "${_got_work_package_json}" ] || { echo "FAIL: nothing was compared: work/package.json gave no hash (it was missing or unreadable)"; exit 1; }
 [ -n "${_want_work_package_json}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for work/package.json"; exit 1; }
 test "$_got_work_package_json" = "$_want_work_package_json" || { echo "FAIL: work/package.json is not the payload's package.json"; exit 1; }
@@ -47,52 +53,52 @@ test "$_ver_lucid_build_linux" = "$VERSION" || { echo "FAIL: the payload's packa
 # hooks lives in main.js; a shell taken from the gate branch would ship the ungated one.
 cp /tmp/p/main.js work/main.js && cp /tmp/p/preload.js work/preload.js
 _got_work_main_js="$(sha256sum work/main.js | cut -d' ' -f1 || true)"
-_want_work_main_js="$(jq -r '.desktop_files["main.js"]' /tmp/manifest.json || true)"
+_want_work_main_js="$(jqr '.desktop_files["main.js"]' /tmp/manifest.json || true)"
 [ -n "${_got_work_main_js}" ] || { echo "FAIL: nothing was compared: work/main.js gave no hash (it was missing or unreadable)"; exit 1; }
 [ -n "${_want_work_main_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for work/main.js"; exit 1; }
 test "$_got_work_main_js" = "$_want_work_main_js" || { echo "FAIL: work/main.js is not the gated shell from the payload"; exit 1; }
 _got_work_preload_js="$(sha256sum work/preload.js | cut -d' ' -f1 || true)"
-_want_work_preload_js="$(jq -r '.desktop_files["preload.js"]' /tmp/manifest.json || true)"
+_want_work_preload_js="$(jqr '.desktop_files["preload.js"]' /tmp/manifest.json || true)"
 [ -n "${_got_work_preload_js}" ] || { echo "FAIL: nothing was compared: work/preload.js gave no hash (it was missing or unreadable)"; exit 1; }
 [ -n "${_want_work_preload_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for work/preload.js"; exit 1; }
 test "$_got_work_preload_js" = "$_want_work_preload_js" || { echo "FAIL: work/preload.js is not the payload preload"; exit 1; }
 grep -q "app.isPackaged === true" work/main.js || { echo "FAIL: the shell carries no isPackaged gate"; exit 1; }
 _got_work_www_index_html="$(sha256sum work/www/index.html | cut -d' ' -f1 || true)"
-_want_work_www_index_html="$(jq -r '.desktop_files["www/index.html"]' /tmp/manifest.json || true)"
+_want_work_www_index_html="$(jqr '.desktop_files["www/index.html"]' /tmp/manifest.json || true)"
 [ -n "${_got_work_www_index_html}" ] || { echo "FAIL: nothing was compared: work/www/index.html gave no hash (it was missing or unreadable)"; exit 1; }
 [ -n "${_want_work_www_index_html}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for work/www/index.html"; exit 1; }
 test "$_got_work_www_index_html" = "$_want_work_www_index_html" || { echo "FAIL: payload index.html is not the expected payload"; exit 1; }
 _got_work_www_app_js="$(sha256sum work/www/app.js | cut -d' ' -f1 || true)"
-_want_work_www_app_js="$(jq -r '.desktop_files["www/app.js"]' /tmp/manifest.json || true)"
+_want_work_www_app_js="$(jqr '.desktop_files["www/app.js"]' /tmp/manifest.json || true)"
 [ -n "${_got_work_www_app_js}" ] || { echo "FAIL: nothing was compared: work/www/app.js gave no hash (it was missing or unreadable)"; exit 1; }
 [ -n "${_want_work_www_app_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for work/www/app.js"; exit 1; }
 test "$_got_work_www_app_js" = "$_want_work_www_app_js" || { echo "FAIL: payload app.js is not the expected payload"; exit 1; }
 _got_work_www_styles_css="$(sha256sum work/www/styles.css | cut -d' ' -f1 || true)"
-_want_work_www_styles_css="$(jq -r '.desktop_files["www/styles.css"]' /tmp/manifest.json || true)"
+_want_work_www_styles_css="$(jqr '.desktop_files["www/styles.css"]' /tmp/manifest.json || true)"
 [ -n "${_got_work_www_styles_css}" ] || { echo "FAIL: nothing was compared: work/www/styles.css gave no hash (it was missing or unreadable)"; exit 1; }
 [ -n "${_want_work_www_styles_css}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for work/www/styles.css"; exit 1; }
 test "$_got_work_www_styles_css" = "$_want_work_www_styles_css" || { echo "FAIL: payload styles.css is not the v73 payload"; exit 1; }
 _got_work_www_lucid_device_js="$(sha256sum work/www/lucid-device.js | cut -d' ' -f1 || true)"
-_want_work_www_lucid_device_js="$(jq -r '.desktop_files["www/lucid-device.js"]' /tmp/manifest.json || true)"
+_want_work_www_lucid_device_js="$(jqr '.desktop_files["www/lucid-device.js"]' /tmp/manifest.json || true)"
 [ -n "${_got_work_www_lucid_device_js}" ] || { echo "FAIL: nothing was compared: work/www/lucid-device.js gave no hash (it was missing or unreadable)"; exit 1; }
 [ -n "${_want_work_www_lucid_device_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for work/www/lucid-device.js"; exit 1; }
 test "$_got_work_www_lucid_device_js" = "$_want_work_www_lucid_device_js" || { echo "FAIL: payload lucid-device.js is not the v73 payload"; exit 1; }
 test "$(grep -c 'ab-dot' work/www/lucid-device.js)" -ge 1 || { echo "FAIL: the payload device file carries no ab-dot: the window dots are not in this build"; exit 1; }
 _got_work_www_sw_js="$(sha256sum work/www/sw.js | cut -d' ' -f1 || true)"
-_want_work_www_sw_js="$(jq -r '.desktop_files["www/sw.js"]' /tmp/manifest.json || true)"
+_want_work_www_sw_js="$(jqr '.desktop_files["www/sw.js"]' /tmp/manifest.json || true)"
 [ -n "${_got_work_www_sw_js}" ] || { echo "FAIL: nothing was compared: work/www/sw.js gave no hash (it was missing or unreadable)"; exit 1; }
 [ -n "${_want_work_www_sw_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for work/www/sw.js"; exit 1; }
 test "$_got_work_www_sw_js" = "$_want_work_www_sw_js" || { echo "FAIL: payload sw.js is not the v73 payload"; exit 1; }
 _got_work_www_i18n_js="$(sha256sum work/www/i18n.js | cut -d' ' -f1 || true)"
-_want_work_www_i18n_js="$(jq -r '.desktop_files["www/i18n.js"]' /tmp/manifest.json || true)"
+_want_work_www_i18n_js="$(jqr '.desktop_files["www/i18n.js"]' /tmp/manifest.json || true)"
 [ -n "${_got_work_www_i18n_js}" ] || { echo "FAIL: nothing was compared: work/www/i18n.js gave no hash (it was missing or unreadable)"; exit 1; }
 [ -n "${_want_work_www_i18n_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for work/www/i18n.js"; exit 1; }
 test "$_got_work_www_i18n_js" = "$_want_work_www_i18n_js" || { echo "FAIL: payload i18n.js is not the v73 payload"; exit 1; }
 # The three trees must be the same bytes. LUCID's app trees were synced by copying only the
 # files that changed and drifted: the v64 cut regressed 97 files to pre-rename copies while the
 # web tree was current. A name-level comparison would not have said so; this one does.
-WEB_NAME=$(jq -r '.assets.web.name' /tmp/manifest.json)
-WEB_SHA=$(jq -r '.assets.web.sha256' /tmp/manifest.json)
+WEB_NAME=$(jqr '.assets.web.name' /tmp/manifest.json)
+WEB_SHA=$(jqr '.assets.web.sha256' /tmp/manifest.json)
 curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/webpayload.tar.gz "https://github.com/$REPO/releases/download/$MANIFEST/$WEB_NAME"
 _got_tmp_webpayload_tar_gz="$(sha256sum /tmp/webpayload.tar.gz | cut -d' ' -f1 || true)"
 [ -n "${_got_tmp_webpayload_tar_gz}" ] || { echo "FAIL: nothing was compared: /tmp/webpayload.tar.gz gave no hash (it was missing or unreadable)"; exit 1; }
@@ -200,22 +206,22 @@ echo "READBACK linux app=$APPV web=$WEBV datum_files=$DAT"
 grep -qF "const C = \"$WEB\"" rb/www/sw.js
 grep -rq DATUM rb/www
 _got_rb_www_index_html="$(sha256sum rb/www/index.html | cut -d' ' -f1 || true)"
-_want_rb_www_index_html="$(jq -r '.desktop_files["www/index.html"]' /tmp/manifest.json || true)"
+_want_rb_www_index_html="$(jqr '.desktop_files["www/index.html"]' /tmp/manifest.json || true)"
 [ -n "${_got_rb_www_index_html}" ] || { echo "FAIL: nothing was compared: rb/www/index.html gave no hash (it was missing or unreadable)"; exit 1; }
 [ -n "${_want_rb_www_index_html}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for rb/www/index.html"; exit 1; }
 test "$_got_rb_www_index_html" = "$_want_rb_www_index_html" || { echo "FAIL: packaged index.html is not the expected payload"; exit 1; }
 _got_rb_www_app_js="$(sha256sum rb/www/app.js | cut -d' ' -f1 || true)"
-_want_rb_www_app_js="$(jq -r '.desktop_files["www/app.js"]' /tmp/manifest.json || true)"
+_want_rb_www_app_js="$(jqr '.desktop_files["www/app.js"]' /tmp/manifest.json || true)"
 [ -n "${_got_rb_www_app_js}" ] || { echo "FAIL: nothing was compared: rb/www/app.js gave no hash (it was missing or unreadable)"; exit 1; }
 [ -n "${_want_rb_www_app_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for rb/www/app.js"; exit 1; }
 test "$_got_rb_www_app_js" = "$_want_rb_www_app_js" || { echo "FAIL: packaged app.js is not the expected payload"; exit 1; }
 _got_rb_www_styles_css="$(sha256sum rb/www/styles.css | cut -d' ' -f1 || true)"
-_want_rb_www_styles_css="$(jq -r '.desktop_files["www/styles.css"]' /tmp/manifest.json || true)"
+_want_rb_www_styles_css="$(jqr '.desktop_files["www/styles.css"]' /tmp/manifest.json || true)"
 [ -n "${_got_rb_www_styles_css}" ] || { echo "FAIL: nothing was compared: rb/www/styles.css gave no hash (it was missing or unreadable)"; exit 1; }
 [ -n "${_want_rb_www_styles_css}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for rb/www/styles.css"; exit 1; }
 test "$_got_rb_www_styles_css" = "$_want_rb_www_styles_css" || { echo "FAIL: packaged styles.css is not the v73 payload"; exit 1; }
 _got_rb_www_lucid_device_js="$(sha256sum rb/www/lucid-device.js | cut -d' ' -f1 || true)"
-_want_rb_www_lucid_device_js="$(jq -r '.desktop_files["www/lucid-device.js"]' /tmp/manifest.json || true)"
+_want_rb_www_lucid_device_js="$(jqr '.desktop_files["www/lucid-device.js"]' /tmp/manifest.json || true)"
 [ -n "${_got_rb_www_lucid_device_js}" ] || { echo "FAIL: nothing was compared: rb/www/lucid-device.js gave no hash (it was missing or unreadable)"; exit 1; }
 [ -n "${_want_rb_www_lucid_device_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for rb/www/lucid-device.js"; exit 1; }
 test "$_got_rb_www_lucid_device_js" = "$_want_rb_www_lucid_device_js" || { echo "FAIL: packaged lucid-device.js is not the v73 payload"; exit 1; }
