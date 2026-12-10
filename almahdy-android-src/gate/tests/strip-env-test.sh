@@ -19,8 +19,11 @@ chmod +x "$TMP/python3"
 awk '/^set \+e$/{buf=""; grab=1} grab{buf=buf $0 "\n"} /^SECOND_VERDICT=/{if(grab){print buf; grab=0}}' "$SRC" > "$TMP/block.sh"
 [ -s "$TMP/block.sh" ] || { echo "FAIL: the second strip's block was not found in $SRC"; exit 1; }
 
+# OPENING_DECLARED_DP is set here exactly as the run sets it, and OPENING_MARK_DECLARED_DP is NOT
+# pre-set: run 48477225659 died at this line with "OPENING_MARK_DECLARED_DP: unbound variable" because
+# the block read the variable it was assigning, and a test that pre-set it could not see that.
 OUT=$(SECOND_CAP=1 SECOND_REVEAL=2247 FIRSTFRAME2_MS=137 COVER_FADE2= COVER_GONE2= \
-      OPENING_MARK_DECLARED_DP=72.3 PATH="$TMP:$PATH" \
+      OPENING_DECLARED_DP=72.3 PATH="$TMP:$PATH" \
       bash -c 'set -uo pipefail; adb() { case "$1" in shell) echo "Physical density: 480";; esac; }
                eval "$(cat '"$TMP"'/block.sh)"' 2>&1)
 printf '%s\n' "$OUT" | sed 's/^/  as it stands: /'
