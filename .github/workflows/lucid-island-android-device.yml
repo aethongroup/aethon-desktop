@@ -1,0 +1,79 @@
+name: LUCID Island Android device gate
+
+# Dispatch only. An overlay has to render over another app on a real Android runtime before anything is
+# claimed about it, and a JVM unit test cannot see a window. The APK is named by URL and pinned by
+# sha256, so what this run installs is exactly what was handed over.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: 'URL of the APK to install (a release asset; unpublished bytes are fine)'
+        required: true
+        type: string
+      want_sha256:
+        description: 'sha256 the downloaded APK must have'
+        required: true
+        type: string
+      api_level:
+        description: 'API level of the emulator'
+        required: false
+        default: '33'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lucid-island-android-device
+  cancel-in-progress: false
+
+jobs:
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the APK the way a phone would, and prove its bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="${{ inputs.apk_url }}"
+          NAME=$(basename "${URL%%\?*}")
+          CODE=$(curl -sSL -o "$NAME" -w '%{http_code}' "$URL" || true)
+          echo "download: HTTP $CODE from $URL"
+          [ "$CODE" = "200" ] || { echo "FAIL: the URL answered $CODE, so there is nothing to install"; exit 1; }
+          GOT=$(sha256sum "$NAME" | cut -d' ' -f1)
+          echo "apk: $NAME $(stat -c%s "$NAME") bytes sha256 $GOT"
+          WANT="${{ inputs.want_sha256 }}"
+          [ "$GOT" = "$WANT" ] || { echo "FAIL: the APK is $GOT and the dispatch pinned $WANT, so this run would measure different bytes"; exit 1; }
+          echo "PASS: the APK is the one the dispatch pinned ($WANT)"
+
+      - name: Pillow, for the rows that have to read the pill out of a screenshot
+        shell: bash
+        run: |
+          python3 -m pip install --quiet --disable-pip-version-check pillow \
+            || python3 -m pip install --quiet --break-system-packages pillow
+          python3 -c 'from PIL import Image; print("pillow ready")'
+
+      - name: Install, open and walk the ten rows
+        uses: ./.github/actions/android-emu
+        with:
+          script: bash lucid-android-gate/device.sh
+          api-level: ${{ inputs.api_level }}
+
+      # The frames are the evidence for rows 4, 5, 7 and 8: what the pill looked like over another app,
+      # and what it did during a countdown. An artifact in a public repository is downloadable by anyone,
+      # so this is a 90-day artifact on a candidate run and nothing is published from it.
+      - name: Upload the frames and the page dumps
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lucid-island-device-frames
+          path: |
+            ev/*.png
+            ev/*.xml
+            ev/windows.txt
+            ev/*.log
+          if-no-files-found: warn
+          retention-days: 90
