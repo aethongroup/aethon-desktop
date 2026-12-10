@@ -244,7 +244,11 @@ def main(argv):
     if '--baseline' in argv:
         path = argv[argv.index('--baseline') + 1]
         base = baseline_compare(findings, path, '--write' in argv)
-        return rc if rc == 3 else max(rc, base)
+        # With a baseline, the findings themselves are the frozen debt and are not a failure: the exit code
+        # is the baseline comparison's, plus 3 for a repository that could not be read. The first version
+        # returned max(rc, base), and since rc is 1 whenever any finding exists, a PASS against the baseline
+        # still exited 1 - the job went red on a green result three times before I read the log.
+        return 3 if rc == 3 else base
     return rc
 
 
