@@ -1,0 +1,6 @@
+{
+  "_note": "The gate exit codes, in one place, so a gate cannot invent its own number. 0 pass, 1 a measured failure, 3 could-not-run (the run did not measure, so it is neither a pass nor a verdict on the app). Read by tools/gate/verdict.sh for shell gates and by tools/gate/verdict.py for python gates, from these same bytes - a second copy of a number is a second answer. 2 is deliberately absent: it is the argument-error convention (usage, a missing input) and belongs to the caller, not to a verdict. Absence of this file is a failure, never a default.",
+  "pass": 0,
+  "fail": 1,
+  "could_not_run": 3
+}
