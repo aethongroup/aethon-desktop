@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="splash_bg">#f4efe8</color>
+    <!-- The colour the platform draws the starting window on, in EVERY configuration.
+         This is the app's own colour, so the phone's light/dark setting is not an input to it:
+         a launch surface that follows the phone is the app agreeing with the phone about its own
+         appearance, and it is what made the hand-over change colour (run 48562014066: the platform
+         drew #f4efe8 while the app's own opening was #12161b, on a phone set to light). values-night
+         declares the same colour on purpose - the two files exist so that a reader can see this is a
+         decision and not an omission.
+         What this cannot do: follow HIS light mode, which lives in the page's state and not in a
+         resource. His light mode changes the app's content, and the launch surface stays the shop's
+         colour; the page fades from the launch colour into his theme once the card is on screen. -->
+    <color name="splash_bg">#12161b</color>
 </resources>
