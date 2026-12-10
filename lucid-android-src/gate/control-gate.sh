@@ -172,9 +172,12 @@ tap_label() { # [--optional] label
   label="$1"
   for i in 1 2 3 4; do
     if dump_ui "$OUT/ui-$i.xml"; then
-      xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-$i.xml" "$label" 2>/dev/null)
+      xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-$i.xml" "$label" 2>"$OUT/tap-$i.txt")
       if [ -n "${xy:-}" ]; then
-        note "tapping '$label' at $xy"
+        # The rect travels with the tap. Without it a line that says "tapping Stop" cannot be checked
+        # against what was under the finger, and run 48359239580 is what that costs: it tapped the
+        # Start button while the log said Stop.
+        note "tapping '$label' at $xy ($(tr -d '\n' < "$OUT/tap-$i.txt"))"
         adb_t shell input tap $xy
         return 0
       fi
@@ -273,14 +276,14 @@ open_panel() {
         # A dialog that stays on screen makes every later step unreadable, which is how one ANR became
         # a dozen failures. Wait keeps the process alive, so the run can still measure what it came to
         # measure; the ANR itself is recorded here as its own failure and never as a panel state.
-        xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-dialog.xml" "Wait" 2>/dev/null)
-        if [ -n "${xy:-}" ]; then adb_t shell input tap $xy; note "tapped Wait on the ANR dialog so the rest of the run could still be measured"; sleep 3; fi
+        xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-dialog.xml" "Wait" 2>"$OUT/tap-wait.txt")
+        if [ -n "${xy:-}" ]; then adb_t shell input tap $xy; note "tapped Wait at $xy ($(tr -d '\n' < "$OUT/tap-wait.txt")) on the ANR dialog so the rest of the run could still be measured"; sleep 3; fi
         fail "the app is not responding (a system ANR dialog was in front of the panel); the dialog was dismissed with Wait so the run continued (trace: $OUT/anr-trace.txt)"
         ;;
       *"Allow LUCID to send you notifications"*)
         note "a notification-permission dialog is on screen; answering it"
-        xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-dialog.xml" "Allow" 2>/dev/null)
-        [ -n "${xy:-}" ] && adb_t shell input tap $xy
+        xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-dialog.xml" "Allow" 2>"$OUT/tap-allow.txt")
+        if [ -n "${xy:-}" ]; then adb_t shell input tap $xy; note "tapped Allow at $xy ($(tr -d '\n' < "$OUT/tap-allow.txt")) on the notification dialog"; fi
         sleep 2 ;;
     esac
   fi
