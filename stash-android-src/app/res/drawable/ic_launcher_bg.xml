@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shape only: the adaptive background is nothing, so no plate sits under the mark. -->
+<!-- The plate the mark sits on. The sheet's pick is the light-surface rendering, and the mark is a
+     mid green (#148F59), which needs a surface under it to hold on a dark wallpaper: 4.6:1 against
+     this plate. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-  <solid android:color="@android:color/transparent"/>
+  <solid android:color="#FAFCFB"/>
 </shape>

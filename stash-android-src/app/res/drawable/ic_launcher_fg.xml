@@ -1,15 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The mark alone: mint fill, dark green rim, so it reads on any wallpaper.
-     Rim #0B5C43, fill #38F5A6: 16.5:1 on white, 11.3:1 on near-black, 3.2:1 on mid grey. -->
+<!-- STASH's mark: a ring with progress and the arrow inside it, design 5 of the icon sheet.
+     Drawn on the sheet's own 512-unit grid and scaled to the 108dp adaptive canvas, so the ring is
+     61.6dp across and sits inside the 72dp safe circle that every launcher mask keeps.
+     Ring and arrow #148F59 on the light plate; the tail is the same faint arc the sheet drew, the
+     part of the circle the download has not reached. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-  <group android:scaleX="1.45" android:scaleY="1.45" android:pivotX="54" android:pivotY="54">
-    <path android:fillColor="#38F5A6" android:strokeColor="#0B5C43" android:strokeWidth="3.6"
-        android:strokeLineJoin="round"
-        android:pathData="M50,32h8v20.6l7.4,-7.4l5.7,5.7L54,68.1L36.9,51l5.7,-5.7L50,52.6z"/>
-    <path android:fillColor="#38F5A6" android:strokeColor="#0B5C43" android:strokeWidth="3.6"
-        android:strokeLineJoin="round"
-        android:pathData="M34,72h40v7H34z"/>
+  <group android:scaleX="0.2109375" android:scaleY="0.2109375">
+    <!-- the ring: -90 deg to 220 deg of a circle of radius 146 about (256,256) -->
+    <path android:strokeColor="#148F59" android:strokeWidth="26" android:fillColor="#00000000"
+        android:pathData="M256,110 A146,146 0 1 1 144.2,162.1"/>
+    <!-- the part still to come: 220 deg to 270 deg, black at 15% -->
+    <path android:strokeColor="#26000000" android:strokeWidth="26" android:fillColor="#00000000"
+        android:pathData="M144.2,162.1 A146,146 0 0 1 256,110"/>
+    <!-- the arrow: arrow_down(256, 170, 350, 92) -->
+    <path android:fillColor="#148F59"
+        android:pathData="M210,170 L302,170 L302,263 L343,263 L256,350 L169,263 L210,263 Z"/>
   </group>
 </vector>
