@@ -215,7 +215,13 @@ jobs:
           # indistinguishable, and the next job cannot tell which one it was handed.
           jq -e '.site_url_at_pack | type == "string" and length > 0' "dist/payload/$MANIFEST" > /dev/null \
             || { echo "FAIL: the manifest did not keep site_url_at_pack"; exit 1; }
-          echo "packed against $SITE, which was serving $SITE_BUILD_AT_PACK" 
+          echo "packed against $SITE, which was serving $SITE_BUILD_AT_PACK"
+          # The payload's own record, in one place every product writes the same way: the version, the web
+          # build, and a digest over the payload's own asset lines. It travels as an asset beside the
+          # manifest so the next release can be held to it, and it refuses to record a payload with no
+          # version - a payload with no version cannot be compared with the one before it.
+          bash tools/release/payload-provenance.sh record --manifest "dist/payload/$MANIFEST" --out dist/payload/payload.json
+          bash tools/release/payload-provenance.sh stamp --payload dist/payload/payload.json | tee dist/payload/payload.stamp.txt
 
       - name: Preview packs stop here, and hand the payload over as an artifact
         # Nothing is published: a preview payload exists to be built against and measured, and it must
@@ -228,6 +234,27 @@ jobs:
           path: dist/payload
           retention-days: 7
 
+      - name: The payload may not move under a version that did not
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -e
+          # Every APK carries its own copy of this payload, and the updater compares one string - the
+          # feed's version against the app's own. So a payload that changes while the version stands still
+          # never reaches an installed phone, and a version that moves on the same bytes is a label, not a
+          # build. The rule is tools/release/payload-provenance.sh: 0 allowed, 1 refused with the reason
+          # named, 3 nothing compared. A preview pack is not published and is not guarded here.
+          if [ -n "${{ inputs.site }}" ]; then echo "preview pack: nothing is published, so there is no previous release to hold it to"; exit 0; fi
+          PREV=$(bash tools/release/payload-provenance.sh previous --tag "${{ inputs.tag }}" --repo "${{ github.repository }}")
+          if [ -z "$PREV" ]; then
+            bash tools/release/payload-provenance.sh guard --current dist/payload/payload.json
+            exit 0
+          fi
+          echo "the payload release before ${{ inputs.tag }} is $PREV"
+          bash tools/release/payload-provenance.sh fetch --tag "$PREV" --repo "${{ github.repository }}" --out /tmp/previous-payload.json
+          bash tools/release/payload-provenance.sh guard --current dist/payload/payload.json --previous /tmp/previous-payload.json
+
       - name: Publish it
         shell: bash
         env:
@@ -238,12 +265,19 @@ jobs:
           # protection is this refusal, not a skipped `if:`.
           if [ -n "${{ inputs.site }}" ]; then echo "::error::PREVIEW PACK REACHED A PUBLISH STEP - a payload measured against a preview site must never be published; a guard was removed from this workflow"; exit 1; fi
           cd dist/payload
+          # The stamp is the same sentence the payload record carries, written into the release body, so
+          # the release page and the record say one thing rather than two that resemble each other.
+          {
+            echo "Payload for $PRODUCT ${{ inputs.version }}, packed from $WEBDIR in this repo."
+            echo
+            echo "Two numbers: the tag ${{ inputs.tag }} is a counter, and the web build inside is the manifest's web_build. The manifest also records site_build_at_pack, the build $SITE was serving when this was packed, which is what the APK job holds this payload to."
+            echo
+            cat payload.stamp.txt
+          } > notes.txt
           gh release create "${{ inputs.tag }}" --repo "${{ github.repository }}" \
             --title "$PRODUCT payload ${{ inputs.tag }}" \
-            --notes "Payload for $PRODUCT ${{ inputs.version }}, packed from $WEBDIR in this repo.
-
-          Two numbers: the tag ${{ inputs.tag }} is a counter, and the web build inside is the manifest's web_build. The manifest also records site_build_at_pack, the build $SITE was serving when this was packed, which is what the APK job holds this payload to." \
-            *.tar.gz *.zip "$MANIFEST"
+            --notes-file notes.txt \
+            *.tar.gz *.zip "$MANIFEST" payload.json payload.stamp.txt
 
       - name: Published means the assets read back, not that the upload returned
         shell: bash

@@ -62,6 +62,10 @@ rule "published-bytes.sh self-test" bash tools/release/published-bytes.sh --self
 # A wrong versionCode is the mistake that bites silently: Android refuses to install an update whose code
 # is not higher. The equal case is the one a re-run hits, and it is planted here.
 rule "versioncode-floor.sh self-test" bash tools/release/versioncode-floor.sh --self-test
+# One version mechanism for every product: the payload digest moves with the payload bytes, and a payload
+# that moved under an unchanged version is refused with the reason named - the failure that keeps a newer
+# payload from ever reaching an installed phone. Planted here, including the both-moved and first-release cases.
+rule "payload-provenance.sh self-test" bash tools/release/payload-provenance.sh --self-test
 
 say ""
 # The queue, per product. A number that shrinks in front of whoever reads it is the difference between a
