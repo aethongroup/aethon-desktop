@@ -1,51 +1,13 @@
-<!doctype html>
-<html lang="en" dir="ltr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex">
-<title>404 - Forge by DATUM</title>
-<!-- One page, two languages, no requests. This file exists so Pages stops answering every unknown path with
-     the app: a top-level 404.html turns a missing file or a mistyped link into a loud 404 instead of a 200
-     that hands someone the home page. Nothing here loads anything from the network. -->
-<style>
-  :root { color-scheme: dark; }
-  html, body { margin: 0; height: 100%; background: #121413; color: #e7eae4; }
-  body {
-    display: flex; align-items: center; justify-content: center; padding: 24px;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  }
-  main { width: 100%; max-width: 420px; text-align: center; }
-  .mark { width: 44px; height: 44px; margin: 0 auto 18px; display: block; color: #a3e635; }
-  .code { font-size: 64px; line-height: 1; font-weight: 700; letter-spacing: -2px; color: #a3e635; margin: 0 0 10px; }
-  h1 { font-size: 19px; font-weight: 600; margin: 0 0 8px; }
-  p { font-size: 14px; line-height: 1.55; color: #9aa39a; margin: 0 0 22px; }
-  .ar { direction: rtl; text-align: right; border-top: 1px solid #242a24; padding-top: 18px; margin-top: 4px; }
-  .ar h1 { font-size: 18px; }
-  .ar p { margin-bottom: 0; }
-  a.home {
-    display: inline-block; padding: 12px 20px; border-radius: 10px; text-decoration: none;
-    background: #a3e635; color: #10120f; font-weight: 650; font-size: 15px;
-  }
-  a.home:focus-visible { outline: 2px solid #a3e635; outline-offset: 3px; }
-  @media (prefers-color-scheme: light) {
-    html, body { background: #f6f7f3; color: #14170f; }
-    p { color: #5b635a; }
-    .ar { border-top-color: #dcded6; }
-  }
-</style>
-</head>
-<body>
-<main>
-  <img class="mark" src="/forge-mark.png" width="44" height="44" alt="">
-  <p class="code">404</p>
-  <h1>This page is not here</h1>
-  <p>The link is wrong or the file was moved. Forge itself is fine.</p>
-  <a class="home" href="/">Open Forge</a>
-  <div class="ar" lang="ar" dir="rtl">
-    <h1>هذه الصفحة غير موجودة</h1>
-    <p>الرابط غير صحيح أو تم نقل الملف. تطبيق فورج يعمل بشكل طبيعي.</p>
-  </div>
-</main>
-</body>
-</html>
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+/icons/*
+  Cache-Control: public, max-age=86400
+/films/*
+  Cache-Control: public, max-age=86400
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/auth
+  Cache-Control: no-cache
