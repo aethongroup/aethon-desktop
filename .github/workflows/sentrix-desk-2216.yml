@@ -128,6 +128,17 @@ jobs:
           # because a write that silently did not take would put us back where we started.
           $dir = Join-Path $env:GITHUB_WORKSPACE 'evidence\dumps'
           New-Item -ItemType Directory -Force $dir | Out-Null
+          # A LocalDumps key is only half of it: if the service is off or WER is disabled, Windows writes
+          # nothing and the next crash is as blind as the last one. Read both, fix both, say both.
+          $ws = Get-Service WerSvc -ErrorAction SilentlyContinue
+          Write-Host ("WerSvc before: " + $(if ($ws) { "$($ws.Status) startType=$($ws.StartType)" } else { "not present" }))
+          if ($ws -and $ws.Status -ne 'Running') { try { Start-Service WerSvc -ErrorAction Stop; Write-Host "WerSvc started" } catch { Write-Host ("could not start WerSvc: " + $_.Exception.Message) } }
+          $werRoot = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting"
+          $d0 = (Get-ItemProperty $werRoot -Name Disabled -ErrorAction SilentlyContinue).Disabled
+          Write-Host ("WER Disabled value before: " + $(if ($null -ne $d0) { $d0 } else { "not set" }))
+          New-ItemProperty -Path $werRoot -Name Disabled -PropertyType DWord -Value 0 -Force | Out-Null
+          Write-Host ("WER Disabled value now: " + (Get-ItemProperty $werRoot -Name Disabled).Disabled)
+          Write-Host ("WerSvc after: " + (Get-Service WerSvc -ErrorAction SilentlyContinue).Status)
           foreach ($exe in 'IDENT-Setup.exe','IDENT-Payload.exe','IDENT.exe') {
             $k = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\$exe"
             New-Item -Path $k -Force | Out-Null
@@ -209,8 +220,31 @@ jobs:
               Get-ChildItem "evidence\run$i" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name $_.Length }
               if (Test-Path "$env:TEMP\aethon-setup-error.txt") { Get-Content "$env:TEMP\aethon-setup-error.txt"; Remove-Item "$env:TEMP\aethon-setup-error.txt" }
               if ($p.ExitCode -eq 0 -and (Test-Path "$env:RUNNER_TEMP\inst$i\${{ matrix.p }}.exe")) { $ok = $true; break }
-              if ($p.ExitCode -eq -1073741819) {
+              if ($p.ExitCode -eq -1073741819 -or ($hlog -match 'payload exit\s+-?\d+')) {
                 Write-Host "--- what Windows recorded about the crash"
+                # The host rewrites the payload's -1073741819 into its own exit 1, so keying this branch on
+                # the host's exit code meant it never ran in any run - the fault and its instrument missing
+                # each other. It fires on the payload's line in the host log now, and prints what it looked
+                # for before it decides anything, because "WER wrote nothing" and "WER wrote it somewhere
+                # else" look identical from outside.
+                Write-Host ("  host exit code {0}" -f $p.ExitCode)
+                Write-Host ("  payload lines in the host log: " + ((@([regex]::Matches($hlog, 'payload exit[^\r\n]*') | ForEach-Object { $_.Value })) -join '; '))
+                Write-Host "  what this branch looked for, before it decides anything:"
+                $wsx = Get-Service WerSvc -ErrorAction SilentlyContinue
+                Write-Host ("    WerSvc: " + $(if ($wsx) { "$($wsx.Status) startType=$($wsx.StartType)" } else { "not present" }))
+                $wdx = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting" -Name Disabled -ErrorAction SilentlyContinue
+                Write-Host ("    WER Disabled value: " + $(if ($wdx) { $wdx.Disabled } else { "not set" }))
+                foreach ($exe in 'IDENT-Setup.exe','IDENT-Payload.exe','IDENT.exe') {
+                  $kx = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\$exe"
+                  if (Test-Path $kx) { $vx = Get-ItemProperty $kx; Write-Host ("    {0}: DumpFolder={1} DumpType={2}" -f $exe, $vx.DumpFolder, $vx.DumpType) } else { Write-Host ("    {0}: no LocalDumps key" -f $exe) }
+                }
+                foreach ($folder in @((Join-Path $env:GITHUB_WORKSPACE 'evidence\dumps'), "$env:LOCALAPPDATA\CrashDumps")) {
+                  $dsx = @(Get-ChildItem $folder -ErrorAction SilentlyContinue)
+                  Write-Host ("    {0}: {1} file(s) {2}" -f $folder, $dsx.Count, (($dsx | ForEach-Object { $_.Name + ' ' + $_.Length }) -join ', '))
+                  if ($dsx.Count -eq 0) { Write-Host "      nothing was written here" }
+                }
+                Write-Host "--- processes alive now, which is where the crashing image name is"
+                Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'IDENT|Sentrix|WerFault|nsis|Un_A' } | ForEach-Object { Write-Host ("  {0} {1}" -f $_.ProcessName, $_.Id) }
                 if (Test-Path "$env:LOCALAPPDATA\CrashDumps") { Get-ChildItem "$env:LOCALAPPDATA\CrashDumps" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("  dump " + $_.Name + " " + $_.Length) } } else { Write-Host "  no CrashDumps folder" }
                 $dd = Join-Path $env:GITHUB_WORKSPACE 'evidence\dumps'
                 if (Test-Path $dd) { $ds = @(Get-ChildItem $dd -ErrorAction SilentlyContinue); Write-Host ("  WER LocalDumps folder: {0} file(s)" -f $ds.Count); $ds | ForEach-Object { Write-Host ("    " + $_.Name + " " + $_.Length) } } else { Write-Host "  no WER LocalDumps folder" }
@@ -1001,7 +1035,7 @@ jobs:
         with:
           name: crash-dumps
           path: evidence/dumps
-          if-no-files-found: ignore
+          if-no-files-found: warn
           retention-days: 7
 
   linux:
