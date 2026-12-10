@@ -65,6 +65,18 @@ jobs:
         with:
           node-version: '22'
 
+      # Run 48472791922's notice printed pressed=[string]@{...}.pressed: a cast without its own
+      # parentheses is not a cast in argument position, so Set-Ev received the word [string] and the
+      # member name as literal text. The values were there and the reader saw an expression. The dynamic
+      # test proves the notice prints values; this proves no call site in the tree has the shape again,
+      # on every run, including the ones nobody reads the notice of.
+      - name: No command is handed the text of a cast instead of its value
+        shell: bash
+        run: |
+          cd ..
+          python3 tools/ci/lint-powershell-casts.py --self-test
+          python3 tools/ci/lint-powershell-casts.py
+
       # Two reporters: the spec output stays in the log, and TAP goes to a file
       # so the row below can put the test names on the run page.
       - name: Unit tests (no Windows APIs)
