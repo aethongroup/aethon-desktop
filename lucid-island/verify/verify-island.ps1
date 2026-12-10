@@ -512,7 +512,11 @@ try {
 
   $st = Invoke-Pipe $client $reader ([ordered]@{ v = 1; id = 'verify-state'; op = 'state' })
   if ($st -and $st.__writeBlocked) {
-    Add-Check 'pipe.state' 'could-not-run' 'the state request could not be written: the app stopped answering after the handshake, cause not measured, so whether it answers is unmeasured' ''
+    # The blocked branch is the one a silence takes, and it used to print a hardcoded "cause not measured"
+    # while Get-SilenceCause sat defined and unreferenced: an instrument that existed, was correct, and
+    # nothing called on the one path that needed it. 10 Dec, run 48587051918, every write after a 14ms
+    # handshake blocked for 3000ms and the run could say nothing about why.
+    Add-Check 'pipe.state' 'could-not-run' ("the state request could not be written: the app stopped answering after the handshake. " + (Get-SilenceCause $appState $writer $reader) + ", so whether it answers is unmeasured") ''
   } elseif ($st -and $st.ok) {
     Add-Check 'pipe.state' 'pass' ("ok=true, nowPlaying={0}, timer={1}" -f ($null -ne $st.result.nowPlaying), $st.result.timer.status) ''
   } else {
@@ -526,7 +530,7 @@ try {
     $found = [bool]($st2.result.notifications | Where-Object { $_.title -eq 'verification' })
   }
   if ($notify -and $notify.__writeBlocked) {
-    Add-Check 'pipe.notify' 'could-not-run' 'the notify request could not be written: the app stopped answering after the handshake, cause not measured, so whether it accepts a notification is unmeasured' ''
+    Add-Check 'pipe.notify' 'could-not-run' ("the notify request could not be written: the app stopped answering after the handshake. " + (Get-SilenceCause $appState $writer $reader) + ", so whether it accepts a notification is unmeasured") ''
   } elseif ($notify -and $notify.ok -and $found) {
     Add-Check 'pipe.notify' 'pass' 'notification accepted and visible in state' ''
   } else {
@@ -537,7 +541,7 @@ try {
   Start-Sleep -Milliseconds 900
   $shot = Save-Screenshot 'pipe-panel'
   if ($view -and $view.__writeBlocked) {
-    Add-Check 'pipe.view' 'could-not-run' 'the view request could not be written: the app stopped answering after the handshake, cause not measured' $shot
+    Add-Check 'pipe.view' 'could-not-run' ("the view request could not be written: the app stopped answering after the handshake. " + (Get-SilenceCause $appState $writer $reader)) $shot
   } elseif ($view -and $view.ok) {
     Add-Check 'pipe.view' 'pass' 'view op accepted; panel requested' $shot
   } else {
