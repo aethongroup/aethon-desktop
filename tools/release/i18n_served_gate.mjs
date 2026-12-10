@@ -115,7 +115,13 @@ for (const code of offered) {
      predates this rule and is printed and counted rather than assumed absent. */
   const undeclared = askedKeys.filter((k) => same(k) && (tracked.has(k) ? prov[code][k].source !== 'fallback' : !LEGACY.has(k)));
   const englishIdentical = askedKeys.filter((k) => !tracked.has(k) && same(k) && LEGACY.has(k)).length;
-  rows.push({ code, missing, undeclared, fallback, englishIdentical, total: askedKeys.length, keys: Object.keys(pack).length });
+  /* The limit, counted rather than assumed absent: a pack can carry a TRANSLATED value for an asked key
+     with no record at all, and this gate does not judge those - the rule below only looks at values that
+     equal the English string. Someone put a phrase in a locale and the tree does not say where it came
+     from, which is the same defect in a shape this check cannot see. It is printed with its number so the
+     difference between "declared" and "not English, so not examined" is on the row. */
+  const unrecorded = askedKeys.filter((k) => !tracked.has(k) && !same(k) && typeof pack[k] === 'string' && pack[k].trim()).length;
+  rows.push({ code, missing, undeclared, fallback, englishIdentical, unrecorded, total: askedKeys.length, keys: Object.keys(pack).length });
 }
 
 const short = rows.filter((r) => r.error || r.missing.length || r.undeclared.length);
@@ -138,6 +144,9 @@ const fallbackCount = withFallback.reduce((n, r) => n + r.fallback.length, 0);
 if (fallbackCount) console.log(`declared English fallbacks: ${fallbackCount} value(s) in ${withFallback.length} locale(s) -> ${withFallback.map((r) => r.code).join(' ')}`);
 const older = rows.filter((r) => r.englishIdentical).sort((a, b) => b.englishIdentical - a.englishIdentical);
 if (older.length) console.log(`carried English values outside this fill (not counted against the release): ${older.reduce((n, r) => n + r.englishIdentical, 0)} value(s) in ${older.length} locale(s) -> ${older.slice(0, 12).map((r) => r.code + ':' + r.englishIdentical).join(' ')}`);
+const withUnrecorded = rows.filter((r) => r.unrecorded > 0);
+const unrecordedCount = withUnrecorded.reduce((n, r) => n + r.unrecorded, 0);
+if (unrecordedCount) console.log(`LIMIT [not judged by this gate]: ${unrecordedCount} translated value(s) in ${withUnrecorded.length} locale(s) have no provenance record, so where they came from is unstated -> ${withUnrecorded.slice(0, 12).map((r) => r.code + ':' + r.unrecorded).join(' ')}${withUnrecorded.length > 12 ? ' ...' : ''}`);
 const complete = rows.filter((r) => !r.error && !r.missing.length && !r.undeclared.length).length;
 console.log(`complete: ${complete}/${rows.length} file-backed locales, ${inlineShort.length === 0 ? 'both inline locales whole' : 'inline locales short'}`);
 if (short.length || inlineShort.length) {
