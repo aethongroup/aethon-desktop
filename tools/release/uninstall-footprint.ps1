@@ -126,7 +126,7 @@ if ($SelfTest) {
   $planted.Add("$env:USERPROFILE\Documents\$Product\stray.txt")
   $after.files = @($planted)
   $r = Report-Footprint $before $mid $after ''
-  $printed = @($r.Lines | Where-Object { $_ -like '*LEFT BEHIND:*' }).Count
+  $printed = @($r.Lines | Where-Object { $_ -like '*LEFT BEHIND*' }).Count
   Say "selftest: planted $($planted.Count) leftover files, the report printed $printed LEFT BEHIND lines"
   Say "selftest: leftover file count reported as $($r.LeftoverFiles), verdict LeftBehind=$($r.LeftBehind)"
   if ($printed -ne $planted.Count) { Say "SELFTEST FAIL: printed $printed of $($planted.Count) leftovers, so the list is truncated"; exit 1 }
