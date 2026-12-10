@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 set -e
+# DIAGNOSTIC BUILD. A diagnostic is the shipping build with exactly one setting changed, and it must
+# never reach a release: with LUCID_DIAG_ONECLICK=1 the electron-builder call gains
+# -c.nsis.oneClick=true and the upload section is skipped entirely, so a throwaway cannot become
+# someone's download. Nothing else is changed here, because a build with two changes tells us
+# nothing about which one did it.
+DIAG_ONECLICK="${LUCID_DIAG_ONECLICK:-0}"
+[ "$DIAG_ONECLICK" = "1" ] && echo "DIAG BUILD: oneClick=true, no tag, no release, no upload - this installer is a throwaway"
 cp -r lucid-desk-src work
 # Take the verified v73 payload from its own release and prove the bytes before packaging.
 MANIFEST="$PAYLOAD_TAG"
@@ -100,7 +107,10 @@ grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 
 test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
 grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook is missing"; exit 1; }
 cd work
-for a in 1 2 3; do (npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never) && break; echo "retry $a"; sleep 15; done
+EB_FLAGS="--win nsis --x64 --publish never"
+if [ "$DIAG_ONECLICK" = "1" ]; then EB_FLAGS="$EB_FLAGS -c.nsis.oneClick=true"; fi
+echo "electron-builder: $EB_FLAGS"
+for a in 1 2 3; do (npx --yes electron-builder@25.1.8 $EB_FLAGS) && break; echo "retry $a"; sleep 15; done
 ls -l dist
 ls dist/*.exe >/dev/null || { echo 'FAIL: no installer was built'; exit 1; }
 cd ..
@@ -216,6 +226,12 @@ for f in work/dist/*.exe; do
   echo "PASS: $(basename "$f") passes its own archive test ($(stat -c %s "$f" 2>/dev/null || echo '?') bytes)"
 done
 TAG="$TAG"
+if [ "$DIAG_ONECLICK" = "1" ]; then
+  echo "DIAG BUILD COMPLETE: oneClick=true. Nothing is tagged, nothing is created, nothing is uploaded."
+  ls -l work/dist/*.exe work/dist/*.exe.sha256 2>/dev/null || true
+  sha256sum work/dist/*.exe
+  exit 0
+fi
 node tools/release/version-stamp.mjs --pkg rb/package.json --also rb/www/version.json --tag "$TAG" || { echo "FAIL: the tag publishes a version the packaged app does not carry; fix the tag or the tree before uploading"; exit 1; }
 # A draft is invisible to the route by construction, so a failed or cancelled run leaves
 # nothing servable and there is no cleanup step to remember. Publishing is a later step.
