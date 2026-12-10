@@ -35,53 +35,22 @@ jobs:
           echo "repo copy:   $(wc -c < $R) bytes sha256 $(sha256sum $R | cut -d' ' -f1)"
           head -c 200 /tmp/live.js; echo
 
+      - name: Prove the comparison can say SAME before it is allowed to say DIFFER
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/release/datum-dl-worker/compare-programs.py --self-test
+
       - name: Compare the two programs, not their formatting
         shell: bash
         run: |
           set -euo pipefail
           echo "What this comparison is and is not: the deployed script is wrangler's bundle of the repo"
-          echo "copy, so byte equality is the wrong test - comments are stripped and every function is"
-          echo "wrapped in __name(fn,\"fn\"). Comparing literals in order is a proxy: it cannot catch two"
-          echo "programs that use the same literals in a different order. The artifact of the live script"
-          echo "is the direct evidence, and it is uploaded by the last step of this job."
-          python3 - <<'PY'
-          import re, sys
-          live = open('/tmp/live.js', encoding='utf-8', errors='replace').read()
-          repo = open('tools/release/datum-dl-worker/worker.js', encoding='utf-8', errors='replace').read()
-
-          def strip_comments(s):
-              s = re.sub(r'/\*.*?\*/', '', s, flags=re.S)
-              return re.sub(r'(?m)^\s*//.*$', '', s)
-
-          LIT = re.compile(r'"((?:[^"\\]|\\.)*)"|\'((?:[^\'\\]|\\.)*)\'|`((?:[^`\\]|\\.)*)`')
-          def literals(s):
-              out = []
-              for m in LIT.finditer(s):
-                  v = m.group(1) or m.group(2) or m.group(3) or ''
-                  if len(v) >= 3:
-                      out.append(v)
-              return out
-
-          rl, ll = literals(strip_comments(repo)), literals(live)
-          print('string literals: repo %d, deployed %d' % (len(rl), len(ll)))
-          if rl == ll:
-              print('SAME PROGRAM: the deployed script carries the repo copy\'s string literals in the same order')
-              sys.exit(0)
-          # Name the difference instead of only counting it.
-          import difflib
-          sm = difflib.SequenceMatcher(a=rl, b=ll, autojunk=False)
-          shown = 0
-          for tag, i1, i2, j1, j2 in sm.get_opcodes():
-              if tag == 'equal':
-                  continue
-              print('%s repo[%d:%d]=%r deployed[%d:%d]=%r' % (tag, i1, i2, rl[i1:i2][:6], j1, j2, ll[j1:j2][:6]))
-              shown += 1
-              if shown >= 20:
-                  print('... more differences follow')
-                  break
-          print('DIFFER: the deployed script is not this repo copy')
-          sys.exit(1)
-          PY
+          echo "copy, so byte equality is the wrong test. It strips comments on both sides, drops the"
+          echo "bundler's own __name(fn,\"fn\") identifiers, and compares the string literals in order."
+          echo "A deployed-only literal that is a bare identifier is the bundle's machinery and is counted"
+          echo "in the output, never silently dropped. Anything with a space, slash, dot or hyphen is named."
+          python3 tools/release/datum-dl-worker/compare-programs.py /tmp/live.js tools/release/datum-dl-worker/worker.js
 
       - uses: actions/upload-artifact@v4
         if: always()

@@ -7,6 +7,12 @@ name: Download router deploy and proof
 # one that worked.
 on:
   workflow_dispatch:
+# The same group the push deploy uses, so a hand dispatch cannot race a push deploy of the same worker.
+# Two runs deploying one script name and proving routes against each other is how a rollback and a deploy
+# end up interleaved; queued is the right answer, cancelled is not.
+concurrency:
+  group: dl-worker-deploy-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   # actions: write, to dispatch the page and feed regeneration this deploy depends on. The page at
   # datum-dl.pages.dev serves /version/*.json generated from the same resolver in worker.js, so a worker

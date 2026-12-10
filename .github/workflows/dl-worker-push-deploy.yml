@@ -126,11 +126,16 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          bad=0
+          # A rollback report is only useful if it names the route that failed, so every FAIL line is
+          # kept in a file the rollback step reads. Printed into this log alone, it dies with the run.
+          FAILS="$GITHUB_WORKSPACE/readback-failures.txt"
+          : > "$FAILS"
+          fail() { echo "$*" | tee -a "$FAILS"; bad=1; }
           if [ "${{ inputs.simulate_readback_failure }}" = "true" ]; then
-            echo "FAIL: this run was dispatched to fail its readback on purpose, to prove the rollback report"
+            fail "FAIL: this run was dispatched to fail its readback on purpose, to prove the rollback report"
             exit 1
           fi
-          bad=0
           for os in windows linux linux-deb mac mac-intel android; do
             out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$U/latest/orion/$os" || echo "000 ")
             code=${out%% *}; to=${out#* }
@@ -146,8 +151,7 @@ jobs:
             if [ "$code" = "302" ] && [ "$want" = "1" ]; then
               echo "ok   /latest/orion/$os -> $to"
             else
-              echo "FAIL /latest/orion/$os answered '$code' -> '${to:-}'"
-              bad=1
+              fail "FAIL /latest/orion/$os answered '$code' -> '${to:-}'"
             fi
           done
 
@@ -155,8 +159,7 @@ jobs:
           if printf '%s' "$v" | grep -q '"version"'; then
             echo "ok   /version/sentrix/android answers $(printf '%s' "$v" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("version"), d.get("file"))')"
           else
-            echo "FAIL /version/sentrix/android did not answer with a version: $(printf '%s' "$v" | head -c 200)"
-            bad=1
+            fail "FAIL /version/sentrix/android did not answer with a version: $(printf '%s' "$v" | head -c 200)"
           fi
 
           # The point of the whole readback: a redirect is not a download. Follow one route to the
@@ -166,8 +169,7 @@ jobs:
           if [ "$first" = "MZ" ]; then
             echo "ok   /latest/orion/windows hands back an executable (first bytes MZ)"
           else
-            echo "FAIL /latest/orion/windows did not hand back an executable; first bytes were '${first:-nothing}'"
-            bad=1
+            fail "FAIL /latest/orion/windows did not hand back an executable; first bytes were '${first:-nothing}'"
           fi
           exit $bad
 
@@ -198,30 +200,48 @@ jobs:
           PROBE=$(curl -sS -o /dev/null -w '%{http_code} -> %{redirect_url}' --max-time 25 "$U/latest/orion/android" || echo "000 -> nothing")
           echo "after the rollback, /latest/orion/android answers $PROBE"
 
-          # Say it somewhere a person reads. The worker answers normally after a rollback, so every
-          # route check looks healthy while an older version serves; the run log is the one place this
-          # was visible, and nobody reads a green-looking repo's old logs.
+          # A rollback must not be able to happen quietly. The worker answers normally afterwards, so
+          # every route check looks healthy while an older version serves. This used to comment on the
+          # first open "[router]" issue, and on 2026-12-10 that meant a comment on an issue that had
+          # been open since the day before while the run went red: nothing was missing, nothing was
+          # read. So: a new issue every time, a title that carries the reason and both commits, the
+          # failing routes quoted from the readback step, and an error annotation so the run says it
+          # in its own words without anyone opening the log.
           NOW=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
-          TITLE="[router] aethon-dl $OUTCOME${PREV_AETHON:+ to $PREV_AETHON}"
+          SHORT_SHA=${GITHUB_SHA:0:8}
+          SHORT_PREV=${PREV_AETHON:0:8}
+          SERVING=${PREV_AETHON:-none recorded}
+          FAILS="$GITHUB_WORKSPACE/readback-failures.txt"
+          TITLE="[router] aethon-dl rolled back to ${SHORT_PREV:-unknown} - the post-deploy readback failed on $SHORT_SHA"
           {
             echo "A push to main deployed the router and the post-deploy readback failed, so the router was put back."
             echo
             echo "- When: $NOW"
-            echo "- Commit: \`${{ github.sha }}\`"
-            echo "- Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo "- Outcome: **$OUTCOME**"
-            echo "- Version serving again: \`${PREV_AETHON:-none recorded}\`"
-            echo "- Why: the readback step \"The routes an app asks must answer, and one of them must hand back an executable\" failed (see the run above for the exact route)."
+            echo "- Version serving again: \`$SERVING\`"
             echo "- /latest/orion/android right now: \`$PROBE\`"
+            echo
+            if [ -s "$FAILS" ]; then
+              echo "What failed, in the readback's own words:"
+              echo
+              echo '```'
+              head -12 "$FAILS"
+              echo '```'
+            else
+              echo "What failed: the readback step exited non-zero without naming a route; read the run above."
+            fi
             echo
             echo "What this means: the worker is answering, so nothing will look broken, but it is serving an older version of the router than main. Fix whatever failed the readback and push again, or deploy by hand and confirm the routes."
           } > /tmp/rollback-report.md
           cat /tmp/rollback-report.md
-          EXISTING=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "[router] in:title" --json number -q '.[0].number' 2>/dev/null || true)
-          if [ -n "${EXISTING:-}" ]; then
-            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body-file /tmp/rollback-report.md \
-              && echo "reported on issue #$EXISTING" || echo "FAIL: could not report the rollback on issue #$EXISTING"
+          { echo "## Router rolled back to $SERVING"; echo; cat /tmp/rollback-report.md; } >> "$GITHUB_STEP_SUMMARY"
+          if ISSUE_URL=$(gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file /tmp/rollback-report.md); then
+            echo "opened a new issue reporting the rollback: $ISSUE_URL"
+            echo "::error title=Router rolled back to $SERVING::the post-deploy readback failed on $SHORT_SHA, so production serves an older router than main - $ISSUE_URL"
           else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file /tmp/rollback-report.md \
-              && echo "opened an issue reporting the rollback" || echo "FAIL: could not open an issue reporting the rollback"
+            echo "FAIL: could not open an issue reporting the rollback - the report is in this run's summary, and this line is the only other record"
+            echo "::error title=Router rolled back and the report could not be filed::the post-deploy readback failed on $SHORT_SHA and gh issue create failed; see this run's summary"
+            exit 1
           fi

@@ -519,3 +519,46 @@ landed. It does not reach work already in flight, and it does not reach an old b
 So when a group is added to stop two runs competing: the refs that can still compete are the old ones, and
 the fix for those is to stop dispatching them, not to widen the group. Do not delete a release branch to
 tidy a workflow - an old ref running twice is a nuisance, and a release branch is a real thing.
+
+## An instrument that cannot pass is not an instrument
+
+10 December. `dl-worker-readback.yml` compared the deployed aethon-dl script with `worker.js` by string
+literals. It stripped comments from the repo copy only. The deployed script is wrangler's bundle: it keeps
+the comments, and it adds a `__name(fn, "fn")` call per function, whose string argument lands in the same
+literal list. Both asymmetries are structural, so the two lists could never be equal, and the job reported
+DIFFER on every run, including a deploy that was perfectly live. The router was in fact serving the family
+it said was missing.
+
+The tell was in the job's own docstring: it explained that comments are stripped and functions are wrapped
+in `__name`, and then compared lists that those two facts make incomparable. A comparison whose inputs can
+never be equal is as useless as one that can never fail, and it is worse, because it reads like diligence.
+
+So: `compare-programs.py` strips comments on both sides, removes the bundler's `__name` call whole, and
+compares the remaining literals in order. It states its allowance in the output - a deployed-only literal
+that is a bare identifier is the bundle's own machinery and is counted, not hidden - and it names every
+literal that differs. Before it is allowed to judge a real pair, `--self-test` runs six synthetic pairs,
+three that must come out SAME (identical, bundle-with-comments-and-__name, multipart-wrapped) and three
+that must come out DIFFER (a lost family, an invented family, a family emptied out). A comparator that
+fails its own self-test fails the job.
+
+The general rule: before a new check is trusted on real data, make it produce both verdicts on data where
+the answer is known. If you cannot construct the SAME case, you do not have a check, you have a red light
+wired to its own supply.
+
+## A rollback that reports into an old issue has not reported
+
+10 December. `dl-worker-push-deploy.yml` deployed `9ac6ff66c`, its post-deploy readback failed on six
+`/latest/orion/*` routes, and it rolled aethon-dl back to `134aa361`. The report was correct and complete:
+commit, run link, the words "the worker is answering, so nothing will look broken, but it is serving an
+older version of the router than main". It went out as a comment on issue #3, which had been open since the
+day before. The run went red. Three hours later the router's staleness was still unknown.
+
+A rollback is the one event in a deploy pipeline that must not be able to happen quietly, because it leaves
+production healthy-looking and old. A comment on an issue someone else opened is invisible to everyone who
+was not already watching that issue, and a red run is invisible to everyone who was not watching the run.
+
+So the reporting step now opens a new issue every time, with the reason and both commits in the title, the
+readback's own FAIL lines quoted in the body (captured to a file by the readback step, because a log line
+dies with the run), a copy in the run's step summary, and a `::error title=` annotation carrying the issue
+URL, so the run states the rollback in its own words. If the issue cannot be created, the step fails and
+says so, because a rollback with no record is the case this exists to prevent.
