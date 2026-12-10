@@ -433,7 +433,16 @@ for k, path, box, when in marks:
     # The window's middle is the middle of what is left after both bars: the status bar above and the
     # navigation or gesture bar below. Only the bottom inset used to be subtracted, so a mark centred
     # in its real window read 17.5 px high on the pre-12 device - the top bar's half, exactly.
-    win_cy = ((INSET_TOP + (h - INSET_BOTTOM)) / 2.0) if INSETS_KNOWN else None
+    # Three centres, not two, because a starting window is not built the same way on every device.
+    # The status bar either insets the window or is drawn over it, and which one happens is the
+    # platform's decision, not this app's: on the Android 11 leg of run 48510797012 the launch window
+    # insets were status bar 36 and navigation bar 72 on a 960 px screen, and the mark sat at 444 -
+    # which is (960 - 72) / 2, the window's middle with the top bar drawn over it. Judging against the
+    # other reading of the same window (462) failed three frames for a mark that is exactly where its
+    # window puts it. All three are legitimate places for a mark to be centred; a mark that is centred
+    # in none of them is the finding, and the tolerance still catches that.
+    win_cy_bottom = (h - INSET_BOTTOM) / 2.0 if INSETS_KNOWN else None
+    win_cy_both = ((INSET_TOP + (h - INSET_BOTTOM)) / 2.0) if INSETS_KNOWN else None
     scr_cy = h / 2.0
     # The tolerance is stated here rather than buried in a comparison, because a gate that fails
     # for a few pixels is a gate that is red forever for a reason nobody should act on, and that is
@@ -451,15 +460,19 @@ for k, path, box, when in marks:
                'not read' if INSET_BOTTOM is None else '%.0f px' % INSET_BOTTOM,
                os.path.basename(path), cx, cy, w, h))
         continue
-    off_x, off_y = abs(cx - w / 2.0), min(abs(cy - win_cy), abs(cy - scr_cy))
+    candidates = [c for c in (win_cy_bottom, win_cy_both, scr_cy) if c is not None]
+    off_x = abs(cx - w / 2.0)
+    off_y = min(abs(cy - c) for c in candidates)
+    nearest = min(candidates, key=lambda c: abs(cy - c))
     if off_x > CENTRE_TOL or off_y > CENTRE_TOL:
         bad.append('FAIL: the launch mark is off centre in %s: centre %.1f,%.1f on a %dx%d screen, '
                    '%.1f px from the nearest legitimate centre with %d px allowed'
                    % (os.path.basename(path), cx, cy, w, h, max(off_x, off_y), CENTRE_TOL))
     else:
         print('centre: %s at %.1f,%.1f on %dx%d, %.1f px off the nearest legitimate centre '
-              '(%.0f or %.0f), within the %d px this gate allows'
-              % (os.path.basename(path), cx, cy, w, h, off_y, win_cy, scr_cy, CENTRE_TOL))
+              '(%.0f, matched; the others %.0f and %.0f), within the %d px this gate allows'
+              % (os.path.basename(path), cx, cy, w, h, off_y, nearest, win_cy_bottom, win_cy_both,
+                 CENTRE_TOL))
         if off_y > 2:
             print('note: %s sits %.1f px below the window centre (%.0f, insets top %d bottom %d) and '
                   'within tolerance of the screen centre (%.0f)'
