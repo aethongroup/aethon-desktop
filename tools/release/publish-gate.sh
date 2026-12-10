@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# The one place a CORTEX desktop release becomes public.
+#
+# Why this is a script and not a step in the mac workflow: a gate that lives in one platform's job
+# makes that platform's runner a requirement for every other platform. On 2026-12-10 two macOS
+# dispatches died for want of a runner while the Windows and Linux builds were fine, and 5.87.1
+# could not publish at all. So the gate runs where a runner is always available, and the mac workflow
+# calls the same script so there is one implementation and not two.
+#
+# Usage: publish-gate.sh <tag> <version> [allow_missing]
+#
+# Exit codes, because a gate that refuses and exits 0 tells every caller it is fine. Until today the
+# check printed NOT PUBLISHING and exited 0 on every release: its patterns named files nothing in this
+# repo has ever produced, so it could never pass, and it said so in words that read like patience.
+# 5.87.0 went public by hand because of it.
+#   0  every required platform is on the tag, and the release is published
+#   3  WAITING: the patterns are sound and a leg has not published to this tag yet
+#   1  FAIL: this gate cannot pass, or publishing would put a lie on the page
+set -euo pipefail
+
+TAG="${1:-}"; VERSION="${2:-}"; ALLOW="${3:-}"
+test -n "$TAG" -a -n "$VERSION" || { echo "FAIL: usage: publish-gate.sh <tag> <version> [allow_missing]"; exit 1; }
+REPO="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
+FEED_BASE="${FEED_BASE:-https://datum-dl.pages.dev}"
+# The verification status, not the reason. "We have no Mac" is about us; a person deciding whether to
+# download needs to know the build is unsigned and has not been run on Apple hardware.
+MAC_UNRUN_NOTE="${MAC_UNRUN_NOTE:-The macOS build is unsigned and has not been verified on Apple hardware.}"
+# Resolved before the cd below, because it is a path to this script's own tree.
+HERE=$(cd "$(dirname "$0")" && pwd)
+# Scratch files live in a temp dir: a gate should not leave its working files in the tree it judges.
+WORK=$(mktemp -d)
+cd "$WORK"
+
+case "$ALLOW" in
+  ''|mac) ;;
+  *) echo "FAIL: allow_missing is '$ALLOW'; the only platform this release note can describe as missing is mac, so nothing else may be declared missing"; exit 1 ;;
+esac
+
+gh release view "$TAG" --repo "$REPO" --json assets,isDraft --jq '.assets[].name' > assets.txt \
+  || { echo "FAIL: $TAG does not exist, so no leg published to it and there is nothing to publish"; exit 1; }
+echo "on $TAG:"; cat assets.txt
+
+# The names this repo actually writes: CORTEX-Setup-<v>-<n>.exe and its .sha256,
+# CORTEX-Linux-<v>-<arch>.AppImage / .deb and their .sha256, CORTEX-macOS-<arch>.dmg and
+# CORTEX-<v>-mac.sha256.
+winpats=( '\.exe$' '\.exe\.sha256$' )
+linuxpats=( '\.AppImage$' '\.AppImage\.sha256$' '\.deb$' '\.deb\.sha256$' )
+macpats=( '\.dmg$' '-mac\.sha256$' )
+if [ "$ALLOW" = "mac" ]; then
+  required=( "${winpats[@]}" "${linuxpats[@]}" )
+else
+  required=( "${winpats[@]}" "${linuxpats[@]}" "${macpats[@]}" )
+fi
+
+# Before asking whether an asset is there, ask whether the question can ever be answered yes. A
+# pattern is sound when it names a file this product has actually published; checked across the last
+# ten published releases rather than one, because a single old release can predate a naming change
+# (5.85.0 carries "deb.sha256", 5.87.0 carries "...deb.sha256").
+: > sample.txt
+nsample=0
+while read -r t; do
+  [ -n "$t" ] || continue
+  [ "$t" = "$TAG" ] && continue
+  if gh release view "$t" --repo "$REPO" --json assets --jq '.assets[].name' >> sample.txt 2>/dev/null; then
+    nsample=$((nsample+1))
+  fi
+  [ "$nsample" -ge 10 ] && break
+done < <(gh release list --repo "$REPO" --limit 400 --json tagName,isDraft \
+           --jq '[.[]|select(.isDraft==false)|.tagName|select(startswith("cortex-desktop-v"))]|.[0:12][]' || true)
+if [ "$nsample" -gt 0 ]; then
+  echo "checked $nsample published releases for the names this product writes"
+  for pat in "${required[@]}"; do
+    if ! grep -qE -- "$pat" sample.txt; then
+      echo "--- names those releases carry:"; sort -u sample.txt
+      echo "FAIL: no release this product has published carries a name matching '$pat'. This gate can never pass: it would leave every release a draft however many legs publish. Nothing is published on a gate that cannot pass."
+      exit 1
+    fi
+  done
+else
+  echo "there is no published cortex-desktop-v release to check the patterns against, so a missing asset below is treated as a leg that is owed rather than as a broken gate"
+fi
+
+# A note that says macOS did not publish while the release carries a dmg is a note that lies.
+if [ "$ALLOW" = "mac" ]; then
+  for pat in "${macpats[@]}"; do
+    if grep -qE -- "$pat" assets.txt; then
+      echo "FAIL: allow_missing says macOS did not publish, but $TAG carries an asset matching $pat - the note would say macOS is missing while it is there"
+      exit 1
+    fi
+  done
+fi
+
+missing=()
+for pat in "${required[@]}"; do
+  grep -qE -- "$pat" assets.txt || missing+=( "$pat" )
+done
+if [ "${#missing[@]}" -gt 0 ]; then
+  echo "WAITING: $TAG carries no asset matching: ${missing[*]}"
+  echo "Nothing is published and nothing is wrong with this gate: every pattern above names a file this product has published before, so a leg has simply not published to $TAG yet. Re-run this when it has."
+  exit 3
+fi
+if [ "$ALLOW" != "mac" ]; then
+  n=$(grep -cE -- '\.dmg$' assets.txt || true)
+  [ "$n" -ge 2 ] || { echo "FAIL: $n dmg(s) on $TAG; the mac build makes arm64 and x64, so one dmg is half a macOS release and the page would offer one architecture as if it were both"; exit 1; }
+fi
+echo "every required platform's assets are on $TAG"
+
+# The missing-platform sentence is generated from the feed, so it names the version a macOS user
+# actually gets instead. FEED_BASE is named here rather than defaulted in release-notes.sh: a default
+# pointing at the live host makes a check measure production when it meant to measure a fixture. An
+# unreadable feed fails closed - nothing is published on a guess.
+extra=""
+if [ "$ALLOW" = "mac" ]; then
+  sent=$(FEED_BASE="$FEED_BASE" bash "$HERE/../../gate-common/release-notes.sh" missing cortex "$VERSION" mac "Windows and Linux") || {
+    echo "FAIL: the macOS sentence could not be generated from the feed, so no note can say what a macOS user gets instead - nothing is published"; exit 1; }
+  echo "generated: $sent"
+  # The shared sentence names the products it was written for. Hold it to this release: a note that
+  # says Android is on the tag when it is not is a wrong sentence, not a missing one.
+  case "$sent" in
+    *[Aa]ndroid*)
+      grep -qiE -- '\.apk$' assets.txt || {
+        echo "FAIL: the generated sentence names Android, and $TAG carries no Android asset. The sentence is shared with the other products and hard-codes their platform list; CORTEX desktop ships Windows and Linux. Nothing is published with a note that names a platform this release does not have."
+        exit 1; } ;;
+  esac
+  extra="$sent"
+fi
+# Only when macOS is the platform that did not publish. On an ordinary release every platform is
+# present and a sentence about an unverified macOS build would be noise about nothing.
+if [ "$ALLOW" = "mac" ] && [ -n "$MAC_UNRUN_NOTE" ]; then
+  extra="${extra:+$extra }${MAC_UNRUN_NOTE}"
+fi
+if [ -n "$extra" ]; then
+  body=$(gh release view "$TAG" --repo "$REPO" --json body --jq .body)
+  [ -n "$body" ] || { echo "FAIL: $TAG carries no body to add the sentence to, and a note written here would be the only thing it says"; exit 1; }
+  case "$body" in
+    *"$extra"*) echo "the note already carries the sentence" ;;
+    *) gh release edit "$TAG" --repo "$REPO" --notes "$body $extra"
+       echo "note now reads:"; gh release view "$TAG" --repo "$REPO" --json body --jq .body ;;
+  esac
+fi
+gh release edit "$TAG" --repo "$REPO" --draft=false
+if [ "$ALLOW" = "mac" ]; then
+  echo "$TAG is published with Windows and Linux; the macOS build did not publish and the note says what a Mac user gets instead"
+else
+  echo "$TAG carries every platform and is public"
+fi

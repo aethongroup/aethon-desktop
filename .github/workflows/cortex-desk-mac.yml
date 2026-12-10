@@ -298,98 +298,13 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          ALLOW_MISSING: ${{ inputs.allow_missing }}
-          # The verification status, not the reason. "We have no Mac" is about us; a person deciding
-          # whether to download needs to know the build is unsigned and has not been run on Apple hardware.
-          MAC_UNRUN_NOTE: The macOS build is unsigned and has not been verified on Apple hardware.
         run: |
           set -euo pipefail
-          # A publish gate that refuses to undraft a release missing any platform turns one contended
-          # runner pool into a gate on every other platform. On 2026-12-10 two macOS dispatches died for
-          # want of a runner and 5.87.1 could not publish at all, while the Windows and Linux builds were
-          # fine. So one platform may be declared missing, by name, and only the one this note has a
-          # sentence for. Anything else in this input is a mistake.
-          ALLOW="${ALLOW_MISSING:-}"
-          case "$ALLOW" in
-            ''|mac) ;;
-            *) echo "FAIL: allow_missing is '$ALLOW'; the only platform this release note can describe as missing is mac, so nothing else may be declared missing"; exit 1 ;;
-          esac
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets,isDraft --jq '.assets[].name' > assets.txt \
-            || { echo "FAIL: $TAG does not exist, so no leg published"; exit 1; }
-          cat assets.txt
-          miss=0
-          # The sidecar names this repo actually writes: <installer>.sha256 for Windows and Linux, and
-          # CORTEX-<version>-mac.sha256 for the dmg. The old patterns asked for "-windows.sha256" and
-          # "-linux.sha256", which nothing has ever produced, so the gate could never be satisfied - it
-          # reported NOT PUBLISHING and exited 0, which reads as "waiting" and was in fact "never".
-          pats=( '\.exe$' '\.exe\.sha256$' '\.AppImage$' '\.AppImage\.sha256$' '\.deb$' '\.deb\.sha256$' )
-          macpats=( '\.dmg$' '-mac\.sha256$' )
-          if [ "$ALLOW" = "mac" ]; then
-            # Named as missing, so its absence is checked too: a note that says macOS did not publish
-            # while the release carries a dmg is a note that lies about the release.
-            for pat in "${macpats[@]}"; do
-              if grep -qE -- "$pat" assets.txt; then
-                echo "FAIL: allow_missing says macOS did not publish, but $TAG carries an asset matching $pat - the note would say macOS is missing while it is there"
-                miss=1
-              fi
-            done
-          else
-            pats+=( "${macpats[@]}" )
-          fi
-          for pat in "${pats[@]}"; do
-            grep -qE -- "$pat" assets.txt || { echo "FAIL: the release carries no asset matching $pat"; miss=1; }
-          done
-          if [ "$ALLOW" = "mac" ]; then
-            echo "allow_missing=mac: this release is being finished without macOS, and the note says so in the generator's own words"
-          else
-            n=$(grep -cE -- '\.dmg$' assets.txt || true)
-            [ "$n" -ge 2 ] || { echo "FAIL: $n dmg(s) on the release; this workflow builds arm64 and x64"; miss=1; }
-          fi
-          [ "$miss" -eq 0 ] || { echo "FAIL: leaving $TAG a draft - a platform that did not publish is not a release"; exit 1; }
-          echo "every required platform's assets are on $TAG"
-
-          # The missing-platform sentence is generated from the feed, so it names the version a macOS
-          # user actually gets instead. FEED_BASE is named here rather than defaulted in the script: a
-          # default pointing at the live host makes a check measure production when it meant to measure a
-          # fixture. An unreadable feed fails closed - nothing is published on a guess.
-          extra=""
-          if [ "$ALLOW" = "mac" ]; then
-            sent=$(FEED_BASE=https://datum-dl.pages.dev bash gate-common/release-notes.sh missing cortex "$VERSION" mac "Windows and Linux") || {
-              echo "FAIL: the macOS sentence could not be generated from the feed, so no note can say what a macOS user gets instead - nothing is published"; exit 1; }
-            echo "generated: $sent"
-            # The shared sentence names the products it was written for. Hold it to this release: a note
-            # that says Android is on the tag when it is not is a wrong sentence, not a missing one.
-            for named in android; do
-              case "$sent" in
-                *[Aa]ndroid*)
-                  if [ "$named" = android ] && ! grep -qiE -- '\.apk$' assets.txt; then
-                    echo "FAIL: the generated sentence names Android, and $TAG carries no Android asset. The sentence is shared with the other products and hard-codes their platform list; CORTEX desktop ships Windows and Linux. Fix gate-common/release-notes.sh to take the platform list rather than assuming it - nothing is published with a note that names a platform this release does not have."
-                    exit 1
-                  fi ;;
-              esac
-            done
-            extra="$sent"
-          fi
-          # Only when macOS is the platform that did not publish. On an ordinary release every platform
-          # is present and a sentence about an unverified macOS build would be noise about nothing.
-          if [ "$ALLOW" = "mac" ] && [ -n "${MAC_UNRUN_NOTE:-}" ]; then
-            extra="${extra:+$extra }${MAC_UNRUN_NOTE}"
-          fi
-          if [ -n "$extra" ]; then
-            body=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
-            [ -n "$body" ] || { echo "FAIL: $TAG carries no body to add the sentence to, and a note written here would be the only thing it says"; exit 1; }
-            case "$body" in
-              *"$extra"*) echo "the note already carries the sentence" ;;
-              *) gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "$body $extra"
-                 echo "note now reads:"; gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body ;;
-            esac
-          fi
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
-          if [ "$ALLOW" = "mac" ]; then
-            echo "$TAG is published with Windows and Linux; the macOS build did not publish and the note says what a Mac user gets instead"
-          else
-            echo "$TAG carries every platform and is public"
-          fi
+          # The gate is one script, called here and from cortex-desk-publish.yml, so a release has one
+          # publisher rather than one per platform. Exit 0 published, 3 waiting for a leg, 1 this gate
+          # cannot pass - never 0 on a refusal.
+          bash "${GITHUB_WORKSPACE:-$(git rev-parse --show-toplevel)}/tools/release/publish-gate.sh" \
+            "$TAG" "$VERSION" "${{ inputs.allow_missing }}"
 
       - uses: actions/upload-artifact@v4
         with:

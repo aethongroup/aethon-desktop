@@ -1,0 +1,67 @@
+name: CORTEX desktop publish (the gate)
+# One publisher for a CORTEX desktop release.
+#
+# Until today the macOS job undrafted the release itself, and so did the Linux leg: any leg could put a
+# release on the page with only its own platform on it, and the check that was supposed to require every
+# platform lived in the macOS job and could never pass. On 2026-12-10 that cost 5.87.1: two macOS
+# dispatches died for want of a runner while Windows and Linux were fine, and a gate inside the mac job
+# would have needed a mac runner to publish a release that was allowed to ship without macOS.
+#
+# So the gate runs on ubuntu-latest, where a runner is always available, and it is the only thing that
+# undrafts. The legs build and upload; this decides. allow_missing names the one platform a release may
+# be finished without, and the note it generates says what a user of that platform gets instead - then
+# the route is read back to check that the sentence is true.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version on the tag, as the legs built it.
+        required: true
+        type: string
+      tag:
+        description: Leave empty for cortex-desktop-v<version>.
+        required: false
+        default: ''
+        type: string
+      allow_missing:
+        description: Name the one platform this release may be finished without. Only 'mac' is accepted; every other pattern stays required.
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: write
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Publish the tag only when every required platform is on it
+        shell: bash
+        env:
+          ALLOW: ${{ inputs.allow_missing }}
+        run: |
+          set -euo pipefail
+          VERSION="${{ inputs.version }}"
+          TAG="${{ inputs.tag }}"
+          [ -n "$TAG" ] || TAG="cortex-desktop-v$VERSION"
+          echo "$TAG / $VERSION / allow_missing=${ALLOW:-none}"
+          # Exit 0 published, 3 waiting for a leg, 1 this gate cannot pass. A refusal never exits 0.
+          bash tools/release/publish-gate.sh "$TAG" "$VERSION" "$ALLOW"
+
+      - name: The routes agree with what was just published
+        shell: bash
+        env:
+          ALLOW: ${{ inputs.allow_missing }}
+        run: |
+          set -euo pipefail
+          VERSION="${{ inputs.version }}"
+          TAG="${{ inputs.tag }}"
+          [ -n "$TAG" ] || TAG="cortex-desktop-v$VERSION"
+          # The release page saying 5.87.1 is not a release a CORTEX install can find. This reads the
+          # route each platform's updater asks, and when a platform was declared missing it checks the
+          # note's own claim: that platform must still be answered with the previous version.
+          bash tools/release/check-cortex-routes.sh "$TAG" "$VERSION" "$ALLOW"
