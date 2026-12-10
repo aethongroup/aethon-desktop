@@ -25,6 +25,9 @@
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
 . "$HERE/../gate/verdict.sh" || { echo "FAIL: the gate exit codes could not be read, so this gate does not know what to exit with"; exit 1; }
+# How Pages serves a tree lives in one place, shared with the deploy workflow: two checks of the same
+# deployment disagreed on 10 Dec because each carried its own copy of these facts.
+. "$HERE/pages-routes.sh" || { echo "FAIL: the route map could not be read, so this gate would compare the wrong URLs"; exit 1; }
 command -v curl >/dev/null 2>&1 || gate_could_not_run "no curl here, so the deployment cannot be read and nothing was compared"
 command -v jq >/dev/null 2>&1 || gate_could_not_run "no jq here, so products.json cannot be read and nothing was compared"
 
@@ -40,7 +43,7 @@ id_from() {  # id_from <file> <regex> : the first capture group, or empty
 fetch() {  # fetch <url> <out> ; 0 ok, 1 not reachable. A file:// URL answers no HTTP code, so it is judged
            # by whether it produced bytes - the same distinction, one level down.
   local url=$1 out=$2 code
-  if ! curl -sS -o "$out" -w '%{http_code}' --max-time 25 "$url" > "$out.code" 2> "$out.err"; then
+  if ! curl -sSL -o "$out" -w '%{http_code}' --max-time 25 "$url" > "$out.code" 2> "$out.err"; then
     echo "$(tail -1 "$out.err" 2>/dev/null)" >&2
     return 1
   fi
@@ -53,7 +56,7 @@ fetch() {  # fetch <url> <out> ; 0 ok, 1 not reachable. A file:// URL answers no
 
 compare() {  # compare <tree> <site> <build-file> <regex> <max-files>; prints findings, returns 0/1/3
   local tree=$1 site=$2 bf=$3 rx=$4 cap=$5
-  local tmp idt idl rel n=0 differ=0 missing=0 checked=0
+  local tmp idt idl rel n=0 differ=0 missing=0 checked=0 skipped=0
   tmp=$(mktemp -d) || { echo "COULD-NOT-RUN: no temp dir"; return 3; }
   # 1. the id the tree would pack, and the id the deployment serves
   idt=$(id_from "$tree/$bf" "$rx")
@@ -75,8 +78,12 @@ compare() {  # compare <tree> <site> <build-file> <regex> <max-files>; prints fi
   while IFS= read -r rel; do
     n=$((n + 1)); [ "$n" -gt "$cap" ] && break
     case "$rel" in *..*|/*) continue ;; esac
+    # A file Pages never serves as a file is a decision, not a gap: named and counted, never failed.
+    if pages_is_control_file "$rel"; then
+      skipped=$((skipped + 1)); echo "  $rel: build control file, never served as a file"; continue
+    fi
     checked=$((checked + 1))
-    if ! fetch "${site%/}/$rel" "$tmp/live" 2>/dev/null; then
+    if ! fetch "$(pages_url "$site" "$rel")" "$tmp/live" 2>/dev/null; then
       missing=$((missing + 1)); echo "  $rel: the deployment does not serve it"; continue
     fi
     if ! cmp -s "$tree/$rel" "$tmp/live"; then
@@ -84,7 +91,7 @@ compare() {  # compare <tree> <site> <build-file> <regex> <max-files>; prints fi
       echo "  $rel: tree $(sha256sum "$tree/$rel" | cut -c1-16)..., served $(sha256sum "$tmp/live" | cut -c1-16)..."
     fi
   done < <(cd "$tree" && find . -type f | sed 's|^\./||' | sort)
-  echo "compared $checked file(s): $differ differ, $missing not served"
+  echo "compared $checked file(s): $differ differ, $missing not served, $skipped build control file(s) skipped"
   # 3. a recorded deployment, if the tree keeps one
   if [ -r "$tree/.deployment-hash" ]; then
     local rec; rec=$(head -1 "$tree/.deployment-hash")
@@ -123,6 +130,14 @@ self_test() {
   out=$(compare "$d/tree-stale" "file://$d/live" sw.js 'const C="([^"]*)"' 50); rc=$?
   [ $rc -eq 1 ] || { echo "self-test FAILED: a one-byte difference under the same id was not refused (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'index.html: tree ' || { echo "self-test FAILED: the differing file is not named with both hashes"; fails=$((fails+1)); }
+  # A tree that carries Pages' build control files must not be refused for carrying them: the live
+  # fixture has no _headers at all, so without the skip this tree fails - the skip is what makes it pass,
+  # and the output has to say which file it skipped rather than passing it silently.
+  mkdir -p "$d/tree-ctl"; cp "$d/live/sw.js" "$d/tree-ctl/sw.js"; cp "$d/live/index.html" "$d/tree-ctl/index.html"
+  printf '/*\n  X-Frame-Options: DENY\n' > "$d/tree-ctl/_headers"
+  out=$(compare "$d/tree-ctl" "file://$d/live" sw.js 'const C="([^"]*)"' 50); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: a tree carrying _headers was refused (rc=$rc) - the control-file skip is not working"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q '_headers: build control file' || { echo "self-test FAILED: the skipped control file is not named in the output"; fails=$((fails+1)); }
   out=$(compare "$d/tree-ok" "file://$d/nowhere" sw.js 'const C="([^"]*)"' 50); rc=$?
   [ $rc -eq 3 ] || { echo "self-test FAILED: an unreachable deployment was not COULD-NOT-RUN (rc=$rc)"; fails=$((fails+1)); }
   printf 'forge-v99\n' > "$d/tree-ok/.deployment-hash"
@@ -130,7 +145,7 @@ self_test() {
   [ $rc -eq 1 ] || { echo "self-test FAILED: a copy recording a deployment that is no longer served was not refused (rc=$rc)"; fails=$((fails+1)); }
   rm -rf "$d"
   if [ $fails -gt 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
-  echo "self-test passed: an identical tree passes; a tree a hundred versions behind is refused naming both ids; a one-byte difference under the same id is refused naming the file and both hashes; an unreachable deployment is COULD-NOT-RUN; a recorded deployment the site no longer serves is refused"
+  echo "self-test passed: an identical tree passes; a tree a hundred versions behind is refused naming both ids; a one-byte difference under the same id is refused naming the file and both hashes; an unreachable deployment is COULD-NOT-RUN; a recorded deployment the site no longer serves is refused; a tree carrying Pages control files passes and names them"
   return 0
 }
 

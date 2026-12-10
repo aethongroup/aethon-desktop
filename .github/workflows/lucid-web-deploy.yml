@@ -240,7 +240,11 @@ jobs:
           # Every file the tree ships, not six of them: an i18n-only deploy changes none of the six, so a proof
           # that reads only those certifies a deploy that may not have moved a byte of what it was for. A file
           # the host does not serve by design is named in SKIP, so an unserved file is a decision and not a gap.
-          SKIP="_worker.js _headers _routes.json _redirects"
+          # The list of files Pages never serves as files, and the root that is index.html, live in
+          # tools/release/pages-routes.sh so this check and payload-freshness cannot disagree about the
+          # same deployment again - on 10 Dec they did, and only this one was right.
+          . tools/release/pages-routes.sh || { echo "FAIL: the route map could not be read, so this comparison would fetch the wrong URLs"; exit 1; }
+          SKIP="$PAGES_SKIP"
           same=0; diff=0; skipped=0; gone=0
           while IFS= read -r f; do
             case " $SKIP " in *" $f "*) skipped=$((skipped+1)); continue;; esac
