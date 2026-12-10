@@ -1,0 +1,90 @@
+name: LUCID diagnostic - one-click installer, never published
+# A diagnostic build is the shipping Windows build with exactly one setting changed, and it exists to
+# answer one question: does LUCID's installer crash on a newer Windows image because it is the
+# assisted (wizard) installer rather than the one-click one? PRISM, which is oneClick:true, installs
+# on the image where LUCID dies in System.dll at offset 0x1581.
+#
+# It cannot become a release: the build script returns before the tag, the release and the upload
+# when LUCID_DIAG_ONECLICK=1, and this workflow has contents:read. The installer is an artifact and
+# nothing else. The run prints the runner image line, because the crash only shows on one image and a
+# result from the other one answers nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      payload_tag:
+        description: payload release to build from (for example lucide-payload-v876)
+        required: true
+        type: string
+      version:
+        description: the version the payload carries; the build fails if they disagree
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The image this ran on
+        shell: bash
+        run: echo runner image is $ImageOS $ImageVersion $RUNNER_OS
+      - name: Build the one-click installer (no tag, no release, no upload)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PLAT: win
+          PAYLOAD_TAG: ${{ inputs.payload_tag }}
+          VERSION: ${{ inputs.version }}
+          TAG: lucid-desktop-diag-oneclick-${{ github.run_id }}
+          REPO: ${{ github.repository }}
+          LUCID_DIAG_ONECLICK: '1'
+        run: bash tools/release/build-lucid-desktop-win.sh
+      - name: Install it, launch it, remove it - the three facts
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem work/dist -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { Write-Host "NO INSTALLER: the diagnostic build produced no exe"; exit 1 }
+          Write-Host "installer: $($exe.FullName) $($exe.Length) bytes"
+          Write-Host "sha256 $((Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower())"
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList '/S' -PassThru
+          if (-not $p.WaitForExit(300000)) { Write-Host "INSTALL HUNG"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; exit 1 }
+          Write-Host "installer exit code $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) {
+            Write-Host "INSTALL FAILED: the diagnostic installer returned $($p.ExitCode) (hex 0x$('{0:X8}' -f $p.ExitCode))"
+            Get-EventLog -LogName Application -Newest 20 -ErrorAction SilentlyContinue | Where-Object { $_.Source -match 'Application Error' } | Format-List | Out-String | Write-Host
+            exit 1
+          }
+          $app = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter LUCID.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $app) { Write-Host "INSTALLED BUT NOTHING FOUND"; exit 1 }
+          Write-Host "installed: $($app.FullName) version $($app.VersionInfo.ProductVersion) name '$($app.VersionInfo.ProductName)'"
+          $proc = Start-Process -FilePath $app.FullName -PassThru
+          Start-Sleep -Seconds 25
+          Write-Host "still running after 25s: $(-not $proc.HasExited)"
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          $dir = $app.DirectoryName
+          Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$dir\*" } | ForEach-Object { try { & taskkill /F /T /PID $_.Id 2>&1 | Out-Null } catch {} }
+          Start-Sleep -Seconds 2
+          $un = Get-ChildItem $dir -Filter 'Uninstall*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $un) { Write-Host "NO UNINSTALLER: the diagnostic installer left nothing to remove the program"; exit 1 }
+          Start-Process -FilePath $un.FullName -ArgumentList '/S' | Out-Null
+          for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Seconds 2
+            if (-not (Test-Path $dir)) { Write-Host "UNINSTALL CLEAN after $(($i+1)*2)s"; exit 0 }
+            if (@([System.IO.Directory]::GetFileSystemEntries($dir)).Count -eq 0) { Write-Host "UNINSTALL: program removed, empty folder left after $(($i+1)*2)s"; exit 0 }
+          }
+          Write-Host "STILL THERE: $dir"; exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lucid-desktop-diag-oneclick-${{ github.run_id }}
+          path: work/dist/*.exe
+          retention-days: 7
