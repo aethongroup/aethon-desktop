@@ -19,15 +19,20 @@ const CACHE_TTL = 60 * 60 * 24 * 30;
 
 // Scripts that a correct answer in that language must contain. Languages not listed are written in
 // Latin script and need no script check.
+const CYR = /[\u0400-\u04FF]/;
+const ARABIC = /[\u0600-\u06FF]/;
 const SCRIPTS = {
-  ar: /[\u0600-\u06FF]/, fa: /[\u0600-\u06FF]/, ur: /[\u0600-\u06FF]/,
-  he: /[\u0590-\u05FF]/,
-  ru: /[\u0400-\u04FF]/, uk: /[\u0400-\u04FF]/, bg: /[\u0400-\u04FF]/, sr: /[\u0400-\u04FF]/,
+  ar: ARABIC, fa: ARABIC, ur: ARABIC, ps: ARABIC, sd: ARABIC, ug: ARABIC,
+  he: /[\u0590-\u05FF]/, yi: /[\u0590-\u05FF]/,
+  ru: CYR, uk: CYR, bg: CYR, sr: CYR, mk: CYR, be: CYR, ky: CYR, tg: CYR, mn: CYR, kk: CYR, ba: CYR, ce: CYR,
   el: /[\u0370-\u03FF]/,
-  hi: /[\u0900-\u097F]/, bn: /[\u0980-\u09FF]/, ta: /[\u0B80-\u0BFF]/, te: /[\u0C00-\u0C7F]/,
+  hi: /[\u0900-\u097F]/, mr: /[\u0900-\u097F]/, ne: /[\u0900-\u097F]/, bn: /[\u0980-\u09FF]/, as: /[\u0980-\u09FF]/,
+  pa: /[\u0A00-\u0A7F]/, gu: /[\u0A80-\u0AFF]/, or: /[\u0B00-\u0B7F]/,
+  ta: /[\u0B80-\u0BFF]/, te: /[\u0C00-\u0C7F]/, kn: /[\u0C80-\u0CFF]/, ml: /[\u0D00-\u0D7F]/,
   th: /[\u0E00-\u0E7F]/,
   my: /[\u1000-\u109F\uAA60-\uAA7F]/, km: /[\u1780-\u17FF]/, lo: /[\u0E80-\u0EFF]/,
-  si: /[\u0D80-\u0DFF]/, ka: /[\u10A0-\u10FF]/, hy: /[\u0530-\u058F]/, am: /[\u1200-\u137F]/,
+  si: /[\u0D80-\u0DFF]/, ka: /[\u10A0-\u10FF]/, hy: /[\u0530-\u058F]/, am: /[\u1200-\u137F]/, ti: /[\u1200-\u137F]/,
+  dv: /[\u0780-\u07BF]/,
   ja: /[\u3040-\u30FF\u4E00-\u9FFF]/, zh: /[\u4E00-\u9FFF]/, ko: /[\uAC00-\uD7AF\u1100-\u11FF]/,
 };
 
@@ -44,7 +49,10 @@ const BRANDS = new Set([
   "pin", "id", "uuid", "rtmp", "obs", "ai", "llm", "ocr", "tts", "stt", "2fa", "qr", "vpn", "dns", "ssl", "tls",
 ]);
 
-const IPA = /[\u0250-\u02FF\u1D00-\u1D7F]/;
+// The IPA range starts at U+0250. U+02B0-U+02FF is spacing modifier letters, which are ordinary
+// orthography: Hawaiian and Samoan write the okina as U+02BB, and the old range flagged every
+// Hawaiian answer as a phonetic transcription.
+const IPA = /[\u0250-\u02AF\u1D00-\u1D7F]/;
 const BRACKETED_PHONETIC = /[[/][^\]/]{1,80}[\u02C8\u02CC\u0259\u0283\u0292\u03B8\u00F0\u014B\u00E6\u0251\u0254\u025B\u026A\u028A\u028C\u025C\u02D0][^\]/]{0,80}[\]/]/;
 
 /* Letters of a script that is not the target's. Every script check above only asks whether the answer
@@ -106,7 +114,7 @@ async function digest(key) {
 
 // The guard version is part of the key: a stricter guard has to be able to replace answers that
 // were cached under a looser one, otherwise tightening the rules changes nothing for a month.
-const GUARD_VERSION = "v4";
+const GUARD_VERSION = "v5";
 
 function cacheKey(source, target, text) {
   return "https://datum-tr.edge-cache/" + GUARD_VERSION + "/" + source + "/" + target + "/" + encodeURIComponent(text);
