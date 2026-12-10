@@ -201,8 +201,12 @@ if ($drawn) {
     $dump2 = Invoke-Uia @{ Mode = 'dump'; Handle = $h; Max = 200 }
     $effectSeen = @($dump2.elements | Where-Object { $_.name -eq 'اتحفظ' }).Count -gt 0
     Set-Ev 'pressed' ([string]$press.pressed)
-    Set-Ev 'element' ([string]$press.element.name)
-    Set-Ev 'automationId' ([string]$press.element.automationId)
+    # The press result is the flat object ps/uia.ps1 writes: the Describe block plus ok, pressed and
+    # reason. There is no .element member, so reading $press.element.name left both of these fields
+    # empty in every run - run 48476810248 printed "the case ran and produced nothing for this" for
+    # both, which is the notice telling the truth about a field that could never be filled.
+    Set-Ev 'element' ([string]$press.name)
+    Set-Ev 'automationId' ([string]$press.automationId)
     Set-Ev 'label' (([string]$before) + ' -> ' + ([string]$after))
     Set-Ev 'effect_visible' ([string]$effectSeen)
     Note 'press-by-its-arabic-name' (($press.ok -eq $true) -and ($press.pressed -eq 'invoke') -and ($after -eq 'اتحفظ') -and $effectSeen) ([pscustomobject]@{

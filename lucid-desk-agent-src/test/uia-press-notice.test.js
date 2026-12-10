@@ -54,6 +54,38 @@ function callSiteKeys(text) {
   return keys;
 }
 
+// What ps/uia.ps1 returns for a pressed element: the Describe block, plus the members the invoke and
+// refusal paths add. A call site reading anything else can only ever be empty - run 48476810248 printed
+// "the case ran and produced nothing for this" for element and automationId because the call sites read
+// $press.element.name and the result has a name member and no element member.
+function pressMembers() {
+  const uia = fs.readFileSync(path.join(__dirname, '..', 'ps', 'uia.ps1'), 'utf8');
+  const start = uia.indexOf('function Describe($el)');
+  const end = uia.indexOf('if ($Mode -eq ', start);
+  assert.ok(start >= 0 && end > start, 'ps/uia.ps1 no longer has the Describe block where this test expects it');
+  const block = uia.slice(start, end);
+  const keys = [];
+  const re = /^ {6}([A-Za-z_][A-Za-z0-9_]*)\s*=/gm;
+  let m;
+  while ((m = re.exec(block)) !== null) keys.push(m[1]);
+  assert.ok(keys.length >= 8, 'read only ' + keys.length + ' members out of Describe');
+  return keys.concat(['ok', 'pressed', 'reason', 'count', 'index', 'differs', 'found', 'names', 'selector', 'expected', 'truncated', 'window', 'elements']);
+}
+
+function pressMemberProblems(text, allowed) {
+  const problems = [];
+  const pressLike = ['press', 'miss', 'past', 'race', 'open', 'comboPress'];
+  const re = /\$([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)/g;
+  for (const line of text.split('\n')) {
+    if (!/^\s*Set-Ev\s+'[A-Za-z_]+'/.test(line)) continue;
+    let m;
+    while ((m = re.exec(line)) !== null) {
+      if (pressLike.includes(m[1]) && !allowed.includes(m[2])) problems.push(m[0]);
+    }
+  }
+  return problems;
+}
+
 function seededKeys(text) {
   const start = text.indexOf('$script:ev = [ordered]@{');
   const end = text.indexOf('}', start);
@@ -95,4 +127,12 @@ test('Set-Ev refuses an expression and an empty value, and marks the row broken'
   assert.match(setEv, /\$script:evBroken = \$true/, 'Set-Ev no longer marks the row broken');
   const emptyBranch = setEv.slice(setEv.indexOf('IsNullOrEmpty'));
   assert.match(emptyBranch, /\$script:evBroken = \$true/, 'an empty value no longer fails the row');
+});
+
+test('every member a call site reads off a press result exists in what the product returns', () => {
+  const allowed = pressMembers();
+  const problems = pressMemberProblems(source, allowed);
+  assert.deepEqual(problems, [], 'these can only ever be empty: ' + JSON.stringify(problems));
+  // and the check can fail: this is the member run 48476810248 read
+  assert.deepEqual(pressMemberProblems("    Set-Ev 'element' ([string]$press.element.name)", allowed), ['$press.element']);
 });

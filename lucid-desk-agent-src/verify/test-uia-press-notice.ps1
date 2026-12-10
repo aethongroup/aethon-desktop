@@ -6,11 +6,19 @@ Why this file exists: run 48472791922 printed
 into the notice, because a cast written without its own parentheses is not a cast in argument position. The
 harness that existed at the time composed the notice itself, with values of its own, so it never ran the code
 that composes the notice and stayed green through it. This runs the row's real Set-Ev call sites, extracted
-from verify/uia-press.ps1 rather than retyped, against a stub object - so the thing that was tested is the
-thing that runs.
+from verify/uia-press.ps1 rather than retyped, against a stub - so the thing that is tested is the thing that
+runs.
 
-It also proves it can fail: the unparenthesised form of the same line is planted, and an empty value is
-planted, and both must mark the row broken.
+The second half of the same lesson is in this file too. Run 48476810248 printed
+  element=(the case ran and produced nothing for this)
+  automationId=(the case ran and produced nothing for this)
+because the call sites read $press.element.name and the press result is a flat object with a name member and
+no element member. A stub invented by the test can confirm a property path that the product never produces,
+so the stub here is built from the keys ps/uia.ps1 actually returns, and a call site that reads a member the
+result cannot have is a failure with its own message.
+
+It also proves it can fail: the unparenthesised line, a value that comes back empty, and a member the press
+result does not have are each planted, and each must be caught.
 
 No Windows APIs, no UI Automation: this runs on any machine with PowerShell.
 Exit 0 when every check passes, 1 when any fails.
@@ -20,11 +28,24 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $rowPath = Join-Path $PSScriptRoot 'uia-press.ps1'
+$uiaPath = Join-Path (Split-Path $PSScriptRoot -Parent) 'ps/uia.ps1'
 $row = Get-Content -Path $rowPath -Raw -Encoding UTF8
+$uia = Get-Content -Path $uiaPath -Raw -Encoding UTF8
 
 $failures = @()
 function Fail($what) { $script:failures += $what; Write-Output ('FAIL: ' + $what) }
 function Pass($what) { Write-Output ('pass: ' + $what) }
+
+# What the press result can hold: the Describe block in ps/uia.ps1, plus the three members the invoke and
+# refusal paths add. Taken from the file, not from memory.
+$describeStart = $uia.IndexOf('function Describe($el)')
+$describeEnd = $uia.IndexOf('if ($Mode -eq ', $describeStart)
+if ($describeStart -lt 0 -or $describeEnd -lt 0) { Write-Output 'FAIL: ps/uia.ps1 no longer has the Describe block where this test expects it'; exit 1 }
+$describeBlock = $uia.Substring($describeStart, $describeEnd - $describeStart)
+$describeKeys = @()
+foreach ($m in [regex]::Matches($describeBlock, '(?m)^\s{6}([A-Za-z_][A-Za-z0-9_]*)\s*=')) { $describeKeys += $m.Groups[1].Value }
+if ($describeKeys.Count -lt 8) { Write-Output ('FAIL: read only ' + $describeKeys.Count + ' members out of Describe; the shape check would prove nothing'); exit 1 }
+$pressMembers = $describeKeys + @('ok', 'pressed', 'reason', 'count', 'index', 'differs', 'found', 'names', 'selector', 'expected', 'truncated', 'window', 'elements')
 
 # The seed, the guard, and the call sites, taken from the row as it stands.
 $seedStart = $row.IndexOf('$script:ev = [ordered]@{')
@@ -38,22 +59,64 @@ foreach ($line in ($row -split "`n")) {
 }
 if ($callSites.Count -lt 10) { Write-Output ('FAIL: found only ' + $callSites.Count + ' Set-Ev call sites in the row; this test would prove almost nothing'); exit 1 }
 
-# Stubs shaped like what the cases hand these lines. One value per field, all distinct, so a mixed-up key shows.
+# A call site that reads $press.element.name reads a member the press result does not have, so the field
+# can only ever be empty. This is the check that would have caught run 48476810248 before it shipped.
+$pressLike = @('press', 'miss', 'past', 'race', 'open', 'comboPress')
+$elementLike = @('fileNow', 'comboEl')
+$badMembers = @()
+foreach ($line in $callSites) {
+  foreach ($m in [regex]::Matches($line, '\$([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)')) {
+    $obj = $m.Groups[1].Value; $member = $m.Groups[2].Value
+    if ($pressLike -contains $obj) {
+      if ($pressMembers -notcontains $member) { $badMembers += ("$obj.$member (the press result has no '$member'; it has: " + (($describeKeys + @('ok','pressed','reason')) -join ', ') + ')') }
+    } elseif ($elementLike -contains $obj) {
+      if ($describeKeys -notcontains $member) { $badMembers += "$obj.$member (a dump element has no '$member')" }
+    }
+  }
+}
+if ($badMembers.Count -gt 0) { Fail ('a notice field reads a member the result cannot have, so it can only ever be empty: ' + ($badMembers -join '; ')) }
+else { Pass ('every member the call sites read off a press result exists in what ps/uia.ps1 returns (' + $describeKeys.Count + ' Describe members)') }
+
+# Stubs built from that shape, with one value per field, all distinct, so a mixed-up key shows.
+function New-PressResult($name, $pressed) {
+  $o = [ordered]@{}
+  foreach ($k in $describeKeys) { $o[$k] = '' }
+  $o['name'] = $name
+  $o['automationId'] = 'saveGood'
+  $o['controlType'] = 'Button'
+  $o['expandState'] = 'Expanded'
+  $o['ok'] = $true
+  $o['pressed'] = $pressed
+  # The members the invoke and refusal paths add on top of Describe, so a stub can be a refusal too.
+  $o['reason'] = ''
+  $o['count'] = 0
+  $o['index'] = 0
+  $o['differs'] = @()
+  $o['found'] = $null
+  [pscustomobject]$o
+}
+function New-Element($name) {
+  $o = [ordered]@{}
+  foreach ($k in $describeKeys) { $o[$k] = '' }
+  $o['name'] = $name
+  $o['automationId'] = 'comboGood'
+  $o['expandState'] = 'Expanded'
+  [pscustomobject]$o
+}
 function Run-CallSites($sites) {
   $code = $seed + "`n" + ($sites -join "`n") + "`n" + '$out = [ordered]@{ ev = $script:ev; broken = $script:evBroken }; $out | ConvertTo-Json -Compress -Depth 4'
   $sb = [scriptblock]::Create($code)
-  $press = [pscustomobject]@{ ok = $true; pressed = 'invoke'; element = [pscustomobject]@{ name = 'احفظ'; automationId = 'saveGood' } }
+  $press = New-PressResult 'احفظ' 'invoke'
   $before = 'ولا حاجة'; $after = 'اتحفظ'; $effectSeen = $true
-  $miss = [pscustomobject]@{ ok = $false; reason = 'not_found' }
-  $past = [pscustomobject]@{ ok = $false; reason = 'index_out_of_range'; count = 2 }
-  $race = [pscustomobject]@{ ok = $false; reason = 'tree_changed'; differs = @('automationId', 'rect') }
-  $open = [pscustomobject]@{ ok = $true; pressed = 'invoke' }
-  $fileNow = [pscustomobject]@{ expandState = 'Expanded' }
-  $comboPress = [pscustomobject]@{ ok = $true; pressed = 'expand' }
-  $comboEl = [pscustomobject]@{ expandState = 'Expanded' }
+  $miss = New-PressResult '' ''; $miss.ok = $false; $miss.reason = 'not_found'
+  $past = New-PressResult '' ''; $past.ok = $false; $past.reason = 'index_out_of_range'; $past.count = 2
+  $race = New-PressResult '' ''; $race.ok = $false; $race.reason = 'tree_changed'; $race.differs = @('automationId', 'rect')
+  $open = New-PressResult 'ملف' 'invoke'
+  $fileNow = New-Element 'ملف'
+  $comboPress = New-PressResult 'اللغة' 'expand'
+  $comboEl = New-Element 'اللغة'
   $listItemSeen = $true
-  $json = & $sb
-  return ($json | ConvertFrom-Json)
+  (& $sb) | ConvertFrom-Json
 }
 
 $result = Run-CallSites $callSites
@@ -80,7 +143,7 @@ foreach ($k in $result.ev.Keys) {
   if ($v -match '@\{' -or $v -match '^\[[A-Za-z]+\]') { Fail ("field '$k' carries the text of an expression: " + $v) }
   if ([string]::IsNullOrEmpty($v)) { Fail ("field '$k' is empty, which prints as nothing at all") }
 }
-if ($failures.Count -eq 0) { Pass ('all ' + $expected.Count + ' notice fields carry the value the case produced, from the row''s own call sites') }
+if ($failures.Count -eq 0) { Pass ('all ' + $expected.Count + ' notice fields carry the value the case produced, from the row''s own call sites, against a result shaped like the product''s') }
 
 # Planted fault 1: the exact line the run printed. It must be refused and it must red the row.
 $buggy = @()
@@ -93,29 +156,32 @@ elseif ([string]$bad.ev.pressed -notmatch 'BUG') { Fail 'an unparenthesised cast
 else { Pass 'the unparenthesised cast that run 48472791922 printed is refused, replaced, and reds the row' }
 
 # Planted fault 2: a case that ran and produced nothing. Also refused, also red.
-$emptyRun = {
-  param($sites, $emptyKey)
-  $code = $seed + "`n" + ($sites -join "`n") + "`n" + '$out = [ordered]@{ ev = $script:ev; broken = $script:evBroken }; $out | ConvertTo-Json -Compress -Depth 4'
-  $sb = [scriptblock]::Create($code)
-  $press = [pscustomobject]@{ ok = $true; pressed = ''; element = [pscustomobject]@{ name = 'احفظ'; automationId = 'saveGood' } }
-  $before = 'x'; $after = 'y'; $effectSeen = $true
-  $miss = [pscustomobject]@{ ok = $false; reason = 'not_found' }
-  $past = [pscustomobject]@{ ok = $false; reason = 'index_out_of_range'; count = 2 }
-  $race = [pscustomobject]@{ ok = $false; reason = 'tree_changed'; differs = @('automationId') }
-  $open = [pscustomobject]@{ ok = $true; pressed = 'invoke' }
-  $fileNow = [pscustomobject]@{ expandState = 'Expanded' }
-  $comboPress = [pscustomobject]@{ ok = $true; pressed = 'expand' }
-  $comboEl = [pscustomobject]@{ expandState = 'Expanded' }
-  $listItemSeen = $true
-  (& $sb) | ConvertFrom-Json
+$emptySites = @()
+foreach ($line in $callSites) {
+  if ($line -match "^\s*Set-Ev\s+'label'") { $emptySites += "    Set-Ev 'label' ([string]`$nothing)" } else { $emptySites += $line }
 }
-$empty = & $emptyRun $callSites 'pressed'
+$empty = Run-CallSites $emptySites
 if ($empty.broken -ne $true) { Fail 'a value that came back empty did not mark the row broken' }
+elseif ([string]$empty.ev.label -notmatch 'BUG') { Fail 'a value that came back empty was printed as a blank' }
 else { Pass 'a case that ran and produced nothing is refused and reds the row, instead of printing a sentence that reads like a finding' }
+
+# Planted fault 3: the member run 48476810248 read. The shape check above must name it.
+$memberSites = @()
+foreach ($line in $callSites) {
+  if ($line -match "^\s*Set-Ev\s+'element'") { $memberSites += "    Set-Ev 'element' ([string]`$press.element.name)" } else { $memberSites += $line }
+}
+$plantedBad = @()
+foreach ($line in $memberSites) {
+  foreach ($m in [regex]::Matches($line, '\$([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)')) {
+    if (($pressLike -contains $m.Groups[1].Value) -and ($pressMembers -notcontains $m.Groups[2].Value)) { $plantedBad += $m.Value }
+  }
+}
+if ($plantedBad.Count -eq 0) { Fail 'the shape check did not notice $press.element.name, which is the member run 48476810248 read and could never fill' }
+else { Pass ('the shape check names the member run 48476810248 read (' + ($plantedBad -join ', ') + ')') }
 
 if ($failures.Count -gt 0) {
   Write-Output ('FAIL: ' + $failures.Count + ' check(s) failed')
   exit 1
 }
-Write-Output 'PASS: the press row''s notice fields are values, and the test fails when they are not'
+Write-Output 'PASS: the press row''s notice fields are values the product can produce, and the test fails when they are not'
 exit 0
