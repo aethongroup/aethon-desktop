@@ -136,6 +136,10 @@ jobs:
           # the other lane has to be able to reproduce it by copying one line.
           Write-Host "runner image: $env:ImageOS $env:ImageVersion $env:RUNNER_OS"
           $iargs = '${{ inputs.install_args }}'
+          # An empty dispatch input silently becomes the workflow default, so a wizard arm written as
+          # an empty value never ran: sixteen runs meant to be four wizard and four silent were
+          # sixteen silent ones. The word "wizard" is the sentinel and it is checked first.
+          if ($iargs -eq 'wizard') { $iargs = '' }
           if ($iargs) {
             Write-Host "install command: setup.exe $iargs"
             $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList $iargs -PassThru
@@ -283,5 +287,16 @@ jobs:
                 Write-Host "COULD NOT READ THE FOLDER (this is not a clean uninstall, it is an unmeasured one): $($_.Exception.Message)"
               }
             }
+            # What a person actually looks at is Programs and Features, so it is checked here too -
+            # the row used to exit on the folder before reaching it, and an empty folder is 14 of 14
+            # across the fleet, so it must not be allowed to hide the entry behind it.
+            $keys = @(Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match "${{ inputs.expect_product }}" })
+            if ($keys.Count -gt 0) { Write-Host "UNINSTALL ENTRY STILL THERE: '$($keys[0].DisplayName)'" } else { Write-Host "UNINSTALL ENTRY GONE: nothing under Programs and Features names this product" }
             exit 1
           }
+          $keys = @(Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match "${{ inputs.expect_product }}" })
+          if ($keys.Count -gt 0) {
+            Write-Host "UNINSTALL ENTRY STILL THERE: '$($keys[0].DisplayName)' - the program is gone but Windows still lists it"
+            exit 1
+          }
+          Write-Host "UNINSTALL ENTRY GONE: nothing under Programs and Features names this product"
