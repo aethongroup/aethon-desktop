@@ -4,9 +4,16 @@
 # through the same host the APK hardcodes (android/sentrix/src/app/sentrix/MainActivity.java) - so nothing
 # is staged in the app and no control is bypassed.
 #
-# Usage: EMAIL=... PW=... NAME=... bash ident-seed.sh
+# Usage: BASE=https://... EMAIL=... PW=... NAME=... bash ident-seed.sh
 set -euo pipefail
-BASE=${BASE:-https://sentrix.aethongroup.workers.dev}
+# BASE is named by the caller and never defaulted: the APK hardcodes its host, so a seed that fell back to a
+# remembered one would write content into an app nobody is testing and leave the app under test empty - the
+# failure that looks like a working seed (hygiene defaulted-inputs, 2026-12-10; gate-common/gate-rules.md 4).
+BASE=${BASE:-}
+if [ -z "$BASE" ]; then
+  echo "COULD-NOT-RUN: no BASE was given, so this seed does not know which host the app under test talks to. Pass BASE=https://... and run it again."
+  exit 3
+fi
 : "${EMAIL:?}" "${PW:?}" "${NAME:?}"
 
 j() { python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get(sys.argv[1],"") if isinstance(d,dict) else "")' "$1"; }

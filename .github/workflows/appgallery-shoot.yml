@@ -84,6 +84,8 @@ jobs:
           MODE: ${{ inputs.mode }}
           APKDIR: ${{ github.workspace }}/apk
           OUTDIR: ${{ github.workspace }}/screens
+          # The host the ident APK hardcodes, named here because the seed will not choose one itself.
+          SEED_BASE: https://sentrix.aethongroup.workers.dev
         with:
           script: bash nur-android-gate/shoot-all.sh
           api-level: '33'

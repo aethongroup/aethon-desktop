@@ -24,12 +24,24 @@ if [ "$MODE" = "discover" ]; then exec bash nur-android-gate/discover.sh; fi
 
 # The account a walk creates is made inside the app, in the run, and its password is generated here so that
 # it never sits in the repository and is never printed. The address carries the run id, so two runs cannot
-# collide on one account.
-SCREENS_NAME=${SCREENS_NAME:-"Screens Review"}
-SCREENS_EMAIL=${SCREENS_EMAIL:-"screens+${GITHUB_RUN_ID:-local}@aethongroup.dev"}
-SCREENS_PW=${SCREENS_PW:-"$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 20)"}
-export SCREENS_NAME SCREENS_EMAIL SCREENS_PW
-echo "  the account this run makes in the app: $SCREENS_EMAIL (password generated here, not printed)"
+# collide on one account. Each value is named by the caller or derived here, and an absence is tested rather
+# than papered over with a fallback (hygiene defaulted-inputs, 2026-12-10): an address this script invented
+# would be an account nobody asked for, and the seed would be writing into it.
+SCREENS_NAME=${SCREENS_NAME:-}
+if [ -z "$SCREENS_NAME" ]; then SCREENS_NAME="Screens Review"; fi
+SCREENS_EMAIL=${SCREENS_EMAIL:-}
+if [ -z "$SCREENS_EMAIL" ] && [ -n "${GITHUB_RUN_ID:-}" ]; then
+  SCREENS_EMAIL="screens+${GITHUB_RUN_ID}@aethongroup.dev"
+fi
+SCREENS_PW=${SCREENS_PW:-}
+if [ -z "$SCREENS_PW" ]; then SCREENS_PW="$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 20)"; fi
+# The host the ident APK talks to, named by the caller like MODE. Nothing here can infer it, and the seed
+# refuses without it, so the run says so instead of seeding a host of its own choosing.
+SEED_BASE=${SEED_BASE:-}
+export SCREENS_NAME SCREENS_EMAIL SCREENS_PW SEED_BASE
+if [ -n "$SCREENS_EMAIL" ]; then
+  echo "  the account this run makes in the app: $SCREENS_EMAIL (password generated here, not printed)"
+fi
 mkdir -p "$OUTDIR"
 
 set_locale(){ # the framework is restarted, so every app is reopened cold afterwards
@@ -73,12 +85,17 @@ while IFS='|' read -r app pkg tag asset sha <&3; do
   # pass with no set). The account is still made by the app's own Create account flow; it is then given
   # content through the console's own API, which is the same path its client takes.
   if [ "$app" = "ident" ]; then
-    echo "=== the account this run made gets real content, through the console's own API"
-    if EMAIL="$SCREENS_EMAIL" PW="$SCREENS_PW" NAME="$SCREENS_NAME" bash nur-android-gate/ident-seed.sh; then
-      walk "$app" "$pkg" "$asset" "$sha" "nur-android-gate/walks/ident-content.walk" || FAILED=$((FAILED+1))
-    else
-      echo "  the seed failed, so the signed-in screens have nothing real to show and are not shot"
+    if [ -z "$SEED_BASE" ] || [ -z "$SCREENS_EMAIL" ]; then
+      echo "COULD-NOT-RUN: the ident seed needs SEED_BASE (the host its APK talks to) and SCREENS_EMAIL or GITHUB_RUN_ID to name the account it creates, and this run is missing one of them. The signed-in screens were not shot."
       FAILED=$((FAILED+1))
+    else
+      echo "=== the account this run made gets real content, through the console's own API"
+      if BASE="$SEED_BASE" EMAIL="$SCREENS_EMAIL" PW="$SCREENS_PW" NAME="$SCREENS_NAME" bash nur-android-gate/ident-seed.sh; then
+        walk "$app" "$pkg" "$asset" "$sha" "nur-android-gate/walks/ident-content.walk" || FAILED=$((FAILED+1))
+      else
+        echo "  the seed failed, so the signed-in screens have nothing real to show and are not shot"
+        FAILED=$((FAILED+1))
+      fi
     fi
   fi
   adb uninstall "$pkg" >/dev/null 2>&1 || true
