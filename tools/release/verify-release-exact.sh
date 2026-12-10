@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# Three facts about one release, read back from the release itself, must be one fact.
+#
+# tools/release/gate-lessons.md records that every LUCID Android tag before this check disagreed with
+# the commit its own APK was built from: 1.9.95's tag named d30f21bc while the APK was built from
+# 07a0541b, 1.9.97's named c823f9f0 against 4bd8f3e5, 1.9.98's named db7d72f0 against e6967894. A tag
+# that names another commit is a label on a range, and a range cannot say what was built.
+#
+# The build path now creates the tag at the APK's own commit (tag-exact.sh), which is the fix. This is
+# the proof: it reads the tag's commit, the asset's bytes and the build identity inside the asset, from
+# the release rather than from the build log, and refuses unless all three name the same commit.
+#
+# usage: verify-release-exact.sh --tag lucid-android-v1.10.2 [--repo owner/name] [--asset NAME] [--dir DIR]
+# exit: 0 all three agree / 1 they disagree (each line names both values) / 3 could not look
+set -u
+
+TAG=""; REPO="${GITHUB_REPOSITORY:-}"; ASSET=""; DIR=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --tag) TAG="$2"; shift 2;;
+    --repo) REPO="$2"; shift 2;;
+    --asset) ASSET="$2"; shift 2;;
+    --dir) DIR="$2"; shift 2;;
+    --selftest) SELFTEST=yes; shift;;
+    *) echo "unknown argument: $1" >&2; exit 3;;
+  esac
+done
+
+couldnot() { echo "COULD NOT LOOK: $*"; exit 3; }
+fail() { echo "FAIL: $*"; FAILED=1; }
+
+verify() { # tag repo asset dir
+  local tag="$1" repo="$2" asset="$3" dir="$4"
+  FAILED=0
+  [ -n "$tag" ] || couldnot "no tag was given, so no release was read"
+  [ -n "$repo" ] || couldnot "no repository was given, so no release was read"
+  dir="${dir:-$(mktemp -d)}"; mkdir -p "$dir"
+
+  # 1. The release, and which asset is the build.
+  # A draft release has no tag on GitHub's side until it is published, and releases/tags/<tag> answers
+  # 404 for it even to a token that can see it. So the by-tag read is tried first and the list is the
+  # fallback: reading a draft is the whole point, because that is the state the gate publishes from.
+  local rel
+  rel=$(gh api "repos/$repo/releases/tags/$tag" 2>/dev/null || true)
+  if ! printf '%s' "$rel" | jq -e '.assets' >/dev/null 2>&1; then
+    local all
+    all=$(gh api --paginate "repos/$repo/releases?per_page=100" 2>&1) || couldnot "the release list could not be read ($(printf '%s' "$all" | head -1)), so $tag was not measured"
+    rel=$(printf '%s' "$all" | jq -c --arg t "$tag" '[.[]|select(.tag_name==$t)]|first // empty' 2>/dev/null)
+    [ -n "${rel:-}" ] || couldnot "there is no release $tag, draft or published, so there are no bytes to check against the tag"
+  fi
+  if [ -z "$asset" ]; then
+    asset=$(printf '%s' "$rel" | jq -r '[.assets[].name|select(endswith(".apk"))]|first // ""')
+  fi
+  [ -n "$asset" ] || couldnot "the release $tag carries no .apk asset, so there are no bytes to check against the tag"
+  local draft; draft=$(printf '%s' "$rel" | jq -r '.draft')
+  echo "release $tag: draft=$draft, asset=$asset"
+
+  # 2. The tag's own commit. An annotated tag names a tag object, which names the commit.
+  local ref kind sha
+  ref=$(gh api "repos/$repo/git/ref/tags/$tag" 2>&1) || couldnot "the tag ref $tag could not be read ($(printf '%s' "$ref" | head -1)), so what commit it names was not measured"
+  kind=$(printf '%s' "$ref" | jq -r '.object.type // ""' 2>/dev/null)
+  sha=$(printf '%s' "$ref" | jq -r '.object.sha // ""' 2>/dev/null)
+  [ -n "$sha" ] || couldnot "the tag ref $tag carries no object sha"
+  if [ "$kind" = tag ]; then
+    local peeled
+    peeled=$(gh api "repos/$repo/git/tags/$sha" 2>&1) || couldnot "the annotated tag $tag could not be peeled ($(printf '%s' "$peeled" | head -1))"
+    sha=$(printf '%s' "$peeled" | jq -r '.object.sha // ""')
+    [ -n "$sha" ] || couldnot "the annotated tag $tag peeled to nothing"
+  fi
+  echo "tag $tag names commit $sha"
+
+  # 3. The asset's bytes, taken from the release, against the checksum the release also carries.
+  gh release download "$tag" --repo "$repo" --pattern "$asset" --dir "$dir" --clobber >/dev/null 2>&1 \
+    || couldnot "the asset $asset could not be downloaded from $tag, so its bytes were not measured"
+  local got want
+  got=$(sha256sum "$dir/$asset" | cut -d' ' -f1)
+  gh release download "$tag" --repo "$repo" --pattern "$asset.sha256" --dir "$dir" --clobber >/dev/null 2>&1 \
+    || couldnot "the release carries no $asset.sha256, so the asset has nothing to be checked against"
+  want=$(cut -d' ' -f1 "$dir/$asset.sha256" | head -1)
+  if [ "$got" != "$want" ]; then
+    fail "the asset's bytes are $got and the release's own checksum says $want"
+  else
+    echo "asset $asset: $got, which is what $asset.sha256 says"
+  fi
+
+  # 4. The build identity inside the APK, which is what the build wrote about itself.
+  local ident commit version
+  ident=$(unzip -p "$dir/$asset" assets/build-identity.json 2>/dev/null) \
+    || couldnot "the asset carries no assets/build-identity.json, so the commit it was built from was not measured"
+  commit=$(printf '%s' "$ident" | jq -r '.commit // ""' 2>/dev/null)
+  # The build writes versionName; `version` is accepted because an older identity carried it.
+  version=$(printf '%s' "$ident" | jq -r '.versionName // .version // ""' 2>/dev/null)
+  [ -n "$commit" ] || couldnot "the APK's build identity carries no commit"
+  echo "the APK says it was built from $commit, version ${version:-none}"
+  if [ -z "$version" ]; then
+    fail "the APK's build identity carries no version, so the tag's version has nothing to be checked against"
+  fi
+  if [ "$commit" != "$sha" ]; then
+    fail "tag $tag names commit $sha and the APK inside it says it was built from $commit"
+  fi
+  # The tag's version and the APK's version, when the tag carries one.
+  local tagver; tagver=$(printf '%s' "$tag" | sed -n 's/.*-v\([0-9][0-9.]*\)$/\1/p')
+  if [ -n "$tagver" ] && [ -n "$version" ] && [ "$tagver" != "$version" ]; then
+    fail "tag $tag carries version $tagver and the APK inside it says $version"
+  fi
+
+  if [ "$FAILED" -ne 0 ]; then
+    echo "RESULT: the tag, the asset and the build identity do not name one fact. This release does not prove what it carries."
+    return 1
+  fi
+  echo "RESULT: tag $tag, commit $sha, asset $asset ($got) and the build identity inside it all agree."
+  return 0
+}
+
+if [ "${SELFTEST:-no}" = yes ]; then
+  failed=0
+  STUB=$(mktemp -d); FIX=$(mktemp -d)
+  export STUB FIX
+  cat > "$STUB/gh" <<'STUBEOF'
+#!/usr/bin/env bash
+case "$1 $2" in
+  "api "*) p="$2"
+    case "$p" in
+      repos/*/releases/tags/*) cat "$FIX/release.json";;
+      repos/*/git/ref/tags/*) cat "$FIX/ref.json";;
+      repos/*/git/tags/*) cat "$FIX/annotated.json";;
+      *) echo "stub: unexpected api $p" >&2; exit 4;;
+    esac;;
+  "release download"*)
+    tag="$2"; pat=""; dir="."
+    shift 2
+    while [ $# -gt 0 ]; do case "$1" in --pattern) pat="$2"; shift 2;; --dir) dir="$2"; shift 2;; --repo|--clobber) shift;; *) shift;; esac; done
+    src="$FIX/$pat"
+    [ -f "$src" ] || { echo "stub: no fixture for $pat" >&2; exit 1; }
+    cp "$src" "$dir/";;
+  *) echo "stub: unexpected $*" >&2; exit 4;;
+esac
+STUBEOF
+  chmod +x "$STUB/gh"
+
+  mkapk() { # commit version out
+    local d; d=$(mktemp -d); mkdir -p "$d/assets"
+    printf '{"commit":"%s","version":"%s"}\n' "$1" "$2" > "$d/assets/build-identity.json"
+    (cd "$d" && zip -qX "$3" assets/build-identity.json); rm -rf "$d"; }
+
+  setup() { # identcommit identversion refjson
+    rm -f "$FIX"/*; mkapk "$1" "$2" "$FIX/LUCID-1.10.2-release.apk"
+    local s; s=$(sha256sum "$FIX/LUCID-1.10.2-release.apk" | cut -d' ' -f1); printf '%s  LUCID-1.10.2-release.apk\n' "$s" > "$FIX/LUCID-1.10.2-release.apk.sha256"
+    printf '%s' '{"tag_name":"lucid-android-v1.10.2","draft":true,"assets":[{"name":"LUCID-1.10.2-release.apk"},{"name":"LUCID-1.10.2-release.apk.sha256"}]}' > "$FIX/release.json"
+    printf '%s' "$3" > "$FIX/ref.json"; }
+
+  C=1111111111111111111111111111111111111111; D=2222222222222222222222222222222222222222
+  # verify exits 3 for COULD-NOT-LOOK, so it runs in a subshell: an exit in the caller would end the selftest.
+  run() { ( PATH="$STUB:$PATH" verify "$1" x/y "" "$(mktemp -d)" >/tmp/vre.out 2>&1 ); echo $?; }
+
+  setup "$C" 1.10.2 "{\"object\":{\"type\":\"commit\",\"sha\":\"$C\"}}"
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 0 ] || { echo "FAIL agreeing release should pass -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+
+  setup "$D" 1.10.2 "{\"object\":{\"type\":\"commit\",\"sha\":\"$C\"}}"
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 1 ] || { echo "FAIL a tag naming another commit must refuse -> $rc"; failed=$((failed+1)); }
+  grep -q "names commit $C and the APK inside it says it was built from $D" /tmp/vre.out || { echo "FAIL the refusal names both commits"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+
+  setup "$C" 1.10.2 '{"object":{"type":"tag","sha":"'$D'"}}'
+  printf '%s' "{\"object\":{\"type\":\"commit\",\"sha\":\"$C\"}}" > "$FIX/annotated.json"
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 0 ] || { echo "FAIL an annotated tag must peel to its commit and pass -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+
+  setup "$C" 1.9.99 "{\"object\":{\"type\":\"commit\",\"sha\":\"$C\"}}"
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 1 ] || { echo "FAIL a tag whose version differs from the APK must refuse -> $rc"; failed=$((failed+1)); }
+  grep -q 'carries version 1.10.2 and the APK inside it says 1.9.99' /tmp/vre.out || { echo "FAIL the version refusal names both"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+
+  setup "$C" "" '{"object":{"type":"commit","sha":"'$C'"}}'
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 1 ] || { echo "FAIL an APK whose identity carries no version must refuse -> $rc"; failed=$((failed+1)); }
+  grep -q 'carries no version' /tmp/vre.out || { echo "FAIL the missing-version refusal says so"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+
+  setup "$C" 1.10.2 '{"object":{"type":"commit","sha":"'$C'"}}'
+  printf '%s  LUCID-1.10.2-release.apk\n' "0000000000000000000000000000000000000000000000000000000000000000" > "$FIX/LUCID-1.10.2-release.apk.sha256"
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 1 ] || { echo "FAIL bytes that disagree with the release's checksum must refuse -> $rc"; failed=$((failed+1)); }
+
+  setup "$C" 1.10.2 '{"object":{"type":"commit","sha":"'$C'"}}'
+  rm -f "$FIX/LUCID-1.10.2-release.apk.sha256"
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 3 ] || { echo "FAIL a release with no checksum is COULD-NOT-LOOK -> $rc"; failed=$((failed+1)); }
+
+  setup "$C" 1.10.2 '{"object":{"type":"commit","sha":"'$C'"}}'
+  printf '#!/usr/bin/env bash\necho "gh: 404" >&2\nexit 1\n' > "$STUB/gh"; chmod +x "$STUB/gh"
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 3 ] || { echo "FAIL an unreadable release is COULD-NOT-LOOK -> $rc"; failed=$((failed+1)); }
+
+  rm -rf "$STUB" "$FIX"
+  if [ "$failed" -gt 0 ]; then echo "selftest FAILED: $failed case(s)"; exit 1; fi
+  echo "selftest passed: agreeing release passes (plain and annotated tag); another commit, another version and wrong bytes refuse and name both values; no checksum and an unreadable release are COULD-NOT-LOOK"
+  exit 0
+fi
+
+verify "$TAG" "$REPO" "$ASSET" "$DIR"

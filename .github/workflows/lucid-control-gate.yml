@@ -138,10 +138,26 @@ jobs:
             [ "$c" = "success" ] && GREEN=yes
           done
           [ "$GREEN" = yes ] || { echo "REFUSING to publish: every sign-in gate run for ${{ inputs.tag }} failed, so this build has not passed both gates."; exit 1; }
+          # Exact or nothing, and read from the release rather than from the build log. gate-lessons.md
+          # records that every LUCID Android tag before 10 December named a commit its APK was not built
+          # from (1.9.95, 1.9.97, 1.9.98). The tag, the asset's bytes and the build identity inside the
+          # asset must all name one commit before this run makes the release public - and a release that
+          # cannot be read is a refusal here, not a pass, because publishing is the irreversible half.
+          if ! bash tools/release/verify-release-exact.sh --tag "${{ inputs.tag }}" --repo ${{ github.repository }} --asset "${{ inputs.asset }}" --dir "$RUNNER_TEMP/verify-before"; then
+            echo "REFUSING to publish: ${{ inputs.tag }} cannot be shown to carry what its tag names (or the release could not be read), so making it public would publish an unproven label. The release is still a draft."
+            exit 1
+          fi
           gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft=false --latest
           gh release list --repo ${{ github.repository }} --limit 100 --exclude-drafts --json tagName --jq '.[].tagName' \
             | grep -qx "${{ inputs.tag }}" || { echo "FAIL: ${{ inputs.tag }} did not appear in the published list the download worker reads"; exit 1; }
-          echo "${{ inputs.tag }} is published: both gates passed, so this is what the download link serves"
+          # The same three facts, read back from the published release. The draft read above is what
+          # authorises publishing; this one says the public release still carries them, because a publish
+          # is the step that creates GitHub's own ref for the tag.
+          if ! bash tools/release/verify-release-exact.sh --tag "${{ inputs.tag }}" --repo ${{ github.repository }} --asset "${{ inputs.asset }}" --dir "$RUNNER_TEMP/verify-after"; then
+            echo "FAIL: ${{ inputs.tag }} is now PUBLIC and the read-back disagrees with the draft this run published. Nothing else here can fix that; a person has to look at the release."
+            exit 1
+          fi
+          echo "${{ inputs.tag }} is published: both gates passed and the published release carries the tag, the bytes and the build identity on one commit, so this is what the download link serves"
 
       - name: Ask the download feed to rebuild
         if: success()
