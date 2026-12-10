@@ -1,5 +1,5 @@
 name: FORGE web tree is the page the site serves
-# forge-desk-src/app is the tree the FORGE payload packs. It is a copy, and a copy has no expiry: on 10 Dec it
+# forge-payload-src/app is the tree the FORGE payload packs. It is a copy, and a copy has no expiry: on 10 Dec it
 # still carried forge-v57 while the live site served forge-v161, so a payload built from it would have shipped a
 # hundred-version-old page under a fresh tag with nothing to notice. The APK lane already refuses to package a
 # copy - it fetches the live page and fails the build if the fetch fails - so this does the same for the payload
@@ -22,7 +22,13 @@ jobs:
           set -e
           UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
           SITE=https://aethonforge.pages.dev
-          D=forge-desk-src/app
+          # Its own root, not forge-desk-src/app. That directory is the desktop app the installer packages, and
+          # the two are not the same page: the desktop one carries the manifest-driven picker, HAVE_PACKS, the
+          # follow-the-phone branch and the corrected privacy sentence, and the gate that guards them reads it.
+          # This job used to rm -rf that directory and copy the live site over it, which replaced the guarded
+          # page with the site's (10 Dec, forge-v161) and left the desktop gate red on every push. A mirror
+          # that owns one path and a desktop source that owns another cannot overwrite each other.
+          D=forge-payload-src/app
           echo "copy before: $(grep -o 'forge-v[0-9a-z]*' $D/sw.js | head -1)"
           LIVE=$(curl -sSL -A "$UA" "$SITE/api/health") || { echo "FAIL: the site answered nothing"; exit 1; }
           echo "live: $LIVE"
@@ -102,9 +108,9 @@ jobs:
           set -e
           git config user.name forge-web-tree
           git config user.email aethontechgroup@gmail.com
-          git add forge-desk-src/app
+          git add forge-payload-src/app
           if git diff --cached --quiet; then echo "the copy already matched the site; nothing to commit"; exit 0; fi
-          git commit -q -m "forge: the payload web tree is the page the site serves ($(grep -o 'forge-v[0-9a-z]*' forge-desk-src/app/sw.js | head -1))"
+          git commit -q -m "forge: the payload web tree is the page the site serves ($(grep -o 'forge-v[0-9a-z]*' forge-payload-src/app/sw.js | head -1))"
           # This repo takes a push from several lanes at once, and a refresh that fetched the site correctly
           # still lost its push to a race on the first run. Retry on top of whatever landed, then say which
           # commit carries the tree.

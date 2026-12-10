@@ -287,7 +287,7 @@
         "owner": "aethongroup/forge"
       },
       "min_files": 16,
-      "dir": "forge-desk-src/app"
+      "dir": "forge-payload-src/app"
     },
     "desktop": {
       "dir": "forge-desk-src",
