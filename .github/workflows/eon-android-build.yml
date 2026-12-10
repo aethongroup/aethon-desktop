@@ -648,7 +648,14 @@ jobs:
           PUBLISHED_VCODE=$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" /tmp/released.txt | head -1)
           [ -n "$PUBLISHED_VCODE" ] || { echo "FAIL: the published APK's versionCode could not be read from its badging, so there is nothing to raise the floor to"; exit 1; }
           [ "$PUBLISHED_VCODE" = "$VCODE" ] || { echo "FAIL: the published APK carries versionCode $PUBLISHED_VCODE, not the $VCODE this run stamped"; exit 1; }
-          echo "$PUBLISHED_VCODE" > "$FLOOR"
+          echo "the published APK carries versionCode $PUBLISHED_VCODE; raising its floor through the checker"
+          # Raise it through the checker, which rewrites the file from what it already holds: one line per
+          # package, each package's derivation kept. A bare `echo > "$FLOOR"` stood here until 2026-12-09
+          # and it deleted every other package's line: the file became a single number, which is the one
+          # thing its own header says is not enough. Al-Mahdi's 10018, LUCID's 19095 minor1000 and PRISM's
+          # line went with it, so the next build of any of them would have been checked against EON's code.
+          python3 "$GITHUB_WORKSPACE/tools/check-versioncode.py" \
+            --apk "/tmp/released/EON-Android-$VERSION.apk" --floor "$FLOOR" --record
           git -C "$GITHUB_WORKSPACE" config user.name "aethon-ci"
           git -C "$GITHUB_WORKSPACE" config user.email "ci@aethon.invalid"
           git -C "$GITHUB_WORKSPACE" add tools/published-versioncode.txt
