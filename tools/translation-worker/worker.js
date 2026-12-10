@@ -12,6 +12,7 @@
 // back to English on purpose instead of shipping whatever the model said.
 
 const MODEL = "@cf/meta/m2m100-1.2b";
+const MAX_TARGETS = 25;
 const MAX_STRINGS = 200;
 const MAX_CHARS = 2000;
 const CONCURRENCY = 4;
@@ -525,14 +526,30 @@ async function handle(request, env) {
     const source = String(body.source || "").toLowerCase();
     const target = String(body.target || "").toLowerCase();
     const strings = Array.isArray(body.strings) ? body.strings : null;
-    if (!source || !target) return json({ error: "missing_language", need: ["source", "target"] }, 400);
+    const targets = Array.isArray(body.targets)
+      ? [...new Set(body.targets.map((t) => String(t || "").toLowerCase()).filter(Boolean))]
+      : null;
+    if (!source) return json({ error: "missing_language", need: targets ? ["source", "targets"] : ["source", "target"] }, 400);
+    if (!targets && !target) return json({ error: "missing_language", need: ["source", "target"] }, 400);
+    if (targets && targets.length > MAX_TARGETS) return json({ error: "too_many_targets", max: MAX_TARGETS }, 400);
     if (!strings) return json({ error: "missing_strings", need: "strings: []" }, 400);
     if (strings.length > MAX_STRINGS) return json({ error: "too_many_strings", max: MAX_STRINGS }, 400);
     const clean = strings.map((s) => String(s == null ? "" : s));
     if (clean.some((s) => s.length > MAX_CHARS)) return json({ error: "string_too_long", max_chars: MAX_CHARS }, 400);
 
     const conc = wantConcurrency(body, CONCURRENCY);
-  const results = await pool(clean, conc, (s) => (s.trim() ? translateOne(env, s, source, target) : Promise.resolve({ in: s, out: s })));
+    if (targets) {
+      /* Several target languages in one request. Each language is still its own model call, so this
+         saves requests, not work: a fill asking 97 locales for one key spent 97 requests and now
+         spends ceil(97 / MAX_TARGETS). */
+      const byTarget = {};
+      for (const t of targets) {
+        const r = await pool(clean, conc, (s) => (s.trim() ? translateOne(env, s, source, t) : Promise.resolve({ in: s, out: s })));
+        byTarget[t] = { target: t, requested: clean.length, translated: r.filter((x) => x.out != null).length, results: r };
+      }
+      return json({ source, targets, model: MODEL, requested: clean.length, concurrency: conc, byTarget });
+    }
+    const results = await pool(clean, conc, (s) => (s.trim() ? translateOne(env, s, source, target) : Promise.resolve({ in: s, out: s })));
     const translated = results.filter((r) => r.out != null).length;
     return json({ source, target, model: MODEL, requested: clean.length, translated, concurrency: conc, results });
   }

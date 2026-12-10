@@ -40,11 +40,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 if (!KEY) { console.error('FAIL: --key is required, and it is the English string the packs are asked for'); process.exit(2); }
 if (!fs.existsSync(path.join(DIR, 'en.json'))) { console.error(`FAIL: no English pack at ${DIR}/en.json, so there is no source string to fill from`); process.exit(2); }
 
+let requests = 0;
 /* Ask for one string, and say what happened rather than how many came back. */
 async function ask(source, target, text) {
   let why = 'no attempt';
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
+      requests++;
       const r = await fetch(WORKER + '/translate', {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA },
@@ -60,6 +62,42 @@ async function ask(source, target, text) {
     await sleep(700 * attempt);
   }
   return { out: '', why };
+}
+
+/* One request can carry several target languages, so a key asked of 97 locales costs ceil(97 / GROUP)
+   requests instead of 97. Each language is still its own model call inside the worker, so this buys
+   requests, not work. A batch that fails twice falls back to one string per locale for exactly the
+   locales that batch carried, so a locale that fails on its own keeps the record it would have had
+   before batching and nothing is credited with a value it did not get. */
+const GROUP = 25;
+async function askMany(source, targets, text) {
+  const out = new Map();
+  for (let i = 0; i < targets.length; i += GROUP) {
+    const slice = targets.slice(i, i + GROUP);
+    let done = false, why = 'no attempt';
+    for (let attempt = 1; attempt <= 2 && !done; attempt++) {
+      try {
+        requests++;
+        const r = await fetch(WORKER + '/translate', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA },
+          body: JSON.stringify({ source, targets: slice, strings: [text] }),
+        });
+        if (!r.ok) { why = `http ${r.status}`; await sleep(700 * attempt); continue; }
+        const j = await r.json();
+        const by = (j && j.byTarget) || {};
+        for (const t of slice) {
+          const one = (by[t] && by[t].results && by[t].results[0]) || {};
+          const v = one.out ? String(one.out).trim() : '';
+          if (v && v !== text) out.set(t, { out: v });
+          else out.set(t, { out: '', why: one.rejected || (v ? 'the model returned the English string' : 'empty reply') });
+        }
+        done = true;
+      } catch (e) { why = 'request failed: ' + (e && e.message ? e.message : e); await sleep(700 * attempt); }
+    }
+    if (!done) for (const t of slice) out.set(t, await ask(source, t, text));
+  }
+  return out;
 }
 
 function writeValue(text, key, value) {
@@ -95,14 +133,12 @@ const pending = locales.filter((f) => {
 console.log(`${locales.length} locales, ${locales.length - pending.length} already carry a value, ${pending.length} to ask the worker for`);
 
 const results = [];
-let idx = 0;
-await Promise.all(Array.from({ length: 3 }, async () => {
-  while (idx < pending.length) {
-    const f = pending[idx++];
-    const code = f.replace(/\.json$/, '');
-    results.push({ code, ...(await ask('en', code.split('-')[0], KEY)) });
-  }
-}));
+const codes = pending.map((f) => f.replace(/\.json$/, ''));
+const baseOf = (code) => code.split('-')[0];
+const bases = [...new Set(codes.map(baseOf))];
+console.log(`${bases.length} target language(s) for ${codes.length} locale(s); asking in groups of ${GROUP}`);
+const byTarget = await askMany('en', bases, KEY);
+for (const code of codes) results.push({ code, ...(byTarget.get(baseOf(code)) || { out: '', why: 'no reply for this language' }) });
 
 let filled = 0, refused = 0;
 const refusedList = [];
@@ -124,7 +160,7 @@ for (const r of results) {
   }
 }
 if (WRITE) fs.writeFileSync(SIDECAR, JSON.stringify(sidecar, null, 1) + '\n');
-console.log(`\nasked ${pending.length}: ${filled} filled, ${refused} declared fallback` + (refusedList.length ? `\n  ${refusedList.join(' | ')}` : ''));
+console.log(`\nasked ${pending.length} in ${requests} request(s): ${filled} filled, ${refused} declared fallback` + (refusedList.length ? `\n  ${refusedList.join(' | ')}` : ''));
 
 if (VERIFY && WRITE) {
   console.log('\n== judging every value by back-translation');
