@@ -631,6 +631,16 @@ screen_was_taken() { # foreground_package task_screen_package
   return 0
 }
 
+# Which of the two faults a panel in front after a stalled task is. The app's own line decides it: a
+# return line means it came back for a task the person had left, and anything else means the panel took a
+# screen nothing asked it for. Kept as a function so both directions can be planted in the self-test.
+return_fault() { # the app's last return-or-leave line
+  case "${1:-}" in
+    *"returned to the panel"*) echo left ;;
+    *) echo unasked ;;
+  esac
+}
+
 assert_screen_left_alone() { # label
   local label="$1" spkg
   if ! dump_ui "$OUT/ui-after-$label.xml"; then
@@ -640,8 +650,19 @@ assert_screen_left_alone() { # label
   spkg=$(dump_package "$OUT/ui-after-$label.xml")
   [ -n "$spkg" ] || spkg="unreadable"
   if [ "$spkg" = "$PKG" ]; then
-    fail "the panel took the screen for a task it did not start ($label): the window in front is $spkg, and nothing asked for it"
-    return 1
+    # Two different faults end with the panel in front, and they must not share a sentence. The app's own
+    # line says which one this is: "returned to the panel: this task was started from it" means the panel
+    # came back for a task the person had already left - the case the product's own rule is about, where
+    # the answer is to leave the screen alone - and no return line at all means the panel took a screen
+    # nothing asked it for. Run 48499495561 was the first, and the row called it the second.
+    case "$(return_fault "$(adb_t logcat -d 2>/dev/null | grep -E "LUCID-Control: (returned to the panel|left the screen alone)" | tail -1)")" in
+      left)
+        fail "the panel came back for a task the person had left ($label): the window in front is $spkg, and the app's own line says it returned because the panel started the task - the person was not on the task's screen any more, so this screen should have been left alone"
+        return 1 ;;
+      *)
+        fail "the panel took the screen for a task it did not start ($label): the window in front is $spkg, and nothing asked for it"
+        return 1 ;;
+    esac
   fi
   note "the screen was left alone ($label): the window in front is $spkg"
   LONE=$((LONE+1))
@@ -662,6 +683,14 @@ if [ "${1:-}" = "--selftest" ]; then
     || { echo "SELFTEST FAIL: an unreadable window before scrolling was counted as the panel"; rc=1; }
   [ "$(scroll_fault com.aethon.lucid "" com.aethon.lucid)" = after ] \
     || { echo "SELFTEST FAIL: a window that became unreadable after the swipe was counted as the panel"; rc=1; }
+  # Two faults, two sentences: the panel in front after a task the person left is not the same fault as
+  # the panel taking a screen nothing asked it for, and the app's own line is what tells them apart.
+  [ "$(return_fault "returned to the panel: this task was started from it")" = left ] \
+    || { echo "SELFTEST FAIL: a return after a task the person left was not named as that fault"; rc=1; }
+  [ "$(return_fault "")" = unasked ] \
+    || { echo "SELFTEST FAIL: a panel in front with no return line was not named as taking a screen nothing asked for"; rc=1; }
+  [ "$(return_fault "left the screen alone: this task was not started from the panel")" = unasked ] \
+    || { echo "SELFTEST FAIL: a leave line was read as a return"; rc=1; }
   panel_carries_task "The task: turn the Wi-Fi on | 1.  Open Settings | Stop" \
     || { echo "SELFTEST FAIL: a screen that carries a task was read as carrying none"; rc=1; }
   panel_carries_task "Phone control is on. | Turn it on - two screens | 1. Settings > Apps > LUCID > the three dots" \
