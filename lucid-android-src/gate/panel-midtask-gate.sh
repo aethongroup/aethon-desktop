@@ -62,6 +62,29 @@ fi
 
 adb_t() { timeout "${ADB_TIMEOUT:-90}" "$ADB" "$@"; }
 fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
+# A command whose refusal changes what this gate measured. Its output is kept, never thrown away: the
+# sentence a tool prints when it refuses is the only thing that separates "the app was never asked" from
+# "the app was asked and did nothing". The third leg reported "the app was never driven" for two runs while
+# its own start request went to /dev/null - the cause was on the line and the line had been deleted.
+must() { # what command...
+  local what="$1"; shift
+  local out rc
+  out=$("$@" 2>&1); rc=$?
+  out=$(printf '%s' "$out" | tr -d '\r' | tr '\n' ' ' | cut -c1-300)
+  if [ "$rc" -ne 0 ]; then
+    harness_fail "$what was refused (exit $rc): ${out:-no output}"
+    return 1
+  fi
+  [ -n "$out" ] && note "$what said: $out"
+  return 0
+}
+
+# The 360 leg is only 360 if the override took, and a set command exiting 0 is not that fact. Read it back.
+width_is() { # wanted actual "wm size" output
+  local want="$1" out="$2" got
+  got=$(printf '%s\n' "$out" | sed -n 's/^Override size: \([0-9]*x[0-9]*\).*/\1/p' | tail -1)
+  [ "$got" = "$want" ]
+}
 # The instrument, not the app: the screen could not be read, or the task never said it finished. Kept apart
 # from fail() so a red can say which it is - "the panel did not come back" is a defect, "the ending line never
 # came" is a gate that could not look.
@@ -79,6 +102,9 @@ state_now() { # label
   else
     note "state when it gave up ($label): the app's log could not be read at all; waited ${TASK_WAIT:-90}s"
   fi
+  if [ -n "${START_SAID:-}" ]; then
+    note "state when it gave up ($label): the start request said: $START_SAID"
+  fi
   if dump_ui "$OUT/ui-gaveup.xml"; then
     note "state when it gave up ($label): last screen read: $(panel_text "$OUT/ui-gaveup.xml" | cut -c1-240)"
   else
@@ -89,7 +115,18 @@ state_now() { # label
 harness_fail() { echo "HARNESS: $*"; HARNESS=$((HARNESS+1)); state_now "${STATE_LABEL:-before any section}"; }
 note() { echo "  $*"; }
 
-dump_ui() { adb_t shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb_t shell cat /sdcard/ui.xml > "$1" 2>/dev/null; [ -s "$1" ]; }
+# A dump that produced nothing says why, once, on the run's own page: uiautomator's refusal is the
+# difference between a screen that cannot be read and a dump that was never written.
+DUMP_SAID=""
+dump_ui() {
+  local out
+  out=$(adb_t shell uiautomator dump /sdcard/ui.xml 2>&1 | tr -d '\r' | tr '\n' ' ' | cut -c1-200)
+  adb_t shell cat /sdcard/ui.xml > "$1" 2>/dev/null
+  if [ -s "$1" ]; then return 0; fi
+  DUMP_SAID="$out"
+  [ -n "$out" ] && note "the screen dump said: $out"
+  return 1
+}
 # Which app the dump is a picture of. The root of a uiautomator dump carries package="...", and this is what
 # tells a read of the panel from a read of whatever else is in front: on 9 December the mid-task read came
 # back as com.android.settings, and the "no setup block" check passed on it because a Settings screen has no
@@ -145,7 +182,7 @@ log_count() {
 }
 
 open_panel() {
-  adb_t shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
+  must "the panel start" adb_t shell am start -n "$PANEL" --ez aethon_control_panel true
   sleep "${1:-3}"
 }
 
@@ -155,9 +192,9 @@ open_panel() {
 # this function matched the package only, the image printed the label, and it reported its own success as
 # "the system did not bind the service" while printing the bound service as the proof.
 enable_phone_control() {
-  adb_t shell appops set "$PKG" ACCESS_RESTRICTED_SETTINGS allow >/dev/null 2>&1
-  adb_t shell settings put secure enabled_accessibility_services "$SVC" >/dev/null 2>&1
-  adb_t shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
+  must "the restricted-settings grant" adb_t shell appops set "$PKG" ACCESS_RESTRICTED_SETTINGS allow
+  must "enabling the service" adb_t shell settings put secure enabled_accessibility_services "$SVC"
+  must "the accessibility switch" adb_t shell settings put secure accessibility_enabled 1
   local i d
   for i in $(seq 1 20); do
     d=$(adb_t shell dumpsys accessibility 2>/dev/null)
@@ -332,7 +369,7 @@ await_task_end_named() { # label base
       return 1
       ;;
     1)
-      harness_fail "no task started on this leg ($label): the app's log shows no step line within ${TASK_WAIT:-90}s, so the app was never driven and nothing about the panel could be measured"
+      harness_fail "no task started on this leg ($label): the app's log shows no step line within ${TASK_WAIT:-90}s, so the app was never driven and nothing about the panel could be measured${START_SAID:+; the start request said: $START_SAID}"
       return 1
       ;;
     *)
@@ -405,7 +442,24 @@ if [ "${1:-}" = "--selftest" ]; then
     *task_never_ended*) ;;
     *) echo "SELFTEST FAIL: the fail line does not name task_never_ended: $clsout"; rc=1 ;;
   esac
-  [ "$rc" -eq 0 ] && echo "SELFTEST PASS: yes to a task screen, no to a setup screen, and a task that never ended is the build's failure"
+  # The start request's own sentence has to reach the line, or the leg says "never driven" with no cause.
+  clsout=$( ( START_SAID="Error: not allowed to start service Intent"; log_count() { printf '0'; }; await_task_end() { return 1; }; adb_t() { printf ''; }; state_now() { :; }; await_task_end_named svc 0 ) 2>&1 )
+  case "$clsout" in
+    *"the start request said: Error: not allowed to start service Intent"*) ;;
+    *) echo "SELFTEST FAIL: the harness line does not carry what the start request said: $clsout"; rc=1 ;;
+  esac
+  # A command the gate depends on, refusing, is the instrument's fault and it is named with its sentence.
+  ref=$( ( FAILS=0; HARNESS=0; note() { :; }; must "the start request" false ) 2>&1 )
+  case "$ref" in
+    *"the start request was refused (exit 1)"*) ;;
+    *) echo "SELFTEST FAIL: a refused command was not named: $ref"; rc=1 ;;
+  esac
+  # The 360 leg is only 360 if the override took; a set command exiting 0 is not that fact.
+  width_is 360x800 "Physical size: 1080x2400
+Override size: 360x800" || { echo "SELFTEST FAIL: width_is rejected an applied 360x800 override"; rc=1; }
+  width_is 360x800 "Physical size: 1080x2400" && { echo "SELFTEST FAIL: width_is accepted no override at all"; rc=1; }
+  width_is 360x800 "Override size: 1080x2400" && { echo "SELFTEST FAIL: width_is accepted the wrong override"; rc=1; }
+  [ "$rc" -eq 0 ] && echo "SELFTEST PASS: yes to a task screen, no to a setup screen, a task that never ended is the build's failure, a refused command and the start request's own sentence reach the line, and the 360 override is read back"
   exit "$rc"
 fi
 
@@ -485,6 +539,8 @@ echo "== the same at 360dp"
 STATE_LABEL="360"
 adb_t shell wm size 360x800 >/dev/null 2>&1
 adb_t shell wm density 160 >/dev/null 2>&1
+wm_now=$(adb_t shell wm size 2>/dev/null)
+width_is 360x800 "$wm_now" || harness_fail "the 360 leg is not 360: the override did not take (wm size says: $(printf '%s' "$wm_now" | tr '\n' ' ' | tr -d '\r'))"
 sleep 2
 open_panel 3
 STEP_BASE=$(log_count "step " 2>/dev/null) || STEP_BASE=0
@@ -502,7 +558,14 @@ END_BASE=$(log_count "task ended" 2>/dev/null) || END_BASE=0
 case "$END_BASE" in ''|*[!0-9]*) END_BASE=0 ;; esac
 STEP_BASE=$(log_count "step " 2>/dev/null) || STEP_BASE=0
 case "$STEP_BASE" in ''|*[!0-9]*) STEP_BASE=0 ;; esac
-adb_t shell am start-foreground-service -n "$PKG/com.aethon.lucid.control.ControlTaskService" -a com.aethon.lucid.control.RUN >/dev/null 2>&1
+START_SAID=""
+start_out=$(adb_t shell am start-foreground-service -n "$PKG/com.aethon.lucid.control.ControlTaskService" -a com.aethon.lucid.control.RUN 2>&1); start_rc=$?
+START_SAID=$(printf '%s' "$start_out" | tr -d '\r' | tr '\n' ' ' | cut -c1-300)
+if [ "$start_rc" -ne 0 ]; then
+  harness_fail "the start request was refused (exit $start_rc): ${START_SAID:-no output}"
+else
+  note "the start request said (service): ${START_SAID:-nothing}"
+fi
 if await_task_end_named service "$STEP_BASE"; then
   sleep 2
   assert_screen_left_alone service || true
