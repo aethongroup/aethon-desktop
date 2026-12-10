@@ -49,7 +49,9 @@ jobs:
           ls /tmp/eon/desktop | head -20
           test -f /tmp/eon/desktop/main.js || { echo "FAIL: EON's desktop tree carries no main.js"; exit 1; }
           test -f /tmp/eon/desktop/preload.js || { echo "FAIL: EON's desktop tree carries no preload.js"; exit 1; }
-          test -d /tmp/eon/desktop/www || { echo "FAIL: EON's desktop tree carries no www"; exit 1; }
+          # EON keeps its page in renderer/, not www/ - its package.json files list is what decides what
+          # ships, so the build below packages whatever EON ships rather than a name this workflow guesses.
+          test -d /tmp/eon/desktop/renderer || { echo "FAIL: EON's desktop tree carries no renderer/"; exit 1; }
 
       - name: Build EON's app with LUCID's installer script shape
         shell: bash
