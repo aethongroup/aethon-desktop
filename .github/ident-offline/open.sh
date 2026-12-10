@@ -91,10 +91,27 @@ shot 2-online-b
 uidump 2-online
 logs online
 
+# The recovery step, and the one that says whether the message is an honest stop or a dead end:
+# the radio is back, so press Retry and read whether the list comes back.
+say "=== 2b. radio back on: press Retry and see whether the list returns"
+TAPX=${RETRY_TAP_X:-924}; TAPY=${RETRY_TAP_Y:-1143}
+echo "  tapping Retry at ${TAPX},${TAPY} (measured from the offline frame at 1080x2400)"
+adb shell input tap "$TAPX" "$TAPY" >/dev/null 2>&1 || echo "  NOT MEASURED: the tap command failed"
+sleep 8
+shot 3-retry-a
+sleep 3
+shot 3-retry-b
+uidump 3-retry
+logs retry
+
 say "=== 3. the comparison"
 if command -v compare >/dev/null 2>&1 && [ -f "$OUT/1-offline-a.png" ] && [ -f "$OUT/1-offline-b.png" ]; then
   A=$(compare -metric AE "$OUT/1-offline-a.png" "$OUT/1-offline-b.png" null: 2>&1); echo "  offline frames 3s apart differ by $A pixels (0 = nothing is animating)"
   B=$(compare -metric AE "$OUT/2-online-a.png" "$OUT/2-online-b.png" null: 2>&1); echo "  online frames 3s apart differ by $B pixels"
+  if [ -f "$OUT/3-retry-a.png" ] && [ -f "$OUT/3-retry-b.png" ]; then
+    R1=$(compare -metric AE "$OUT/3-retry-a.png" "$OUT/3-retry-b.png" null: 2>&1); echo "  retry frames 3s apart differ by $R1 pixels"
+    R2=$(compare -metric AE "$OUT/2-online-a.png" "$OUT/3-retry-a.png" null: 2>&1); echo "  before Retry vs after Retry differ by $R2 pixels (0 = the press changed nothing)"
+  fi
   # The status bar clock and battery change on their own; crop it off before the cross-state number.
   convert "$OUT/1-offline-a.png" -crop +0+140 +repage "$OUT/c-offline.png" 2>/dev/null
   convert "$OUT/2-online-a.png" -crop +0+140 +repage "$OUT/c-online.png" 2>/dev/null
