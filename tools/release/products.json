@@ -116,12 +116,13 @@
     "site": "https://prism-axd.pages.dev"
   },
   "cortex": {
-    "manifest": "manifest-files.json",
+    "manifest": "cortex-payload-manifest.json",
     "web": {
       "required": [
         "index.html",
         "sw.js",
-        "version.json"
+        "version.json",
+        "_headers"
       ],
       "build": {
         "file": "sw.js",
@@ -130,11 +131,34 @@
       "min_files": 100,
       "dir": "cortex/site-src/public"
     },
-    "android": {
-      "dir": "cortex-android-src"
-    },
     "desktop": {
-      "dir": "cortex/desk-src"
+      "dir": "cortex/desk-src",
+      "files": [
+        "main.js",
+        "preload.js",
+        "package.json"
+      ],
+      "web_dir": "app",
+      "must_contain": {
+        "main.js": [
+          "app://omniverse/index.html",
+          "protocol.handle('app'"
+        ]
+      }
+    },
+    "android": {
+      "dir": "cortex-android-src",
+      "layout": "assets",
+      "tar_root": null,
+      "web_dir": "app/src/main/assets",
+      "required": [
+        "app/build.gradle",
+        "app/src/main/AndroidManifest.xml"
+      ]
+    },
+    "assets": {
+      "web": "{tag}-web",
+      "desktop": "{tag}-desktop"
     },
     "site": "https://cortex-datum.pages.dev"
   },
