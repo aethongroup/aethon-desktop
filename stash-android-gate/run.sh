@@ -542,15 +542,21 @@ else
       done
       if [ "$V4_PREFS_MODE" != root ]; then
         unmeasured "the app's stored preferences could not be read (root is not available on this emulator, adb shell id did not report uid=0), so the queue the published build wrote was not read and its survival was not measured"
-      elif grep -lqF "$V4_URL" ev/prefs-v4-*.txt 2>/dev/null; then
-        cp "$(grep -lF "$V4_URL" ev/prefs-v4-*.txt 2>/dev/null | tail -1)" ev/prefs-v4-before.txt 2>/dev/null || true
-        V4_QUEUE_BEFORE=yes
-        note "the published build wrote the item into its stored queue: $(grep -o 'name="queue"[^<]*' ev/prefs-v4-before.txt 2>/dev/null | cut -c1-200)"
       else
-        V4_QUEUE_BEFORE=no
-        note "the published build's stored preferences name these keys: $(grep -o 'name=\"[a-zA-Z_]*\"' ev/prefs-v4-8.txt 2>/dev/null | sort -u | tr '\n' ' ')"
-        note "and the queue value it holds reads: $(grep -o 'name=\"queue\">[^<]*' ev/prefs-v4-8.txt 2>/dev/null | cut -c1-200)"
-        unmeasured "the published build started a download but nothing in its stored preferences named $V4_URL after 40 s, so its queue was not read and whether the queue survives an update was not measured"
+        # Whatever the published build stored is copied out here, filled queue or not: the comparison
+        # after the over-install must not be gated on the queue being filled, because gate #32 measured
+        # that version 4 keeps no queue at all - so a gate on the queue made its own row unreachable.
+        cp "$(ls -1 ev/prefs-v4-*.txt 2>/dev/null | tail -1)" ev/prefs-v4-before.txt 2>/dev/null || true
+        if grep -lqF "$V4_URL" ev/prefs-v4-*.txt 2>/dev/null; then
+          cp "$(grep -lF "$V4_URL" ev/prefs-v4-*.txt 2>/dev/null | tail -1)" ev/prefs-v4-before.txt 2>/dev/null || true
+          V4_QUEUE_BEFORE=yes
+          note "the published build wrote the item into its stored queue: $(grep -o 'name="queue"[^<]*' ev/prefs-v4-before.txt 2>/dev/null | cut -c1-200)"
+        else
+          V4_QUEUE_BEFORE=no
+          note "the published build's stored preferences name these keys: $(grep -o 'name="[a-zA-Z_]*"' ev/prefs-v4-before.txt 2>/dev/null | sort -u | tr '\n' ' ')"
+          note "and the queue value it holds reads: $(grep -o 'name="queue">[^<]*' ev/prefs-v4-before.txt 2>/dev/null | cut -c1-200)"
+          unmeasured "the published build started a download and nothing in its stored preferences named $V4_URL after 40 s, so this build keeps no queue for the item - what it does keep is the preference keys above, and those are compared across the over-install below"
+        fi
       fi
     fi
   fi
@@ -579,26 +585,30 @@ else
       pass "the upgrade kept the file that was in the download folder before it ($UP_NAME, sha256 $UP_AFTER unchanged across the over-install)"
     fi
   fi
-  if [ "${V4_QUEUE_BEFORE:-no}" = yes ]; then
+  if [ -s ev/prefs-v4-before.txt ]; then
     V4_PREFS_MODE=$(prefsread v4-after)
     if [ "$V4_PREFS_MODE" != root ]; then
-      unmeasured "the app's stored preferences could not be read after the over-install (root is not available), so whether the published build's queue survived was not measured"
-    elif grep -qF "$V4_URL" ev/prefs-v4-after.txt 2>/dev/null; then
-      pass "the queue row the published build wrote for $V4_URL is still in the app's stored preferences after the over-install"
+      unmeasured "the app's stored preferences could not be read after the over-install (root is not available), so whether what the published build had stored survived was not measured"
     else
-      fail "the queue row the published build wrote for $V4_URL is gone from the app's stored preferences after the over-install, so this upgrade loses the queue a person had"
-    fi
-    V4_KEYS_BEFORE=$(grep -o 'name="[a-zA-Z_]*"' ev/prefs-v4-before.txt 2>/dev/null | sort -u)
-    V4_LOST=""
-    for k in $V4_KEYS_BEFORE; do
-      grep -qF "$k" ev/prefs-v4-after.txt 2>/dev/null || V4_LOST="$V4_LOST $k"
-    done
-    if [ -n "$V4_KEYS_BEFORE" ] && [ -z "$V4_LOST" ]; then
-      pass "every preference the published build had stored is still stored after the over-install ($(printf '%s' "$V4_KEYS_BEFORE" | grep -c . ) key(s))"
-    elif [ -n "$V4_LOST" ]; then
-      fail "the over-install dropped stored preferences:$V4_LOST"
-    else
-      unmeasured "no preference keys were read before the over-install, so nothing could be compared"
+      if [ "${V4_QUEUE_BEFORE:-no}" = yes ]; then
+        if grep -qF "$V4_URL" ev/prefs-v4-after.txt 2>/dev/null; then
+          pass "the queue row the published build wrote for $V4_URL is still in the app's stored preferences after the over-install"
+        else
+          fail "the queue row the published build wrote for $V4_URL is gone from the app's stored preferences after the over-install, so this upgrade loses the queue a person had"
+        fi
+      fi
+      V4_KEYS_BEFORE=$(grep -o 'name="[a-zA-Z_]*"' ev/prefs-v4-before.txt 2>/dev/null | sort -u)
+      V4_LOST=""
+      for k in $V4_KEYS_BEFORE; do
+        grep -qF "$k" ev/prefs-v4-after.txt 2>/dev/null || V4_LOST="$V4_LOST $k"
+      done
+      if [ -n "$V4_KEYS_BEFORE" ] && [ -z "$V4_LOST" ]; then
+        pass "every preference the published build had stored is still stored after the over-install ($(printf '%s' "$V4_KEYS_BEFORE" | grep -c . ) key(s): $(printf '%s' "$V4_KEYS_BEFORE" | tr '\n' ' '))"
+      elif [ -n "$V4_LOST" ]; then
+        fail "the over-install dropped stored preferences:$V4_LOST"
+      else
+        unmeasured "no preference keys were read before the over-install, so nothing could be compared"
+      fi
     fi
   fi
   # The installed file read back off the device: that certificate is the one Android accepted, which is
@@ -753,9 +763,10 @@ if [ -n "${UP_NAME:-}" ] && [ -s ev/ui-02-home.xml ]; then
   LIB_TAPPED=""
   for LBL in Library المكتبة; do
     if tap_text ev/ui-02-home.xml "$LBL" >/dev/null 2>&1; then LIB_TAPPED="$LBL"; sleep 2; break; fi
+    note "not tapped: $TAP_DIAG"
   done
   if [ -z "$LIB_TAPPED" ]; then
-    unmeasured "no tab labelled Library was on the app's screen, so the file that was in the folder before the over-install was not looked for where it would be listed: $(audio_rows ev/ui-02-home.xml 2>/dev/null | head -8 | tr '\n' '|')"
+    unmeasured "no tab labelled Library was on the app's screen and the tap helper said why above; the screen's own texts are: $(audio_rows ev/ui-02-home.xml 2>/dev/null | head -10 | tr '\n' '|')"
   else
     ui 02-library
     if [ ! -s ev/ui-02-library.xml ]; then
@@ -1457,27 +1468,41 @@ audio_rows() { # the sheet's own texts, one per line
   grep -o 'text="[^"]*"' "$1" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$'
 }
 tap_text() { # $1 = dump, $2 = the exact text to tap; taps if it can read the bounds
+  # Parses the dump's nodes instead of pattern-matching its text: a dump is not obliged to write text
+  # before bounds, and the matcher that assumed it found nothing on screens that did have the label.
+  # On no match it sets TAP_DIAG, naming the label and how many nodes it searched, so a caller can
+  # say why nothing was tapped instead of letting silence be read as a product result.
   local c
   c=$(python3 - "$1" "$2" <<'TAPPY'
 import re, sys
 xml, want = sys.argv[1], sys.argv[2]
 # A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
 # with "could not get idle state" and leaves no file, and an exception here turned that honest
-# NOT MEASURED into a traceback and a dead step. Empty text falls through to the caller's own
-# unmeasured line, which names what was never opened.
+# NOT MEASURED into a traceback and a dead step.
 try:
     s = open(xml, encoding='utf-8', errors='replace').read()
 except OSError:
-    s = ''
-for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
-    if m.group(1).strip().lower() == want.strip().lower():
-        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
-        break
+    print('nodump 0'); sys.exit(0)
+want = want.strip().lower()
+nodes = re.findall(r'<node\b[^>]*>', s)
+for n in nodes:
+    t = re.search(r'\btext="([^"]*)"', n)
+    if not t or t.group(1).strip().lower() != want:
+        continue
+    b = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if not b:
+        continue
+    print('ok %d %d' % ((int(b.group(1))+int(b.group(3)))//2, (int(b.group(2))+int(b.group(4)))//2))
+    sys.exit(0)
+print('nomatch %d' % len(nodes))
 TAPPY
 )
-  [ -n "$c" ] || return 1
-  set -- $c
-  adb shell input tap "$1" "$2"
+  case "$c" in
+    ok\ *) set -- ${c#ok }; adb shell input tap "$1" "$2" ;;
+    nodump\ *) TAP_DIAG="the dump $1 could not be read, so \"$2\" was never looked for"; return 1 ;;
+    nomatch\ *) TAP_DIAG="no node in $1 reads \"$2\" (searched ${c#nomatch } nodes)"; return 1 ;;
+    *) TAP_DIAG="the tap helper printed '$c' for \"$2\" in $1"; return 1 ;;
+  esac
 }
 audio_landed() { # prints the new audio file since the after-listing, or nothing
   local lbl="$1"
@@ -1621,17 +1646,27 @@ else
   ui 07-audio-home
   AF=$(audio_field ev/ui-07-audio-home.xml)
   if [ -z "$AF" ]; then
-    # The app comes back on the screen it was left on, and after a share that screen is the queue
-    # (MainActivity.show(1)), not Home. The URL field exists only on Home - HomeScreen.build() adds it
-    # unconditionally, so a dump without an EditText is not Home, whatever it looks like. Pressing back
-    # was a guess at where the system puts the app next; the app's own nav bar is not a guess, so the
-    # Home tab is tapped by its label instead.
-    note "the app came back with no URL field, which means it is not on Home: tapping the Home tab by its label"
+    # The app comes back on the sheet it was left on, and that sheet covers the nav bar, so there is
+    # neither a URL field nor a Home tab to tap while it is up. Back first - the app's own log already
+    # proved back closes that sheet - and then Home by its own label, because once the sheet is gone the
+    # app is on the queue (MainActivity.show(1)), not Home. Each step says whether it happened, and the
+    # screen verdict is only asked when a tap actually landed: an action that never occurred cannot
+    # produce a changed or unchanged result.
+    note "the app came back with no URL field (it is not on Home): pressing back once to close what is in front"
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true; sleep 2
+    ui 07-audio-after-back
+    TAPPED=""
     for LBL in Home الرئيسية; do
-      if tap_text ev/ui-07-audio-home.xml "$LBL" >/dev/null 2>&1; then sleep 2; break; fi
+      if tap_text ev/ui-07-audio-after-back.xml "$LBL" >/dev/null 2>&1; then TAPPED="$LBL"; sleep 2; break; fi
+      note "not tapped: $TAP_DIAG"
     done
-    ui_changed 07-audio-home-back
-    AF=$(audio_field ev/ui-07-audio-home-back.xml)
+    if [ -n "$TAPPED" ]; then
+      ui_changed 07-audio-home-back
+      AF=$(audio_field ev/ui-07-audio-home-back.xml)
+    else
+      note "no Home tab was tapped, so no verdict is given about the screen changing; the classes and texts below name what was on it"
+      cp ev/ui-07-audio-after-back.xml ev/ui-07-audio-home-back.xml 2>/dev/null || true
+    fi
   fi
   if [ -z "$AF" ]; then
     # Name the screen, not only the absence: a row that says "no URL field" leaves the next person to
