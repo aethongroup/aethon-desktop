@@ -111,6 +111,9 @@ const M = {
   timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 3h5M12 3v3"/>',
   convert: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
   todo: '<rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 9l1.6 1.6L12.5 7.5M8 15l1.6 1.6 2.9-3.1M15 9h2M15 15h2"/>',
+  // A dial with a pointer: the program that owns the switches, drawn differently from Settings
+  // (workshop) and from Network (web) so three control-ish screens are not one picture.
+  system: '<circle cx="12" cy="12" r="7.6"/><path d="M12 12l3.6-3.6"/><path d="M12 4.4v1.8M19.6 12h-1.8M12 19.6v-1.8M4.4 12h1.8"/>',
   accounts: '<circle cx="9" cy="9" r="3"/><path d="M3.5 19c.9-3.2 3-4.6 5.5-4.6s4.6 1.4 5.5 4.6"/><circle cx="17" cy="8" r="2.2"/><path d="M14.6 13.2c2.4-.6 5 .6 5.9 3.4"/>',
   cloud: '<path d="M7.6 18a4 4 0 01-.4-8 5.5 5.5 0 0110.6 1.2A3.6 3.6 0 0117 18z"/><circle cx="12" cy="11.4" r="1.5"/><path d="M9.7 15.4c.5-1.2 1.3-1.8 2.3-1.8s1.8.6 2.3 1.8"/>',
 };

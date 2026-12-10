@@ -163,4 +163,5 @@ writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: 
   console.log('manifest-files.json: ' + fileCount + ' files');
 }
 
+execFileSync(process.execPath, [new URL('./tools/guard-overture.mjs', import.meta.url).pathname], { stdio: 'inherit' });
 execFileSync(process.execPath, [new URL('./tools/guard-build-stamp.mjs', import.meta.url).pathname], { stdio: 'inherit' });

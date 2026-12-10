@@ -9,6 +9,11 @@ const OF = {
   developer: 'workshop', files: 'folder', home: 'campus', identity: 'office', iptv: 'stage',
   market: 'gallery', marketplace: 'gallery', network: 'web', packages: 'clip', runtime: 'lab',
   search: 'lab', settings: 'workshop', store: 'store', tvhome: 'stage', world: 'arena',
+  // The four that had no entry and fell back to 'app' - the four-squares glyph - so four unrelated
+  // programs opened on the same picture: TV, System Control Center, Developer Accounts and Cloud
+  // Identity. Keyed by the ids the app table actually uses (tv, system, accounts, cloud), not by the
+  // older names (iptv, tvhome, developer-accounts, cloud-sync) that nothing answers to any more.
+  tv: 'tv', system: 'system', accounts: 'accounts', cloud: 'cloud',
   plaza: 'campus', campus: 'campus', souk: 'gallery',
 };
 export function markOf(id) { return OF[id] || 'app'; }
