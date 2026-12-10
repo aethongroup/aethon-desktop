@@ -120,7 +120,11 @@ test "$_got_work_www_i18n_js" = "$_want_work_www_i18n_js" || { echo "FAIL: paylo
 # web tree was current. A name-level comparison would not have said so; this one does.
 WEB_NAME=$(jq -r '.assets.web.name' /tmp/manifest.json)
 WEB_SHA=$(jq -r '.assets.web.sha256' /tmp/manifest.json)
-curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/webpayload.tar.gz "https://github.com/$REPO/releases/download/$MANIFEST/$WEB_NAME"
+if [ "$PREVIEW_PAYLOAD" = "1" ]; then
+  cp "$PAYLOAD_DIR/$WEB_NAME" /tmp/webpayload.tar.gz || { echo "FAIL: the payload artifact does not carry $WEB_NAME"; exit 1; }
+else
+  curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/webpayload.tar.gz "https://github.com/$REPO/releases/download/$MANIFEST/$WEB_NAME"
+fi
 _got_tmp_webpayload_tar_gz="$(sha256sum /tmp/webpayload.tar.gz | cut -d' ' -f1 || true)"
 [ -n "${_got_tmp_webpayload_tar_gz}" ] || { echo "FAIL: nothing was compared: /tmp/webpayload.tar.gz gave no hash (it was missing or unreadable)"; exit 1; }
 [ -n "${WEB_SHA:-}" ] || { echo "FAIL: nothing was compared: WEB_SHA is empty, so /tmp/webpayload.tar.gz had nothing to be compared against"; exit 1; }
@@ -139,10 +143,15 @@ grep -qF "const C = \"$WEB\"" work/www/sw.js || { echo "FAIL: bundled web is not
 # old. So the payload is also measured against what the site is serving right now. A desktop build
 # that packages an older web than the live site ships an old product under a new version number, and
 # nobody sees it - which is exactly how Windows ended up at 1.9.97 while web and Linux were 1.10.5.
-LIVE_WEB=$(curl -fsSL --retry 3 --retry-all-errors -m 30 https://lucid-aethon.pages.dev/version.json | jq -r '.build // empty')
+# In preview mode "what the site serves" is the preview, because that is the tree this build is meant
+# to measure. Reading production there would fail a correct preview build - production does not serve
+# the change yet, which is the whole reason the preview exists.
+MEASURE_SITE="${LUCID_EXPECT_SITE:-https://lucid-aethon.pages.dev}"
+[ "$PREVIEW_PAYLOAD" = "1" ] || MEASURE_SITE=https://lucid-aethon.pages.dev
+LIVE_WEB=$(curl -fsSL --retry 3 --retry-all-errors -m 30 "$MEASURE_SITE/version.json" | jq -r '.build // empty')
 [ -n "$LIVE_WEB" ] || { echo "COULD NOT MEASURE: the live site gave no build id, so the payload cannot be compared with it and this build must not publish"; exit 3; }
-echo "web in this payload: $WEB; web the site serves: $LIVE_WEB"
-test "$WEB" = "$LIVE_WEB" || { echo "FAIL: the payload carries web $WEB but the site serves $LIVE_WEB - a desktop build from this payload would ship an older web under a new version"; exit 1; }
+echo "web in this payload: $WEB; web $MEASURE_SITE serves: $LIVE_WEB"
+test "$WEB" = "$LIVE_WEB" || { echo "FAIL: the payload carries web $WEB but $MEASURE_SITE serves $LIVE_WEB - a desktop build from this payload would ship an older web under a new version"; exit 1; }
 python3 work/visible_check.py work/www || { echo "FAIL: visible uppercase AETHON in the packaged web"; exit 1; }
 grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
 test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
