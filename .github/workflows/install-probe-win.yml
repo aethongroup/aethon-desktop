@@ -13,19 +13,22 @@ jobs:
         include:
           - app: lucid
             repo: aethongroup/aethon-desktop
-            tag: lucid-desktop-v1.9.4
-            asset: LUCID.Setup.1.9.4.exe
+            tag: lucid-desktop-v1.9.97
+            asset: LUCID.Setup.1.9.97.exe
             exe: LUCID.exe
+            version: 1.9.97
           - app: eon
             repo: aethongroup/aethon-desktop
-            tag: eon-desktop-v1.11.8
-            asset: EON-1.11.8-x64.exe
+            tag: eon-desktop-v1.12.14
+            asset: EON-1.12.14-x64.exe
             exe: EON.exe
+            version: 1.12.14
           - app: prism
             repo: aethongroup/aethon-desktop
-            tag: prism-v1.0.53
-            asset: PRISM-Setup.exe
+            tag: prism-desktop-v1.0.106
+            asset: PRISM-Setup-1.0.106.exe
             exe: PRISM.exe
+            version: 1.0.106
           - app: forge
             repo: aethongroup/aethon-desktop
             tag: forge-desktop-v1.0.11
@@ -74,7 +77,36 @@ jobs:
           if ($exePath) { $size = (Get-ChildItem $exePath.DirectoryName -Recurse -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum }
           Write-Host ("INSTALL app=$app asset=${{ matrix.asset }} exited=$finished exit_code=$exitCode seconds=$elapsed exe_found=" + [bool]$exePath + " exe_path=" + ($exePath.FullName) + " dir_bytes=$size uninstall_keys=$regCount keys=$regNames exe_before=$before")
           $line = "app=$app tag=${{ matrix.tag }} exited=$finished exit_code=$exitCode seconds=$elapsed exe_found=" + [bool]$exePath + " exe_path=" + ($exePath.FullName) + " dir_bytes=$size uninstall_keys=$regCount keys=$regNames"
+          # An installer that unpacks and registers is not the same claim as an app that runs and says
+          # which build it is. So launch what was installed, wait, and read the version twice: from the
+          # exe's own metadata and from the packaged package.json, which is the file the build stamped.
+          $product = ''
+          $pkgver = ''
+          $launch = 'not-attempted'
+          if ($exePath) {
+            try { $product = (Get-Item $exePath.FullName).VersionInfo.ProductVersion } catch {}
+            $pkg = Join-Path $exePath.DirectoryName 'resources\app\package.json'
+            if (Test-Path $pkg) {
+              try { $pkgver = (Get-Content $pkg -Raw | ConvertFrom-Json).version } catch { $pkgver = 'unreadable' }
+            }
+            $proc2 = $null
+            try {
+              $proc2 = Start-Process -FilePath $exePath.FullName -PassThru
+              Start-Sleep -Seconds 15
+              if ($proc2.HasExited) { $launch = "exited code=$($proc2.ExitCode)" }
+              else { $launch = 'running after 15s'; try { $proc2.CloseMainWindow() | Out-Null } catch {}; Start-Sleep -Seconds 3; try { if (-not $proc2.HasExited) { $proc2.Kill() } } catch {} }
+            } catch { $launch = "launch failed: $($_.Exception.Message)" }
+          } else { $launch = 'no exe to launch' }
+          $want = '${{ matrix.version }}'
+          $verdict = 'NOT COMPARED'
+          if ($want -ne '') {
+            if ($pkgver -eq $want) { $verdict = 'PASS' } else { $verdict = "FAIL: package.json says '$pkgver', the run expected '$want'" }
+          }
+          $vline = "VERSION app=$app product=$product package_json=$pkgver expected=$want launch=$launch verdict=$verdict"
+          Write-Host $vline
+          $line = $line + "`n" + $vline
           $line | Set-Content "install-$app.txt"
+          if ($verdict -like 'FAIL*') { Write-Host $verdict; exit 1 }
       - name: Upload the evidence
         if: always()
         uses: actions/upload-artifact@v4
