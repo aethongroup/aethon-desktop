@@ -438,3 +438,42 @@ jobs:
               # single version, and a summary that printed one would be the same defect the feed just lost.
               print(f"{p}: " + ", ".join(f"{os} {v['version']}" for os, v in sorted(plats.items())))
           PY
+
+  # The site prints the versions this workflow just published, and it reads them from the feed at
+  # build time. That means a release leaves the site a version behind until something rebuilds it:
+  # on 2026-12-10 PRISM Android 1.0.120 published at 13:53Z and datumhq served 1.0.119 until a hand
+  # deploy at 14:01Z - seven minutes of a site advertising the build before the one the door hands
+  # out. So the publish path ends by rebuilding the site. The pins check is not repeated here: it
+  # runs inside datumhq's own deploy, once, against the page it just served.
+  site:
+    needs: [decide, page]
+    if: needs.page.result == 'success' && github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Rebuild the site from the feed that just went live
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh workflow run deploy.yml --repo aethongroup/datumhq --ref main
+          echo "dispatched datumhq deploy"
+      - name: Wait for it, and fail when it fails
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          sleep 20
+          for i in $(seq 1 40); do
+            row=$(gh run list --repo aethongroup/datumhq --workflow deploy.yml --limit 1 --json status,conclusion)
+            status=$(printf '%s' "$row" | jq -r '.[0].status')
+            concl=$(printf '%s' "$row" | jq -r '.[0].conclusion // ""')
+            if [ "$status" = "completed" ]; then
+              echo "datumhq deploy $concl"
+              test "$concl" = "success" || { echo "FAIL: the site rebuild after this release did not succeed"; exit 1; }
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "FAIL: the site rebuild did not finish within ten minutes; the site may be a release behind"
+          exit 1
