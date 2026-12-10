@@ -8,7 +8,14 @@ PKG=com.aethon.nur
 ACT=$PKG/.MainActivity
 TAG=NUR
 LOG=/tmp/nur-gate.log
+# The evidence upload takes ev/ relative to the workspace root, so this gate has to write there
+# whichever directory the emulator runner starts it in. Every run so far reported "Save the evidence"
+# as a success and carried nothing, which is the same fault as a gate whose default state is pass:
+# a step that cannot tell an empty directory from a full one. The paths below the header are all
+# relative to the repository root, so standing there is also what makes them resolve.
+cd "${GITHUB_WORKSPACE:-$(pwd)}" || exit 1
 mkdir -p ev
+echo "--- evidence directory: $(pwd)/ev"
 fail() { echo "FAIL: $1"; adb logcat -d -s ${TAG}:I 2>/dev/null | tail -40 || true; exit 1; }
 note() { echo "$*"; }
 dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
@@ -253,6 +260,13 @@ fi
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell am start -n "$ACT" >/dev/null 2>&1 || true
 sleep 8
+
+echo "--- evidence"
+EV_N=$(find ev -type f 2>/dev/null | wc -l | tr -d ' ')
+echo "    $EV_N file(s) in $(pwd)/ev"
+if [ "$EV_N" -eq 0 ]; then
+  fail "the gate wrote no evidence at all, so the upload after it would report success and carry nothing"
+fi
 
 echo "--- full screen and the insets it reserves"
 # The user's rule: nothing drawn under the status bar, nothing clipped by the navigation bar, the
