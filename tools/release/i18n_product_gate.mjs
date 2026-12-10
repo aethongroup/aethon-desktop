@@ -53,6 +53,7 @@ function judge(product) {
   const missing = product.offered.filter((o) => !product.packs.has(o.code) && !/^en(-|$)/.test(o.code));
   if (missing.length) problems.push(`${missing.length} of ${product.offered.length} offered locales have no pack (${missing.slice(0, 6).map((m) => m.code).join(' ')}${missing.length > 6 ? ' ...' : ''})`);
   let english = 0;
+  const slots = {};
   const declaredCodes = new Set((product.declared || []).map((d) => d.code));
   const tokens = new Set();
   const perLocale = [];
@@ -75,6 +76,7 @@ function judge(product) {
       /* a declared English fallback is a decision, not a backlog item: it is named in a note, never counted here */
       if (declaredCodes.has(o.code)) continue;
       kept++;
+      (slots[o.code] = slots[o.code] || []).push(src);
     }
     english += kept;
     if (kept) perLocale.push(`${o.code} ${kept}`);
@@ -99,7 +101,7 @@ function judge(product) {
   }
   const unoffered = [...product.packs.keys()].filter((c) => !product.offered.some((o) => o.code === c));
   if (unoffered.length) info.push(`${unoffered.length} pack(s) not in the picker (${unoffered.slice(0, 8).join(' ')})`);
-  return { problems, info };
+  return { problems, info, slots };
 }
 
 /* ---- adapters: one per product, each returns { offered, packs, sources } ---- */
@@ -242,6 +244,7 @@ const PRODUCTS = [
 ];
 
 let failed = 0;
+const dump = {};
 const offeredSets = [];
 for (const [name, build] of PRODUCTS) {
   let p;
@@ -253,7 +256,8 @@ for (const [name, build] of PRODUCTS) {
       if (r.declared_english_fallback && Array.isArray(r.declared_english_fallback.locales)) p.declared = r.declared_english_fallback.locales;
     } catch (e) { /* a broken origin record must not break the gate */ }
   }
-  const { problems, info } = judge(p);
+  const { problems, info, slots } = judge(p);
+  dump[name] = slots;
   const verdict = problems.length ? 'RED' : 'PASS';
   if (problems.length) failed++;
   console.log(`${name.padEnd(12)} ${verdict.padEnd(6)} ${p.offered.length} offered, ${p.packs.size} pack(s), ${p.sources.length} source string(s)${p.pickerNote ? ' - ' + p.pickerNote : ''}`);
@@ -272,6 +276,16 @@ for (let i = 0; i < offeredSets.length; i++) {
     const onlyB = [...B].filter((c) => !A.has(c)).sort();
     if (onlyA.length || onlyB.length) console.log(`  ${a} vs ${b}: ${a} has ${onlyA.length} not in ${b} (${onlyA.slice(0, 8).join(' ')}${onlyA.length > 8 ? ' ...' : ''}), ${b} has ${onlyB.length} not in ${a} (${onlyB.slice(0, 8).join(' ')}${onlyB.length > 8 ? ' ...' : ''})`);
   }
+}
+/* The slots this run counted, per product and locale, so a fill can be driven by the same list the gate
+   measures. A fill that targets "everything equal to its key" and a gate that counts a narrower set will
+   disagree, and the count then does not move however many cells are written. */
+const dumpIdx = process.argv.indexOf('--dump-slots');
+if (dumpIdx >= 0) {
+  const out = process.argv[dumpIdx + 1];
+  if (!out) { console.error('--dump-slots needs a path'); process.exit(2); }
+  fs.writeFileSync(out, JSON.stringify(dump, null, 1));
+  console.log('slots written: ' + out);
 }
 console.log(failed ? `\nVERDICT FAIL [i18n per product]: ${failed} product row(s) red` : '\nVERDICT PASS [i18n per product]');
 process.exit(failed ? 1 : 0);

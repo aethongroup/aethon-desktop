@@ -38,6 +38,13 @@ const localesArg = opt('locales');
 const list = (localesArg || '').split(',').filter(Boolean);
 if (!localesArg) console.log('no --locales: running the eighteen route-only codes');
 const onlyKey = opt('key');
+/* A fill is only worth a cell the gate counts. --sources-file is the slot list the gate dumped, so the
+   two cannot disagree about what a slot is: a locale's targets are the intersection of "still English"
+   and "a slot the gate counts". Without it the target is every cell equal to its key, which includes
+   short labels and tokens the gate excludes - fills that move no number. */
+const sourcesFile = opt('sources-file');
+const sourcesByLocale = sourcesFile ? JSON.parse(fs.readFileSync(sourcesFile, 'utf8')) : null;
+if (sourcesFile) console.log('sources-file: ' + sourcesFile);
 if (!onlyKey) console.log('no --key: every cell still identical to its English key is a target');
 // A one-character key is a unit or a format token, not a word: m2m100 reads "m" as an abbreviation and
 // answers "M oor" for Afrikaans and "M M" for Czech. Those cells are left English and counted as English
@@ -53,13 +60,18 @@ if (skipFile && !fs.existsSync(skipFile)) {
 }
 if (!skipFile) console.log('no --skip-file: every key the route refuses is asked again this run');
 const skip = new Set(skipFile ? JSON.parse(fs.readFileSync(skipFile, 'utf8')) : []);
+/* A product name inside a string stays Latin: the short-label guard fails a value that lost it, so a fill
+   that drops CORTEX is a wrong value however well it reads. Brand-bearing keys are not skipped - that
+   would leave whole locales English - they are translated and then checked for the name. */
+const brandCheck = (k, out) => { for (const b of k.match(/[A-Z]{3,}/g) || []) if (!out.includes(b)) return true; return false; };
 const refuses = (k, out) => k.length < 2 || !/[A-Za-z]/.test(k) || (k.length <= 3 && out.length > Math.max(6, k.length * 3));
 for (const code of (list.length ? list : codes)) {
   if (only.length && !only.includes(code)) continue;
   const p = `${dir}/${code}.${kind}`;
   const pack = load(p);
   if (!pack) continue;
-  const keys = Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v === k && !skip.has(k) && (!onlyKey || k === onlyKey)).map(([k]) => k);
+  const allow = sourcesByLocale ? new Set(sourcesByLocale[code] || []) : null;
+  const keys = Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v === k && !skip.has(k) && (!onlyKey || k === onlyKey) && (!allow || allow.has(k))).map(([k]) => k);
   if (!keys.length) continue;
   let text = fs.readFileSync(p, 'utf8');
   let filled = 0; const slp = []; const kept = [];
@@ -80,7 +92,7 @@ for (const code of (list.length ? list : codes)) {
       // The worker's guard cannot see an instruction appended to a Latin-script value - "Color" ->
       // "Color \nshould be \nColores" passed it twice - so the pack-side lint runs here, before the
       // write, and a value it refuses is kept English rather than written and reverted later.
-      if (fragmentCheck(x.in, x.out) || refuses(x.in, x.out)) { kept.push(x.in); continue; }
+      if (fragmentCheck(x.in, x.out) || brandCheck(x.in, x.out) || refuses(x.in, x.out)) { kept.push(x.in); continue; }
       const re = new RegExp('("' + esc(JSON.stringify(x.in).slice(1, -1)) + '"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"');
       if (!re.test(text)) { kept.push(x.in); continue; }
       text = text.replace(re, (_, a) => a + JSON.stringify(x.out));

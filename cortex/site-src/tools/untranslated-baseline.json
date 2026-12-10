@@ -50,22 +50,9 @@
   "Storm"
  ],
  "el": [
-  "Avatar",
   "Cloud Identity",
-  "Cloud Identity & Sync",
   "DEMO WORLD",
-  "Developer Studio",
-  "Fajr",
-  "Fog",
-  "Hotspot",
-  "Internet",
-  "Office Hub",
-  "Rain",
-  "Science Lab",
-  "Showers",
-  "Snow",
-  "Storm",
-  "☁️ CORTEX Cloud Identity & Sync"
+  "Developer Studio"
  ],
  "fa": [
   "Fog",
@@ -138,12 +125,8 @@
   "☁️ CORTEX Cloud Identity & Sync"
  ],
  "kk": [
-  "Cloud Identity",
   "Cloud Identity & Sync",
-  "Crimson Arena",
   "DEMO WORLD",
-  "Developer Studio",
-  "Fog",
   "Notifications from CORTEX and your apps appear here.",
   "Rain",
   "Showers",
@@ -187,25 +170,11 @@
   "DEMO WORLD"
  ],
  "lo": [
-  "API endpoint",
   "App Runtime",
-  "Carousel",
   "Cloud Identity",
   "Cloud Identity & Sync",
-  "Crimson Arena",
-  "Developer Studio",
   "Digital Souk",
-  "Fog",
   "Galaxy",
-  "Genesis Plaza",
-  "Gradient",
-  "Mumbai",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm",
-  "Sync outbox",
-  "Synthwave",
   "☁️ CORTEX Cloud Identity & Sync"
  ],
  "mk": [
@@ -228,21 +197,11 @@
   "Storm"
  ],
  "mn": [
-  "Cloud Identity",
   "Cloud Identity & Sync",
-  "Countdown",
-  "Crimson Arena",
   "DEMO WORLD",
-  "Developer Studio",
   "Fog",
   "Genesis Plaza",
-  "NETWORK WORLD",
-  "Office Hub",
-  "Rain",
-  "Showers",
-  "Snow",
-  "Storm",
-  "☁️ CORTEX Cloud Identity & Sync"
+  "NETWORK WORLD"
  ],
  "mr": [
   "Developer Studio",
@@ -254,25 +213,13 @@
   "Storm"
  ],
  "my": [
-  "App Runtime",
   "Aurora Glass",
-  "Cube",
-  "Developer Studio",
   "Digital Souk",
   "Export manifest",
-  "Fajr",
-  "Fog",
-  "Kernel",
   "Light Frost",
-  "Mint Fresh",
   "Office Hub",
-  "Rain",
-  "Sakura",
   "Showers",
-  "Snow",
-  "Storm",
-  "Synthwave",
-  "☁️ CORTEX Cloud Identity & Sync"
+  "Synthwave"
  ],
  "ne": [
   "Developer Studio",
@@ -357,13 +304,7 @@
   "Storm"
  ],
  "tg": [
-  "Cloud Identity & Sync",
-  "Crimson Arena",
-  "Loading...",
-  "Mint Fresh",
-  "Showers",
-  "Storm",
-  "Uninstall"
+  "Cloud Identity & Sync"
  ],
  "th": [
   "Fog",
