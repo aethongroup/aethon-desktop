@@ -19,25 +19,102 @@ WAIT="${WAIT:-25}"
 adb_t() { timeout "${ADB_TIMEOUT:-90}" "$ADB" "$@"; }
 mkdir -p "$OUT"
 
+# Could not measure is not a product failure. This gate exists to say whether the app opens; when the
+# machine cannot draw, or the app was never given a chance to run, it has measured nothing about the app
+# and must say so in those words rather than call it a red on the product.
+could_not_run() {
+  echo "COULD-NOT-RUN: $1"
+  echo "  nothing about the app was measured here, so this is not a verdict on the APK"
+  exit 3
+}
+
+# The app's own lines and nothing else. On 2026-12-10 this gate printed a Google Play Services process's
+# warnings as "the app's own crash" and its ENOENT as the root cause, for an app whose process had never
+# existed. Attribution is the whole point of a crash report: a pid that belongs to the package, or a line
+# that names it.
+app_lines() {
+  local log="$1" out="$2" pids
+  : > "$out"
+  pids=$(adb_t shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+  if [ -n "$pids" ]; then
+    grep -aE "^[0-9]{2}-[0-9]{2} [0-9:.]+ +($(printf '%s' "$pids" | tr ' ' '|')) +" "$log" >> "$out" 2>/dev/null || true
+  fi
+  grep -a -e "$PKG" "$log" >> "$out" 2>/dev/null || true
+  sort -u -o "$out" "$out" 2>/dev/null || true
+}
+
 die_with_log() {
-  echo "FAIL: $1"
   adb_t logcat -d > "$OUT/logcat-fail.txt" 2>/dev/null
-  echo "  --- the app's own crash, from logcat:"
-  grep -a -A14 'FATAL EXCEPTION' "$OUT/logcat-fail.txt" | head -24 | sed 's/^/    /'
+  app_lines "$OUT/logcat-fail.txt" "$OUT/app-lines.txt"
+  # The machine's own ability to draw, from the guest's log. If it cannot allocate a colour buffer, no
+  # app can draw here and this gate has nothing to say about the app.
+  SURF=$(grep -a -c -E 'Failed to find ColorBuffer|invalid color buffer|Failed to bind to texture|eglCreateWindowSurface failed|Failed to create EGL' "$OUT/logcat-fail.txt" 2>/dev/null || echo 0)
+  if [ ! -s "$OUT/app-lines.txt" ]; then
+    echo "  the log carries no line from $PKG at all: its process was never created, or never wrote one"
+    echo "  (the lines below belong to other processes, shown for context and attributed to nobody)"
+    tail -6 "$OUT/logcat-fail.txt" | sed 's/^/    /'
+    if [ "${SURF:-0}" -gt 0 ]; then
+      echo "  the guest logged ${SURF} colour-buffer/surface error(s) in this window:"
+      grep -a -m3 -E 'Failed to find ColorBuffer|invalid color buffer|Failed to bind to texture|eglCreateWindowSurface failed|Failed to create EGL' "$OUT/logcat-fail.txt" | sed 's/^/    /'
+      could_not_run "$1 - and the emulator could not allocate a colour buffer, so no app could have drawn here"
+    fi
+    could_not_run "$1 - the app never wrote a line, so whether it opens was not measured"
+  fi
+  echo "FAIL: $1"
+  echo "  --- the app's own lines from logcat ($(wc -l < "$OUT/app-lines.txt")):"
+  grep -a -A8 'FATAL EXCEPTION' "$OUT/app-lines.txt" | head -24 | sed 's/^/    /'
   # Name the cause, not just the symptom: "no process" costs the next person an hour, while the
   # exception's own words say what to fix. 1.0.97-1.0.100 read "Path should end with a slash '/'".
-  EXC=$(grep -a -m1 -E 'FATAL EXCEPTION|AndroidRuntime: java\.|AndroidRuntime: [A-Za-z.]*Exception' "$OUT/logcat-fail.txt" | sed 's/.*AndroidRuntime: //')
-  CAUSE=$(grep -a -m1 'Caused by:' "$OUT/logcat-fail.txt" | sed 's/.*Caused by: //')
-  # defaulted-input-ok: parsed out of the log, and empty is a finding the next line reports in its own words: no exception line means no app-level throw
+  EXC=$(grep -a -m1 -E 'FATAL EXCEPTION|AndroidRuntime: java\.|AndroidRuntime: [A-Za-z.]*Exception' "$OUT/app-lines.txt" | sed 's/.*AndroidRuntime: //')
+  CAUSE=$(grep -a -m1 'Caused by:' "$OUT/app-lines.txt" | sed 's/.*Caused by: //')
+  # defaulted-input-ok: parsed out of the app's own lines, and empty is a finding the next line reports in its own words
   [ -n "${EXC:-}" ] && echo "  CAUSE: $EXC"
-  # defaulted-input-ok: parsed out of the same log; empty means the exception chain had no cause line, which the check reports rather than guesses
+  # defaulted-input-ok: parsed out of the same lines; empty means the exception chain had no cause line, which the check reports rather than guesses
   [ -n "${CAUSE:-}" ] && [ "${CAUSE:-}" != "${EXC:-}" ] && echo "  CAUSE (root): $CAUSE"
-  if [ -z "${EXC:-}${CAUSE:-}" ]; then echo "  CAUSE: the log carries no exception line, so this was not an app-level throw"; fi
-  if ! grep -aq 'FATAL EXCEPTION' "$OUT/logcat-fail.txt"; then
-    echo "    (no FATAL EXCEPTION in the log; last lines:)"
-    tail -12 "$OUT/logcat-fail.txt" | sed 's/^/    /'
+  if [ -z "${EXC:-}${CAUSE:-}" ]; then echo "  CAUSE: the app's own lines carry no exception, so this was not an app-level throw"; fi
+  if ! grep -aq 'FATAL EXCEPTION' "$OUT/app-lines.txt"; then
+    echo "    (no FATAL EXCEPTION in the app's own lines; its last lines:)"
+    tail -12 "$OUT/app-lines.txt" | sed 's/^/    /'
   fi
   exit 1
+}
+
+# ---- can this machine draw at all, before the app is touched? --------------------------------
+# The emulator's own log carried "Failed to find ColorBuffer: 116" and "Failed to bind to texture:
+# invalid color buffer" while this gate reported the app as not drawing. A gate that calls the product
+# broken when the machine cannot draw is reporting its own defect as the product's, so the screen is
+# captured and read before the app is started.
+screen_colours() {
+  python3 - "$1" <<'PY'
+import struct, sys, zlib
+try:
+    d = open(sys.argv[1], 'rb').read()
+    if d[:8] != b'\x89PNG\r\n\x1a\n':
+        print(0); raise SystemExit
+    i, idat, w, h, ct = 8, b'', 0, 0, None
+    while i < len(d):
+        ln = struct.unpack('>I', d[i:i+4])[0]
+        typ = d[i+4:i+8]
+        body = d[i+8:i+8+ln]
+        i += 12 + ln
+        if typ == b'IHDR':
+            w, h, _bd, ct = struct.unpack('>IIBB', body[:10])
+        elif typ == b'IDAT':
+            idat += body
+        elif typ == b'IEND':
+            break
+    raw = zlib.decompress(idat)
+    bpp = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[ct]
+    stride = w * bpp + 1
+    seen = set()
+    for y in range(0, h, max(1, h // 24)):
+        row = raw[y * stride + 1:(y + 1) * stride]
+        for x in range(0, len(row), max(1, bpp * 24)):
+            seen.add(row[x:x + bpp])
+    print(len(seen))
+except Exception:
+    print(0)
+PY
 }
 
 if [ -n "$APK" ]; then
@@ -47,9 +124,31 @@ if [ -n "$APK" ]; then
   echo "  installed $(basename "$APK")"
 fi
 
+# Before the app is touched: can this emulator draw? A flat or unreadable capture means the machine has
+# no renderer to measure with, which is a fact about the emulator, not about the APK.
+adb_t exec-out screencap -p > "$OUT/screen-before.png" 2>/dev/null
+BEFORE_SZ=$(stat -c%s "$OUT/screen-before.png" 2>/dev/null || echo 0)
+COLOURS=$(screen_colours "$OUT/screen-before.png")
+echo "  screen before launch: $BEFORE_SZ bytes, $COLOURS distinct colour(s) sampled"
+if [ "${BEFORE_SZ:-0}" -lt 2000 ] || [ "${COLOURS:-0}" -lt 2 ]; then
+  could_not_run "the emulator's own screen is $BEFORE_SZ bytes with $COLOURS distinct colour(s) before this gate touched the app, so nothing can be drawn here and the app's first frame cannot be measured"
+fi
+
 adb_t shell am force-stop "$PKG" >/dev/null 2>&1
 adb_t logcat -c >/dev/null 2>&1
-adb_t shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+# The launch is captured, not discarded: a launch that never reached the app and a launch that started an
+# app which then died are different findings, and throwing the output away made them look identical.
+adb_t shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > "$OUT/launch.txt" 2>&1
+if grep -q 'No activities found to run' "$OUT/launch.txt"; then
+  echo "  the package declares no launcher activity, which is a fact about the APK:"
+  sed 's/^/    /' "$OUT/launch.txt"
+  die_with_log "the launcher intent found no activity in $PKG"
+fi
+if ! grep -q 'Events injected: 1' "$OUT/launch.txt"; then
+  echo "  the launch command did not inject an event:"
+  sed 's/^/    /' "$OUT/launch.txt"
+  could_not_run "the launcher intent for $PKG never reached the app (see $OUT/launch.txt), so whether it opens was not measured"
+fi
 
 PID=""
 for i in $(seq 1 "$WAIT"); do
