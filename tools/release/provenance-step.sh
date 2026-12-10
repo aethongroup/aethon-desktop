@@ -34,6 +34,41 @@ map_rc() {  # map_rc <code> <reason> ; prints the annotation the job needs and r
   esac
 }
 
+GH_BIN=${PROVENANCE_GH:-gh}
+
+# A publish job that goes green on a measurement it never made is the quiet version of the failure this
+# wrapper was written to stop. The job stays green - an instrument outage must not become an outage of its
+# own - but the release itself now says so, where anyone who reads it will see it. Body only: no asset, no
+# tag, no draft state. Run last, and a failure here never changes the job's exit code.
+note_release_unproven() {  # note_release_unproven <tag> <repo> <reason>
+  local tag="$1" repo="$2" reason="$3" cur tmp
+  cur=$("$GH_BIN" release view "$tag" --repo "$repo" --json body --jq .body 2>/dev/null) || {
+    echo "::warning::the release body could not be read, so the unproven provenance is recorded only in this log"
+    return 0
+  }
+  tmp=$(mktemp) || { echo "::warning::no temp file, so the release body was not annotated"; return 0; }
+  printf '%s' "$cur" | python3 -c '
+import sys
+body = sys.stdin.read()
+# Idempotent: a re-run replaces the paragraph rather than stacking a second one.
+cut = body.find("Provenance: NOT ESTABLISHED")
+if cut != -1:
+    body = body[:cut].rstrip()
+sys.stdout.write((body + "\n\n" if body.strip() else "") +
+  "Provenance: NOT ESTABLISHED - " + sys.argv[1] + "\n"
+  "This release was published without a provenance check that could be made (run " + sys.argv[2] + ", " +
+  sys.argv[3] + "). Treat its provenance as unproven.\n")
+' "$reason" "${GITHUB_RUN_ID:-no-run-id}" "$(date -u +%Y-%m-%d)" > "$tmp" 2>/dev/null || {
+    rm -f "$tmp"; echo "::warning::the release body could not be composed, so it was not annotated"; return 0; }
+  if "$GH_BIN" release edit "$tag" --repo "$repo" --notes-file "$tmp" >/dev/null 2>&1; then
+    echo "::notice::$tag now records on the release that its provenance was not established"
+  else
+    echo "::warning::$tag's body could not be updated, so the unproven provenance is recorded only in this log"
+  fi
+  rm -f "$tmp"
+  return 0
+}
+
 self_test() {
   local d fails=0 stub rc
   d=$(mktemp -d) || { echo "self-test: no temp dir"; return 3; }
@@ -50,9 +85,28 @@ self_test() {
   [ $rc -eq 0 ] || { echo "self-test FAILED: an unmeasurable release failed the job (rc=$rc) - that is the outage this wrapper exists to prevent"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q '::warning::' || { echo "self-test FAILED: an unmeasurable release passed without an annotation"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'NOT MEASURED' || { echo "self-test FAILED: the annotation does not say NOT MEASURED in words"; fails=$((fails+1)); }
+  # The release body carries the unproven state: written when the check could not measure, and never when it
+  # agreed or disagreed. A stub gh records what the wrapper asked it to do, so this is a check and not a hope.
+  cap="$d/gh-calls"
+  cat > "$d/gh" <<'G'
+#!/bin/sh
+echo "$*" >> "$CAPTURE"
+case "$*" in
+  "release view"*) printf 'an earlier body\n' ;;
+esac
+exit 0
+G
+  chmod +x "$d/gh"
+  : > "$cap"
+  CAPTURE="$cap" PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub3.sh" "$0" t-v1 --repo x/y >/dev/null 2>&1
+  grep -q -- '--notes-file' "$cap" || { echo "self-test FAILED: an unmeasurable release did not record the unproven state on the release"; fails=$((fails+1)); }
+  : > "$cap"
+  CAPTURE="$cap" PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub0.sh" "$0" t-v1 --repo x/y >/dev/null 2>&1
+  CAPTURE="$cap" PROVENANCE_GH="$d/gh" PROVENANCE_VERIFY="$d/stub1.sh" "$0" t-v1 --repo x/y >/dev/null 2>&1
+  grep -q -- '--notes-file' "$cap" && { echo "self-test FAILED: a release whose provenance was measured had its body annotated anyway"; fails=$((fails+1)); }
   rm -rf "$d"
   if [ $fails -gt 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
-  echo "self-test passed: 0 passes silently, 1 fails the job with an error annotation, 3 publishes with a warning that says NOT MEASURED in words"
+  echo "self-test passed: 0 passes silently, 1 fails the job with an error annotation, 3 publishes with a warning and writes the unproven state onto the release body, and 0 and 1 never touch the body"
   return 0
 }
 
@@ -77,4 +131,8 @@ out=$(bash "$VERIFY" "${args[@]}" 2>&1); rc=$?
 printf '%s\n' "$out"
 reason=$(printf '%s\n' "$out" | grep -E '^(FAIL|COULD NOT LOOK|RESULT)' | head -1)
 [ -n "$reason" ] || reason=$(printf '%s\n' "$out" | tail -1)
-map_rc "$rc" "$reason"
+map_rc "$rc" "$reason"; mapped=$?
+# Last, and body-only: everything the job needed to do has finished, so a failure here cannot leave a release
+# half-processed, and it cannot change the job's code.
+[ "$rc" = 3 ] && note_release_unproven "$TAG" "$REPO" "$reason"
+exit "$mapped"
