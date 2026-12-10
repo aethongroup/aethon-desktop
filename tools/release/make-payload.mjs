@@ -31,7 +31,7 @@
 //     --web prism/desk-src/app --version 1.0.62 --tag prism-payload-v95 --out dist/payload
 //
 // --desktop and --android override the product's directories for a one-off run.
-// Output: <product>-<build>-web.zip, <product>-<build>-web.tar.gz, <product>-desktop-<build>.tar.gz,
+// Output: <payload tag>-web.zip, <payload tag>-web.tar.gz, <product>-desktop-<build>.tar.gz,
 //         and for a tree-shaped android product <product>-android-<build>.tar.gz,
 //         plus the product's manifest file.
 
@@ -225,7 +225,7 @@ if (CFG.android.layout === 'tree') {
 }
 
 // 4. Write the payloads. Names come from the product entry; {p} is the product, {build} the build id.
-const nm = (key) => CFG.assets[key].replace('{p}', P).replace('{build}', BUILD);
+const nm = (key) => CFG.assets[key].replace('{p}', P).replace('{build}', BUILD).replace('{tag}', String(args.tag));
 const webStage = path.join(OUT, '.web');
 copyTree(WEB, webStage);
 /* The i18n packs ship as i18n/<code>.js on file:// and as i18n/<code>.json on the web, and the .js is
