@@ -103,8 +103,12 @@ set_locale(){ # set_locale <locale> : the framework is restarted, so every app i
 boot_wait
 say "booted: android $(adb shell getprop ro.build.version.release | tr -d '\r') api $(adb shell getprop ro.build.version.sdk | tr -d '\r') on $(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
 
+# The manifest is opened on fd 3, not on stdin: on 10 Dec the first pass of this file installed IDENT and
+# then stopped, because a command in the loop body (adb) read the rest of the manifest off stdin. The loop
+# still read the same file, it just read an empty one after the first line, and three apps went unmeasured
+# while the run reported success.
 say "=== 1. install each build, and hash it again off the device"
-while IFS='|' read -r app pkg tag asset sha; do
+while IFS='|' read -r app pkg tag asset sha <&3; do
   case "$app" in ''|\#*) continue ;; esac
   F="$APKDIR/$asset"
   echo "--- $app ($pkg) from $tag"
@@ -128,10 +132,10 @@ while IFS='|' read -r app pkg tag asset sha; do
     else echo "  NOT MEASURED: the installed copy could not be pulled"; fi
   else echo "  NOT MEASURED: pm path returned nothing for $pkg"; fi
   echo "  versionName $(adb shell dumpsys package "$pkg" | grep -m1 versionName | sed 's/.*versionName=//' | tr -d '\r') / versionCode $(adb shell dumpsys package "$pkg" | grep -m1 versionCode | sed 's/.*versionCode=//' | tr -d '\r')"
-done < "$MANIFEST"
+done 3< "$MANIFEST"
 
 say "=== 2. each app opened, English device"
-while IFS='|' read -r app pkg tag asset sha; do
+while IFS='|' read -r app pkg tag asset sha <&3; do
   case "$app" in ''|\#*) continue ;; esac
   adb shell pm list packages "$pkg" 2>/dev/null | grep -q "$pkg" || { echo "--- $app: not installed, skipped"; continue; }
   echo "--- $app"
@@ -140,11 +144,11 @@ while IFS='|' read -r app pkg tag asset sha; do
   shot "en-$app-launch"
   echo "  focus: $(head -1 "$OUT/en-$app-launch.txt" | sed 's/^ *//')"
   echo "  labels: $(tail -n +2 "$OUT/en-$app-launch.txt" | tr '\n' '|' | cut -c1-500)"
-done < "$MANIFEST"
+done 3< "$MANIFEST"
 
 say "=== 3. the same apps with the device in Arabic, to see which of them render it at all"
 set_locale ar-EG
-while IFS='|' read -r app pkg tag asset sha; do
+while IFS='|' read -r app pkg tag asset sha <&3; do
   case "$app" in ''|\#*) continue ;; esac
   adb shell pm list packages "$pkg" 2>/dev/null | grep -q "$pkg" || continue
   echo "--- $app"
@@ -152,7 +156,7 @@ while IFS='|' read -r app pkg tag asset sha; do
   wait_drawn "ar-$app-launch" || echo "  the page never drew in 6 looks over 18 s"
   shot "ar-$app-launch"
   echo "  labels: $(tail -n +2 "$OUT/ar-$app-launch.txt" | tr '\n' '|' | cut -c1-500)"
-done < "$MANIFEST"
+done 3< "$MANIFEST"
 
 say "=== 4. the device is put back to English, so a later run starts where this one did"
 set_locale en-US

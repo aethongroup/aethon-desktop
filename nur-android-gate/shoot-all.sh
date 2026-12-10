@@ -40,24 +40,26 @@ walk(){ # walk <app> <pkg> <asset> <sha> <walk file>
     bash nur-android-gate/screens.sh
 }
 
+# fd 3, not stdin: a command in the loop body can read the manifest off stdin and end the loop after the
+# first app, which is what happened to the discovery pass on 10 Dec.
 FAILED=0
 echo "=== English pass"
-while IFS='|' read -r app pkg tag asset sha; do
+while IFS='|' read -r app pkg tag asset sha <&3; do
   case "$app" in ''|\#*) continue ;; esac
   echo "================ $app"
   walk "$app" "$pkg" "$asset" "$sha" "nur-android-gate/walks/$app.walk" || FAILED=$((FAILED+1))
   adb uninstall "$pkg" >/dev/null 2>&1 || true
-done < nur-android-gate/store-manifest.txt
+done 3< nur-android-gate/store-manifest.txt
 
 if grep -qE '^shot ' nur-android-gate/walks/*-ar.walk 2>/dev/null; then
   echo "=== Arabic pass: the device is put in ar-EG and every app with an Arabic walk is shot again"
   set_locale ar-EG
-  while IFS='|' read -r app pkg tag asset sha; do
+  while IFS='|' read -r app pkg tag asset sha <&3; do
     case "$app" in ''|\#*) continue ;; esac
     echo "================ $app (ar)"
     walk "$app" "$pkg" "$asset" "$sha" "nur-android-gate/walks/$app-ar.walk" || FAILED=$((FAILED+1))
     adb uninstall "$pkg" >/dev/null 2>&1 || true
-  done < nur-android-gate/store-manifest.txt
+  done 3< nur-android-gate/store-manifest.txt
   set_locale en-US
 else
   echo "=== Arabic pass: NOT MEASURED - no walk file carries shot lines yet (walks/<app>-ar.walk)"
