@@ -496,6 +496,11 @@ jobs:
           # Read access to this repository's own runs, so the gate can see whether the previous run
           # also quarantined a timing row. Without it the streak is unknown and the row goes red.
           GH_TOKEN: ${{ github.token }}
+          # The fixture session the mode proof sets his mode through. It lives in secrets and not in
+          # this file on purpose: a PIN in a repository is a credential in a repository. The store's
+          # own user is staging-check; without these the proof has no session and says so.
+          FIX_NAME: ${{ secrets.ALMAHDY_FIXTURE_NAME }}
+          FIX_PIN: ${{ secrets.ALMAHDY_FIXTURE_PIN }}
         with:
           # Software rasterization is the whole cost on these runners: lavapipe, llvmpipe and SwiftShader
           # draw every frame on the CPU because there is no GPU device, and that cost scales with pixels.
