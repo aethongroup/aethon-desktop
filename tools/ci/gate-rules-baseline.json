@@ -1,0 +1,5 @@
+{
+  "_comment": "Lane README sections that still restate a shared rule, per file. A new one fails lint-gate-rules.py, and so does one of these that disappears unless the rule it names is in gate-common/gate-rules.md. Empty since 2026-12-10: the two files that carried numbered rule sets were merged into the shared list in 3339bfd5, d6bbc2ca and 06476794.",
+  "files": {},
+  "retired": []
+}
