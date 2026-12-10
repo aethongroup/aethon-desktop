@@ -199,16 +199,28 @@ if [ -z "$AUDIO" ]; then
   # same fault as a gate whose default state is pass, pointed at the harness. Nothing has asked the
   # page to play, so the drive opens the first story and presses play before deciding anything.
   echo "--- nothing is playing yet: opening a story and pressing play"
-  dump_ui ev/audio-home.xml
-  # What is over the page is not the page. Run 48508444522 dumped a home screen whose only text node was
-  # a "Close" control, so the chooser found no card and the audio row read NOT MEASURED on a page that was
-  # fine. A person closes that panel and looks again; so does the drive, and it says what it closed.
-  OVER=$(python3 nur-android-src/gate/screen.py --dismiss ev/audio-home.xml 2>/dev/null)
-  if [ -n "$OVER" ]; then
-    set -- $OVER; echo "    closing what is over the page at $1,$2 (\"${3:-no label}\")"; adb shell input tap "$1" "$2"; sleep 3
-    dump_ui ev/audio-home.xml
-  fi
-  CARD=$(python3 nur-android-src/gate/screen.py --first-card ev/audio-home.xml 2>/dev/null)
+  # One dump is a photograph of a page that may still be drawing. Run 48510813269 looked once, found no
+  # card, and said so - then the same drive found the Quran card at 542,1170 by name forty seconds later.
+  # So the drive looks again, with the stub-retrying dump, and prints how many text nodes each look saw:
+  # "no card" from a page with 0 nodes is a stub, and from a page with 40 nodes it is a real absence.
+  CARD=""
+  for look in 1 2 3 4 5 6; do
+    dump_page ev/audio-home.xml || true
+    N=$(sig ev/audio-home.xml | sed -n 's/^n=\([0-9]*\).*/\1/p'); N=${N:-0}
+    # What is over the page is not the page. Run 48508444522 dumped a home screen whose only text node was
+    # a "Close" control, so the chooser found no card and the audio row read NOT MEASURED on a page that was
+    # fine. A person closes that panel and looks again; so does the drive, and it says what it closed.
+    OVER=$(python3 nur-android-src/gate/screen.py --dismiss ev/audio-home.xml 2>/dev/null)
+    if [ -n "$OVER" ]; then
+      set -- $OVER; echo "    closing what is over the page at $1,$2 (\"${3:-no label}\")"; adb shell input tap "$1" "$2"; sleep 3
+      dump_page ev/audio-home.xml || true
+      N=$(sig ev/audio-home.xml | sed -n 's/^n=\([0-9]*\).*/\1/p'); N=${N:-0}
+    fi
+    CARD=$(python3 nur-android-src/gate/screen.py --first-card ev/audio-home.xml 2>/dev/null)
+    if [ -n "$CARD" ]; then echo "    look $look: a card is on the page ($N text node(s))"; break; fi
+    echo "    look $look: no card yet ($N text node(s) on the screen); waiting for the page to draw"
+    sleep 4
+  done
   if [ -n "$CARD" ]; then
     set -- $CARD; echo "    opening the card at $1,$2 (\"${3:-no label}\")"; adb shell input tap "$1" "$2"; sleep 5
     dump_ui ev/audio-story.xml
@@ -395,15 +407,30 @@ if [ "$RELAUNCH_OK" = 1 ] && [ "$BACK_RC" = 0 ]; then
   # attempt opens Settings and HOME stays as the fallback. Whichever put something else in front is
   # printed, because the control's value is that it names what it did.
   for attempt in 1 2 3; do
+    # What the control did is part of its evidence: the old version sent the intent with its output thrown
+    # away, so "the app is still in front" could not be told apart from "nothing else ever came up". Each
+    # attempt now prints the command's exit status and its own words, the window list right after it, and
+    # then the judged reads. Three different ways to leave the app, because one of them has to work on an
+    # image whose HOME does nothing.
     if [ "$attempt" = 1 ]; then
       echo "  control: attempt $attempt - opening Settings and reading the window list"
-      adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1 \
-        || adb shell am start -n com.android.settings/.Settings >/dev/null 2>&1 || true
+      RC=0; OUT=$(adb shell am start -a android.settings.SETTINGS 2>&1) || RC=$?
+      echo "    am start -a android.settings.SETTINGS -> rc=$RC: $(printf '%s' "$OUT" | tr '\n' ' ' | cut -c1-160)"
+      if [ "$RC" != 0 ]; then
+        RC=0; OUT=$(adb shell am start -n com.android.settings/.Settings 2>&1) || RC=$?
+        echo "    am start -n com.android.settings/.Settings -> rc=$RC: $(printf '%s' "$OUT" | tr '\n' ' ' | cut -c1-160)"
+      fi
+    elif [ "$attempt" = 2 ]; then
+      echo "  control: attempt $attempt - starting the HOME intent and reading the window list"
+      RC=0; OUT=$(adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME 2>&1) || RC=$?
+      echo "    am start MAIN/HOME -> rc=$RC: $(printf '%s' "$OUT" | tr '\n' ' ' | cut -c1-160)"
     else
       echo "  control: attempt $attempt - pressing HOME and reading the window list"
-      adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+      RC=0; OUT=$(adb shell input keyevent KEYCODE_HOME 2>&1) || RC=$?
+      echo "    input keyevent KEYCODE_HOME -> rc=$RC: $(printf '%s' "$OUT" | tr '\n' ' ' | cut -c1-160)"
     fi
     sleep 4
+    echo "    the window list right after it: $(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -2 | tr '\n' ' ' | cut -c1-200)"
     left_app "control-other-app-$attempt" 4; CTRL=$?
     [ "$CTRL" = 1 ] && break
     adb shell am start -n "$ACT" >/dev/null 2>&1 || true; sleep 3
