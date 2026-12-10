@@ -621,6 +621,7 @@ PY
     # never used, because there is no handler for it and it can kill the process and the download with
     # it, which would read as an app bug and not be one.
     SECOND_STARTED=0
+    SECOND_PATH=''
     PBEFORE=$(grep -c 'probe ' ev/logcat-after-tap.txt 2>/dev/null || echo 0)
     # The app marks every sheet transition in its own log: "sheet open" when one opens, "sheet back"
     # when back closes it, "sheet cancelled outside" when a tap outside does. The STASH agent asked for
@@ -754,6 +755,7 @@ PYTAP
             adb shell input tap "$1" "$2"; sleep 3
             note "tapped the second sheet's row: $ROW2 (the sheet was opened by the shared link, not by typing the URL)"
             SECOND_STARTED=1
+            SECOND_PATH=shared
           fi
         fi
       else
@@ -829,6 +831,7 @@ PY
                 note "tapped the second format row: $FMT2 - two downloads are now running beside each other, which is the parallel path and not the queued one"
               fi
               SECOND_STARTED=1
+              SECOND_PATH=typed
             fi
           fi
         fi
@@ -943,9 +946,9 @@ case "$N" in ''|*[!0-9]*) fail "the landed-file count was '$N', which is not a n
 # the first download would leave the second sheet looking finished over a file that never arrived.
 if [ "$SECOND_STARTED" = "1" ] && [ -z "$LISTFAIL" ]; then
   if [ "$N" -ge 2 ]; then
-    note "two downloads were started in this session and the listing gained $N new media file(s)"
+    note "two downloads were started in this session - the second one through the ${SECOND_PATH:-unrecorded} path - and the listing gained $N new media file(s)"
   else
-    fail "two downloads were started in this session and the listing gained $N new media file(s): the second one did not land, which is the case a poller that gives up early leaves behind"
+    fail "two downloads were started in this session - the second one through the ${SECOND_PATH:-unrecorded} path - and the listing gained $N new media file(s): the second one did not land, which is the case a poller that gives up early leaves behind"
   fi
 fi
 if [ -n "$LISTFAIL" ]; then
