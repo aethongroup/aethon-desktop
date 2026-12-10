@@ -949,7 +949,44 @@ body[data-theme="emerald"] .pg-dots i.on, body[data-theme="emerald"] .pg-dots b 
 .by-aethon { display: block; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--gold); opacity: .85; margin-top: 2px; font-weight: 500; }
 
 /* ===== v4.0 CORTEX design language: soft rounded glass, serif accents, spring motion ===== */
-:root { --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Noto Serif", "Noto Naskh Arabic", Georgia, serif; --spring: cubic-bezier(.34, 1.56, .64, 1); --soft: cubic-bezier(.22, .8, .3, 1); }
+:root { --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Noto Serif", "Noto Naskh Arabic", Georgia, serif; --spring: cubic-bezier(.34, 1.56, .64, 1); --soft: cubic-bezier(.22, .8, .3, 1); --serif-ar: "CORTEX Arabic Display", "Noto Naskh Arabic", Amiri, "Scheherazade New", "Traditional Arabic", Georgia, serif; }
+/* Arabic had no display face of its own. --serif opens with Iowan Old Style and Palatino, neither of which
+   has an Arabic glyph, so every Arabic title fell through to whatever Arabic face the device happened to
+   install: the same heading looked like a different product in Arabic than in English, and no two devices
+   agreed. Amiri (SIL OFL, subsetted to Arabic, Latin and the punctuation the shell uses) is that face's
+   Arabic counterpart - a Naskh serif with the same weight range - bundled so the look is the shell's
+   choice and not the handset's. It is declared per language below, and the unicode-range keeps it from
+   taking Latin words inside an Arabic heading: those stay in the Latin display face, as they should.
+   The file is fetched only when a page actually renders an Arabic character in this family. */
+@font-face {
+  font-family: "CORTEX Arabic Display";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/amiri-ar-400.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
+}
+@font-face {
+  font-family: "CORTEX Arabic Display";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/amiri-ar-700.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
+}
+/* The same headings, in the Arabic display face, at the optical size Amiri needs to sit beside the Latin
+   serif: its counters are smaller at the same point size, so the display sizes are lifted a little. Every
+   selector here is one the shell already sets in var(--serif); nothing else changes face. */
+html[lang="ar"] #tb-title, html[lang="ar"] h1, html[lang="ar"] h2, html[lang="ar"] .w-title,
+html[lang="ar"] .boot-name, html[lang="ar"] .tv-brand, html[lang="ar"] .tm-big,
+html[lang="ar"] .calc-display, html[lang="ar"] .clock-time, html[lang="ar"] .cv-out,
+html[lang="ar"] .store-meta b, html[lang="ar"] .about .tagline,
+html[lang="ar"] .hero-time, html[lang="ar"] .hero-hi, html[lang="ar"] .ov-name, html[lang="ar"] .wl-name,
+html[lang="ar"] .calc-key { font-family: var(--serif-ar); }
+html[lang="ar"] h1, html[lang="ar"] h2 { font-size: 1.06em; }
+html[lang="ar"] .w-title { font-size: 14.4px; letter-spacing: 0; }
+html[lang="ar"] #tb-title { font-size: 13.6px; letter-spacing: 0; }
+
 #tb-title, h1, h2, .w-title, .boot-name, .tv-brand, .tm-big, .calc-display, .clock-time, .cv-out, .store-meta b, .about .tagline { font-family: var(--serif); letter-spacing: 0; }
 h1, h2 { font-weight: 600; }
 h1 b, .tv-brand b { font-style: italic; font-weight: 600; }
