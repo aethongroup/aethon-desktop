@@ -20,12 +20,18 @@ unmeasured() { echo "COULD-NOT-RUN: $1"; UNMEASURED=$((UNMEASURED+1)); }
 note() { echo "  $*"; }
 shot() { adb exec-out screencap -p > "ev/$1.png" 2>/dev/null; note "shot ev/$1.png ($(stat -c%s "ev/$1.png" 2>/dev/null || echo 0) bytes)"; }
 # The visible text, read from the accessibility tree. A dump that comes back empty is not a screen
-# with no text: the caller has to be able to tell those apart, so this returns the dump's own size.
+# with no text: the caller has to be able to tell those apart, so this returns nothing and says so.
 screen_text() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb pull /sdcard/ui.xml "/tmp/$1.xml" >/dev/null 2>&1 || true
   [ -s "/tmp/$1.xml" ] || { echo ""; return; }
-  grep -oE 'text="[^"]*"' "/tmp/$1.xml" | sed 's/^text="//; s/"$//' | grep -v '^$' | paste -sd'\n' -
+  grep -oE 'text="[^"]*"' "/tmp/$1.xml" | sed 's/^text="//; s/"$//' | grep -v '^$' || true
+}
+# A room's identity is the one thing two screenshots can be compared on. Text that is merely equal
+# is not an identity: two screens that both fail to show a room name prove nothing about whether
+# the room persisted, so the identity is looked for by shape and its absence is COULD-NOT-RUN.
+room_identity() {
+  printf '%s\n' "$1" | grep -inE '(غرفة|قاعة|room|class)[[:space:]]*[:#-]?[[:space:]]*[A-Za-z0-9\u0600-\u06FF_-]{2,}' || true
 }
 
 [ -n "${GITHUB_WORKSPACE:-}" ] || { echo "FAIL: GITHUB_WORKSPACE is not set, so there is no directory to look for the APKs in"; exit 1; }
@@ -46,23 +52,26 @@ adb uninstall "$PKG" >/dev/null 2>&1 || true
 OUT=$(adb install -r -t "$BASE" 2>&1 | tail -1); echo "  baseline install: $OUT"
 case "$OUT" in *Success*) note "PASS: the baseline build installed" ;;
   *) fail "the baseline build did not install, so there is nothing for 2.5 to go over: $OUT" ;; esac
-BEFORE=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 versionCode | sed 's/^ *//')
-note "before: ${BEFORE:-the device named no versionCode}"
+BV=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -oE 'versionCode=[0-9]+' | cut -d= -f2)
+BN=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -oE 'versionName=[^ ]+' | cut -d= -f2)
+note "before: versionCode=${BV:-none} versionName=${BN:-none}"
 OUT=$(adb install -r -t "$APK" 2>&1 | tail -1); echo "  2.5 install: $OUT"
 case "$OUT" in *Success*) note "PASS: 2.5 installed over the existing build without an uninstall" ;;
   *) fail "2.5 did not install over the existing build: $OUT" ;; esac
+INSTALLED_SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+note "the bytes this run installed: $(stat -c%s "$APK") bytes sha256 $INSTALLED_SHA"
 PKGD=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r')
 VCODE=$(printf '%s\n' "$PKGD" | grep -m1 -oE 'versionCode=[0-9]+' | cut -d= -f2)
 VNAME=$(printf '%s\n' "$PKGD" | grep -m1 -oE 'versionName=[^ ]+' | cut -d= -f2)
 note "after: versionCode=${VCODE:-none} versionName=${VNAME:-none}"
 if [ -z "$VCODE" ]; then
   fail "the device named no versionCode for $PKG, so what is installed is unknown"
-elif [ -n "${EXPECT_VCODE:-}" ] && [ "$VCODE" = "$EXPECT_VCODE" ]; then
-  note "PASS: the installed build is versionCode $VCODE, the one this pass was asked for"
-elif [ -n "${EXPECT_VCODE:-}" ]; then
-  fail "the installed build is versionCode $VCODE, not $EXPECT_VCODE"
+elif [ -n "${EXPECT_VCODE:-}" ] && [ "$VCODE" != "$EXPECT_VCODE" ]; then
+  fail "the installed build is versionCode $VCODE, not the $EXPECT_VCODE this pass was asked for"
+elif [ -n "$BV" ] && [ "$VCODE" -le "$BV" ]; then
+  fail "the installed build is versionCode $VCODE and the one it went over was $BV, so this was not an upgrade"
 else
-  unmeasured "no expected versionCode was passed, so the installed build is reported and not judged"
+  note "PASS: the phone reports versionCode $VCODE versionName ${VNAME:-none}, installed over versionCode ${BV:-unknown} without an uninstall"
 fi
 
 # ---- 2. cold open, settle, screenshot the first screen -------------------------------------
@@ -102,12 +111,9 @@ else
   else
     note "PASS: the first screen carries no invite, key, signup or sign-in prompt (searched $(printf '%s\n' "$FIRST" | grep -c .) line(s) for: $PROMPTS)"
   fi
-  # An input field is the machine-readable form of the same question.
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb pull /sdcard/ui.xml /tmp/ui3.xml >/dev/null 2>&1 || true
-  FIELDS=$(grep -c 'class="android.widget.EditText"' /tmp/ui3.xml 2>/dev/null || echo 0)
-  note "editable fields on the first screen: $FIELDS"
-  [ "$FIELDS" -gt 0 ] && fail "the first screen carries $FIELDS editable field(s), so the app is asking for input before the room"
+  FIELDS=$(grep -c 'class="android.widget.EditText"' /tmp/first.xml 2>/dev/null || true)
+  note "editable fields on the first screen: ${FIELDS:-0}"
+  [ "${FIELDS:-0}" -gt 0 ] && fail "the first screen carries ${FIELDS} editable field(s), so the app is asking for input before the room"
 fi
 
 # ---- 4. the whole screen, nothing under the bars, no permission dialog ----------------------
@@ -121,63 +127,90 @@ else
 fi
 BOUNDS=$(printf '%s\n' "$WIN" | grep -A40 "$PKG" | grep -m1 -oE 'Frames: containing=[^ ]+' | sed 's/.*containing=//')
 note "app window: ${BOUNDS:-the device named no frame for $PKG}"
-FULL=$(printf '%s\n' "$WIN" | grep -m1 -oE 'mCurrentFocus=[^ ]+')
-note "focus: ${FULL:-none}"
-# The bars are drawn by the system; if the app's frame covers the full display the content is not
-# laid out under a bar that is still being reserved, and the screenshot shows whether a bar is
-# painted over it. Both are reported; the geometry decides.
 if [ -n "$BOUNDS" ] && [ -n "$DISP" ]; then
   W=$(printf '%s' "$DISP" | sed -n 's/.* \([0-9]\+\)x\([0-9]\+\)$/\1/p'); H=$(printf '%s' "$DISP" | sed -n 's/.* \([0-9]\+\)x\([0-9]\+\)$/\2/p')
   note "display ${W}x${H}"
   case "$BOUNDS" in
     *"0,0][$W,$H"*) note "PASS: the app's frame is the whole display ($BOUNDS), so nothing is laid out under a reserved bar" ;;
-    *) note "the app's frame is $BOUNDS on a ${W}x${H} display; the screenshot decides whether a bar is painted over the content" ;;
+    *) unmeasured "the app's frame is $BOUNDS on a ${W}x${H} display; whether the content sits under a painted bar is read from the screenshot, not from geometry" ;;
   esac
+else
+  unmeasured "the device named no frame for $PKG, so the app's extent is not established from geometry"
 fi
 shot 02-full-screen
 
 # ---- 5. the room loads, and coming back lands in the same room -----------------------------
 echo "=== 5. the room loads, and a reload lands in the same room"
 ROOM1=$(screen_text room1)
+ID1=$(room_identity "$ROOM1")
 if [ -z "$ROOM1" ]; then
-  unmeasured "no readable text after the room loaded, so the room's identity cannot be compared"
+  unmeasured "no readable text after the room loaded, so the room's identity cannot be compared (screenshot attached)"
 else
   note "room screen text ($(printf '%s\n' "$ROOM1" | grep -c .) line(s)):"
   printf '%s\n' "$ROOM1" | head -20 | sed 's/^/    /'
   shot 03-room
+  if [ -z "$ID1" ]; then
+    unmeasured "the room screen carries no readable room identity, so 'the same room' is not established by it - two screens that both fail to show a name are not the same room (screenshots 03 and 04 attached)"
+  fi
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
   sleep "${SETTLE_SECONDS:-12}"
   shot 04-reopened
   ROOM2=$(screen_text room2)
+  ID2=$(room_identity "$ROOM2")
   if [ -z "$ROOM2" ]; then
-    unmeasured "the reopened app returned no readable text, so whether it came back to the same room is not established"
-  elif [ "$ROOM1" = "$ROOM2" ]; then
-    note "PASS: the reopened app shows the same screen text as the room it was in ($(printf '%s\n' "$ROOM1" | grep -c .) identical line(s))"
+    unmeasured "the reopened app returned no readable text, so whether it came back to the same room is not established (screenshot 04 attached)"
+  elif [ -z "$ID2" ]; then
+    unmeasured "the reopened screen carries no readable room identity, so 'the same room' is not established by it (screenshot 04 attached)"
+  elif [ "$ID1" = "$ID2" ]; then
+    note "PASS: the reopened app names the same room: $(printf '%s' "$ID1" | tr '\n' ' ')"
   else
-    note "the reopened screen differs from the room screen; both are printed and attached, and this check does not call the difference a failure on its own:"
-    diff <(printf '%s\n' "$ROOM1") <(printf '%s\n' "$ROOM2") | head -20 | sed 's/^/    /'
-    unmeasured "the room's identity is not readable from the screen in a form this gate can compare, so 'same room' is not established by it"
+    fail "the reopened app names a different room: was $(printf '%s' "$ID1" | tr '\n' ' '), now $(printf '%s' "$ID2" | tr '\n' ' ')"
   fi
 fi
 unmeasured "a second physical device was not part of this run; the reload above is the only re-entry measured"
 
-# ---- 6. the credit line is on the screen, and DATUM's name is nowhere ----------------------
-echo "=== 6. credit line visible, DATUM's name absent"
-ALL=$(printf '%s\n%s\n%s\n' "$FIRST" "$ROOM1" "${ROOM2:-}")
-if printf '%s' "$ALL" | grep -qF 'مرخص من وزارة العمل'; then
-  note "PASS: the credit line 'مرخص من وزارة العمل' is in the screen text"
-elif [ -z "$ALL" ]; then
-  unmeasured "no readable screen text, so the credit line's visibility is not established"
+# ---- 6. the credit line on the screen, from two independent sources, and DATUM nowhere ------
+echo "=== 6. credit line visible, DATUM's name absent - two sources, reported separately"
+CREDIT='مرخص من وزارة العمل'
+# Source A: the bytes the app ships. This says the string is in the app, not that a person sees it.
+STRINGS_HIT=0; STRINGS_DATUM=0
+if unzip -p "$APK" assets/app.html > /tmp/shipped.html 2>/dev/null && [ -s /tmp/shipped.html ]; then
+  STRINGS_HIT=$(grep -cF "$CREDIT" /tmp/shipped.html || true)
+  STRINGS_DATUM=$(grep -ciE 'datum|داتوم' /tmp/shipped.html || true)
+  note "source A, the page inside the APK ($(stat -c%s /tmp/shipped.html) bytes): credit line $STRINGS_HIT occurrence(s), DATUM/داتوم $STRINGS_DATUM occurrence(s)"
 else
-  fail "the credit line 'مرخص من وزارة العمل' is not in the screen text of the first screen or the room"
+  unmeasured "the APK's own assets/app.html could not be read, so the shipped strings are not established"
 fi
-if printf '%s' "$ALL" | grep -qiE 'datum|داتوم'; then
-  fail "DATUM's name appears on the screen: $(printf '%s' "$ALL" | grep -inE 'datum|داتوم' | head -3 | tr '\n' ' ')"
-elif [ -z "$ALL" ]; then
-  unmeasured "no readable screen text, so the absence of DATUM's name is not established"
+# Source B: what is on the glass. OCR reads the screenshots, so a string that ships but never
+# paints is caught here and does not borrow credit from source A.
+OCR_CREDIT=0; OCR_DATUM=0; OCR_READ=0
+if command -v tesseract >/dev/null 2>&1; then
+  for f in ev/01-first-screen.png ev/03-room.png ev/04-reopened.png; do
+    [ -s "$f" ] || continue
+    if tesseract "$f" "/tmp/$(basename "$f" .png)" -l ara+eng >/dev/null 2>&1; then
+      OCR_READ=$((OCR_READ+1))
+      C=$(grep -cF "$CREDIT" "/tmp/$(basename "$f" .png).txt" || true)
+      D=$(grep -ciE 'datum|داتوم' "/tmp/$(basename "$f" .png).txt" || true)
+      note "source B, OCR of $f: credit line $C occurrence(s), DATUM/داتوم $D occurrence(s)"
+      OCR_CREDIT=$((OCR_CREDIT+C)); OCR_DATUM=$((OCR_DATUM+D))
+    fi
+  done
+  note "OCR read $OCR_READ screenshot(s)"
 else
-  note "PASS: neither DATUM nor داتوم appears in the screen text"
+  unmeasured "tesseract is not on this runner, so what is painted on the screen was not read by a machine"
+fi
+if [ "$STRINGS_HIT" -gt 0 ] && [ "$OCR_CREDIT" -gt 0 ]; then
+  note "PASS: the credit line '$CREDIT' is in the shipped page and was read off the screen"
+elif [ "$OCR_CREDIT" -gt 0 ]; then
+  fail "the credit line was read off the screen but is not in the shipped page, which is a contradiction worth looking at"
+elif [ "$OCR_READ" -gt 0 ]; then
+  fail "the credit line ships in the page ($STRINGS_HIT occurrence(s)) but OCR did not read it on any of the $OCR_READ screenshot(s): it is in the bytes and not on the screen"
+fi
+if [ "$STRINGS_DATUM" -gt 0 ] || [ "$OCR_DATUM" -gt 0 ]; then
+  fail "DATUM's name appears: $STRINGS_DATUM occurrence(s) in the shipped page, $OCR_DATUM on the screens"
+elif [ "$OCR_READ" -gt 0 ]; then
+  note "PASS: neither DATUM nor داتوم appears in the shipped page or in the OCR of $OCR_READ screenshot(s)"
 fi
 
 echo "=== summary: $FAILS failing check(s), $UNMEASURED check(s) that could not run"

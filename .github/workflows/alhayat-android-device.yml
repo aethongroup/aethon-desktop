@@ -19,6 +19,10 @@ on:
         description: 'URL of the candidate APK (unpublished bytes are fine; this URL is the only source)'
         required: true
         type: string
+      apk_commit:
+        description: 'The commit sha the apk_url must be pinned to; the job fails if the URL does not carry it, so nothing pushed later can change what was installed'
+        required: true
+        type: string
       want_sha256:
         description: 'sha256 the candidate must have (a prefix is enough); empty measures whatever the URL serves and says so'
         required: false
@@ -53,10 +57,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Read what is painted on the screen, not only what ships in the bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ara
+          tesseract --list-langs 2>&1 | tr '\n' ' '; echo
+
       - name: Fetch the candidate and the build a phone already has
         shell: bash
         run: |
           set -euo pipefail
+          echo "candidate commit: ${{ inputs.apk_commit }}"
+          case "${{ inputs.apk_url }}" in
+            *"${{ inputs.apk_commit }}"*) echo "PASS: the URL is pinned to that commit, not to a branch name" ;;
+            *) echo "FAIL: the apk_url does not carry the commit sha ${{ inputs.apk_commit }}, so a later push could change what gets installed"; exit 1 ;;
+          esac
           CODE=$(curl -sSL -o candidate.apk -w '%{http_code}' "${{ inputs.apk_url }}" || true)
           echo "candidate: HTTP $CODE from ${{ inputs.apk_url }}"
           [ "$CODE" = "200" ] || { echo "FAIL: the candidate URL answered $CODE, so there is nothing to install"; exit 1; }
