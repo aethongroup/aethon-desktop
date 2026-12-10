@@ -118,6 +118,9 @@ jobs:
           if [ "$EXPECT_PRESENT" = none ]; then echo "NOT CHECKED: expect_present declared none, the tree is not asked to carry anything new in index.html"
           else grep -qF -- "$EXPECT_PRESENT" lucid-web/index.html || { echo "FAIL: the tree does not carry '$EXPECT_PRESENT', so the change is not there to ship"; exit 1; }; fi
 
+      - name: No page in this tree is an empty file, before any of it is uploaded
+        run: node tools/release/check-deploy.mjs lucid-web
+
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}

@@ -294,6 +294,10 @@ jobs:
           fi
           node tools/release/apply-pin.mjs --out downloads --pin /tmp/pin.json
 
+      - name: No page in the downloads tree is an empty file, before any of it is uploaded
+        if: ${{ inputs.skip_deploy != 'true' }}
+        run: node tools/release/check-deploy.mjs downloads
+
       - name: Deploy to the datum-dl Pages project
         if: ${{ inputs.skip_deploy != 'true' }}
         env:
