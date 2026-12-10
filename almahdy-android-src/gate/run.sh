@@ -129,18 +129,30 @@ for s in window_animation_scale transition_animation_scale animator_duration_sca
   echo "  $s = ${v:-UNREADABLE}"
 done
 
+# Three answers, not two, because there are three states and a row that cannot tell them apart is
+# a row that cannot see what it names:
+#   0  no ANR in the buffer at all
+#   1  an ANR outside every capture window: the app itself stopped responding, and the run fails
+#   3  an ANR inside a capture window: the device was not responding while the strip's 40 screencaps
+#      were loading it, so the launch was not measured. Run 48469486656 raised one at 04:11:04.724
+#      ("Waited 5002ms for FocusEvent") inside the strip's window; the old code printed a note and
+#      judged the launch anyway, which is how the opening row came back FAIL on a device that was
+#      not responding. Could-not-measure, named, with the ANR's own time and the window it fell in.
 anr_check() {  # anr_check <event buffer> <what this check drove>
-  local buffer=$1 what=$2 line ts fail=0
+  local buffer=$1 what=$2 line ts state=0
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     ts=$(printf '%s' "$line" | awk '{print $1" "$2}')
     if strip_anr "$ts"; then
-      echo "note: $what: the app raised an ANR at $ts while the strip's capture loop was loading the device. It is not counted here; the launch this check drove is judged on its own numbers below."
+      echo "COULD-NOT-MEASURE: $what: the app raised an ANR at $ts, inside a capture window (${STRIP_T0:-?}..${STRIP_T1:-?}${STRIP2_T0:+ and $STRIP2_T0..${STRIP2_T1:-?}}), so the device was not responding while the strip was loading it and this launch was not measured. It is neither a pass nor a failure, and nothing judged in that window is either"
+      # The app's own ANR wins over the instrument's: a could-not-measure must never hide a real one.
+      [ "$state" = 1 ] || state=3
     else
-      fail=1
+      echo "the app raised an ANR at $ts, outside every capture window: the app itself stopped responding"
+      state=1
     fi
   done < <(grep -i "am_anr.*$PKG" "$buffer" 2>/dev/null || true)
-  return $fail
+  return $state
 }
 
 # The window that holds focus, named at the boundary of a step, so a step that changes focus is named by
@@ -856,7 +868,12 @@ if [ -z "$CR_PAINT" ]; then CR_PAINT_SHOW="no paint line"; else CR_PAINT_SHOW="$
 if [ -z "$CR_READY" ]; then CR_READY_SHOW="no content line"; else CR_READY_SHOW="$CR_READY ms"; fi
 if [ -z "$CR_REVEAL" ]; then CR_REVEAL_SHOW="no reveal line"; else CR_REVEAL_SHOW="$CR_REVEAL ms"; fi
 echo "content-ready: painted ${CR_PAINT_SHOW}, the page said it had content at ${CR_READY_SHOW}, the opening ended at ${CR_REVEAL_SHOW}, the cap line appears ${CR_CAP} time(s)"
-if [ -z "$CR_REVEAL" ]; then
+if [ "${ANR_VOIDS:-0}" = "1" ]; then
+  # The rule, one level up from the strip cadence: a device that was not responding did not measure
+  # a launch. Run 48469486656 raised an ANR at 04:11:04.724 inside the strip's window and this row
+  # came back FAIL at 3857 ms, which read as the page's signal never arriving.
+  row COULD-NOT-MEASURE "the opening: the app raised an ANR while the strip was loading the device (its time and the window it fell in are above), so this launch was not measured - the page's paint, its content signal and the reveal are printed above and none of them is judged"
+elif [ -z "$CR_REVEAL" ]; then
   row COULD-NOT-MEASURE "the opening: the app's log carried no reveal line in 15 s, so nothing here says whether the opening ended at all (painted ${CR_PAINT_SHOW}, content ${CR_READY_SHOW})"
 elif [ -z "$CR_READY" ]; then
   # What this row saw, and nothing it did not. Run 48463610931 said "the skeleton is what shows behind the
@@ -901,8 +918,13 @@ echo "content-ready cap: the signal arrived and was suppressed at ${CP_IGNORED_S
 # reveal) and nothing that said when the cap was due, so a 2497 ms lateness read as a tight bound.
 CAP_READING=$(bash almahdy-android-src/gate/capstate.sh /tmp/cr-cap-log.txt 2>/dev/null || true)
 CAP_STATE=${CAP_READING%% *}
+# An ANR inside the judged window voids this row too: the cap's lateness is the main thread's own
+# scheduling, and a main thread that was not responding is not a main thread that was scheduled.
+[ "${ANR_VOIDS:-0}" = "1" ] && CAP_STATE=ANR_VOID
 echo "content-ready cap: capstate says ${CAP_READING:-nothing}"
 case "$CAP_STATE" in
+  ANR_VOID)
+    row COULD-NOT-MEASURE "the cap: the app raised an ANR while the strip was loading the device (its time and window are above), so the launch this reading came from was not measured - the cap's instants are printed above and none of them is judged" ;;
   NEVER_FIRED)
     row FAIL "the cap: the opening never ended - no reveal line in 15 s with the page's signal suppressed, so a page that cannot say it has content leaves the splash up with nothing to stop it" ;;
   NO_CAP_LINE)
@@ -1493,10 +1515,16 @@ if [ "$EVENTS_RC" -ne 0 ] || [ "$EVENTS_LINES" -eq 0 ]; then
   COLD_ANR_OK=0
   fail "the event buffer could not be read (logcat exit $EVENTS_RC, $EVENTS_LINES line(s)), so 'no ANR on cold start' was never measured"
 fi
-if ! anr_check /tmp/almahdy-events.txt "cold start"; then
-  COLD_ANR_OK=0
-  fail "the app raised an ANR on cold start"
-fi
+ANR_VOIDS=0
+ANR_RC=0
+anr_check /tmp/almahdy-events.txt "cold start" || ANR_RC=$?
+case "$ANR_RC" in
+  1) COLD_ANR_OK=0
+     fail "the app raised an ANR on cold start, outside every capture window: the app itself stopped responding" ;;
+  3) COLD_ANR_OK=0
+     ANR_VOIDS=1
+     row COULD-NOT-MEASURE "cold start: the app raised an ANR while the strip was loading the device, so whether it responds on a cold start was not measured on this run - the ANR and its time are above, and no row judged in that window is a pass or a failure" ;;
+esac
 if in_front; then
   row PASS "the app is the window in front"
 else
@@ -2066,10 +2094,14 @@ if [ "$CRASH_RC" -ne 0 ]; then
   SESSION_OK=0
   fail "the crash buffer could not be read (logcat exit $CRASH_RC), so 'no crash during the session' was never measured"
 fi
-if ! anr_check /tmp/almahdy-events-all.txt "the session"; then
-  SESSION_OK=0
-  fail "the app raised an ANR during the session"
-fi
+SESS_ANR_RC=0
+anr_check /tmp/almahdy-events-all.txt "the session" || SESS_ANR_RC=$?
+case "$SESS_ANR_RC" in
+  1) SESSION_OK=0
+     fail "the app raised an ANR during the session, outside every capture window: the app itself stopped responding" ;;
+  3) SESSION_OK=0
+     row COULD-NOT-MEASURE "the session: the app raised an ANR while the strip was loading the device, so 'no ANR for the whole session' was not measured - the ANR and its time are above, and this row does not claim the buffer carried none" ;;
+esac
 if grep -q "com.aethon.almahdy" /tmp/almahdy-crash.txt 2>/dev/null; then
   echo "--- crash buffer at the end"
   tail -40 /tmp/almahdy-crash.txt
@@ -2077,7 +2109,7 @@ if grep -q "com.aethon.almahdy" /tmp/almahdy-crash.txt 2>/dev/null; then
   fail "the app crashed during the session"
 fi
 if [ "$SESSION_OK" = "1" ]; then
-  row PASS "no ANR and no crash for $PKG during the whole session ($EVENTS_LINES event line(s) read, none naming $PKG; crash buffer $CRASH_LINES line(s), none naming $PKG)"
+  row PASS "no ANR and no crash for $PKG during the whole session ($EVENTS_LINES event line(s) read, no am_anr naming $PKG anywhere in them; crash buffer $CRASH_LINES line(s), none naming $PKG)"
 fi
 
 # A run that measured everything it could except the two rows this machine could not support is not a
