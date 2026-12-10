@@ -93,7 +93,29 @@ console.log('built public/app.js + public/sw.js (id written after the page settl
    single-page app that answers unknown paths with itself, so /version.json used to come back as the page:
    a drift check reading .build out of it compared nothing with nothing and looked green. This is a real
    file now, and tools/guard-build-stamp.mjs fails the build if it disagrees with the other three. */
-writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: PLACEHOLDER }) + '\n');
+/* The same six fields tools/release/stamp-build.mjs writes for a staged payload, from the same inputs:
+   the version from package.json beside this tree, the commit these sources came from, the server id and
+   the id definition from build-id.py. Two shapes of one file is how a reader ends up taking a field from
+   the live site that only a package carries. */
+const pkgVersion = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
+if (!/^\d+\.\d+\.\d+$/.test(pkgVersion || '')) {
+  console.error('build: FAIL - cortex/site-src/package.json carries no x.y.z version (read ' + JSON.stringify(pkgVersion) + '), so /version.json would publish none');
+  process.exit(1);
+}
+const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+if (!/^[0-9a-f]{40}$/.test(sourceCommit)) {
+  console.error('build: FAIL - could not read the commit these sources came from (got ' + JSON.stringify(sourceCommit) + ')');
+  process.exit(1);
+}
+const bid = (flag) => execFileSync('python3', [new URL('../../tools/release/build-id.py', import.meta.url).pathname, 'cortex', flag, 'public'], { encoding: 'utf8' }).trim();
+const serverId = bid('--server-of');
+if (!/^(v[0-9a-f]{7}|none)$/.test(serverId)) {
+  console.error('build: FAIL - the server id ' + JSON.stringify(serverId) + ' is neither a content id nor "none"');
+  process.exit(1);
+}
+const idDef = execFileSync('python3', [new URL('../../tools/release/build-id.py', import.meta.url).pathname, 'cortex', '--current-def'], { encoding: 'utf8' }).trim();
+if (!/^\d+$/.test(idDef)) { console.error('build: FAIL - build-id.py reported the id definition as ' + JSON.stringify(idDef)); process.exit(1); }
+writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: PLACEHOLDER, version: pkgVersion, source_commit: sourceCommit, server: serverId, id_def: Number(idDef) }, null, 2) + '\n');
 
 // Pre-paint theme script: inlined at the top of <body>, hash added to the CSP (no unsafe-inline).
 {

@@ -168,7 +168,7 @@
       "build": {
         "file": "sw.js",
         "regex": "const CACHE = 'cortex-([^']+)'",
-        "content_addressed": false,
+        "content_addressed": true,
         "stamped_in_tree": true,
         "served": [
           "cortex/site-src/public"
@@ -232,7 +232,7 @@
     },
     "site": "https://cortex-datum.pages.dev"
   },
-  "_note_build": "web.build.content_addressed says the product's id is derived from the bytes of its tree (build-id.py --from-tree), so a check may derive it rather than read the field the deploy wrote. LUCID has been since 1.9.97 and PRISM since 6be918f3. CORTEX's own build (cortex/site-src/build.mjs) derives its id too, but the flag is not set here, so tree-drift reads CORTEX's stamp instead of deriving it - correct today, where the two agree at va3e5016, and the same false-green risk the flag exists to remove. Flipping it is the migration: from then on the fleet check enforces it. Definition 2 of the derivation (build-id.py ID_DEF, 0e8a4b68) leaves out _-prefixed files, and ids written under definition 1 are not comparable with a fresh derivation - which is why tree-drift asks both and the stamp records id_def. CORTEX's content_addressed was flipped to true on 10 Dec when its tree was restamped and then flipped back the same hour: tree-carries-its-id passes for it (v0a4f637, carried by its own sw.js, agrees with a fresh derivation) and stamp-twice passes, but the shared stamp tool cannot stamp a CORTEX tree - tools/release/stamp-build.mjs writes PRISM's `CACHE=\"prism-static-...\"` and refuses with 'sw.js carries no CACHE=\"prism-static-\" line', so the fleet invariant (tests/build-id-fleet.mjs) fails on the claim. The flag stays false until the tool covers this product's field; the id being derivable is not the same as the fleet being able to re-derive it.",
+  "_note_build": "web.build.content_addressed says the product's id is derived from the bytes of its tree (build-id.py --from-tree), so a check may derive it rather than read the field the deploy wrote. LUCID has been since 1.9.97 and PRISM since 6be918f3. CORTEX's own build (cortex/site-src/build.mjs) derives its id from the tree and its guard (cortex/site-src/tools/guard-build-stamp.mjs) fails the build unless the page, the cache name, version.json and the manifest agree with a fresh derivation; the flag is true from 11 Dec 2026, so the fleet check derives it too. Definition 2 of the derivation (build-id.py ID_DEF, 0e8a4b68) leaves out _-prefixed files, and ids written under definition 1 are not comparable with a fresh derivation - which is why tree-drift asks both and the stamp records id_def. CORTEX's flag was false from 10 Dec 2026 (8b3aee01) because the shared stamp tool then knew PRISM's field only and refused a CORTEX tree. That reason is gone: tools/release/stamp-build.mjs now reads each product's web.build.file and regex from this file and stamps a CORTEX tree cleanly; its one remaining refusal was cortex/site-src/package.json carrying 5.161 instead of an x.y.z version, fixed the same day, so /version.json publishes a version beside the build.",
   "almahdy": {
     "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
     "owner": "aethongroup/almahdy",

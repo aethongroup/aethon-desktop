@@ -136,9 +136,11 @@ jobs:
           set -e
           IDX=cortex-android-src/app/src/main/assets/index.html
           # The stamp used to be a 14-digit timestamp, so this read was written as [0-9]+. The id is now
-          # v plus the first 7 of the commit, and a pattern that only knows the old shape turns into a
-          # trap the moment the id changes: it finds nothing, and a check that finds nothing looks like a
-          # pass. Read any value, then assert it is a build id, so an empty or wrong stamp still fails.
+          # v plus 7 hex of the tree's own hash (a hash of the bytes the site serves - the commit does
+          # not determine it, so do not derive it from a sha), and a pattern that only knows the old shape
+          # turns into a trap the moment the id changes: it finds nothing, and a check that finds nothing
+          # looks like a pass. Read any value, then assert it is a build id, so an empty or wrong stamp
+          # still fails.
           stamp_of() { sed -nE 's/.*<meta name="build" content="([^"]*)".*/\1/p' | head -1; }
           is_build_id() {
             case "$1" in

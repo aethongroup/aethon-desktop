@@ -34,6 +34,15 @@ console.log('build stamp: page ' + meta + ' | cache ' + cacheStamp + ' | version
 if (new Set(all).size !== 1) fail('the four disagree: ' + all.join(' / '));
 console.log('build stamp: all four agree on ' + meta);
 
+/* The version is not the build id, but a reader takes both from this one file: a live /version.json that
+   carries a build and no version is how a package ends up reporting a number nothing can match to a
+   package.json. The value comes from package.json beside the tree, so it is read back from there. */
+let pkg;
+try { pkg = JSON.parse(read('package.json')); } catch { fail('cortex/site-src/package.json is not JSON'); }
+if (!/^\d+\.\d+\.\d+$/.test(version.version || '')) fail('public/version.json carries no x.y.z version (read ' + JSON.stringify(version.version) + ')');
+if (version.version !== pkg.version) fail('version.json says version ' + version.version + ', package.json says ' + pkg.version);
+console.log('build stamp: version ' + version.version + ' is package.json\'s');
+
 /* Four files agreeing is not the same as being right: they are all written from one value, so a value
    that is not this tree's would agree perfectly and describe the wrong bytes. The id is a hash of the
    web tree itself (tools/release/build-id.py --from-tree), so it moves when one byte of the shell moves
