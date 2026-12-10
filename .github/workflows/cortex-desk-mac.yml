@@ -23,6 +23,16 @@ on:
         required: false
         default: ''
         type: string
+      publish:
+        description: Publish the dmgs onto the version's release. Default false - a proving run builds, verifies and keeps an artifact, and touches no release.
+        required: false
+        default: false
+        type: boolean
+      replace_published:
+        description: Allow replacing an asset already on the release with bytes that hash differently. Off by default; a published file is replaced only when someone says so.
+        required: false
+        default: false
+        type: boolean
 # contents: write, because this job publishes the dmgs onto the version's release. Without it the token
 # cannot create or upload a release at all, which is why every dmg this workflow built stayed in a run
 # artifact while the release page kept showing 5.85.0.
@@ -39,6 +49,8 @@ jobs:
       ORDERED_VERSION: ${{ inputs.version }}
       ORDERED_TAG: ${{ inputs.tag }}
       ORDERED_PAYLOAD: ${{ inputs.payload }}
+      PUBLISH: ${{ inputs.publish }}
+      REPLACE_PUBLISHED: ${{ inputs.replace_published }}
       SITE: https://cortex-datum.pages.dev
       # Unsigned on purpose: no certificates yet, so electron-builder must not go looking for one.
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -99,15 +111,41 @@ jobs:
           echo "TAG=${ORDERED_TAG:-cortex-desktop-v$PV}" >> "$GITHUB_ENV"
           echo "the dmg will be $PV and will publish to ${ORDERED_TAG:-cortex-desktop-v$PV}"
 
+      - name: One timestamp for the whole build
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A rebuild of the same commit has to be the same file, or every retry is a new artifact
+          # wearing an old version number and no guard can tell a legitimate retry from a silent
+          # replacement. Two builds of 5.87.0 four minutes apart differed by 534 bytes. The commit's
+          # own time is the only timestamp in this build that is a property of the tree rather than of
+          # the machine that built it.
+          EPOCH=$(git log -1 --format=%ct)
+          test -n "$EPOCH" || { echo "FAIL: no commit time, so there is no fixed timestamp to build against"; exit 1; }
+          echo "SOURCE_DATE_EPOCH=$EPOCH" >> "$GITHUB_ENV"
+          STAMP=$(date -u -r "$EPOCH" +%Y%m%d%H%M.%S)
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          echo "reproducible timestamp: $EPOCH ($(date -u -r "$EPOCH" +%Y-%m-%dT%H:%M:%SZ))"
+          find work -exec touch -h -t "$STAMP" {} + 2>/dev/null || true
+
       - name: Package both architectures
         shell: bash
         run: |
           set -euo pipefail
           cd work
+          # Every file the packager reads carries the commit's time, not the runner's clock.
+          find . -path ./node_modules -prune -o -exec touch -h -t "$STAMP" {} + 2>/dev/null || true
+          export SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH"
           npx --yes electron-builder@25.1.8 --mac dmg --arm64 --x64 --publish never -c.mac.identity=null 2>&1 | tail -25
           ls -l dist
           test -n "$(ls dist/*.dmg 2>/dev/null)" || { echo "FAIL: no dmg was produced"; exit 1; }
           echo "dmgs: $(ls dist/*.dmg | wc -l | tr -d ' ')"
+          # The dmg is a container; if two builds differ, this says whether the app inside differs or
+          # only the container's own metadata does.
+          for d in dist/mac*/*.app; do
+            [ -d "$d" ] || continue
+            echo "bundle $d: $(find "$d" -type f | sort | xargs shasum -a 256 | shasum -a 256 | cut -d' ' -f1)"
+          done
 
       - name: The dmg carries the payload's version and the CORTEX identity
         shell: bash
@@ -149,6 +187,7 @@ jobs:
           cat mac.sha256
 
       - name: Publish the dmgs onto the version's release
+        if: inputs.publish == true
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -157,6 +196,28 @@ jobs:
           cd work
           cp mac.sha256 "CORTEX-$VERSION-mac.sha256"
           cat "CORTEX-$VERSION-mac.sha256"
+          # A published file is not a scratch file. On 2026-12-10 a proving run of this workflow
+          # re-uploaded both dmgs under the published tag with --clobber and different bytes, which
+          # replaced what was already downloaded and rewrote the sidecar to describe the new ones. So:
+          # compare what this build made against the sidecar already on the release, and stop unless
+          # the bytes are the same or someone has said replace_published.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            mkdir -p /tmp/pub
+            if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "CORTEX-$VERSION-mac.sha256" -D /tmp/pub --clobber 2>/dev/null; then
+              if ! diff -q "/tmp/pub/CORTEX-$VERSION-mac.sha256" "CORTEX-$VERSION-mac.sha256" >/dev/null; then
+                echo "the release already carries different bytes for $VERSION:"
+                echo "--- on the release"; cat "/tmp/pub/CORTEX-$VERSION-mac.sha256"
+                echo "--- this build"; cat "CORTEX-$VERSION-mac.sha256"
+                if [ "${REPLACE_PUBLISHED:-false}" != "true" ]; then
+                  echo "FAIL: $TAG already has dmgs for $VERSION and this build's bytes differ. Replacing a published file silently is how a download changes under someone who already has the hash. Re-run with replace_published=true if that is what you mean."
+                  exit 1
+                fi
+                echo "replace_published=true, so the release's dmgs are being replaced by this build"
+              else
+                echo "the release already carries these exact bytes for $VERSION"
+              fi
+            fi
+          fi
           # One tag per version carrying every platform: the Linux and Windows legs publish to
           # cortex-desktop-v<version>, so the dmg goes there too. A separate -rNN tag is a rebuild
           # suffix, and a download that lives on one is a download the page cannot find.
@@ -171,6 +232,7 @@ jobs:
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
 
       - name: Publish the release only when every platform is on it
+        if: inputs.publish == true
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
