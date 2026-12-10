@@ -867,18 +867,25 @@ fi
 if tap_start stall; then
   # What the task put in front is the screen this leg takes away, and it is read before Home rather than
   # named by the gate: the task decides it, and a leg that assumed it would compare against a guess.
-  # The read waits for the screen: right after Start the panel is still in front for a moment, and run
-  # 48492928952 read the panel here, then compared the launcher against the app's own package and called
-  # the premise unmeasurable. The first dump that is not the app's own window is the task's screen.
-  TASK_SCREEN=""
-  for i in $(seq 1 6); do
-    if dump_ui "$OUT/ui-task-screen.xml"; then
-      TASK_SCREEN=$(dump_package "$OUT/ui-task-screen.xml")
-      [ -n "$TASK_SCREEN" ] && [ "$TASK_SCREEN" != "$PKG" ] && break
-    fi
-    TASK_SCREEN=""
-    sleep 1
-  done
+  # Which screen the task is reading, taken from the app's own log first: "kept source com.android.settings"
+  # is the app naming the window it read. A uiautomator dump taken during a task often comes back empty,
+  # because the dump itself suppresses the accessibility service it is asking about - run 48495056300
+  # recorded the task's screen as "unknown" while the app's log named it on every look. The dump is the
+  # fallback, and the row says which of the two answered.
+  TASK_SCREEN=$(adb_t logcat -d 2>/dev/null | grep -o "LUCID-Control: kept source [a-zA-Z0-9._]*" | tail -1 | awk '{print $NF}')
+  TASK_SCREEN_HOW="the app's own log (kept source)"
+  case "${TASK_SCREEN:-}" in
+    ''|"$PKG")
+      TASK_SCREEN=""
+      for i in $(seq 1 6); do
+        if dump_ui "$OUT/ui-task-screen.xml"; then
+          TASK_SCREEN=$(dump_package "$OUT/ui-task-screen.xml")
+          if [ -n "$TASK_SCREEN" ] && [ "$TASK_SCREEN" != "$PKG" ]; then TASK_SCREEN_HOW="a uiautomator dump"; break; fi
+        fi
+        TASK_SCREEN=""
+        sleep 1
+      done ;;
+  esac
   # Taken by starting another package rather than by pressing Home: Home is a request the launcher can ignore
   # or satisfy after the read, and run 48465220182 showed a leg that pressed it, assumed, and convicted a build
   # for returning to a person who was still on the task's screen.
@@ -890,12 +897,25 @@ if tap_start stall; then
   [ -n "${HOME_WANT:-}" ] || HOME_WANT=$(adb_t shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tr -d '\r' | tail -1 | sed -n 's#^\([^/]*\)/.*#\1#p')
   sleep 2
   if dump_ui "$OUT/ui-after-home.xml"; then HOME_PKG=$(dump_package "$OUT/ui-after-home.xml"); else HOME_PKG=""; fi
+  SCREEN_TAKEN_BY="Home (${HOME_WANT:-unknown})"
+  # The app brings its own screen back when it notices the person is elsewhere: run 48495056300's log has
+  # "no switch yet; other windows were [com.android.systemui,]; bringing Settings back and looking again",
+  # and the window in front after Home was com.android.settings again. Home is therefore not a way to hold
+  # the screen away from this build, so when the app has recovered its screen the package it reads is
+  # stopped instead - the case a person causes by closing Settings - and the row says which one it used.
+  if [ -n "${TASK_SCREEN:-}" ] && [ "${HOME_PKG:-}" = "${TASK_SCREEN:-}" ]; then
+    note "the app brought its own screen back after Home (the window in front is ${HOME_PKG} again), so the screen is taken away by stopping that package instead"
+    adb_t shell am force-stop "$TASK_SCREEN" >/dev/null 2>&1
+    sleep 2
+    if dump_ui "$OUT/ui-after-home.xml"; then HOME_PKG=$(dump_package "$OUT/ui-after-home.xml"); else HOME_PKG=""; fi
+    SCREEN_TAKEN_BY="force-stop $TASK_SCREEN"
+  fi
   if home_reached "$HOME_PKG" "$HOME_WANT" && screen_was_taken "$HOME_PKG" "$TASK_SCREEN"; then
     STALL_PREMISE=yes
-    note "took the screen away a second after Start (started ${HOME_WANT:-unknown}): the window in front is now ${HOME_PKG}, and the task's screen was ${TASK_SCREEN:-unknown}"
+    note "took the screen away a second after Start (${SCREEN_TAKEN_BY:-unknown}): the window in front is now ${HOME_PKG}, and the task's screen was ${TASK_SCREEN:-unknown} (read from ${TASK_SCREEN_HOW:-nothing})"
   else
     STALL_PREMISE=no
-    STALL_WHY="the screen could not be taken away - the leg asked for ${HOME_WANT:-an unknown package} and the window in front is ${HOME_PKG:-unreadable}, with the task's own screen ${TASK_SCREEN:-unknown}, so nothing was stalled and the panel returning is not a takeover"
+    STALL_WHY="the screen could not be taken away - ${SCREEN_TAKEN_BY:-the leg asked for an unknown package} left the window in front as ${HOME_PKG:-unreadable}, with the task's own screen ${TASK_SCREEN:-unknown} (read from ${TASK_SCREEN_HOW:-nothing}), so nothing was stalled and the panel returning is not a takeover"
     note "the screen-left-alone half is NOT MEASURED for this leg: ${STALL_WHY}"
   fi
   if await_task_end_named stall "$STEP_BASE"; then
