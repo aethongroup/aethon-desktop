@@ -227,6 +227,20 @@ def rewrite(s, v):
         return m.group(0)
     return re.sub(r'href="(/[^"]*)"', sub, s)
 
+# The install pages are rendered by /install/app.js, and every link it builds is a literal root path:
+# the nav menu's "/#roadmap" and friends, "back" to /install/, the brand to /. A static rewrite cannot see
+# any of them, so a variant's product page navigated straight back out into the plain site - the rendered
+# v1 EON page carried eleven page links to the root and five to its own variant. Each variant gets its own
+# copy of the script with the variant's prefix baked into those literals; the asset paths (icons, css,
+# manifest, the i18n json) stay at the root, where they are one file for all four.
+def variant_js(js, v):
+    js = 'var PB="%s";\n' % v + js
+    js = js.replace('"/#', 'PB+"/#')
+    js = js.replace('"/install/"', 'PB+"/install/"')
+    js = js.replace('href = B ? (B.href || "/") : "/"', 'href = B ? (B.href || PB+"/") : PB+"/"')
+    js = js.replace('href = "/";', 'href = PB+"/";')
+    return js
+
 def wrap(page, v):
     assert '</head>' in page
     page = page.replace('</head>', BAND_CSS + (V2_CSS if v == 'v2' else '') + '</head>', 1)
@@ -260,6 +274,9 @@ for name, (inner, order) in variants.items():
     s = add_js(s)
     s = rewrite(s, name)
     os.makedirs(os.path.join(OUT, name), exist_ok=True)
+    jsrc = io.open(os.path.join(SRC, 'install', 'app.js'), encoding='utf8').read()
+    os.makedirs(os.path.join(OUT, name, 'install'), exist_ok=True)
+    io.open(os.path.join(OUT, name, 'install', 'app.js'), 'w', encoding='utf8').write(variant_js(jsrc, '/' + name))
     io.open(os.path.join(OUT, name, 'index.html'), 'w', encoding='utf8').write(s)
     written = 1
     for rel in PAGES:
@@ -270,7 +287,7 @@ for name, (inner, order) in variants.items():
         page = io.open(srch, encoding='utf8').read()
         dest = os.path.join(OUT, name, rel)
         os.makedirs(os.path.dirname(dest), exist_ok=True)
-        io.open(dest, 'w', encoding='utf8').write(wrap(page, name))
+        io.open(dest, 'w', encoding='utf8').write(wrap(page, name).replace('src="/install/app.js"', 'src="/%s/install/app.js"' % name))
         written += 1
     print(name, 'written', written, 'pages')
 
