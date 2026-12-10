@@ -3,8 +3,8 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "6f3e6d197ba89d380d1ccf907fba7c64e7ef5b1a2082dcf3ce6a740044e781e5",
-  "bytes": 1267546,
+  "sha256": "d97f83b8872d82c118b0ed5781331bf099459b47968ce2b6654626dfbf76c044",
+  "bytes": 1267888,
   "fetched_at": "2026-12-09T06:10:51Z",
   "fetched_by": "measured here, not transcribed: ident-console-deploy.yml run 48238497927 (started 2026-12-09T05:45:54Z, commit bcd35139) rebuilt this tree and printed 1262858 bytes / 7208b4f8 before it deployed, and the script that run uploaded is in its artifact ident-console-build.zip - downloaded and hashed here, worker.mjs is 1262858 bytes with sha256 7208b4f8f..., and the run's own build.sha256 agrees. The worker URL serves the console page, not the script, so the page is recorded separately below rather than passed off as the script.",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
@@ -72,6 +72,11 @@
    "at": "2026-12-10T23:18:50Z",
    "bytes": 1267546,
    "note": "recorded by deploy run 48671021148 after it deployed these bytes; the dispatch carried expect_sha=6f3e6d197ba89d380d1ccf907fba7c64e7ef5b1a2082dcf3ce6a740044e781e5"
+  },
+  {
+   "at": "2026-12-10T23:20:11Z",
+   "bytes": 1267888,
+   "note": "recorded by deploy run 48671254977 after it deployed these bytes; the dispatch carried expect_sha=d97f83b8872d82c118b0ed5781331bf099459b47968ce2b6654626dfbf76c044"
   }
  ]
 }
