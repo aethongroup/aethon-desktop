@@ -193,7 +193,11 @@ ls dist/*.exe >/dev/null || { echo 'FAIL: no installer was built'; exit 1; }
 cd ..
 mkdir -p ev
 npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
-("work/dist/win-unpacked/LUCID.exe" --remote-debugging-port=9333 --no-sandbox > /tmp/app.log 2>&1 &)
+# The log path is written by Git Bash and read by Node, and the two disagree about /tmp on Windows:
+# /tmp/app.log landed in Git Bash's temp dir while Node looked for D:\tmp\app.log, so the diagnostic
+# print added for run 48567417819 reported ENOENT instead of the crash it exists to show (48568482325).
+# A path in the working tree means the same file to both.
+("work/dist/win-unpacked/LUCID.exe" --remote-debugging-port=9333 --no-sandbox > app-launch.log 2>&1 &)
 export EXPECT_WEB=$WEB
 node - <<'JSEOF'
 const http=require('http'),WebSocket=require('ws'),fs=require('fs');
@@ -205,7 +209,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     // The window not appearing is the one failure whose cause lives in the app's own output, and this
     // harness used to discard it: run 48567417819 died here at 14:28 with "no app window" and nothing
     // that said why. Print what the app said before it never drew.
-    let log='';try{log=fs.readFileSync('/tmp/app.log','utf8');}catch(e){log='(no /tmp/app.log: '+e.message+')';}
+    let log='';try{log=fs.readFileSync('app-launch.log','utf8');}catch(e){log='(no app-launch.log: '+e.message+')';}
     console.log('FAIL: no app window; the app said: '+log.slice(-3000));
     process.exit(1);
   }
@@ -333,6 +337,18 @@ for f in work/dist/*.exe; do
   fi
   echo "PASS: $(basename "$f") passes its own archive test ($(stat -c %s "$f" 2>/dev/null || echo '?') bytes)"
 done
+# The installer we are about to publish has to be run before it is published: install with /S, launch
+# the installed copy, leave an uninstaller, and remove it again. 1.9.97 shipped having never been run and
+# died with 0xC0000005 leaving no uninstaller; a build whose own setup has not been exercised is the state
+# that allowed it. This runs before the tag, so a build that cannot install cannot be published.
+INSTALLER=$(ls work/dist/*.exe 2>/dev/null | head -1)
+[ -n "$INSTALLER" ] || { echo "FAIL: no installer was built, so there is nothing to measure"; exit 1; }
+pwsh -NoProfile -ExecutionPolicy Bypass -File tools/release/install-measure.ps1 -Installer "$INSTALLER" -ExeName LUCID.exe -ExpectVersion "$VERSION" -ProductName lucid
+_im_rc=$?
+if [ $_im_rc -ne 0 ]; then
+  if [ $_im_rc -eq 3 ]; then echo "COULD NOT MEASURE: this build's own installer could not be exercised, so it must not be published"; exit 3; fi
+  echo "FAIL: this build's own installer did not install, launch and leave an uninstaller; nothing is published from this build"; exit 1
+fi
 TAG="$TAG"
 if [ "$DIAG_ONECLICK" = "1" ]; then
   echo "DIAG BUILD COMPLETE: oneClick=true. Nothing is tagged, nothing is created, nothing is uploaded."

@@ -85,7 +85,10 @@ jobs:
           # ships, so the build below packages whatever EON ships rather than a name this workflow guesses.
           test -d /tmp/eon/desktop/renderer || { echo "FAIL: EON's desktop tree carries no renderer/"; exit 1; }
 
-      - name: Build EON's app with LUCID's installer script shape
+      # A CONTROL, not the product under test: the app built here is EON's. It exists to separate the
+      # installer script shape from the product's own packaging, and run 48562726761's 4-of-4 was read
+      # from the outside as if it were LUCID's installer. The job name says which app it builds.
+      - name: Build the EON app with LUCID's installer script shape (control, not LUCID's installer)
         shell: bash
         run: |
           set -e
