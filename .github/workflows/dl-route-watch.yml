@@ -17,9 +17,9 @@ on:
   # told us about, and by hand.
   schedule:
     - cron: '17 4 * * *'
-  # Never fired, for the reason recorded in downloads-page.yml: releases are cut with GITHUB_TOKEN, so
-  # no `release: published` event starts a run. The daily cron below and a push to the worker paths are
-  # what actually run this watch.
+  # Measured 2026-12-10 with the Actions API: this trigger has fired 8 times, most recently
+  # 2026-12-10T01:17Z. (An earlier note here said it had never fired; that was wrong.) The daily cron
+  # below and a push to the worker paths run this watch as well.
   release:
     types: [published]
   push:

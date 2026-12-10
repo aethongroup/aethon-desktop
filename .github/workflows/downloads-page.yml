@@ -17,12 +17,13 @@ name: Download page and update feeds
 # content-type: datum-dl had single-page-application handling on, which answers an unknown path with
 # index.html at 200, and a status code alone would call that healthy.
 on:
-  # `release: published` has never fired, and cannot: every release here is cut by a workflow using
-  # GITHUB_TOKEN, and GitHub starts no run for an event a GITHUB_TOKEN causes (measured 2026-12-09 on the
-  # same trigger in feed-on-release.yml: lucid-web-vfb7d905 published at 17:00:51Z, no run). What
-  # refreshes this page after a publish is the chain release -> feed-on-release.yml (workflow_run, which
-  # does fire) -> dl-worker-deploy.yml -> this workflow, plus the daily cron below. Kept for a release
-  # cut by hand with a person's token, which is the only case it can serve.
+  # Measured 2026-12-10 with the Actions API, event-filtered: this trigger has fired 36 times, most
+  # recently 2026-12-10T01:17Z. An earlier note here said it had never fired and could not; that was
+  # wrong, and it came from one publish on 9 Dec that produced no run at all (lucid-web-vfb7d905,
+  # 17:00:51Z - that one was cut by a workflow acting with GITHUB_TOKEN, which starts no run). Most
+  # publishes in this repo do fire the event, so the trigger is real coverage and the chain below is
+  # what makes the rest prompt: release -> this workflow, or release -> feed-on-release.yml
+  # (workflow_run) -> dl-worker-deploy.yml -> this one, plus the daily cron.
   release:
     types: [published]
   schedule:

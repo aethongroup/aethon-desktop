@@ -11,6 +11,11 @@ name: Workflow hygiene
 # checks themselves glob the repo at run time and need none of them.
 on:
   push:
+  # Measured 2026-12-10 with the Actions API: this trigger has run 0 times, because nothing in this
+  # repo opens a pull request - `gh pr create` appears in no workflow, so no PR has ever existed.
+  # The paths it names are covered by the push trigger above, which is alive. Kept rather than
+  # deleted: if a PR workflow is ever introduced this comes alive for free, and nothing is lost
+  # meanwhile. A claim like this one carries its count and the date it was measured.
   pull_request:
   # Drift arrives without anyone pushing at all: a scheduled job that changes what it prints, a tool
   # upgrade, a file written by a bot. Once a night is enough to surface it.

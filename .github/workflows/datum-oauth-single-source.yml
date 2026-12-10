@@ -6,6 +6,11 @@ name: one handler, one origin
 # has no page at its registered redirect_uri fails here rather than in someone's browser.
 
 on:
+  # Measured 2026-12-10 with the Actions API: this trigger has run 0 times, because nothing in this
+  # repo opens a pull request - `gh pr create` appears in no workflow, so no PR has ever existed.
+  # The paths it names are covered by the push trigger above, which is alive. Kept rather than
+  # deleted: if a PR workflow is ever introduced this comes alive for free, and nothing is lost
+  # meanwhile. A claim like this one carries its count and the date it was measured.
   pull_request:
   push:
     branches: [main]

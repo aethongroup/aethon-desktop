@@ -9,12 +9,13 @@ name: Refresh the feeds when a release is published
 # This asks. It fires on a published release and dispatches the feed workflow, so the feed
 # catches up in a minute instead of in a quarter of an hour.
 #
-# And `release: published` alone never fired: every release in this repo is cut by a workflow using
-# GITHUB_TOKEN, and GitHub starts no workflow run for an event a GITHUB_TOKEN causes. Measured
-# 2026-12-09: lucid-web-vfb7d905 published at 17:00:51Z produced no run of this workflow, and the
-# feed still named the build from before it two hours later. So this also fires when a publishing
-# workflow completes - workflow_run is a run event, not a release event, and it fires for a run
-# whatever token the run's steps used. The list is the lanes that publish for the products the site
+# `release: published` covers most publishes but not all of them. Measured 2026-12-10 with the Actions
+# API: this workflow has 14 release-event runs, most recently 2026-12-10T01:17Z, so the event does fire
+# here. But on 2026-12-09 lucid-web-vfb7d905 was published at 17:00:51Z and produced no run, and the
+# feed still named the build from before it two hours later - that publish was made by a workflow
+# acting with GITHUB_TOKEN, and GitHub starts no run for an event such an action causes. So this also
+# fires when a publishing workflow completes: workflow_run is a run event, not a release event, and it
+# fires for a run whatever token the run's steps used. The list is the lanes that publish for the products the site
 # offers today; it cannot be complete, because several lanes cut a fresh one-off workflow file per
 # version (eon-desk-1.1.19.yml, eon-desk-1.1.20.yml, ...) and a name that does not exist yet cannot be
 # listed. For those the fifteen-minute cron in feed-freshness.yml stays as the backstop, and a

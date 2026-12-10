@@ -21,6 +21,13 @@ are named); 2 the question could not be answered (unparsable workflow, no base, 
 paths). 2 is never 0: a check that cannot tell "not watched" from "could not read
 the filters" is the defect it exists to catch.
 
+Two numbers from the audit that produced this file, measured 2026-12-10 against the
+Actions API and worth keeping here: 1160 push-triggered runs prove that pushes fire,
+not that a bot's push does - the guard is about the second thing. And `release:
+published`, which three workflow headers claimed had never fired, had fired 36, 14 and
+8 times. A comment that asserts what a trigger does must carry the count and the date
+it was measured, or it is a guess with a commit behind it.
+
 The pass line names the gates it read, because a silent pass and a step that never
 ran look the same in a log. A green here should read "27 push-triggered gates read,
 none watches any of them", never as an empty line.
