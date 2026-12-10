@@ -389,9 +389,14 @@ save_strip() {
 # found rather than with the status of the last handler.
 on_exit() {
   local rc=$1
-  save_strip
-  capture_icon_evidence "$rc"
-  verdict auto "$rc"
+  # The verdict is the first thing the exit handler does and it must not be able to stop the handler:
+  # run 48441535608 failed at the fade row and printed no VERDICT at all, because save_strip runs under
+  # set -e and a failing step inside the handler ended it before the verdict line. The evidence comes
+  # after the verdict now, and every part of it is best-effort - a red run that loses its pictures is
+  # worse than it was, but a red run that loses its count is unreadable.
+  verdict auto "$rc" || true
+  save_strip || true
+  capture_icon_evidence "$rc" || true
 }
 trap 'on_exit $?' EXIT
 
@@ -669,7 +674,12 @@ REC_PAINT=""
 REC_HAND=""
 REC_STEP=""
 REC_FRAMES=""
-RECORD_SECONDS=${RECORD_SECONDS:-25}
+# Optional, and it says when it was not given: ten seconds covers a launch that paints at 2.3 s and
+# fades at 3 s, and a longer one only makes a bigger file.
+if [ -z "${RECORD_SECONDS:-}" ]; then
+  RECORD_SECONDS=10
+  echo "record: RECORD_SECONDS was not given, so the recording runs for the default 10 s"
+fi
 echo "--- the launch recorded at the device's own rate"
 arm_instruments
 adb push "$(dirname "$0")/screenrecord-start.sh" /sdcard/screenrecord-start.sh >/dev/null 2>&1 || true
@@ -688,9 +698,17 @@ done
 echo "record: the recorder was writing after $REC_WAITS wait(s) of 250 ms"
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -W -n "$ACT" > /tmp/rec-start.txt 2>&1 || true
-sleep 6
-adb shell "pkill -INT screenrecord" >/dev/null 2>&1 || true
-sleep 3
+# The recorder is left to stop by itself. Killing it truncated the file: run 48441535608 pulled 388731
+# bytes and ffmpeg read 0 frames out of them, because an mp4 killed rather than closed has no index.
+# screenrecord writes one when it stops cleanly at its own time limit, so the gate waits for the line
+# that says it stopped, bounded, and says how long it waited.
+REC_STOP_WAITS=0
+while [ "$REC_STOP_WAITS" -lt 60 ]; do
+  if adb shell "grep -q 'after the recorder stopped' /sdcard/sr.txt" >/dev/null 2>&1; then break; fi
+  REC_STOP_WAITS=$((REC_STOP_WAITS + 1))
+  sleep 1
+done
+echo "record: the recorder stopped on its own after ${REC_STOP_WAITS} second(s) of waiting"
 adb shell cat /sdcard/sr.txt 2>/dev/null | tr -d '\r' | sed 's/^/record: /' || true
 adb pull /sdcard/start.mp4 /tmp/start.mp4 > /tmp/rec-pull.txt 2>&1 || true
 tr -d '\r' < /tmp/rec-pull.txt | sed 's/^/record: /' || true
