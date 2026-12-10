@@ -33,6 +33,14 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 COMMAND = re.compile(r'(?<![\w.\-$])([A-Za-z][\w-]*(?:\.[A-Za-z][\w-]*)?)\s+(?:\'[^\']*\'\s+)?\[[A-Za-z][\w.\[\]]*\]\$')
 ASSIGNMENT = re.compile(r'^\s*(?:\$[\w:]+\s*=|(?:local|script|global|private)\s+\$[\w:]+\s*=)')
 SKIP_DIRS = {'.git', 'node_modules', 'bin', 'obj', 'artifacts', 'dist', 'build'}
+# PowerShell keywords are not commands: `return [string]$v` is a statement whose argument is parsed as a
+# cast, so it is correct code. Flagging it would make this lint a lint somebody switches off, and the
+# first run over the Windows branch did exactly that - step-summary.ps1:50, which is right.
+KEYWORDS = {
+    'return', 'throw', 'exit', 'if', 'elseif', 'else', 'while', 'until', 'for', 'foreach', 'switch',
+    'do', 'function', 'filter', 'param', 'try', 'catch', 'finally', 'trap', 'begin', 'process', 'end',
+    'break', 'continue', 'class', 'enum', 'using', 'in',
+}
 
 
 def targets(root=ROOT):
@@ -62,7 +70,7 @@ def findings(paths):
             if ASSIGNMENT.match(code):
                 continue
             m = COMMAND.search(code)
-            if m:
+            if m and m.group(1).lower() not in KEYWORDS:
                 bad.append((path, n, m.group(1), code.strip()))
     return bad
 
@@ -83,6 +91,7 @@ def self_test():
         'ok-parenthesised.ps1': "Set-Ev 'pressed' ([string]$press.pressed)\n",
         'ok-assignment.ps1': "$s = [string]$value\nSet-Ev 'x' ($s)\n",
         'ok-comment.ps1': "# Set-Ev 'x' [string]$o.p is the shape this lint refuses\nSet-Ev 'x' 'a value'\n",
+        'ok-keyword.ps1': 'return [string]$v\n',
     }
     for name, body in planted.items():
         with open(os.path.join(d, name), 'w', encoding='utf-8') as fh:
