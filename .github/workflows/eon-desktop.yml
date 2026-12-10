@@ -20,6 +20,16 @@ on:
         required: false
         default: 'true'
         type: string
+      platforms:
+        description: 'all, or one platform to finish a release whose other legs already published'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - windows
+          - linux
+          - mac
 
 permissions:
   contents: write
@@ -60,3 +70,4 @@ jobs:
       fetcher: eon-android-src/gate/fetch-live.py
       background: '#030c1b'
       publish: ${{ inputs.publish }}
+      platforms: ${{ inputs.platforms }}

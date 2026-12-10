@@ -83,9 +83,12 @@ Two things this settles:
    probe that can publish is not a probe.
 3. **One leg is one leg.** No gate may call a label clean from a single run. Counts, with the image build
    named, or nothing. Four repeats per cell is the smallest number that separated a crash from a pass here.
-4. **The machine travels with the file.** The Windows release's `.sha256` sidecar opens with
-   `# built on <ImageOS>/<ImageVersion> at commit <sha>`, so a crash report six weeks from now names the
-   machine that made the installer.
+4. **The machine travels with the file, in its own file.** The Windows release carries
+   `<PRODUCT>-<VERSION>-windows.build.txt` reading `# built on <ImageOS>/<ImageVersion> at commit <sha>`, so a
+   crash report six weeks from now names the machine that made the installer. It was a comment line inside the
+   `.sha256` for four hours on 10 Dec and two readers of a sidecar broke on it: the publisher took "built" for
+   a hash and "on" for an asset name and refused EON's installer, and `verify-release-exact.sh` reads the first
+   line's first field. A checksum file stays a checksum file.
 
 ## 10 Dec 2026, 16:40 - the pin moved off a retired image
 

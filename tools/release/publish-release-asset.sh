@@ -155,6 +155,10 @@ for f in "$@"; do
     *.sha256|SHA256SUMS|SHA256SUMS.txt)
       derived=ok
       while read -r h n; do
+        # A sidecar may carry a header line. The Windows one opens with "# built on <image> at commit <sha>"
+        # so the machine travels with the file; a reader that took its first word for a hash looked for an
+        # asset called "on" and refused EON's 1.12.16 Windows installer for describing nothing.
+        case "${h:-}" in '#'*|'') continue ;; esac
         [ -n "${h:-}" ] || continue
         [ -n "${n:-}" ] || continue
         n=${n#\*}
