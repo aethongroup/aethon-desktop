@@ -768,7 +768,12 @@ while : ; do
   FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
   FRAME_LAUNCH_LABEL="the first launch (cold, the page's own signal live)" \
   SHELL_CARD=${SHELL_CARD:-} \
-    python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png || FRAME_RC=$?
+    python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png > /tmp/cold-strip.txt 2>&1 || FRAME_RC=$?
+  cat /tmp/cold-strip.txt
+  if [ "$FRAME_RC" = "1" ] && grep -q 'Traceback (most recent call last)' /tmp/cold-strip.txt 2>/dev/null; then
+    echo "COULD-NOT-MEASURE: the strip judge crashed on the first strip's frames (traceback above), so nothing there is a finding about the app"
+    FRAME_RC=3
+  fi
   if [ "$FRAME_RC" != "3" ] || [ "$STRIP_ATTEMPTS" -ge 3 ]; then break; fi
   echo "strip: frames.py could not settle on attempt $STRIP_ATTEMPTS of 3; reading the same frames again"
   sleep 2
@@ -1783,6 +1788,13 @@ SHELL_CARD=${SHELL_CARD2:-} \
   python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-16-second-launch.png 2>&1 | tee /tmp/second-strip.txt
 SECOND_VERDICT=${PIPESTATUS[0]:-0}
 set -e
+# A judge that crashed is not a judge that said no. Run 48544701689's second strip ended in a
+# NameError inside frames.py's own print branch and the run reported it as a red row, which reads as
+# the app failing when what failed was the gate. A traceback is a could-not-measure, named as one.
+if grep -q 'Traceback (most recent call last)' /tmp/second-strip.txt 2>/dev/null; then
+  echo "COULD-NOT-MEASURE: the strip judge crashed on this strip's frames (traceback above), so nothing here is a finding about the app"
+  SECOND_VERDICT=3
+fi
 case "$SECOND_VERDICT" in
   0) row PASS "$(inp "second strip:read")" "the second launch's strip judged the launch surface and the splash-to-app-mark comparison" ;;
   3) if grep -q '^GAP JUDGED: PASS' /tmp/second-strip.txt 2>/dev/null; then

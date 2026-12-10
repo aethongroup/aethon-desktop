@@ -47,6 +47,15 @@ grep -q 'am force-stop com.google.android.permissioncontroller' "$G/capture.sh" 
 grep -q 'capture: focus before the first frame' "$G/capture.sh" \
   || { echo "FAIL: capture.sh no longer asserts the focus right before the first frame"; fail=1; }
 
+# A name the three-centre rule retired stayed in one print branch, and the first mark that sat off
+# the window centre crashed the strip with a NameError - a red that was the gate, not the app
+# (run 48544701689). The retired name must not come back.
+if grep -nE '\bwin_cy\b' "$G/frames.py" >/dev/null 2>&1; then
+  echo "FAIL: frames.py still refers to win_cy, which the three-centre rule retired; the next mark that sits off the window centre will crash the strip instead of being judged"
+  grep -nE '\bwin_cy\b' "$G/frames.py" | head -3
+  fail=1
+fi
+
 # The card box the rule measures inside is printed by the page, and the page is checked for it before
 # the emulator ever boots: a page that stops printing it turns every strip into a could-not-measure.
 W="$(cd "$(dirname "$0")/../../.." && pwd)/.github/workflows/almahdy-android.yml"

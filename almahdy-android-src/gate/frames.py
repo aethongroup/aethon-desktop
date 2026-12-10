@@ -514,9 +514,15 @@ for k, path, box, when in marks:
               % (os.path.basename(path), cx, cy, w, h, off_y, nearest, win_cy_bottom, win_cy_both,
                  CENTRE_TOL))
         if off_y > 2:
-            print('note: %s sits %.1f px below the window centre (%.0f, insets top %d bottom %d) and '
-                  'within tolerance of the screen centre (%.0f)'
-                  % (os.path.basename(path), cy - win_cy, win_cy, INSET_TOP, INSET_BOTTOM, scr_cy))
+            # This printed a variable the three-centre rule retired, and the first mark that sat off
+            # the window centre took the whole strip down with a NameError (run 48544701689, f09 10 px
+            # from 698) - a red that was the gate's crash, not the app's. It names the centre it
+            # actually matched now.
+            print('note: %s sits %.1f px from the nearest legitimate centre (%.0f, insets top %s '
+                  'bottom %s) and within tolerance of the screen centre (%.0f)'
+                  % (os.path.basename(path), cy - nearest, nearest,
+                     'not read' if INSET_TOP is None else '%.0f px' % INSET_TOP,
+                     'not read' if INSET_BOTTOM is None else '%.0f px' % INSET_BOTTOM, scr_cy))
 
 # 3. Same size on every launch frame: the splash-to-window hand-over must not jump.
 # Only the launch surface's own frames count. The app's opening mark is a different
