@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Ništa se ne čita dok ne odaberete datoteku.",
  "Notification access": "Pristup obavijestima",
  "Notifications": "Obavijesti",
+ "Notifications from CORTEX and your apps appear here.": "Obavijesti CORTEX-a i vaših aplikacija pojavljuju se ovdje.",
  "OFF": "ISKLJUČENO",
  "OFFLINE": "OFFLINE",
  "ON": "NA",
@@ -1151,6 +1152,5 @@
  "updated.": "ažuriran.",
  "visits": "posjeta",
  "visits on this device": "posjeta na ovom uređaju",
- "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "Notifications from CORTEX and your apps appear here.": "Obavijesti CORTEX-a i vaših aplikacija pojavljuju se ovdje."
+ "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync"
 }

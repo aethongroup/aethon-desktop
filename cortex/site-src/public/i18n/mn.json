@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Файл сонгох хүртэл юу ч уншигдахгүй.",
  "Notification access": "Мэдэгдлийн хандалт",
  "Notifications": "Мэдэгдэл",
+ "Notifications from CORTEX and your apps appear here.": "CORTEX болон таны апп-ийн зааврыг энд үзнэ үү.",
  "OFF": "УНТРААСАН",
  "OFFLINE": "ОФЛАЙН",
  "ON": "АСААЛТТАЙ",
@@ -1151,6 +1152,5 @@
  "updated.": "шинэчлэгдсэн.",
  "visits": "айлчлал",
  "visits on this device": "энэ төхөөрөмж дээр зочилсон",
- "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "Notifications from CORTEX and your apps appear here.": "CORTEX болон таны апп-ийн зааврыг энд үзнэ үү."
+ "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync"
 }

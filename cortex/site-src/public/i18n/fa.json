@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "تا فایلی انتخاب نکنید چیزی خوانده نمی‌شود.",
  "Notification access": "دسترسی به اعلان",
  "Notifications": "اطلاعیه ها",
+ "Notifications from CORTEX and your apps appear here.": "هشدار های CORTEX و برنامه های شما در اینجا ظاهر می شوند.",
  "OFF": "خاموش",
  "OFFLINE": "آفلاین",
  "ON": "روشن",
@@ -1151,6 +1152,5 @@
  "updated.": "به روز شد.",
  "visits": "بازدید می کند",
  "visits on this device": "بازدید از این دستگاه",
- "☁️ CORTEX Cloud Identity & Sync": "☁️ هویت ابری و همگام‌سازی CORTEX",
- "Notifications from CORTEX and your apps appear here.": "هشدار های CORTEX و برنامه های شما در اینجا ظاهر می شوند."
+ "☁️ CORTEX Cloud Identity & Sync": "☁️ هویت ابری و همگام‌سازی CORTEX"
 }

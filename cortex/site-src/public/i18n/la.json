@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Nihil legitur donec fasciculum eligas.",
  "Notification access": "Notification accessum",
  "Notifications": "Acta Vicimediorum",
+ "Notifications from CORTEX and your apps appear here.": "Nuntii a CORTEX et ab applicationibus tuis hic apparent.",
  "OFF": "EXIMIUS",
  "OFFLINE": "OFFLINE",
  "ON": "ACTIVUM",
@@ -1151,6 +1152,5 @@
  "updated.": "renovatum est.",
  "visits": "visitationes",
  "visits on this device": "visitationes in hac fabrica",
- "☁️ CORTEX Cloud Identity & Sync": "CORTEX Cloud Identity & Sync",
- "Notifications from CORTEX and your apps appear here.": "Nuntii a CORTEX et ab applicationibus tuis hic apparent."
+ "☁️ CORTEX Cloud Identity & Sync": "CORTEX Cloud Identity & Sync"
 }

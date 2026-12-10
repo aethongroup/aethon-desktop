@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Semmi sem olvasódik be, amíg nem választasz fájlt.",
  "Notification access": "Értesítési hozzáférés",
  "Notifications": "Értesítések",
+ "Notifications from CORTEX and your apps appear here.": "A CORTEX és alkalmazásai értesítései itt jelennek meg.",
  "OFF": "LE",
  "OFFLINE": "OFFLINE",
  "ON": "ON",
@@ -1151,6 +1152,5 @@
  "updated.": "frissítve.",
  "visits": "látogatások",
  "visits on this device": "látogatások ezen az eszközön",
- "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "Notifications from CORTEX and your apps appear here.": "A CORTEX és alkalmazásai értesítései itt jelennek meg."
+ "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync"
 }

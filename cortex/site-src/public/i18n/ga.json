@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Ní léitear aon rud go dtí go roghnaíonn tú comhad.",
  "Notification access": "Rochtain fógra",
  "Notifications": "Fógraí",
+ "Notifications from CORTEX and your apps appear here.": "Notifications from CORTEX and your apps appear here.",
  "OFF": "AS",
  "OFFLINE": "AS-LÍNE",
  "ON": "AR AGHAIDH",
@@ -1151,6 +1152,5 @@
  "updated.": "nuashonraithe.",
  "visits": "cuairteanna",
  "visits on this device": "cuairteanna ar an ngléas seo",
- "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Aitheantas & Sync",
- "Notifications from CORTEX and your apps appear here.": "Tá tús á chur amárach le hobair athchóirithe atá beartaithe ar 22 scoil a thóg Western Building Systems"
+ "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Aitheantas & Sync"
 }

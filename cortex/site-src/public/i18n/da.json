@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Intet læses, før du vælger en fil.",
  "Notification access": "Adgang til meddelelser",
  "Notifications": "Meddelelser",
+ "Notifications from CORTEX and your apps appear here.": "Meddelelser fra CORTEX og dine apps vises her.",
  "OFF": "SLUKKET",
  "OFFLINE": "OFFLINE",
  "ON": "PÅ",
@@ -1151,6 +1152,5 @@
  "updated.": "opdateret.",
  "visits": "besøg",
  "visits on this device": "besøg på denne enhed",
- "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "Notifications from CORTEX and your apps appear here.": "Meddelelser fra CORTEX og dine apps vises her."
+ "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync"
 }

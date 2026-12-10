@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "تر څو فایل وټاکئ هېڅ نه لوستل کېږي.",
  "Notification access": "خبرتیا ته لاسرسی",
  "Notifications": "خبرتیاوې",
+ "Notifications from CORTEX and your apps appear here.": "د CORTEX او ستاسو د اپلیکیشنونو څخه اطلاعونه دلته ښودل کیږي.",
  "OFF": "بند",
  "OFFLINE": "آفلاین",
  "ON": "پر",
@@ -1151,6 +1152,5 @@
  "updated.": "تازه شوی",
  "visits": "لیدنې",
  "visits on this device": "په دې وسیله لیدنه",
- "☁️ CORTEX Cloud Identity & Sync": "☁️ د CORTEX کلاوډ پیژندنه او همغږي",
- "Notifications from CORTEX and your apps appear here.": "د CORTEX او ستاسو د اپلیکیشنونو څخه اطلاعونه دلته ښودل کیږي."
+ "☁️ CORTEX Cloud Identity & Sync": "☁️ د CORTEX کلاوډ پیژندنه او همغږي"
 }

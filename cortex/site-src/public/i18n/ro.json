@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Nimic nu este citit până nu alegi un fișier.",
  "Notification access": "Acces la notificare",
  "Notifications": "Notificări",
+ "Notifications from CORTEX and your apps appear here.": "Notificările de la CORTEX și aplicațiile dvs. apar aici.",
  "OFF": "OFF",
  "OFFLINE": "OFFLINE",
  "ON": "PE",
@@ -1151,6 +1152,5 @@
  "updated.": "actualizat.",
  "visits": "vizite",
  "visits on this device": "vizite pe acest dispozitiv",
- "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "Notifications from CORTEX and your apps appear here.": "Notificările de la CORTEX și aplicațiile dvs. apar aici."
+ "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync"
 }

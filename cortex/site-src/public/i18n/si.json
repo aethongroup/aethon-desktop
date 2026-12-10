@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "ඔබ ගොනුවක් තෝරන තෙක් කිසිවක් කියවන්නේ නැත.",
  "Notification access": "දැනුම්දීම් ප්රවේශය",
  "Notifications": "දැනුම්දීම්",
+ "Notifications from CORTEX and your apps appear here.": "CORTEX සහ ඔබගේ යෙදුම් වලින් ලැබෙන දැනුම් දීමනා මෙහි දැක්වේ.",
  "OFF": "අක්රියයි",
  "OFFLINE": "නොබැඳි",
  "ON": "ක්‍රියාත්මකයි",
@@ -1151,6 +1152,5 @@
  "updated.": "යාවත්කාලීන කරන ලදී.",
  "visits": "සංචාරයන්",
  "visits on this device": "මෙම උපාංගය මත පැමිණීම්",
- "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "Notifications from CORTEX and your apps appear here.": "CORTEX සහ ඔබගේ යෙදුම් වලින් ලැබෙන දැනුම් දීමනා මෙහි දැක්වේ."
+ "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync"
 }

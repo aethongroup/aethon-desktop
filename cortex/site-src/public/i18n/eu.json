@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Ezer ez da irakurtzen fitxategi bat aukeratu arte.",
  "Notification access": "Jakinarazpenetarako sarbidea",
  "Notifications": "Jakinarazpenak",
+ "Notifications from CORTEX and your apps appear here.": "CORTEX eta zure aplikazioetatik datozen jakinarazpenak hemen agertzen dira.",
  "OFF": "ITZALI",
  "OFFLINE": "Linean ez",
  "ON": "Piztua",
@@ -1151,6 +1152,5 @@
  "updated.": "eguneratua.",
  "visits": "bisitak",
  "visits on this device": "gailu honetan bisitak",
- "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Hodei Identitatea & Sinkronizazioa",
- "Notifications from CORTEX and your apps appear here.": "CORTEX eta zure aplikazioetatik datozen jakinarazpenak hemen agertzen dira."
+ "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Hodei Identitatea & Sinkronizazioa"
 }

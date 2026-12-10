@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Nekas netiek lasīts, kamēr neizvēlies failu.",
  "Notification access": "Piekļuve paziņojumiem",
  "Notifications": "Paziņojumi",
+ "Notifications from CORTEX and your apps appear here.": "Paziņojumi no CORTEX un jūsu lietojumprogrammām parādās šeit.",
  "OFF": "IZSLĒGTS",
  "OFFLINE": "OFFLINE",
  "ON": "IESL",
@@ -1151,6 +1152,5 @@
  "updated.": "atjaunināts.",
  "visits": "apmeklējumi",
  "visits on this device": "apmeklējumi šajā ierīcē",
- "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX mākoņa identitāte un sinhronizācija",
- "Notifications from CORTEX and your apps appear here.": "Paziņojumi no CORTEX un jūsu lietojumprogrammām parādās šeit."
+ "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX mākoņa identitāte un sinhronizācija"
 }

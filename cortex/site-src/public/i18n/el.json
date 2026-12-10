@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Τίποτα δεν διαβάζεται μέχρι να επιλέξετε αρχείο.",
  "Notification access": "Πρόσβαση στις ειδοποιήσεις",
  "Notifications": "Ειδοποιήσεις",
+ "Notifications from CORTEX and your apps appear here.": "Οι ειδοποιήσεις από την CORTEX και τις εφαρμογές σας εμφανίζονται εδώ.",
  "OFF": "ΑΝΕΝΕΡΓΟ",
  "OFFLINE": "ΕΚΤΟΣ ΣΥΝΔΕΣΗΣ",
  "ON": "ΕΝΕΡΓΟ",
@@ -1151,6 +1152,5 @@
  "updated.": "ενημερώθηκε.",
  "visits": "επισκέψεις",
  "visits on this device": "επισκέψεις σε αυτήν τη συσκευή",
- "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "Notifications from CORTEX and your apps appear here.": "Οι ειδοποιήσεις από την CORTEX και τις εφαρμογές σας εμφανίζονται εδώ."
+ "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync"
 }

@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "Non se le nada ata que escollas un ficheiro.",
  "Notification access": "Acceso á notificación",
  "Notifications": "Notificacións",
+ "Notifications from CORTEX and your apps appear here.": "As notificacións de CORTEX e as súas aplicacións aparecen aquí.",
  "OFF": "DESACTIVADO",
  "OFFLINE": "OFFLINE",
  "ON": "ON",
@@ -1151,6 +1152,5 @@
  "updated.": "actualizado.",
  "visits": "visitas",
  "visits on this device": "visitas neste dispositivo",
- "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync",
- "Notifications from CORTEX and your apps appear here.": "As notificacións de CORTEX e as súas aplicacións aparecen aquí."
+ "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX Cloud Identity & Sync"
 }

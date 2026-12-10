@@ -620,6 +620,7 @@
  "Nothing is read until you pick a file.": "在你挑選檔案之前，不會讀取任何內容。",
  "Notification access": "通知訪問",
  "Notifications": "通知",
+ "Notifications from CORTEX and your apps appear here.": "CORTEX及您的應用程式的通知會出現在此處。",
  "OFF": "離開",
  "OFFLINE": "離線",
  "ON": "在",
@@ -1151,6 +1152,5 @@
  "updated.": "已更新。",
  "visits": "訪問",
  "visits on this device": "在此設備上的訪問",
- "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX 雲端身分和同步",
- "Notifications from CORTEX and your apps appear here.": "CORTEX及您的應用程式的通知會出現在此處。"
+ "☁️ CORTEX Cloud Identity & Sync": "☁️ CORTEX 雲端身分和同步"
 }
