@@ -96,16 +96,36 @@ public class MainActivity extends Activity {
             @Override
             public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
                 int t, r, b, l;
+                /* The numbers behind the push, in the shape the shared safe-area reader parses. The page
+                   is the thing that pads here, so padTop/padBottom are the values it is handed: this app
+                   hides the bars, and this line is the only place that can say what they take. */
+                boolean status = false, nav = false;
+                int imeB = 0, navB = 0, gestB = 0, cutT = 0, cutL = 0, cutR = 0, statusTop = 0;
                 if (Build.VERSION.SDK_INT >= 30) {
                     android.graphics.Insets i = insets.getInsets(
                             WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                     t = i.top; r = i.right; b = i.bottom; l = i.left;
+                    status = insets.isVisible(WindowInsets.Type.statusBars());
+                    nav = insets.isVisible(WindowInsets.Type.navigationBars());
+                    imeB = insets.getInsets(WindowInsets.Type.ime()).bottom;
+                    navB = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                    gestB = insets.getInsets(WindowInsets.Type.systemGestures()).bottom;
+                    android.graphics.Insets c = insets.getInsets(WindowInsets.Type.displayCutout());
+                    cutT = c.top; cutL = c.left; cutR = c.right;
+                    statusTop = insets.getInsets(WindowInsets.Type.statusBars()).top;
                 } else {
                     t = insets.getSystemWindowInsetTop();
                     r = insets.getSystemWindowInsetRight();
                     b = insets.getSystemWindowInsetBottom();
                     l = insets.getSystemWindowInsetLeft();
+                    status = t > 0; nav = b > 0; navB = b; gestB = b; statusTop = t;
+                    android.view.DisplayCutout dc = insets.getDisplayCutout();
+                    if (dc != null) { cutT = dc.getSafeInsetTop(); cutL = dc.getSafeInsetLeft(); cutR = dc.getSafeInsetRight(); }
                 }
+                android.util.Log.i("AlHayatInsets", "insets status=" + status + " nav=" + nav
+                        + " ime=" + imeB + " navBottom=" + navB + " gesture=" + gestB
+                        + " cutoutTop=" + cutT + " cutoutLeft=" + cutL + " cutoutRight=" + cutR
+                        + " statusTop=" + statusTop + " padTop=" + t + " padBottom=" + b + " padded=page");
                 pushInsets(t, r, b, l);
                 return insets;
             }

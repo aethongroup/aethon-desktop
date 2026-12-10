@@ -837,6 +837,7 @@ public class MainActivity extends Activity {
         final int gesture;
         final int ime;
         final int cutTop;
+        final int statusTop;
         final int cutLeft;
         final int cutRight;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -846,6 +847,7 @@ public class MainActivity extends Activity {
             gesture = insets.getInsets(WindowInsets.Type.systemGestures()).bottom;
             ime = insets.getInsets(WindowInsets.Type.ime()).bottom;
             cutTop = insets.getInsets(WindowInsets.Type.displayCutout()).top;
+            statusTop = insets.getInsets(WindowInsets.Type.statusBars()).top;
             cutLeft = insets.getInsets(WindowInsets.Type.displayCutout()).left;
             cutRight = insets.getInsets(WindowInsets.Type.displayCutout()).right;
         } else {
@@ -855,20 +857,26 @@ public class MainActivity extends Activity {
             gesture = navBottom;
             ime = 0;
             cutTop = 0;
+            statusTop = insets.getSystemWindowInsetTop();
             cutLeft = 0;
             cutRight = 0;
         }
         final int padBottom = Math.max(ime, Math.max(navBottom, gesture));
+        /* The top is the larger of the status bar and the cutout. This window hides the bars, so in the
+           steady state the status bar reports 0 and the cutout is the whole of it - but a swipe from the
+           edge brings the bar back over the page for a few seconds, and padding by the cutout alone drew
+           the page's first row under it for as long as it was up. */
+        final int padTop = Math.max(statusTop, cutTop);
         Log.i(TAG, "insets status=" + statusShown + " nav=" + navShown
                 + " ime=" + ime + " navBottom=" + navBottom + " gesture=" + gesture
                 + " cutoutTop=" + cutTop + " cutoutLeft=" + cutLeft
-                + " cutoutRight=" + cutRight + " padBottom=" + padBottom
-                + " padTop=" + cutTop);
-        hostTop = cutTop;
+                + " cutoutRight=" + cutRight + " statusTop=" + statusTop
+                + " padBottom=" + padBottom + " padTop=" + padTop);
+        hostTop = padTop;
         hostBottom = padBottom;
         hostLeft = cutLeft;
         hostRight = cutRight;
-        padTarget.setPadding(cutLeft, cutTop, cutRight, padBottom);
+        padTarget.setPadding(cutLeft, padTop, cutRight, padBottom);
         if (statusShown || navShown) {
             padTarget.post(new Runnable() {
                 @Override

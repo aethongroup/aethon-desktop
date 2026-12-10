@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
  private void logInsets(WindowInsets insets){
   if(insetsLogged||insets==null)return;
   boolean status=false,nav=false;
-  int ime=0,navBottom=0,gesture=0,cutTop=0,cutL=0,cutR=0,padBottom=0;
+  int ime=0,navBottom=0,gesture=0,cutTop=0,cutL=0,cutR=0,padBottom=0,statusTop=0,padTop=0;
   try{
    if(android.os.Build.VERSION.SDK_INT>=30){
     status=insets.isVisible(WindowInsets.Type.statusBars());
@@ -38,6 +38,10 @@ public class MainActivity extends Activity {
     gesture=insets.getInsets(WindowInsets.Type.systemGestures()).bottom;
     android.graphics.Insets c=insets.getInsets(WindowInsets.Type.displayCutout());
     cutTop=c.top;cutL=c.left;cutR=c.right;
+    // This window fits the system bars, so the status bar is outside it and this number is 0 - which
+    // is the proof that the top is handled by the window and not by luck. It is logged so a reader
+    // does not have to assume it.
+    statusTop=insets.getInsets(WindowInsets.Type.statusBars()).top;
    }else{
     status=insets.getSystemWindowInsetTop()>0;
     nav=insets.getSystemWindowInsetBottom()>0;
@@ -48,18 +52,20 @@ public class MainActivity extends Activity {
    }
   }catch(Throwable t){}
   padBottom=Math.max(ime,Math.max(navBottom,gesture));
+  padTop=Math.max(statusTop,cutTop);
   insetsLogged=true;
-  Log.i("SentrixInsets","insets status="+status+" nav="+nav+" ime="+ime+" navBottom="+navBottom+" gesture="+gesture+" cutoutTop="+cutTop+" cutoutLeft="+cutL+" cutoutRight="+cutR+" padBottom="+padBottom);
+  Log.i("SentrixInsets","insets status="+status+" nav="+nav+" ime="+ime+" navBottom="+navBottom+" gesture="+gesture+" cutoutTop="+cutTop+" cutoutLeft="+cutL+" cutoutRight="+cutR+" statusTop="+statusTop+" padTop="+padTop+" padBottom="+padBottom);
  }
  private void fitSystemBars(){
   try{
    web.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener(){
     @Override public WindowInsets onApplyWindowInsets(View v,WindowInsets insets){
-     int cutTop=0,cutL=0,cutR=0,padBottom=0;
+     int cutTop=0,cutL=0,cutR=0,padBottom=0,statusTop=0;
      try{
       if(android.os.Build.VERSION.SDK_INT>=30){
        android.graphics.Insets c=insets.getInsets(WindowInsets.Type.displayCutout());
        cutTop=c.top;cutL=c.left;cutR=c.right;
+       statusTop=insets.getInsets(WindowInsets.Type.statusBars()).top;
        padBottom=Math.max(insets.getInsets(WindowInsets.Type.ime()).bottom,Math.max(insets.getInsets(WindowInsets.Type.navigationBars()).bottom,insets.getInsets(WindowInsets.Type.systemGestures()).bottom));
       }else{
        android.view.DisplayCutout dc=insets.getDisplayCutout();
@@ -67,7 +73,9 @@ public class MainActivity extends Activity {
        padBottom=insets.getSystemWindowInsetBottom();
       }
      }catch(Throwable t){}
-     v.setPadding(cutL,cutTop,cutR,padBottom);
+     // The larger of the status bar and the cutout, one rule for the whole family. On this window the
+     // status bar is outside it, so the number is 0 and the cutout wins, exactly as before.
+     v.setPadding(cutL,Math.max(statusTop,cutTop),cutR,padBottom);
      logInsets(insets);
      return insets;
     }

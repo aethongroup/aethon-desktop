@@ -1188,9 +1188,19 @@ public class MainActivity extends Activity {
             @Override
             public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
                 if (Build.VERSION.SDK_INT >= 30) {
+                    /* The numbers as well as the state. This window returns the insets untouched and the
+                       page is what pads, so the line says padded=page rather than claiming a padding the
+                       app did not apply - but statusTop is the number that says whether anything has to
+                       pad at all, and without it a reader could not tell. */
+                    android.graphics.Insets cut = insets.getInsets(WindowInsets.Type.displayCutout());
                     android.util.Log.i("CORTEX", "insets status=" + insets.isVisible(WindowInsets.Type.statusBars())
                             + " nav=" + insets.isVisible(WindowInsets.Type.navigationBars())
-                            + " measured=isVisible");
+                            + " ime=" + insets.getInsets(WindowInsets.Type.ime()).bottom
+                            + " navBottom=" + insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+                            + " gesture=" + insets.getInsets(WindowInsets.Type.systemGestures()).bottom
+                            + " cutoutTop=" + cut.top + " cutoutLeft=" + cut.left + " cutoutRight=" + cut.right
+                            + " statusTop=" + insets.getInsets(WindowInsets.Type.statusBars()).top
+                            + " padded=page measured=isVisible");
                 } else {
                     android.util.Log.i("CORTEX", "insets status=unknown nav=unknown measured=none (below API 30)");
                 }

@@ -268,6 +268,42 @@ public class MainActivity extends BridgeActivity {
             holder[0] = dl;
             wv.getViewTreeObserver().addOnDrawListener(dl);
         } catch (Throwable t) { mark("no-first-frame-hook"); }
+        /* The shared safe-area line, printed before anything about the layout is changed. EON hides the
+           system bars and leaves the padding to env(safe-area-inset-*), which on Android describes the
+           display cutout and nothing else: on a phone without a notch that is 0, whatever the bars take.
+           This listener changes nothing - it returns the insets untouched - so the app behaves exactly as
+           it did and the line is the evidence a gate can read. Instrument first, then the fix. */
+        try {
+            getWindow().getDecorView().setOnApplyWindowInsetsListener(new android.view.View.OnApplyWindowInsetsListener() {
+                @Override public android.view.WindowInsets onApplyWindowInsets(android.view.View v, android.view.WindowInsets in) {
+                    try {
+                        if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            android.graphics.Insets cut = in.getInsets(android.view.WindowInsets.Type.displayCutout());
+                            android.util.Log.i("EONInsets", "insets status=" + in.isVisible(android.view.WindowInsets.Type.statusBars())
+                                    + " nav=" + in.isVisible(android.view.WindowInsets.Type.navigationBars())
+                                    + " ime=" + in.getInsets(android.view.WindowInsets.Type.ime()).bottom
+                                    + " navBottom=" + in.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom
+                                    + " gesture=" + in.getInsets(android.view.WindowInsets.Type.systemGestures()).bottom
+                                    + " cutoutTop=" + cut.top + " cutoutLeft=" + cut.left + " cutoutRight=" + cut.right
+                                    + " statusTop=" + in.getInsets(android.view.WindowInsets.Type.statusBars()).top
+                                    + " padded=page measured=isVisible");
+                        } else {
+                            android.view.DisplayCutout dc = in.getDisplayCutout();
+                            android.util.Log.i("EONInsets", "insets status=" + (in.getSystemWindowInsetTop() > 0)
+                                    + " nav=" + (in.getSystemWindowInsetBottom() > 0)
+                                    + " ime=0 navBottom=" + in.getSystemWindowInsetBottom()
+                                    + " gesture=" + in.getSystemWindowInsetBottom()
+                                    + " cutoutTop=" + (dc == null ? 0 : dc.getSafeInsetTop())
+                                    + " cutoutLeft=" + (dc == null ? 0 : dc.getSafeInsetLeft())
+                                    + " cutoutRight=" + (dc == null ? 0 : dc.getSafeInsetRight())
+                                    + " statusTop=" + in.getSystemWindowInsetTop()
+                                    + " padded=page measured=flags");
+                        }
+                    } catch (Throwable t) { android.util.Log.i("EONInsets", "insets unreadable: " + t); }
+                    return in;
+                }
+            });
+        } catch (Throwable t) { mark("no-insets-hook"); }
         getBridge().getWebView().addJavascriptInterface(new Object() {
             @JavascriptInterface
             public String status() {
