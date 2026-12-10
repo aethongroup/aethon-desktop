@@ -20,6 +20,14 @@ on:
       url:
         description: exact installer URL to test
         required: true
+      expect_product:
+        description: the product name the installed executable must carry (for example LUCID). Empty to skip.
+        required: false
+        default: ''
+      expect_version:
+        description: the version the installed executable must report (for example 1.9.97). Empty to skip.
+        required: false
+        default: 
 permissions:
   contents: read
 jobs:
@@ -46,13 +54,15 @@ jobs:
         run: |
           $seven = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
           if (-not $seven) { $seven = "C:\Program Files\7-Zip\7z.exe" }
-          if (-not (Test-Path $seven)) { Write-Host "NO ARCHIVE TEST: no 7z on this runner"; exit 0 }
+          # No archive tool is a measurement that did not happen, not a pass: exit 3, so a green run can
+          # never mean "the archive was fine" when nothing looked at it.
+          if (-not (Test-Path $seven)) { Write-Host "NO ARCHIVE TEST: no 7z on this runner, so the archive was not read (this is not a pass)"; exit 3 }
           # the tool's own version goes in the line, every time: p7zip 16.02 reports "Data Error :
           # $R0/Uninstall <product>.exe" for NSIS 3 archives that 7-Zip 23.01 reads as clean
           $banner = (& $seven 2>&1 | Select-Object -First 2) -join ' | '
           Write-Host "archive tool: $seven :: $banner"
           & $seven t "$env:RUNNER_TEMP\setup.exe"
-          Write-Host "archive test exit $LASTEXITCODE with $seven
+          Write-Host "archive test exit $LASTEXITCODE with $seven"
       - name: Install silently, then read the installed version
         shell: pwsh
         run: |
@@ -83,6 +93,20 @@ jobs:
           Write-Host "installed: $($exe.FullName)"
           Write-Host "file version: $($exe.VersionInfo.FileVersion)"
           Write-Host "product version: $($exe.VersionInfo.ProductVersion)"
+          Write-Host "product name: $($exe.VersionInfo.ProductName)"
+          # Two independent facts, asserted rather than printed: what the executable calls itself, and
+          # what version it reports. A crossed or mislabelled package - the wrong product inside a
+          # correctly named installer - passes every hash we publish and fails here.
+          $wantProduct = '${{ inputs.expect_product }}'
+          if ($wantProduct -and $exe.VersionInfo.ProductName -notmatch [regex]::Escape($wantProduct)) {
+            Write-Host "WRONG PRODUCT: the installer is named for $wantProduct but the program inside calls itself '$($exe.VersionInfo.ProductName)'"
+            exit 1
+          }
+          $wantVersion = '${{ inputs.expect_version }}'
+          if ($wantVersion -and ($exe.VersionInfo.ProductVersion -ne $wantVersion)) {
+            Write-Host "WRONG VERSION: the program inside reports '$($exe.VersionInfo.ProductVersion)', expected $wantVersion"
+            exit 1
+          }
           Write-Host "INSTALL OK: $($exe.Name) $($exe.VersionInfo.ProductVersion) launched from $($exe.DirectoryName)"
           # it has to start, not just exist: an app that will not open is the same to a person as one that will not install
           $app = Start-Process -FilePath $exe.FullName -PassThru
