@@ -22,6 +22,7 @@ export const dev = {
   notifs() { const r = jp(call('listNotifications')); return Array.isArray(r) ? r : []; },
 };
 const ico = {
+  bell: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7z"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>',
   vol: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>',
   mute: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
   sun: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>',
@@ -81,6 +82,18 @@ function normNat(x, i) {
 }
 function natGroups(a) { const g = {}; a.forEach(x => { (g[x.app] ||= []).push(x); }); return g; }
 let pressing = 0, refill = false;
+// The empty shade says what will land here, but only in a language that has the sentence. A key with no
+// translation falls back to English, and an English sentence under an Arabic empty state is the same
+// unfinished look as English sample cards. Until the languages lane fills it, those packs get the bell
+// and the line they do have.
+const EMPTY_SUB = 'Notifications from CORTEX and your apps appear here.';
+function emptySub(accessHint) {
+  if (accessHint) return `<p class="nt-empty-s">${t('Show your phone notifications here by allowing notification access.')}</p>`;
+  const en = /^en\b/i.test(document.documentElement.lang || 'en');
+  const raw = t(EMPTY_SUB).replace(/[\u2066-\u2069]/g, '');
+  return (en || raw !== EMPTY_SUB) ? `<p class="nt-empty-s">${t(EMPTY_SUB)}</p>` : '';
+}
+
 function fill() {
   if (pressing) { refill = true; return; }
   const list = notifList();
@@ -133,7 +146,7 @@ function fill() {
     <div class="nt-groups">${Object.entries(groups).map(([app, items]) => `<section class="nt-group" data-app="${app}">
       <div class="nt-gh"><span>${app}</span><button class="nt-gx" data-clear="${app}">${t('Clear')}</button></div>
       ${items.map(x => `<div class="nt-card" data-id="${x.id}"><span class="nt-ic">${glyph(x.icon) || x.icon}</span><div class="nt-tx"><b>${x.title || t(x.titleKey)}</b><p>${x.body || t(x.bodyKey)}</p></div><span class="nt-ago">${ago(x.time)}</span></div>`).join('')}
-    </section>`).join('') || (native && !phoneCentre ? '' : `<p class="muted nt-none">${t('No notifications.')}</p>`)}</div>
+    </section>`).join('') || (native && !phoneCentre ? '' : `<div class="nt-empty"><span class="nt-empty-ic">${ico.bell}</span><p class="nt-empty-t">${t('No notifications.')}</p>${emptySub(nAcc && !nHas)}</div>`)}</div>
     <div class="sh-grab"></div>
   </div>`;
   shade.querySelector('#sh-close').onclick = close;
