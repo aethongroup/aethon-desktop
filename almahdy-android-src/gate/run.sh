@@ -1389,9 +1389,18 @@ FIRSTFRAME2_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-
 # the splash's release and the page's arrival, because that gap is what the cap produces; a launch
 # the page ended is judged by the normal rule.
 SECOND_REVEAL=$(sed -n 's/.*platform splash is released ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1 || true)
-SECOND_CAP=0
-grep -q 'page shown at the cap' /tmp/almahdy-second-log.txt 2>/dev/null && SECOND_CAP=1
-echo "second launch: ended by $([ "$SECOND_CAP" = 1 ] && echo 'the cap (the page had not said it had content)' || echo "the page's own signal"), splash released at ${SECOND_REVEAL:-not read} ms"
+# Not defaulted to 0. Which of the two ended this launch's opening decides which rule judges it, so a
+# launch whose log could not be read must say so and be refused, not be judged by the normal rule as if
+# the page had ended it. Unread is its own value and reaches the strip as UNREAD.
+SECOND_CAP=""
+if [ -s /tmp/almahdy-second-log.txt ]; then
+  if grep -q 'page shown at the cap' /tmp/almahdy-second-log.txt 2>/dev/null; then SECOND_CAP=1; else SECOND_CAP=0; fi
+fi
+case "$SECOND_CAP" in
+  1) echo "second launch: ended by the cap (the page had not said it had content), splash released at ${SECOND_REVEAL:-not read} ms" ;;
+  0) echo "second launch: ended by the page's own signal, splash released at ${SECOND_REVEAL:-not read} ms" ;;
+  *) echo "second launch: which of the two ended its opening was NOT READ (the launch's log is missing or empty), so the strip will refuse to judge the gap" ;;
+esac
 SECOND_VERDICT=0
 # The page's own declaration of the size it draws its in-app opening mark at. The mark's row judges
 # one frame against two declarations - the size the page says it draws, and the size the platform
@@ -1425,7 +1434,7 @@ FIRSTFRAME_MS=${FIRSTFRAME2_MS:-} \
 FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
 COVER_FADE_START_MS=${COVER_FADE2:-} COVER_GONE_MS=${COVER_GONE2:-} \
 FRAME_LAUNCH_LABEL="the second launch (warm, the first launch already ran)" \
-FRAME_CAP_ENDED=${SECOND_CAP:-0} SPLASH_RELEASE_MS=${SECOND_REVEAL:-} \
+FRAME_CAP_ENDED=${SECOND_CAP} SPLASH_RELEASE_MS=${SECOND_REVEAL} \
   # set -e is on: a pipeline whose left side exits non-zero would end the run here instead of
   # judging it, so the errexit is lifted for exactly this line and its status is taken from PIPESTATUS
   # before anything else runs.

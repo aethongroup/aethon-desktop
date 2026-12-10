@@ -754,7 +754,11 @@ LAUNCH_LABEL = os.environ.get('FRAME_LAUNCH_LABEL', '').strip()
 # splash is released then by design and the page arrives when it arrives, so a blank frame between
 # them is what the cap produces - judged on the gap, against the longest gap the cap can produce,
 # not by the rule for a launch the page itself ended.
-CAP_ENDED = os.environ.get('FRAME_CAP_ENDED', '0').strip() == '1'
+CAP_ENDED_RAW = os.environ.get('FRAME_CAP_ENDED', 'UNREAD').strip()
+CAP_ENDED = CAP_ENDED_RAW == '1'
+# Whether the cap or the page ended the opening decides which rule judges the gap, so a value nobody
+# read is a refusal and not the normal rule by default.
+CAP_ENDED_UNREAD = CAP_ENDED_RAW not in ('0', '1')
 SPLASH_RELEASE_MS = os.environ.get('SPLASH_RELEASE_MS', '').strip()
 CAP_GAP_MAX_MS = float(os.environ.get('FRAME_CAP_GAP_MS', '3000'))
 
@@ -851,6 +855,11 @@ if marks:
             sys.exit(3)
         who = (LAUNCH_LABEL + ': ') if LAUNCH_LABEL else ''
         blank_frame = os.path.basename(nxt[0][1])
+        if CAP_ENDED_UNREAD:
+            print('NOT MEASURED: %swhether the cap or the page ended this launch\'s opening was not read '
+                  '(FRAME_CAP_ENDED=%r), so the blank frame after the mark is judged by neither rule'
+                  % (who, CAP_ENDED_RAW))
+            sys.exit(3)
         if CAP_ENDED:
             # The splash left on the app's own cap, so the window between the splash and the page is
             # the cap's doing. What a person sees is that gap, and that is what is judged: a gap the
