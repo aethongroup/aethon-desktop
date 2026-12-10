@@ -66,12 +66,20 @@ i18n-half-strings: eon packs hold no English sentence|node tools/release/i18n-en
 brand-names: lucid packs translate no brand name outside the recorded debt|node tools/i18n-pack-gate.mjs --web lucid-web --all --brands
 page-integrity: prism's inline script compiles and its cache name is a real build number|node tools/release/page-integrity.mjs prism/desk-src/app
 build-id: a tree that must carry its id carries the id its own bytes derive|node tools/release/tree-carries-its-id.mjs
+# Two derived artifacts that went red in the fleet on 2026-12-11 within ninety seconds of each other,
+# from two different commits: cortex added /fonts/ to index.html without regenerating _routes.json,
+# and the console's tree stopped rebuilding the bytes provenance.json records. Both are offline,
+# both are cheap, and both name the command that fixes them - a hook that says "inconsistent" at
+# 1am costs ten minutes; one that names the command costs ten seconds.
+routes-current: cortex's _routes.json is what its tree produces|node cortex/site-src/tools/gen-routes.mjs --check || { echo "FAIL: run node cortex/site-src/tools/gen-routes.mjs from the repo root, then commit cortex/site-src/public/_routes.json"; exit 1; }
+console-rebuilds: ident-console's tree rebuilds the bytes provenance records|cd ident-console && node build.mjs || { echo "FAIL: run node ident-console/build.mjs; if you changed the console, deploy and commit the ident-console/provenance.json the deploy writes"; exit 1; }
 pipe-status: a pipeline used as a verdict reads the command it means to read|python3 tools/ci/lint-pipe-status.py
 RULES
 }
 
 if [ "${LIST:-}" = "1" ]; then
-  rules | while IFS='|' read -r name cmd; do echo "$name"; done
+  # comments carry the why; the runner skips them, so the list must too
+  rules | while IFS='|' read -r name cmd; do case $name in ''|'#'*) continue ;; esac; echo "$name"; done
   exit 0
 fi
 
