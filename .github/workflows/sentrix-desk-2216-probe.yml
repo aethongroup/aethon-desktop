@@ -1,3 +1,13 @@
+# A LENS, NOT A HOME.
+#
+# This is the 2.2.16 Windows job with the publish job cut out, so it cannot create a release while the
+# install-over-previous hang is being diagnosed. It exists only to carry the two readings the failing
+# 9 Dec run does not have: the setup host's own log at the stall, and its process tree with thread wait
+# reasons.
+#
+# WHEN THE CAUSE IS FOUND: fold those readings into sentrix-desk-2216.yml and DELETE THIS FILE. Two copies
+# of the same 872-line build are two truths about one installer, and this copy is the one that goes stale
+# first - it would keep building a payload nobody releases.
 name: PROBE - IDENT desktop 2.2.16 install-over-previous (never publishes)
 concurrency:
   # GitHub keeps only one pending run per concurrency group, so a shared group would silently
