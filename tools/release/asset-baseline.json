@@ -84,6 +84,56 @@
       }
     }
   },
+  "alhayat-desktop-v2.6.2": {
+    "published": "2026-12-10T15:44:14Z",
+    "assets": {
+      "Al-Hayat-2.6.2-amd64.deb": {
+        "sha256": "5a0bfda9c2b6196c171a8acc29e6a2b1f86e8734e8404f994af93237acf60c37",
+        "size": 75173524,
+        "created": "2026-12-10T15:03:55Z"
+      },
+      "Al-Hayat-2.6.2-arm64.dmg": {
+        "sha256": "bc8f77e14c1cb7c10516f8d23a2873fb0498138ea6c19c8750859747f2e07e76",
+        "size": 98610227,
+        "created": "2026-12-10T15:00:25Z"
+      },
+      "Al-Hayat-2.6.2-linux.sha256": {
+        "sha256": "f82afc427558137f7a7d57133091d08767ef471a498d8e37968d9065e288f7cd",
+        "size": 188,
+        "created": "2026-12-10T15:04:00Z"
+      },
+      "Al-Hayat-2.6.2-mac.sha256": {
+        "sha256": "7b85ece3aec53bff3a53a24ecf7f2089d0e99b39ddbc408ac83a5391637ee093",
+        "size": 180,
+        "created": "2026-12-10T15:00:31Z"
+      },
+      "Al-Hayat-2.6.2-windows.sha256": {
+        "sha256": "8e8c7d8b7cbbe6fca589b1b419e7c048c4565d09f82194ad3807d923ec2410ab",
+        "size": 172,
+        "created": "2026-12-10T14:58:25Z"
+      },
+      "Al-Hayat-2.6.2-x64.dmg": {
+        "sha256": "89b84c22c1fb0463211b13ec708e2057738c8c54634716f9e968097e25e66939",
+        "size": 103210586,
+        "created": "2026-12-10T15:00:25Z"
+      },
+      "Al-Hayat-2.6.2-x64.exe": {
+        "sha256": "eeb5690a298392610a273cc111ef201b77b27e995f2d7c3b658173d45ba2d3b5",
+        "size": 81953902,
+        "created": "2026-12-10T14:58:21Z"
+      },
+      "Al-Hayat-2.6.2-x86_64.AppImage": {
+        "sha256": "2ce8f11a6313d89cfa9232dcd7386d5cce0f8c309a9eaa9804d423fcb64f62b0",
+        "size": 108396637,
+        "created": "2026-12-10T15:03:55Z"
+      },
+      "latest.yml": {
+        "sha256": "32572f896f631cd15b80b2e5776c5e18b13a88bd041dd68f295e5c840e5e7d66",
+        "size": 340,
+        "created": "2026-12-10T14:58:21Z"
+      }
+    }
+  },
   "almahdy-android-v1.0.0": {
     "published": "2026-12-06T14:44:15Z",
     "assets": {
@@ -321,6 +371,21 @@
         "sha256": "350a334dbbb89e287d524d4f7d0ac749f83bf0680778908ef50a6095c8cbdf04",
         "size": 100,
         "created": "2026-12-06T22:01:09Z"
+      }
+    }
+  },
+  "candidate-lucid-island-android-f62e4961": {
+    "published": "2026-12-10T14:41:05Z",
+    "assets": {
+      "lucid-island-android-debug-f62e4961.apk": {
+        "sha256": "c481ee456a75e449a02fec27f1a7682a544bcfd0d5dfbb0a2e7372cba05cf29e",
+        "size": 32482,
+        "created": "2026-12-10T14:41:06Z"
+      },
+      "lucid-island-android-debug-f62e4961.apk.txt": {
+        "sha256": "eb8e021861d00547b49db169437ee5d658d0ad3892fdb0bfacc336085d4dfb96",
+        "size": 106,
+        "created": "2026-12-10T14:41:07Z"
       }
     }
   },
@@ -984,6 +1049,91 @@
       }
     }
   },
+  "cortex-payload-v3162aca": {
+    "published": "2026-12-10T15:13:43Z",
+    "assets": {
+      "cortex-payload-manifest.json": {
+        "sha256": "c58aa925273f872c511c73a0755207efa9960db4d203b47b61467e1855f730b7",
+        "size": 25041,
+        "created": "2026-12-10T15:13:42Z"
+      },
+      "cortex-payload-v3162aca-desktop.tar.gz": {
+        "sha256": "6b7d3119e5487465afdf560f755d88aa2bc1eaf4b46f48c7c8bd85b7bb276c8f",
+        "size": 7387729,
+        "created": "2026-12-10T15:13:42Z"
+      },
+      "cortex-payload-v3162aca-web.tar.gz": {
+        "sha256": "35c01c6788630999547225f5818e4bf379be5cbdae28ee484b7e46ce7278a28c",
+        "size": 7382057,
+        "created": "2026-12-10T15:13:42Z"
+      },
+      "cortex-payload-v3162aca-web.zip": {
+        "sha256": "818c099b6a03c94be3263caa0c2ab6c80a28842ee5c6ab68b5abb3ef01445b3f",
+        "size": 7494065,
+        "created": "2026-12-10T15:13:42Z"
+      }
+    }
+  },
+  "cortex-payload-v49dde92": {
+    "published": "2026-12-10T14:51:25Z",
+    "assets": {
+      "cortex-payload-manifest.json": {
+        "sha256": "1e5384aca464e1781d7ec484e118dcbd62e7edab9648e3a51c88ecfb6c52aa99",
+        "size": 25041,
+        "created": "2026-12-10T14:51:23Z"
+      },
+      "cortex-payload-v49dde92-desktop.tar.gz": {
+        "sha256": "2c8563396eec6b9b0dfd8ab4796574100bae57fcbe5ebc20501839da834111c0",
+        "size": 7388152,
+        "created": "2026-12-10T14:51:23Z"
+      },
+      "cortex-payload-v49dde92-web.tar.gz": {
+        "sha256": "2547989ac2b35d879c288a07f2919108c670d57a8d5902ae0c3ef2b0f3da8f05",
+        "size": 7382427,
+        "created": "2026-12-10T14:51:23Z"
+      },
+      "cortex-payload-v49dde92-web.zip": {
+        "sha256": "7958def00cca410c22b1b54b44c5ebd3329b14854a19247bffd65d3b9cf2d15b",
+        "size": 7494065,
+        "created": "2026-12-10T14:51:23Z"
+      }
+    }
+  },
+  "cortex-payload-vaff0c99": {
+    "published": "2026-12-10T16:30:41Z",
+    "assets": {
+      "cortex-payload-manifest.json": {
+        "sha256": "b03fa5adc5920365a37c360bcd5750e1c54aa2670f3d7d57ef89116dca9d8f38",
+        "size": 25133,
+        "created": "2026-12-10T16:30:39Z"
+      },
+      "cortex-payload-vaff0c99-desktop.tar.gz": {
+        "sha256": "de7e7f06763c890de792f7b53d681aec184eb39c4b8628fb51893e6b51826eae",
+        "size": 7390597,
+        "created": "2026-12-10T16:30:39Z"
+      },
+      "cortex-payload-vaff0c99-web.tar.gz": {
+        "sha256": "3c94a9f52cd9704a85f1295470722b2286af199b05e5d78cccf8f534427094ff",
+        "size": 7385121,
+        "created": "2026-12-10T16:30:39Z"
+      },
+      "cortex-payload-vaff0c99-web.zip": {
+        "sha256": "5f9893d1d00efea5412a69de3812d6b177bdcd81ea789994af9393a07cd03f2b",
+        "size": 7494087,
+        "created": "2026-12-10T16:30:39Z"
+      },
+      "payload.json": {
+        "sha256": "f6b4574664c805aa04ff532b174a4bcb07249e2bb71fd4447546a8e811b0e1b5",
+        "size": 628,
+        "created": "2026-12-10T16:30:39Z"
+      },
+      "payload.stamp.txt": {
+        "sha256": "fc6abe94aa000b1734b85ef519ea4587343fd701b19e08474211daa99bb1edfd",
+        "size": 155,
+        "created": "2026-12-10T16:30:40Z"
+      }
+    }
+  },
   "eon-android-v1.1.0": {
     "published": "2026-12-01T01:32:36Z",
     "assets": {
@@ -1151,6 +1301,21 @@
         "sha256": "ba807722b13e26342ba56dd954ad01d601897ab46ce9be9d4eb533d04206e90a",
         "size": 90,
         "created": "2026-12-10T14:23:46Z"
+      }
+    }
+  },
+  "eon-android-v1.12.16": {
+    "published": "2026-12-10T15:55:24Z",
+    "assets": {
+      "EON-Android-1.12.16.apk": {
+        "sha256": "ec8a13a3bd1c496dcfca21e2d9bb95e0e1f32cf6f153ed4d6ff7f79a19fdcfc4",
+        "size": 5623031,
+        "created": "2026-12-10T16:19:51Z"
+      },
+      "EON-Android-1.12.16.sha256": {
+        "sha256": "ca8f1baf5c3793786571b03227e91bfc016f061dced044226add7f2f0db09042",
+        "size": 90,
+        "created": "2026-12-10T16:19:53Z"
       }
     }
   },
@@ -1730,6 +1895,46 @@
         "sha256": "58a404c8d8e9f380e2f373b36e97f8772d6a153b653e755bb984a4c77f50cfa6",
         "size": 336,
         "created": "2026-12-10T09:14:16Z"
+      }
+    }
+  },
+  "eon-desktop-v1.12.16": {
+    "published": "2026-12-10T16:35:52Z",
+    "assets": {
+      "EON-1.12.16-amd64.deb": {
+        "sha256": "f863da04fd3c0d59e3fe5cd2d204db2493bdbe844fdab543bfb220fe90a587c9",
+        "size": 75174340,
+        "created": "2026-12-10T15:49:54Z"
+      },
+      "EON-1.12.16-linux.sha256": {
+        "sha256": "fe1471d095ca44d6da09437ef1e0bb6351e4bca8910a98c1fe455d7038689909",
+        "size": 182,
+        "created": "2026-12-10T15:50:09Z"
+      },
+      "EON-1.12.16-windows.build.txt": {
+        "sha256": "ee64fba32eeb6b9098ed48350fea021af0c8c802d93fb4534c424506e2afb295",
+        "size": 83,
+        "created": "2026-12-10T15:53:48Z"
+      },
+      "EON-1.12.16-windows.sha256": {
+        "sha256": "bfd1891fbfed60bfec5594a1e2b31d48630f97dbb0db62cb4c9dc959f77a652b",
+        "size": 86,
+        "created": "2026-12-10T15:53:53Z"
+      },
+      "EON-1.12.16-x64.exe": {
+        "sha256": "592f889167db3950f621026bdbc5e23717093c7ce6a2ec546b4598bc28227244",
+        "size": 82038605,
+        "created": "2026-12-10T15:53:48Z"
+      },
+      "EON-1.12.16-x86_64.AppImage": {
+        "sha256": "ea07ebd14616c411a24ff5ff6b6169b1c7cc7429f8b1e15634dbd11a63d9f319",
+        "size": 108384373,
+        "created": "2026-12-10T15:49:54Z"
+      },
+      "latest.yml": {
+        "sha256": "136bcc387bf48f6aae9a7e606a18013f0848465dd22b4d6f79ddf8105c66786b",
+        "size": 336,
+        "created": "2026-12-10T15:53:48Z"
       }
     }
   },
@@ -7608,6 +7813,21 @@
       }
     }
   },
+  "lucid-web-v1bfc5fa-s72227a6": {
+    "published": "2026-12-10T15:42:54Z",
+    "assets": {
+      "lucid-v1bfc5fa-web.zip": {
+        "sha256": "ab4b5d5a5c4026c121a34f1d4dbbce47b7c486e6aac6dadf54d8c5f072fec428",
+        "size": 3305967,
+        "created": "2026-12-10T15:43:02Z"
+      },
+      "SHA256SUMS.txt": {
+        "sha256": "06feff7d23a35a83c80a9473926c45b65bd670178aaefb7c351440d57adf41a1",
+        "size": 89,
+        "created": "2026-12-10T15:43:03Z"
+      }
+    }
+  },
   "lucid-web-v253ae28": {
     "published": "2026-12-09T16:58:25Z",
     "assets": {
@@ -9920,6 +10140,86 @@
         "sha256": "c445b088458e315c07bdebf80c5c8d2a6312cceda629bff975750388e7325025",
         "size": 151,
         "created": "2026-12-10T14:31:43Z"
+      }
+    }
+  },
+  "lucide-payload-v882": {
+    "published": "2026-12-10T14:48:44Z",
+    "assets": {
+      "lucid-payload-manifest.json": {
+        "sha256": "82b48dbecefe456d7118177f0c0e0f5a84abcd6c2b1beac585b0ac3a12d74091",
+        "size": 24655,
+        "created": "2026-12-10T14:48:42Z"
+      },
+      "lucide-payload-v882-android.tar.gz": {
+        "sha256": "a24c986131cc3dd7418ad90d23d1da6e0f87b044bcbd77366f845b84eb0da1da",
+        "size": 4512611,
+        "created": "2026-12-10T14:48:42Z"
+      },
+      "lucide-payload-v882-desktop.tar.gz": {
+        "sha256": "ab408557a6a5588cb837e7c8aa0b64093f9f2ba1a815b72336249d105896a315",
+        "size": 3047635,
+        "created": "2026-12-10T14:48:42Z"
+      },
+      "lucide-payload-v882-web.tar.gz": {
+        "sha256": "86a4391793c024b8b271aa507193d9783d21bece0100775a7b9e1386cbe57775",
+        "size": 3032283,
+        "created": "2026-12-10T14:48:42Z"
+      },
+      "lucide-payload-v882-web.zip": {
+        "sha256": "b24dd0b585fd4ebc27381596e1a0780dd346561ef97311431bfc50057232cdd3",
+        "size": 3322847,
+        "created": "2026-12-10T14:48:42Z"
+      },
+      "payload.json": {
+        "sha256": "ba38476a125a61c72392cd5e9595b1470f94954185c7fa6d9cbb6f29b1ee6ce5",
+        "size": 774,
+        "created": "2026-12-10T14:48:42Z"
+      },
+      "payload.stamp.txt": {
+        "sha256": "8d9e580b63bac17b218b31e8ecc39d0bf78a84449ed86dcab9cc1a6c920bacb2",
+        "size": 151,
+        "created": "2026-12-10T14:48:42Z"
+      }
+    }
+  },
+  "lucide-payload-v883": {
+    "published": "2026-12-10T15:55:39Z",
+    "assets": {
+      "lucid-payload-manifest.json": {
+        "sha256": "fcefbf3b7e137f92836f6fd6ed103f3f3e770b745be500482ef8366086647571",
+        "size": 24656,
+        "created": "2026-12-10T15:55:37Z"
+      },
+      "lucide-payload-v883-android.tar.gz": {
+        "sha256": "0a692e16a925284880c15beec583274d96d7450f694b73ffbf138df024e5de59",
+        "size": 4516780,
+        "created": "2026-12-10T15:55:37Z"
+      },
+      "lucide-payload-v883-desktop.tar.gz": {
+        "sha256": "80b8edaea5c311d6fc58ad8c288a694fff4241984b4e7492975e07ac93520607",
+        "size": 3049860,
+        "created": "2026-12-10T15:55:37Z"
+      },
+      "lucide-payload-v883-web.tar.gz": {
+        "sha256": "8d19c9c9da75dad6f0cfcc4d281643c3badd4b3582e2d6421b2f4655e19ada11",
+        "size": 3035506,
+        "created": "2026-12-10T15:55:37Z"
+      },
+      "lucide-payload-v883-web.zip": {
+        "sha256": "642bcc484f92d92073839e3802f514c4488e0c5dbb5bd05d2a97413611b3ffc6",
+        "size": 3324790,
+        "created": "2026-12-10T15:55:37Z"
+      },
+      "payload.json": {
+        "sha256": "dbfa7ea4a384da30f14ac52746edc21419c1c535b27127c01f40e4a332a12d2d",
+        "size": 775,
+        "created": "2026-12-10T15:55:38Z"
+      },
+      "payload.stamp.txt": {
+        "sha256": "601907c17210a100b0df5cf2b039faff6602f7505189cd849fab7caf2ccb9f79",
+        "size": 152,
+        "created": "2026-12-10T15:55:38Z"
       }
     }
   },
@@ -17890,6 +18190,16 @@
         "sha256": "e055f93cf3c3528c6ff7e3c475bb0212bb71c8b2cf1b341398d2216a5e5a62f1",
         "size": 77974,
         "created": "2026-12-09T11:29:41Z"
+      }
+    }
+  },
+  "stash-android-v1.0.12": {
+    "published": "2026-12-10T16:21:33Z",
+    "assets": {
+      "stash.apk": {
+        "sha256": "634ef431d81466d922bf701ef6735a8e40def097c5c376461ed24f2c1ef8d4af",
+        "size": 99179443,
+        "created": "2026-12-10T16:21:24Z"
       }
     }
   },
