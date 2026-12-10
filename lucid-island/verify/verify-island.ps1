@@ -370,6 +370,20 @@ function Invoke-Pipe($writer, $reader, $obj, $timeoutMs = 5000) {
   return $null
 }
 
+# Every pipe op prints how long it took, because on 2026-12-10 three runs on three different commits
+# showed the same shape and no check line said why: the handshake answered in 15ms, the state op came
+# back after exactly 600s, and the process then died ~14 minutes later with nothing printed. A check that
+# FAILS calls Get-SilenceCause and names its cause; a check that HANGS and then returns ok names nothing,
+# because from inside the harness nothing went wrong - it just took ten minutes. So the timing is the
+# instrument: a number beside every op, and the 600 lands next to the op that spent it.
+function Invoke-PipeTimed($writer, $reader, $obj, $timeoutMs = 5000) {
+  $t0 = Get-Date
+  $r = Invoke-Pipe $writer $reader $obj $timeoutMs
+  $ms = [int]((Get-Date) - $t0).TotalMilliseconds
+  Write-Host ("[pipe] op={0} took {1}ms answered={2}" -f $obj.op, $ms, [bool]$r)
+  return $r
+}
+
 # ===========================================================================
 # 0. Harness self-test: the line reader every other check depends on.
 #    A reader started twice on one stream throws once and then returns stale
@@ -445,15 +459,18 @@ try {
     Add-Check 'pipe.handshake' 'fail' "no handshake object on \\\\.\\pipe\\$pipeName within 5s" ''
   }
 
-  $st = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'verify-state'; op = 'state' })
+  Write-Host ("[pipe] step=state start={0}" -f (Get-Date).ToString('HH:mm:ss.fff'))
+  $st = Invoke-PipeTimed $writer $reader ([ordered]@{ v = 1; id = 'verify-state'; op = 'state' })
   if ($st -and $st.ok) {
     Add-Check 'pipe.state' 'pass' ("ok=true, nowPlaying={0}, timer={1}" -f ($null -ne $st.result.nowPlaying), $st.result.timer.status) ''
   } else {
     Add-Check 'pipe.state' 'fail' ("state request did not come back ok. " + (Get-SilenceCause $appState $writer $reader)) ''
   }
 
-  $notify = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'verify-notify'; op = 'notify'; title = 'verification'; body = 'pipe notify'; source = 'verify' })
-  $st2 = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'verify-state2'; op = 'state' })
+  Write-Host ("[pipe] step=notify start={0}" -f (Get-Date).ToString('HH:mm:ss.fff'))
+  $notify = Invoke-PipeTimed $writer $reader ([ordered]@{ v = 1; id = 'verify-notify'; op = 'notify'; title = 'verification'; body = 'pipe notify'; source = 'verify' })
+  Write-Host ("[pipe] step=state2 start={0}" -f (Get-Date).ToString('HH:mm:ss.fff'))
+  $st2 = Invoke-PipeTimed $writer $reader ([ordered]@{ v = 1; id = 'verify-state2'; op = 'state' })
   $found = $false
   if ($st2 -and $st2.result.notifications) {
     $found = [bool]($st2.result.notifications | Where-Object { $_.title -eq 'verification' })
