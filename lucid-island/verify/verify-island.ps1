@@ -318,11 +318,7 @@ function Invoke-Pipe($conn, $reader, $obj, $timeoutMs = 5000, $writeTimeoutMs = 
   $t0 = Get-Date
   $task = $client.WriteAsync($bytes, 0, $bytes.Length)
   if (-not $task.Wait($writeTimeoutMs)) {
-<<<<<<< HEAD
     Write-Host ("[pipe] {0}: the write did not return within {1}ms - the app stopped answering after the handshake, cause not measured" -f $obj.id, $writeTimeoutMs)
-=======
-    Write-Host ("[pipe] {0}: the write did not return within {1}ms - the app stopped answering after the handshake, cause not measured" -f $obj.id, $writeTimeoutMs)
->>>>>>> 4060cf15 (island verify: say what the 3000 ms timeout measured, which is not a cause)
     return @{ __writeBlocked = $true; id = $obj.id }
   }
   Write-Host ("[pipe] > {0} ({1} bytes, written in {2}ms)" -f $obj.id, $bytes.Length, [int]((Get-Date) - $t0).TotalMilliseconds)
@@ -428,11 +424,7 @@ try {
 
   $st = Invoke-Pipe $client $reader ([ordered]@{ v = 1; id = 'verify-state'; op = 'state' })
   if ($st -and $st.__writeBlocked) {
-<<<<<<< HEAD
     Add-Check 'pipe.state' 'could-not-run' 'the state request could not be written: the app stopped answering after the handshake, cause not measured, so whether it answers is unmeasured' ''
-=======
-    Add-Check 'pipe.state' 'could-not-run' 'the state request could not be written: the app stopped answering after the handshake, cause not measured, so whether it answers is unmeasured' ''
->>>>>>> 4060cf15 (island verify: say what the 3000 ms timeout measured, which is not a cause)
   } elseif ($st -and $st.ok) {
     Add-Check 'pipe.state' 'pass' ("ok=true, nowPlaying={0}, timer={1}" -f ($null -ne $st.result.nowPlaying), $st.result.timer.status) ''
   } else {
@@ -446,11 +438,7 @@ try {
     $found = [bool]($st2.result.notifications | Where-Object { $_.title -eq 'verification' })
   }
   if ($notify -and $notify.__writeBlocked) {
-<<<<<<< HEAD
     Add-Check 'pipe.notify' 'could-not-run' 'the notify request could not be written: the app stopped answering after the handshake, cause not measured, so whether it accepts a notification is unmeasured' ''
-=======
-    Add-Check 'pipe.notify' 'could-not-run' 'the notify request could not be written: the app stopped answering after the handshake, cause not measured, so whether it accepts a notification is unmeasured' ''
->>>>>>> 4060cf15 (island verify: say what the 3000 ms timeout measured, which is not a cause)
   } elseif ($notify -and $notify.ok -and $found) {
     Add-Check 'pipe.notify' 'pass' 'notification accepted and visible in state' ''
   } else {
@@ -461,11 +449,7 @@ try {
   Start-Sleep -Milliseconds 900
   $shot = Save-Screenshot 'pipe-panel'
   if ($view -and $view.__writeBlocked) {
-<<<<<<< HEAD
     Add-Check 'pipe.view' 'could-not-run' 'the view request could not be written: the app stopped answering after the handshake, cause not measured' $shot
-=======
-    Add-Check 'pipe.view' 'could-not-run' 'the view request could not be written: the app stopped answering after the handshake, cause not measured' $shot
->>>>>>> 4060cf15 (island verify: say what the 3000 ms timeout measured, which is not a cause)
   } elseif ($view -and $view.ok) {
     Add-Check 'pipe.view' 'pass' 'view op accepted; panel requested' $shot
   } else {
@@ -797,11 +781,7 @@ foreach ($scale in @(1, 1.5)) {
     } else {
       # No probe value means the question was never put to the app: on 2026-12-10 both scale rows read
       # 'fail' while the pipe was closed, which is a verdict on a product nobody measured.
-<<<<<<< HEAD
       $why = if ($probe -and $probe.__writeBlocked) { 'the probe request could not be written: the app stopped answering after the handshake, cause not measured' } else { 'no reply to the renderer probe' }
-=======
-      $why = if ($probe -and $probe.__writeBlocked) { 'the probe request could not be written: the app stopped answering after the handshake, cause not measured' } else { 'no reply to the renderer probe' }
->>>>>>> 4060cf15 (island verify: say what the 3000 ms timeout measured, which is not a cause)
       Add-Check $name 'could-not-run' $why $shot
     }
     try { $p | Stop-Process -Force } catch { }
