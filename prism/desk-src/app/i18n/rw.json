@@ -441,7 +441,7 @@
  "No {d} was found on this device.": "Nta {d} wabonetse kuri iki gikoresho.",
  "{d} is being used by another app. Close it and try again.": "{d} ikoreshwa nindi porogaramu. Funga hanyuma ugerageze.",
  "This page cannot ask for access here. Open PRISM from its https link or the installed app.": "Uru rupapuro ntirushobora gusaba kwinjira hano. Fungura PRISM uhereye kuri https ihuza cyangwa porogaramu yashyizweho.",
- "{d} access was denied. Allow it in your device, browser or app settings, then tap Retry.": "} d} kwinjira byanze. Emera mubikoresho byawe, mushakisha cyangwa igenamiterere rya porogaramu, hanyuma ukande Gerageza.",
+ "{d} access was denied. Allow it in your device, browser or app settings, then tap Retry.": "{d} kwinjira byanze. Emera mubikoresho byawe, mushakisha cyangwa igenamiterere rya porogaramu, hanyuma ukande Gerageza.",
  "Sign in": "Injira",
  "Welcome back": "Murakaza neza",
  "One account for every DATUM app. Optional.": "Konti imwe kuri buri porogaramu ya DATUM. Bihitamo.",
