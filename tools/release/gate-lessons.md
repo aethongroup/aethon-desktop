@@ -310,3 +310,40 @@ The general form: name the fact in the check the way its producer names it, and 
 producer cannot derive from itself - an artifact name the run must upload, a digest it must match, a field
 that must be present. A condition that shares a word with the thing, and not the thing, is a check that
 will one day be satisfied by a neighbour.
+
+## A 200 is a fact about a record, not about the site
+
+10 December. datum-dl had single-page-application handling switched on, which answers an unknown path with
+`index.html` at status 200. Every existence check that asked "does this route answer?" said yes, including
+for routes that did not exist, and the deploy readback was one of them: it counted a 200 as a healthy
+route and would have called a deploy that published nothing a success. The readback now parses the JSON
+and checks the content-type, because those are facts about the body rather than about the answer.
+
+The same day produced the same mistake one layer up, which is why this rule is written down. The feed
+deploy run 48532929786 came back SUCCESS in 36 seconds. Its decide job generated the feed, compared it to
+the live one on the seven fields it had always compared, found them equal, printed "the live feed already
+names every published build" and skipped the deploy. The generator had just learned to write two new
+fields; the comparison could not see them, and the run's own conclusion was that there was nothing to do.
+Green, and the fields never reached the file.
+
+The rule: a status, a count or an exit code is evidence about the last thing that ran, not about the thing
+you wanted. Ask what the run measured and name the field, the body or the file that proves it - and when a
+gate's whole job is to decide whether work is needed, give it a way to notice that the writer changed,
+because a comparison built from the writer's old shape cannot see the writer's new one. The feed now
+carries `generator`, a hash of the generator's own source, and that is the one field that changes exactly
+when the writing changes.
+
+## A floor applied to a file that was never meant to be big
+
+10 December. The pre-deploy check refuses any `.html` below 1000 bytes, because a 0-byte deploy reached
+production once and a file that exists and is empty passes every existence check. Pointed at the downloads
+directory it refused the deploy: `404.html` is 798 bytes. A 404 page is small by design, so the check
+turned "is this a page" into "is this file big" and blocked a correct deploy - and would have blocked
+every future one.
+
+The rule: a threshold is a statement about a class, and it is only true of the class it was measured on.
+The floor belongs to the entry pages a person lands on (`index.html`, `all.html`, the file the caller
+names); every other `.html` is held to the one thing that is true of all of them - it must not be empty -
+and its size is printed so a truncated companion file is still visible in the log. `--self-test` proves
+all four directions: a 15-byte entry page refused, a 2,215-byte one accepted, an empty 404 refused, a
+798-byte 404 accepted.
