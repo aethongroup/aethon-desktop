@@ -188,6 +188,14 @@ if (!LIVE_ONLY) {
     [/^setup-kit-/, 'an internal setup kit, not a product'],
     [/^stash-test-/, 'STASH test builds, never offered as a download'],
     [/^msix-test$/, 'a test upload for the Windows MSIX pipeline'],
+    // A candidate tag is a device-gate build: it is built to prove an app opens on an emulator or a
+    // phone, and it is not something anyone downloads. It has no route by design, so its absence from
+    // every route is correct rather than drift. Measured 2026-12-11: candidate-lucid-island-android-
+    // f62e4961 was the only thing keeping this check red, and it kept commenting on a closed issue
+    // every run. The bigger half of that is not this check's to fix - a debug APK should not be in the
+    // public releases list at all - and it is routed to the LUCID lane separately. If a candidate ever
+    // needs to be downloadable it needs a real product tag, not an exception here.
+    [/^candidate-/, 'a device-gate candidate build, not a product release'],
   ];
   const unclassified = [];
   const ignored = [];
