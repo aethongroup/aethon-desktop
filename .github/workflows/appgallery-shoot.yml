@@ -32,15 +32,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p apk
-          grep -v '^#' nur-android-gate/store-manifest.txt | while IFS='|' read -r app pkg tag asset sha; do
-            [ -n "${app:-}" ] || continue
+          # gh refuses --dir and --output together, and a loop fed by a pipe runs in a subshell where an
+          # exit does not fail the step - so the manifest is read through process substitution and the
+          # sha comparison is what stops the job, not a printed line.
+          while IFS='|' read -r app pkg tag asset sha; do
+            case "$app" in ''|\#*) continue ;; esac
             echo "--- $app: $tag / $asset"
-            gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$asset" -D apk -O "apk/$asset" || {
+            gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$asset" -D apk || {
               echo "FAIL: $tag does not serve $asset to this token (a draft is only reachable with one)"; exit 1; }
             GOT=$(sha256sum "apk/$asset" | cut -d' ' -f1)
             echo "    $(stat -c%s "apk/$asset") bytes sha256 $GOT"
-            [ "$GOT" = "$sha" ] || { echo "FAIL: $app is $GOT and the table says $sha"; exit 1; }
-          done
+            if [ "$GOT" != "$sha" ]; then echo "FAIL: $app is $GOT and the table says $sha"; exit 1; fi
+          done < <(grep -v '^#' nur-android-gate/store-manifest.txt)
           ls -la apk
 
       - name: Install, open and record (or walk and capture)
