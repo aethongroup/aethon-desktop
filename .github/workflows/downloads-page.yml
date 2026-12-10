@@ -111,14 +111,22 @@ jobs:
           # generation reached its answer and differ between two runs that name the same builds.
           # Comparing the whole file would say "behind" every time and this job would never gate
           # anything; the row's product, platform, version, tag, url, size and sha256 are the feed.
+          #
+          # `generator` is the hash of the writer's own source, and it is here because on 10 Dec this
+          # comparison could not see a generator change: the feed learned to write checkedAt and
+          # checkedSha256, this job compared the fields below, found them equal, and skipped the deploy.
+          # The run was green and the live feed never received the fields. A field this comparison cannot
+          # see is a field that never ships, and the writer's own hash is the only thing that changes
+          # exactly when the writing changes.
           strip() {
-            jq -S '(.products // {}) | to_entries
-              | map({product: .key,
-                     platforms: ((.value.platforms // {}) | to_entries
-                       | map({os: .key, version: (.value.version // ""), tag: (.value.tag // ""),
-                              url: (.value.url // ""), size: (.value.size // 0), sha256: (.value.sha256 // "")})
-                       | sort_by(.os))})
-              | sort_by(.product)' "$1";
+            jq -S '{ generator: (.generator // ""),
+                     products: ((.products // {}) | to_entries
+                       | map({product: .key,
+                              platforms: ((.value.platforms // {}) | to_entries
+                                | map({os: .key, version: (.value.version // ""), tag: (.value.tag // ""),
+                                       url: (.value.url // ""), size: (.value.size // 0), sha256: (.value.sha256 // "")})
+                                | sort_by(.os))})
+                       | sort_by(.product)) }' "$1";
           }
           want=$(strip downloads/versions.json)
           got=$(curl -sS --max-time 20 "$SITE/versions.json" -o /tmp/live-versions.json && strip /tmp/live-versions.json || echo '{}')

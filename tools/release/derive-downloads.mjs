@@ -24,7 +24,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { duplicateNames, summaryLine, writeFeedPair } from './duplicate-names.mjs';
 import { dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { inflateRawSync } from 'node:zlib';
 
@@ -559,6 +559,15 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+// Which generator produced these files, as a hash of this file's own bytes. `generated` says when and
+// `commit` says from which tree, but neither says with which code - and on 10 Dec that gap shipped a
+// green run that deployed nothing. This generator learned to write checkedAt/checkedSha256 onto every
+// row it checked, downloads-page.yml was dispatched, its decide job compared the live feed to a fresh
+// one on the seven fields it had always compared, saw them agree, and skipped the deploy. The live feed
+// never received the fields and the run went green. A hash of the writer's own source is the one field
+// that changes exactly when the writing changes: it cannot be hand-kept, it costs no request, and the
+// comparison in decide now sees a generator change it could never see before.
+const GENERATOR = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12);
 const generated = new Date().toISOString();
 // The commit these files were generated from. Served on /build.json and embedded in the page, so an
 // assertion after a deploy can wait for the edge to serve THIS build instead of hoping it has. Two
@@ -811,7 +820,7 @@ for (const product of Object.keys(PRODUCTS)) {
   // platform a bare version belongs to, and nothing here will tell it wrongly.
   const body = {
     product, label: LABEL[product] || product,
-    generated,
+    generated, generator: GENERATOR,
     platforms
   };
   all[product] = body;
@@ -825,7 +834,7 @@ for (const product of Object.keys(PRODUCTS)) {
   for (const [os, v] of Object.entries(platforms)) {
     const d = join(versionDir, product);
     mkdirSync(d, { recursive: true });
-    writeFileSync(join(d, `${os}.json`), JSON.stringify({ product, os, ...v, generated }, null, 2) + '\n');
+    writeFileSync(join(d, `${os}.json`), JSON.stringify({ product, os, ...v, generated, generator: GENERATOR }, null, 2) + '\n');
   }
 }
 // The newest published build per product and platform, by the router's own rules and including the
@@ -853,14 +862,14 @@ const duplicateBody = {
   newest,
   duplicate_names: dupes.duplicate_names
 };
-const versionsBody = JSON.stringify({ generated, products: all }, null, 2) + '\n';
+const versionsBody = JSON.stringify({ generated, generator: GENERATOR, products: all }, null, 2) + '\n';
 writeFeedPair(OUT, versionsBody, JSON.stringify(duplicateBody, null, 2) + '\n');
 console.log(summaryLine(dupes));
 
 // /build.json: which commit the live files came from. This is the only thing an assertion should
 // poll before it judges anything else - it is how "the edge has not turned over yet" stops looking
 // like "the code is wrong".
-writeFileSync(join(OUT, 'build.json'), JSON.stringify({ commit: COMMIT, generated }, null, 2) + '\n');
+writeFileSync(join(OUT, 'build.json'), JSON.stringify({ commit: COMMIT, generated, generator: GENERATOR }, null, 2) + '\n');
 
 // /sha256/<product>/<os>: the digest of the exact file that route serves, as text.
 //
