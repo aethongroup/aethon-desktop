@@ -37,3 +37,30 @@ Read out of each product's packaging config, because it decides which installer 
 
 EON having no `oneClick` key is the kind of fact that gets re-derived wrongly later: absent means
 one-click, not assisted.
+
+## The four-repeat matrix, 10 Dec 2026 (run 48521390340)
+
+Twenty-four legs, LUCID 1.9.97 and EON 1.12.14, four repeats per app per label. A leg is a crash when
+the installer process exited with a code other than `0x00000000`, or the installed exe was not found.
+
+| label | image build | LUCID crashed | EON crashed |
+| --- | --- | --- | --- |
+| `windows-latest` | `win25-vs2026/20261129.326` | 0 of 4 | 1 of 4 (repeat 3) |
+| `windows-2025` | `win25-vs2026/20261129.326` | 1 of 4 (repeat 1) | 0 of 4 |
+| `windows-2022` | `win22/20261129.381` | 0 of 4 | 0 of 4 |
+
+Both crashes are the same event, from Windows' own Application Error log:
+
+    Faulting module name: System.dll, version: 0.0.0.0, time stamp: 0x5c157efa
+    Exception code: 0xc0000005, Fault offset: 0x00001581
+
+Same module, same offset, same module time stamp, in two different products' installers, on the same
+image build - and neither product crashed on `win22/20261129.381`. So the fault follows the image build,
+not the product, and it is in the installer runtime both of them carry rather than in either app.
+
+Two things this settles:
+
+1. `20261129.326` is not a clean image. It fails about one leg in eight here and roughly one in four
+   per label-and-app cell; "installs 4 of 4 on .326" is true of a single run, not of the build.
+2. A single leg proves nothing on this image. Four repeats per cell is the smallest number that
+   separated a crash from a pass in this matrix, which is why the repeats exist.
