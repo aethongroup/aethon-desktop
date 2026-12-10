@@ -4,6 +4,7 @@
 const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
+const strings = require('./strings');
 const { spawn } = require('child_process');
 const files = require('./files');
 const send = require('./send');
@@ -61,7 +62,10 @@ async function run(step, deps, ctx) {
         // the screen at all - which is the one thing this app exists for. Install it here, once, saying so
         // before it starts: Windows shows its own consent prompt, and that prompt is the person's decision.
         if (deps.win.screen.installOcr) {
-          if (deps.emit) deps.emit({ v: 1, event: 'notice', code: 'ocr_installing', message_ar: 'حزمة OCR العربي مش متسطبة، فهضيفها دلوقتي. ويندوز هيفتح نافذة موافقة، والتسطيب بياخد دقيقة تقريبًا.' });
+          // In the person's own language: the card vocabulary carries ar and en, and the setting picks
+          // which. The sentence says what is about to happen, that Windows will ask, and what happens if
+          // he says no - a permission prompt with no stated alternative reads as a demand.
+          if (deps.emit) deps.emit({ v: 1, event: 'notice', code: 'ocr_installing', message_ar: strings.t('notice.ocr_installing', deps.lang), message: strings.t('notice.ocr_installing', deps.lang) });
           const ins = await deps.win.screen.installOcr('ar');
           if (ins && ins.ok) {
             const ocr2 = await deps.win.screen.ocr(cap.path, 'ar');
@@ -79,7 +83,9 @@ async function run(step, deps, ctx) {
               path: cap.path, elements: [], installed_ocr: true, ocr_reason: (ocr2 && ocr2.reason) || 'unknown'
             });
           }
-          return ok('حاولت أضيف حزمة OCR العربي ومقدرتش: ' + ((ins && (ins.reason || ins.elevation_error || ins.engine_error)) || 'سبب غير معروف') + '. مش هقدر أقرا الكلام العربي على الشاشة من غيرها.', {
+          // Declined, or the install failed: say so, say what that means, and let the rest of the task run.
+          if (deps.emit) deps.emit({ v: 1, event: 'notice', code: 'ocr_declined', message_ar: strings.t('notice.ocr_declined', deps.lang), message: strings.t('notice.ocr_declined', deps.lang) });
+          return ok(strings.t('notice.ocr_declined', deps.lang) + ' (' + ((ins && (ins.reason || ins.elevation_error || ins.engine_error)) || 'unknown') + ')', {
             path: cap.path, elements: [], installed_ocr: false, install_result: ins || null
           });
         }

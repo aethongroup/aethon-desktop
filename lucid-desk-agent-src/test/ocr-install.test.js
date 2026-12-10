@@ -49,12 +49,15 @@ test('an install that is refused says so and does not claim to have read anythin
     ocr: async () => ({ ok: false, reason: 'lang_unavailable', available: ['en-US'] }),
     installOcr: async () => ({ ok: false, reason: 'elevation_refused', elevation_error: 'The operation was canceled by the user.' })
   };
-  const { deps } = depsWith(screen);
+  const { deps, emitted } = depsWith(screen);
   const r = await executors.run(step, deps, {});
   assert.strictEqual(r.ok, true, 'the step itself did not fail: it captured the screen');
-  assert.match(r.summary_ar, /مقدرتش/, 'it says the install did not happen');
+  assert.match(r.summary_ar, /مش هضيف حزمة OCR العربي/, 'it says the pack was not added');
+  assert.match(r.summary_ar, /باقي المهمة شغالة عادي/, 'and says the rest of the task carries on');
   assert.match(r.summary_ar, /elevation_refused/, 'and names the reason');
   assert.strictEqual(r.data.installed_ocr, false);
+  const declined = emitted.find((e) => e.event === 'notice' && e.code === 'ocr_declined');
+  assert.ok(declined, 'the decline is said out loud, not left to the card to infer');
 });
 
 test('with no installer available the step reports the missing pack instead of inventing a read', async () => {
@@ -67,4 +70,20 @@ test('with no installer available the step reports the missing pack instead of i
   assert.match(r.summary_ar, /حزمة OCR العربي مش متسطبة/);
   assert.strictEqual(r.data.installed_ocr, undefined, 'nothing was installed');
   assert.ok(r.data.ocr_hint_ar, 'the hint naming the capability is still carried');
+});
+
+test('the notice follows the language setting, not a hard-coded Arabic', async () => {
+  const screen = {
+    capture: async () => ({ ok: true, path: 'C:\\Temp\\lucid-shot-4.png' }),
+    ocr: async () => ({ ok: false, reason: 'lang_unavailable', available: ['en-US'] }),
+    installOcr: async () => ({ ok: true, engine_lang: 'ar-SA' })
+  };
+  const { deps, emitted } = depsWith(screen);
+  deps.lang = 'en';
+  await executors.run(step, deps, {});
+  const notice = emitted.find((e) => e.event === 'notice' && e.code === 'ocr_installing');
+  assert.ok(notice, 'a notice is emitted');
+  assert.match(notice.message, /The Arabic OCR pack is not installed/, 'English when the setting is en');
+  assert.match(notice.message, /If you decline/, 'and it states what happens if he says no');
+  assert.ok(!/[\u0600-\u06FF]/.test(notice.message), 'no Arabic leaks into the English notice');
 });

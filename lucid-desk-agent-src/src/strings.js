@@ -33,7 +33,13 @@ const AR = {
 
   // Desktop footer: names exactly what is touched. The phone's sentence is not
   // inherited, because the desktop touches more than the phone does.
-  'card.foot': 'لا يُقرأ من الجهاز إلا الشاشة والحافظة والملفات التي تُطلب، ولا يُحفظ شيء ولا يُرسل. المهمة تفتح البرامج وتضغط وتكتب وتنقل الملفات وتحوِّلها، ولا ترسل إلى أحد ولا تصرف شيئاً قبل أن ترى الكلام وتوافق، ولا تكتب كلمة مرور. «إيقاف» ينهي المهمة من أي مكان، و«أوقِف التحكم بالكمبيوتر» يوقف البرنامج فلا يُقرأ شيء بعدها حتى تشغّله.'
+  'card.foot': 'لا يُقرأ من الجهاز إلا الشاشة والحافظة والملفات التي تُطلب، ولا يُحفظ شيء ولا يُرسل. المهمة تفتح البرامج وتضغط وتكتب وتنقل الملفات وتحوِّلها، ولا ترسل إلى أحد ولا تصرف شيئاً قبل أن ترى الكلام وتوافق، ولا تكتب كلمة مرور. «إيقاف» ينهي المهمة من أي مكان، و«أوقِف التحكم بالكمبيوتر» يوقف البرنامج فلا يُقرأ شيء بعدها حتى تشغّله.',
+
+  // The Arabic OCR pack is a Windows optional feature. The notice says what is about to happen, that
+  // Windows will ask, and what happens if the person says no - a prompt with no stated alternative reads
+  // as a demand. The declined line is the alternative, said plainly.
+  'notice.ocr_installing': 'حزمة OCR العربي مش متسطبة، فهضيفها دلوقتي. ويندوز هيفتح نافذة موافقة، والتسطيب بياخد دقيقة تقريبًا. لو رفضت، هقولك إني مش قادر أقرا الكلام العربي على الشاشة، وتكمل باقي المهمة عادي.',
+  'notice.ocr_declined': 'تمام، مش هضيف حزمة OCR العربي. مش هقدر أقرا الكلام العربي على الشاشة، وباقي المهمة شغالة عادي.',
 };
 
 const EN = {
@@ -63,7 +69,10 @@ const EN = {
   'card.answer.once': 'Allow once',
   'card.answer.always': 'Always',
 
-  'card.foot': 'Nothing is read from this machine except the screen, the clipboard and the files you ask for, and nothing is kept or sent. The task opens programs, clicks, types, moves and converts files; it sends nothing to anyone and spends nothing before you see the words and approve, and it never types a password. Stop ends the task from anywhere, and Turn computer control off stops the program so nothing is read again until you turn it on.'
+  'card.foot': 'Nothing is read from this machine except the screen, the clipboard and the files you ask for, and nothing is kept or sent. The task opens programs, clicks, types, moves and converts files; it sends nothing to anyone and spends nothing before you see the words and approve, and it never types a password. Stop ends the task from anywhere, and Turn computer control off stops the program so nothing is read again until you turn it on.',
+
+  'notice.ocr_installing': 'The Arabic OCR pack is not installed, so I am adding it now. Windows will ask for permission, and it takes about a minute. If you decline, I will say I cannot read Arabic text on the screen and carry on with the rest of the task.',
+  'notice.ocr_declined': 'Fine, I will not add the Arabic OCR pack. I cannot read Arabic text on the screen, and the rest of the task carries on.'
 };
 
 const LANGS = { ar: AR, en: EN };
