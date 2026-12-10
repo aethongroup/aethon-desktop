@@ -102,13 +102,56 @@ try {
   check(stuck(self).length === 0, 'the Browser opening the Browser settles instead of hanging', JSON.stringify(stuck(self)));
   check(self.some((w) => w.title === 'Browser' && /Start page/.test(w.body)), 'it lands on the start page, where a person can act');
 
+  // The failure branch has to be seen, not assumed. Force it: the address still resolves, but the app
+  // behind it cannot open (its render is removed on this page, which is the state a broken or missing app
+  // produces), so the launch lands no window and the page must say so with a way out - in both
+  // directions, because the card is the one thing a person reads when nothing else worked.
+  for (const lang of ['en', 'ar']) {
+    await p.evaluate((l) => { localStorage.setItem('omni.lang', l); }, lang);
+    await p.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+    await wait(2600);
+    await tapAt('button.app-icon', 0);
+    await wait(1200);
+    const typed = await p.evaluate(() => {
+      const apps = window.__omni && window.__omni.APPS;
+      if (!apps || !apps.files) return false;
+      delete apps.files.render;
+      const inp = document.querySelector('.window #b-addr');
+      if (!inp) return false;
+      inp.value = 'cortex://app/files';
+      const go = [...document.querySelectorAll('.window button')].find((b) => /Go|انتقال/.test(b.textContent || ''));
+      if (!go) return false;
+      go.click();
+      return true;
+    });
+    check(typed, lang + ': the failing launch could be set up');
+    await wait(4200);
+    const card = await p.evaluate(() => ({
+      body: (document.querySelector('.window .w-body')?.textContent || '').replace(/\s+/g, ' ').trim(),
+      retry: !!document.querySelector('.window #launch-retry'),
+      back: !!document.querySelector('.window #launch-back'),
+    }));
+    check(/Launch failed|فشل الإطلاق/.test(card.body), lang + ': a launch that lands no window says it failed', card.body.slice(0, 80));
+    check(!card.body.includes(OPENING), lang + ': and it is not left on the placeholder');
+    check(card.retry && card.back, lang + ': it offers Retry and Back');
+    const clicked = await p.evaluate(() => { const b = document.querySelector('.window #launch-retry'); if (!b) return false; b.click(); return true; });
+    await wait(4200);
+    const again = await p.evaluate(() => (document.querySelector('.window .w-body')?.textContent || '').replace(/\s+/g, ' ').trim());
+    check(clicked && /Launch failed|فشل الإطلاق/.test(again), lang + ': Retry tries again and settles again');
+    await p.evaluate(() => document.querySelector('.window #launch-back')?.click());
+    await wait(900);
+    const backHome = await p.evaluate(() => (document.querySelector('.window .w-body')?.textContent || '').replace(/\s+/g, ' ').trim());
+    check(/Start page|صفحة البداية/.test(backHome), lang + ': Back reaches the start page', backHome.slice(0, 60));
+    await p.evaluate(() => { localStorage.setItem('omni.lang', 'en'); });
+  }
+
   // And the shell still works afterwards: a tile opens and the window closes cleanly.
-  await p.evaluate(() => window.__omni.wm && [...document.querySelectorAll('.window')].forEach((w) => w.querySelector('.w-dots .w-close')?.click()));
-  await wait(400);
-  await tapAt('button.app-icon', 1);
-  await wait(1200);
+  await p.evaluate(() => [...document.querySelectorAll('.window')].forEach((w) => w.querySelector('.w-dots .w-close')?.click()));
+  await wait(1000);
+  const tile = await tapAt('button.app-icon', 0);
+  await wait(1400);
   const last = await windows();
-  check(last.length === 1 && !last[0].body.includes(OPENING), 'the shell still opens an app after all of it', JSON.stringify(last));
+  check(tile && last.length === 1 && !last[0].body.includes(OPENING), 'the shell still opens an app after all of it', JSON.stringify(last));
 } finally {
   await b.close();
   if (server) server.kill();
