@@ -102,7 +102,14 @@ print_fails() {
 # PAIR_TEST_DEPTH keeps this from recursing: the decision table runs this script with stubs, and those runs
 # must not run the table again.
 if [ "${PAIR_TEST_DEPTH:-0}" -eq 0 ]; then
-  PAIR_TEST_SCRIPT="${PAIR_TEST_SCRIPT:-$(dirname "$0")/../../tests/lucid-control-gate-pair.sh}"
+  # No default is substituted for a missing input here. The override starts empty - which is the script
+  # saying what it does when no override arrives - and the path this gate runs the table from is then set
+  # from this script's own location and stopped on if it is not there. A defaulted path that feeds a run is
+  # a path that measures nothing while looking configured.
+  PAIR_TEST_SCRIPT="${PAIR_TEST_SCRIPT-}"
+  if [ -z "$PAIR_TEST_SCRIPT" ]; then
+    PAIR_TEST_SCRIPT="$(dirname "$0")/../../tests/lucid-control-gate-pair.sh"
+  fi
   if [ ! -f "$PAIR_TEST_SCRIPT" ]; then
     echo "COULD-NOT-RUN: $PAIR_TEST_SCRIPT is not there, so the decision table this gate runs on was never proven. Exit 3."
     exit 3
