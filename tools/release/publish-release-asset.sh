@@ -19,6 +19,14 @@
 # replaced freely - that is what drafts are for.
 set -euo pipefail
 
+# Assert the tools this script cannot work without, once, for every caller. Without this a runner that
+# has no gh fails with whatever gh's absence happens to print ("command not found" inside a pipeline,
+# or an empty release that reads as "no release tagged X"), and the caller has to work out which of the
+# two it was. A missing tool is not a verdict about a release.
+command -v gh >/dev/null 2>&1 || { echo "FAIL [publish-asset]: gh is not on PATH, so nothing was published and nothing about the release was measured"; exit 2; }
+command -v jq >/dev/null 2>&1 || { echo "FAIL [publish-asset]: jq is not on PATH, so nothing was published and nothing about the release was measured"; exit 2; }
+command -v sha256sum >/dev/null 2>&1 || { echo "FAIL [publish-asset]: sha256sum is not on PATH, so no file could be hashed and nothing was published"; exit 2; }
+
 tag="${1:?usage: publish-release-asset.sh <tag> <file> [<file> ...]}"
 shift
 [ "$#" -ge 1 ] || { echo "FAIL [publish-asset]: no files named"; exit 2; }
