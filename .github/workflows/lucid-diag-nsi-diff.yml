@@ -77,21 +77,39 @@ jobs:
               if not os.path.exists(p):
                   return None, "no builder-debug.yml in " + outdir
               lines = open(p, encoding="utf-8", errors="replace").read().splitlines()
+              # DebugLogger.add("nsis.script", ...) stores a nested map, so the YAML is
+              #   nsis:
+              #     script: |
+              #       ...
+              # and the first attempt looked for a flat "nsis.script:" key and found nothing.
+              def take(j, parent_indent):
+                  block, indent = [], None
+                  for l2 in lines[j+1:]:
+                      if not l2.strip():
+                          block.append(""); continue
+                      cur = len(l2) - len(l2.lstrip())
+                      if indent is None:
+                          if cur <= parent_indent: return None
+                          indent = cur
+                      if cur < indent: break
+                      block.append(l2[indent:])
+                  while block and block[-1] == "": block.pop()
+                  return block
               for i, l in enumerate(lines):
-                  if re.match(r"^\s*nsis\.script\s*:", l):
-                      block, indent = [], None
-                      for l2 in lines[i+1:]:
-                          if not l2.strip():
-                              block.append(""); continue
-                          cur = len(l2) - len(l2.lstrip())
-                          if indent is None:
-                              if cur == 0: break
-                              indent = cur
-                          if cur < indent: break
-                          block.append(l2[indent:])
-                      while block and block[-1] == "": block.pop()
-                      return "\n".join(block) + "\n", "extracted %d lines" % len(block)
-              return None, "builder-debug.yml carries no nsis.script key"
+                  m = re.match(r"^(\s*)nsis\s*:\s*$", l)
+                  if not m:
+                      continue
+                  parent = len(m.group(1))
+                  for j in range(i+1, len(lines)):
+                      l2 = lines[j]
+                      if not l2.strip(): continue
+                      cur = len(l2) - len(l2.lstrip())
+                      if cur <= parent: break
+                      if re.match(r"^\s*script\s*:", l2):
+                          block = take(j, cur)
+                          if block is not None:
+                              return "\n".join(block) + "\n", "extracted %d lines" % len(block)
+              return None, "builder-debug.yml carries no nsis: script: block"
           ok = True
           got = {}
           for name, d in (("eon", sys.argv[1]), ("lucid", sys.argv[2])):
@@ -108,6 +126,9 @@ jobs:
           import difflib
           diff = list(difflib.unified_diff(a, b, "eon-shape/installer.nsi", "lucid-shape/installer.nsi", lineterm=""))
           print("--- script sizes: eon %d lines, lucid %d lines" % (len(a), len(b)))
+          for name, text in (("eon", got["eon"]), ("lucid", got["lucid"])):
+              inc = [l.strip() for l in text.splitlines() if l.strip().lower().startswith("!include")]
+              print("%s includes (%d): %s" % (name, len(inc), " | ".join(inc)))
           if not diff:
               print("DIFF EMPTY: the two generated scripts are identical, so the difference is in the app's own files, not the script")
           else:
