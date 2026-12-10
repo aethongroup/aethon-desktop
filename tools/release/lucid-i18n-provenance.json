@@ -1,37 +1,378 @@
 {
- "he-IL": {
+ "yi": {
+  "Offline: you can read your chats, but replies need internet.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Ask me anything: code, writing, analysis, translation. Or start here.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Build me a landing page": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Describe it and I will draw it": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Web": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Add provider keys (optional)": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Lucid reply language (98 languages)": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Lucid works on its own with no setup. This is optional and advanced: if you have a provider key, add it here as a backup. It stays on your device only.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Backup": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "by DATUM. Web 1.0, built from scratch.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Accounts: local on this device, not cloud.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Payments are not connected. These plans only set usage limits on this device. Nothing is ever charged.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Voice call": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Your name (optional)": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Playful orb": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Dark / light mode": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "tokens / month": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Lucid works with no keys on a free provider. If you have a key for another provider, add it here. It stays on your device only.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Context": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Lucid picks the best fit for each question and switches if a provider fails": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "The free provider works with no key. If you add a key, auto routing uses it first.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "No keys. Lucid is running on the free provider.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Key saved. Type a new one to change it": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "No browser storage space left": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Searching the web…": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Blocked. Change it from the lock icon in your browser address bar, then tap Refresh.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Could not speak the reply, read the text": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Sorry, image generation is busy right now. Try again in a moment.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Sound is blocked. Tap the screen and try again": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
   "Code Canvas": {
    "source": "machine",
-   "route": "m2m",
-   "model": "m2m100",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Full backup": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "New project name": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Wireframe": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Mini games": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  },
+  "Small offline games that run inside the app.": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10",
+   "added": true
+  }
+ },
+ "ug-CN": {
+  "Model": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "General": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Mode": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Erase": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Attach": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Playful orb": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Pulse": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Orbit": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "tokens": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Pinned": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Pin": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Unpin": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Split": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Projects": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Audio": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   },
   "Reflex": {
    "source": "machine",
-   "route": "m2m",
-   "model": "m2m100",
-   "at": "2026-12-10"
-  }
- },
- "gu-IN": {
-  "Reflex": {
-   "source": "machine",
-   "route": "m2m",
-   "model": "m2m100",
-   "at": "2026-12-10"
-  }
- },
- "mr-IN": {
-  "Code Canvas": {
-   "source": "machine",
-   "route": "m2m",
-   "model": "m2m100",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   },
-  "Reflex": {
+  "Knot": {
    "source": "machine",
-   "route": "m2m",
-   "model": "m2m100",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Cube": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  }
