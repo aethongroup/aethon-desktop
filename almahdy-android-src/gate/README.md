@@ -1,5 +1,7 @@
 # Opening screen gate
 
+**The rules that are true of every gate live in [`gate-common/gate-rules.md`](../../gate-common/gate-rules.md).** This file keeps only what is specific to the Al-Mahdi opening-screen gate.
+
 One screen before the app, photographed from the app's own cold start.
 
 ## What the mark size is, and what it is not

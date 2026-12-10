@@ -1,5 +1,7 @@
 # Writing a gate
 
+**The rules that are true of every gate live in [`gate-common/gate-rules.md`](../../../gate-common/gate-rules.md).** This file keeps only what is specific to the release and device gates in this tree.
+
 Rules for the scripts in this tree that put a build on a device and judge it. They exist because each
 one of them has been broken in the same three ways, and every break printed a verdict the run had not
 earned.

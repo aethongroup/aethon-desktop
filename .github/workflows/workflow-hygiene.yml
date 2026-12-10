@@ -474,3 +474,17 @@ jobs:
         run: python3 tools/ci/lint-powershell-casts.py --self-test
       - name: Every cast in a command argument carries its own parentheses
         run: python3 tools/ci/lint-powershell-casts.py
+
+  # Five lanes kept five copies of the gate rules, and on 2026-12-10 that meant a rule that fired in
+  # one lane did not fire in the next: the same defect was found in three trees within an hour, and two
+  # rows were still open at the end of it (almahdy absent-input, nur defaulted-inputs). The rules now
+  # live in gate-common/gate-rules.md and each lane README points at it. This job reports which lane
+  # READMEs still restate a rule of their own, so a copy that drifts is visible instead of silent.
+  gate-rules:
+    name: The gate rules live in one file, and a lane that keeps its own copy says so
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Which lane READMEs still restate a rule of their own
+        run: python3 tools/ci/lint-gate-rules.py
