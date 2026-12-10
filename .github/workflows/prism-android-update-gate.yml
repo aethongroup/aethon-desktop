@@ -91,15 +91,11 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          # The body is a script so errexit is real: this runner gives every line of a
+          # script: block its own sh -c, which made the set -e that used to open this block
+          # inert. See tools/release/gate/README.md section 3.
           script: |
-            set -e
-            python3 -m pip install --quiet websocket-client
-            adb install -r old/*.apk
-            python3 tools/device/update_check.py plant | tee update.txt
-            adb install -r new/*.apk 2>&1 | tee -a update.txt
-            grep -q '^Success' update.txt
-            python3 tools/device/update_check.py verify | tee -a update.txt
-            grep -qF "VERDICT PASS update" update.txt
+            bash tools/device/prism_update_check_run.sh
 
       - uses: actions/upload-artifact@v4
         if: always()
