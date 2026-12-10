@@ -8,6 +8,14 @@
 // can tell. Shona, Kurdish and Kyrgyz failed this way at a hundred percent; a sample of twenty costs
 // twenty calls instead of three hundred writes and a revert.
 //
+// The threshold, set by the owner: fifteen answered of twenty. Under fifteen the verdict is
+// CANNOT TELL - the locale is skipped and the state is printed as loudly as fill or skip, with the
+// answer count that produced it, because a verdict nobody can see becomes a pass in the next summary.
+//
+// What this is not: a proof. Latin looked clean on the sample and then invented 45 of 45 across its
+// full set. The pre-check saves work; the full-run revert is the real gate. If a locale passes here and
+// the full run reverts it, the full run wins and the locale is recorded unreliable.
+//
 // The skip list is a deliverable: it is the honest answer to "which of the 98 are translated and which
 // are English because we could not do them properly".
 //
@@ -44,14 +52,16 @@ for (const code of locales) {
   const answered = res.filter((x) => x.out);
   const invented = (j.short_label_path || []).filter((e) => !sharesSense(e.in, e.back));
   const drift = answered.length ? invented.length / answered.length : 0;
-  const skip = drift > 1 / 3;
-  report.push({ locale: code, sampled: sample.length, answered: answered.length, invented: invented.length, drift: Number(drift.toFixed(2)), state: skip ? 'SKIP - unreliable on this route' : 'fill', examples: invented.slice(0, 3).map((e) => `${e.in} -> ${e.out} (back: ${e.back})`) });
+  const MIN_ANSWERED = 15;
+  const state = answered.length < MIN_ANSWERED ? 'CANNOT TELL - too few answers to judge' : (drift > 1 / 3 ? 'SKIP - unreliable on this route' : 'fill');
+  report.push({ locale: code, sampled: sample.length, answered: answered.length, invented: invented.length, drift: Number(drift.toFixed(2)), state, examples: invented.slice(0, 3).map((e) => `${e.in} -> ${e.out} (back: ${e.back})`) });
 }
 for (const r of report) {
-  if (r.state === 'fill' || r.state.startsWith('SKIP')) console.log(`${r.locale.padEnd(4)} ${String(r.answered).padStart(2)}/${r.sampled} answered, ${r.invented} invented (${Math.round(r.drift * 100)}%) -> ${r.state}`);
+  if (r.sampled) console.log(`${r.locale.padEnd(4)} ${String(r.answered).padStart(2)}/${r.sampled} answered, ${r.invented} invented (${Math.round(r.drift * 100)}%) -> ${r.state}`);
   else console.log(`${r.locale.padEnd(4)} ${r.state}`);
   for (const e of r.examples || []) console.log(`     ${e}`);
 }
 fs.writeFileSync('/tmp/precheck.json', JSON.stringify(report, null, 1));
 console.log(`\nfill: ${report.filter((r) => r.state === 'fill').map((r) => r.locale).join(' ') || 'none'}`);
 console.log(`skip: ${report.filter((r) => r.state.startsWith('SKIP')).map((r) => r.locale).join(' ') || 'none'}`);
+console.log(`cannot tell: ${report.filter((r) => r.state.startsWith('CANNOT')).map((r) => `${r.locale} (${r.answered}/${r.sampled} answered)`).join(' ') || 'none'}`);
