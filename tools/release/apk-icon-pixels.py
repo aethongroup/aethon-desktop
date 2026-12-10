@@ -122,10 +122,28 @@ def main():
     if (wa, ha) != (wb, hb):
         print("DIFFERENT: the shipped bitmap is %dx%d and the artwork is %dx%d" % (wa, ha, wb, hb))
         return 1
-    bad = sum(1 for y in range(ha) for x in range(0, wa * 4, 4) if ra[y][x:x + 4] != rb[y][x:x + 4])
+    # AAPT2 zeroes the RGB channels of a fully transparent pixel, so a picture can be identical to the
+    # eye and still differ in those bytes (measured on STASH 1.0.13: 9 of 10 bitmaps "differed", and every
+    # differing pixel had alpha 0 on both sides). Those pixels are counted and reported, but they are not
+    # a difference in the artwork. A pixel that is visible on either side must match exactly.
+    bad = 0
+    invisible = 0
+    for y in range(ha):
+        row_a, row_b = ra[y], rb[y]
+        for x in range(0, wa * 4, 4):
+            pa, pb = row_a[x:x + 4], row_b[x:x + 4]
+            if pa == pb:
+                continue
+            if pa[3] == 0 and pb[3] == 0:
+                invisible += 1
+                continue
+            bad += 1
     if bad:
-        print("DIFFERENT: %d of %d pixels differ" % (bad, wa * ha))
+        print("DIFFERENT: %d of %d pixels differ where they are visible" % (bad, wa * ha))
         return 1
+    if invisible:
+        print("SAME: every visible pixel matches the artwork (%d fully transparent pixels differ only in RGB, which AAPT2 zeroes and nobody can see)" % invisible)
+        return 0
     print("SAME: every one of %d pixels matches the artwork" % (wa * ha))
     return 0
 
