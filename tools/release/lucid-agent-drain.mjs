@@ -77,8 +77,13 @@ async function main() {
   // future "unknown op reports ok" from passing unseen.
   const unknown = await ev('window.aethonDesktop.agent.request("lucid_op_that_does_not_exist", {}, 2500)');
   out('unknown op answered with: ' + JSON.stringify(unknown));
-  if (!unknown || unknown.ok !== false || unknown.reason !== 'timeout' || unknown.op !== 'lucid_op_that_does_not_exist') {
-    out('FAIL: an op the agent does not know did not come back as a named timeout: ' + JSON.stringify(unknown));
+  // Either shape is honest as long as it is not a success: this agent replies {result:{accepted:false,
+  // error:'unknown_op', op:<the op>}} (run 48575486575), and a client that waits for an event instead
+  // reports a timeout naming the op. What must never happen is ok:true for a command nothing did.
+  const namedByRefusal = unknown && unknown.result && unknown.result.accepted === false && unknown.result.op === 'lucid_op_that_does_not_exist';
+  const namedByTimeout = unknown && unknown.reason === 'timeout' && unknown.op === 'lucid_op_that_does_not_exist';
+  if (!unknown || unknown.ok !== false || !(namedByRefusal || namedByTimeout)) {
+    out('FAIL: an op the agent does not know came back as ' + JSON.stringify(unknown) + ', and a command nothing did must not report success');
     return 1;
   }
 

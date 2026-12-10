@@ -91,3 +91,20 @@ test('a task is answered by its plan, and every event is offered to the caller',
   assert.strictEqual(r.planId, 'p1');
   assert.deepStrictEqual(seen, ['state', 'plan'], 'the renderer must see the steps, not only the answer');
 });
+
+test('a refusal envelope is an answer, and it is not a success', async () => {
+  // The agent answers an op it cannot do with {result:{accepted:false,error:'unknown_op',op}}, carrying
+  // the id. That is a reply, so it must resolve rather than time out, and it must resolve as ok:false -
+  // a command nothing did reporting success is the defect this client exists to prevent.
+  const agent = fakeAgent((msg, send) => {
+    send({ id: msg.id, result: { accepted: false, error: 'unknown_op', op: msg.op } });
+  });
+  await agent.listen();
+  const client = createAgentClient({ pipe: agent.pipe, entry: '/nonexistent' });
+  await client.start().catch(() => {});
+  const r = await client.request('lucid_op_that_does_not_exist', {}, 3000);
+  client.stop(); agent.close();
+  assert.strictEqual(r.ok, false, 'a refusal must not report success: ' + JSON.stringify(r));
+  assert.strictEqual(r.result.error, 'unknown_op');
+  assert.strictEqual(r.result.op, 'lucid_op_that_does_not_exist');
+});

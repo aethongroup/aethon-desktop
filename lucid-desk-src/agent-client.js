@@ -104,7 +104,11 @@ function createAgentClient(opts) {
               if (!w.answers || w.answers.indexOf(msg.event) >= 0) {
                 waiting.delete(wid);
                 clearTimeout(w.timer);
-                w.resolve(Object.assign({ ok: msg.event !== 'error' }, msg));
+                // A refusal is an answer, not a success: the agent replies to an op it cannot do with
+                // {result:{accepted:false,error:'unknown_op'}}, and calling that ok would be the silent
+                // success this client exists to avoid (run 48575486575).
+                const refused = msg.event === 'error' || (msg.result && msg.result.accepted === false);
+                w.resolve(Object.assign({ ok: !refused }, msg));
                 break;
               }
             }
