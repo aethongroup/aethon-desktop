@@ -568,7 +568,7 @@ jobs:
         if: ${{ inputs.publish == 'true' }}
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           if [ "${{ steps.build.outputs.signed }}" != "release" ]; then
@@ -680,7 +680,7 @@ jobs:
       - name: Promote the draft, then prove the public file is the built file
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           # Read the tag back before it becomes public: a promoted release whose tag names a commit nobody

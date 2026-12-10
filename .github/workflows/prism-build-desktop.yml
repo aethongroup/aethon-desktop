@@ -42,6 +42,11 @@ on:
         description: Version the app must report (package.json version)
         required: false
         type: string
+      allow_missing_mac:
+        description: "Manual runs only. 'true' lets the release publish Windows and Linux when the macOS leg did not build (for example no macOS runner was available). The release then carries no Mac installer and says so, and both Mac routes keep answering the previous release. Anything else requires all three platforms."
+        required: false
+        default: 'false'
+        type: string
       publish:
         description: "Attach the built installers to the release. true publishes, false keeps them as artifacts only."
         required: false
@@ -61,7 +66,7 @@ jobs:
         id: r
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT: ${{ github.event_name }}
           REL_TAG: ${{ github.event.release.tag_name }}
         run: |
@@ -402,7 +407,7 @@ jobs:
           retention-days: 3
   publish:
     needs: [prepare, build, resolve]
-    if: ${{ (inputs.publish || needs.resolve.outputs.publish) == 'true' }}
+    if: ${{ always() && needs.prepare.result == 'success' && (inputs.publish || needs.resolve.outputs.publish) == 'true' && (needs.build.result == 'success' || inputs.allow_missing_mac == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -410,10 +415,22 @@ jobs:
           pattern: PRISM-desktop-*
           merge-multiple: true
           path: out
+      - name: Say which platforms this release carries
+        shell: bash
+        run: |
+          set -e
+          ls out | grep -qE '\.exe$' || { echo "FAIL: no Windows installer was built, so there is nothing to publish for Windows"; exit 1; }
+          ls out | grep -qE '\.AppImage$' || { echo "FAIL: no Linux installer was built, so there is nothing to publish for Linux"; exit 1; }
+          if ls out | grep -qE '\.dmg$'; then
+            echo "all three platforms built"
+          else
+            test "${{ inputs.allow_missing_mac }}" = "true" || { echo "FAIL: the macOS build is missing and this run was not told to publish without it"; exit 1; }
+            echo "::warning::MAC NOT BUILT: this release has Windows and Linux only. Both Mac routes (arm64 and x64) keep answering the previous release until a Mac build is published."
+          fi
       - name: Attach, then read the published files back
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           # Each platform job writes its own SHA256SUMS.txt over its own output, and merging the
@@ -480,7 +497,7 @@ jobs:
       - name: Publish the web build the download router reads
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           # The router resolves prism/web by the tag prefix prism-web-v, and no such tag existed, so the web
