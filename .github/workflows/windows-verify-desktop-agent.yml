@@ -147,6 +147,12 @@ jobs:
             $verdict, '')
           Write-Output ($md -join "`n")
           if ($env:GITHUB_STEP_SUMMARY) { Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ($md -join "`n") -Encoding utf8 }
+          # An annotation is the only part of this step a reader without a login
+          # can see: the job page shows annotations, and the summary body does not
+          # come back to an unauthenticated reader at all. One line, so the four
+          # answers can be read from outside the org.
+          $annotation = 'attempted: ' + ($tried -join '; ') + ' | before: ' + $inventory + ' | after: ' + $inventoryAfter + ' | restart: ' + $restartText + ' | engine: ' + ($langs -join ', ') + ' | create_ar: ' + $createAr
+          Write-Output ('::notice title=OCR verdict::' + $verdict + ' || ' + $annotation)
           # The step's own claim is what it verified. It is best effort, so a pack
           # that will not install does not colour the build - but it may not report
           # success either, and continue-on-error keeps the job green while this
