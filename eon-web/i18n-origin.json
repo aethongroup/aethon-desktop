@@ -6,5 +6,37 @@
   "method": "same window.EONTR pack format and the same English-source key space, so the Android packs are the web packs. Files copied unchanged; ar.js was already here.",
   "state": "machine-made, unverified. English slots remain where the Android pack leaves the source string: 187 slots across 42 locales, worst zh-TW 46, my 13, sd 5, lo 5, dv 5, sr 4.",
   "note": "Before this, eon-web offered 97 locales with one pack behind them (ar), so 96 locales rendered English with no pack at all. The web picker is unchanged: 97 offered, 97 packs."
+ },
+ "ios_build_string_fill": {
+  "date": "2026-12-10",
+  "key": "No iOS build yet - see all platforms",
+  "method": "worker route /translate-instruct (llama-3.3-70b), guard v4: a value is accepted only if it is not a fragment of the English sentence",
+  "filled": 17,
+  "locales_filled": [
+   "de",
+   "ha",
+   "id",
+   "it",
+   "jv",
+   "lb",
+   "ms",
+   "pl",
+   "pt",
+   "sk",
+   "sl",
+   "so",
+   "su",
+   "vi",
+   "xh",
+   "yo",
+   "zu"
+  ],
+  "kept_english": [
+   "cy",
+   "mk",
+   "ne"
+  ],
+  "why_english_kept": "the m2m100 route returns the first half of this sentence untranslated and the instruct route was refused by its own back-translation gate for these three, so they keep the whole English sentence rather than half of one",
+  "state": "machine-made, unverified by a native reader"
  }
 }
