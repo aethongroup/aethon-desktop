@@ -19,6 +19,10 @@ import sys
 import xml.etree.ElementTree as ET
 
 PLAY_WORDS = ("play", "استمع", "تشغيل", "سماع", "▶", "ابدأ")
+# A dismissive control is never the thing to open. On 10 Dec the drive tapped a node labelled "Close"
+# as the first story card, so nothing opened, the audio probe never fired and the row reported NOT
+# MEASURED for a page that was fine - a chooser that picks the way out of the page is not a chooser.
+DISMISS_WORDS = ("close", "إغلاق", "اغلاق", "cancel", "إلغاء", "الغاء", "×", "✕", "x")
 
 
 def parse(path):
@@ -75,6 +79,7 @@ def first_card(nodes, height):
         n
         for n in nodes
         if n["text"] and in_body(n, height) and not n["class"].endswith("EditText")
+        and n["text"].strip().lower() not in DISMISS_WORDS
     ]
     if not candidates:
         return None

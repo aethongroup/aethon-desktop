@@ -202,11 +202,11 @@ if [ -z "$AUDIO" ]; then
   dump_ui ev/audio-home.xml
   CARD=$(python3 nur-android-src/gate/screen.py --first-card ev/audio-home.xml 2>/dev/null)
   if [ -n "$CARD" ]; then
-    set -- $CARD; echo "    opening the card at $1,$2 (\"$3\")"; adb shell input tap "$1" "$2"; sleep 5
+    set -- $CARD; echo "    opening the card at $1,$2 (\"${3:-no label}\")"; adb shell input tap "$1" "$2"; sleep 5
     dump_ui ev/audio-story.xml
     PLAY=$(python3 nur-android-src/gate/screen.py --play ev/audio-story.xml 2>/dev/null)
     if [ -n "$PLAY" ]; then
-      set -- $PLAY; echo "    pressing play at $1,$2 (\"$3\")"; adb shell input tap "$1" "$2"
+      set -- $PLAY; echo "    pressing play at $1,$2 (\"${3:-no label}\")"; adb shell input tap "$1" "$2"
     else
       echo "    no play control was found in ev/audio-story.xml"
     fi
