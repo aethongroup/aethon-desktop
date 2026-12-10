@@ -484,3 +484,31 @@ his role and permissions and those arrive with the state.
 Measured in headless Chrome at 390x844 against the mock worker, cold profile, state held back
 1500 ms, four launches: first paint 108 / 208 / 144 / 188 ms, shell marker 195 / 244 / 196 / 223 ms
 (+87 / +36 / +52 / +35 ms after paint), data marker 1701 / 1691 / 1724 / 1672 ms.
+
+## Rule twelve: every row names the evidence it read, and a row without it is refused
+
+A row's sentence says what it concluded. It did not say, per row, which of the things it depends on
+were actually read and which were refused - so a row that had read nothing looked exactly like a row
+that had read everything, and the reader had to reconstruct it from the echoes above.
+
+Every row now prints its inputs first, in one bracket:
+
+    PASS: [launch log: read] the opening ended on the page's own word: it said its shell was up at ...
+    COULD-NOT-MEASURE: [strip frames: refused, launch log: read] the strip came back ...
+
+- The bracket comes from `inp`, one `name:state` pair per input, in the order the row used them. The
+  state is `read` or `refused` and nothing else; anything else prints as `?state?` rather than passing
+  through as if it were a state.
+- `row STATE INPUTS text` takes the bracket as its second argument. A row called without one prints
+  no row, registers a red naming what it was called with, and says so on stderr. It cannot be
+  forgotten quietly.
+- Long lists are named by group (`cold launch readings`, `second strip`, `hand-over frames`), because
+  the summary prints every row's bracket and the summary has to stay readable.
+- `tests/row-inputs-test.sh` proves both directions: a row with a bracket prints and registers it, a
+  row without one is refused, an unknown state is marked, and a static count catches any new row that
+  arrives without a bracket (92 of 92 today).
+
+And the rule that goes with it: a repair is a change, and a change needs the same proof as the
+original. A row rebuilt to fix a fault is judged by the same test as the row that was written the
+first time - both directions, on planted evidence - not by the fact that it was written to fix
+something.

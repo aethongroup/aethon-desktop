@@ -12,8 +12,8 @@ mkdir -p ev
 ROWS=/tmp/gate-rows.txt
 : > "$ROWS"
 stop() {  # stop <reason> - the suite cannot continue this early, and says so as a row
-  printf 'COULD-NOT-RUN|the suite cannot continue: %s\n' "$1" >> "$ROWS"
-  echo "COULD-NOT-RUN: the suite cannot continue: $1"
+  printf "COULD-NOT-RUN|[the suite's own precondition: read] the suite cannot continue: %s\n" "$1" >> "$ROWS"
+  echo "COULD-NOT-RUN: [the suite's own precondition: read] the suite cannot continue: $1"
   exit 3
 }
 
@@ -81,7 +81,7 @@ settled_read() {  # settled_read <tries> <what this reading is for> <command...>
   echo "settled read: no two of $tries readings agreed, so nothing here is the state" >&2
   # >&2: the caller captures this function's stdout as the reading, and the row's own line must not
   # become part of the value. It is still printed, in the log, and it is already in the register.
-  row COULD-NOT-MEASURE "$what: no two of $tries readings agreed - every reading is printed above - so the device would not hold still, nothing was read, and nothing that depends on this reading was judged" >&2
+  row COULD-NOT-MEASURE "$(inp "device readings:refused")" "$what: no two of $tries readings agreed - every reading is printed above - so the device would not hold still, nothing was read, and nothing that depends on this reading was judged" >&2
   printf '%s\n' "$cur"
   return 3
 }
@@ -212,11 +212,34 @@ dump_diagnostics() {
 # one thing failed or eleven did (run 48436861578: red at the fade row, no VERDICT line at all).
 VERDICT_PRINTED=0
 VERDICT_STATE=""
-row() {  # row STATE text - prints the row and records it
-  local state=$1
-  shift
-  printf '%s|%s\n' "$state" "$*" >> "$ROWS"
-  echo "$state: $*"
+# The inputs a row read, named beside it, in the order the row used them: "[strip frames: refused,
+# launch log: read]". A row says read or refused for each input it names, and nothing else - a third
+# word would be a row inventing a state for its own evidence.
+inp() {  # inp NAME:STATE ... -> the bracket a row prints before its sentence
+  local out="" pair name state
+  for pair in "$@"; do
+    name=${pair%:*}; state=${pair##*:}
+    case "$state" in
+      read|refused) ;;
+      *) state="?$state? (a row must say read or refused)" ;;
+    esac
+    if [ -z "$out" ]; then out="$name: $state"; else out="$out, $name: $state"; fi
+  done
+  printf '[%s]' "$out"
+}
+row() {  # row STATE INPUTS text - prints the row and records it; INPUTS is the bracket from inp()
+  local state=$1 inputs=$2
+  shift 2
+  # A row that does not name its evidence is not printed as a row: it is registered as a red and
+  # said out loud, because the whole point of the bracket is that no row can quietly have none.
+  case "$inputs" in
+    \[*\]) ;;
+    *) echo "row(): '$state' was called without an inputs bracket (got '$inputs'); a row must name the evidence it read" >&2
+       printf 'FAIL|the gate called row() without an inputs bracket for: %s\n' "$*" >> "$ROWS"
+       return 1 ;;
+  esac
+  printf '%s|%s %s\n' "$state" "$inputs" "$*" >> "$ROWS"
+  echo "$state: $inputs $*"
 }
 
 # The verdict is printed once, on whatever path the run leaves by, including the paths that exit from
@@ -322,7 +345,7 @@ fail() {  # record the red and carry on: one red row must not hide the rows behi
   # two rows included - was never judged, because this function exited. A suite that a single
   # unrelated failure can blind is measuring the order of its rows, not the app. So a red is a row
   # here and the run carries on to the end; the verdict and the exit belong at the end of the file.
-  row FAIL "$1"
+  row FAIL "$(inp "the check's reading:read")" "$1"
   dump_diagnostics
   FAILED=$((FAILED + 1))
 }
@@ -331,7 +354,7 @@ fatal() {  # a row that genuinely cannot continue the suite, and says so in its 
   # Everything after this would be a row measured on a machine that is not running the app, so it
   # stops - but as a registered row carrying its reason, never as a bare exit that leaves the counts
   # describing a run that never happened.
-  row COULD-NOT-RUN "the suite cannot continue: $1"
+  row COULD-NOT-RUN "$(inp "the suite's precondition:read")" "the suite cannot continue: $1"
   dump_diagnostics
   # Could not run, not failed: the row above names what stopped it, and no check was reached that
   # could have failed. Exit 3 is the code this workflow already reads as could-not-run.
@@ -403,7 +426,7 @@ adb uninstall "$PKG" >/dev/null 2>&1 || true
 # over it with no uninstall in between, and read the versionCode the device reports after each.
 UPGRADE_PROOF=${UPGRADE_PROOF:?this gate needs UPGRADE_PROOF - 1 to prove the upgrade path, 0 for a control run that installs this build clean}
 if [ "$UPGRADE_PROOF" = 0 ]; then
-  row COULD-NOT-MEASURE "the upgrade path was skipped by this dispatch (control run): this build was installed clean, so the upgrade path was not measured"
+  row COULD-NOT-MEASURE "$(inp "upgrade proof switch:read")" "the upgrade path was skipped by this dispatch (control run): this build was installed clean, so the upgrade path was not measured"
   adb install -r "$APK" || fatal "this build will not install"
 else
   : "${GITHUB_REPOSITORY:?this gate needs GITHUB_REPOSITORY - the repository whose releases hold the previous build}"
@@ -423,7 +446,7 @@ else
   echo "upgrade path: installed after the upgrade, versionCode=$AFTER"
   [ "$AFTER" = "${VCODE:?this gate needs VCODE - the versionCode this APK must carry}" ] || fatal "after the upgrade the device reports versionCode=$AFTER, not $VCODE"
   [ "$AFTER" -gt "$BEFORE" ] || fatal "this build ($AFTER) is not higher than the previous one ($BEFORE), so a phone would refuse it"
-  row PASS "the upgrade path installs over $PREV_VER and the device reports versionCode=$AFTER"
+  row PASS "$(inp "versionCode before:read", "versionCode after:read")" "the upgrade path installs over $PREV_VER and the device reports versionCode=$AFTER"
 fi
 
 # A first-launch proof needs a package with nothing left over from the install steps above, so the
@@ -464,7 +487,7 @@ if [ "$GATE_ONLY" = "content-ready" ]; then
   adb shell pm grant "$PKG" android.permission.RECORD_AUDIO >/dev/null 2>&1 || true
   echo "GATE_ONLY=content-ready: both grants asserted with pm grant, so no dialog stands over the page:"
   adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -E 'android\.permission\.(CAMERA|RECORD_AUDIO): granted=' | sed 's/^/  /' || true
-  row PASS "GATE_ONLY=content-ready: the two grants were asserted with pm grant and no dialog was left over the page, so the opening's launches below run with nothing else on the device"
+  row PASS "$(inp "grant dump:read")" "GATE_ONLY=content-ready: the two grants were asserted with pm grant and no dialog was left over the page, so the opening's launches below run with nothing else on the device"
 else
 echo "--- cold start, with the back-button probe armed"
 adb logcat -c >/dev/null 2>&1 || true
@@ -616,7 +639,7 @@ FRAME_LAUNCH_LABEL="the first launch (cold, the page's own signal live)" \
 STRIP_NOTE=""
 if [ "$FRAME_RC" = "3" ]; then
   STRIP_NOTE="the strip came back could-not-measure (frames.py exit 3): a reading it needs would not settle, and its own COULD-NOT-MEASURE line above names which one and prints every reading it had"
-  row COULD-NOT-MEASURE "$STRIP_NOTE"
+  row COULD-NOT-MEASURE "$(inp "strip frames:refused")" "$STRIP_NOTE"
 elif [ "$FRAME_RC" = "4" ]; then
   if quarantine_allowed; then
     QUARANTINE=1
@@ -692,7 +715,7 @@ STRIP_FRAMES=$(ls /tmp/frames/*.png 2>/dev/null | wc -l | tr -d ' ' || true)
 # measurement: a strip that captured nothing says nothing about the cold start. Reported as not measured
 # (exit 3, the convention the verdict already uses) rather than handed to the verdict as a fast start.
 if [ -z "$STRIP_FRAMES" ] || [ "$STRIP_FRAMES" = "0" ]; then
-  row COULD-NOT-RUN "the strip captured no frames in /tmp/frames, so the cold-start verdict has nothing to judge"
+  row COULD-NOT-RUN "$(inp "strip frames:refused")" "the strip captured no frames in /tmp/frames, so the cold-start verdict has nothing to judge"
 fi
 STRIP_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/null || true)
 echo "--- cold start, measured on the app's own main thread"
@@ -711,7 +734,7 @@ case "$CS_RC" in
      else
        fail "the app's main thread was blocked past the ${COLDSTART_CEILING_MS:-4000} ms ceiling and the previous run was quarantined too, so this one is not quarantined"
      fi ;;
-  *) row COULD-NOT-RUN "the cold-start verdict had no main-thread number, so nothing was judged" ;;
+  *) row COULD-NOT-RUN "$(inp "strip frames:read", "main-thread number:refused")" "the cold-start verdict had no main-thread number, so nothing was judged" ;;
 esac
 
 # First launch: everything the app uses, asked once, with an Arabic reason.
@@ -758,7 +781,7 @@ if grep -q "permissions=asking on first launch" /tmp/almahdy-perm-log.txt; then
   ASKED=yes
 else
   ASKED=no
-  row COULD-NOT-MEASURE "the app's own log carries no 'permissions=asking on first launch' line, so the request was not observed; that is the log read failing, not the app staying silent, and it is not a pass"
+  row COULD-NOT-MEASURE "$(inp "app log:refused")" "the app's own log carries no 'permissions=asking on first launch' line, so the request was not observed; that is the log read failing, not the app staying silent, and it is not a pass"
 fi
 # He asked for Android's own dialogs when he opens the app, not a card of ours
 # listing what it wants. So this proof has two halves: the app asked, and what
@@ -833,17 +856,17 @@ adb pull /sdcard/almahdy-perm-system.png ev/almahdy-3-permission-system.png || t
 echo "--- the system's own record of the two permissions"
 adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -E 'android\.permission\.(CAMERA|RECORD_AUDIO): granted=' | head -4 || true
 if [ "$GRANTED" = yes ]; then
-  row PASS "first launch asked for the camera and the microphone and the system holds both grants (dumpsys, not a screen dump)"
+  row PASS "$(inp "app log:read", "grant dump:read")" "first launch asked for the camera and the microphone and the system holds both grants (dumpsys, not a screen dump)"
   echo "--- first-launch dialogs photographed before answering: $DIALOG_SHOTS"
   if [ "$DIALOG_SHOTS" -lt 2 ]; then
-    row COULD-NOT-MEASURE "only $DIALOG_SHOTS of the two first-launch dialogs was photographed, so the other has no picture"
+    row COULD-NOT-MEASURE "$(inp "dialog screenshots:refused")" "only $DIALOG_SHOTS of the two first-launch dialogs was photographed, so the other has no picture"
   fi
 elif [ "$GRANTED" = unsettled ]; then
   # The permission dump never held still, so settled_read already registered the could-not-measure row.
   # Falling through to the branch below would call that "not granted", which is a different claim.
   echo "--- the grants were not judged: the permission dump never settled"
 elif [ "$DIALOG_SEEN" = no ]; then
-  row COULD-NOT-MEASURE "the app asked (its own log says so) and no system dialog was on screen in 60 s, and the system reports neither permission granted - there was nothing to answer, so the dialogs are unproven on this run rather than failed"
+  row COULD-NOT-MEASURE "$(inp "app log:read", "grant dump:read", "dialog screenshots:refused")" "the app asked (its own log says so) and no system dialog was on screen in 60 s, and the system reports neither permission granted - there was nothing to answer, so the dialogs are unproven on this run rather than failed"
 else
   adb shell rm -f /sdcard/perm2.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/perm2.xml >/dev/null 2>&1 || true
@@ -926,26 +949,26 @@ fi
 if [ "$(anr_state)" = "UNREAD" ]; then
   # Not a default and not a pass: nothing read this launch's ANR state, so "no ANR" is a value this
   # row would be inventing. Run 48469486656 is why the state exists at all.
-  row COULD-NOT-MEASURE "the opening: whether this launch raised an ANR was never read (anr_check set nothing), so the numbers above come from a launch whose ANR state is unknown and none of them is judged"
+  row COULD-NOT-MEASURE "$(inp "launch log:read", "ANR state:refused")" "the opening: whether this launch raised an ANR was never read (anr_check set nothing), so the numbers above come from a launch whose ANR state is unknown and none of them is judged"
 elif [ "$(anr_state)" = "VOIDS" ]; then
   # The rule, one level up from the strip cadence: a device that was not responding did not measure
   # a launch. Run 48469486656 raised an ANR at 04:11:04.724 inside the strip's window and this row
   # came back FAIL at 3857 ms, which read as the page's signal never arriving.
-  row COULD-NOT-MEASURE "the opening: the app raised an ANR while the strip was loading the device (its time and the window it fell in are above), so this launch was not measured - the page's paint, its content signal and the reveal are printed above and none of them is judged"
+  row COULD-NOT-MEASURE "$(inp "launch log:read", "ANR state:read")" "the opening: the app raised an ANR while the strip was loading the device (its time and the window it fell in are above), so this launch was not measured - the page's paint, its content signal and the reveal are printed above and none of them is judged"
 elif [ -z "$CR_REVEAL" ]; then
-  row COULD-NOT-MEASURE "the opening: the app's log carried no reveal line in 15 s, so nothing here says whether the opening ended at all (painted ${CR_PAINT_SHOW}, shell ${CR_READY_SHOW})"
+  row COULD-NOT-MEASURE "$(inp "launch log:refused")" "the opening: the app's log carried no reveal line in 15 s, so nothing here says whether the opening ended at all (painted ${CR_PAINT_SHOW}, shell ${CR_READY_SHOW})"
 elif [ -z "$CR_READY" ]; then
   # What this row saw, and nothing it did not. Run 48463610931 said "the skeleton is what shows behind the
   # mark" while the same run's burst read 20 near-black frames with no launch surface in any of them -
   # the skeleton was never observed here, and a red that names a symptom it did not see points the next
   # person at the wrong thing.
-  row FAIL "the opening: the page never said its shell was up and the wrapper logged no paint line either, so the cap ended the opening at ${CR_REVEAL} ms (painted ${CR_PAINT_SHOW}, shell ${CR_READY_SHOW}). The page's own signal did not reach the wrapper; what was on screen behind the mark is not something this log says"
+  row FAIL "$(inp "launch log:read", "paint line:refused", "shell marker:refused")" "the opening: the page never said its shell was up and the wrapper logged no paint line either, so the cap ended the opening at ${CR_REVEAL} ms (painted ${CR_PAINT_SHOW}, shell ${CR_READY_SHOW}). The page's own signal did not reach the wrapper; what was on screen behind the mark is not something this log says"
 elif [ "$CR_CAP" -gt 0 ]; then
-  row FAIL "the opening: the cap ended it at ${CR_REVEAL} ms although the page only said its shell was up at ${CR_READY} ms - the page is slower than the 2500 ms cap, so for $((CR_READY - CR_REVEAL)) ms the opening was over and the page had not yet said its shell was up"
+  row FAIL "$(inp "launch log:read")" "the opening: the cap ended it at ${CR_REVEAL} ms although the page only said its shell was up at ${CR_READY} ms - the page is slower than the 2500 ms cap, so for $((CR_READY - CR_REVEAL)) ms the opening was over and the page had not yet said its shell was up"
 elif [ "$CR_REVEAL" -ge "$CR_READY" ]; then
-  row PASS "the opening ended on the page's own word: it said its shell was up at ${CR_READY} ms, the opening ended at ${CR_REVEAL} ms, $((CR_REVEAL - CR_READY)) ms later, before the 2500 ms cap (the page painted at ${CR_PAINT_SHOW}, and this row is the distance from the shell signal, not from the paint)"
+  row PASS "$(inp "launch log:read")" "the opening ended on the page's own word: it said its shell was up at ${CR_READY} ms, the opening ended at ${CR_REVEAL} ms, $((CR_REVEAL - CR_READY)) ms later, before the 2500 ms cap (the page painted at ${CR_PAINT_SHOW}, and this row is the distance from the shell signal, not from the paint)"
 else
-  row FAIL "the opening ended at ${CR_REVEAL} ms, before the page said its shell was up at ${CR_READY} ms - something other than the page's signal ended it"
+  row FAIL "$(inp "launch log:read")" "the opening ended at ${CR_REVEAL} ms, before the page said its shell was up at ${CR_READY} ms - something other than the page's signal ended it"
 fi
 
 # The second marker, judged on its own. The opening is not held open for it any more, so what this
@@ -954,17 +977,17 @@ fi
 # after the numbers were already on screen - the one way to make this change look fast without
 # painting anything first, which is exactly what it must not do.
 if [ "$(anr_state)" = "UNREAD" ]; then
-  row COULD-NOT-MEASURE "the data marker: whether this launch raised an ANR was never read (anr_check set nothing), so the moment the state landed is printed above (data ${CR_DATA_SHOW}, shell ${CR_READY_SHOW}) and is not judged"
+  row COULD-NOT-MEASURE "$(inp "launch log:read", "ANR state:refused")" "the data marker: whether this launch raised an ANR was never read (anr_check set nothing), so the moment the state landed is printed above (data ${CR_DATA_SHOW}, shell ${CR_READY_SHOW}) and is not judged"
 elif [ "$(anr_state)" = "VOIDS" ]; then
-  row COULD-NOT-MEASURE "the data marker: the app raised an ANR while the strip was loading the device, so this launch was not measured - the state's arrival is printed above (data ${CR_DATA_SHOW}, shell ${CR_READY_SHOW}) and is not judged"
+  row COULD-NOT-MEASURE "$(inp "launch log:read", "ANR state:read")" "the data marker: the app raised an ANR while the strip was loading the device, so this launch was not measured - the state's arrival is printed above (data ${CR_DATA_SHOW}, shell ${CR_READY_SHOW}) and is not judged"
 elif [ -z "$CR_DATA" ]; then
-  row FAIL "the data marker: the page never said the state had landed (no 'data ready ms=' line in 15 s), so either the state never arrived or the page stopped before rendering it. The shell was up at ${CR_READY_SHOW}, so the opening is over either way and the app is on screen with its frame and nothing in it"
+  row FAIL "$(inp "launch log:refused")" "the data marker: the page never said the state had landed (no 'data ready ms=' line in 15 s), so either the state never arrived or the page stopped before rendering it. The shell was up at ${CR_READY_SHOW}, so the opening is over either way and the app is on screen with its frame and nothing in it"
 elif [ -z "$CR_READY" ]; then
-  row COULD-NOT-MEASURE "the data marker: the state landed at ${CR_DATA} ms but the log carried no shell line, so the order of the two markers cannot be judged"
+  row COULD-NOT-MEASURE "$(inp "launch log:read", "shell marker:refused")" "the data marker: the state landed at ${CR_DATA} ms but the log carried no shell line, so the order of the two markers cannot be judged"
 elif [ "$CR_DATA" -lt "$CR_READY" ]; then
-  row FAIL "the data marker landed at ${CR_DATA} ms, before the shell marker at ${CR_READY} ms: the page signalled its shell after the numbers were already rendered, so the shell marker is not the first frame a person sees and this launch cannot say the opening got faster"
+  row FAIL "$(inp "launch log:read")" "the data marker landed at ${CR_DATA} ms, before the shell marker at ${CR_READY} ms: the page signalled its shell after the numbers were already rendered, so the shell marker is not the first frame a person sees and this launch cannot say the opening got faster"
 else
-  row PASS "the data marker landed at ${CR_DATA} ms, $((CR_DATA - CR_READY)) ms after the shell marker at ${CR_READY} ms: the frame was on screen first and the numbers arrived behind it, which is the wait that used to be in front of the person"
+  row PASS "$(inp "launch log:read")" "the data marker landed at ${CR_DATA} ms, $((CR_DATA - CR_READY)) ms after the shell marker at ${CR_READY} ms: the frame was on screen first and the numbers arrived behind it, which is the wait that used to be in front of the person"
 fi
 
 # Direction two: the signal is suppressed on the device, so the cap has to end the opening. This is
@@ -1005,27 +1028,27 @@ esac
 echo "content-ready cap: capstate says ${CAP_READING:-nothing}"
 case "$CAP_STATE" in
   ANR_UNREAD)
-    row COULD-NOT-MEASURE "the cap: whether this launch raised an ANR was never read (anr_check set nothing), so the cap's instants above come from a launch whose ANR state is unknown and none of them is judged" ;;
+    row COULD-NOT-MEASURE "$(inp "cap log:read", "ANR state:refused")" "the cap: whether this launch raised an ANR was never read (anr_check set nothing), so the cap's instants above come from a launch whose ANR state is unknown and none of them is judged" ;;
   ANR_VOID)
-    row COULD-NOT-MEASURE "the cap: the app raised an ANR while the strip was loading the device (its time and window are above), so the launch this reading came from was not measured - the cap's instants are printed above and none of them is judged" ;;
+    row COULD-NOT-MEASURE "$(inp "cap log:read", "ANR state:read")" "the cap: the app raised an ANR while the strip was loading the device (its time and window are above), so the launch this reading came from was not measured - the cap's instants are printed above and none of them is judged" ;;
   NEVER_FIRED)
-    row FAIL "the cap: the opening never ended - no reveal line in 15 s with the page's signal suppressed, so a page that cannot say it has content leaves the splash up with nothing to stop it" ;;
+    row FAIL "$(inp "cap log:refused")" "the cap: the opening never ended - no reveal line in 15 s with the page's signal suppressed, so a page that cannot say it has content leaves the splash up with nothing to stop it" ;;
   NO_CAP_LINE)
-    row COULD-NOT-MEASURE "the cap: the opening ended at ${CP_REVEAL_SHOW} with the page's signal suppressed, but this build logged no cap line ('cap fired ms=... due ms=... late ms=...'), so whether the cap fired on time, late or not at all is not in this log. The row refuses to guess which of the three it was; a build that logs the due instant answers it" ;;
+    row COULD-NOT-MEASURE "$(inp "cap log:read", "cap line:refused")" "the cap: the opening ended at ${CP_REVEAL_SHOW} with the page's signal suppressed, but this build logged no cap line ('cap fired ms=... due ms=... late ms=...'), so whether the cap fired on time, late or not at all is not in this log. The row refuses to guess which of the three it was; a build that logs the due instant answers it" ;;
   LATE)
     set -- $CAP_READING
     CAP_LATE_MS=$2; CAP_PAINTED=$3; CAP_REVEAL_MS=$4
     if [ "$CAP_LATE_MS" -lt 0 ]; then
-      row FAIL "the cap fired ${CAP_LATE_MS} ms EARLY (reveal at ${CAP_REVEAL_MS} ms, page painted=${CAP_PAINTED}) with the signal suppressed - something other than the cap ended the opening, so this launch did not test what it says it tests"
+      row FAIL "$(inp "cap log:read")" "the cap fired ${CAP_LATE_MS} ms EARLY (reveal at ${CAP_REVEAL_MS} ms, page painted=${CAP_PAINTED}) with the signal suppressed - something other than the cap ended the opening, so this launch did not test what it says it tests"
     else
-      row FAIL "the cap fired ${CAP_LATE_MS} ms after it was due, and ended the opening at ${CAP_REVEAL_MS} ms with the page's signal suppressed (page painted=${CAP_PAINTED}). The bound asked for 2500 ms and the opening got $((2500 + CAP_LATE_MS)) ms: that is the app's own main thread holding the runnable, which is the app's scheduling and not a bound that is too tight"
+      row FAIL "$(inp "cap log:read")" "the cap fired ${CAP_LATE_MS} ms after it was due, and ended the opening at ${CAP_REVEAL_MS} ms with the page's signal suppressed (page painted=${CAP_PAINTED}). The bound asked for 2500 ms and the opening got $((2500 + CAP_LATE_MS)) ms: that is the app's own main thread holding the runnable, which is the app's scheduling and not a bound that is too tight"
     fi ;;
   ONTIME)
     set -- $CAP_READING
     CAP_LATE_MS=$2; CAP_PAINTED=$3; CAP_REVEAL_MS=$4
-    row PASS "the cap fired on time (${CAP_LATE_MS} ms from due) and ended the opening at ${CAP_REVEAL_MS} ms with the page's signal suppressed on the device (page painted=${CAP_PAINTED}, suppression line at ${CP_IGNORED_SHOW}): the hold cannot wait forever and it did not" ;;
+    row PASS "$(inp "cap log:read")" "the cap fired on time (${CAP_LATE_MS} ms from due) and ended the opening at ${CAP_REVEAL_MS} ms with the page's signal suppressed on the device (page painted=${CAP_PAINTED}, suppression line at ${CP_IGNORED_SHOW}): the hold cannot wait forever and it did not" ;;
   *)
-    row COULD-NOT-MEASURE "the cap: the cap reading could not be taken from the log (capstate said '${CAP_READING:-nothing}'), so this launch says nothing about the hold's bound" ;;
+    row COULD-NOT-MEASURE "$(inp "cap log:refused")" "the cap: the cap reading could not be taken from the log (capstate said '${CAP_READING:-nothing}'), so this launch says nothing about the hold's bound" ;;
 esac
 
 if [ "$GATE_ONLY" = "content-ready" ]; then
@@ -1120,13 +1143,13 @@ if [ -n "$DIST_CAP" ]; then DIST_CAP_SHOW="$DIST_CAP ms"; else DIST_CAP_SHOW="no
 if [ -n "$DIST_GAP_MAX" ]; then DIST_GAP_SHOW="${DIST_GAP_MAX} ms"; else DIST_GAP_SHOW="not measurable"; fi
 echo "cap distribution: ${DIST_N} cold launches; paint readings (${DIST_PAINT_N}):${DIST_PAINT_SHOW}; content readings (${DIST_READY_N}):${DIST_READY_SHOW}; reveal readings (${DIST_REVEAL_N}):${DIST_REVEAL_SHOW}; the build's own cap: ${DIST_CAP_SHOW}; the hold buys him up to ${DIST_GAP_SHOW} between the page's first paint and its content signal"
 if [ "$DIST_READY_N" -lt "$DIST_N" ]; then
-  row COULD-NOT-MEASURE "the cap's distribution: only ${DIST_READY_N} of ${DIST_N} cold launches produced a content line, so the cap cannot be set from this set of readings (paint readings:${DIST_PAINT_SHOW}, content readings:${DIST_READY_SHOW}, reveal readings:${DIST_REVEAL_SHOW})"
+  row COULD-NOT-MEASURE "$(inp "cold launch readings:refused")" "the cap's distribution: only ${DIST_READY_N} of ${DIST_N} cold launches produced a content line, so the cap cannot be set from this set of readings (paint readings:${DIST_PAINT_SHOW}, content readings:${DIST_READY_SHOW}, reveal readings:${DIST_REVEAL_SHOW})"
 elif [ -z "$DIST_CAP" ]; then
-  row COULD-NOT-MEASURE "the cap's distribution: the app never logged the cap it runs, so the number this build uses is unknown and the content readings${DIST_READY_SHOW} cannot be compared with it"
+  row COULD-NOT-MEASURE "$(inp "cold launch readings:read", "cap number:refused")" "the cap's distribution: the app never logged the cap it runs, so the number this build uses is unknown and the content readings${DIST_READY_SHOW} cannot be compared with it"
 elif [ "$DIST_READY_MAX" -gt "$DIST_CAP" ]; then
-  row FAIL "the cap is ${DIST_CAP} ms and the page said it had content at ${DIST_READY_MAX} ms on the worst of ${DIST_N} cold launches (content readings${DIST_READY_SHOW}), so the cap ends the opening before the page can say anything: it is the mechanism, not a failsafe"
+  row FAIL "$(inp "cold launch readings:read", "cap number:read")" "the cap is ${DIST_CAP} ms and the page said it had content at ${DIST_READY_MAX} ms on the worst of ${DIST_N} cold launches (content readings${DIST_READY_SHOW}), so the cap ends the opening before the page can say anything: it is the mechanism, not a failsafe"
 else
-  row PASS "the cap is ${DIST_CAP} ms and the page said it had content at ${DIST_READY_MAX} ms on the worst of ${DIST_N} cold launches (content readings${DIST_READY_SHOW}; paint readings${DIST_PAINT_SHOW}), so the cap has $((DIST_CAP - DIST_READY_MAX)) ms of headroom over the worst launch and does not fire on a normal one"
+  row PASS "$(inp "cold launch readings:read", "cap number:read")" "the cap is ${DIST_CAP} ms and the page said it had content at ${DIST_READY_MAX} ms on the worst of ${DIST_N} cold launches (content readings${DIST_READY_SHOW}; paint readings${DIST_PAINT_SHOW}), so the cap has $((DIST_CAP - DIST_READY_MAX)) ms of headroom over the worst launch and does not fire on a normal one"
 fi
 
 
@@ -1208,7 +1231,7 @@ if [ -s /tmp/start.mp4 ]; then
   if ! command -v ffprobe >/dev/null 2>&1 || ! command -v ffmpeg >/dev/null 2>&1; then
     cp /tmp/start.mp4 ev/start-recording.mp4 2>/dev/null || true
     echo "record: this machine has no reader for the recording: ffprobe=$(command -v ffprobe || echo missing) ffmpeg=$(command -v ffmpeg || echo missing)"
-    row COULD-NOT-RUN "the recording came back ($(stat -c%s /tmp/start.mp4 2>/dev/null || echo 0) bytes) and nothing on this machine can read it: ffprobe or ffmpeg is not installed here. That is the runner's fault and not the recorder's, the file is kept in ev/, and the launch was not measured by it"
+    row COULD-NOT-RUN "$(inp "recording:read", "reader:refused")" "the recording came back ($(stat -c%s /tmp/start.mp4 2>/dev/null || echo 0) bytes) and nothing on this machine can read it: ffprobe or ffmpeg is not installed here. That is the runner's fault and not the recorder's, the file is kept in ev/, and the launch was not measured by it"
   else
   ffprobe -v error -select_streams v -show_entries frame=pts_time -of csv=p=0 /tmp/start.mp4 > /tmp/rec/pts.txt 2>/tmp/rec/ffprobe.txt || true
   ffmpeg -loglevel error -i /tmp/start.mp4 -vsync 0 -y /tmp/rec/f%04d.png >/tmp/rec/ffmpeg.txt 2>&1 || true
@@ -1244,8 +1267,8 @@ if [ -s /tmp/start.mp4 ]; then
   REC_STEP=$(sed -n 's/.*RESULT .*step_ms=\([-0-9.]*\).*/\1/p' /tmp/rec-out.txt | tail -1)
   REC_FRAMES=$(sed -n 's/.*RESULT .*frames=\([-0-9]*\).*/\1/p' /tmp/rec-out.txt | tail -1)
   case "$REC_RC" in
-    0) row PASS "the recorded launch: the page's content arrives ${REC_PAINT} ms after the launch surface and the cover's hand-over spans ${REC_HAND} ms, read from ${REC_FRAMES} frames at ${REC_STEP} ms per frame - so neither number is finer than ${REC_STEP} ms, and a launch wants 20-plus frames rather than this" ;;
-    1) row FAIL "the recorded launch measured a launch surface to page of ${REC_PAINT} ms and a cover hand-over of ${REC_HAND} ms, read from ${REC_FRAMES} frames at ${REC_STEP} ms per frame (so the resolution is ${REC_STEP} ms); the lines above say which of the two is out" ;;
+    0) row PASS "$(inp "recording frames:read")" "the recorded launch: the page's content arrives ${REC_PAINT} ms after the launch surface and the cover's hand-over spans ${REC_HAND} ms, read from ${REC_FRAMES} frames at ${REC_STEP} ms per frame - so neither number is finer than ${REC_STEP} ms, and a launch wants 20-plus frames rather than this" ;;
+    1) row FAIL "$(inp "recording frames:read")" "the recorded launch measured a launch surface to page of ${REC_PAINT} ms and a cover hand-over of ${REC_HAND} ms, read from ${REC_FRAMES} frames at ${REC_STEP} ms per frame (so the resolution is ${REC_STEP} ms); the lines above say which of the two is out" ;;
     *)
       # From Android 12 the app holds no cover of its own, and launch-record.py's criterion is the
       # cover's flat top strip - so on this device the row can never pass, and it says could-not-run
@@ -1256,9 +1279,9 @@ if [ -s /tmp/start.mp4 ]; then
       REC_SDK=$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r' || true)
       if [ -n "$REC_SDK" ] && [ "$REC_SDK" -ge 31 ] 2>/dev/null \
          && grep -q 'reveal: no cover on this API level' /tmp/almahdy-rec-log.txt 2>/dev/null; then
-        row NOT-APPLICABLE "the recording cannot settle the launch on API ${REC_SDK}: its criterion is a run of frames with the app's own cover's flat top strip, and from Android 12 the app holds no cover - the launch surface is the platform splash and the window manager's transition is the reveal. ${REC_PNGS} frame(s) were read at ${REC_STEP} ms each and the file is kept in ev/; the strip's own frames are the record of the launch on this device"
+        row NOT-APPLICABLE "$(inp "recording frames:read", "SDK level:read")" "the recording cannot settle the launch on API ${REC_SDK}: its criterion is a run of frames with the app's own cover's flat top strip, and from Android 12 the app holds no cover - the launch surface is the platform splash and the window manager's transition is the reveal. ${REC_PNGS} frame(s) were read at ${REC_STEP} ms each and the file is kept in ev/; the strip's own frames are the record of the launch on this device"
       else
-        row COULD-NOT-RUN "the recording could not settle the launch: ${REC_BYTES} bytes came back for ${RECORD_SECONDS} s asked at 8 Mbps, which is ${REC_KBPS} kbps, and ${REC_PNGS} frame(s) were read out of it. What its readers said is printed above and the file is kept in ev/, and the strip's own rows stay as the record of what was on screen"
+        row COULD-NOT-RUN "$(inp "recording frames:refused")" "the recording could not settle the launch: ${REC_BYTES} bytes came back for ${RECORD_SECONDS} s asked at 8 Mbps, which is ${REC_KBPS} kbps, and ${REC_PNGS} frame(s) were read out of it. What its readers said is printed above and the file is kept in ev/, and the strip's own rows stay as the record of what was on screen"
       fi ;;
   esac
   # The hand-over out of the recording, as its own row - separate from the launch-surface row above,
@@ -1280,23 +1303,23 @@ if [ -s /tmp/start.mp4 ]; then
       # The app holds no cover here, so anything between the launch surface and the page is the
       # skeleton: the opening was lifted onto boxes and empty rows, which is the fault this row
       # exists to catch and the reason the strip's frame goes red.
-      row FAIL "the opening was lifted onto the skeleton: ${HO_MSG}"
+      row FAIL "$(inp "recording frames:read")" "the opening was lifted onto the skeleton: ${HO_MSG}"
     else
-      row PASS "${HO_MSG}"
+      row PASS "$(inp "recording frames:read")" "${HO_MSG}"
     fi
   else
-    row COULD-NOT-MEASURE "${HO_MSG}"
+    row COULD-NOT-MEASURE "$(inp "recording frames:refused")" "${HO_MSG}"
   fi
   fi
 else
-  row COULD-NOT-RUN "no recording came back from the device, so the launch surface and the fade were not measured at the device's own frame rate"
+  row COULD-NOT-RUN "$(inp "recording:refused")" "no recording came back from the device, so the launch surface and the fade were not measured at the device's own frame rate"
 fi
 echo "--- what held the main thread at launch"
 if grep -q 'stall: the main thread' /tmp/almahdy-rec-log.txt 2>/dev/null; then
   grep -A16 -m3 'stall: the main thread' /tmp/almahdy-rec-log.txt | sed 's/^[0-9T:.-]* *[0-9]* *[0-9]* I ALMAHDY : /  /'
-  row PASS "the app named what held its main thread at launch, above: $(grep -c 'stall: the main thread' /tmp/almahdy-rec-log.txt) stall(s) of 300 ms or more"
+  row PASS "$(inp "launch log:read")" "the app named what held its main thread at launch, above: $(grep -c 'stall: the main thread' /tmp/almahdy-rec-log.txt) stall(s) of 300 ms or more"
 else
-  row COULD-NOT-RUN "the app logged no main-thread stall on this launch, so what holds the thread - and with it the fade - was not named on this run"
+  row COULD-NOT-RUN "$(inp "launch log:read", "stall lines:refused")" "the app logged no main-thread stall on this launch, so what holds the thread - and with it the fade - was not named on this run"
 fi
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb push "$(dirname "$0")/fadeburst.sh" /sdcard/fadeburst.sh >/dev/null 2>&1 || true
@@ -1503,15 +1526,15 @@ FRAME_CAP_ENDED=${SECOND_CAP} SPLASH_RELEASE_MS=${SECOND_REVEAL} \
 SECOND_VERDICT=${PIPESTATUS[0]:-0}
 set -e
 case "$SECOND_VERDICT" in
-  0) row PASS "the second launch's strip judged the launch surface and the splash-to-app-mark comparison" ;;
+  0) row PASS "$(inp "second strip:read")" "the second launch's strip judged the launch surface and the splash-to-app-mark comparison" ;;
   3) if grep -q '^GAP JUDGED: PASS' /tmp/second-strip.txt 2>/dev/null; then
        # The strip could not settle something else, but the gap the cap left was measured and judged,
        # and that judgement is reported with its numbers rather than swallowed by the other refusal.
-       row PASS "$(grep -m1 '^GAP JUDGED: PASS' /tmp/second-strip.txt | sed 's/^GAP JUDGED: PASS //')"
+       row PASS "$(inp "second strip:read", "gap judgement:read")" "$(grep -m1 '^GAP JUDGED: PASS' /tmp/second-strip.txt | sed 's/^GAP JUDGED: PASS //')"
      else
-       row COULD-NOT-MEASURE "the second launch's strip came back could-not-measure (frames.py exit 3): a reading it needs would not settle, and its own COULD-NOT-MEASURE line above names which one and prints every reading it had. Nothing here is a pass, and nothing here is a finding about the app either"
+       row COULD-NOT-MEASURE "$(inp "second strip:refused")" "the second launch's strip came back could-not-measure (frames.py exit 3): a reading it needs would not settle, and its own COULD-NOT-MEASURE line above names which one and prints every reading it had. Nothing here is a pass, and nothing here is a finding about the app either"
      fi ;;
-  *) row FAIL "the second launch's strip failed the launch rules above, and the lines above name it and say whether the cap or the page ended its opening. The rows after this one are still judged: run 48451083426 exited here and reported 5 rows out of 11, which reads as a verdict and is not one" ;;
+  *) row FAIL "$(inp "second strip:read")" "the second launch's strip failed the launch rules above, and the lines above name it and say whether the cap or the page ended its opening. The rows after this one are still judged: run 48451083426 exited here and reported 5 rows out of 11, which reads as a verdict and is not one" ;;
 esac
 # The fade's own verdicts are asserted here, after the second strip, and not where they were
 # measured. Run 48314334372 ended at the fade's span and the second launch was never photographed:
@@ -1526,11 +1549,11 @@ esac
 if [ "$NO_COVER" = "1" ]; then
   in_front || fail "the app is not the window in front after the reveal"
   if [ -z "${SF_CHECK_MS:-}" ] || [ -z "${SF_LAYER:-}" ]; then
-    row COULD-NOT-MEASURE "the app holds no cover on this API level, so the reveal is the window manager's, and this run has no splash check from SurfaceFlinger to judge it by - neither the reveal's length nor even its bound was measured here"
+    row COULD-NOT-MEASURE "$(inp "SurfaceFlinger check:refused")" "the app holds no cover on this API level, so the reveal is the window manager's, and this run has no splash check from SurfaceFlinger to judge it by - neither the reveal's length nor even its bound was measured here"
   elif [ "$SF_LAYER" = "none in SurfaceFlinger's list" ]; then
-    row PASS "the platform splash was gone from SurfaceFlinger's layer list by ${SF_CHECK_MS} ms after the app asked for its reveal, so the reveal is not stalled on this machine. Gone by ${SF_CHECK_MS} ms is a bound, not a length: the splash's last presented frame was not read, and no frame of the burst could land inside a fade this machine cannot photograph"
+    row PASS "$(inp "SurfaceFlinger check:read")" "the platform splash was gone from SurfaceFlinger's layer list by ${SF_CHECK_MS} ms after the app asked for its reveal, so the reveal is not stalled on this machine. Gone by ${SF_CHECK_MS} ms is a bound, not a length: the splash's last presented frame was not read, and no frame of the burst could land inside a fade this machine cannot photograph"
   else
-    row FAIL "the platform splash layer was still in SurfaceFlinger's list ${SF_CHECK_MS} ms after the app asked for its reveal (${SF_LAYER}): the reveal is stalled, and on this API level there is no cover of the app's own to blame for it"
+    row FAIL "$(inp "SurfaceFlinger check:read")" "the platform splash layer was still in SurfaceFlinger's list ${SF_CHECK_MS} ms after the app asked for its reveal (${SF_LAYER}): the reveal is stalled, and on this API level there is no cover of the app's own to blame for it"
   fi
 elif [ "$ANIM_SCALES" = "zero" ]; then
   # The span is the whole point of this run. The ramp replaced an Animator precisely so that
@@ -1548,7 +1571,7 @@ elif [ "$ANIM_SCALES" = "zero" ]; then
     fail "with the device's animation scales at 0.0 the cover's hand-over measured ${FADE_SPAN} ms: the ramp is scaled by the setting after all, or its steps coalesced into one frame"
   fi
 if [ "$FADE0_OK" = "1" ]; then
-    row PASS "with the device's animation scales at 0.0 the cover still faded over ${FADE_SPAN} ms and the app is up - the fade does not depend on the setting"
+    row PASS "$(inp "hand-over frames:read")" "with the device's animation scales at 0.0 the cover still faded over ${FADE_SPAN} ms and the app is up - the fade does not depend on the setting"
 fi
 else
   FADE1_OK=1
@@ -1558,7 +1581,7 @@ else
     fail "the cover's hand-over measured ${FADE_SPAN} ms with the device's animation scales at 1.0; the fade asks for 180 ms, and a span that far from it is a cut or a stall, not a fade"
   fi
 if [ "$FADE1_OK" = "1" ]; then
-    row PASS "the cover faded over ${FADE_SPAN} ms with the device's animation scales at 1.0"
+    row PASS "$(inp "hand-over frames:read")" "the cover faded over ${FADE_SPAN} ms with the device's animation scales at 1.0"
 fi
 fi
 # The fade as the animation's own frames saw it. Pixels cannot judge it on this emulator - the
@@ -1589,21 +1612,21 @@ if [ "$NO_COVER" = "1" ]; then
   # Not a 0 that means "we stopped looking": on this API level there is no animation of the app's own
   # to log a frame of, and the row names the animation that replaced it instead of reading 0 steps as
   # a fade that never advanced.
-  row NOT-APPLICABLE "on this API level the app runs no opening animation of its own: the reveal is the window manager's window transition, so there are no ramp frames to judge. The 0 step(s) logged above mean 'this build animates nothing here', not 'the animation never advanced'"
+  row NOT-APPLICABLE "$(inp "SDK level:read", "fade frames:refused")" "on this API level the app runs no opening animation of its own: the reveal is the window manager's window transition, so there are no ramp frames to judge. The 0 step(s) logged above mean 'this build animates nothing here', not 'the animation never advanced'"
 else
 case "$FADE_TRACE_RC" in
-  0) row PASS "the fade's own animation frames span 120 to 400 ms with no gap over 100 ms between them" ;;
-  1) row FAIL "the fade's animation frames do not span 120 to 400 ms: the span printed above is what the animation actually ran, not what it asked for" ;;
-  2) row FAIL "the fade's animation frames span the right time but one gap between them is over 100 ms, which is the main thread holding the animation: the cover sat still and then jumped" ;;
-  *) row COULD-NOT-RUN "the app logged fewer than two animation frames for the fade, so the fade was not seen running and nothing here is a pass" ;;
+  0) row PASS "$(inp "fade frames:read")" "the fade's own animation frames span 120 to 400 ms with no gap over 100 ms between them" ;;
+  1) row FAIL "$(inp "fade frames:read")" "the fade's animation frames do not span 120 to 400 ms: the span printed above is what the animation actually ran, not what it asked for" ;;
+  2) row FAIL "$(inp "fade frames:read")" "the fade's animation frames span the right time but one gap between them is over 100 ms, which is the main thread holding the animation: the cover sat still and then jumped" ;;
+  *) row COULD-NOT-RUN "$(inp "fade frames:refused")" "the app logged fewer than two animation frames for the fade, so the fade was not seen running and nothing here is a pass" ;;
 esac
 fi
 if [ "$NO_COVER" = "1" ]; then
-  row COULD-NOT-MEASURE "no photograph of the hand-over exists on this machine and none can: the app holds no cover on this API level, so it asks for no fade, and the burst's own frames cost ${BURST_COST:-UNREADABLE} ms each against a 180 ms fade. The reveal's visibility is unmeasured here - not skipped, not softened, and not a pass"
+  row COULD-NOT-MEASURE "$(inp "hand-over frames:refused")" "no photograph of the hand-over exists on this machine and none can: the app holds no cover on this API level, so it asks for no fade, and the burst's own frames cost ${BURST_COST:-UNREADABLE} ms each against a 180 ms fade. The reveal's visibility is unmeasured here - not skipped, not softened, and not a pass"
 else
 case "$FADE_VERDICT" in
-  0) row PASS "the cover faded, and a frame of the burst began its capture inside the fade on the app's own clock" ;;
-  2|3) row COULD-NOT-RUN "the fade was not measured, and the NOT MEASURED line fadecheck printed above says why - the burst was slower than the fade, a frame could not be read, or the app never logged both ends of it. Two codes for one fact until 10 Dec; fadecheck speaks the repo's 3 now and 2 is still accepted so an older judge is not read as a regression" ;;
+  0) row PASS "$(inp "burst frames:read")" "the cover faded, and a frame of the burst began its capture inside the fade on the app's own clock" ;;
+  2|3) row COULD-NOT-RUN "$(inp "fade measurement:refused")" "the fade was not measured, and the NOT MEASURED line fadecheck printed above says why - the burst was slower than the fade, a frame could not be read, or the app never logged both ends of it. Two codes for one fact until 10 Dec; fadecheck speaks the repo's 3 now and 2 is still accepted so an older judge is not read as a regression" ;;
   *) fail "the cover was cut instead of faded: the app's own two log lines put the fade at 0 ms or less" ;;
 esac
 fi
@@ -1643,10 +1666,10 @@ case "$ANR_RC" in
   1) COLD_ANR_OK=0
      fail "the app raised an ANR on cold start, outside every capture window: the app itself stopped responding" ;;
   3) COLD_ANR_OK=0
-     row COULD-NOT-MEASURE "cold start: the app raised an ANR while the strip was loading the device, so whether it responds on a cold start was not measured on this run - the ANR and its time are above, and no row judged in that window is a pass or a failure" ;;
+     row COULD-NOT-MEASURE "$(inp "cold-start strip:read", "ANR state:read")" "cold start: the app raised an ANR while the strip was loading the device, so whether it responds on a cold start was not measured on this run - the ANR and its time are above, and no row judged in that window is a pass or a failure" ;;
 esac
 if in_front; then
-  row PASS "the app is the window in front"
+  row PASS "$(inp "window dump:read")" "the app is the window in front"
 else
   fail "the app is not the window in front"
 fi
@@ -1664,14 +1687,14 @@ if grep -q "isn't responding" /tmp/almahdy-launch-window.xml; then
   fail "an ANR dialog is on screen at launch"
 fi
 if [ "$COLD_ANR_OK" = "1" ]; then
-  row PASS "no ANR on cold start and no ANR dialog on screen ($EVENTS_LINES event line(s) read, none naming $PKG; window dump $DUMP_BYTES bytes, no 'isn't responding' text)"
+  row PASS "$(inp "event buffer:read", "window dump:read")" "no ANR on cold start and no ANR dialog on screen ($EVENTS_LINES event line(s) read, none naming $PKG; window dump $DUMP_BYTES bytes, no 'isn't responding' text)"
 fi
 
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-launch-log.txt 2>/dev/null || true
 tail -6 /tmp/almahdy-launch-log.txt || true
 grep -q "loaded=https://almahdy-store.pages.dev" /tmp/almahdy-launch-log.txt \
   || fail "the app never reported loading the store site"
-row PASS "the app loaded the store site"
+row PASS "$(inp "launch log:read")" "the app loaded the store site"
 
 # Fast mode exists for one question at a time. The proofs below are regression
 # checks that a page change cannot affect, and every one of them is a step where
@@ -1754,9 +1777,9 @@ grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/almahdy-back-l
   || fail "the back button did not walk the page history"
 grep -qE " +${PID} +${PID} I ALMAHDY : history=https://almahdy-store.pages.dev/ canBack=false" /tmp/almahdy-back-log2.txt \
   || fail "back did not land on the store's first page"
-row PASS "the back button walked the page history"
+row PASS "$(inp "back log:read")" "the back button walked the page history"
 in_front || fail "back left the app"
-row PASS "the app is still in front after back"
+row PASS "$(inp "window dump:read")" "the app is still in front after back"
 fi
 
 # Full screen: no status bar, no navigation bar at launch; an edge swipe
@@ -1777,7 +1800,7 @@ echo "$INS" | grep -q "status=true nav=true" \
 PAD=$(echo "$INS" | sed -n 's/.*padBottom=\([0-9]*\).*/\1/p')
 [ -n "$PAD" ] && [ "$PAD" -gt 0 ] \
   || fail "the app reported padBottom=${PAD:-nothing}, so its content is drawn under the navigation bar"
-row PASS "both bars are visible and the app pads its content clear of them (padBottom=${PAD}px)"
+row PASS "$(inp "insets line:read")" "both bars are visible and the app pads its content clear of them (padBottom=${PAD}px)"
 focus_note "before the edge swipe"
 adb shell input swipe 540 0 540 500 200
 sleep 1
@@ -1802,12 +1825,12 @@ adb logcat -d -s ALMAHDY:I > /tmp/almahdy-insets2.txt 2>/dev/null || true
 grep "insets status=" /tmp/almahdy-insets2.txt | tail -8 || true
 grep -q "insets status=true" /tmp/almahdy-insets2.txt \
   || fail "the edge swipe did not reveal the system bars"
-row PASS "the edge swipe revealed the system bars"
+row PASS "$(inp "insets line:read")" "the edge swipe revealed the system bars"
 LAST=$(grep "insets status=" /tmp/almahdy-insets2.txt | tail -1 || true)
 # Same rule as the launch assertion above, after the swipe: the app keeps the bars visible. A build
 # that hid them again here would be back to the behaviour that raises Android's full-screen hint.
 case "$LAST" in
-  *"status=true nav=true"*) row PASS "the bars stayed visible after the edge swipe" ;;
+  *"status=true nav=true"*) row PASS "$(inp "insets line:read")" "the bars stayed visible after the edge swipe" ;;
   *) fail "the app hid the bars after the edge swipe ($LAST); that is the behaviour that brings the full-screen hint back" ;;
 esac
 
@@ -1836,9 +1859,9 @@ if ! grep -qE 'page permission granted after the dialog|page permission granted:
 else
 if grep -q 'probe=mic=granted' /tmp/almahdy-mic-log.txt; then
   BYTES=$(grep -o 'bytes=[0-9]*' /tmp/almahdy-mic-log.txt | tail -1 | cut -d= -f2 || true)
-  row PASS "the page got the microphone and recorded ${BYTES:-0} bytes"
+  row PASS "$(inp "mic log:read")" "the page got the microphone and recorded ${BYTES:-0} bytes"
 elif grep -q 'probe=mic=denied NotReadableError' /tmp/almahdy-mic-log.txt; then
-  row PASS "the dialog appeared and the page was granted the microphone."
+  row PASS "$(inp "mic log:read")" "the dialog appeared and the page was granted the microphone."
   echo "NOTE: this emulator has no audio input device, so the capture itself returned"
   echo "      NotReadableError (device level, not the app). The permission path is proven;"
   echo "      a phone with a microphone is what records."
@@ -1857,7 +1880,7 @@ adb pull /sdcard/almahdy-keyboard.png ev/almahdy-10-keyboard.png || true
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-ime-log.txt 2>/dev/null || true
 grep -E "ime=|insets status=" /tmp/almahdy-ime-log.txt | tail -8 || true
 if grep -qE "insets status=[a-z]+ nav=[a-z]+ ime=[1-9][0-9]*" /tmp/almahdy-ime-log.txt; then
-  row PASS "the keyboard raised an IME inset and the page was lifted above it"
+  row PASS "$(inp "ime log:read")" "the keyboard raised an IME inset and the page was lifted above it"
 else
   echo "NOTE: no IME inset was seen on this emulator; the keyboard probe found"
   echo "      $(grep -o 'ime=[a-z-]*' /tmp/almahdy-ime-log.txt | tail -1 || echo 'nothing')"
@@ -1927,7 +1950,7 @@ sleep 8
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log2.txt 2>/dev/null || true
 grep -E "capbtn=|filechooser|camera=" /tmp/almahdy-cam-log2.txt | tail -8 || true
 if grep -q "filechooser capture=true" /tmp/almahdy-cam-log2.txt; then
-  row PASS "the camera input reached the wrapper with capture=true"
+  row PASS "$(inp "camera log:read")" "the camera input reached the wrapper with capture=true"
 else
   fail "the camera input never reached onShowFileChooser with capture enabled"
 fi
@@ -1952,7 +1975,7 @@ else
     || fail "the window in front is not a camera app"
   adb shell screencap -p /sdcard/almahdy-camera.png || true
   adb pull /sdcard/almahdy-camera.png ev/almahdy-12-camera-open.png || true
-  row PASS "a camera app opened from the store's camera button"
+  row PASS "$(inp "window dump:read", "camera screenshot:read")" "a camera app opened from the store's camera button"
   adb shell input keyevent KEYCODE_CAMERA || true
   sleep 3
   python3 almahdy-android-src/gate/tap.py 'Shutter|Capture|Take photo|تصوير' || true
@@ -2012,7 +2035,7 @@ else
   adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log3.txt 2>/dev/null || true
   grep -E "camera=result" /tmp/almahdy-cam-log3.txt | tail -3 || true
   if grep -q "camera=result ok" /tmp/almahdy-cam-log3.txt; then
-    row PASS "the camera's photo came back through the file-chooser callback"
+    row PASS "$(inp "camera log:read")" "the camera's photo came back through the file-chooser callback"
   else
     echo "NOTE: the photo was not accepted back from the camera; the log above says why"
   fi
@@ -2027,7 +2050,7 @@ else
   if adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -q 'after .* vis=hidden'; then
     echo "RED: the page is still hidden after the camera came back; the wrapper did not release it"
   elif adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -q 'after .* vis=visible'; then
-    row PASS "the page reports itself visible after the camera came back"
+    row PASS "$(inp "launch log:read")" "the page reports itself visible after the camera came back"
   else
     echo "NOTE: the page did not report its visibility after the camera"
   fi
@@ -2035,7 +2058,7 @@ else
   TKF=$(echo "$TK" | head -1); TKL=$(echo "$TK" | tail -1)
   echo "page timer ticks: first=${TKF:-none} last=${TKL:-none}"
   if [ -n "$TKF" ] && [ -n "$TKL" ] && [ "$TKL" -gt "$TKF" ] 2>/dev/null; then
-    row PASS "the page's own timers are still ticking after the camera"
+    row PASS "$(inp "page timer lines:read")" "the page's own timers are still ticking after the camera"
   else
     echo "RED: the page's own timers are stopped after the camera (no tick between first and last probe)"
   fi
@@ -2084,12 +2107,12 @@ CT=$(grep "insets status=" /tmp/almahdy-safe.txt | tail -1 | sed 's/.* cutoutTop
 PB=$(grep "insets status=" /tmp/almahdy-safe.txt | tail -1 | sed 's/.* padBottom=\([0-9]*\).*/\1/' || true)
 echo "cutout reserved at the top: ${CT:-0}px, reserved at the bottom: ${PB:-0}px"
 if [ "${CT:-0}" -gt 0 ] 2>/dev/null; then
-  row PASS "a ${CT}px notch is emulated and the window reserves it above the page"
+  row PASS "$(inp "insets line:read")" "a ${CT}px notch is emulated and the window reserves it above the page"
 else
   echo "NOTE: no cutout inset was reported; the top crop shows whether the header sits clear"
 fi
 if [ "${PB:-0}" -gt 0 ] 2>/dev/null; then
-  row PASS "the gesture bar area is reserved below the page (${PB}px)"
+  row PASS "$(inp "insets line:read")" "the gesture bar area is reserved below the page (${PB}px)"
 else
   echo "NOTE: no bottom inset was reported"
 fi
@@ -2108,7 +2131,7 @@ grep "insets status=" /tmp/almahdy-kb.txt | tail -2 || true
 IME=$(grep "insets status=" /tmp/almahdy-kb.txt | tail -1 | sed 's/.* ime=\([0-9]*\).*/\1/' || true)
 echo "keyboard inset: ${IME:-0}px"
 if [ "${IME:-0}" -gt 0 ] 2>/dev/null; then
-  row PASS "the keyboard takes the bottom of the screen and the page is lifted above it"
+  row PASS "$(inp "insets line:read")" "the keyboard takes the bottom of the screen and the page is lifted above it"
 else
   echo "NOTE: no keyboard inset was reported; the picture shows whether the page moved"
 fi
@@ -2166,12 +2189,12 @@ if [ -n "$IMG" ]; then
   AE=${AE%% *}   # IM7 prints "0 (0)"; IM6 prints "0"
   echo "icon pixels differing from the old app's artwork: $AE"
   case "$AE" in
-    ''|*[!0-9]*) row COULD-NOT-RUN "the icon comparison printed '${AE}' instead of a pixel count, so whether the launcher icon is the old app's artwork was not measured" ;;
-    0) row FAIL "the launcher icon is still the old app's artwork, pixel for pixel (AE=0 against $(basename "$REF")): the APK's 192x192 icon has to be the store's own mark, and this is the art the app replaced" ;;
-    *) row PASS "the launcher icon is not the old app's artwork: ${AE} of $((192 * 192)) pixels differ from $(basename "$REF"), and the row above says the icon is the store's own mark at 83 dp" ;;
+    ''|*[!0-9]*) row COULD-NOT-RUN "$(inp "icon pixel count:refused")" "the icon comparison printed '${AE}' instead of a pixel count, so whether the launcher icon is the old app's artwork was not measured" ;;
+    0) row FAIL "$(inp "icon pixel count:read")" "the launcher icon is still the old app's artwork, pixel for pixel (AE=0 against $(basename "$REF")): the APK's 192x192 icon has to be the store's own mark, and this is the art the app replaced" ;;
+    *) row PASS "$(inp "icon pixel count:read")" "the launcher icon is not the old app's artwork: ${AE} of $((192 * 192)) pixels differ from $(basename "$REF"), and the row above says the icon is the store's own mark at 83 dp" ;;
   esac
 else
-  row COULD-NOT-RUN "no ImageMagick on this machine, so the launcher icon's pixels were not compared with the old artwork"
+  row COULD-NOT-RUN "$(inp "pixel comparison:refused")" "no ImageMagick on this machine, so the launcher icon's pixels were not compared with the old artwork"
 fi
 
 # The launcher icon, as the phone draws it, plus the home screen.
@@ -2220,7 +2243,7 @@ case "$SESS_ANR_RC" in
   1) SESSION_OK=0
      fail "the app raised an ANR during the session, outside every capture window: the app itself stopped responding" ;;
   3) SESSION_OK=0
-     row COULD-NOT-MEASURE "the session: the app raised an ANR while the strip was loading the device, so 'no ANR for the whole session' was not measured - the ANR and its time are above, and this row does not claim the buffer carried none" ;;
+     row COULD-NOT-MEASURE "$(inp "event buffer:read", "ANR state:read")" "the session: the app raised an ANR while the strip was loading the device, so 'no ANR for the whole session' was not measured - the ANR and its time are above, and this row does not claim the buffer carried none" ;;
 esac
 if grep -q "com.aethon.almahdy" /tmp/almahdy-crash.txt 2>/dev/null; then
   echo "--- crash buffer at the end"
@@ -2229,7 +2252,7 @@ if grep -q "com.aethon.almahdy" /tmp/almahdy-crash.txt 2>/dev/null; then
   fail "the app crashed during the session"
 fi
 if [ "$SESSION_OK" = "1" ]; then
-  row PASS "no ANR and no crash for $PKG during the whole session ($EVENTS_LINES event line(s) read, no am_anr naming $PKG anywhere in them; crash buffer $CRASH_LINES line(s), none naming $PKG)"
+  row PASS "$(inp "event buffer:read", "crash buffer:read")" "no ANR and no crash for $PKG during the whole session ($EVENTS_LINES event line(s) read, no am_anr naming $PKG anywhere in them; crash buffer $CRASH_LINES line(s), none naming $PKG)"
 fi
 
 # A run that measured everything it could except the two rows this machine could not support is not a
