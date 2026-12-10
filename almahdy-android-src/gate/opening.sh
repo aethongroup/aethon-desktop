@@ -125,8 +125,31 @@ run_strip() {
   [ -n "${D:-}" ] || D=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)
   DENSITY=$(awk -v d="${D:-420}" 'BEGIN{printf "%.4f", d/160}')
   echo "density: ${D:-420} dpi = $DENSITY px per dp"
+  # The launch window's insets, measured on this device and not assumed. The pre-12 job failed a mark
+  # that was exactly where its window put it (447.5 on a 960 px screen: 36 px of status bar, 100 px of
+  # navigation bar) because this leg passed no insets at all and the row compared it against the
+  # screen's middle. Measured here the same way run.sh measures them, and left empty when nothing
+  # measured them: frames.py then reports the centring as could-not-measure rather than inventing one.
+  INSET_BOTTOM=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padBottom=[0-9]*" | tail -1 | cut -d= -f2 || true)
+  INSET_TOP=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padTop=[0-9]*" | tail -1 | cut -d= -f2 || true)
+  if [ -z "${INSET_BOTTOM:-}" ] || [ -z "${INSET_TOP:-}" ]; then
+    # Two readings, and only an agreeing pair is used: a single dumpsys read is one sample, and an
+    # inset read once is the kind of value this gate has been burned by (run 48463610931's permission
+    # dump never settled across three readings). A pair that disagrees leaves the inset empty, and
+    # frames.py then says it could not measure the centring.
+    DUMPSYS_A=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' || true)
+    DUMPSYS_B=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' || true)
+    DUMPSYS_INSETS=""
+    [ "$DUMPSYS_A" = "$DUMPSYS_B" ] && DUMPSYS_INSETS=$DUMPSYS_A
+    echo "window manager insets: $([ -n "$DUMPSYS_INSETS" ] && echo 'two readings agreed' || echo 'the two readings disagreed or were empty, so the insets are not read')" 
+    [ -n "${INSET_BOTTOM:-}" ] || INSET_BOTTOM=$(printf '%s' "$DUMPSYS_INSETS" \
+      | sed -nE 's/.*[Ii]nsets[^0-9]*[0-9]+, *[0-9]+ *- *[0-9]+, *([0-9]+).*/\1/p' | head -1)
+    [ -n "${INSET_TOP:-}" ] || INSET_TOP=$(printf '%s' "$DUMPSYS_INSETS" \
+      | sed -nE 's/.*statusBar[^0-9]*([0-9]+).*/\1/p' | head -1)
+  fi
+  echo "launch window insets: status bar ${INSET_TOP:-not reported}, navigation bar ${INSET_BOTTOM:-not reported}"
   FRAME_RC=0
-  FIRSTFRAME_MS=${FIRSTFRAME_MS:-} PAGE_PAINT_MS=${PAGE_PAINT_MS:-} FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" || FRAME_RC=$?
+  FIRSTFRAME_MS=${FIRSTFRAME_MS:-} PAGE_PAINT_MS=${PAGE_PAINT_MS:-} FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_INSET_TOP=${INSET_TOP:-} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" || FRAME_RC=$?
 }
 
 # Poll for the app's own opening mark, instead of assuming a fixed time to it.

@@ -43,7 +43,26 @@ FRACTION = float(os.environ.get('FRAME_FRACTION', '0.296'))
 # ALMAHDY 1.0.11 (run 47839061286) put the mark at 540,1062 on a 1080x2220 screen:
 # (2220-96)/2 = 1062 exactly, with padBottom=96 in the app's own insets log. The
 # check called that "off centre" because it compared against the screen's middle.
-INSET_BOTTOM = float(os.environ.get('FRAME_INSET_BOTTOM', '0'))
+# The launch window's insets, measured on the device this run is on and passed in. They are not
+# defaults: a number that is right for one emulator is wrong for the next, and an inset nobody
+# measured is a plausible value that turns a correct launch into a red. The pre-12 leg failed a mark
+# that was exactly where its window put it (centre 447.5 on a 960 px screen: 36 px of status bar
+# above, 100 px of navigation bar below) because the row compared it against the screen's middle with
+# no insets at all. Empty means nobody measured them, and then this row cannot judge the centring -
+# it says so instead (exit 3), which is the only honest answer.
+def _inset(name):
+    v = os.environ.get(name, '').strip()
+    if not v:
+        return None
+    try:
+        return float(v)
+    except ValueError:
+        return None
+
+
+INSET_TOP = _inset('FRAME_INSET_TOP')
+INSET_BOTTOM = _inset('FRAME_INSET_BOTTOM')
+INSETS_KNOWN = INSET_TOP is not None and INSET_BOTTOM is not None
 # How far the launch mark may sit from the nearest legitimate centre. A few pixels is the
 # status bar shifting the window; anything a person could see is many times this.
 CENTRE_TOL = float(os.environ.get('FRAME_CENTRE_TOL', '12'))
@@ -362,13 +381,27 @@ for k, path, box, when in marks:
     # window centre alone failed a launch that is exactly where the platform puts it. Either centre
     # passes; which one it matched is printed, because the gap between them is the jump a person
     # would see if the page's own opening mark sat at the other one.
-    win_cy, scr_cy = (h - INSET_BOTTOM) / 2.0, h / 2.0
+    # The window's middle is the middle of what is left after both bars: the status bar above and the
+    # navigation or gesture bar below. Only the bottom inset used to be subtracted, so a mark centred
+    # in its real window read 17.5 px high on the pre-12 device - the top bar's half, exactly.
+    win_cy = ((INSET_TOP + (h - INSET_BOTTOM)) / 2.0) if INSETS_KNOWN else None
+    scr_cy = h / 2.0
     # The tolerance is stated here rather than buried in a comparison, because a gate that fails
     # for a few pixels is a gate that is red forever for a reason nobody should act on, and that is
     # how a real red gets ignored later. ALMAHDY run 48432496835 put the mark at 540,1116 on a
     # 1080x2220 screen - six and a bit pixels from the screen's middle, a quarter of one percent -
     # and failed for it. CENTRE_TOL px is allowed, the exact centre and the offset are printed on
     # every mark frame, so a displacement a person could see is still on the row.
+    if not INSETS_KNOWN:
+        not_measured.append(
+            'COULD-NOT-MEASURE: the launch mark\'s centring was not judged - the window insets were '
+            'not measured on this device (status bar %s, navigation bar %s), and without them the only '
+            'centre this row could compare against is the screen\'s, which is not where the app\'s own '
+            'cover is drawn. Measured readings: %s at %.1f,%.1f on %dx%d'
+            % ('not read' if INSET_TOP is None else '%.0f px' % INSET_TOP,
+               'not read' if INSET_BOTTOM is None else '%.0f px' % INSET_BOTTOM,
+               os.path.basename(path), cx, cy, w, h))
+        continue
     off_x, off_y = abs(cx - w / 2.0), min(abs(cy - win_cy), abs(cy - scr_cy))
     if off_x > CENTRE_TOL or off_y > CENTRE_TOL:
         bad.append('FAIL: the launch mark is off centre in %s: centre %.1f,%.1f on a %dx%d screen, '
@@ -379,9 +412,9 @@ for k, path, box, when in marks:
               '(%.0f or %.0f), within the %d px this gate allows'
               % (os.path.basename(path), cx, cy, w, h, off_y, win_cy, scr_cy, CENTRE_TOL))
         if off_y > 2:
-            print('note: %s sits %.1f px below the window centre (%.0f, inset %d) and within '
-                  'tolerance of the screen centre (%.0f)'
-                  % (os.path.basename(path), cy - win_cy, win_cy, INSET_BOTTOM, scr_cy))
+            print('note: %s sits %.1f px below the window centre (%.0f, insets top %d bottom %d) and '
+                  'within tolerance of the screen centre (%.0f)'
+                  % (os.path.basename(path), cy - win_cy, win_cy, INSET_TOP, INSET_BOTTOM, scr_cy))
 
 # 3. Same size on every launch frame: the splash-to-window hand-over must not jump.
 # Only the launch surface's own frames count. The app's opening mark is a different

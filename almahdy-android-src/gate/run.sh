@@ -458,12 +458,24 @@ echo "--- cold start frames"
 # from it - and dumpsys is the fallback, not the first choice: on API 34 this run's dumpsys carried no
 # mStableInsets line at all and the inset came back empty, so the same off-centre failure repeated.
 INSET_BOTTOM=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padBottom=[0-9]*" | tail -1 | cut -d= -f2 || true)
-if [ -z "${INSET_BOTTOM:-}" ]; then
-  INSET_BOTTOM=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' \
-    | sed -nE 's/.*[Ii]nsets[^0-9]*[0-9]+, *[0-9]+ *- *[0-9]+, *([0-9]+).*/\1/p' | head -1)
+# The status bar above is half of the same sum: the window's middle is the middle of what is left
+# after both bars, and subtracting only the bottom one reads a correctly centred mark as half the
+# top bar too high (the pre-12 leg, 32.5 px). Measured the same way, and left empty when nothing
+# measured it - frames.py treats an unmeasured inset as "cannot judge the centring", not as zero.
+INSET_TOP=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padTop=[0-9]*" | tail -1 | cut -d= -f2 || true)
+if [ -z "${INSET_BOTTOM:-}" ] || [ -z "${INSET_TOP:-}" ]; then
+  DUMPSYS_INSETS=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' || true)
+  if [ -z "${INSET_BOTTOM:-}" ]; then
+    INSET_BOTTOM=$(printf '%s' "$DUMPSYS_INSETS" \
+      | sed -nE 's/.*[Ii]nsets[^0-9]*[0-9]+, *[0-9]+ *- *[0-9]+, *([0-9]+).*/\1/p' | head -1)
+  fi
+  if [ -z "${INSET_TOP:-}" ]; then
+    INSET_TOP=$(printf '%s' "$DUMPSYS_INSETS" \
+      | sed -nE 's/.*statusBar[^0-9]*([0-9]+).*/\1/p' | head -1)
+  fi
 fi
-export INSET_BOTTOM
-echo "--- bottom inset for the launch window: ${INSET_BOTTOM:-not reported by the app or the window manager}"
+export INSET_BOTTOM INSET_TOP
+echo "--- launch window insets: status bar ${INSET_TOP:-not reported}, navigation bar ${INSET_BOTTOM:-not reported} (frames.py says could-not-measure for the centring when either is missing)"
 # Quoted for the device, not for this shell: unquoted, the emulator's shell gets `date +%m-%d` and
 # `%H:%M:%S` as two operands, date refuses, the marker comes back empty, and the ANR window below
 # silently stops excluding anything (run 48291311428).
@@ -544,7 +556,7 @@ FRAME_RC=0
 FIRSTFRAME_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | head -1)
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
 FIRSTFRAME_MS=${FIRSTFRAME_MS:-} \
-FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
+FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
   python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png || FRAME_RC=$?
 # frames.py exits 3 when the strip could not settle the launch surface at all. That is its own
 # outcome: it is not a pass, and it is not a finding about the app either. Calling it a failure with
@@ -1334,7 +1346,7 @@ fi
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
 OPENING_MARK_DECLARED_DP=$OPENING_DECLARED_DP \
 FIRSTFRAME_MS=${FIRSTFRAME2_MS:-} \
-FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
+FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
 COVER_FADE_START_MS=${COVER_FADE2:-} COVER_GONE_MS=${COVER_GONE2:-} \
   python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-16-second-launch.png || SECOND_VERDICT=$?
 case "$SECOND_VERDICT" in
