@@ -504,11 +504,21 @@ note "animations: window, transition and animator scales set to 0 on the test de
 # goes on first, the new APK goes over it, and the device is asked what it now holds: versionCode,
 # the certificate of the file Android actually installed, and (in the launch block below) whether the
 # app still starts.
+# The device under this gate is the CI emulator, not his phone, and that makes one row weaker than it
+# reads. The promise he relies on is not "an update installs over the last x86_64 build" - it is "an
+# update installs over 1.0.12, on his phone", and only the second one is his. So the sentence is
+# printed in the caller's own words, on every run, next to the row it qualifies. The ABI the device
+# reports and the digest of the published APK actually installed go with it, so if this ever runs on a
+# different machine or against a different published build, the two lines disagree where a person can
+# see it instead of the caveat quietly going stale.
 SHIP_CERT=6d1a0123f59c6dd0b1e7075ce2269e92b830992e04ec5a7aafe9131b0221d1fb
 # The second sample is a different file from the first, so a listing that gains one file cannot be
 # the first one counted twice under a name the app invented.
 SECOND_URL='https://test-videos.co.uk/vids/sintel/mp4/h264/360/Sintel_360_10s_1MB.mp4'
 PUB="${PUBLISHED_APK:-}"
+echo "=== the upgrade row is measured on x86_64 against build 853476234 and is NOT evidence that an update installs over the arm64 build he has."
+echo "=== the first-launch payload unpacking after an update is the part this gate cannot claim: it runs on x86_64 libraries here, and the arm64 libraries he has were never run by this gate."
+note "so the sentence above can be checked against this run: device ABI '$(adb shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r')', published apk ${PUB:-none} $( [ -n "$PUB" ] && [ -f "$PUB" ] && echo "$(stat -c%s "$PUB") bytes sha256 $(sha256sum "$PUB" | cut -d' ' -f1)" || echo 'not present, so nothing was installed over and the row is not measured' )"
 BT=$(ls -d "$SDK"/build-tools/*/ 2>/dev/null | sort -V | tail -1)
 ASP="${BT}apksigner"
 certof() { # $1 = apk path -> SHA-256 certificate digest, or nothing when it cannot be read
@@ -2038,6 +2048,12 @@ for src in ev/logcat-live.txt ev/logcat-stash.txt; do
 done
 
 echo "=== summary: $PASSES passed, $FAILS failed, $UNMEASURED not measured, $UNREADABLE unreadable"
+# He reads colours, so the colour has to be explained where he reads it: the first lines of the
+# summary, not a footnote under it. A red run here can mean the app failed, or it can mean one row
+# could not be measured at all, and those are different things to do something about.
+echo "=== a red run does not always mean the app failed: this gate exits non-zero when even one row could not be measured, so 0 failed with 1 not measured is still red. The NOT MEASURED lines say which questions were not answered."
+echo "=== the upgrade row is measured on x86_64 against build 853476234 and is NOT evidence that an update installs over the arm64 build he has."
+echo "=== the first-launch payload unpacking after an update is the part this gate cannot claim: it runs on x86_64 libraries here, and the arm64 libraries he has were never run by this gate."
 if [ -n "${STILL_DRAWING:-}" ]; then
   # A window that never stopped drawing is the reason uiautomator refuses its idle wait, and it is a
   # fact about the app worth reading on its own: on 2026-12-10 it was a text field holding focus with
