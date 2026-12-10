@@ -9,11 +9,19 @@
  * compare. Agreement is evidence; disagreement is evidence too, and either way it is one measurement instead of
  * a week of guessing.
  *
+ * The sample is chosen to break the small model, not to represent it. A representative sample of easy labels
+ * agrees and tells you nothing; the cells that matter are the ones that already produced drift or identical
+ * refusals, where a translator has to choose between a word and a loanword, plus the longest strings, where a
+ * small model tends to drop a clause. --hard does that ranking from the table itself.
+ *
  * The safe place to use a cheaper model is this table, because a native reader reviews every cell in it before
  * anything is written to a pack. A cell a cheaper model gets wrong is a cell the reader was going to read anyway.
  *
- *   node tools/release/i18n_model_compare.mjs --model @cf/meta/llama-3.1-8b-instruct-fp8-fast \
- *     --locales de,fr,ar,hi,th,ru,my,ga --per-locale 40 --out tools/release/i18n-model-compare.json
+ *   node tools/release/i18n_model_compare.mjs --hard --model @cf/meta/llama-3.1-8b-instruct-fp8-fast \
+ *     --locales de,fr,ar,hi,th,ru,my,ga --per-locale 30
+ *
+ *   # long strings, both models on the same source, from a pack's own source list
+ *   node tools/release/i18n_model_compare.mjs --long-json forge-site/i18n/de.json --long-locales de,fr,ar,ja,my
  *
  * Never reports a cell the route refused as a disagreement: a route that was not there has not disagreed with
  * anything. 4006 (daily free allocation) aborts the run, the same way the matrix run aborts.
@@ -23,69 +31,120 @@ import fs from 'node:fs';
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
 const MODEL = opt('model', '@cf/meta/llama-3.1-8b-instruct-fp8-fast');
+const MODEL_B = opt('model-b', 'llama');           // the route the table was measured with
 const OUT = opt('out', 'tools/release/i18n-model-compare.json');
 const MATRIX = opt('matrix', 'tools/release/i18n-label-matrix.json');
-const PER = Number(opt('per-locale', '40'));
+const PER = Number(opt('per-locale', '30'));
+const HARD = argv.includes('--hard');
+const LONG_JSON = opt('long-json', '');
+const LONG_N = Number(opt('long-n', '3'));
 const BUDGET = Number(opt('budget', '5')) * 60000;
 const deadline = Date.now() + BUDGET;
 
-const matrix = JSON.parse(fs.readFileSync(MATRIX, 'utf8'));
-const labels = matrix.labels;
-const withValue = (loc) => labels.filter((l) => matrix.rows[l] && matrix.rows[l][loc]);
-const allLocales = [...new Set(Object.values(matrix.rows).flatMap((o) => Object.keys(o)))].sort();
-/* A default sample across scripts, so the answer is not 'the cheap model agrees in French'. */
-const want = (opt('locales', 'de,fr,ar,hi,th,ru,my,ga') || '').split(',').filter(Boolean);
-const locales = want.length ? want : allLocales;
-const stride = (arr, n) => arr.length <= n ? arr : arr.filter((_, i) => i % Math.ceil(arr.length / n) === 0).slice(0, n);
-
 const norm = (s) => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim();
-const res = { model: MODEL, against: 'the values already in ' + MATRIX + ' (produced by llama-3.3-70b)', per_locale: PER, cells: [] };
-let same = 0, diff = 0, refused = 0, quota = 0;
+const loose = (s) => norm(s).toLowerCase().replace(/[.!?。！？:;]+$/, '');
 
-for (const code of locales) {
-  if (Date.now() > deadline) { console.log('budget reached at ' + code); break; }
+async function ask(strings, code, model) {
   const base = /^zh-TW$/i.test(code) ? 'zh-TW' : code.split('-')[0];
-  const sample = stride(withValue(code), PER);
-  if (!sample.length) continue;
   const r = await fetch('https://datum-tr.aethongroup.workers.dev/translate-instruct', {
     method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' },
-    body: JSON.stringify({ strings: sample, source: 'en', target: base, model: MODEL, max_tokens: 320, concurrency: 4 }),
+    body: JSON.stringify({ strings, source: 'en', target: base, model, max_tokens: 320, concurrency: 4 }),
   });
   const j = await r.json().catch(() => ({}));
-  let ls = 0, ld = 0, lr = 0, lq = 0;
-  for (const x of j.results || []) {
-    const big = matrix.rows[x.in] && matrix.rows[x.in][code] && matrix.rows[x.in][code].value;
-    if (!big) continue;
-    if (!x.out) {
-      const why = /4006|free allocation|neurons/i.test(String(x.message || '')) ? 'quota_exhausted' : (x.rejected || 'no output');
-      if (why === 'quota_exhausted') { lq++; quota++; }
-      else { lr++; refused++; }
-      res.cells.push({ label: x.in, locale: code, big, small: null, verdict: why });
-      continue;
+  return j.results || [];
+}
+const why = (x) => /4006|free allocation|neurons/i.test(String(x.message || '')) ? 'quota_exhausted' : (x.rejected || 'no output');
+
+const res = { model: MODEL, model_b: MODEL_B, hard: HARD, per_locale: PER, label_cells: [], long_cells: [] };
+
+/* ---- labels: the hard cells, compared against the value already in the table ---- */
+if (!LONG_JSON) {
+  const matrix = JSON.parse(fs.readFileSync(MATRIX, 'utf8'));
+  const labels = matrix.labels;
+  const withValue = (loc) => labels.filter((l) => matrix.rows[l] && matrix.rows[l][loc]);
+  const allLocales = [...new Set(Object.values(matrix.rows).flatMap((o) => Object.keys(o)))].sort();
+  const want = (opt('locales', 'de,fr,ar,hi,th,ru,my,ga') || '').split(',').filter(Boolean);
+  const locales = want.length ? want : allLocales;
+
+  /* Hardness is measured, not guessed: the share of a label's asks that came back as drift or identical is
+     the share of times a translator could not settle it. Ties go to the label that produced more of them,
+     then to the longer string, because a clause has more room to go missing than a word. */
+  const hard = {}, asked = {};
+  for (const l of labels) {
+    for (const [, w] of Object.entries(matrix.refused[l] || {})) {
+      asked[l] = (asked[l] || 0) + 1;
+      if (w === 'back_translation_drift' || w === 'identical') hard[l] = (hard[l] || 0) + 1;
     }
-    /* Exact after whitespace and composition normalisation is the strict count. Loose ignores case and
-       trailing punctuation, which separates typography from a different word. Neither is a judgement on
-       which is better; both are here so a disagreement can be read rather than scored. */
-    const a = norm(big), b = norm(x.out);
-    const loose = a.toLowerCase().replace(/[.!?。！？]+$/, '') === b.toLowerCase().replace(/[.!?。！？]+$/, '');
-    const verdict = a === b ? 'same' : (loose ? 'same-loose' : 'different');
-    if (verdict === 'same' || verdict === 'same-loose') { same++; ls++; } else { diff++; ld++; }
-    res.cells.push({ label: x.in, locale: code, big, small: x.out, back: x.back || null, verdict });
   }
-  console.log(`${code}: ${ls} same, ${ld} different, ${lr} refused, ${lq} quota`);
-  if (lq === sample.length) {
+  const ranked = [...labels].sort((a, b) => ((hard[b] || 0) / (asked[b] || 1)) - ((hard[a] || 0) / (asked[a] || 1))
+    || (hard[b] || 0) - (hard[a] || 0) || b.length - a.length);
+  const pick = HARD ? new Set([...ranked.slice(0, 25), ...[...labels].sort((a, b) => b.length - a.length).slice(0, 5)]) : new Set(labels);
+  res.hard_labels = [...pick];
+
+  let same = 0, diff = 0, refused = 0, quota = 0;
+  for (const code of locales) {
+    if (Date.now() > deadline) { console.log('budget reached at ' + code); break; }
+    const sample = withValue(code).filter((l) => pick.has(l)).slice(0, PER);
+    if (!sample.length) continue;
+    const results = await ask(sample, code, MODEL);
+    let ls = 0, ld = 0, lr = 0, lq = 0;
+    for (const x of results) {
+      const big = matrix.rows[x.in] && matrix.rows[x.in][code] && matrix.rows[x.in][code].value;
+      if (!big) continue;
+      if (!x.out) {
+        const w = why(x);
+        if (w === 'quota_exhausted') { lq++; quota++; } else { lr++; refused++; }
+        res.label_cells.push({ label: x.in, locale: code, big, small: null, verdict: w });
+        continue;
+      }
+      /* Exact after whitespace and composition normalisation is the strict count. Loose ignores case and
+         trailing punctuation, which separates typography from a different word. Neither is a judgement on
+         which is better; both are here so a disagreement can be read rather than scored. */
+      const v = norm(big) === norm(x.out) ? 'same' : (loose(big) === loose(x.out) ? 'same-loose' : 'different');
+      if (v === 'different') { diff++; ld++; } else { same++; ls++; }
+      res.label_cells.push({ label: x.in, locale: code, big, small: x.out, back: x.back || null, verdict: v });
+    }
+    console.log(`${code}: ${ls} same, ${ld} different, ${lr} refused, ${lq} quota`);
+    if (lq === sample.length) {
+      fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
+      console.log('STOP: the route is out of its daily free allocation (4006). Rerun after the 00:00 UTC reset.');
+      process.exit(2);
+    }
     fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
-    console.log('STOP: the route is out of its daily free allocation (4006). Rerun after the 00:00 UTC reset.');
-    process.exit(2);
   }
-  fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
+  const askedN = same + diff;
+  res.summary = { asked: askedN, same, different: diff, refused, quota_exhausted: quota,
+    agreement: askedN ? +(same / askedN).toFixed(3) : null,
+    note: 'agreement is the cheap model matching the 70b value after whitespace normalisation; refused and quota cells are not disagreements and are excluded from the denominator' };
+  console.log(`${same} same, ${diff} different of ${askedN} compared (${res.summary.agreement}); ${refused} refused, ${quota} quota_exhausted`);
+  for (const c of res.label_cells.filter((c) => c.verdict === 'different').slice(0, 25)) console.log(`  ${c.locale} ${c.label} | big: ${c.big} | small: ${c.small}`);
 }
 
-const asked = same + diff;
-res.summary = { asked, same, different: diff, refused, quota_exhausted: quota,
-  agreement: asked ? +(same / asked).toFixed(3) : null,
-  note: 'agreement is the cheap model matching the 70b value after whitespace normalisation; refused and quota cells are not disagreements and are excluded from the denominator' };
+/* ---- long strings: both models on the same source, so the reference is the 70b and not a pack ---- */
+if (LONG_JSON) {
+  const pack = JSON.parse(fs.readFileSync(LONG_JSON, 'utf8'));
+  /* The pack's own values are not the reference: they came from a different model on a different day. The
+     reference is the 70b answering the same source now, which is what the pack fills would use. */
+  const sources = Object.keys(pack).filter((k) => !k.startsWith('_') && k.length >= 40)
+    .sort((a, b) => b.length - a.length).slice(0, LONG_N);
+  const locales = (opt('long-locales', 'de,fr,ar,ja,my') || '').split(',').filter(Boolean);
+  for (const code of locales) {
+    if (Date.now() > deadline) { console.log('budget reached at ' + code); break; }
+    const a = await ask(sources, code, MODEL_B);
+    const b = await ask(sources, code, MODEL);
+    for (const src of sources) {
+      const A = a.find((x) => x.in === src), B = b.find((x) => x.in === src);
+      const ratio = (x) => (x && x.out ? +(norm(x.out).length / src.length).toFixed(2) : null);
+      res.long_cells.push({ locale: code, source: src,
+        big: A && A.out || null, small: B && B.out || null,
+        big_ratio: ratio(A), small_ratio: ratio(B),
+        verdict: !(A && A.out) || !(B && B.out) ? 'refused' : (norm(A.out) === norm(B.out) ? 'same' : 'different') });
+    }
+    console.log(`${code}: ${res.long_cells.filter((c) => c.locale === code && c.verdict === 'same').length} of ${sources.length} long strings identical`);
+    fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
+  }
+  for (const c of res.long_cells) console.log(`  ${c.locale} ${c.verdict} ratio big ${c.big_ratio} small ${c.small_ratio} | ${c.source.slice(0, 60)}`);
+}
+
 fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
-console.log(`${same} same, ${diff} different of ${asked} compared (${res.summary.agreement}); ${refused} refused, ${quota} quota_exhausted`);
-for (const c of res.cells.filter((c) => c.verdict === 'different').slice(0, 25)) console.log(`  ${c.locale} ${c.label} | big: ${c.big} | small: ${c.small}`);
 console.log('written ' + OUT);
