@@ -192,12 +192,8 @@ jobs:
             echo "NOT A SHIPPING ARTIFACT: the shipping certificate is $SHIPPING. This APK cannot install over the published app and no publish path may take it."
           fi
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: stash-test-apk
-          path: |
-            ${{ env.APK_PATH }}
-            /tmp/apk.sha256
-          if-no-files-found: error
-
-          retention-days: 7
+      # The test APK is not uploaded. An artifact in a public repository is downloadable by anyone with read
+      # access, which for a public repository is everyone, and this is a test build of a product that is not
+      # shipped. The steps above already print the path, the size and the sha256 into the log, so the run still
+      # names exactly what it built; the bytes stay on the runner. Anything that needs the file kept belongs in
+      # the private repository through a write token, which this workflow does not hold.

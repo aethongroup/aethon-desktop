@@ -8,7 +8,9 @@ name: REDLINE Android build and capture
 # needs to be increased", which reads as a broken workflow rather than a billing wall. REDLINE dispatched
 # three Android captures at 17:33 on 054fd50 and all three were refused with steps=0. A workflow that lives
 # in a public repository and checks the private one out with a stored read token runs on the public minutes,
-# and the source stays private. cross-repo-checkout-probe.yml proved that on 2026-12-09, and this file uses
+# and the source stays private. The probe that established it on 2026-12-09 has since been deleted - a public
+# workflow that could check out any repository with any named secret was a capability nobody needed - and this
+# file carries the pattern on. It uses
 # the same pattern, the same token and the same rule that the checkout has to be proved before it is used.
 #
 # What it produces: the frames the app draws, as a workflow artifact, because REDLINE's tabbed screen cannot
@@ -74,7 +76,9 @@ jobs:
             echo "      The token ${{ inputs.token_secret }} needs read access to that repository, or the ref does not exist."
             exit 1
           fi
-          git -C redline log -1 --format='source commit %H %ci %s'
+          # The sha only. This log is public and that commit message belongs to a private repository, so the
+          # subject and the date stay there: a sha names what was built without describing it.
+          git -C redline log -1 --format='source commit %H'
           # The list of captures is the tree, not a hand-kept enumeration in this file. A choice list here has to be
           # edited every time somebody adds a capture, so it is always one entry behind, and the list - not the
           # scripts that exist - becomes the thing that gets tested. A name is accepted when android/e2e/<name>.sh
@@ -177,10 +181,8 @@ jobs:
             exit 1
           fi
 
-      - name: Keep the frames where a person can open them
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: redline-android-${{ inputs.capture }}-frames
-          path: redline/out
-          if-no-files-found: warn
+      # The frames are not uploaded. An artifact in a public repository is downloadable by anyone with read
+      # access, which for a public repository is everyone, and these are frames of an unreleased product. The
+      # step above already prints every frame's name and size into the log, so a run still says what it saw and
+      # still fails when it saw nothing; the pictures themselves stay on the runner. If they need keeping, they
+      # belong in the private repository through a write token, which this workflow does not hold.
