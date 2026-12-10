@@ -28,8 +28,17 @@ jobs:
       - name: Check the ImageMagick reader dependency
         run: |
           if ! command -v magick; then
-            command -v convert
-            sudo ln -s "$(command -v convert)" /usr/local/bin/magick
+            if ! command -v convert; then
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq imagemagick
+            fi
+            if ! command -v magick; then
+              sudo ln -s "$(command -v convert)" /usr/local/bin/magick
+            fi
+          fi
+          if ! magick -version | grep -q ImageMagick; then
+            echo "COULD-NOT-RUN: ImageMagick did not start"
+            exit 3
           fi
       - uses: ./.github/actions/android-emu
         with:
