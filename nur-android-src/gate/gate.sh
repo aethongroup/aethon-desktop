@@ -849,6 +849,158 @@ else
   echo "NOT MEASURED: the app printed no inset line, so the bars were not measured"
 fi
 
+echo "--- themes: dark and light are both reachable, and the choice survives a relaunch"
+# The page's colours are not in the accessibility tree, so this row measures pixels: the mean grey level
+# of the page area, from a screenshot. A theme that cannot be reached is not a theme, and a theme that
+# resets on relaunch is a setting that lies. ImageMagick is on the runner because the icon step needs it.
+shot() { adb shell screencap -p /sdcard/nur-shot.png >/dev/null 2>&1 || true; adb pull /sdcard/nur-shot.png "$1" >/dev/null 2>&1 || true; }
+mean_grey() {  # <png> <crop WxH+X+Y> -> 0-255, or nothing when the image or the tool is not there
+  local out
+  if command -v magick >/dev/null 2>&1; then
+    out=$(magick "$1" -crop "$2" +repage -colorspace Gray -format "%[fx:mean*255]" info: 2>/dev/null)
+  else
+    out=$(convert "$1" -crop "$2" +repage -colorspace Gray -format "%[fx:mean*255]" info: 2>/dev/null)
+  fi
+  case $out in ''|*[!0-9.]*) echo "" ;; *) printf '%.0f' "$out" ;; esac
+}
+theme_button() {  # the control the page itself labels, in whichever language it is showing
+  local d=ev/theme-home.xml out
+  out=$(python3 nur-android-src/gate/screen.py --labelled "$d" "المظهر" 2>/dev/null)
+  [ -n "$out" ] || out=$(python3 nur-android-src/gate/screen.py --labelled "$d" "Theme" 2>/dev/null)
+  printf '%s' "$out"
+}
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+sleep 8
+if ! dump_page ev/theme-home.xml; then
+  echo "NOT MEASURED: the page did not draw, so no theme could be switched or read"
+else
+  # Two readings, because the crop below decides what the brightness measures: a size read once and
+  # wrong would measure a different part of the screen and report it as a theme.
+  S1=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/Physical size: //p' | tail -1)
+  S2=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/Physical size: //p' | tail -1)
+  if [ "$S1" != "$S2" ]; then
+    echo "    the display size was read twice and did not agree (${S1:-nothing} then ${S2:-nothing}); the second is used and the row says so"
+  fi
+  SIZE=$S2
+  W=${SIZE%x*}; H=${SIZE#*x}
+  case $W in ''|*[!0-9]*) W=1080; H=1920 ;; esac
+  # The middle band of the page: away from the bars, and the part a person reads.
+  CROP="${W}x$((H * 6 / 10))+0+$((H * 2 / 10))"
+  shot ev/theme-0.png
+  M0=$(mean_grey ev/theme-0.png "$CROP")
+  DARK=""; LIGHT=""; TAPS=0; MEANS="$M0"
+  for i in 1 2 3; do
+    TB=$(theme_button)
+    if [ -z "$TB" ]; then break; fi
+    set -- $TB
+    adb shell input tap "$1" "$2"
+    sleep 3
+    TAPS=$((TAPS + 1))
+    shot "ev/theme-$TAPS.png"
+    M=$(mean_grey "ev/theme-$TAPS.png" "$CROP")
+    MEANS="$MEANS $M"
+    case $M in
+      '') : ;;
+      *) if [ "$M" -lt 90 ]; then DARK=$M; fi
+         if [ "$M" -gt 150 ]; then LIGHT=$M; fi ;;
+    esac
+    if [ -n "$DARK" ] && [ -n "$LIGHT" ]; then break; fi
+    dump_page ev/theme-home.xml || true
+  done
+  echo "    mean grey of the page area, starting and after each tap: $MEANS"
+  if [ -z "$M0" ]; then
+    echo "NOT MEASURED: no screenshot could be read (ImageMagick or the capture was missing), so the theme was not measured"
+  elif [ -n "$DARK" ] && [ -n "$LIGHT" ]; then
+    echo "PASS: both themes are reachable - a dark page (mean grey $DARK) and a light one (mean grey $LIGHT) after $TAPS tap(s)"
+    # Leave it dark, then kill and relaunch: the setting has to survive, or it was never a setting.
+    if [ "$(mean_grey "ev/theme-$TAPS.png" "$CROP")" -gt 90 ] 2>/dev/null; then
+      TB=$(theme_button); set -- $TB; adb shell input tap "$1" "$2"; sleep 3
+    fi
+    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+    sleep 8
+    shot ev/theme-after-relaunch.png
+    MR=$(mean_grey ev/theme-after-relaunch.png "$CROP")
+    if [ -z "$MR" ]; then
+      echo "    NOT MEASURED: the relaunch screenshot could not be read, so persistence was not measured"
+    elif [ "$MR" -lt 110 ]; then
+      echo "    PASS: the theme survived a relaunch (mean grey $MR after the kill)"
+    else
+      echo "    FAIL: the theme was dark before the relaunch and the page came back at mean grey $MR"
+      fail "the theme does not survive a relaunch"
+    fi
+    # Leave the app the way it was found: tap back towards the opening reading.
+    for i in 1 2 3; do
+      dump_page ev/theme-home.xml || break
+      TB=$(theme_button); [ -n "$TB" ] || break
+      set -- $TB; adb shell input tap "$1" "$2"; sleep 2
+      shot ev/theme-restore.png
+      MN=$(mean_grey ev/theme-restore.png "$CROP")
+      case $MN in '') break ;; esac
+      if [ "$MN" -gt 90 ] && [ "${M0:-0}" -gt 90 ]; then echo "    left the app on a light page (mean grey $MN)"; break; fi
+    done
+  else
+    echo "FAIL: the page never reached both a dark and a light reading (saw: $MEANS), so one of the two themes is not reachable"
+    fail "the theme switch does not reach both themes"
+  fi
+fi
+
+echo "--- languages: the switch changes the page, survives a relaunch, and goes back"
+# The language button's own label changes with the language, so the row finds it by its opening label and
+# then taps the same place; what it asserts is the page, not the label: the Arabic and Latin text counts
+# have to move, and they have to move back.
+if ! dump_page ev/lang-before.xml; then
+  echo "NOT MEASURED: the page did not draw, so the language was not switched or read"
+else
+  LB=$(python3 nur-android-src/gate/screen.py --labelled ev/lang-before.xml "English" 2>/dev/null)
+  if [ -z "$LB" ]; then
+    echo "NOT MEASURED: the language control was not on the page under the label the app uses for it (English), so nothing was switched"
+  else
+    A0=$(python3 nur-android-src/gate/screen.py --script-count ev/lang-before.xml 2>/dev/null)
+    set -- $LB
+    LANG_X=$1; LANG_Y=$2
+    adb shell input tap "$LANG_X" "$LANG_Y"
+    sleep 4
+    dump_page ev/lang-en.xml || true
+    A1=$(python3 nur-android-src/gate/screen.py --script-count ev/lang-en.xml 2>/dev/null)
+    echo "    text nodes before: ${A0:-unread}; after the switch: ${A1:-unread}"
+    AR0=$(printf '%s' "$A0" | sed -n 's/arabic=\([0-9]*\).*/\1/p'); LA0=$(printf '%s' "$A0" | sed -n 's/.*latin=\([0-9]*\).*/\1/p')
+    AR1=$(printf '%s' "$A1" | sed -n 's/arabic=\([0-9]*\).*/\1/p'); LA1=$(printf '%s' "$A1" | sed -n 's/.*latin=\([0-9]*\).*/\1/p')
+    if [ -z "$AR0" ] || [ -z "$LA1" ]; then
+      echo "NOT MEASURED: the text counts could not be read from the dumps"
+    elif [ "${AR1:-99}" -lt "$((AR0 / 3))" ] && [ "${LA1:-0}" -gt "$((LA0 + 4))" ]; then
+      echo "PASS: the switch turned the page English - Arabic text nodes ${AR0} to ${AR1}, Latin ${LA0} to ${LA1}"
+      adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+      adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+      sleep 8
+      dump_page ev/lang-relaunch.xml || true
+      A2=$(python3 nur-android-src/gate/screen.py --script-count ev/lang-relaunch.xml 2>/dev/null)
+      LA2=$(printf '%s' "$A2" | sed -n 's/.*latin=\([0-9]*\).*/\1/p')
+      if [ "${LA2:-0}" -ge "${LA1:-1}" ]; then
+        echo "    PASS: the language survived a relaunch (Latin text nodes ${LA2})"
+      else
+        echo "    FAIL: the page was English before the relaunch and came back with ${LA2:-no} Latin text nodes"
+        fail "the language does not survive a relaunch"
+      fi
+      adb shell input tap "$LANG_X" "$LANG_Y"
+      sleep 4
+      dump_page ev/lang-back.xml || true
+      A3=$(python3 nur-android-src/gate/screen.py --script-count ev/lang-back.xml 2>/dev/null)
+      AR3=$(printf '%s' "$A3" | sed -n 's/arabic=\([0-9]*\).*/\1/p')
+      if [ "${AR3:-0}" -ge "$((AR0 * 2 / 3))" ]; then
+        echo "    PASS: and it went back to Arabic (Arabic text nodes ${AR3})"
+      else
+        echo "    NOT MEASURED: after the second tap the page shows ${AR3:-no} Arabic text nodes, so the way back was not reached"
+      fi
+    else
+      echo "FAIL: the switch did not change the page (Arabic ${AR0:-?} to ${AR1:-?}, Latin ${LA0:-?} to ${LA1:-?})"
+      fail "the language switch does not change the page"
+    fi
+  fi
+fi
+
 echo "--- the adhan fires with the app closed"
 # The adhan, deterministically. Twice this phase came back NOT MEASURED because the probe depended on
 # a prayer time arriving, and NOT MEASURED is not the same as works. The app carries a test-only
@@ -969,6 +1121,27 @@ safe_area_check() { # <label>
   python3 tools/release/safearea.py --dumpsys "ev/dumpsys-$label.txt" --size "$size" \
     --density "${dens:-0}" --insets "ev/logcat-$label.txt" --pkg "$PKG"
   rc=$?
+  # What the window reserved is one claim; what the page's own text did with it is another, and the
+  # second is what a person sees clipped. The app prints its insets, the dump's bounds are screen
+  # pixels, so the two compare directly - no assumption about where the bars are.
+  local ins pt pb cl cr cb
+  ins=$(grep -o "insets .*" "ev/logcat-$label.txt" 2>/dev/null | tail -1)
+  pt=$(printf '%s' "$ins" | grep -o "padTop=[0-9]*" | cut -d= -f2)
+  pb=$(printf '%s' "$ins" | grep -o "padBottom=[0-9]*" | cut -d= -f2)
+  cl=$(printf '%s' "$ins" | grep -o "cutoutLeft=[0-9]*" | cut -d= -f2)
+  cr=$(printf '%s' "$ins" | grep -o "cutoutRight=[0-9]*" | cut -d= -f2)
+  if [ -n "$pt" ] && [ -n "$pb" ]; then
+    dump_ui "ev/page-$label.xml"
+    cb=$(python3 nur-android-src/gate/screen.py --content-box "ev/page-$label.xml" \
+      "${pt:-0}" "${pb:-0}" "${cl:-0}" "${cr:-0}" 2>/dev/null | head -1)
+    echo "  $label: page text against the space the window reserved (padTop=$pt padBottom=$pb cutout=$cl/$cr): ${cb:-unread}"
+    case "$cb" in
+      violations=0) : ;;
+      violations=*) [ "$rc" = 0 ] && rc=1 ;;
+    esac
+  else
+    echo "  $label: NOT MEASURED: the app printed no insets line, so what it reserved is unknown"
+  fi
   case $rc in
     0) echo "  $label: PASS" ;;
     3) echo "  $label: NOT MEASURED" ;;

@@ -117,6 +117,25 @@ CARD_REAL = ('<node class="android.widget.Button" text="\u0622\u062f\u0645 \u062
 CARD_LOW = CARD_REAL.replace('[42,600][1042,900]', '[42,1100][1042,1400]')
 TILE_MID = TILE_REAL.replace('[42,1131][1042,1336]', '[42,400][1042,700]')
 
+# Safe area: the window reserves a band for the status bar and the navigation bar, and the page's own
+# text has to stay inside what is left. These three carry the shapes that matter - inside, above, below.
+INSIDE_TEXT = ('<node class="android.widget.TextView" text="\u0627\u0644\u0642\u0635\u0635" '
+               'clickable="false" resource-id="" bounds="[42,400][1042,480]" />')
+ABOVE_TEXT = INSIDE_TEXT.replace('[42,400][1042,480]', '[42,10][1042,60]')
+BELOW_TEXT = INSIDE_TEXT.replace('[42,400][1042,480]', '[42,1880][1042,1910]')
+LEFT_TEXT = INSIDE_TEXT.replace('[42,400][1042,480]', '[-40,400][300,480]')
+
+THEME_BTN = ('<node class="android.widget.Button" text="\u0627\u0644\u0645\u0638\u0647\u0631" '
+             'clickable="true" resource-id="themeBtn" bounds="[63,112][181,231]" />')
+AR_PAGE = ('<node class="android.widget.TextView" text="\u0627\u0644\u0642\u0635\u0635" '
+           'clickable="false" resource-id="" bounds="[42,400][1042,480]" />'
+           '<node class="android.widget.Button" text="\u0627\u0644\u0645\u0638\u0647\u0631" '
+           'clickable="true" resource-id="themeBtn" bounds="[63,112][181,231]" />')
+EN_PAGE = ('<node class="android.widget.TextView" text="Stories" clickable="false" resource-id="" '
+           'bounds="[42,400][1042,480]" />'
+           '<node class="android.widget.Button" text="Theme" clickable="true" resource-id="themeBtn" '
+           'bounds="[63,112][181,231]" />')
+
 CASES = [
     # name, nodes, mode, expected substring ("" means the chooser must print nothing)
     ("a card behind a Close control", CARD + CLOSE, "--first-card", "540 600"),
@@ -144,6 +163,16 @@ CASES = [
     # it and the loose one takes it - which is the defect, planted, so the difference stays visible.
     ("feature tiles only, no stories on the glass", TILE, "--story-card-strict", ""),
     ("the loose rule takes a feature tile", TILE, "--story-card", "540 1250"),
+    # The theme and language buttons, named on purpose, and the language counts a switch has to move.
+    ("the theme button by its own label", AR_PAGE, "--labelled", "122 171 \u0627\u0644\u0645\u0638\u0647\u0631"),
+    ("a label that is not on the page", EN_PAGE, "--labelled", ""),
+    ("an Arabic page", AR_PAGE, "--script-count", "arabic=2 latin=0"),
+    ("an English page", EN_PAGE, "--script-count", "arabic=0 latin=2"),
+    # Safe area geometry, run through screen.py so the row's arithmetic is planted and proved.
+    ("text inside the reserved area", INSIDE_TEXT, "--content-box", "violations=0"),
+    ("text under the status bar", ABOVE_TEXT, "--content-box", "violations=1"),
+    ("text under the navigation bar", BELOW_TEXT, "--content-box", "violations=1"),
+    ("text into the left cutout", LEFT_TEXT, "--content-box", "violations=1"),
     # The stories heading is the anchor, because the dump cannot see the class the cards are named by.
     ("the stories heading is below the fold", TILE_REAL + HEAD_REAL, "--story-card-below-heading", ""),
     ("the heading is on the glass and a card is under it", HEAD_GLASS + CARD_REAL,
@@ -169,7 +198,9 @@ def run(nodes, mode):
         f.write('<hierarchy rotation="0">' + ROOT + nodes + "</hierarchy>")
         path = f.name
     try:
-        out = subprocess.run([sys.executable, SCREEN, mode, path],
+        extra = ["24", "48", "0", "0"] if mode == "--content-box" else (
+            ["\u0627\u0644\u0645\u0638\u0647\u0631"] if mode == "--labelled" else [])
+        out = subprocess.run([sys.executable, SCREEN, mode, path] + extra,
                              capture_output=True, text=True).stdout.strip()
     finally:
         os.unlink(path)

@@ -24,6 +24,20 @@ Three questions, three modes, one parser:
                        run 48663065620 did before it reported about audio on a surah index.
   --play <dump>        a play control if the page names one, otherwise the first tappable control in
                        the upper third, as `x y text`.
+  --labelled <dump> <text>
+                       the first clickable node whose whole label is the text given, with real bounds.
+                       For a control the row names on purpose (the theme button, the language button),
+                       where a text match is the point rather than a guess at what a card is.
+  --script-count <dump>
+                       how many text nodes are Arabic and how many are Latin, as `arabic=N latin=M`. A
+                       language switch has to move both numbers, and a page that only swapped one label
+                       would move neither.
+  --content-box <dump> <top> <bottom> <left> <right>
+                       every text node that reaches into the area the window reserved for the system
+                       bars and the cutout, as `violations=N` and the offenders. The reserved numbers
+                       are the app's own (its insets line), and the bounds are screen pixels, so this
+                       compares the page's content with the space it said it left - not with a guess
+                       about where the bars are.
   --quran-tile <dump>  the Quran feature tile on the home screen: the one node whose text opens with
                        "القرآن الكريم" and has real bounds. Run 48663065620's audio row took it for a
                        story card, which is why the story rule is strict; this is the row that wants it.
@@ -216,6 +230,53 @@ def story_card(nodes, height, strict=False):
     return pool[0]
 
 
+ARABIC = re.compile(r"[\u0600-\u06ff]")
+LATIN = re.compile(r"[A-Za-z]")
+
+
+def labelled(nodes, text):
+    """The first clickable node whose whole label is `text`, on the glass."""
+    want = (text or "").strip()
+    for n in nodes:
+        if (n["clickable"] and area_of(n) >= MIN_TAP_AREA
+                and (n["text"] or "").strip() == want):
+            return n
+    return None
+
+
+def script_count(nodes):
+    """How many text nodes carry Arabic script and how many carry Latin, for a language row."""
+    ar = la = 0
+    for n in nodes:
+        t = n["text"] or ""
+        if ARABIC.search(t):
+            ar += 1
+        if LATIN.search(t):
+            la += 1
+    return ar, la
+
+
+def content_violations(nodes, height, top, bottom, left, right):
+    """Text that reaches into the space the window reserved for the bars and the cutout.
+
+    Only nodes that carry text are judged: the page's own container is as tall as the window and would
+    always cross every edge. A node that is entirely inside the reserved band is as wrong as one that
+    crosses into it, so the test is overlap, not containment.
+    """
+    width = max((n["box"][2] for n in nodes), default=0) or 1
+    floor = height - bottom
+    out = []
+    for n in nodes:
+        if not (n["text"] or "").strip():
+            continue
+        l, t, r, b = n["box"]
+        if r <= l or b <= t:
+            continue
+        if t < top or b > floor or l < left or r > width - right:
+            out.append(n)
+    return out
+
+
 STORIES_HEADING = "\u0627\u0644\u0642\u0635\u0635"   # "القصص", the stories section heading
 
 
@@ -388,6 +449,23 @@ def main():
         nodes, height = parse(path)
     except Exception as exc:  # an unreadable dump must say so, not look like an empty screen
         print(f"# unreadable dump: {exc}", file=sys.stderr)
+        return
+    if mode == "--labelled":
+        n = labelled(nodes, sys.argv[3] if len(sys.argv) > 3 else "")
+        if n:
+            x, y = centre(n["box"])
+            print(f"{x} {y} {n['text']} labelled")
+        return
+    if mode == "--script-count":
+        ar, la = script_count(nodes)
+        print(f"arabic={ar} latin={la}")
+        return
+    if mode == "--content-box":
+        top, bottom, left, right = (int(x) for x in sys.argv[3:7])
+        v = content_violations(nodes, height, top, bottom, left, right)
+        print(f"violations={len(v)}")
+        for n in v[:5]:
+            print(f"  {n['box']} {(n['text'] or '')[:40]!r}")
         return
     if mode == "--signature":
         print(signature(nodes))
