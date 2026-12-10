@@ -43,9 +43,20 @@ jobs:
           ACCT=$(curl -fsS -H "Authorization: Bearer $CF" https://api.cloudflare.com/client/v4/accounts | jq -r '.result[0].id // empty')
           if [ -z "$ACCT" ]; then echo "FAIL: the token can see no Cloudflare account"; exit 1; fi
           echo "account: $ACCT; project: $PROJECT; branch: $BRANCH; dispatch says: $CONFIRM"
-          curl -fsS -H "Authorization: Bearer $CF" \
-            "https://api.cloudflare.com/client/v4/accounts/$ACCT/pages/projects/$PROJECT/deployments?per_page=100" > /tmp/deps.json || {
-              echo "FAIL: the deployments of project $PROJECT could not be read"; head -c 400 /tmp/deps.json; exit 1; }
+          # The project's own name is the middle of the alias, but the API answers 400 for a name it does
+          # not have, so the projects this token can see are printed first: a wrong name then reads as a
+          # list of the right ones instead of as a refusal.
+          echo "--- projects this token can see:"
+          curl -sS -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCT/pages/projects?per_page=100" > /tmp/projects.json || true
+          jq -r 'if .success then (.result[] | "  \(.name)  \(.subdomain // "")") else "  the project list came back: \(.errors // .)" end' /tmp/projects.json 2>/dev/null || head -c 300 /tmp/projects.json
+          curl -sS -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCT/pages/projects/$PROJECT/deployments?per_page=100" > /tmp/deps.json
+          if [ "$(jq -r '.success // false' /tmp/deps.json)" != "true" ]; then
+            echo "FAIL: the deployments of project '$PROJECT' could not be read: $(jq -c '.errors // .' /tmp/deps.json 2>/dev/null | head -c 400)"
+            echo "      the project list above is what this token can actually see"
+            exit 1
+          fi
           echo "deployments on this project: $(jq -r '.result | length' /tmp/deps.json)"
           jq -r --arg b "$BRANCH" '.result[]
                  | select((.deployment_trigger.metadata.branch // "") == $b)
