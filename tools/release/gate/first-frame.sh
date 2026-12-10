@@ -8,7 +8,13 @@
 #
 # usage: first-frame.sh <apk> <package> <activity> [timeout seconds]
 #   activity is what `am start -n` takes: app.sentrix/.MainActivity
-# exit: 0 a frame was drawn, 1 no frame or the process died, 2 the APK did not install
+# exit: 0 a frame was drawn, 1 no frame or the process died, 3 the APK did not install (nothing was
+#       measured about the app, so it is not a verdict about it)
+# The gate exit codes come from one file: 1 is a measured failure, 3 is could-not-run. An APK that will
+# not install measured nothing about the app, and calling that "the app did not reach a drawn frame"
+# names the wrong thing.
+. "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../../gate" 2>/dev/null && pwd)/verdict.sh" \
+  || { echo "FAIL: the gate exit-code convention (tools/gate/codes.json) could not be read, so this gate does not know what to exit with"; exit 1; }
 set -uo pipefail
 
 APK=${1:?apk path}
@@ -18,9 +24,8 @@ TIMEOUT=${4:-60}
 
 echo "== install"
 if ! adb install -r -g "$APK" >/tmp/ff-install.txt 2>&1; then
-  echo "FAIL: the APK did not install"
   tail -5 /tmp/ff-install.txt
-  exit 2
+  gate_could_not_run "the APK did not install, so nothing about the app was measured - this is not a verdict about it"
 fi
 tail -1 /tmp/ff-install.txt
 

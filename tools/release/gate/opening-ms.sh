@@ -52,7 +52,9 @@ adb shell dumpsys package "$PKG" | tr -d '\r' | grep -E "versionCode|versionName
 # A build that never reaches a frame must not reach a release, and no opening strip can be judged on an app
 # that crashed before it drew. This runs the same assertion every wrapper uses, then the recording starts from
 # a stopped process as before.
-bash "$(dirname "$0")/first-frame.sh" "$APK" "$PKG" "$ACT" 60 || { echo "FAIL: the app did not reach a drawn frame"; exit 1; }
+FF=0; bash "$(dirname "$0")/first-frame.sh" "$APK" "$PKG" "$ACT" 60 || FF=$?
+if [ "$FF" = 3 ]; then echo "COULD-NOT-RUN: the opening time was not measured (first-frame.sh says why above)"; exit 3; fi
+[ "$FF" = 0 ] || { echo "FAIL: the app did not reach a drawn frame"; exit 1; }
 adb shell wm size "$CAPTURE_SIZE" >/dev/null 2>&1 || true
 adb shell wm density "$CAPTURE_DENSITY" >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
