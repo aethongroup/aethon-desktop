@@ -23,7 +23,13 @@ const dry = argv.includes('--dry-run');
 if (!packsDir || !provFile) { console.error('stamp: --packs <dir> and --provenance <sidecar> are required'); process.exit(2); }
 if (!fs.existsSync(provFile)) { console.error('stamp: no sidecar at ' + provFile); process.exit(2); }
 const prov = JSON.parse(fs.readFileSync(provFile, 'utf8'));
-const origin = originFile && fs.existsSync(originFile) ? JSON.parse(fs.readFileSync(originFile, 'utf8')) : null;
+/* Same rule as the sidecar above: named means read, and a named file that is not there stops the run
+   instead of becoming a null that every later count silently subtracts nothing from. */
+let origin = null;
+if (originFile) {
+  if (!fs.existsSync(originFile)) { console.error('stamp: --origin was given but there is no file at ' + originFile + ', so nothing was read from it'); process.exit(2); }
+  origin = JSON.parse(fs.readFileSync(originFile, 'utf8'));
+}
 const today = new Date().toISOString().slice(0, 10);
 let stamped = 0, kept = 0;
 const perLocale = {};

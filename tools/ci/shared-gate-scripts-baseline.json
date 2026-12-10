@@ -1,26 +1,12 @@
 {
- "note": "Shared gate scripts: copies of a shared script, and missing-tool branches that do not exit 3. This list may only shrink.",
- "findings": [
-  {
-   "rule": "copy",
-   "file": "almahdy-android-src/gate/opening.sh",
-   "line": 0,
-   "text": "a copy of tools/release/gate/opening.sh",
-   "why": "a shared gate script is called, not copied - a copy falls behind the file it came from"
-  },
-  {
-   "rule": "copy",
-   "file": "cortex-android-src/gate-port/opening.sh",
-   "line": 0,
-   "text": "a copy of tools/release/gate/opening.sh",
-   "why": "a shared gate script is called, not copied - a copy falls behind the file it came from"
-  },
-  {
-   "rule": "copy",
-   "file": "nur-android-src/gate/opening.sh",
-   "line": 0,
-   "text": "a copy of tools/release/gate/opening.sh",
-   "why": "a shared gate script is called, not copied - a copy falls behind the file it came from"
-  }
- ]
+  "note": "Shared gate scripts: copies of a shared script, and missing-tool branches that do not exit 3. This list may only shrink.",
+  "findings": [
+    {
+      "rule": "copy",
+      "file": "almahdy-android-src/gate/opening.sh",
+      "line": 0,
+      "text": "a copy of tools/release/gate/opening.sh",
+      "why": "a shared gate script is called, not copied - a copy falls behind the file it came from"
+    }
+  ]
 }

@@ -402,6 +402,8 @@ jobs:
             | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
           landed=0
           if [ -n "$live" ]; then
+            # pagination-cap-ok: same list and the same newest-first argument as above - only runs with an
+            # id greater than this one are counted, so every candidate is on the first page.
             landed=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=30" \
               --jq "[.workflow_runs[] | select(.id > ${GITHUB_RUN_ID}) | select(.conclusion == \"success\") | select(.head_sha == \"${live}\")] | length")
           fi

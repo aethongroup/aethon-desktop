@@ -20,7 +20,14 @@ const apply = argv.includes('--apply');
 const provFile = opt('--provenance');
 if (!findingsFile) { console.error('pin: --findings <sweep.json> is required'); process.exit(2); }
 const all = JSON.parse(fs.readFileSync(findingsFile, 'utf8')).findings.filter((f) => f.kind === 'lost-name');
-const prov = provFile && fs.existsSync(provFile) ? JSON.parse(fs.readFileSync(provFile, 'utf8')) : null;
+/* An optional sidecar is either read or refused: a file that was named and is not there is not the same
+   as a sidecar that was never offered, and a null standing in for it is a measurement this check did not
+   take. */
+let prov = null;
+if (provFile) {
+  if (!fs.existsSync(provFile)) { console.error('pin: --provenance was given but there is no file at ' + provFile + ', so nothing was read from it'); process.exit(2); }
+  prov = JSON.parse(fs.readFileSync(provFile, 'utf8'));
+}
 const today = new Date().toISOString().slice(0, 10);
 const dirs = { PRISM: 'prism/desk-src/app/i18n', 'CORTEX desk': 'cortex/desk-src/app/i18n', 'CORTEX site': 'cortex/site-src/public/i18n', 'FORGE site': 'forge-site/i18n' };
 

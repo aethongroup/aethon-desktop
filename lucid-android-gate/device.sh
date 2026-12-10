@@ -14,7 +14,17 @@ set -uo pipefail
 
 PKG=dev.lucid.island
 ACT=$PKG/.MainActivity
-APK=${APK:-lucid-island-android-debug-f62e4961.apk}
+# The build to install. This used to default to one hardcoded filename, which is a copy of a fact the
+# download step already knows: a gate that names a build it was not given can install last night's file
+# and measure it as today's. Name it, or let the gate take the only .apk in the directory and say which
+# one that was. None, or several, is a stop.
+if [ -z "${APK:-}" ]; then
+  _n=0; _one=""
+  for _f in ./*.apk; do [ -e "$_f" ] || continue; _n=$((_n+1)); _one="$_f"; done
+  if [ "$_n" -eq 0 ]; then echo "COULD-NOT-RUN: no .apk in $(pwd) and APK is not set, so there is no build to measure"; exit 3; fi
+  if [ "$_n" -gt 1 ]; then echo "COULD-NOT-RUN: $_n .apk files in $(pwd) and APK is not set, so the build to measure is ambiguous:"; ls -1 ./*.apk; exit 3; fi
+  APK=$(basename "$_one"); echo "APK not set: installing the only .apk here, $APK"
+fi
 EV=${EV:-ev}
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$EV"
@@ -71,6 +81,11 @@ px_colors() {
   if [ "$rc" = "3" ] || [ -z "${PX_N:-}" ]; then return 3; fi
   return 0
 }
+# The reader's last answer. px_diff and px_colors return 3 when pixels.py gave no number, so a caller
+# that got past them holds a number; these are set here so no comparison anywhere has to invent a
+# default, because "0 pixels changed" and "the reader said nothing" must never be the same value.
+PX_NOTE='no answer'
+PX_N=''
 px_diff() {
   PX_NOTE=$(python3 "$HERE/pixels.py" diff "$@" 2>/dev/null); local rc=$?
   PX_N=$(printf '%s' "$PX_NOTE" | grep -oE '^[0-9]+' || true)
@@ -92,11 +107,11 @@ overlay_capture_control() {
   shot ctl-pointer >/dev/null
   adb shell settings put system pointer_location 0 >/dev/null 2>&1
   if ! px_diff "$EV/ctl-settings.png" "$EV/ctl-pointer.png" 0 0 1080 300; then
-    echo "  overlay control: the two frames were not compared (${PX_NOTE:-no answer})"
+    echo "  overlay control: the two frames were not compared ($PX_NOTE)"
     return 3
   fi
   echo "  overlay control: the pointer overlay changed $PX_NOTE in the top 300px"
-  [ "${PX_N:-0}" -ge 200 ] || return 3
+  [ "$PX_N" -ge 200 ] || return 3
   return 0
 }
 
@@ -261,7 +276,9 @@ case "$frame" in
     shot 4-over-settings
     info "overlay frame l=$L t=$T r=$R b=$B (${W}x${H}); screen $(screen_size)"
     SB=$(adb shell dumpsys window 2>/dev/null | grep -m1 -oE 'statusBars frame=\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | grep -oE '\[[0-9]+,[0-9]+\]' | tail -1 | tr -d '[]' | cut -d, -f2)
-    SB=${SB:-0}
+    # No default here either: an empty SB used to become 0, and 0 is a number every pill sits below, so
+    # an unreadable status bar frame turned the position row into a pass. Empty is reported as what it
+    # is, lower down, where the row can say it could not measure the position.
     info "what the window service and the compositor say about the overlay, with no pixels involved:"
     pill_window_state
     # A pass that says something is visible on screen has to read pixels. The rectangle proves a window
@@ -274,13 +291,15 @@ case "$frame" in
     if ! overlay_capture_control; then
       cnr 4 "these captures cannot see a known system overlay on this image, so whether the pill is drawn was not measured (window ${W}x${H} at $T)"
     elif ! px_diff "$EV/4-settings-alone.png" "$EV/4-over-settings.png" 0 800 1080 600; then
-      cnr 4 "the two frames were not compared (${PX_NOTE:-no answer}), so whether the pill is drawn was not measured"
-    elif [ "${PX_N:-0}" -ge 32400 ]; then
+      cnr 4 "the two frames were not compared ($PX_NOTE), so whether the pill is drawn was not measured"
+    elif [ "$PX_N" -ge 32400 ]; then
       cnr 4 "the page behind the overlay changed between the two frames (${PX_NOTE} of the lower band), so the pill's own pixels cannot be isolated"
     elif ! px_diff "$EV/4-settings-alone.png" "$EV/4-over-settings.png" 0 0 1080 300; then
-      cnr 4 "the pill band was not read (${PX_NOTE:-no answer}), so whether the pill is drawn was not measured"
-    elif [ "${PX_N:-0}" -lt 2000 ]; then
-      fail 4 "the overlay window is ${W}x${H} at $T but the top 300px of the same screen changed by only ${PX_N:-0} pixel(s) when it went up: nothing visible is drawn in the pill"
+      cnr 4 "the pill band was not read ($PX_NOTE), so whether the pill is drawn was not measured"
+    elif [ "$PX_N" -lt 2000 ]; then
+      fail 4 "the overlay window is ${W}x${H} at $T but the top 300px of the same screen changed by only $PX_N pixel(s) when it went up: nothing visible is drawn in the pill"
+    elif [ -z "$SB" ]; then
+      cnr 4 "the status bar's own frame could not be read from the window service, so whether the pill sits below it was not measured (it changed $PX_N pixel(s) of the top band)"
     elif [ "$T" -ge "$SB" ] && [ "$W" -gt 0 ] && [ "$H" -gt 0 ] && [ "$B" -le "$(screen_size | cut -dx -f2)" ]; then
       pass 4 "the pill sits at t=$T with the status bar ending at $SB, ${W}x${H}, over Settings, and it changed ${PX_N} pixel(s) of the top band of the same screen when it appeared"
     else
@@ -485,13 +504,13 @@ case "$frame" in
     if [ ! -s "$EV/4-settings-alone.png" ]; then
       cnr 9 "there is no baseline frame of this screen without the overlay, so the idle pill's own pixels cannot be separated from the page behind it"
     elif ! px_diff "$EV/4-settings-alone.png" "$EV/9-idle-pill.png" 0 800 1080 600; then
-      cnr 9 "the two frames were not compared (${PX_NOTE:-no answer}), so a blank pill was not measured"
-    elif [ "${PX_N:-0}" -ge 32400 ]; then
+      cnr 9 "the two frames were not compared ($PX_NOTE), so a blank pill was not measured"
+    elif [ "$PX_N" -ge 32400 ]; then
       cnr 9 "the page behind the overlay is not the same page as the baseline (${PX_NOTE} of the lower band), so the idle pill's pixels cannot be isolated"
     elif ! px_diff "$EV/4-settings-alone.png" "$EV/9-idle-pill.png" 0 0 1080 300; then
-      cnr 9 "the pill band was not read (${PX_NOTE:-no answer}), so a blank pill was not measured"
-    elif [ "${PX_N:-0}" -lt 2000 ]; then
-      fail 9 "the idle pill changed only ${PX_N:-0} pixel(s) of the top band against the same screen with no overlay: it draws nothing"
+      cnr 9 "the pill band was not read ($PX_NOTE), so a blank pill was not measured"
+    elif [ "$PX_N" -lt 2000 ]; then
+      fail 9 "the idle pill changed only $PX_N pixel(s) of the top band against the same screen with no overlay: it draws nothing"
     else
       pass 9 "the idle pill is drawn, not blank: it changed $PX_NOTE of the top band against the same screen with no overlay"
     fi

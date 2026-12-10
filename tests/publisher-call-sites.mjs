@@ -68,7 +68,8 @@ function judge(text, file, exceptions) {
 function run(root) {
   const dir = join(root, DIR);
   const excPath = join(root, EXC);
-  const exceptions = existsSync(excPath) ? JSON.parse(readFileSync(excPath, 'utf8')) : [];
+  if (!existsSync(excPath)) { throw new Error('publisher-call-sites: no exception list at ' + excPath + ', so no frozen call site could be read'); }
+  const exceptions = JSON.parse(readFileSync(excPath, 'utf8'));
   const files = existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.yml') || f.endsWith('.yaml')) : [];
   const problems = [];
   const seen = new Set();
@@ -111,7 +112,8 @@ if (selfTest) {
 }
 
 const r = run('.');
-const exceptions = existsSync(EXC) ? JSON.parse(readFileSync(EXC, 'utf8')) : [];
+if (!existsSync(EXC)) { console.log('FAIL: no exception list at ' + EXC + ', so the frozen call sites were not read'); process.exit(1); }
+const exceptions = JSON.parse(readFileSync(EXC, 'utf8'));
 const stale = exceptions.filter(e => !r.seen.has(e));
 for (const p of r.problems) console.log('FAIL: ' + p);
 if (stale.length) for (const s of stale) console.log('note: frozen entry no longer present, it can be removed: ' + s);

@@ -2603,6 +2603,9 @@ fi
 # differently - a surface that changes is the app agreeing with the phone or the mode about its own
 # appearance, and a cut is a flash we designed in.
 MODE_RC=0
+# defaulted-input-ok: an empty site is what makes mode-proof.sh refuse with exit 3, and the branch below
+# turns that into a COULD-NOT-MEASURE row rather than a pass - the empty value is the signal, not a
+# stand-in for a number this gate did not read.
 MODE_PROOF_OUT=$(bash almahy-android-src/gate/mode-proof.sh "${SITE_URL:-}" "$PKG" 2>&1) || MODE_RC=$?
 printf '%s\n' "$MODE_PROOF_OUT" | grep -E '^(COMBO|MODE PROOF)' || true
 if [ "${MODE_RC:-1}" = "3" ]; then

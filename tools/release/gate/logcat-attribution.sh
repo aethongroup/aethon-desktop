@@ -50,7 +50,13 @@ LOG
   ok=0; bad=0
   if grep -q 'ENOENT' "$tmp/app.txt"; then echo "  FAIL  the foreign process's exception survived attribution"; bad=$((bad+1)); else echo "  PASS  the foreign process's exception is not the app's"; ok=$((ok+1)); fi
   if grep -q 'Start proc 6001:dev.aethongroup.prism' "$tmp/app.txt"; then echo "  PASS  the line that names the package is the app's"; ok=$((ok+1)); else echo "  FAIL  a line naming the package was dropped"; bad=$((bad+1)); fi
-  if [ "$(wc -l < "$tmp/app.txt")" -eq 1 ]; then echo "  PASS  exactly one line attributed"; ok=$((ok+1)); else echo "  FAIL  $(wc -l < "$tmp/app.txt") lines attributed, wanted 1"; bad=$((bad+1)); fi
+  # The count is read once into a variable and the read is asserted on its own line: a comparison
+  # against a command substitution that failed compares "" with 1, and "not equal" is the answer that
+  # looks like a verdict rather than a broken instrument.
+  n_att=$(wc -l < "$tmp/app.txt" 2>/dev/null || true)
+  if [ -z "$n_att" ]; then echo "  FAIL  the attributed log could not be counted, so the count proves nothing"; bad=$((bad+1))
+  elif [ "$n_att" -eq 1 ]; then echo "  PASS  exactly one line attributed"; ok=$((ok+1))
+  else echo "  FAIL  $n_att lines attributed, wanted 1"; bad=$((bad+1)); fi
   printf '12-10 14:55:57.853  1  1 E SurfaceFlinger: Failed to find ColorBuffer: 116\n12-10 14:55:57.853  1  1 E SurfaceFlinger: Failed to bind to texture: invalid color buffer.\n' > "$tmp/surf.txt"
   n=$(surface_errors "$tmp/surf.txt")
   if [ "$n" = "2" ]; then echo "  PASS  two colour-buffer errors counted from the guest log"; ok=$((ok+1)); else echo "  FAIL  counted $n colour-buffer errors, wanted 2"; bad=$((bad+1)); fi

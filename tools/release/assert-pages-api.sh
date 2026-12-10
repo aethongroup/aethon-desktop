@@ -25,6 +25,8 @@ code=$(curl -sS -D "$hdr" -o "$body" -w '%{http_code}' --retry 3 --retry-all-err
 # sentinel below never matched: an unreachable site was reported as "did not return JSON" and sent the
 # next reader after a content-type problem that did not exist. The code is assigned once, and empty means
 # the same thing as 000.
+# defaulted-input-ok: 000 is curl's own failure sentinel, not a measurement, and the next statement
+# below fails the run when it appears - nothing compares 000 as if it were an HTTP status.
 code=${code:-000}
 ctype=$(grep -i '^content-type:' "$hdr" 2>/dev/null | tail -1 | tr -d '\r' | sed 's/^[^:]*:[[:space:]]*//' || true)
 bytes=$(stat -c%s "$body" 2>/dev/null || echo 0)
