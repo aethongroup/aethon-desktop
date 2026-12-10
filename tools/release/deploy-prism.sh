@@ -254,7 +254,12 @@ echo "   /version.json answers JSON build=$VJB, the page carries $PAGEB"
 
 echo "== 5/6 publish prism-web-${B} and prove the route (CI, not memory)"
 START=$(date -u +%s)
-gh workflow run prism-web-release.yml --repo "$REPO" -f build="$B" \
+# The release checks the tree out at the commit that deployed these bytes: the build id is a hash of
+# the tree, so cutting the release from a later main stamps a different id and the build step refuses
+# it. This script deploys from a checkout, so its own HEAD is that commit.
+SC="$(git rev-parse HEAD 2>/dev/null || true)"
+test -n "$SC" || { echo "FAIL: this deploy cannot name the commit it is deploying, so the release would have no tree to cut"; exit 1; }
+gh workflow run prism-web-release.yml --repo "$REPO" -f build="$B" -f source_commit="$SC" \
   || { echo "FAIL: could not dispatch the web release workflow for $B"; exit 1; }
 ID=""
 for i in $(seq 1 24); do
