@@ -129,6 +129,23 @@ test('Set-Ev refuses an expression and an empty value, and marks the row broken'
   assert.match(emptyBranch, /\$script:evBroken = \$true/, 'an empty value no longer fails the row');
 });
 
+test('the row\'s summary sentence is built from the reasons Set-Ev recorded', () => {
+  // It prints only when a field breaks, so no green run exercises it: 48477175844 failed with two empty
+  // fields and the sentence said "passed unparenthesised". The sentence has to carry what broke and why,
+  // and both Set-Ev branches have to record it, or it can only ever say one thing about two causes.
+  const why = source.split('\n').find((l) => /^\s*\$why = 'a notice field is not a value/.test(l));
+  assert.ok(why, 'the row no longer builds its summary sentence where this test expects it');
+  assert.match(why, /\$script:evBrokenWhy -join/, 'the sentence does not join the reasons Set-Ev recorded');
+  const setEv = source.slice(source.indexOf('function Set-Ev'), source.indexOf('function Invoke-Uia'));
+  const expressionBranch = setEv.slice(setEv.indexOf('$s -match'), setEv.indexOf('IsNullOrEmpty'));
+  assert.match(expressionBranch, /\$script:evBrokenWhy \+=/, 'the unparenthesised branch records no reason');
+  assert.match(expressionBranch, /passed unparenthesised/, 'the unparenthesised reason names no cause');
+  const emptyBranch = setEv.slice(setEv.indexOf('IsNullOrEmpty'));
+  assert.match(emptyBranch, /\$script:evBrokenWhy \+=/, 'the empty-value branch records no reason');
+  assert.match(emptyBranch, /produced nothing/, 'the empty-value reason names no cause');
+  assert.doesNotMatch(emptyBranch.split('\n')[1] || '', /unparenthesised/, 'the empty-value reason names the other cause');
+});
+
 test('every member a call site reads off a press result exists in what the product returns', () => {
   const allowed = pressMembers();
   const problems = pressMemberProblems(source, allowed);

@@ -57,6 +57,16 @@ $callSites = @()
 foreach ($line in ($row -split "`n")) {
   if ($line -match "^\s*Set-Ev\s+'[A-Za-z_]+'") { $callSites += $line.TrimEnd() }
 }
+
+# The row's summary sentence, taken from the row. It prints only when a field breaks, so no green run
+# exercises it: run 48477175844 failed with two empty fields and its sentence said "passed
+# unparenthesised", which is a different cause. A sentence that has never been provoked is a sentence
+# nobody has read, so the planted faults below assert its text as well as the fields.
+$whyLine = $null
+foreach ($line in ($row -split "`n")) {
+  if ($line -match "^\s*\`$why = 'a notice field is not a value") { $whyLine = $line.TrimEnd() }
+}
+if (-not $whyLine) { Write-Output 'FAIL: the row no longer builds its summary sentence from $script:evBrokenWhy where this test expects it'; exit 1 }
 if ($callSites.Count -lt 10) { Write-Output ('FAIL: found only ' + $callSites.Count + ' Set-Ev call sites in the row; this test would prove almost nothing'); exit 1 }
 
 # A call site that reads $press.element.name reads a member the press result does not have, so the field
@@ -104,7 +114,7 @@ function New-Element($name) {
   [pscustomobject]$o
 }
 function Run-CallSites($sites) {
-  $code = $seed + "`n" + ($sites -join "`n") + "`n" + '$out = [ordered]@{ ev = $script:ev; broken = $script:evBroken }; $out | ConvertTo-Json -Compress -Depth 4'
+  $code = $seed + "`n" + ($sites -join "`n") + "`n" + '$failed = @()' + "`n" + $whyLine + "`n" + '$out = [ordered]@{ ev = $script:ev; broken = $script:evBroken; why = $why }; $out | ConvertTo-Json -Compress -Depth 4'
   $sb = [scriptblock]::Create($code)
   $press = New-PressResult 'احفظ' 'invoke'
   $before = 'ولا حاجة'; $after = 'اتحفظ'; $effectSeen = $true
@@ -153,7 +163,9 @@ foreach ($line in $callSites) {
 $bad = Run-CallSites $buggy
 if ($bad.broken -ne $true) { Fail 'an unparenthesised cast did not mark the row broken' }
 elseif ([string]$bad.ev.pressed -notmatch 'BUG') { Fail 'an unparenthesised cast was not replaced in the notice' }
-else { Pass 'the unparenthesised cast that run 48472791922 printed is refused, replaced, and reds the row' }
+elseif (([string]$bad.why) -notmatch 'pressed') { Fail ('the summary sentence did not name the field that broke: ' + [string]$bad.why) }
+elseif (([string]$bad.why) -notmatch 'unparenthesised') { Fail ('the summary sentence did not name the cause: ' + [string]$bad.why) }
+else { Pass 'the unparenthesised cast that run 48472791922 printed is refused, replaced, reds the row, and the sentence names the field and the cause' }
 
 # Planted fault 2: a case that ran and produced nothing. Also refused, also red.
 $emptySites = @()
@@ -163,7 +175,10 @@ foreach ($line in $callSites) {
 $empty = Run-CallSites $emptySites
 if ($empty.broken -ne $true) { Fail 'a value that came back empty did not mark the row broken' }
 elseif ([string]$empty.ev.label -notmatch 'BUG') { Fail 'a value that came back empty was printed as a blank' }
-else { Pass 'a case that ran and produced nothing is refused and reds the row, instead of printing a sentence that reads like a finding' }
+elseif (([string]$empty.why) -notmatch 'label') { Fail ('the summary sentence did not name the field that produced nothing: ' + [string]$empty.why) }
+elseif (([string]$empty.why) -notmatch 'produced nothing') { Fail ('the summary sentence did not say the field produced nothing: ' + [string]$empty.why) }
+elseif (([string]$empty.why) -match 'unparenthesised') { Fail ('the summary sentence named the wrong cause for an empty value: ' + [string]$empty.why) }
+else { Pass 'a case that ran and produced nothing is refused, reds the row, and the sentence says it produced nothing rather than naming the other cause' }
 
 # Planted fault 3: the member run 48476810248 read. The shape check above must name it.
 $memberSites = @()
