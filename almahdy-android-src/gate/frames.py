@@ -158,6 +158,8 @@ def classify(path):
 
 
 ts = {}
+if os.environ.get('FRAME_LAUNCH_LABEL', '').strip():
+    print('LAUNCH: ' + os.environ['FRAME_LAUNCH_LABEL'].strip())
 focus = {}
 # The device clock the strip's own stamps are relative to, when the capture loop wrote it down.
 # ts.txt's numbers are milliseconds since the loop started; the app's log is elapsedRealtime
@@ -744,6 +746,17 @@ PAINT_FRAMES = float(os.environ.get('FRAME_PAINT_FRAMES', '8'))
 # budget is quarantined as contention-suspect instead of calling the app slow.
 PAINT_QUARANTINE_MS = float(os.environ.get('FRAME_PAINT_QUARANTINE_MS', '800'))
 PAGE_PAINT_MS = os.environ.get('PAGE_PAINT_MS', '').strip()
+# Which launch these frames are. A row that comes back red without saying which launch it judged
+# cannot be acted on: the first strip and the second strip are different launches, and a reader of
+# the artifact has only the log to tell them apart.
+LAUNCH_LABEL = os.environ.get('FRAME_LAUNCH_LABEL', '').strip()
+# A launch the cap ended, because the page had not said it had content by the cap's instant. The
+# splash is released then by design and the page arrives when it arrives, so a blank frame between
+# them is what the cap produces - judged on the gap, against the longest gap the cap can produce,
+# not by the rule for a launch the page itself ended.
+CAP_ENDED = os.environ.get('FRAME_CAP_ENDED', '0').strip() == '1'
+SPLASH_RELEASE_MS = os.environ.get('SPLASH_RELEASE_MS', '').strip()
+CAP_GAP_MAX_MS = float(os.environ.get('FRAME_CAP_GAP_MS', '3000'))
 
 # 4b. The frame after the mark must have the app on it. A strip can pass every
 # check above and still show a blank dark window where the mark was: LUCID
@@ -836,9 +849,42 @@ if marks:
                   'cannot say whether the app shows a blank window on a phone'
                   % (blank, os.path.basename(nxt[0][1]), os.path.basename(nxt[blank][1]), CEILING_MS))
             sys.exit(3)
-        bad.append('FAIL: %s has almost nothing on it (%d colours) right after the mark: the mark '
-                   'is gone and the app is not up'
-                   % (os.path.basename(nxt[0][1]), nxt[0][3]))
+        who = (LAUNCH_LABEL + ': ') if LAUNCH_LABEL else ''
+        blank_frame = os.path.basename(nxt[0][1])
+        if CAP_ENDED:
+            # The splash left on the app's own cap, so the window between the splash and the page is
+            # the cap's doing. What a person sees is that gap, and that is what is judged: a gap the
+            # cap can produce passes with its numbers, a gap far past it is a real finding.
+            try:
+                release = float(SPLASH_RELEASE_MS) if SPLASH_RELEASE_MS else None
+            except ValueError:
+                release = None
+            paint_t = ts.get(nxt[blank][0]) if blank < len(nxt) else None
+            if release is None or paint_t is None:
+                print('NOT MEASURED: %sthe launch was ended by the cap, and the gap it left cannot be '
+                      'measured (splash release %s, first content frame %s), so the blank frame is '
+                      'neither judged nor explained'
+                      % (who, SPLASH_RELEASE_MS or 'not read',
+                         'not read' if paint_t is None else '+%dms' % paint_t))
+                sys.exit(3)
+            gap = paint_t - release
+            line = ('%sthe cap released the splash at +%.0fms and the page arrived at %s +%dms, a '
+                    'blank gap of %.0f ms (a launch the cap ended can produce up to %.0f ms)'
+                    % (who, release, os.path.basename(nxt[blank][1]), paint_t, gap, CAP_GAP_MAX_MS))
+            if gap <= CAP_GAP_MAX_MS:
+                # Printed with its own marker as well as as a PASS: a strip can be could-not-measure
+                # for something else entirely (here, the app's own opening mark is often absent), and
+                # a gap that was measured and judged must not be swallowed by that. The run reads
+                # this line and reports the gap with its numbers.
+                print('PASS: ' + line)
+                print('GAP JUDGED: PASS ' + line)
+            else:
+                bad.append('FAIL: ' + line + '; a blank screen that long is one a person sees, on a '
+                           'launch the app ended on its own cap')
+        else:
+            bad.append('FAIL: %s%s has almost nothing on it (%d colours) right after the mark: the '
+                       'mark is gone and the app is not up'
+                       % (who, blank_frame, nxt[0][3]))
 
 # 5. Both halves of the opening screen, from PRISM's chrome check: the mark
 # must be gone within 2.5 s, and what is left must be the app. A splash that

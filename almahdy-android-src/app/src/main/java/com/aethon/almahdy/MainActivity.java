@@ -231,6 +231,11 @@ public class MainActivity extends Activity {
                 // are hidden, so its strip has to be reserved too: otherwise the
                 // page's own bottom row sits under it and reads as clipped.
                 int gestureBottom = insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom;
+                // The status bar's own height, logged because the gate's centring row reads it: run
+                // 48472058968 came back "status bar not read, navigation bar 96 px" on a device whose
+                // insets log carried both bars, and the reason was that this line never carried a top
+                // inset at all - only the cutout, which is 0 on this device.
+                int statusTop = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
                 int cutoutTop = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).top;
                 int cutoutLeft = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).left;
                 int cutoutRight = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).right;
@@ -238,7 +243,7 @@ public class MainActivity extends Activity {
                 Log.i(TAG, "insets status=" + status + " nav=" + nav
                         + " ime=" + ime + " navBottom=" + navBottom + " gesture=" + gestureBottom
                         + " cutoutTop=" + cutoutTop + " cutoutLeft=" + cutoutLeft
-                        + " cutoutRight=" + cutoutRight + " padBottom=" + bottom);
+                        + " cutoutRight=" + cutoutRight + " padTop=" + statusTop + " padBottom=" + bottom);
                 // The page is kept out of the cutout by padding the window rather
                 // than by CSS: with the viewport clear of the notch the WebView
                 // reports a zero safe area, so nothing is counted twice.

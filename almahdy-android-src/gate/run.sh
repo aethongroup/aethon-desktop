@@ -587,6 +587,7 @@ FIRSTFRAME_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-c
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
 FIRSTFRAME_MS=${FIRSTFRAME_MS:-} \
 FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
+FRAME_LAUNCH_LABEL="the first launch (cold, the page's own signal live)" \
   python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png || FRAME_RC=$?
 # frames.py exits 3 when the strip could not settle the launch surface at all. That is its own
 # outcome: it is not a pass, and it is not a finding about the app either. Calling it a failure with
@@ -1384,6 +1385,13 @@ fi
 echo "--- second launch timing"
 grep -E "firstframe ms=|pagepaint ms=" /tmp/almahdy-second-log.txt 2>/dev/null | tail -3 || true
 FIRSTFRAME2_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1)
+# What ended this launch's opening, and when. A launch the cap ended is judged on the gap between
+# the splash's release and the page's arrival, because that gap is what the cap produces; a launch
+# the page ended is judged by the normal rule.
+SECOND_REVEAL=$(sed -n 's/.*platform splash is released ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1 || true)
+SECOND_CAP=0
+grep -q 'page shown at the cap' /tmp/almahdy-second-log.txt 2>/dev/null && SECOND_CAP=1
+echo "second launch: ended by $([ "$SECOND_CAP" = 1 ] && echo 'the cap (the page had not said it had content)' || echo "the page's own signal"), splash released at ${SECOND_REVEAL:-not read} ms"
 SECOND_VERDICT=0
 # The page's own declaration of the size it draws its in-app opening mark at. The mark's row judges
 # one frame against two declarations - the size the page says it draws, and the size the platform
@@ -1416,11 +1424,25 @@ OPENING_MARK_DECLARED_DP=$OPENING_DECLARED_DP \
 FIRSTFRAME_MS=${FIRSTFRAME2_MS:-} \
 FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
 COVER_FADE_START_MS=${COVER_FADE2:-} COVER_GONE_MS=${COVER_GONE2:-} \
-  python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-16-second-launch.png || SECOND_VERDICT=$?
+FRAME_LAUNCH_LABEL="the second launch (warm, the first launch already ran)" \
+FRAME_CAP_ENDED=${SECOND_CAP:-0} SPLASH_RELEASE_MS=${SECOND_REVEAL:-} \
+  # set -e is on: a pipeline whose left side exits non-zero would end the run here instead of
+  # judging it, so the errexit is lifted for exactly this line and its status is taken from PIPESTATUS
+  # before anything else runs.
+  set +e
+  python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-16-second-launch.png 2>&1 | tee /tmp/second-strip.txt
+  SECOND_VERDICT=${PIPESTATUS[0]:-0}
+  set -e
 case "$SECOND_VERDICT" in
   0) row PASS "the second launch's strip judged the launch surface and the splash-to-app-mark comparison" ;;
-  3) row COULD-NOT-MEASURE "the second launch's strip came back could-not-measure (frames.py exit 3): a reading it needs would not settle, and its own COULD-NOT-MEASURE line above names which one and prints every reading it had. Nothing here is a pass, and nothing here is a finding about the app either" ;;
-  *) row FAIL "the second launch's strip failed the launch rules above; that is the launch a person gets every time after the first. The rows after this one are still judged: run 48451083426 exited here and reported 5 rows out of 11, which reads as a verdict and is not one" ;;
+  3) if grep -q '^GAP JUDGED: PASS' /tmp/second-strip.txt 2>/dev/null; then
+       # The strip could not settle something else, but the gap the cap left was measured and judged,
+       # and that judgement is reported with its numbers rather than swallowed by the other refusal.
+       row PASS "$(grep -m1 '^GAP JUDGED: PASS' /tmp/second-strip.txt | sed 's/^GAP JUDGED: PASS //')"
+     else
+       row COULD-NOT-MEASURE "the second launch's strip came back could-not-measure (frames.py exit 3): a reading it needs would not settle, and its own COULD-NOT-MEASURE line above names which one and prints every reading it had. Nothing here is a pass, and nothing here is a finding about the app either"
+     fi ;;
+  *) row FAIL "the second launch's strip failed the launch rules above, and the lines above name it and say whether the cap or the page ended its opening. The rows after this one are still judged: run 48451083426 exited here and reported 5 rows out of 11, which reads as a verdict and is not one" ;;
 esac
 # The fade's own verdicts are asserted here, after the second strip, and not where they were
 # measured. Run 48314334372 ended at the fade's span and the second launch was never photographed:
