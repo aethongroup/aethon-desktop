@@ -21,6 +21,9 @@ const packsDir = opt('--packs');
 const locales = (opt('--locales') || '').split(',').filter(Boolean);
 const outFile = opt('--out') || '/tmp/verify-pass.json';
 const limit = Number(opt('--limit') || 40);
+/* A calibration run wants a handful of values, not a pack: --max caps how many values a locale is checked
+   with, so the scorer can be tried against strings whose answer is already known. */
+const maxPer = Number(opt('--max') || 0);
 if (!packsDir || !locales.length) { console.error('verify: --packs <dir> and --locales a,b,c are required'); process.exit(2); }
 
 const words = (s) => String(s).toLowerCase().normalize('NFC').match(/[\p{L}\p{N}']+/gu) || [];
@@ -41,7 +44,8 @@ for (const code of locales) {
   const file = path.join(packsDir, `${code}.json`);
   if (!fs.existsSync(file)) { console.error('verify: no pack ' + file); continue; }
   const pack = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const entries = Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v.trim() && v.trim() !== k.trim() && v.length < 300);
+  let entries = Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v.trim() && v.trim() !== k.trim() && v.length < 300);
+  if (maxPer) entries = entries.slice(0, maxPer);
   const strings = entries.map(([, v]) => v);
   const back = [];
   for (let i = 0; i < strings.length; i += 40) {
@@ -56,11 +60,17 @@ for (const code of locales) {
     while (outs.length < batch.length) outs.push('');
     back.push(...outs);
   }
-  entries.forEach(([k, v], i) => results.push({ locale: code, key: k, value: v, back: back[i] || '', score: Number(score(k, back[i] || '').toFixed(2)) }));
-  const bad = results.filter((r) => r.locale === code && r.score < 0.34).length;
-  console.log(`${code}: ${entries.length} value(s) checked, ${bad} scoring under 0.34`);
+  /* An empty back-translation is not a match: it is a value this route could not read, so it is recorded
+     as unchecked. Scoring it 1.0 made the longest strings - the ones a reader most needs - look clean. */
+  entries.forEach(([k, v], i) => {
+    const b = back[i] || '';
+    results.push(b ? { locale: code, key: k, value: v, back: b, score: Number(score(k, b).toFixed(2)) } : { locale: code, key: k, value: v, back: '', score: null, unchecked: 'the route returned nothing for this string' });
+  });
+  const bad = results.filter((r) => r.locale === code && r.score !== null && r.score < 0.34).length;
+  const skipped = results.filter((r) => r.locale === code && r.score === null).length;
+  console.log(`${code}: ${entries.length} value(s) checked, ${bad} scoring under 0.34, ${skipped} unchecked`);
 }
-results.sort((a, b) => a.score - b.score);
+results.sort((a, b) => (a.score === null ? 2 : a.score) - (b.score === null ? 2 : b.score));
 fs.writeFileSync(outFile, JSON.stringify({ method: 'model-checked by back-translation, not native', checked_at: new Date().toISOString(), results }, null, 1));
 console.log(`\nlowest ${limit} of ${results.length}:`);
 for (const r of results.slice(0, limit)) console.log(`  ${r.score.toFixed(2)} ${r.locale} "${r.key.slice(0, 46)}" -> "${r.value.slice(0, 46)}" back: "${r.back.slice(0, 46)}"`);
