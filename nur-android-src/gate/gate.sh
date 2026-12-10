@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb python3 \
+  || { echo "FAIL: this gate cannot measure anything without adb python3"; exit 3; }
 # The proofs Nur ships on: it installs first attempt, the opening mark is the site's own, the
 # page loads from the app's own origin, the recitation really plays, back works, and both system
 # bars are visible. Every verdict is read from a line the app itself printed; nothing is inferred

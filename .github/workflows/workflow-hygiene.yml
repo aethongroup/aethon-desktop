@@ -371,3 +371,18 @@ jobs:
         run: python3 tools/ci/lint-pipefail-empty.py --self-test
       - name: No count dies on the empty case it exists to describe
         run: python3 tools/ci/lint-pipefail-empty.py
+
+  # A gate that reads a count out of a tool it never checked was there reports a measurement of nothing
+  # as a measurement of the app. Al-Mahdi's recorder did exactly that on 10 Dec: no ffprobe on the
+  # runner, `|| true` swallowed "command not found", and the gate printed "0 frames" about a healthy
+  # recording. This is the same shape in 29 other scripts, now asserted at the top of each.
+  tool-absence:
+    name: No gate reads a number out of a tool it never checked was there
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check still catches a planted case, and still leaves an asserted tool alone
+        run: python3 tools/ci/lint-tool-absence.py --self-test
+      - name: Every gate asserts the tools it measures with
+        run: python3 tools/ci/lint-tool-absence.py

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install gh \
+  || { echo "FAIL: this gate cannot measure anything without gh"; exit 3; }
 # Deploy PRISM's web build and publish the file the download router reads, in one command.
 #
 # Why this exists: prism/web answered 404 for a whole release cycle because publishing

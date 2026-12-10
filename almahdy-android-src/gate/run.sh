@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb python3 \
+  || { echo "FAIL: this gate cannot measure anything without adb python3"; exit 3; }
 # Runs inside the emulator gate for المهدي: a fresh install, a clean cold start,
 # the back button walking the page's own history, and the microphone dialog the
 # page's own request raises. Every claim here is checked, and a failure prints

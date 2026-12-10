@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb \
+  || { echo "FAIL: this gate cannot measure anything without adb"; exit 3; }
 # EON Android gate: what the start looks like, and what the edges look like.
 #
 # Two rules, both proven from the running app rather than from the build log:
@@ -130,8 +132,15 @@ record_start() {  # $1 = rotation, $2 = frame dir, $3 = tag
   fi
   local n fps
   n=$(ls "$dir"/p*.png 2>/dev/null | wc -l)
+  # A missing ffprobe used to be reported as "the container carries no frame rate" - a sentence about
+  # the recording when the truth was about the runner. Absent tool, or nothing printed, is COULD-NOT-RUN.
+  command -v ffprobe >/dev/null 2>&1 \
+    || { echo "COULD NOT RUN: ffprobe is not installed, so the frame rate of $EV/eon-start-$tag.mp4 was not measured"; exit 3; }
   fps=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 "$EV/eon-start-$tag.mp4" 2>/dev/null || true)
-  case "$fps" in 90000/1|0/0|'') fps='none - the container carries no frame rate';; esac
+  case "$fps" in
+    90000/1|0/0) fps='none - the container carries no frame rate' ;;
+    '') echo "COULD NOT RUN: ffprobe is present and printed nothing for $EV/eon-start-$tag.mp4, so its frame rate was not measured"; exit 3 ;;
+  esac
   echo "$tag: recorded $n frames at $fps"
   python3 eon-android-src/gate/start.py "$dir" "$tag" "$EV" || fail "the start sequence could not be read"
 }

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install python3 \
+  || { echo "FAIL: this gate cannot measure anything without python3"; exit 3; }
 # The permissions as a person meets them: one dialog, for notifications, and nothing else.
 #
 

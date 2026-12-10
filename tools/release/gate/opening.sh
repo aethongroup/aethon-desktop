@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../../tools/ci/require-binaries.sh" --no-install adb \
+  || { echo "FAIL: this gate cannot measure anything without adb"; exit 3; }
 # The opening proof, for any of our APKs: does the app's opening read as one screen, or does the mark move
 # or redraw between the platform splash and the app's own opening?
 #

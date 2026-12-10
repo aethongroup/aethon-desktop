@@ -1,4 +1,6 @@
 #!/bin/sh
+bash "$(dirname "$0")/../../../tools/ci/require-binaries.sh" --no-install adb \
+  || { echo "FAIL: this gate cannot measure anything without adb"; exit 3; }
 # Puts the app and the site side by side on one emulator, so "the app is not like the web" is a pair
 # of pictures and a text comparison rather than an argument.
 #

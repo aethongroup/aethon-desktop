@@ -1,4 +1,6 @@
 #!/bin/bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb \
+  || { echo "FAIL: this gate cannot measure anything without adb"; exit 3; }
 # Answer the one question the code cannot: with the LUCID island up over another app, does a tap
 # just outside it reach the app underneath, and does a tap inside it stop there?
 #

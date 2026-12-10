@@ -1,4 +1,6 @@
 #!/bin/bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install python3 \
+  || { echo "FAIL: this gate cannot measure anything without python3"; exit 3; }
 # The back row, on whatever APK the smoke run installed: open a story, come back, twice.
 #
 # Why it is its own script: the gate's back row lives inside a build, and the thing that has to be

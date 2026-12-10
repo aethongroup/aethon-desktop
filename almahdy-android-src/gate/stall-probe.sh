@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb \
+  || { echo "FAIL: this gate cannot measure anything without adb"; exit 3; }
 # Not a gate. It measures and prints; it passes and fails nothing about the app. It runs in its own
 # workflow, on a published APK, because a probe inside the gate (adb root, pm clear, kill -3 in the gate
 # path) changed the gate's verdicts. The question it answers: when the first-launch permission dialog

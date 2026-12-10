@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb python3 \
+  || { echo "FAIL: this gate cannot measure anything without adb python3"; exit 3; }
 # Runs inside the emulator gate: install the built APK, open it, and prove it came
 # up upright at a phone width, in the shell's own phone layout, with the version
 # line, the update channel and the four bridges all working on the device.
@@ -555,9 +557,17 @@ grep -E "insets status=" /tmp/orion-insets-all.txt > /tmp/orion-insets.txt 2>/de
 cat /tmp/orion-insets.txt | tail -3
 adb exec-out screencap -p > ev/safe-full.png 2>/dev/null || true
 if [ -s ev/safe-full.png ]; then
-  SW=$(magick identify -format '%w' ev/safe-full.png 2>/dev/null || echo 0)
-  SH=$(magick identify -format '%h' ev/safe-full.png 2>/dev/null || echo 0)
-  if [ "${SW:-0}" -gt 0 ] 2>/dev/null; then
+  # magick missing used to read as a 0 x 0 screenshot, and the crop below was skipped in silence:
+  # the safe-area evidence went missing and nothing in the run said why. Absent tool, or a size that
+  # cannot be read, is COULD-NOT-RUN - never a screenshot nobody measured.
+  command -v magick >/dev/null 2>&1 \
+    || { echo "COULD NOT RUN: magick is not installed, so the size of ev/safe-full.png was not measured and the safe-area evidence was not cut"; exit 3; }
+  SW=$(magick identify -format '%w' ev/safe-full.png 2>/dev/null || true)
+  SH=$(magick identify -format '%h' ev/safe-full.png 2>/dev/null || true)
+  case "${SW}${SH}" in
+    *[!0-9]*|'') echo "COULD NOT RUN: magick could not read the size of ev/safe-full.png (width '${SW:-nothing}', height '${SH:-nothing}'), so whether the safe area was cut was not measured"; exit 3 ;;
+  esac
+  if [ "$SW" -gt 0 ] && [ "$SH" -gt 0 ]; then
     magick ev/safe-full.png -crop "${SW}x$((SH/6))+0+0" +repage ev/safe-top.png 2>/dev/null || true
     magick ev/safe-full.png -crop "${SW}x$((SH/6))+0+$((SH-SH/6))" +repage ev/safe-bottom.png 2>/dev/null || true
     echo "safe area evidence: ev/safe-top.png and ev/safe-bottom.png (top and bottom sixth of $SW x $SH)"

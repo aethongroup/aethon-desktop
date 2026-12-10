@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb \
+  || { echo "FAIL: this gate cannot measure anything without adb"; exit 3; }
 # Does this app update itself, on a real Android runtime?
 #
 # One script for every product that ships an in-app updater. It installs the older build, serves the

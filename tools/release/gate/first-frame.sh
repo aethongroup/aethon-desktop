@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../../tools/ci/require-binaries.sh" --no-install adb \
+  || { echo "FAIL: this gate cannot measure anything without adb"; exit 3; }
 # Did this APK reach a drawn frame, or did it die before it ever opened?
 #
 # PRISM 1.0.97 to 1.0.100 shipped four releases that crashed before their first frame: WebViewAssetLoader's

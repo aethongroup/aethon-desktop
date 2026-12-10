@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install python3 \
+  || { echo "FAIL: this gate cannot measure anything without python3"; exit 3; }
 # The dirty half of the clean-against-dirty test: the same APK, installed on a profile that
 # has run the app before. The shell found that buildHomeGrid can run before desktop() wipes
 # #desktop with innerHTML, which on a stored-state profile happens to be safe and on a clean

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb \
+  || { echo "FAIL: this gate cannot measure anything without adb"; exit 3; }
 # The four numbers the shell agent cannot see from Chrome, read out of the app's own
 # WebView: visualViewport height, device pixel ratio, #desktop clientHeight and the
 # grid's height, at the three widths that matter. Chrome says 398 for the grid at the

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb \
+  || { echo "FAIL: this gate cannot measure anything without adb"; exit 3; }
 # When does the opening screen actually leave the screen?
 #
 # Not with a burst. Thirty-five screencaps in a row starve the renderer, so the capture lags the

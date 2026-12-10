@@ -1,4 +1,6 @@
 #!/bin/bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install python3 \
+  || { echo "FAIL: this gate cannot measure anything without python3"; exit 3; }
 # Does Nur come back after a force-stop, and does the recitation change the answer?
 #
 # The question, from Main: on his phone, swiping the app away while a recitation plays and opening it

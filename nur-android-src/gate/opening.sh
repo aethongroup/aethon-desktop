@@ -145,9 +145,17 @@ adb logcat -d > /tmp/gate-insets-all.txt 2>/dev/null || true
 grep -E "insets status=" /tmp/gate-insets-all.txt > "$INSETS_LOG" 2>/dev/null || true
 adb exec-out screencap -p > "$EV/safe-full.png" 2>/dev/null || true
 if [ -s "$EV/safe-full.png" ]; then
-  SW=$(magick identify -format '%w' "$EV/safe-full.png" 2>/dev/null || echo 0)
-  SH=$(magick identify -format '%h' "$EV/safe-full.png" 2>/dev/null || echo 0)
-  if [ "${SW:-0}" -gt 0 ] 2>/dev/null; then
+  # magick missing used to read as a 0 x 0 screenshot, and the crop below was skipped in silence:
+  # the safe-area evidence went missing and nothing in the run said why. Absent tool, or a size that
+  # cannot be read, is COULD-NOT-RUN - never a screenshot nobody measured.
+  command -v magick >/dev/null 2>&1 \
+    || { echo "COULD NOT RUN: magick is not installed, so the size of "$EV/safe-full.png" was not measured and the safe-area evidence was not cut"; exit 3; }
+  SW=$(magick identify -format '%w' "$EV/safe-full.png" 2>/dev/null || true)
+  SH=$(magick identify -format '%h' "$EV/safe-full.png" 2>/dev/null || true)
+  case "${SW}${SH}" in
+    *[!0-9]*|'') echo "COULD NOT RUN: magick could not read the size of "$EV/safe-full.png" (width '${SW:-nothing}', height '${SH:-nothing}'), so whether the safe area was cut was not measured"; exit 3 ;;
+  esac
+  if [ "$SW" -gt 0 ] && [ "$SH" -gt 0 ]; then
     magick "$EV/safe-full.png" -crop "${SW}x$((SH/6))+0+0" +repage "$EV/safe-top.png" 2>/dev/null || true
     magick "$EV/safe-full.png" -crop "${SW}x$((SH/6))+0+$((SH-SH/6))" +repage "$EV/safe-bottom.png" 2>/dev/null || true
     echo "safe area evidence: $EV/safe-top.png and $EV/safe-bottom.png (top and bottom sixth of $SW x $SH)" | tee -a "$EV/verdict.txt"
