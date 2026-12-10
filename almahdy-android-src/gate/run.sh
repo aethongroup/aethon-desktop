@@ -1724,6 +1724,17 @@ else
 fi
 echo "--- second launch timing"
 grep -E "firstframe ms=|pagepaint ms=" /tmp/almahdy-second-log.txt 2>/dev/null | tail -3 || true
+# The page's own hand-over clock, from THIS launch's log. A strip whose frames and whose clock come
+# from two different launches cannot settle anything, and run 48553594505 reported a hand-over whose
+# four clock lines had been captured on a later launch entirely - the frames had no clock to be
+# compared with and the run did not say so. Printed here, and said to be absent when it is.
+echo "--- the hand-over, on the app's own clock (this launch)"
+grep -E "openmark size|openmark painted at=|card written at=|card painted at=|openmark dropped at=|openmark removed at=|card visual state ready|ground fade start at=|ground fade end at=" /tmp/almahdy-second-log.txt 2>/dev/null | tail -10 || true
+HANDOVER_LINES=$(grep -cE "openmark painted at=|card written at=|card painted at=|openmark dropped at=" /tmp/almahdy-second-log.txt 2>/dev/null | tr -dc '0-9' || true)
+case "${HANDOVER_LINES:-0}" in
+  0) echo "hand-over clock: NOT MEASURED - this launch's log carries none of the page's hand-over lines, so the frames of this strip have no clock to be compared with" ;;
+  *) echo "hand-over clock: read, $HANDOVER_LINES line(s) from this launch" ;;
+esac
 FIRSTFRAME2_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1)
 # What ended this launch's opening, and when. A launch the cap ended is judged on the gap between
 # the splash's release and the page's arrival, because that gap is what the cap produces; a launch

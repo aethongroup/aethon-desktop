@@ -156,6 +156,34 @@ public class MainActivity extends Activity {
             Log.i(TAG, "probe=" + line);
         }
 
+        /** The size the platform splash actually draws its mark at, in dp, for the page to match.
+         *
+         * The page used to hardcode 62.5 px - a number read off a 420 dpi measurement and applied to
+         * a 320 dpi screen, which left its own opening mark at 75% of the splash's ink (run
+         * 48553594505: splash 164 px, page 123 px, on one device in one run). splash_mark is cut at a
+         * fixed dp at every density by gate/mark.sh, so its own intrinsic width over the display
+         * density is the number the page needs, and it is the platform's answer rather than a
+         * constant somebody typed. Empty means the page keeps its fallback. */
+        @JavascriptInterface
+        public String markDp() {
+            try {
+                android.graphics.drawable.Drawable d =
+                    getResources().getDrawable(R.drawable.splash_mark, getTheme());
+                float density = getResources().getDisplayMetrics().density;
+                int px = d == null ? 0 : d.getIntrinsicWidth();
+                if (px <= 0 || density <= 0) {
+                    Log.i(TAG, "mark dp=UNREADABLE px=" + px + " density=" + density);
+                    return "";
+                }
+                float dp = px / density;
+                Log.i(TAG, "mark dp=" + dp + " from splash_mark " + px + "px at density " + density);
+                return String.valueOf(dp);
+            } catch (Throwable t) {
+                Log.i(TAG, "mark dp failed " + t);
+                return "";
+            }
+        }
+
         /** The page asking the WebView when the card it just wrote is actually on screen.
          *
          * The page's own requestAnimationFrame chain reports the main thread's frames, not the
