@@ -32,9 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      # No ref: the SHA this run was dispatched at, so the build, the tag and GITHUB_SHA are one commit.
       - uses: actions/checkout@v4
-        with:
-          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -168,7 +167,7 @@ jobs:
           if gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
             echo "release $TAG already exists; uploading this platform's assets to it"
           else
-            gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "CORTEX Desktop $VERSION for Linux" --notes "CORTEX $VERSION for Linux (AppImage and deb), by DATUM. Unsigned packages: your desktop may ask you to allow running them. Tested on a CI runner that renders in software, not on a machine with a graphics card."
+            gh release create "$TAG" --target "$GITHUB_SHA" --repo aethongroup/aethon-desktop --draft --title "CORTEX Desktop $VERSION for Linux" --notes "CORTEX $VERSION for Linux (AppImage and deb), by DATUM. Unsigned packages: your desktop may ask you to allow running them. Tested on a CI runner that renders in software, not on a machine with a graphics card."
             echo "created $TAG as a draft: nothing is servable until a run that passed every check publishes it"
           fi
           # Through the publisher: a draft may be replaced, a published release may not.
