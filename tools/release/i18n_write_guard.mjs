@@ -33,7 +33,7 @@ const dirs = { prism: 'prism/desk-src/app', lucid: 'lucid-web', cortex: 'cortex/
 for (const name of stale) {
   const src = dirs[name];
   if (!src) { console.log(`cannot restamp ${name}: no tree path known here`); continue; }
-  if (only.length && !only.some((o) => o === src || src.startsWith(o))) {
+  if (only.length && !only.some((o) => src === o || src.startsWith(o) || o.startsWith(src))) {
     console.log(`finding, not a chore: ${name} (${src}) is stale and this run did not write to it - left alone for its owner`);
     continue;
   }
