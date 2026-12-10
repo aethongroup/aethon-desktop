@@ -387,3 +387,17 @@ is how long the app's main thread was blocked, and it does not depend on the cap
 
 `tests/coldstart-verdict-test.sh` feeds those cases to the verdict and checks the exit codes and the
 lines, so the change can be shown to fail for a real reason without a device.
+
+## Rule eight: a push, not a ref update
+
+A commit built through the API with a parent read a while ago, and then pointed at `main` by
+updating the ref, rewinds `main` to that parent: everything that landed in between is orphaned.
+Two commits of this lane went that way in one night, and one of them came back on its own, which is
+what a moving ref looks like rather than a lost commit.
+
+So: commit locally, `git push`, and if the push is rejected as non-fast-forward, read the head,
+rebase onto it and push again. Never force. Never point a ref at a commit built on a head read
+earlier.
+
+Record `main`'s sha immediately before the push and immediately after it, in the commit message or
+in the report. A drop then shows up in the same minute instead of at the next checkpoint.
