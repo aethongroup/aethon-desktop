@@ -97,7 +97,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "trigger: ${{ github.event_name }} ${RELEASE_TAG:-}${RUN_NAME:-}"
-          before=$(gh run list --workflow feed-freshness.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+          before=$(gh run list --workflow feed-freshness.yml --repo "$GITHUB_REPOSITORY" --limit 1 --json databaseId --jq '.[0].databaseId // 0')
           gh workflow run feed-freshness.yml --repo "$GITHUB_REPOSITORY" --ref main
           echo "dispatched feed-freshness.yml at $(date -u +%H:%M:%SZ)"
           # Wait for that refresh to conclude before deciding anything about the feed, or the "after"
@@ -107,7 +107,7 @@ jobs:
           id=0
           for i in $(seq 1 40); do
             sleep 10
-            id=$(gh run list --workflow feed-freshness.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+            id=$(gh run list --workflow feed-freshness.yml --repo "$GITHUB_REPOSITORY" --limit 1 --json databaseId --jq '.[0].databaseId // 0')
             if [ "$id" != "0" ] && [ "$id" != "$before" ]; then break; fi
           done
           echo "feed run id: $id"
@@ -117,7 +117,7 @@ jobs:
             exit 0
           fi
           for i in $(seq 1 60); do
-            s=$(gh run view "$id" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"')
+            s=$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"')
             case "$s" in
               completed/*) echo "feed refresh $id concluded: $s"; echo "feed=done" >> "$GITHUB_OUTPUT"; exit 0;;
             esac
