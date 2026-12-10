@@ -16,3 +16,8 @@ web-taken.txt
 
 # Generated at deploy time from the release feed; see dl-worker-push-deploy.yml.
 tools/release/datum-dl-worker/public/
+
+# The Nur web manifest is generated from the deployment on every build (nur-manifest-from-deploy.sh, and
+# fetch-nur-web.py asks the site for it). Committed, it trailed the site by two cuts and read as a claim
+# about the site to anyone who opened it; nothing packages from it. 10 Dec.
+nur-desktop/nur-files.json
