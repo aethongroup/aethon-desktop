@@ -263,16 +263,26 @@ jobs:
           # folder went or not: a green row proves the hook ran, a red row names the reason it stopped.
           $hookLog = Get-ChildItem $env:TEMP -Filter '*uninst*.log' -ErrorAction SilentlyContinue | Select-Object -First 1
           if ($hookLog) {
+            $hookText = Get-Content $hookLog.FullName -ErrorAction SilentlyContinue
             Write-Host "the uninstall hook wrote $($hookLog.FullName), $($hookLog.Length) bytes:"
-            Get-Content $hookLog.FullName -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $_" }
-            # The cleanup is a command file the hook writes at uninstall time, so when the log is empty
-            # the command file is the thing to look at: it says whether the hook wrote a script at all
-            # and what that script was going to do.
+            $hookText | ForEach-Object { Write-Host "  $_" }
+            # The cleanup is a command file the hook writes at uninstall time and then deletes as its
+            # own last line (del "%~f0"), so after a finished run it is supposed to be absent. The
+            # previous version of this line read that absence as "nothing was ever going to run" and
+            # said so on run 48528759603, where the folder was removed and the log ended cleanly.
+            # What says whether the run finished is the log's own end line, not the command file:
+            # a command file still sitting in %TEMP% is the leftover, not the proof.
             $hookCmd = Get-ChildItem $env:TEMP -Filter '*uninst*.cmd' -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($hookCmd) {
-              Write-Host "the hook wrote this command file ($($hookCmd.Length) bytes):"
+            $ended = @($hookText | Where-Object { $_ -match 'uninstall cleanup end' }).Count -gt 0
+            if ($ended) {
+              $says = (@($hookText | Where-Object { $_ -match 'folder exists' }) -join ' ').Trim()
+              Write-Host "the hook finished: its command file deleted itself on its last line, and the log ends with '$says'"
+            } elseif ($hookCmd) {
+              Write-Host "THE CLEANUP DID NOT FINISH: its command file is still in %TEMP%, so it stopped before its last line. What it was going to do:"
               Get-Content $hookCmd.FullName -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  | $_" }
-            } else { Write-Host "THE HOOK WROTE NO COMMAND FILE: only the log, so nothing was ever going to run" }
+            } else {
+              Write-Host "THE CLEANUP STOPPED MID-RUN: the log has no end line and its command file is already gone, so it died without saying how it ended"
+            }
           } else {
             $marker = Get-ChildItem $env:TEMP -Filter '*uninst*.nolog' -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($marker) { Write-Host "THE HOOK COULD NOT WRITE ITS LOG: $(Get-Content $marker.FullName -Raw)" }
