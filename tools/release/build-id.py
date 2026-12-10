@@ -47,6 +47,34 @@ def _build_fields():
 BUILD_FIELDS = _build_fields()
 
 
+def _product_roots():
+    """Where each product's served bytes live, straight from products.json.
+
+    The id has to be one derivation for the whole fleet, and a product whose deployment serves more than one
+    directory cannot be expressed as "the web directory". FORGE is that product: Pages serves public/, and the
+    deployment also ships functions/ and wrangler.toml, so a hash of public/ alone names a tree that is not
+    what the deployment serves - the door a functions-only change walks through. The roots live beside the
+    product in products.json, so the next product adds a list rather than a branch here.
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        products = json.load(open(os.path.join(here, "products.json"), encoding="utf-8"))
+    except Exception:
+        return {}
+    out = {}
+    for name, body in products.items():
+        if isinstance(body, dict) and isinstance(body.get("id_roots"), list) and body["id_roots"]:
+            out[name] = body["id_roots"]
+    return out
+
+
+def _is_generated(rel):
+    if os.path.basename(rel) in ("version.json", "manifest-files.json"):
+        return True
+    parts = rel.split("/")
+    return len(parts) >= 2 and parts[-2] == "i18n" and rel.endswith(".js")
+
+
 def tree_id(webdir, definition=None):
     """The id of the bytes in a web tree: a hash of every file, with the id-bearing fields blanked."""
     files = []
@@ -65,7 +93,7 @@ def tree_id(webdir, definition=None):
                 continue
             # The i18n packs are generated at build time from their .json neighbours, so they are derived
             # too: counting them would make the id depend on whether a build had run in this copy yet.
-            if rel.startswith("i18n/") and rel.endswith(".js") and os.path.exists(os.path.join(webdir, rel[:-3] + ".json")):
+            if _is_generated(rel) and os.path.exists(os.path.join(webdir, rel[:-3] + ".json") if rel.endswith(".js") else os.path.join(webdir, rel)):
                 continue
             if rel in ("version.json", "manifest-files.json"):
                 # version.json is the stamp itself; manifest-files.json is the stamp plus a hash of
@@ -91,7 +119,7 @@ def tree_id(webdir, definition=None):
                 whole = m.group(0)
                 return whole[:m.start(1) - m.start(0)] + b"vID" + whole[m.end(1) - m.start(0):]
             data = _re.sub(_blank, data)
-        if rel == "index.html":
+        if os.path.basename(rel) == "index.html":
             data = re.sub(rb'(<meta name="(?:build|lucid-build)" content=")[^"]*(")', rb"\1vID\2", data)
             # Only this origin's own assets: a ?v= on another origin names that file's version, and
             # blanking it would hide a change to the shared handler.
@@ -140,11 +168,64 @@ def server_id(webdir):
     return "v" + h.hexdigest()[:7]
 
 
+def product_tree_id(product, repo_root):
+    """The id of every byte the deployment serves, for a product that declares its roots.
+
+    One hash over public/, functions/ and wrangler.toml, with the same per-file rules tree_id() applies: the
+    id-bearing fields blanked, version.json and generated i18n left aside, and _-prefixed host config left to
+    server_id(). A product that declares no roots keeps the single-directory derivation exactly as it was.
+    """
+    roots = _product_roots().get(product)
+    if not roots:
+        sys.exit("FAIL: %s declares no id_roots in products.json, so there is no multi-root id to derive" % product)
+    files = []
+    for root in roots:
+        base = os.path.join(repo_root, root)
+        if os.path.isfile(base):
+            files.append((root, base))
+            continue
+        if not os.path.isdir(base):
+            sys.exit("FAIL: %s names the root %s and it is not in this tree" % (product, root))
+        for cur, dirs, names in os.walk(base):
+            dirs.sort()
+            for n in sorted(names):
+                path = os.path.join(cur, n)
+                rel = os.path.relpath(path, repo_root).replace(os.sep, "/")
+                # _-prefixed files are the host's config, and server_id() is what identifies those: the same
+                # complement tree_id() keeps, so no file is counted twice and none is left out of both.
+                if os.path.basename(rel).startswith("_"):
+                    continue
+                if _is_generated(rel):
+                    continue
+                files.append((rel, path))
+    if not files:
+        sys.exit("FAIL: %s declares roots but they hold no files" % product)
+    h = hashlib.sha256()
+    for rel, path in sorted(files):
+        data = open(path, "rb").read()
+        for _spec in BUILD_FIELDS:
+            if os.path.basename(_spec["file"]) != os.path.basename(rel):
+                continue
+            _re = re.compile(_spec["regex"].encode("utf-8"))
+            def _blank(m):
+                whole = m.group(0)
+                return whole[:m.start(1) - m.start(0)] + b"vID" + whole[m.end(1) - m.start(0):]
+            data = _re.sub(_blank, data)
+        if os.path.basename(rel) == "index.html":
+            data = re.sub(rb'(<meta name="(?:build|lucid-build)" content=")[^"]*(")', rb"\1vID\2", data)
+            data = re.sub(rb'((?:src|href)="(?!https?:)[^"?]+\.(?:js|css))\?v=[0-9a-z]+', rb"\1?v=vID", data)
+        h.update(rel.encode("utf-8") + b"\0" + hashlib.sha256(data).hexdigest().encode("ascii") + b"\0")
+    return "v" + h.hexdigest()[:7]
+
+
 if len(sys.argv) == 4 and sys.argv[2] == "--from-tree":
     print(tree_id(sys.argv[3]))
     sys.exit(0)
 if len(sys.argv) == 6 and sys.argv[2] == "--from-tree" and sys.argv[4] == "--def":
     print(tree_id(sys.argv[3], int(sys.argv[5])))
+    sys.exit(0)
+if len(sys.argv) == 4 and sys.argv[2] == "--from-roots":
+    print(product_tree_id(sys.argv[1], sys.argv[3]))
     sys.exit(0)
 if len(sys.argv) == 3 and sys.argv[2] == "--current-def":
     print(ID_DEF)
@@ -169,7 +250,7 @@ if len(sys.argv) == 4 and sys.argv[2] == "--from-commit":
     print("v" + commit[:7])
     sys.exit(0)
 if len(sys.argv) != 3:
-    sys.exit("usage: build-id.py <product> <url-or-path> | <product> --from-tree <webdir> [--def N] | <product> --server-of <webdir> | <product> --pair-of <webdir> | <product> --current-def")
+    sys.exit("usage: build-id.py <product> <url-or-path> | <product> --from-tree <webdir> [--def N] | <product> --from-roots <repo-root> | <product> --server-of <webdir> | <product> --pair-of <webdir> | <product> --current-def")
 product, src = sys.argv[1], sys.argv[2]
 here = os.path.dirname(os.path.abspath(__file__))
 products = json.load(open(os.path.join(here, "products.json"), encoding="utf-8"))

@@ -243,6 +243,11 @@
       "desktop": "{tag}-desktop",
       "android": "{tag}-android"
     },
-    "site": "https://aethonforge.pages.dev"
+    "site": "https://aethonforge.pages.dev",
+    "id_roots": [
+      "public",
+      "functions",
+      "wrangler.toml"
+    ]
   }
 }
