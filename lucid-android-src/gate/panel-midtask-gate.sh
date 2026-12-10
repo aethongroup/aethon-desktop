@@ -864,16 +864,39 @@ else
   note "Wi-Fi did not read off within ten seconds, so the task may be satisfied before it starts and the stall half may come back NOT MEASURED"
   STALL_WHY="the Wi-Fi could not be turned off first, so the task had nothing to do and finished before Home landed"
 fi
+# The screen is taken away by a watcher started BEFORE the tap, not after it: 1.10.3 finishes this task in
+# 4.1 s, and every read between the tap and Home spends part of that. Run 48497192226 sent Home after the
+# task had already ended and read the app's own panel, which is the return and not a takeover. The watcher
+# fires on the app's first look at its source screen - the app's own "kept source <pkg>" line - and sends
+# Home in the same breath, so the screen is gone while the task is still reading it.
+STALL_STEPS_BASE=$(adb_t logcat -d 2>/dev/null | grep -c "step 2/4" || true)
+case "${STALL_STEPS_BASE:-}" in ''|*[!0-9]*) STALL_STEPS_BASE=0 ;; esac
+TASK_SCREEN_FILE="$OUT/task-screen.txt"; : > "$TASK_SCREEN_FILE"
+(
+  for _w in $(seq 1 150); do
+    now=$(adb_t logcat -d 2>/dev/null | grep -c "step 2/4" || true)
+    case "${now:-}" in ''|*[!0-9]*) now=0 ;; esac
+    if [ "$now" -gt "$STALL_STEPS_BASE" ]; then
+      src=$(adb_t logcat -d 2>/dev/null | grep -o "LUCID-Control: kept source [a-zA-Z0-9._]*" | tail -1 | awk '{print $NF}')
+      if [ -n "${src:-}" ]; then
+        printf '%s' "$src" > "$TASK_SCREEN_FILE"
+        adb_t shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1
+        exit 0
+      fi
+    fi
+    sleep 0.2
+  done
+) &
+STALL_WATCH=$!
 if tap_start stall; then
+  wait "$STALL_WATCH" 2>/dev/null || true
   # What the task put in front is the screen this leg takes away, and it is read before Home rather than
-  # named by the gate: the task decides it, and a leg that assumed it would compare against a guess.
-  # Which screen the task is reading, taken from the app's own log first: "kept source com.android.settings"
-  # is the app naming the window it read. A uiautomator dump taken during a task often comes back empty,
-  # because the dump itself suppresses the accessibility service it is asking about - run 48495056300
-  # recorded the task's screen as "unknown" while the app's log named it on every look. The dump is the
-  # fallback, and the row says which of the two answered.
-  TASK_SCREEN=$(adb_t logcat -d 2>/dev/null | grep -o "LUCID-Control: kept source [a-zA-Z0-9._]*" | tail -1 | awk '{print $NF}')
-  TASK_SCREEN_HOW="the app's own log (kept source)"
+  # named by the gate. The app names the window it reads ("kept source com.android.settings"), and the
+  # watcher wrote that down at the moment the screen was taken; a uiautomator dump during a task often
+  # comes back empty because the dump suppresses the accessibility service it is asking about, so a dump
+  # is only the fallback, and the row says which of the two answered.
+  TASK_SCREEN=$(cat "$TASK_SCREEN_FILE" 2>/dev/null)
+  TASK_SCREEN_HOW="the app's own log (kept source), read when the screen was taken"
   case "${TASK_SCREEN:-}" in
     ''|"$PKG")
       TASK_SCREEN=""
@@ -886,15 +909,9 @@ if tap_start stall; then
         sleep 1
       done ;;
   esac
-  # Taken by starting another package rather than by pressing Home: Home is a request the launcher can ignore
-  # or satisfy after the read, and run 48465220182 showed a leg that pressed it, assumed, and convicted a build
-  # for returning to a person who was still on the task's screen.
-  HOME_OUT=$(adb_t shell am start -a android.intent.action.MAIN -c android.intent.category.HOME 2>&1 | tr -d '\r')
-  HOME_WANT=$(printf '%s\n' "$HOME_OUT" | sed -n 's/.*cmp=\([^/ ]*\).*/\1/p' | head -1)
-  # `am start -a MAIN -c HOME` sometimes prints no cmp= at all (run 48492928952: "the leg asked for an
-  # unknown package"), so the home package is resolved instead of parsed out of an output line that may
-  # not carry it. Asking the system is the same question the leg is really asking: which package is Home.
-  [ -n "${HOME_WANT:-}" ] || HOME_WANT=$(adb_t shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tr -d '\r' | tail -1 | sed -n 's#^\([^/]*\)/.*#\1#p')
+  # Which package is Home is asked of the system, not parsed out of an `am start` echo: run 48492928952
+  # printed no cmp= line and the leg reported that it "asked for an unknown package".
+  HOME_WANT=$(adb_t shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tr -d '\r' | tail -1 | sed -n 's#^\([^/]*\)/.*#\1#p')
   sleep 2
   if dump_ui "$OUT/ui-after-home.xml"; then HOME_PKG=$(dump_package "$OUT/ui-after-home.xml"); else HOME_PKG=""; fi
   SCREEN_TAKEN_BY="Home (${HOME_WANT:-unknown})"
