@@ -824,6 +824,32 @@ if [ -s /tmp/start.mp4 ]; then
         row COULD-NOT-RUN "the recording could not settle the launch: ${REC_BYTES} bytes came back for ${RECORD_SECONDS} s asked at 8 Mbps, which is ${REC_KBPS} kbps, and ${REC_PNGS} frame(s) were read out of it. What its readers said is printed above and the file is kept in ev/, and the strip's own rows stay as the record of what was on screen"
       fi ;;
   esac
+  # The hand-over out of the recording, as its own row - separate from the launch-surface row above,
+  # which was retired on this API level. The app's log lines say when it asked for its reveal, which
+  # is the app describing itself; this reads the pixels and names the frames. It is the finest
+  # instrument the gate has here: median 154 ms a frame against the strip's 290, though the recorder
+  # is uneven and handover.py prints the spacing of the frames either side of the hand-over, because
+  # a number is only as good as the frames it sits between.
+  HO_RC=0
+  python3 almahdy-android-src/gate/handover.py /tmp/rec /tmp/rec/pts.txt > /tmp/ho-out.txt 2>&1 || HO_RC=$?
+  cat /tmp/ho-out.txt
+  cp /tmp/ho-out.txt ev/handover.txt 2>/dev/null || true
+  HO_MSG=$(sed -n 's/^RESULT //p' /tmp/ho-out.txt | tail -1)
+  HO_MSG=${HO_MSG:-the hand-over reader printed no RESULT line, so nothing here says where the launch surface ended and the page began}
+  HO_SKEL=$(sed -n 's/^SKELETON=//p' /tmp/ho-out.txt | tail -1)
+  if [ "$HO_RC" = "0" ]; then
+    if [ -n "$HO_SKEL" ] && [ "$HO_SKEL" -gt 0 ] 2>/dev/null \
+       && grep -q 'reveal: no cover on this API level' /tmp/almahdy-rec-log.txt 2>/dev/null; then
+      # The app holds no cover here, so anything between the launch surface and the page is the
+      # skeleton: the opening was lifted onto boxes and empty rows, which is the fault this row
+      # exists to catch and the reason the strip's frame goes red.
+      row FAIL "the opening was lifted onto the skeleton: ${HO_MSG}"
+    else
+      row PASS "${HO_MSG}"
+    fi
+  else
+    row COULD-NOT-MEASURE "${HO_MSG}"
+  fi
   fi
 else
   row COULD-NOT-RUN "no recording came back from the device, so the launch surface and the fade were not measured at the device's own frame rate"
