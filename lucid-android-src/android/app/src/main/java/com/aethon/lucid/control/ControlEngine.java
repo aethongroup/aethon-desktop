@@ -246,6 +246,18 @@ public final class ControlEngine {
            the connection was about to return. A task that survives the gap is the difference between
            an app that works and one that dies whenever the system blinks. */
         if (!isRunning()) {
+            /* The connection dropping is not the same fact as the service being off, and the panel shows
+               this line as the app's status: run 48359239580's panel read "Phone control is off. Turn it
+               on in Settings first." at 17:20:50 with the "Turn phone control off" button on the same
+               screen, which only exists while control is on. A dropped connection is routine here (see
+               the note on isOn), so the sentence has to be earned: the system's own enabled-services
+               list is the durable truth, and the panel already asks it (enabledInSystem). Ask it before
+               telling anyone their phone control is off, and when it is still on, leave the last state
+               alone rather than replacing a finished task's outcome with a false alarm. */
+            if (LucidControlService.enabledInSystem(app)) {
+                Log.i(TAG, "the accessibility connection dropped while no task was running; the service is still enabled in the system, so the panel is not told it is off");
+                return;
+            }
             publish(new State(false, 0, TOTAL_STEPS,
                     "Phone control is off. Turn it on in Settings first.", null));
             return;
