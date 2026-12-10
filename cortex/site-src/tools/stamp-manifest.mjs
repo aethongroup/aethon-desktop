@@ -1,0 +1,41 @@
+/* The file list the site publishes about itself: every file it serves, with its sha256, written last so
+ * it covers everything above. This is the only implementation of that list. build.mjs calls it, and so
+ * does tools/release/i18n_restamp.mjs, so a lane that writes a pack and a full build cannot disagree
+ * about what the list says - which is what a second copy of this rule would have allowed.
+ *
+ * Two numbers, labelled apart: `files` hashes the bytes a mirror will receive, `stamped` hashes the same
+ * bytes with the build id neutralised for the three files that carry it, and `fingerprint` is computed
+ * over `stamped` so it describes the code rather than the moment it was built. Publishing the normalised
+ * hash inside `files` was wrong once: a CORTEX Windows build compared it against the served bytes and
+ * found three files different on a site serving exactly what it had built.
+ */
+import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+
+export function writeManifest(dir, stamp) {
+  const walk = (d, base = '') => readdirSync(d).flatMap((name) => {
+    const full = d + '/' + name;
+    const rel = base ? base + '/' + name : name;
+    return statSync(full).isDirectory() ? walk(full, rel) : [rel];
+  });
+  /* Control files Pages reads at deploy time rather than serving as content: their bytes on the wire
+     are not their bytes on disk, so they are not part of what a package must match. */
+  const files = walk(dir).filter((f) => f !== 'manifest-files.json' && !/^_/.test(f.split('/').pop())).sort();
+  const manifest = {};
+  const norm = (f) => {
+    let b = readFileSync(dir + '/' + f);
+    // The stamp is the build's identity, not its content. Neutralise it before hashing so the
+    // fingerprint describes what the code says and not when it was built.
+    if (f === 'index.html' || f === 'sw.js' || f === 'version.json') b = Buffer.from(b.toString('utf8').split(stamp).join('__BUILD__'));
+    return b;
+  };
+  for (const f of files) manifest[f] = createHash('sha256').update(readFileSync(dir + '/' + f)).digest('hex');
+  const stamped = {};
+  for (const f of files) {
+    const n = norm(f);
+    if (!n.equals(readFileSync(dir + '/' + f))) stamped[f] = createHash('sha256').update(n).digest('hex');
+  }
+  const fingerprint = createHash('sha256').update(files.map((f) => f + ':' + (stamped[f] || manifest[f])).join('\n')).digest('hex');
+  writeFileSync(dir + '/manifest-files.json', JSON.stringify({ build: stamp, fingerprint, count: files.length, files: manifest, stamped }, null, 0) + '\n');
+  return { count: files.length, fingerprint };
+}

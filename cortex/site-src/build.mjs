@@ -2,6 +2,7 @@ import { build } from 'esbuild';
 import { readFileSync, writeFileSync } from 'fs';
 import { createHash } from 'crypto';
 import { execFileSync } from 'child_process';
+import { writeManifest } from './tools/stamp-manifest.mjs';
 
 // Every build runs the short-label guard first: an app with a short grid label must have it in all
 // 98 languages, or the build stops instead of shipping one language's label to another.
@@ -157,46 +158,9 @@ writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: 
   console.log('build id: ' + stamp);
 
 {
-  const { readdirSync, statSync } = await import('node:fs');
-  const walk = (dir, base = '') => readdirSync(dir).flatMap((name) => {
-    const full = dir + '/' + name;
-    const rel = base ? base + '/' + name : name;
-    return statSync(full).isDirectory() ? walk(full, rel) : [rel];
-  });
-  /* Control files Pages reads at deploy time rather than serving as content: their bytes on the wire
-     are not their bytes on disk, so they are not part of what a package must match. */
-  const files = walk('public').filter((f) => f !== 'manifest-files.json' && !/^_/.test(f.split('/').pop())).sort();
-  const manifest = {};
-  const norm = (f) => {
-    let b = readFileSync('public/' + f);
-    // The stamp is the build's identity, not its content. Neutralise it before hashing so the
-    // fingerprint describes what the code says and not when it was built: without this, every rebuild
-    // produces a new fingerprint and nothing can be compared across two builds of the same source.
-    if (f === 'index.html' || f === 'sw.js' || f === 'version.json') b = Buffer.from(b.toString('utf8').split(stamp).join('__BUILD__'));
-    return b;
-  };
-  /* The list must describe the bytes a mirror will receive. For the three files that carry the build
-     id, the normalised hash is published BESIDE them as `stamped` and labelled, and the fingerprint is
-     computed over it. Publishing the normalised hash inside `files` was wrong: a CORTEX Windows build
-     compared it against the served bytes and found sw.js, version.json and index.html different from a
-     site that was serving exactly what it had built (checked from outside, 2026-12-08 15:48, which
-     blocked the Windows 5.85.0 release). files = same bytes, fingerprint = same code. */
-  for (const f of files) manifest[f] = createHash('sha256').update(readFileSync('public/' + f)).digest('hex');
-  const stamped = {};
-  for (const f of files) {
-    const n = norm(f);
-    if (!n.equals(readFileSync('public/' + f))) stamped[f] = createHash('sha256').update(n).digest('hex');
-  }
-  // Two numbers, labelled apart, because they answer different questions. The build id says which
-  // build this is and changes on every build. The fingerprint says whether two builds contain the same
-  // code, and does not change when only the id does. A post-deploy check must compare the served page,
-  // the served worker and this manifest against the build id, and may use the fingerprint to prove the
-  // bytes are the ones that were built - never to answer "which version is live".
-  const fingerprint = createHash('sha256').update(files.map((f) => f + ':' + (stamped[f] || manifest[f])).join('\n')).digest('hex');
-  writeFileSync('public/manifest-files.json', JSON.stringify({ build: stamp, fingerprint, count: files.length, files: manifest, stamped }, null, 0) + '\n');
-  console.log('build id: ' + stamp);
+  const { count: fileCount, fingerprint } = writeManifest('public', stamp);
   console.log('content fingerprint: ' + fingerprint);
-  console.log('manifest-files.json: ' + files.length + ' files');
+  console.log('manifest-files.json: ' + fileCount + ' files');
 }
 
 execFileSync(process.execPath, [new URL('./tools/guard-build-stamp.mjs', import.meta.url).pathname], { stdio: 'inherit' });
