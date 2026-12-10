@@ -73,6 +73,13 @@ function judge(product) {
       if (!showsEnglish || !keptSourceWords(base, src).length) continue;
       /* An exact source on the checked-in token list stays English on purpose: not a defect, not a backlog item. */
       if (TOKEN_SOURCES.has(src.trim())) { tokens.add(src.trim()); continue; }
+      /* A source that carries a product name is judged by i18n_invariant_guard.mjs, which asks the only question
+         that matters for it: is the name still the name. Counting it here as an English slot would call a good
+         translation a gap the moment the rest of the phrase is translated, which is exactly what happened when
+         the two phrase entries came off the token list: CORTEX 182 -> 204 with nothing in the packs changed. */
+      /* Only a TRANSLATED name-bearing cell is the guard's business. A name-bearing cell that is still English
+         is an untranslated slot like any other, and skipping it here would make it invisible to both tools. */
+      if (typeof v === 'string' && v.trim() !== src.trim() && PRODUCT_NAMES.some((n) => new RegExp('(^|[^A-Za-z])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Za-z]|$)').test(src))) continue;
       /* a declared English fallback is a decision, not a backlog item: it is named in a note, never counted here */
       if (declaredCodes.has(o.code)) continue;
       kept++;
@@ -242,6 +249,8 @@ const PRODUCTS = [
   ['CORTEX desk', cortexDesk],
   ['CORTEX site', cortexSite],
 ];
+
+const PRODUCT_NAMES = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/release/i18n-product-names.json'), 'utf8')).products || []; } catch (e) { return []; } })();
 
 let failed = 0;
 const dump = {};

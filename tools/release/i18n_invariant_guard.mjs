@@ -80,7 +80,7 @@ for (const tree of trees) {
       if (typeof v !== 'string') continue;
       /* Case is typography: "apk" for APK, "APK'nın" in a Turkish sentence and "Prism" at the start of one
          are the token surviving, not the token being rewritten. A token that is absent is the defect. */
-      if (TOKENS.has(k) && !v.toLowerCase().includes(k.toLowerCase())) findings.push({ tree, code, side: 'object', key: k, value: v, kind: 'source-invariant' });
+      if (TOKENS.has(k) && !v.toLowerCase().includes(k.toLowerCase())) findings.push({ tree, code, side: 'object', key: k, value: v, kind: 'format-token-missing' });
       const n = nameIn(k);
       if (n && !String(v).includes(n)) findings.push({ tree, code, side: 'object', key: k, value: v, kind: 'name:' + n });
     }
@@ -89,7 +89,7 @@ for (const tree of trees) {
       arr.forEach((v, i) => {
         const k = srcArr[i];
         if (typeof k !== 'string' || typeof v !== 'string') return;
-        if (TOKENS.has(k) && !v.toLowerCase().includes(k.toLowerCase())) findings.push({ tree, code, side: 'array', key: k, value: v, kind: 'source-invariant' });
+        if (TOKENS.has(k) && !v.toLowerCase().includes(k.toLowerCase())) findings.push({ tree, code, side: 'array', key: k, value: v, kind: 'format-token-missing' });
         const n = nameIn(k);
         if (n && !v.includes(n)) findings.push({ tree, code, side: 'array', key: k, value: v, kind: 'name:' + n });
       });

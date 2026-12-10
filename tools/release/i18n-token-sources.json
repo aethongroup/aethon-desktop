@@ -1,8 +1,6 @@
 {
- "note": "Exact source strings that are invariant across languages: brand names, product names and acronyms. A slot whose source is on this list stays English on purpose and is not a defect. This is a list, not a pattern, on purpose - a category defined by a rule absorbs real defects. If a real sentence is ever found on it, the entry is removed and the string becomes work again.",
+ "note": "Format and protocol tokens, not names. A token must still be there - 'файл APK', \"APK'nın\" and 'apk' all carry it and are correct, because a translator inventing a word for a file format is the defect. A finding is only when the token is GONE, replaced by a local word. Product names are a different class and live in tools/release/i18n-product-names.json: a name must appear in its registered form, and a deviation is a finding. The two whole phrases that used to sit here ('A PRODUCT OF DATUM TECHNOLOGY GROUP', 'DATUM PRESENTS') were sentences, and the ruling is that the invariant unit is the proper noun, not the sentence: they made 98 correct translations read as defects, since every one of them keeps DATUM TECHNOLOGY GROUP verbatim.",
  "strings": [
-  "A PRODUCT OF DATUM TECHNOLOGY GROUP",
-  "APK",
-  "DATUM PRESENTS"
+  "APK"
  ]
 }
