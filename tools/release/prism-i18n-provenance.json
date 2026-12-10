@@ -38460,6 +38460,12 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
   },
+  "Your work is saved on this device.": {
+   "at": "2026-12-10",
+   "note": "chosen between the PRISM and CORTEX desk machine cells: the better of two, carried to both trees",
+   "route": "carried",
+   "source": "machine"
+  },
   "by DATUM": {
    "at": "2026-12-10",
    "back_translation": "",
@@ -48087,6 +48093,12 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Your work is saved on this device.": {
+   "at": "2026-12-10",
+   "note": "chosen between the PRISM and CORTEX desk machine cells: the better of two, carried to both trees",
+   "route": "carried",
+   "source": "machine"
   },
   "by DATUM": {
    "at": "2026-12-10",
