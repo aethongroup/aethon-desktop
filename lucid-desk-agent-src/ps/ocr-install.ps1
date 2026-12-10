@@ -28,8 +28,13 @@ function Probe {
   } catch {
     # Which host could not load the engine is part of the finding: PowerShell 7 has no WinRT projection
     # for [Windows.Media.Ocr.OcrEngine], so "probe_failed" under pwsh says nothing about the machine.
-    $psv = try { $PSVersionTable.PSVersion.ToString() } catch (e) { 'unknown' }
-    $edn = try { $PSVersionTable.PSEdition } catch (e) { 'unknown' }
+    # No try-as-expression here: `$x = try { } catch { }` is PowerShell 7 syntax and is a PARSE
+    # error under Windows PowerShell 5.1, which is the shell this workflow uses. That is what run
+    # 48674384386 hit: the file did not parse, so the probe printed nothing and the row read
+    # "no Windows Update source" - a broken instrument reported as an unmeasurable machine.
+    # These two properties exist in both 5.1 and 7, so they need no guard at all.
+    $psv = [string]$PSVersionTable.PSVersion
+    $edn = [string]$PSVersionTable.PSEdition
     $reason = if ("$edn" -eq 'Core') { 'winrt_unavailable_in_pwsh' } else { 'probe_failed' }
     return [ordered]@{ ok = $false; reason = $reason; ps_version = $psv; ps_edition = $edn; error = $_.Exception.Message }
   }
