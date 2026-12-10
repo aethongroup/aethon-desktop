@@ -13,6 +13,34 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 $script:checks = @()
 
+# --- results are written the moment there is a verdict -----------------------
+# Written once at the end, a run killed by the job timeout leaves no results.json
+# at all: on 2026-12-10 that run printed three passes, blocked for nineteen
+# minutes and was cancelled, and the artifact carried nothing saying where it
+# stopped. Every check now rewrites the file, and the check in flight is named in
+# it, so a killed run still answers "where did it stop".
+$script:current = 'start'
+
+function Write-Results {
+  $summary = [ordered]@{
+    app        = 'lucid-island'
+    version    = '1.0.0'
+    atCheck    = $script:current
+    machine    = [ordered]@{ os = [System.Environment]::OSVersion.VersionString; ps = $PSVersionTable.PSVersion.ToString(); dpi = (Get-ItemProperty 'HKCU:\Control Panel\Desktop' -ErrorAction SilentlyContinue).LogPixels }
+    checks     = $script:checks
+    passed     = ($script:checks | Where-Object { $_.status -eq 'pass' }).Count
+    failed     = ($script:checks | Where-Object { $_.status -eq 'fail' }).Count
+    couldNotRun = ($script:checks | Where-Object { $_.status -eq 'could-not-run' }).Count
+  }
+  Set-Content -Path (Join-Path $OutDir 'results.json') -Value ($summary | ConvertTo-Json -Depth 6) -Encoding UTF8
+  return $summary
+}
+
+function Set-Check-Name($name) {
+  $script:current = $name
+  [void](Write-Results)
+}
+
 function Add-Check($name, $status, $detail, $shot) {
   $script:checks += [ordered]@{
     name       = $name
@@ -22,6 +50,31 @@ function Add-Check($name, $status, $detail, $shot) {
     at         = (Get-Date).ToString('o')
   }
   Write-Host ("[{0}] {1}: {2}" -f $status, $name, $detail)
+  [void](Write-Results)
+}
+
+# --- a hard kill for anything this script waits on ---------------------------
+# Every wait in this file has a deadline, and on 2026-12-10 the run still sat in
+# one for nineteen minutes: a bounded read that never returns is indistinguishable
+# from a deadline that was never reached, so a deadline alone is not a bound. A
+# job outside this thread kills the child if the check overruns, which ends the
+# blocked read and lets the check record could-not-run with the last line it got.
+function Arm-Kill($process, $seconds, $label) {
+  if ($null -eq $process) { return $null }
+  $procId = $process.Id
+  return Start-Job -ScriptBlock {
+    param($id, $wait, $name)
+    Start-Sleep -Seconds $wait
+    if (Get-Process -Id $id -ErrorAction SilentlyContinue) {
+      try { Stop-Process -Id $id -Force; Write-Output "killed $name after $wait s" } catch { Write-Output "could not kill $name" }
+    }
+  } -ArgumentList $procId, $seconds, $label
+}
+
+function Disarm-Kill($job) {
+  if ($null -eq $job) { return }
+  try { Stop-Job $job -ErrorAction SilentlyContinue } catch { }
+  try { Remove-Job $job -Force -ErrorAction SilentlyContinue } catch { }
 }
 
 Add-Type -AssemblyName System.Drawing
@@ -181,10 +234,17 @@ try {
   Add-Check 'harness.reader' 'fail' "line reader self-test threw: $($_.Exception.Message)" ''
 }
 
+# The job allows thirty minutes. If this script is still inside a check at
+# twenty-four, kill it here: results.json already names the check in flight, and a
+# step that ends with a partial record is worth more than a cancelled run that
+# ends with none.
+$selfJob = Arm-Kill (Get-Process -Id $PID) 1440 'the verifier itself'
+
 # ===========================================================================
 # 1. Windows named pipe: handshake, request/response, event stream
 # ===========================================================================
 $app = $null
+Set-Check-Name 'pipe'
 try {
   if (-not (Test-Path $AppPath)) { throw "app not found: $AppPath" }
   $app = Start-Process -FilePath $AppPath -PassThru
@@ -249,6 +309,7 @@ try {
 # ===========================================================================
 # 2. WinRT media bridge (the Windows media session)
 # ===========================================================================
+Set-Check-Name 'media.bridge'
 try {
   $bridge = Join-Path (Get-Location) 'resources/media-smtc.ps1'
   if (-not (Test-Path $bridge)) { throw "bridge script not found at $bridge" }
@@ -260,6 +321,7 @@ try {
   $psi.RedirectStandardError = $true
   $psi.UseShellExecute = $false
   $proc = [System.Diagnostics.Process]::Start($psi)
+  $killJob = Arm-Kill $proc 90 'the media bridge'
   $out = New-Object LinePump($proc.StandardOutput)
   $err = New-Object LinePump($proc.StandardError)
 
@@ -314,7 +376,9 @@ try {
     }
   }
   try { $proc.Kill() } catch { }
+  Disarm-Kill $killJob
 } catch {
+  if ($killJob) { Disarm-Kill $killJob }
   Add-Check 'media.bridge' 'could-not-run' "media bridge check failed: $($_.Exception.Message)" ''
 }
 
@@ -322,6 +386,7 @@ try {
 # 3. Focus: showing and expanding must not take the keyboard, and the one
 #    path that does ask for it (the Ask bar) must actually get a keystroke.
 # ===========================================================================
+Set-Check-Name 'focus'
 try {
   $notepad = Start-Process notepad -PassThru
   $hwnd = [IntPtr]::Zero
@@ -413,6 +478,7 @@ try {
 #     in the real computer-control card). They must wrap and grow the card; an
 #     ellipsis or a clipped line is a failure.
 # ===========================================================================
+Set-Check-Name 'card'
 try {
   Get-Process -Name 'LUCID Island' -ErrorAction SilentlyContinue | Stop-Process -Force
   Start-Sleep -Milliseconds 800
@@ -480,6 +546,7 @@ try {
 #     pixel inside the panel must not be. An opaque field behind the glass is a
 #     failure even if every other check passes.
 # ===========================================================================
+Set-Check-Name 'transparency'
 try {
   Get-Process -Name 'LUCID Island' -ErrorAction SilentlyContinue | Stop-Process -Force
   Start-Sleep -Milliseconds 800
@@ -554,6 +621,7 @@ try {
 # ===========================================================================
 foreach ($scale in @(1, 1.5)) {
   $name = "scale.$($scale.ToString('0.0'))"
+  Set-Check-Name 'scale'
   try {
     Get-Process -Name 'LUCID Island' -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep -Milliseconds 800
@@ -590,17 +658,10 @@ foreach ($scale in @(1, 1.5)) {
 # results
 # ===========================================================================
 Get-Process -Name 'LUCID Island' -ErrorAction SilentlyContinue | Stop-Process -Force
-$summary = [ordered]@{
-  app        = 'lucid-island'
-  version    = '1.0.0'
-  machine    = [ordered]@{ os = [System.Environment]::OSVersion.VersionString; ps = $PSVersionTable.PSVersion.ToString(); dpi = (Get-ItemProperty 'HKCU:\Control Panel\Desktop' -ErrorAction SilentlyContinue).LogPixels }
-  checks     = $script:checks
-  passed     = ($script:checks | Where-Object { $_.status -eq 'pass' }).Count
-  failed     = ($script:checks | Where-Object { $_.status -eq 'fail' }).Count
-  couldNotRun = ($script:checks | Where-Object { $_.status -eq 'could-not-run' }).Count
-}
-$json = $summary | ConvertTo-Json -Depth 6
-Set-Content -Path (Join-Path $OutDir 'results.json') -Value $json -Encoding UTF8
+$script:current = 'done'
+$summary = Write-Results
+Disarm-Kill $selfJob
+$json = Get-Content (Join-Path $OutDir 'results.json') -Raw
 Write-Host $json
 
 if ($summary.failed -gt 0 -or $summary.couldNotRun -gt 0) { exit 1 }
