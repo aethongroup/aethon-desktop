@@ -813,6 +813,14 @@ for (const product of Object.keys(PRODUCTS)) {
       // Absent on a run without --check-links, on purpose: no install page may require these two fields,
       // and a row that was never checked says nothing rather than claiming a check that did not happen.
       if (r.checkedAt) { platforms[os].checkedAt = r.checkedAt; platforms[os].checkedSha256 = r.checkedSha256 || null; }
+      else if (!(prevRow && prevRow.checkedAt && prevRow.sha256 && prevRow.sha256 === r.sha256)) {
+        // "Newer and unchecked" has to be visible as a state, not indistinguishable from "checked and
+        // fine": a guard that widens by silently removing a field stops being a guard. The row records
+        // that its check is owed, and the next --check-links run replaces this with the real check.
+        platforms[os].checkOwed = prevRow && prevRow.checkedAt
+          ? 'the bytes changed since the last link check, so that check described a different file; owed until the next --check-links run'
+          : 'no link check recorded for these bytes; owed until the next --check-links run';
+      }
       else if (prevRow && prevRow.checkedAt && prevRow.sha256 && prevRow.sha256 === r.sha256) {
         // A run without --check-links writes no check, but the live feed carries one. Dropping it makes
         // this generation claim less than the row it replaces and stops the door for every release behind
