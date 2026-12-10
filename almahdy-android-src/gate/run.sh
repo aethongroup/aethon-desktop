@@ -5,6 +5,17 @@
 # the app's pid, the top activity and the crash buffer before it exits.
 set -euo pipefail
 mkdir -p ev
+# A quarantine may not become permanent. The first one is allowed, the second in a row is refused and
+# the row goes back to being a failure: two in a row is not contention any more, and a third state that
+# everything lands in is a fourth way of being ignored.
+quarantine_allowed() {
+  if python3 almahdy-android-src/gate/quarantine-streak.py; then
+    return 0
+  fi
+  echo "QUARANTINE REFUSED: the previous run of this workflow was quarantined too, so the quiet-run test has failed - either the threshold is wrong or this emulator cannot measure timing at all."
+  return 1
+}
+
 # Set when a row could not be judged because this machine was starved, and cleared by nothing: the
 # run then ends with a verdict that names the quarantine instead of a green or a red it cannot
 # support. A quarantined row is neither passed nor failed.
@@ -330,9 +341,13 @@ if [ "$FRAME_RC" = "3" ]; then
   STRIP_NOTE="the strip could not settle the launch surface (frames.py exit 3)"
   echo "strip: UNMEASURED - $STRIP_NOTE"
 elif [ "$FRAME_RC" = "4" ]; then
-  QUARANTINE=1
-  STRIP_NOTE="the strip's paint row is contention-suspect on this machine (frames.py exit 4)"
-  echo "strip: QUARANTINED - $STRIP_NOTE; neither a pass nor a failure"
+  if quarantine_allowed; then
+    QUARANTINE=1
+    STRIP_NOTE="the strip's paint row is contention-suspect on this machine (frames.py exit 4)"
+    echo "strip: QUARANTINED - $STRIP_NOTE; neither a pass nor a failure"
+  else
+    fail "the strip's paint row is over budget and the previous run was quarantined too, so this one is not quarantined"
+  fi
 elif [ "$FRAME_RC" != "0" ]; then
   STRIP_NOTE="the strip came back with findings (frames.py exit $FRAME_RC)"
   echo "strip: CORROBORATION ONLY - $STRIP_NOTE; the frames above stay as the record of what was on screen"
@@ -394,8 +409,12 @@ python3 almahdy-android-src/gate/coldstart-verdict.py \
 case "$CS_RC" in
   0) : ;;
   1) fail "the app's main thread was blocked past the ${COLDSTART_CEILING_MS:-4000} ms cold-start ceiling" ;;
-  4) QUARANTINE=1
-     echo "QUARANTINED: the main-thread row is contention-suspect on this machine, so it is neither a pass nor a failure" ;;
+  4) if quarantine_allowed; then
+       QUARANTINE=1
+       echo "QUARANTINED: the main-thread row is contention-suspect on this machine, so it is neither a pass nor a failure"
+     else
+       fail "the app's main thread was blocked past the ${COLDSTART_CEILING_MS:-4000} ms ceiling and the previous run was quarantined too, so this one is not quarantined"
+     fi ;;
   *) echo "NOT MEASURED: the cold-start verdict had no main-thread number, so nothing was judged"
      exit 3 ;;
 esac

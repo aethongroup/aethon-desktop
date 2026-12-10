@@ -350,6 +350,9 @@ jobs:
           PREV_VER: ${{ inputs.prev_version || '1.0.21' }}
           UPGRADE_PROOF: ${{ inputs.upgrade_proof }}
           EMU_MEMORY: ${{ inputs.emu_memory }}
+          # Read access to this repository's own runs, so the gate can see whether the previous run
+          # also quarantined a timing row. Without it the streak is unknown and the row goes red.
+          GH_TOKEN: ${{ github.token }}
         with:
           script: ALMAHDY_FAST=${{ inputs.fast }} ALMAHDY_ANIM_SCALES=${{ inputs.anim_scales }} bash almahdy-android-src/gate/run.sh
           audio: ${{ inputs.emu_audio }}
