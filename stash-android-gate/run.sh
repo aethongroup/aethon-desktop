@@ -907,16 +907,33 @@ PY
         # That is a measurement of the second download without a screen being read at all.
         # The activity manager's own answer is evidence, so it is kept: a start that was refused and a
         # sheet the app never opened look the same from the outside, and only this line tells them apart.
+        # Counted before the share is sent, so a sheet that opens instantly cannot be read as a sheet
+        # that was already there.
+        OPEN_BEFORE_SHARE=$(sheetlog | grep -c 'sheet open' || true)
         AM_OUT=$(adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$SECOND_URL" -n "$PKG/$ACT" 2>&1 | tr -d '\r')
         note "the activity manager said: ${AM_OUT:-nothing at all}"
-        SHARED=''
+        SHARED=''; SHARED_HOW=''
         for i in 1 2 3 4 5 6; do
           sleep 2
-          if sheetlog | grep -Fq "sheet open: $SECOND_URL"; then SHARED=1; break; fi
+          if sheetlog | grep -Fq "sheet open: $SECOND_URL"; then SHARED=1; SHARED_HOW="a sheet-open line carrying that exact URL"; break; fi
+          OPEN_NOW=$(sheetlog | grep -c 'sheet open' || true)
+          if [ "${OPEN_NOW:-0}" -gt "${OPEN_BEFORE_SHARE:-0}" ]; then SHARED=1; SHARED_HOW="a new sheet-open line, whose URL is not the one the gate sent"; break; fi
         done
+        # The app's own lines for this window, with their timestamps. For four builds "the sheet did not
+        # open" and "the gate did not see it open" were the same line here, because the harness asked one
+        # question of one string and printed nothing else. Every share and sheet line the app wrote is
+        # printed instead, so the next reader can tell the two apart without another run.
+        adb logcat -d -v time -s STASH:V > ev/logcat-second-share.txt 2>/dev/null || true
+        note "the app had $OPEN_BEFORE_SHARE 'sheet open' line(s) before the second share was sent; its own share and sheet lines with timestamps:"
+        grep -E 'share intent text=|sheet open|sheet closed|sheet back|sheet cancelled outside|url field focus=' ev/logcat-second-share.txt 2>/dev/null | tail -10 | sed 's/^/    /' || true
         if [ -z "$SHARED" ]; then
-          unreadable "the first sheet closed ($BACKED) and the second link $SECOND_URL opened no sheet in 12 s, so the second download was never started; the activity manager said [${AM_OUT:-nothing at all}] and the screen could not be read to ask again"
+          if grep -Fq "$SECOND_URL" ev/logcat-second-share.txt 2>/dev/null; then
+            unreadable "the second link $SECOND_URL reached the app - its URL is in the app's own log - and no sheet-open line followed it in 12 s, so the app took the share and opened no sheet on it; the activity manager said [${AM_OUT:-nothing at all}]. The app's lines above, with timestamps, are what this rests on."
+          else
+            unreadable "the second link $SECOND_URL left no trace in the app's own log in 12 s - no share line, no sheet line - so whether the app received it is not known; the activity manager said [${AM_OUT:-nothing at all}]. The app's lines above, with timestamps, are what this rests on."
+          fi
         else
+          note "the second link went in as a share intent and the app's own log shows the second sheet opened, seen as $SHARED_HOW"
           note "the second link went in as a share intent and the app's own log shows \"sheet open: $SECOND_URL\", so the second sheet opened without a screen being read"
           ui 06-second-shared
           ROW2=''
@@ -1576,21 +1593,57 @@ for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]
 PY2
 )
     set -- $SCOORD
-    if [ -z "${1:-}" ]; then
-      unmeasured "the Statuses tab label was not in the dump, so the tab was never opened and the status read path was not measured"
-    else
+    STATUS_ROUTE=''
+    if [ -n "${1:-}" ]; then
+      STATUS_ROUTE="label"
+      note "the Statuses tab was reached the first way, by its label in the dump: tapping ($1,$2)"
       adb shell input tap "$1" "$2"; sleep 3
+    else
+      # A path that can only be walked when a dump lands cannot be measured on the screens whose window
+      # will not idle, and the tab is one of those screens. So the tab is also reached by position: the
+      # nav bar's own row, taken from the first dump of the run that did land, and the fourth of its five
+      # equal items. Which route worked is printed either way, because the label route starting to work
+      # on its own is evidence that the idling fix propagated rather than that the failure moved.
+      NAVY=$(python3 - ev/ui-01-launch.xml <<'PY3'
+import re, sys
+# The nav bar is the bottom row of the app, so its y is the bottom-most text in the screen the app opens
+# on. No dump, no answer: an empty line is what the caller reads, and the caller says so.
+try:
+    s = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
+best = None
+for m in re.finditer(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    y = (int(m.group(2)) + int(m.group(4))) // 2
+    if best is None or y > best:
+        best = y
+print(best if best is not None else '')
+PY3
+)
+      WIDTH=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: *\([0-9]*\)x\([0-9]*\).*/\1/p' | head -1)
+      if [ -n "$NAVY" ] && [ -n "$WIDTH" ]; then
+        STATUS_ROUTE="position"
+        NAVX=$(( WIDTH * 7 / 10 ))
+        note "the Statuses tab was not in the dump, so the tab was reached the second way, by position: the nav row at y=$NAVY taken from the first dump, fourth of five items at x=$NAVX of a ${WIDTH}px screen"
+        adb shell input tap "$NAVX" "$NAVY"; sleep 3
+      fi
+    fi
+    if [ -z "$STATUS_ROUTE" ]; then
+      unmeasured "the Statuses tab label was not in the dump and the nav bar's own row could not be read from the first dump (${NAVY:-nothing} / ${WIDTH:-nothing}), so the tab was never opened and the status read path was not measured"
+    else
       shot 07-statuses
       ui 07-statuses
       ST=$(grep -o 'text="[^"]*"' ev/ui-07-statuses.xml 2>/dev/null | sed 's/text="//;s/"$//')
-      if printf '%s\n' "$ST" | grep -qE '^1 files'; then
-        pass "the Statuses tab listed the file the gate put in WhatsApp's folder shape: $(printf '%s\n' "$ST" | grep -m1 -E '^1 files')"
+      if [ "${UI_DUMP_TRUSTED:-0}" != "1" ]; then
+        unreadable "the Statuses tab was opened by its $STATUS_ROUTE and no dump of the screen landed (uiautomator said [${UI_DUMP_ERROR:-nothing}]), so whether it listed the file was not measured - that is not a verdict on the app"
+      elif printf '%s\n' "$ST" | grep -qE '^1 files'; then
+        pass "the Statuses tab listed the file the gate put in WhatsApp's folder shape, reached by its $STATUS_ROUTE: $(printf '%s\n' "$ST" | grep -m1 -E '^1 files')"
       elif printf '%s\n' "$ST" | grep -q 'No statuses right now'; then
-        fail "all-files access was allowed and $STATUS_DIR/$STATUS_FILE was on the device, and the Statuses tab still said No statuses right now: the read path did not see a file that is there"
+        fail "all-files access was allowed and $STATUS_DIR/$STATUS_FILE was on the device, and the Statuses tab (reached by its $STATUS_ROUTE) still said No statuses right now: the read path did not see a file that is there"
       elif printf '%s\n' "$ST" | grep -q 'Statuses need file access'; then
-        fail "the Statuses tab still asked for file access after the run allowed it ($APPOPS), so the app is not reading the grant"
+        fail "the Statuses tab still asked for file access after the run allowed it ($APPOPS), so the app is not reading the grant (reached by its $STATUS_ROUTE)"
       else
-        unmeasured "the Statuses tab was opened and its text named neither a count nor an empty state: $(printf '%s' "$ST" | tr '\n' '|' | cut -c1-300)"
+        unmeasured "the Statuses tab was opened by its $STATUS_ROUTE and its text named neither a count nor an empty state: $(printf '%s' "$ST" | tr '\n' '|' | cut -c1-300)"
       fi
     fi
   fi
