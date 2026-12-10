@@ -82,6 +82,19 @@ try {
   const sb = await box(p, '.f-sheet');
   check(sb && 844 - sb.bottom < 80, 'the sheet sits at the bottom, within thumb reach', sb && String(844 - sb.bottom));
   check(!!(await p.$('#f-sh-ren')) && !!(await p.$('#f-sh-rm')), 'the sheet offers rename and delete');
+  // Legibility: page text behind the sheet must not read through it. Measured on the live styles,
+  // because a frame showed the storage notice legible through the sheet's lower area.
+  const legible = await p.evaluate(() => {
+    const sh = document.querySelector('.f-sheet'); const wrap = document.querySelector('.f-sheet-wrap');
+    const cs = getComputedStyle(sh), cw = getComputedStyle(wrap);
+    const m = (cs.backgroundColor || '').match(/rgba?\(([^)]+)\)/);
+    const parts = m ? m[1].split(',').map((x) => parseFloat(x)) : [];
+    const alpha = parts.length === 4 ? parts[3] : 1;
+    const blur = cw.backdropFilter || cw.webkitBackdropFilter || 'none';
+    return { alpha, blur };
+  });
+  check(legible.alpha >= 0.9, 'the sheet is opaque enough that page text cannot read through it', JSON.stringify(legible));
+  check(legible.blur !== 'none', 'the backdrop behind the sheet is blurred', legible.blur);
 
   // delete asks once
   await p.click('#f-sh-rm');
