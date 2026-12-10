@@ -67,8 +67,17 @@ $script:ev = [ordered]@{
   would_have_read = '(the case did not run)'
   menu = '(the case did not run)'
 }
+$script:evBroken = $false
 function Set-Ev($key, $value) {
   $s = [string]$value
+  # A cast written without its own parentheses is not a cast in argument position: "Set-Ev 'x' [string]$o.p"
+  # hands the function the word [string], the object's own text and the member name as literal text. That is
+  # what run 48472791922 printed into the notice, so it is refused here and the row goes red: a field that
+  # reads like a value but is the shape of an expression is worse than a missing one.
+  if ($s -match '^\[[A-Za-z]+\]' -or $s -match '@\{') {
+    $script:evBroken = $true
+    $s = '(BUG: this field was passed unparenthesised, so it is not a value)'
+  }
   if ([string]::IsNullOrEmpty($s)) { $s = '(the case ran and produced nothing for this)' }
   $script:ev[$key] = $s
 }
@@ -185,11 +194,11 @@ if ($drawn) {
     $after = $label.Text
     $dump2 = Invoke-Uia @{ Mode = 'dump'; Handle = $h; Max = 200 }
     $effectSeen = @($dump2.elements | Where-Object { $_.name -eq 'اتحفظ' }).Count -gt 0
-    Set-Ev 'pressed' [string]$press.pressed
-    Set-Ev 'element' [string]$press.element.name
-    Set-Ev 'automationId' [string]$press.element.automationId
+    Set-Ev 'pressed' ([string]$press.pressed)
+    Set-Ev 'element' ([string]$press.element.name)
+    Set-Ev 'automationId' ([string]$press.element.automationId)
     Set-Ev 'label' (([string]$before) + ' -> ' + ([string]$after))
-    Set-Ev 'effect_visible' [string]$effectSeen
+    Set-Ev 'effect_visible' ([string]$effectSeen)
     Note 'press-by-its-arabic-name' (($press.ok -eq $true) -and ($press.pressed -eq 'invoke') -and ($after -eq 'اتحفظ') -and $effectSeen) ([pscustomobject]@{
       before = $before
       after = $after
@@ -201,7 +210,7 @@ if ($drawn) {
 
     # 3. A name that is not there presses nothing.
     $miss = Invoke-Uia @{ Mode = 'invoke'; Handle = $h; Name = 'zz-لا-يوجد' }
-    Set-Ev 'not_found' [string]$miss.reason
+    Set-Ev 'not_found' ([string]$miss.reason)
     Note 'a-name-that-is-not-there' ((($miss.ok -ne $true) -and ($miss.reason -eq 'not_found')) -and ($label.Text -eq 'اتحفظ')) ([pscustomobject]@{
       reason = $miss.reason
       label_after = $label.Text
@@ -254,7 +263,10 @@ if ($drawn) {
 }
 
 $failed = @($cases.Keys | Where-Object { -not $cases[$_].ok })
-if ($drawn -and $failed.Count -eq 0 -and $cases.Count -eq 6) {
+if ($script:evBroken) {
+  $state = 'failed'
+  $why = 'a notice field was passed unparenthesised, so the notice would have shown an expression instead of a value; the cases themselves are ' + $(if ($failed.Count -eq 0) { 'all green, which is why this has to fail loudly' } else { 'not all green either' })
+} elseif ($drawn -and $failed.Count -eq 0 -and $cases.Count -eq 6) {
   $state = 'passed'
   $why = 'six cases: the tree has names, the Arabic name was pressed and did what it does, and the three ways to be wrong - a missing name, an index past the end, a stale index pointing at another control - each refused without pressing. A menu opens by its Arabic name too; that case presses through Invoke, so ExpandCollapsePattern is not covered by this row'
 } elseif ($drawn) {
