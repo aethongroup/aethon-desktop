@@ -156,6 +156,44 @@ public class MainActivity extends Activity {
             Log.i(TAG, "probe=" + line);
         }
 
+        /** The page asking the WebView when the card it just wrote is actually on screen.
+         *
+         * The page's own requestAnimationFrame chain reports the main thread's frames, not the
+         * compositor's, and on a loaded emulator those are hundreds of milliseconds apart - which is how
+         * a page that waited "two frames" still handed over to two frames of empty ground (run
+         * 48549267215: f06/f07 ground with the card 0.0% drawn and no mark on either). This is the
+         * WebView's own answer: postVisualStateCallback runs when the visual state, including the DOM
+         * change the page just made, is ready to be drawn. The page keeps its opening mark up until it
+         * comes back, so the mark leaves on the card's paint rather than on a guess about it, and the
+         * page's own 400 ms floor plus the 6 s failsafe keep a WebView that never answers from holding
+         * the mark forever. */
+        @JavascriptInterface
+        public void cardPainted() {
+            final long id = SystemClock.uptimeMillis();
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (web == null || Build.VERSION.SDK_INT < 23) return;
+                    try {
+                        web.postVisualStateCallback(id, new WebView.VisualStateCallback() {
+                            @Override
+                            public void onComplete(long requestId) {
+                                Log.i(TAG, "card visual state ready id=" + requestId);
+                                try {
+                                    web.evaluateJavascript(
+                                        "window.__mahdyCardPainted&&window.__mahdyCardPainted()", null);
+                                } catch (Throwable t) {
+                                    Log.i(TAG, "card visual state callback failed " + t);
+                                }
+                            }
+                        });
+                    } catch (Throwable t) {
+                        Log.i(TAG, "card visual state request failed " + t);
+                    }
+                }
+            });
+        }
+
         /**
          * The page's own frame is on screen: its name, its frame, and the empty places where the rows
          * will be, before the state has arrived. The page calls this once, two frames later so the
