@@ -28,6 +28,17 @@ published`, which three workflow headers claimed had never fired, had fired 36, 
 8 times. A comment that asserts what a trigger does must carry the count and the date
 it was measured, or it is a guess with a commit behind it.
 
+The same rule, one level up: a wait must be able to be satisfied by something that
+can happen while the waiter is still waiting. /latest/<product> is a static rule that
+only dl-worker-deploy.yml regenerates, and that workflow has no event trigger, so a
+release job that polls the pointer without dispatching the router is waiting for a
+chain that fires when the job ends - a timeout with extra steps. Measured on prism-web
+v1685484, 2026-12-10: release published 04:55:34Z, the pointer flipped 05:05:29Z, 9m55s
+later, and the 20-minute ceiling in that job could never have been reached because the
+run ended at 05:03:43Z. Dispatch the router inside the wait; raising the ceiling is not
+the fix and makes the lag longer. Where a job waits on something it cannot dispatch,
+the comment says so rather than leaving a number that reads like a guarantee.
+
 The pass line names the gates it read, because a silent pass and a step that never
 ran look the same in a log. A green here should read "27 push-triggered gates read,
 none watches any of them", never as an empty line.

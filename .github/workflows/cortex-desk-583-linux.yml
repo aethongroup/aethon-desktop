@@ -24,6 +24,9 @@ on:
         default: ''
 permissions:
   contents: write
+  # actions: write, to dispatch dl-worker-deploy.yml inside the route wait below. The /latest rules are
+  # static and that deploy is the only thing that rewrites them.
+  actions: write
 jobs:
   linux:
     runs-on: ubuntu-latest
@@ -193,9 +196,12 @@ jobs:
           echo "$TAG is published"
       - name: Every Linux route hands out the build that was just published
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          H=https://datum-dl.aethongroup.workers.dev
+          # aethon-dl, not datum-dl: datum-dl is not a deployed worker and answers 404 error code 1042.
+          H=https://aethon-dl.aethongroup.workers.dev
           # datum-dl caches its release list for 600s, so a fresh release is not on the route the
           # second it is published. Poll rather than call the first 404 a failure - and rather than
           # declare success on the version alone, HEAD the URL each route hands out.
@@ -213,10 +219,24 @@ jobs:
             sleep 30
           done
           [ "$OK" = 1 ] || { echo "FAIL: /version/cortex/linux never reported $VERSION"; exit 1; }
+          # /version answers from the release feed, so it moves on its own. /latest does not: it is a static
+          # rule, and dl-worker-deploy.yml is the only thing that rewrites it. That workflow has no event
+          # trigger, so asserting the rule once right after publishing would fail on a route that is correct
+          # but not yet rewritten - measured on prism-web 2026-12-10: published 04:55:34Z, flipped 05:05:29Z,
+          # 9m55s, driven by a chain that only fires after the release job ends. Dispatch the router, then
+          # wait. The 10 minutes is a bound on a worker deploy that normally takes 2-4 minutes, not a
+          # guarantee about propagation: slower than that fails loudly rather than passing on a stale rule.
+          gh workflow run dl-worker-deploy.yml --repo aethongroup/aethon-desktop || \
+            echo "WARN: could not dispatch dl-worker-deploy; the static rules move only on the release-event chain"
           for R in /latest/cortex/linux /latest/cortex/linux-deb; do
-            CODE=$(curl -s -o /dev/null -w '%{http_code}' "$H$R")
-            URL=$(curl -s -o /dev/null -w '%{redirect_url}' "$H$R")
-            echo "$R -> $CODE $URL"
+            CODE=; URL=
+            for i in $(seq 1 60); do
+              CODE=$(curl -s -o /dev/null -w '%{http_code}' "$H$R")
+              URL=$(curl -s -o /dev/null -w '%{redirect_url}' "$H$R")
+              echo "$R check $i -> $CODE $URL"
+              if [ "$CODE" = "302" ] && echo "$URL" | grep -q "$TAG"; then break; fi
+              sleep 10
+            done
             test "$CODE" = "302" || { echo "FAIL: $R answered $CODE"; exit 1; }
             echo "$URL" | grep -q "$TAG" || { echo "FAIL: $R points at a release that is not $TAG: $URL"; exit 1; }
             # Read the status and the length off the final header block. No escaped slashes: an
