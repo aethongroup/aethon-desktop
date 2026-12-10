@@ -12,7 +12,24 @@
       "build": {
         "file": "sw.js",
         "regex": "const C = \"([^\"]+)\"",
-        "content_addressed": true
+        "content_addressed": true,
+        "served": [
+          "lucid-web"
+        ],
+        "worker": [
+          "lucid-web"
+        ],
+        "worker_include": [
+          "_*"
+        ],
+        "excluded": [
+          "version.json",
+          "manifest-files.json",
+          "_*"
+        ],
+        "meta": "lucid-build",
+        "id_def": 2,
+        "owner": "aethon-desktop"
       },
       "min_files": 50,
       "dir": "lucid-web"
@@ -75,7 +92,24 @@
         "file": "sw.js",
         "regex": "CACHE=\"prism-static-([^\"]+)\"",
         "content_addressed": true,
-        "stamped_in_tree": false
+        "stamped_in_tree": false,
+        "served": [
+          "prism/desk-src/app"
+        ],
+        "worker": [
+          "prism/desk-src/app"
+        ],
+        "worker_include": [
+          "_*"
+        ],
+        "excluded": [
+          "version.json",
+          "manifest-files.json",
+          "i18n/*.js",
+          "_*"
+        ],
+        "id_def": 2,
+        "owner": "aethon-desktop"
       },
       "min_files": 100,
       "dir": "prism/desk-src/app"
@@ -129,7 +163,24 @@
         "file": "sw.js",
         "regex": "const CACHE = 'cortex-([^']+)'",
         "content_addressed": false,
-        "stamped_in_tree": true
+        "stamped_in_tree": true,
+        "served": [
+          "cortex/site-src/public"
+        ],
+        "worker": [
+          "cortex/site-src/public"
+        ],
+        "worker_include": [
+          "_*"
+        ],
+        "excluded": [
+          "version.json",
+          "manifest-files.json",
+          "i18n/*.js",
+          "_*"
+        ],
+        "id_def": 2,
+        "owner": "aethon-desktop"
       },
       "min_files": 100,
       "dir": "cortex/site-src/public"
@@ -222,7 +273,8 @@
         "worker": [
           "functions",
           "wrangler.toml"
-        ]
+        ],
+        "owner": "aethongroup/forge"
       },
       "min_files": 16,
       "dir": "forge-desk-src/app"

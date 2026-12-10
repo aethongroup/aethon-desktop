@@ -67,67 +67,50 @@ def _spec(product):
     return ((body.get("web") or {}).get("build") or {})
 
 
-def _is_generated(rel):
-    if os.path.basename(rel) in ("version.json", "manifest-files.json"):
-        return True
-    parts = rel.split("/")
-    return len(parts) >= 2 and parts[-2] == "i18n" and rel.endswith(".js")
+def _match(rel, patterns):
+    """Does this file match any of these patterns?
+
+    An exclusion list and an inclusion list are read by the same function on purpose: a declaration that
+    says "_* is not served content" and one that says "_* is the worker" must not be able to mean two
+    different things about the same file.
+    """
+    base = os.path.basename(rel)
+    for pat in patterns or []:
+        if pat == "_*" and base.startswith("_"):
+            return True
+        if pat.startswith("i18n/") and pat.endswith("*.js") and rel.split("/")[-2:-1] == ["i18n"] and rel.endswith(".js"):
+            return True
+        if pat in (base, rel):
+            return True
+    return False
 
 
-def tree_id(webdir, definition=None):
-    """The id of the bytes in a web tree: a hash of every file, with the id-bearing fields blanked."""
-    files = []
-    for base, dirs, names in os.walk(webdir):
-        dirs.sort()
-        for n in sorted(names):
-            path = os.path.join(base, n)
-            rel = os.path.relpath(path, webdir).replace(os.sep, "/")
-            # Files the host reads as configuration are not part of the served payload: Pages never
-            # answers a request for _headers, so a tree pulled back from the site cannot contain it.
-            # The id has to be derivable from the served bytes, or the round trip can never pass -
-            # and it could not: the built tree gave v4cb922e and the same tree pulled from the site
-            # gave va3e5016, and the only difference was _headers. The manifest already excludes
-            # these files for the same reason.
-            if (definition or ID_DEF) >= 2 and os.path.basename(rel).startswith("_"):
-                continue
-            # The i18n packs are generated at build time from their .json neighbours, so they are derived
-            # too: counting them would make the id depend on whether a build had run in this copy yet.
-            if _is_generated(rel) and os.path.exists(os.path.join(webdir, rel[:-3] + ".json") if rel.endswith(".js") else os.path.join(webdir, rel)):
-                continue
-            if rel in ("version.json", "manifest-files.json"):
-                # version.json is the stamp itself; manifest-files.json is the stamp plus a hash of
-                # every other file, so it moves whenever the stamp moves. Both are derived, not content.
-                continue
-            files.append((rel, path))
+def _excluded(rel, patterns):
+    return _match(rel, patterns)
+
+
+def tree_id(webdir, definition=None, product=None):
+    """The id of the bytes in a web tree, read through the product's own declaration.
+
+    There used to be two implementations of this: this walk, with its exclusions written into the code,
+    and a declared-roots walk beside it. Two implementations of one id is the defect this tool exists to
+    remove, one level down, and the tell was that the answer depended on which flag you asked. Now there
+    is one walk and the product's products.json entry says what it skips.
+
+    definition is the number the id is comparable under; a definition below 2 counted the _-prefixed
+    files, which a live site can never serve back, so those ids are only compared with each other.
+    """
+    spec = _spec_for(product) if product else product_spec
+    excl = list(spec.get("excluded") or [])
+    if (definition or spec.get("id_def") or ID_DEF) < 2:
+        excl = [pat for pat in excl if pat != "_*"]
+    files = _walk_roots([webdir], ".", excl)
     if not files:
         sys.exit("FAIL: the web tree %s holds no files, so it has no id" % webdir)
-    h = hashlib.sha256()
-    for rel, path in sorted(files):
-        data = open(path, "rb").read()
-        # The id-bearing field is blanked wherever a product declares one, using that product's own file
-        # and regex from products.json - the same entry stamp-build.mjs writes through. This used to be
-        # three literals here, one per product, which worked exactly until a fourth product arrived: a
-        # tree whose field shape is not in this list would be hashed WITH the id it is about to be
-        # overwritten with, so the id would depend on itself, the second stamp would disagree with the
-        # first, and nothing would fail.
-        for _spec in BUILD_FIELDS:
-            if _spec["file"] != rel:
-                continue
-            _re = re.compile(_spec["regex"].encode("utf-8"))
-            def _blank(m):
-                whole = m.group(0)
-                return whole[:m.start(1) - m.start(0)] + b"vID" + whole[m.end(1) - m.start(0):]
-            data = _re.sub(_blank, data)
-        if os.path.basename(rel) == "index.html":
-            data = re.sub(rb'(<meta name="(?:build|lucid-build)" content=")[^"]*(")', rb"\1vID\2", data)
-            # Only this origin's own assets: a ?v= on another origin names that file's version, and
-            # blanking it would hide a change to the shared handler.
-            data = re.sub(rb'((?:src|href)="(?!https?:)[^"?]+\.(?:js|css))\?v=[0-9a-z]+', rb"\1?v=vID", data)
-        h.update(rel.encode("utf-8") + b"\0" + hashlib.sha256(data).hexdigest().encode("ascii") + b"\0")
-    return "v" + h.hexdigest()[:7]
+    return _hash_files(files, spec)
 
 
-def server_id(webdir):
+def server_id(webdir, product=None):
     """The id of the files the host reads as configuration: _worker.js, _routes.json, _redirects, _headers.
 
     Why this is a second field and not part of tree_id(). tree_id() hashes the bytes the site SERVES, and it
@@ -149,14 +132,8 @@ def server_id(webdir):
     deployment id is NOT used for this - a deployment id names an event, and it would change on a legitimate
     re-deploy of the same bytes, which is a false refusal caused by the fix rather than found by it.
     """
-    files = []
-    for base, dirs, names in os.walk(webdir):
-        dirs.sort()
-        for n in sorted(names):
-            rel = os.path.relpath(os.path.join(base, n), webdir).replace(os.sep, "/")
-            if not os.path.basename(rel).startswith("_"):
-                continue
-            files.append((rel, os.path.join(base, n)))
+    spec = _spec_for(product) if product else product_spec
+    files = _walk_roots([webdir], ".", None, ["_*"])
     if not files:
         # A product that ships no host config has no server bytes to identify. "none" is a value, not a
         # blank: a guard reading the pair can tell "this product has none" from "nobody computed it".
@@ -167,7 +144,22 @@ def server_id(webdir):
     return "v" + h.hexdigest()[:7]
 
 
-def _walk_roots(roots, repo_root, excluded):
+def _missing_root(root):
+    """Say where the tree lives, not only that it is absent.
+
+    A tool that cannot run should say where it can. FORGE's build id is derived over public/ in
+    aethongroup/forge, and running that derivation in aethon-desktop - where only a nightly mirror of the
+    served bytes lives - used to answer "names the root public and it is not in this tree", which reads
+    like a broken declaration. The declaration is fine; the checkout is the wrong one, and it says so.
+    """
+    owner = (product_spec.get("owner") or "").strip()
+    if owner and owner not in ("this repo", "aethon-desktop"):
+        sys.exit("FAIL: %s's web tree lives in %s, not in this checkout (the declared root %s is not here). "
+                 "Run this where %s is checked out." % (product_name, owner, root, owner))
+    sys.exit("FAIL: %s names the root %s and it is not in this tree" % (product_name, root))
+
+
+def _walk_roots(roots, repo_root, excluded, include=None):
     files = []
     for root in roots:
         base = os.path.join(repo_root, root)
@@ -175,13 +167,15 @@ def _walk_roots(roots, repo_root, excluded):
             files.append((os.path.basename(root), base))
             continue
         if not os.path.isdir(base):
-            sys.exit("FAIL: %s names the root %s and it is not in this tree" % (product_name, root))
+            _missing_root(root)
         for cur, dirs, names in os.walk(base):
             dirs.sort()
             for n in sorted(names):
                 path = os.path.join(cur, n)
                 rel = os.path.relpath(path, base).replace(os.sep, "/")
                 if _excluded(rel, excluded):
+                    continue
+                if include and not _match(rel, include):
                     continue
                 files.append((rel, path))
     return files
@@ -231,29 +225,34 @@ def deploy_id(build, server):
     return "v" + h.hexdigest()[:7]
 
 
+def _spec_for(product):
+    """The product's declaration, with the module's globals set to it, or exit saying what it lacks."""
+    global product_name, product_spec
+    product_name = product
+    product_spec = _spec(product)
+    if not product_spec.get("served"):
+        sys.exit("FAIL: %s declares no web.build.served in products.json, so there is no id to derive" % product)
+    return product_spec
+
+
 def product_ids(product, repo_root):
     """(build, server, deploy) for a product that declares roles, or exit saying what it does not declare."""
-    global product_name
-    product_name = product
-    spec = _spec(product)
-    roots = spec.get("served")
-    if not roots:
-        sys.exit("FAIL: %s declares no web.build.served in products.json, so there is no multi-root id" % product)
-    excl = spec.get("excluded")
-    build = _hash_files(_walk_roots(roots, repo_root, excl), spec)
+    spec = _spec_for(product)
+    build = _hash_files(_walk_roots(spec["served"], repo_root, spec.get("excluded")), spec)
     sroots = spec.get("worker") or []
-    server = _hash_files(_walk_roots(sroots, repo_root, None), spec) if sroots else "none"
+    server = _hash_files(_walk_roots(sroots, repo_root, None, spec.get("worker_include")), spec) if sroots else "none"
     return build, server, deploy_id(build, server)
 
 
 product_name = ""
+product_spec = {}
 
 
 if len(sys.argv) == 4 and sys.argv[2] == "--from-tree":
-    print(tree_id(sys.argv[3]))
+    print(tree_id(sys.argv[3], None, sys.argv[1]))
     sys.exit(0)
 if len(sys.argv) == 6 and sys.argv[2] == "--from-tree" and sys.argv[4] == "--def":
-    print(tree_id(sys.argv[3], int(sys.argv[5])))
+    print(tree_id(sys.argv[3], int(sys.argv[5]), sys.argv[1]))
     sys.exit(0)
 if len(sys.argv) == 4 and sys.argv[2] == "--from-roots":
     b, sv, dp = product_ids(sys.argv[1], sys.argv[3])
@@ -265,11 +264,11 @@ if len(sys.argv) == 3 and sys.argv[2] == "--current-def":
     print(ID_DEF)
     sys.exit(0)
 if len(sys.argv) == 4 and sys.argv[2] == "--server-of":
-    print(server_id(sys.argv[3]))
+    print(server_id(sys.argv[3], sys.argv[1]))
     sys.exit(0)
 if len(sys.argv) == 4 and sys.argv[2] == "--pair-of":
     # The pair as a release guard should key on it, so no two callers can spell it differently.
-    print("build=%s server=%s" % (tree_id(sys.argv[3]), server_id(sys.argv[3])))
+    print("build=%s server=%s" % (tree_id(sys.argv[3], None, sys.argv[1]), server_id(sys.argv[3], sys.argv[1])))
     sys.exit(0)
 if len(sys.argv) == 4 and sys.argv[2] == "--from-commit":
     # DEPRECATED, kept working on purpose. This script is shared: CORTEX and OMNIVERSE call this flag,
