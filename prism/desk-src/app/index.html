@@ -8081,8 +8081,8 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
 })();
 
 /* ---------- Arabic tracking reset ----------
-   Implements aethongroup/datumhq tools/arabic-tracking.md at 2daafb2a plus the three additions from the LUCID
-   lane. Arabic letters join, so tracked Arabic paints as separated letters and negatively tracked Arabic pulls
+   Implements aethongroup/datumhq tools/arabic-tracking.md at 59fdb01a, which carries LUCID's three
+   findings as rules. Arabic letters join, so tracked Arabic paints as separated letters and negatively tracked Arabic pulls
    them into each other. The stylesheet is not edited: the reset is written inline with !important, because a
    stylesheet rule with !important beats a plain inline style and would win silently.
    Detection is /[\u0600-\u06FF]/ on the element's rendered text, not lang and not dir - lang=ar misses an
@@ -8105,11 +8105,14 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
         var ls = getComputedStyle(e).letterSpacing;
         if (ls && ls !== 'normal' && parseFloat(ls) !== 0) {
           e.style.setProperty('letter-spacing', 'normal', 'important');
-          e.__arTrackReset = 1;
+          // The mark is an attribute, not a JS property, so the hand-back survives anything that clones the
+          // node and so a reader of the DOM can see which elements this pass touched. Only marked elements
+          // are ever handed back; an author's own inline style is never removed.
+          e.setAttribute('data-ar-ls', '1');
         }
-      } else if (e.__arTrackReset) {
+      } else if (e.getAttribute && e.getAttribute('data-ar-ls') === '1') {
         e.style.removeProperty('letter-spacing');
-        e.__arTrackReset = 0;
+        e.removeAttribute('data-ar-ls');
       }
     }
   }
