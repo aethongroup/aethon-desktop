@@ -35,6 +35,16 @@ on:
         required: false
         default: ''
         type: string
+      source_run_id:
+        description: A nur-android build run to take the APK from instead of a release. Set this to test a build that is not published; the sha check still applies.
+        required: false
+        default: ''
+        type: string
+      source_artifact:
+        description: Artifact name on that run. Empty takes the first artifact that holds an .apk.
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: read
 jobs:
@@ -45,6 +55,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Download the APK from its release, the way a phone would
+        if: inputs.source_run_id == ''
         shell: bash
         run: |
           set -euo pipefail
@@ -69,6 +80,27 @@ jobs:
             case "$GOT" in "$WANT"*) echo "PASS: the APK is the build asked for ($WANT)" ;;
               *) echo "FAIL: the APK is $GOT, not $WANT"; exit 1 ;; esac
           fi
+
+      # A build that is not published still has to be testable, or the only build anybody ever
+      # measures is the one that already shipped. The bytes are named by the same sha check below.
+      - name: Take the APK from a build run instead of a release
+        if: inputs.source_run_id != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          NAME="${{ inputs.source_artifact }}"
+          if [ -z "$NAME" ]; then
+            NAME=$(gh api "repos/${{ github.repository }}/actions/runs/${{ inputs.source_run_id }}/artifacts" \
+              --jq '[.artifacts[] | select(.expired|not)] | .[0].name')
+          fi
+          echo "artifact from run ${{ inputs.source_run_id }}: $NAME"
+          gh run download "${{ inputs.source_run_id }}" -R "${{ github.repository }}" -n "$NAME" -D /tmp/from-run
+          FOUND=$(find /tmp/from-run -name '*.apk' | head -1)
+          [ -n "$FOUND" ] || { echo "FAIL: the artifact holds no .apk"; exit 1; }
+          cp "$FOUND" ./Nour.apk
+          echo "apk from the build run: $(stat -c%s ./Nour.apk) bytes sha256 $(sha256sum ./Nour.apk | cut -d' ' -f1)"
 
       - name: Install, open, read the log for red, go offline, play, then close from recents and reopen
         uses: ./.github/actions/android-emu
