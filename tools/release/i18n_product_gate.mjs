@@ -306,6 +306,18 @@ for (let i = 0; i < offeredSets.length; i++) {
   if (r.status !== 0) { failed++; console.log(`  FAIL  arabic tracking guard: ${tail}`); }
   else console.log(`  ok    arabic tracking guard: ${tail}`);
 }
+/* Arabic shaping. A monospace face gives every glyph its own cell, so an Arabic word rendered through one comes
+   out as its isolated letters and cannot be read. That is the defect the tracking guard cannot reach, and it is
+   measured rather than described: a shaped word is about 0.7 of the sum of its letters, monospace is 1.000. Every
+   monospace surface in a product has to be classified as text (must shape, must carry an Arabic override) or as
+   machine data (monospace is correct), so a new surface cannot arrive unclassified. */
+{
+  const r = spawnSync(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), 'i18n_arabic_shaping.mjs')], { encoding: 'utf8' });
+  const lines = String(r.stdout || '').trim().split('\n').filter(Boolean);
+  const bad = lines.filter((l) => /FAIL|UNCLASSIFIED|UNMEASURED|not measured|TEXT SURFACE with no Arabic override/.test(l));
+  if (r.status !== 0) { failed++; console.log('  FAIL  arabic shaping: ' + (bad[0] || 'the shaping check failed').trim()); for (const l of bad.slice(1, 6)) console.log('        ' + l.trim()); }
+  else console.log('  ok    arabic shaping: ' + lines[lines.length - 1].replace(/^ok: /, ''));
+}
 /* The slots this run counted, per product and locale, so a fill can be driven by the same list the gate
    measures. A fill that targets "everything equal to its key" and a gate that counts a narrower set will
    disagree, and the count then does not move however many cells are written. */

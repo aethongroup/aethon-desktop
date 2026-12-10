@@ -288,7 +288,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <body>
 <div class="w">
 <header>
- <a class="brand" href="/"><img src="icons/forge.svg" alt=""><span><span translate="no">Forge</span><small data-i="by">by DATUM</small></span></a>
+ <a class="brand" href="/"><img src="icons/forge.svg" alt=""><span><span class="brand-mark" translate="no">Forge</span><small class="brand-mark" data-i="by">by DATUM</small></span></a>
  <div class="tools"><span translate="no" style="display:contents"><button class="chip" id="lang">العربية</button><select class="chip" id="lsel" aria-label="Language" style="width:auto;max-width:120px"><option value="">🌐</option></select></span><button class="chip" id="th" aria-label="theme">☾</button></div>
 </header>
 
@@ -3796,11 +3796,21 @@ window.__forgeStore={open:draw,products:prods,orders:orders};
    the Latin labels want their tracking and Arabic must have none. Urdu, Persian and Hebrew are in
    the same direction and get the same treatment. Measured by a rendered width, not a screenshot:
    the difference is a few pixels of gap that a picture will not show.
-   Added 2026-12-11 with tools/release/i18n_arabic_tracking.mjs as the fixture. */
-html[lang^="ar"] *, html[dir="rtl"] *, [lang^="ar"] *, [dir="rtl"] * {
+   Added 2026-12-11 with tools/release/i18n_arabic_tracking.mjs as the fixture.
+   The wordmark is the one exception, and it is carved out by a class rather than by a value: a mark is a
+   graphic, not prose, and every mark here is Latin-only by construction, so tracking on it breaks no join
+   and the brand must look the same in every language. A mark that is ever localised into Arabic must lose
+   the class rather than be added to a list.
+   */
+html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^="ar"] *:not(.brand-mark), [dir="rtl"] *:not(.brand-mark) {
   letter-spacing: normal !important;
   word-spacing: normal !important;
 }
+/* Arabic is shaped: the content editor is monospace and LTR by design, which is right for markup and wrong for a
+   person writing Arabic copy into it - a monospace face renders the word as isolated letters. In an Arabic
+   document it takes the interface face. !important because the rule it overrides is an inline style. */
+html[lang^="ar"] textarea[translate="no"], html[dir="rtl"] textarea[translate="no"] { font-family: inherit !important }
+html[lang^="ar"] #pubdlg>div, html[dir="rtl"] #pubdlg>div { font-family: inherit !important }
 </style>
 <script id="cxappsRow">(function(){
  /* One picker, in the shell people actually get: under the greeting, on an empty project, with the

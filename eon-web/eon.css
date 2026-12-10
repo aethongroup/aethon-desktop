@@ -504,8 +504,19 @@ input,textarea,select{background:var(--glass)!important;backdrop-filter:blur(8px
    the Latin labels want their tracking and Arabic must have none. Urdu, Persian and Hebrew are in
    the same direction and get the same treatment. Measured by a rendered width, not a screenshot:
    the difference is a few pixels of gap that a picture will not show.
-   Added 2026-12-11 with tools/release/i18n_arabic_tracking.mjs as the fixture. */
-html[lang^="ar"] *, html[dir="rtl"] *, [lang^="ar"] *, [dir="rtl"] * {
+   Added 2026-12-11 with tools/release/i18n_arabic_tracking.mjs as the fixture.
+   The wordmark is the one exception, and it is carved out by a class rather than by a value: a mark is a
+   graphic, not prose, and every mark here is Latin-only by construction, so tracking on it breaks no join
+   and the brand must look the same in every language. A mark that is ever localised into Arabic must lose
+   the class rather than be added to a list.
+   */
+html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^="ar"] *:not(.brand-mark), [dir="rtl"] *:not(.brand-mark) {
   letter-spacing: normal !important;
   word-spacing: normal !important;
 }
+/* Arabic is shaped, and a monospace face is what breaks it: every glyph gets its own cell, so a word written in
+   Arabic renders as its isolated letters and cannot be read as one word. Tracking does not touch a shaped run at
+   all, so this is the defect a spacing guard cannot reach. The audit log holds localized strings, so in Arabic it
+   takes the interface face; the Latin locales keep the monospace face they were designed with. */
+html[lang^="ar"] .log, html[dir="rtl"] .log { font-family: inherit }
+

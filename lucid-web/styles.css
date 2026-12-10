@@ -126,8 +126,12 @@ a{color:inherit}
    in this file set it. The first selector reaches every descendant of an Arabic document, including
    elements that declare neither lang nor dir - that is the case that makes this guard real rather than
    decorative. Proved by measuring a known Arabic word with a Range through this stylesheet: 109.13px
-   with and without 3px tracking, against 112.13px for the same word in English with tracking. */
-html[lang^="ar"] *, html[dir="rtl"] *, [lang^="ar"] *, [dir^="rtl"] * {
+   with and without 3px tracking, against 112.13px for the same word in English with tracking.    The wordmark is the one exception, and it is carved out by a class rather than by a value: a mark is a
+   graphic, not prose, and every mark here is Latin-only by construction, so tracking on it breaks no join
+   and the brand must look the same in every language. A mark that is ever localised into Arabic must lose
+   the class rather than be added to a list.
+   */
+html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^="ar"] *:not(.brand-mark), [dir="rtl"] *:not(.brand-mark) {
   letter-spacing: normal !important;
   word-spacing: normal !important;
 }
@@ -879,8 +883,6 @@ html[data-theme="light"] .art-actions button,html[data-theme="light"] .art-link 
 html[data-theme="light"] .art-actions .pri{background:var(--btn1);color:#fff;border-color:transparent}
 html[data-theme="light"] .ghost-btn{background:#FFFFFF;color:var(--txt);border-color:var(--line2)}
 html[data-theme="light"] ::selection{background:color-mix(in srgb,var(--accent) 26%,transparent)}
-html[dir="rtl"] body *{letter-spacing:normal!important}
-html[dir="rtl"] .brand-txt b{letter-spacing:.14em!important}
 
 /* ---------- safe areas ----------
    The browser reports env(safe-area-inset-*), but Android reports 0 for the status bar: on a phone
@@ -1001,7 +1003,7 @@ html[dir="rtl"] .brand-txt b{letter-spacing:.14em!important}
    the same direction and get the same treatment. Measured by a rendered width, not a screenshot:
    the difference is a few pixels of gap that a picture will not show.
    Added 2026-12-11 with tools/release/i18n_arabic_tracking.mjs as the fixture. */
-html[lang^="ar"] *, html[dir="rtl"] *, [lang^="ar"] *, [dir="rtl"] * {
+html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^="ar"] *:not(.brand-mark), [dir="rtl"] *:not(.brand-mark) {
   letter-spacing: normal !important;
   word-spacing: normal !important;
 }
