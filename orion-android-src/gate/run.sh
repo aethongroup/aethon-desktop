@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb python3 \
   || { echo "FAIL: this gate cannot measure anything without adb python3"; exit 3; }
-# Runs inside the emulator gate: install the built APK, open it, and prove it came
-# up upright at a phone width, in the shell's own phone layout, with the version
-# line, the update channel and the four bridges all working on the device.
+# Runs inside the emulator gate: install the built APK, open it, and prove what it draws where.
+#
+# Two different screens are measured, and they ask for opposite layouts on purpose:
+#   * the native screen and the landscape desktop sizes, where the requirement is the desktop grid;
+#   * 360x800 and 390x844 in portrait, the two phone sizes the user named, where the requirement is
+#     the shell's own phone layout with the dock, the status bar and the navigation bar at each.
+# The words in this file have been wrong before in a way that mattered, so whatever a row measures,
+# the sentence above it says.
 set -euo pipefail
 mkdir -p ev
 # Used by the planted controls below; with set -u an unset G is an unbound variable and
@@ -1079,11 +1084,13 @@ adb shell screencap -p /sdcard/orion-browser.png || true
 adb pull /sdcard/orion-browser.png ev/orion-8-external.png || true
 echo "PASS: window.open left the shell: $RESUMED"
 
-# --- portrait at the two phone sizes he named, and upright when the phone turns ---
-# Native 1080x1920 at 420 dpi is 411 CSS px wide, which is already a phone; these
-# two are the sizes he named, set as logical pixels at density 160 so that one
-# device pixel is one CSS pixel and the width the page reports is the width asked
-# for. The page has to render at that width with nothing spilling sideways.
+# --- landscape at 844x390 and 800x360, and upright when the phone turns ---
+# These two are the LANDSCAPE desktop sizes, not the phone sizes the user named: 844x390 and 800x360
+# are 390x844 and 360x800 turned on their side. The heading here used to promise "portrait at the two
+# phone sizes he named" over exactly this code, which is how the two sizes he did name went unmeasured
+# while a landscape row passed at sizes nobody asked about. The portrait leg at 360x800 and 390x844 is
+# further down, at density 160 so one device pixel is one CSS pixel, and it is where the dock, the
+# status bar and the navigation bar are read at those widths.
 echo "--- landscape desktop layout at 844x390 and 800x360"
 for SIZE in 844x390 800x360; do
   PW=${SIZE%x*}; PH=${SIZE#*x}
@@ -1166,10 +1173,158 @@ echo "PASS: the phone was held upright and the app stayed landscape at ${W}x${H}
 # on a reading is the check that failed. The list is now derived from the sizes the run actually
 # measured, and a size with no reading is reported as not measured in words rather than dying on the
 # first missing file.
+# --- portrait at the two phone sizes he named ----------------------------------------------------
+# The user named 360x800 and 390x844 himself. A portrait leg used to run here and was replaced by the
+# landscape sizes above without the names being updated; the sizes he asked about then went unmeasured
+# while a landscape row passed at sizes nobody asked about, and the dock comparison below lost the two
+# readings that show a phone with less room. So the portrait leg is back, at the two sizes he named,
+# and each element inside it - the layout the shell drew, the dock, the status bar, the navigation
+# bar - is judged on its own line. Every one of them says NOT MEASURED in words when it cannot be
+# read: a size the device did not take, a page that printed no layout line, a shell that printed no
+# what= word, a probe that found no dock, a device that reports no bar to reserve. None of those is a
+# pass, and no element's line speaks for another's.
+#
+# Written as a loop and not a function on purpose: a function defined here becomes the name every bare
+# exit below it is attributed to, and tools/ci/lint-gate-rows.py keys that debt by function name - a
+# new name would read as new bare exits in rows that did not change.
+PORTRAIT_BAD=""
+PORTRAIT_WHY=""
+for PSIZE in 360x800 390x844; do
+  PW=${PSIZE%x*}; PH=${PSIZE#*x}
+  echo "--- portrait at $PSIZE: the layout, the dock, the status bar and the navigation bar"
+  adb shell wm size "$PSIZE" >/dev/null 2>&1 || true
+  adb shell wm density 160 >/dev/null 2>&1 || true
+  adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
+  # The override is read back: a wm size the device refused would leave every reading below describing
+  # the native screen while the row claimed to be at this size.
+  APPLIED=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -o 'Override size: [0-9]*x[0-9]*' | cut -d' ' -f3 | tail -1 || true)
+  if [ -z "$APPLIED" ]; then
+    APPLIED=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -o 'Physical size: [0-9]*x[0-9]*' | cut -d' ' -f3 | tail -1 || true)
+  fi
+  if [ "$APPLIED" != "$PSIZE" ]; then
+    echo "  NOT MEASURED: the device did not take $PSIZE (wm size reports '${APPLIED:-nothing}'), so nothing at this size was measured"
+    continue
+  fi
+  echo "  the device took $PSIZE: $(adb shell wm size 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
+  PL=$(wait_layout)
+  if [ -z "$PL" ]; then
+    echo "  NOT MEASURED: the app printed no layout line at $PSIZE, so the layout, the dock and the bars were not measured at this size"
+    continue
+  fi
+  echo "  layout: $PL"
+  LW=$(lf "$PL" w); LH=$(lf "$PL" h)
+  if [ -z "$LW" ] || [ -z "$LH" ]; then
+    echo "  NOT MEASURED: the layout line at $PSIZE carries no readable width and height ($PL)"
+    continue
+  fi
+  case "$LW$LH" in
+    *[!0-9]*)
+      echo "  NOT MEASURED: the layout line at $PSIZE carries no readable width and height ($PL)"
+      continue ;;
+  esac
+  if [ "$LH" -le "$LW" ]; then
+    echo "  FAIL: the page laid out ${LW}x${LH} at a portrait override of $PSIZE, so it is not portrait"
+    PORTRAIT_BAD=yes
+    PORTRAIT_WHY="$PORTRAIT_WHY; $PSIZE laid out ${LW}x${LH} (not portrait)"
+  else
+    echo "  PASS: the page laid out ${LW}x${LH} CSS px, which is portrait"
+  fi
+  # The shell prints which layout it drew, in its own words: the desktop grid at min-width 561 px and
+  # the phone layout at 560 px and below. At a phone width the desktop grid is the failure, and a
+  # missing word is not a pass either.
+  WHAT=$(adb logcat -d -s ORION:I 2>/dev/null | grep -oE 'what=[a-z]+' | tail -1 | cut -d= -f2 || true)
+  case "$WHAT" in
+    '') echo "  NOT MEASURED: the shell printed no what= line at $PSIZE, so which layout it drew was not measured" ;;
+    desktop)
+      echo "  FAIL: the shell drew its desktop grid at ${LW} CSS px on a ${PW}x${PH} portrait screen; its own breakpoint puts the phone layout at 560 px and below"
+      PORTRAIT_BAD=yes
+      PORTRAIT_WHY="$PORTRAIT_WHY; $PSIZE drew the desktop grid at ${LW} CSS px" ;;
+    *) echo "  PASS: the shell drew its ${WHAT} layout at ${LW} CSS px, which is what a phone width asks for" ;;
+  esac
+  # The bars, from the app's own line: what the platform reported, and what the wrapper reserved for
+  # it. A device that reports nothing to reserve is NOT MEASURED, never a pass, and a reservation
+  # smaller than the inset the platform reported is a real failure.
+  INLINE=$(adb logcat -d 2>/dev/null | grep 'insets status=' | tail -1 || true)
+  PT=""; PB=""; ST=""; CT=""; GS=""; NB=""
+  if [ -z "$INLINE" ]; then
+    echo "  NOT MEASURED: the app logged no 'insets status=' line at $PSIZE, so the status bar and the navigation bar were not measured at this size"
+  else
+    echo "  the app's insets line: $INLINE"
+    PT=$(printf '%s' "$INLINE" | grep -oE 'padTop=[0-9]+' | cut -d= -f2 || true)
+    PB=$(printf '%s' "$INLINE" | grep -oE 'padBottom=[0-9]+' | cut -d= -f2 || true)
+    ST=$(printf '%s' "$INLINE" | grep -oE 'statusTop=[0-9]+' | cut -d= -f2 || true)
+    CT=$(printf '%s' "$INLINE" | grep -oE 'cutoutTop=[0-9]+' | cut -d= -f2 || true)
+    GS=$(printf '%s' "$INLINE" | grep -oE 'gesture=[0-9]+' | cut -d= -f2 || true)
+    NB=$(printf '%s' "$INLINE" | grep -oE 'navBottom=[0-9]+' | cut -d= -f2 || true)
+    case "$PT$PB$ST$CT$GS$NB" in
+      ''|*[!0-9]*)
+        echo "  NOT MEASURED: the app's insets line at $PSIZE does not carry all six numbers this row reads (padTop padBottom statusTop cutoutTop gesture navBottom), so the bars were not measured at this size"
+        PT="" ;;
+    esac
+  fi
+  if [ -n "$PT" ]; then
+    TOPWANT=$ST; if [ "$CT" -gt "$TOPWANT" ]; then TOPWANT=$CT; fi
+    BOTWANT=$NB; if [ "$GS" -gt "$BOTWANT" ]; then BOTWANT=$GS; fi
+    if [ "$TOPWANT" -le 0 ]; then
+      echo "  NOT MEASURED: at $PSIZE the device reported no status bar and no cutout to reserve (statusTop=$ST cutoutTop=$CT), so the top of the safe area was not measured"
+    elif [ "$PT" -ge "$TOPWANT" ]; then
+      echo "  PASS: the status bar area is reserved at $PSIZE: the platform reported ${TOPWANT} px at the top and the wrapper padded ${PT} px"
+    else
+      echo "  FAIL: at $PSIZE the platform reported ${TOPWANT} px of status bar or cutout at the top and the wrapper padded only ${PT} px, so the page is drawn under it"
+      PORTRAIT_BAD=yes
+      PORTRAIT_WHY="$PORTRAIT_WHY; $PSIZE reserved ${PT} px at the top against ${TOPWANT} px reported"
+    fi
+    if [ "$BOTWANT" -le 0 ]; then
+      echo "  NOT MEASURED: at $PSIZE the device reported no navigation or gesture bar to reserve (navBottom=$NB gesture=$GS), so the bottom of the safe area was not measured"
+    elif [ "$PB" -ge "$BOTWANT" ]; then
+      echo "  PASS: the navigation bar area is reserved at $PSIZE: the platform reported ${BOTWANT} px at the bottom and the wrapper padded ${PB} px"
+    else
+      echo "  FAIL: at $PSIZE the platform reported ${BOTWANT} px of navigation or gesture bar at the bottom and the wrapper padded only ${PB} px, so the page is clipped by it"
+      PORTRAIT_BAD=yes
+      PORTRAIT_WHY="$PORTRAIT_WHY; $PSIZE reserved ${PB} px at the bottom against ${BOTWANT} px reported"
+    fi
+  fi
+  # The dock, from the same probe the native row uses, judged for this size by portrait-dock.py: a
+  # hidden pin and a row that overflows are failures, and a reading with no dock in it is NOT MEASURED.
+  # The reading is written to ev/fit-$PSIZE.json because the dock comparison below reads that name.
+  DOCK=""; DOCK_RC=0
+  for i in 1 2 3 4 5; do
+    DOCK=$(python3 "$(dirname "$0")/bridges.py" fit 2>/dev/null || true)
+    case "$DOCK" in *'"dockPins"'*) break ;; esac
+    sleep 2
+  done
+  DOCK_JSON=$(printf '%s\n' "$DOCK" | grep -m1 '^{.*}$' || true)
+  if [ -z "$DOCK_JSON" ]; then
+    echo "  NOT MEASURED: the dock probe returned no JSON reading at $PSIZE, so the dock was not measured at this size"
+  else
+    printf '%s' "$DOCK_JSON" > "ev/fit-$PSIZE.json"
+    python3 "$(dirname "$0")/portrait-dock.py" "$PSIZE" "ev/fit-$PSIZE.json" > "/tmp/portrait-dock-$PSIZE.txt" 2>&1 || DOCK_RC=$?
+    sed 's/^/  /' "/tmp/portrait-dock-$PSIZE.txt"
+    case "$DOCK_RC" in
+      0) : ;;
+      1) PORTRAIT_BAD=yes; PORTRAIT_WHY="$PORTRAIT_WHY; $PSIZE dock: see its own line above" ;;
+      *) : ;;   # the judge printed its own NOT MEASURED line above: not a pass, and not a failure
+    esac
+  fi
+done
+# Back to the native screen before anything else measures it, with a fresh start: changing wm size
+# under a running activity leaves it laid out for the old screen.
+if [ -n "$NATIVE_SIZE" ]; then adb shell wm size "$NATIVE_SIZE" >/dev/null 2>&1 || true; fi
+if [ -n "$NATIVE_DENSITY" ]; then adb shell wm density "$NATIVE_DENSITY" >/dev/null 2>&1 || true; fi
+adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
+wait_layout >/dev/null || true
+if [ "$PORTRAIT_BAD" = yes ]; then
+  verdict_fail "the portrait rows at 360x800 and 390x844 are not clean${PORTRAIT_WHY}"
+fi
+
 echo "--- the dock keeps every pinned app as the phone gets wider"
 FIT_FILES="ev/fit-native.json"
 FIT_MISSING=""
-for SIZE in 844x390 800x360; do
+for SIZE in 360x800 390x844 844x390 800x360; do
   if [ -f "ev/fit-$SIZE.json" ]; then FIT_FILES="$FIT_FILES ev/fit-$SIZE.json"; else FIT_MISSING="$FIT_MISSING $SIZE"; fi
 done
 if [ -n "$FIT_MISSING" ]; then
