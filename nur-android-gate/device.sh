@@ -21,6 +21,20 @@ unmeasured() { echo "NOT MEASURED: $1"; UNMEASURED=$((UNMEASURED+1)); }
 note() { echo "  $*"; }
 shot() { adb exec-out screencap -p > "ev/$1.png" 2>/dev/null; note "shot ev/$1.png ($(stat -c%s "ev/$1.png" 2>/dev/null || echo 0) bytes)"; }
 
+# The theme row lives in its own file so the row and its self-test cannot drift apart. A guard is
+# proved by the cases it refuses, so the planted disagreements run before any device work: a row
+# that cannot go red stops the run here rather than passing it later.
+GATE_DIR=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=theme-row.sh
+. "$GATE_DIR/theme-row.sh"
+echo "=== the theme row's own self-test, on planted disagreements"
+if bash "$GATE_DIR/theme-row-selftest.sh" > /tmp/nur-theme-selftest.log 2>&1; then
+  note "PASS: the theme row refuses the planted disagreements and passes the agreeing cases, both directions"
+else
+  fail "the theme row's self-test did not hold (log /tmp/nur-theme-selftest.log), so its verdict on this device would not be trustworthy"
+  sed 's/^/    /' /tmp/nur-theme-selftest.log | tail -20
+fi
+
 # A screenshot taken the instant the page reports itself shown is the splash, not the app: the
 # wrapper keeps a cover over the WebView until the page commits and the page keeps its own mark up
 # for another 780 ms, and on a cold start the content itself takes longer than either. This waits
@@ -173,11 +187,6 @@ SETTLE=$(cat /tmp/01b-home-settled.ms 2>/dev/null || echo none)
 # system, not the system: a page that reads the media query wrong agrees with itself every time.
 DEVNIGHT=$(adb shell cmd uimode night 2>/dev/null | tr -d '\r')
 UISET=$(adb shell settings get secure ui_night_mode 2>/dev/null | tr -d '\r')
-DEVTHEME=""
-case "$DEVNIGHT" in
-  *yes*) DEVTHEME=dark ;;
-  *no*) DEVTHEME=light ;;
-esac
 # The page's own account, which is stronger than any picture: how many cards it painted, and
 # whether the theme it chose is the theme the system reports. A screenshot can show a dark screen;
 # only this line says the page and the phone agree about why.
@@ -187,27 +196,15 @@ if [ -z "$PAINTED" ]; then
   unmeasured "the page printed no home-painted line, so how many cards it painted and whether its theme matched the system was not measured"
 else
   PCARDS=$(printf '%s' "$PAINTED" | grep -oE 'cards=[0-9]+' | cut -d= -f2)
-  PTHEME=$(printf '%s' "$PAINTED" | grep -oE ' theme=[a-z]+' | cut -d= -f2)
-  PSYS=$(printf '%s' "$PAINTED" | grep -oE ' system=[a-z]+' | cut -d= -f2)
   if [ -n "$PCARDS" ] && [ "$PCARDS" -gt 0 ] 2>/dev/null; then
     note "PASS: the page painted $PCARDS cards on the home screen"
   else
     fail "the page reported cards='${PCARDS:-nothing}', so the home screen was empty when it painted"
   fi
-  if [ -z "$PTHEME" ]; then
-    unmeasured "the report named theme='nothing', so whether the page matches the phone could not be read"
-  elif [ -z "$DEVTHEME" ]; then
-    unmeasured "the page says theme=$PTHEME and the phone said '${DEVNIGHT:-nothing}' about its night mode, so the page was not held to the phone's theme (its own line reports system=$PSYS for itself, which is the page agreeing with the page)"
-  elif [ "$PTHEME" = "$DEVTHEME" ]; then
-    note "PASS: the page's theme ($PTHEME) is the theme the phone reports ($DEVNIGHT, ui_night_mode=${UISET:-unset})"
-  else
-    fail "the page chose $PTHEME while the phone reports $DEVNIGHT (ui_night_mode=${UISET:-unset}), so the app and the phone disagree about the theme"
-  fi
-  # The page's two numbers agreeing is a weaker claim than the phone agreeing with the page, and
-  # on its own it passes a page that disagrees with the phone. Recorded, never carrying the row.
-  if [ -n "$PSYS" ] && [ -n "$DEVTHEME" ] && [ "$PSYS" != "$DEVTHEME" ]; then
-    note "NOTE: the page reads the system as $PSYS while the phone reports $DEVNIGHT; the page's view of the system is not the phone's"
-  fi
+  # The row itself: the media query the WebView answers, held to the phone. Not theme, which is a
+  # consequence of two inputs, and never the page's own system= field, which is the page agreeing
+  # with the page. theme-row.sh carries the logic and theme-row-selftest.sh proves it can go red.
+  theme_row "$PAINTED" "$DEVNIGHT" "$UISET"
 fi
 PAINT=$(grep -oE 'pagepaint ms=[0-9]+' "$LOG" | tail -1 | sed 's/.*ms=//')
 if [ -n "$SETTLE" ] && [ "$SETTLE" != "none" ]; then
