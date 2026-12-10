@@ -78,9 +78,12 @@ if (typeof en[KEY] !== 'string' || !en[KEY].trim()) {
   if (WRITE) fs.writeFileSync(path.join(DIR, 'en.json'), writeValue(fs.readFileSync(path.join(DIR, 'en.json'), 'utf8'), KEY, KEY));
   console.log(`en.json: the key was not there; ${WRITE ? 'added with the English string' : 'would be added (pass --write)'}`);
 }
+/* The record is read, or this says it is not there. An absent record defaulted to an empty object is a
+   silence wearing a value's clothes: the run would then report every locale as "no record" without ever
+   saying the file it looked for was missing. */
 let sidecar = {};
 if (fs.existsSync(SIDECAR)) sidecar = JSON.parse(fs.readFileSync(SIDECAR, 'utf8'));
-else console.log(`note: no provenance record at ${SIDECAR} yet, so nothing is recorded for ${JSON.stringify(KEY)}`);
+else console.log(`note: no provenance record at ${SIDECAR} yet; this run starts one and writes it at the end`);
 
 const locales = fs.readdirSync(DIR).filter((f) => f.endsWith('.json') && f !== 'en.json' && f !== 'index.json').sort();
 const pending = locales.filter((f) => {
@@ -128,9 +131,14 @@ if (VERIFY && WRITE) {
   execFileSync(process.execPath, ['tools/release/prism-i18n-verify.mjs', '--write'], { stdio: 'inherit' });
 }
 /* The record is the deliverable, so the exit status is about the record and not about the worker. */
-let prov = {};
-if (fs.existsSync(SIDECAR)) prov = JSON.parse(fs.readFileSync(SIDECAR, 'utf8'));
-else console.log(`note: no provenance record at ${SIDECAR}, so no locale can carry a record for ${JSON.stringify(KEY)}`);
+/* This one is the assertion that every locale has a record, so an absent file is not a note: it is the
+   failure. Reading it as an empty object would fail every locale for the wrong reason and would say the
+   record was read when it was not. */
+if (!fs.existsSync(SIDECAR)) {
+  console.error(`FAIL: the provenance record was not read: ${SIDECAR} does not exist, so this run cannot say whether every locale has one`);
+  process.exit(1);
+}
+const prov = JSON.parse(fs.readFileSync(SIDECAR, 'utf8'));
 const without = locales.map((f) => f.replace(/\.json$/, '')).filter((c) => !(prov[c] && prov[c][KEY]));
 if (without.length) {
   console.error(`FAIL: ${without.length} locale(s) have no record for ${JSON.stringify(KEY)}: ${without.join(' ')}`);
