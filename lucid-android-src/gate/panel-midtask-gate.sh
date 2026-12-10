@@ -447,7 +447,15 @@ await_task_end() { # label
   local blind=0
   for i in $(seq 1 "$TASK_WAIT"); do
     if now=$(log_count "task ended"); then
-      if [ "$now" -gt "$END_BASE" ]; then note "the app's log says the task ended ($label) after ${i}s"; return 0; fi
+      if [ "$now" -gt "$END_BASE" ]; then
+        # How long the task ran is what says whether it was still running when its screen was taken away.
+        # The ending's own word cannot answer that: a task that ends "done" four seconds after Start was
+        # running when Home landed at one second, and reading "done" as "it was over before Home" is how
+        # 48461507111 declared a stall it had actually observed to be NOT MEASURED.
+        TASK_ENDED_AFTER=$i
+        note "the app's log says the task ended ($label) after ${i}s"
+        return 0
+      fi
     else
       blind=$((blind+1))
     fi
@@ -455,6 +463,13 @@ await_task_end() { # label
   done
   [ "$blind" -gt 0 ] && note "the app's log could not be read on ${blind} of $TASK_WAIT attempt(s) while waiting ($label)"
   return 1
+}
+
+# Was the task still running when Home landed? Home lands one second after Start, so a task that ended at
+# one second or less was over before the screen was taken and nothing was observed; two seconds or more and
+# it was running with its screen gone. A rule of its own so it can be proven without an emulator.
+stall_observed() { # seconds the task ran
+  [ "${1:-0}" -ge 2 ]
 }
 
 # Does this screen carry a task? One function, so the answer can be tested without an emulator and a
@@ -543,7 +558,15 @@ emulator-5556	device
     "COULD-NOT-RUN: 2 devices are attached"*"DEVICE="*) ;;
     *) echo "SELFTEST FAIL: two attached devices were not refused naming DEVICE: $d2"; rc=1 ;;
   esac
-  [ "$rc" -eq 0 ] && echo "SELFTEST PASS: yes to a task screen, no to a setup screen, a task that never ended is the build's failure, a refused command and the start request's own sentence reach the line, the 360 override is read back, and a device is named or refused rather than guessed"
+  # The stall rule, both ways: a task that ended at one second was over before Home landed, and one that
+  # ended at two or four seconds was running with its screen gone. A rule that only ever says yes is not a
+  # rule, and this is the one that decides whether the half is measured or declared unmeasurable.
+  for pair in "1 no" "2 yes" "4 yes"; do
+    set -- $pair
+    if stall_observed "$1"; then got=yes; else got=no; fi
+    [ "$got" = "$2" ] || { echo "SELFTEST FAIL: a task that ran ${1}s gave stall_observed=$got, wanted $2"; rc=1; }
+  done
+  [ "$rc" -eq 0 ] && echo "SELFTEST PASS: yes to a task screen, no to a setup screen, a task that never ended is the build's failure, a refused command and the start request's own sentence reach the line, the 360 override is read back, a device is named or refused rather than guessed, and a task still running when Home landed is measured while one that ended first is not"
   exit "$rc"
 fi
 
@@ -687,12 +710,18 @@ if tap_start stall; then
     line=$(adb_t logcat -d 2>/dev/null | grep "LUCID-Control: task ended" | tail -1 | tr -d '\r')
     case "$line" in
       *"done:"*)
-        # The sentence above already says this is not a stall test, and the assertion below used to run
-        # anyway - where it can only fail, because the task was started from the panel and the panel
-        # coming back is what the product does on purpose. A check that asserts a fact about a moment it
-        # did not observe is the same class as a probe that never ran, so the assertion follows the
-        # sentence instead of contradicting it.
-        note "the screen-left-alone half is NOT MEASURED for this leg: the task finished before Home landed, so no stalled task was observed to leave the screen alone" ;;
+        # Whether the task was still running when Home landed is a question about time, not about the word
+        # its ending used. Home lands one second after Start, so a task that ended at one second or less
+        # was over before the screen was taken and nothing was observed; a task that ended later was
+        # running with its screen gone, which is exactly the moment this leg exists to judge - and it is
+        # judged, rather than declared unmeasurable because its ending happened to say "done".
+        if ! stall_observed "$TASK_ENDED_AFTER"; then
+          STALL_WHY="the task ended within ${TASK_ENDED_AFTER:-0}s of Start, before Home landed at 1s"
+          note "the screen-left-alone half is NOT MEASURED for this leg: the task finished before Home landed, so no stalled task was observed to leave the screen alone"
+        else
+          note "the task was still running when Home landed (it ended ${TASK_ENDED_AFTER}s after Start) and ended with its own sentence: ${line#*LUCID-Control: }"
+          assert_screen_left_alone stall || true
+        fi ;;
       *)
         note "the task ended with its own sentence rather than silence: ${line#*LUCID-Control: }"
         assert_screen_left_alone stall || true ;;
