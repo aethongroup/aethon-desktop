@@ -129,7 +129,7 @@ bash "$(dirname "$0")/version-check-test.sh"
 # `|| true` because `ls` exits 2 when nothing matched, and under pipefail that killed this step before
 # it could say there was no APK to install - the line beneath exists to say exactly that.
 APK=$(ls ORION-Android-*.apk 2>/dev/null | head -1 || true)
-test -n "$APK" || { echo "FAIL: no ORION-Android-*.apk in $(pwd), so there is nothing to install and nothing below is about the app"; exit 1; }
+test -n "$APK" || verdict_fail "no ORION-Android-*.apk in $(pwd), so there is nothing to install and nothing below is about the app"
 echo "installing $APK"
 adb install -r "$APK"
 # The launcher is built by the page, and a profile that has run the app before is not a
@@ -180,9 +180,35 @@ adb logcat -d -s ORION:I | tail -40
 
 # The probe is a JS round trip on a page that may still be loading, and on a cold emulator it has
 # come back empty. Read it until it answers rather than failing on one slow sample.
+# One reading is not the state. On run 48453548883 the page logged 684 -> 412 -> 684 inside five
+# seconds (a configuration change in the middle), this row judged the middle line and called a desktop
+# layout a phone column. So the row reads until the app has been quiet: the same layout line twice, two
+# seconds apart. If it never settles, the row says it could not measure the width and names the
+# readings, because a wobbling page is not a verdict about the app either way.
+settled_layout() {  # the layout line once two readings two seconds apart agree
+  local a b i
+  a=$(layout_line)
+  for i in $(seq 1 12); do
+    sleep 2
+    b=$(layout_line)
+    if [ -n "$a" ] && [ "$a" = "$b" ]; then printf '%s' "$b"; return 0; fi
+    printf '%s\n' "${a:-none}" "${b:-none}" > /tmp/orion-layout-wobble.txt
+    a=$b
+  done
+  return 1
+}
 L=$(wait_layout)
 echo "layout: ${L:-not measured}"
-[ -n "$L" ] || { echo "FAIL: the app never reported its layout"; exit 1; }
+[ -n "$L" ] || verdict_fail "the app never reported its layout"
+SETTLED=yes
+L=$(settled_layout) || SETTLED=no
+if [ "$SETTLED" = no ]; then
+  echo "  the layout never settled - the last two readings were:"
+  sed 's/^/    /' /tmp/orion-layout-wobble.txt 2>/dev/null || true
+  echo "NOT MEASURED: the page's width was not read as one value, because the app kept re-laying out while this row read it, so whether it is a desktop layout was not measured"
+  NM=1
+else
+echo "layout settled: ${L}"
 W=$(lf "$L" w); SW=$(lf "$L" sw); H=$(lf "$L" h); SH=$(lf "$L" sh); UA=$(lf "$L" ua)
 echo "page: ${W}x${H} CSS px, content wants ${SW} px wide, user agent ${UA:-none}"
 # The requirement is the desktop layout at desktop size, not a phone column: he asked for ORION on
@@ -197,6 +223,7 @@ fi
 if [ "$W" -gt 2000 ]; then
   echo "FAIL: the page reports ${W} CSS px, which is not a width this emulator can produce; the reading is wrong"
   exit 1
+fi
 fi
 if [ "$H" -ge "$W" ]; then
   echo "FAIL: the page is ${W}x${H}, which is portrait; the requirement is landscape at a desktop width"
@@ -453,7 +480,7 @@ PY
   sleep 3
 done
 echo "version line node: ${VL:-not found}"
-[ -n "$VL" ] || { echo "FAIL: the version line is not on screen"; exit 1; }
+[ -n "$VL" ] || verdict_fail "the version line is not on screen"
 LINE="${VL#*|}"
 echo "PASS: a version line is on screen: $LINE"
 # A line that reports a failed update check is a failed gate, not a passed one:
@@ -641,7 +668,38 @@ adb logcat -c >/dev/null 2>&1 || true
 # nothing, and the run goes red on it rather than could-not-run.
 # Set here, not defaulted at the comparison: a flag that is only ever read as "${ANR:-0}" says
 # "nothing happened" for a row that never ran, which is the shape this gate exists to stop.
+# The ANR question belongs to every exit, not to one section. On 48453548883 the app put up its own
+# ANR window at 02:09:15 and the run failed at the layout row a second later without ever asking: the
+# ANR row lived in the camera section, which that row exits before. So the guard is a trap on the way
+# out, which no row - present or written later - can forget to call, and every FAIL goes through
+# verdict_fail() so the row that stops the run is the row that names the ANR.
 ANR=0
+anr_stop() { # <why> - capture first, then say it, then stop the run
+  ANR=1
+  local why="$1"
+  echo "--- row: the app stopped answering (ANR)"
+  echo "  FAIL: com.aethon.orion was showing its own 'Application Not Responding' window $why: the app did not answer the system, so no reading taken from here on is a verdict about the app"
+  echo "  captured before anything else, so the device going away cannot take it again:"
+  anr_evidence "run-$(date -u +%H%M%S)"
+  echo "  NOT RUN: every row after this point - the app was not answering, and a green below here would be worse than no run at all"
+  exit 1
+}
+anr_trap() { # the exit path: any non-zero exit asks the ANR question before the run ends
+  local rc=$?
+  if [ "$rc" -ne 0 ] && [ "$ANR" = 0 ] && anr_present 2>/dev/null; then
+    ANR=1
+    echo "--- row: the app stopped answering (ANR), found on the way out of a failing run"
+    echo "  FAIL: com.aethon.orion was showing its own 'Application Not Responding' window when this run stopped, so the failure above is not a verdict about the app until the ANR is explained"
+    anr_evidence "exit-$(date -u +%H%M%S)"
+  fi
+  return $rc
+}
+trap anr_trap EXIT
+verdict_fail() { # <message> - a failed row, but the ANR question is asked first
+  if anr_present 2>/dev/null; then anr_stop "when this row failed"; fi
+  echo "FAIL: $1"
+  exit 1
+}
 anr_present() { adb shell dumpsys window 2>/dev/null | grep -q 'Application Not Responding'; }
 anr_evidence() { # <label> - everything the phone will say about it, into ev/anr/
   local d=ev/anr; mkdir -p "$d"
@@ -831,8 +889,8 @@ fi
 NAME=$(printf '%s' "$SAVED" | awk '{print $2}')
 SIZE=$(printf '%s' "$SAVED" | awk '{print $3}')
 echo "  saved as: $NAME, $SIZE bytes"
-test -n "$NAME" || { echo "FAIL: the download landed with no name"; exit 1; }
-test "${SIZE:-0}" -gt 0 || { echo "FAIL: the download landed with no bytes"; exit 1; }
+test -n "$NAME" || verdict_fail "the download landed with no name"
+test "${SIZE:-0}" -gt 0 || verdict_fail "the download landed with no bytes"
 adb shell content query --uri content://media/external/downloads --projection _display_name:_size > /tmp/orion-dl.txt 2>/dev/null || true
 grep -F "$NAME" /tmp/orion-dl.txt | sed 's/^/  provider: /' || true
 grep -qF "$NAME" /tmp/orion-dl.txt || {
