@@ -44,6 +44,11 @@ final class Updater {
 
     private static boolean askedThisRun = false;
     private static boolean checking = false;
+    // The install the person already said yes to, waiting for something outside the app: the
+    // "install unknown apps" switch, or the app being in front again. Static on purpose, one update at
+    // a time; a killed process asks again, which is the honest outcome.
+    private static File pendingApk = null;
+    private static boolean inFront = false;
 
     private Updater() {
     }
@@ -53,7 +58,27 @@ final class Updater {
         String apkUrl;
     }
 
+    static void onPause() {
+        inFront = false;
+    }
+
+    /**
+     * Called from every onResume, before the check. Accepting "update now" used to be forgotten the
+     * moment the person went to Settings to allow installs: the dialog never came back this run, and the
+     * downloaded APK was never handed to the installer. Now the yes is kept and finished here.
+     */
     static void checkQuietly(final Activity act) {
+        inFront = true;
+        if (pendingApk != null && act != null && !act.isFinishing()) {
+            File apk = pendingApk;
+            if (apk.exists() && apk.length() > 0 && canInstall(act)) {
+                pendingApk = null;
+                Log.i(TAG, "update resuming: handing " + apk.getName() + " to the installer");
+                install(act, apk);
+                return;
+            }
+            Log.i(TAG, "update still waiting: exists=" + apk.exists() + " canInstall=" + canInstall(act));
+        }
         if (askedThisRun || checking || act == null || act.isFinishing()) return;
         checking = true;
         final Handler ui = new Handler(Looper.getMainLooper());
@@ -220,6 +245,14 @@ final class Updater {
                     Log.i(TAG, "update download produced no file");
                     return;
                 }
+                // Android 10+ refuses to start an activity from an app that is not in front, and the
+                // installer is an activity: started from here with the app in the background it simply
+                // never appears. Keep the file and finish on the next resume.
+                if (!inFront) {
+                    Log.i(TAG, "update downloaded while the app is behind: installer waits for resume");
+                    pendingApk = apk;
+                    return;
+                }
                 install(act, apk);
             }
         };
@@ -228,9 +261,15 @@ final class Updater {
                 ContextCompat.RECEIVER_EXPORTED);
     }
 
+    private static boolean canInstall(Activity act) {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                || act.getPackageManager().canRequestPackageInstalls();
+    }
+
     private static void install(Activity act, File apk) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                && !act.getPackageManager().canRequestPackageInstalls()) {
+        if (!canInstall(act)) {
+            pendingApk = apk;
+            Log.i(TAG, "update blocked: install-unknown-apps is off, kept " + apk.getName());
             Toast.makeText(act, R.string.install_blocked, Toast.LENGTH_LONG).show();
             Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + act.getPackageName()));
@@ -243,6 +282,7 @@ final class Updater {
         Intent i = new Intent(Intent.ACTION_VIEW);
         i.setDataAndType(uri, "application/vnd.android.package-archive");
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        Log.i(TAG, "update installer starting for " + apk.getName() + " (" + apk.length() + " bytes)");
         act.startActivity(i);
     }
 }

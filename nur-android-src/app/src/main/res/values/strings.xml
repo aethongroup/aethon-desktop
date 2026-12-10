@@ -4,5 +4,5 @@
     <string name="update_message">في إصدار جديد %1$s. اللي عندك %2$s. التحديث بيتسطّب جوه البرنامج، وأندرويد هيطلب منك مرة واحدة تسمح بالتثبيت من التطبيق ده.</string>
     <string name="update_now">حدّث الآن</string>
     <string name="update_later">بعدين</string>
-    <string name="install_blocked">اسمح للتطبيق إنه يثبّت التحديثات من الإعدادات، وبعدها دوس «حدّث الآن» تاني.</string>
+    <string name="install_blocked">اسمح بالتثبيت وارجع للتطبيق، والتحديث هيكمل لوحده.</string>
 </resources>

@@ -1218,6 +1218,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         Log.i(TAG, "lifecycle pause");
+        Updater.onPause();
         // Paired with onResume(), so the WebView's own pause is what the page
         // sees, and its own resume is what brings the page back.
         try {

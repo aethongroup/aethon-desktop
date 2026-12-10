@@ -154,12 +154,22 @@ if tap_text "حدّث الآن"; then
     adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
     sleep 5
     adb shell am start -n "$PKG/com.aethon.nur.MainActivity" >/dev/null 2>&1 || true
-    sleep 12
-    tap_text "حدّث الآن" >/dev/null 2>&1 || true
-    sleep 25
+    # The app keeps the person's yes across the settings detour, so it finishes the install on its own once it
+    # is in front again. This row used to tap "حدّث الآن" a second time, which is a dialog that no longer
+    # appears; it now waits and reads versionName, which is what a person gets.
+    for _ in $(seq 1 12); do
+      sleep 5
+      adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -qi "packageinstaller" && break
+    done
   fi
   shot_m 04b-installer "Install" "تثبيت" "تحديث" "Update" "Do you want to update"
-  tap_text "Install" >/dev/null 2>&1 || tap_text "تثبيت" >/dev/null 2>&1 || tap_text "Update" >/dev/null 2>&1 || tap_text "تحديث" >/dev/null 2>&1 || true
+  # Only inside the system installer: the page has its own banner with a button called "تحديث", and tapping
+  # that is not accepting the install.
+  if adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -qi "packageinstaller"; then
+    tap_text "Install" >/dev/null 2>&1 || tap_text "Update" >/dev/null 2>&1 || tap_text "تثبيت" >/dev/null 2>&1 || true
+  else
+    echo "  the system installer is not in front: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
+  fi
   sleep 30
   AFTER=$(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionName | sed 's/.*versionName=//' | tr -d '\r')
   echo "  versionName after accepting: $AFTER (was ${INSTALLED})"
@@ -190,7 +200,8 @@ sleep 20
 shot_m 05-reopen-quiet "نور" "Nour" "تحديث متاح"
 row
 if grep -qiF "تحديث متاح" ev/05-reopen-quiet.txt 2>/dev/null; then
-  verdict "row 5: the app is quiet when the feed is not newer" bad "the update dialog appeared again after the app was already on $NEW_VER"
+  NOWVER=$(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionName | sed 's/.*versionName=//' | tr -d '\r')
+  verdict "row 5: the app is quiet when the feed is not newer" bad "the update dialog appeared again; the installed version read after reopening is '${NOWVER:-unread}', the feed offers $NEW_VER"
 else
   verdict "row 5: the app is quiet when the feed is not newer" ok "no dialog; the installed version is the feed's version"
 fi
