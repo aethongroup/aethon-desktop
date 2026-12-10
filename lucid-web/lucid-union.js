@@ -763,7 +763,11 @@
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'tool-btn'; b.id = 'unToolsBtn';
     b.innerHTML = '<span class="un-tool-i" style="display:inline-flex;vertical-align:-4px;margin-inline-end:6px">' + svgIcon('box') + '</span><span></span>';
-    b.lastChild.textContent = isAr() ? 'الأدوات' : t('', 'Tools');
+    /* The label belongs to the interface language, so the standard [data-i18n] pass owns it. It used to
+       be written once from isAr(), which is why switching to English left this one button reading
+       "الأدوات" while every other string on the page had changed. */
+    b.lastChild.setAttribute('data-i18n', 'Tools');
+    b.lastChild.textContent = t('الأدوات', 'Tools');
     b.onclick = function () { openTools(); };
     row.insertBefore(b, row.firstChild);
   }

@@ -715,7 +715,10 @@ function titleFrom(text) {
 }
 
 /* ---------------- rendering ---------------- */
-function renderAll() { renderChats(); renderMain(); renderModelChip(); renderUsage(); }
+/* buildTools() is here because its three labels are drawn with t() and nothing called it again: after
+   a language switch they stayed in the previous language while everything around them changed. A label
+   drawn once is a label that only looks translated. */
+function renderAll() { renderChats(); renderMain(); renderModelChip(); renderUsage(); buildTools(); }
 
 function startOfDay(ms) { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
 function relDay(n) {
