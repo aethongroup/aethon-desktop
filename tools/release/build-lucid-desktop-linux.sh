@@ -142,7 +142,12 @@ trap 'rc=$?; if [ $rc -ne 0 ]; then echo "=== DIAG summary: app.log=$([ -s /tmp/
 ps aux | grep -c '[o]penbox' | grep -q 1 || { echo 'FAIL: no window manager is running, so the window cannot be maximized'; exit 1; }
 APP=$(ls "$PWD"/work/dist/*.AppImage | head -1); chmod +x "$APP"; echo "app: $APP"
 mkdir -p ev
-("$APP" --appimage-extract-and-run --remote-debugging-port=9333 --no-sandbox > /tmp/app.log 2>&1 &)
+# Software GL, forced. Xvfb has no GPU, and Electron exits its GPU process on this image with
+# "Exiting GPU process due to errors during initialization" (run 48663590730). That is the harness, not
+# the app, so the launch asks for software rendering explicitly and the log records which flags ran.
+_LUCID_GL_FLAGS="--disable-gpu --use-gl=swiftshader --disable-software-rasterizer=0"
+echo "launch flags: --appimage-extract-and-run --remote-debugging-port=9333 --no-sandbox $_LUCID_GL_FLAGS"
+("$APP" --appimage-extract-and-run --remote-debugging-port=9333 --no-sandbox --disable-gpu --use-gl=swiftshader > /tmp/app.log 2>&1 &)
 npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
 export EXPECT_WEB=$WEB
 node - <<'JSEOF'
