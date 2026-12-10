@@ -277,6 +277,36 @@ ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
   grep -o 'text="[^"]*"' "ev/ui-$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -25 | sed 's/^/    /'
 }
 
+dump_state() { # $1 = what ui() left -> a word for it, never a default standing in for a missing value
+  # ui() sets this to exactly one of three values: 1 a dump that landed, 0 uiautomator refused, 2 a
+  # photograph standing in for the dump. An empty value is a fourth state - no dump was attempted for
+  # that screen - and it is an answer, not a zero. On 10 Dec the Statuses row compared against
+  # "${UI_DUMP_TRUSTED:-0}", so a value nobody chose would have been read as "uiautomator refused" and
+  # printed as a measurement. Every read of this variable goes through here now.
+  case "${1-__unset__}" in
+    1) printf 'trusted' ;;
+    0) printf 'refused' ;;
+    2) printf 'photograph' ;;
+    __unset__|'') printf 'not-attempted' ;;
+    *) printf 'unknown:%s' "$1" ;;
+  esac
+}
+
+echo "=== the screen-read state, before anything is judged by it"
+# Both paths this decides between are proved here, on the function itself, in every run: a state it
+# knows and a state it does not. A comparison that cannot be told apart from a missing value is the
+# defect this replaces.
+for ds_case in '1=trusted' '0=refused' '2=photograph' '=not-attempted' 'x=unknown:x'; do
+  ds_in=${ds_case%%=*}
+  ds_want=${ds_case#*=}
+  ds_got=$(dump_state "$ds_in")
+  if [ "$ds_got" = "$ds_want" ]; then
+    pass "a screen-read state of '${ds_in}' reads as $ds_got"
+  else
+    fail "a screen-read state of '${ds_in}' reads as '$ds_got' and not '$ds_want': a value nobody chose would be judged as a measurement"
+  fi
+done
+
 ui_changed() { # $1 = label; an action before this capture was supposed to change the screen
   local label="$1" before_sha="$UI_LAST_SHA" before_label="$UI_LAST_LABEL"
   ui "$label"
@@ -797,7 +827,12 @@ PY
     # exists rather than of a pipeline whose failure would read as zero lines.
     # "sheet closed" is the dialog reporting itself dismissed, which is the line that says the sheet
     # went away rather than that a key arrived, so it is read first.
-    sheetlog() { adb logcat -d -s STASH:V > ev/sheet-log.txt 2>/dev/null || true; grep -oE 'sheet (open|back|cancelled outside|closed)' ev/sheet-log.txt || true; }
+    # The URL is kept, because "sheet open" on its own cannot answer "did the sheet open on THIS link"
+    # and two checks asked this function exactly that while it had already thrown the URL away. That is
+    # how four builds came to report that the second share opened no sheet, when the app's own log shows
+    # the share at 13:58:53.671 and the sheet 15 ms later at 13:58:53.686. The phrase "sheet open" still
+    # matches, so every count taken from this function is unchanged.
+    sheetlog() { adb logcat -d -s STASH:V > ev/sheet-log.txt 2>/dev/null || true; grep -oE 'sheet (open: [^ ]*|back|cancelled outside|closed)' ev/sheet-log.txt || true; }
     OPEN_BEFORE=$(sheetlog | grep -c 'sheet open')
     BACK_BEFORE=$(sheetlog | grep -c 'sheet back')
     OUT_BEFORE=$(sheetlog | grep -c 'sheet cancelled outside')
@@ -1353,15 +1388,27 @@ else
     sleep 2
     MAM_OUT=$(adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$MERGE_URL" -n "$PKG/$ACT" 2>&1 | tr -d '\r')
     note "the activity manager said for the fixture: ${MAM_OUT:-nothing at all}"
-    MERGE_OPEN=''
+    MERGE_OPEN=''; MERGE_HOW=''
+    OPEN_BEFORE_MERGE=$(sheetlog | grep -c 'sheet open' || true)
     for i in 1 2 3 4 5 6; do
       sleep 2
-      if sheetlog | grep -Fq "sheet open: $MERGE_URL"; then MERGE_OPEN=1; break; fi
+      if sheetlog | grep -Fq "sheet open: $MERGE_URL"; then MERGE_OPEN=1; MERGE_HOW="a sheet-open line carrying the fixture URL"; break; fi
+      OPEN_NOW_MERGE=$(sheetlog | grep -c 'sheet open' || true)
+      if [ "${OPEN_NOW_MERGE:-0}" -gt "${OPEN_BEFORE_MERGE:-0}" ]; then MERGE_OPEN=1; MERGE_HOW="a new sheet-open line, whose URL is not the fixture's"; break; fi
     done
     if [ -z "$MERGE_OPEN" ]; then
-      unmeasured "the two-stream fixture $MERGE_URL opened no sheet (the app's log gained no 'sheet open' line for it), so the merge was not measured; the activity manager said [${MAM_OUT:-nothing at all}]"
+      # The app's own lines for this window, with timestamps. The share path reported "opened no sheet"
+      # for four builds on the strength of one string, and the answer was in the log the whole time.
+      adb logcat -d -v time -s STASH:V > ev/logcat-merge-share.txt 2>/dev/null || true
+      note "the app had $OPEN_BEFORE_MERGE 'sheet open' line(s) before the fixture was sent; its own share and sheet lines with timestamps:"
+      grep -E 'share intent text=|sheet open|sheet closed|sheet back|sheet cancelled outside' ev/logcat-merge-share.txt 2>/dev/null | tail -8 | sed 's/^/    /' || true
+      if grep -Fq "$MERGE_URL" ev/logcat-merge-share.txt 2>/dev/null; then
+        unreadable "the fixture URL $MERGE_URL reached the app - its URL is in the app's own log - and no sheet-open line followed it in 12 s, so the app took the share and opened no sheet on it; the activity manager said [${MAM_OUT:-nothing at all}]. The app's lines above, with timestamps, are what this rests on."
+      else
+        unmeasured "the two-stream fixture $MERGE_URL left no trace in the app's own log in 12 s - no share line and no sheet line - so the merge was not measured; the activity manager said [${MAM_OUT:-nothing at all}]"
+      fi
     else
-      note "the fixture opened its own sheet: the app's log says \"sheet open: $MERGE_URL\""
+      note "the fixture opened its own sheet, seen as $MERGE_HOW"
       ui 07-merge-sheet
       if [ "$UI_DUMP_TRUSTED" != "1" ]; then
         for late in 1 2 3; do
@@ -1634,17 +1681,33 @@ PY3
       shot 07-statuses
       ui 07-statuses
       ST=$(grep -o 'text="[^"]*"' ev/ui-07-statuses.xml 2>/dev/null | sed 's/text="//;s/"$//')
-      if [ "${UI_DUMP_TRUSTED:-0}" != "1" ]; then
-        unreadable "the Statuses tab was opened by its $STATUS_ROUTE and no dump of the screen landed (uiautomator said [${UI_DUMP_ERROR:-nothing}]), so whether it listed the file was not measured - that is not a verdict on the app"
-      elif printf '%s\n' "$ST" | grep -qE '^1 files'; then
-        pass "the Statuses tab listed the file the gate put in WhatsApp's folder shape, reached by its $STATUS_ROUTE: $(printf '%s\n' "$ST" | grep -m1 -E '^1 files')"
-      elif printf '%s\n' "$ST" | grep -q 'No statuses right now'; then
-        fail "all-files access was allowed and $STATUS_DIR/$STATUS_FILE was on the device, and the Statuses tab (reached by its $STATUS_ROUTE) still said No statuses right now: the read path did not see a file that is there"
-      elif printf '%s\n' "$ST" | grep -q 'Statuses need file access'; then
-        fail "the Statuses tab still asked for file access after the run allowed it ($APPOPS), so the app is not reading the grant (reached by its $STATUS_ROUTE)"
-      else
-        unmeasured "the Statuses tab was opened by its $STATUS_ROUTE and its text named neither a count nor an empty state: $(printf '%s' "$ST" | tr '\n' '|' | cut -c1-300)"
-      fi
+      STATUS_DUMP=$(dump_state "$UI_DUMP_TRUSTED")
+      note "the read of the Statuses screen is '$STATUS_DUMP'"
+      case "$STATUS_DUMP" in
+        trusted)
+          if printf '%s\n' "$ST" | grep -qE '^1 files'; then
+            pass "the Statuses tab listed the file the gate put in WhatsApp's folder shape, reached by its $STATUS_ROUTE: $(printf '%s\n' "$ST" | grep -m1 -E '^1 files')"
+          elif printf '%s\n' "$ST" | grep -q 'No statuses right now'; then
+            fail "all-files access was allowed and $STATUS_DIR/$STATUS_FILE was on the device, and the Statuses tab (reached by its $STATUS_ROUTE) still said No statuses right now: the read path did not see a file that is there"
+          elif printf '%s\n' "$ST" | grep -q 'Statuses need file access'; then
+            fail "the Statuses tab still asked for file access after the run allowed it ($APPOPS), so the app is not reading the grant (reached by its $STATUS_ROUTE)"
+          else
+            unmeasured "the Statuses tab was opened by its $STATUS_ROUTE and its text named neither a count nor an empty state: $(printf '%s' "$ST" | tr '\n' '|' | cut -c1-300)"
+          fi
+          ;;
+        refused)
+          unreadable "the Statuses tab was opened by its $STATUS_ROUTE and uiautomator refused the dump (it said [${UI_DUMP_ERROR:-nothing}]), so whether it listed the file was not measured - that is not a verdict on the app"
+          ;;
+        photograph)
+          unreadable "the Statuses tab was opened by its $STATUS_ROUTE and only a photograph of the screen was taken, so its text was never read and whether it listed the file was not measured"
+          ;;
+        not-attempted)
+          unreadable "no dump of the Statuses screen was attempted at all, so whether it listed the file was not measured"
+          ;;
+        *)
+          unreadable "the read of the Statuses screen came back as '${UI_DUMP_TRUSTED}', which this gate does not define, so whether it listed the file was not measured - the harness is wrong here, not the app"
+          ;;
+      esac
     fi
   fi
   adb shell "rm -f $STATUS_DIR/$STATUS_FILE" >/dev/null 2>&1 || true
