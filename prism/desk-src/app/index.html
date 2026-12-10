@@ -3,7 +3,7 @@
 <head><meta name="color-scheme" content="dark">
 
 <meta charset="UTF-8">
-<meta name="build" content="vfd2515a">
+<meta name="build" content="v0f12550">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#07040a">
 <style>/* PRISM paints its own dark from the first frame: no white or light flash between the
@@ -5945,6 +5945,9 @@ sync();
   }
   const tb=document.getElementById("tabBody");
   if(tb)new MutationObserver(()=>lab(tb)).observe(tb,{childList:true,subtree:true});
+  /* Panels are built with innerHTML when they open, so a button inside one does not exist at load
+     time and a name set once would never reach it. Watching the body names them as they appear. */
+  new MutationObserver(()=>glyphNames()).observe(document.body,{childList:true,subtree:true});
   lab();
   const st=document.createElement("style");
   st.textContent=".trow button,#tlTracks button,.thead button{min-width:28px;min-height:28px}@media (pointer:coarse){.trow button,#tlTracks button{min-width:32px;min-height:32px}}";
