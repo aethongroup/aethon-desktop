@@ -281,13 +281,28 @@ jobs:
           set -e
           RES=almahdy-android-src/app/src/main/res
           SRC=almahdy-android-src/app/src/main/java/com/aethon/almahdy
-          # The opening package: the shop's fill (#f4efe8 light, #12161b night)
-          # and its own brick mark at 83 dp of ink, the size the platform's own
-          # splash icon comes to on every phone. Nothing is redrawn at build time.
-          grep -q 'name="splash_bg">#f4efe8<' "$RES/values/colors.xml" \
-            || { echo "FAIL: the light fill is not #f4efe8"; exit 1; }
+          # The opening package is the shop's fill in EVERY configuration
+          # (#12161b), not a light fill and a night fill. A launch surface that
+          # follows the phone is the app agreeing with the phone about its own
+          # appearance, and it is what made the hand-over change colour (run
+          # 48562014066: the platform drew #f4efe8 while the app's own opening
+          # was #12161b, on a phone set to light). Both files carry the same
+          # colour on purpose: they exist so a reader can see this is a
+          # decision and not an omission. This row replaces the old one, which
+          # demanded #f4efe8 here and so could only go red on a correct build
+          # (run 48576085760 died on it before the emulator started).
+          grep -q 'name="splash_bg">#12161b<' "$RES/values/colors.xml" \
+            || { echo "FAIL: the light configuration's launch fill is not the shop's #12161b"; exit 1; }
           grep -q 'name="splash_bg">#12161b<' "$RES/values-night/colors.xml" \
-            || { echo "FAIL: the night fill is not #12161b"; exit 1; }
+            || { echo "FAIL: the night configuration's launch fill is not the shop's #12161b"; exit 1; }
+          # One colour and no second one: a splash colour cannot creep back in
+          # beside the first and still leave both greps above green.
+          if grep -hoE 'name="splash_bg">#[0-9a-fA-F]{6}<' "$RES/values/colors.xml" "$RES/values-night/colors.xml" | grep -qv '#12161b'; then
+            echo "FAIL: a second launch colour is in the tree beside #12161b"; exit 1
+          fi
+          # The mark is the app's own brick at 83 dp of ink inside the 288 dp
+          # splash canvas and 72.3 dp drawn 1:1 on the cover, the same 217 px on
+          # every phone. Nothing is redrawn at build time.
           # The starting window is the static layer-list, in both themes. A
           # <drawable class> from this app cannot be inflated by the system's
           # own process: on Android 11 it throws there, leaves no mark, and the
@@ -676,7 +691,7 @@ jobs:
           # CAPTURE_MODE=marks: one frame as the app starts, one at the instant the app
           # reports its page paint, and two at fixed offsets after it - not a 40-frame
           # loop that costs 35 s and dates the page to whatever frame came next.
-          script: PKG=com.aethon.almahdy ACT=com.aethon.almahdy/.MainActivity FRACTION=0.296 FRAME_FILL='#f4efe8,#12161b' CAPTURE_SIZE=540x960 CAPTURE_DENSITY=240 CAPTURE_MODE=marks bash almahdy-android-src/gate/opening.sh
+          script: PKG=com.aethon.almahdy ACT=com.aethon.almahdy/.MainActivity FRACTION=0.296 FRAME_FILL='#12161b' CAPTURE_SIZE=540x960 CAPTURE_DENSITY=240 CAPTURE_MODE=marks bash almahdy-android-src/gate/opening.sh
       # Same rule as the API 33 leg: the frames are photographs of the yard's screen, so they stay on
       # the runner and this step says what they were and how big.
       - name: Say what was captured on Android 11, without publishing it

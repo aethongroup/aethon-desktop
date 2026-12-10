@@ -771,7 +771,7 @@ while : ; do
   STRIP_ATTEMPTS=$((STRIP_ATTEMPTS + 1))
   FRAME_RC=0
   FIRSTFRAME_MS=${FIRSTFRAME_MS:-} \
-  FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
+  FRAME_FILL=${FRAME_FILL:-#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
   FRAME_LAUNCH_LABEL="the first launch (cold, the page's own signal live)" \
   SHELL_CARD=${SHELL_CARD:-} \
     python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png > /tmp/cold-strip.txt 2>&1 || FRAME_RC=$?
@@ -1807,7 +1807,7 @@ set +e
 FRAME_DENSITY=$(awk -v c="$(cat ev/capture-density.txt 2>/dev/null | tr -d '\r\n')" -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{d=(c?c:(d?d:420)); printf "%.4f", d/160}') \
 OPENING_MARK_DECLARED_DP=$OPENING_DECLARED_DP \
 FIRSTFRAME_MS=${FIRSTFRAME2_MS:-} \
-FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
+FRAME_FILL=${FRAME_FILL:-#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
 COVER_FADE_START_MS=${COVER_FADE2:-} COVER_GONE_MS=${COVER_GONE2:-} \
 FRAME_LAUNCH_LABEL="the second launch (warm, the first launch already ran)" \
 FRAME_CAP_ENDED=${SECOND_CAP} SPLASH_RELEASE_MS=${SECOND_REVEAL} \
