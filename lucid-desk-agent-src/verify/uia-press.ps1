@@ -171,8 +171,17 @@ if ($drawn) {
     })
 
     # 2. Press by the exact Arabic name, through the product's own call, and the control does its job.
+    #    This press carries the rectangle too, taken from the dump the case above just made. Without it the
+    #    row only ever compared a rectangle on the planted case, where the answer it wants is "refuse" - so a
+    #    guard that refused every rectangle would have kept the row green. The counts in the notice say how
+    #    many presses went without one, and this is the press that makes the other answer possible.
     $before = $label.Text
-    $press = Invoke-Uia @{ Mode = 'invoke'; Handle = $h; Name = 'احفظ'; Index = 0; ExpectAutomationId = 'saveGood' }
+    $goodNow = $dump.elements | Where-Object { $_.automationId -eq 'saveGood' } | Select-Object -First 1
+    $goodRect = ''
+    if ($goodNow) { $goodRect = "$($goodNow.x),$($goodNow.y),$($goodNow.width),$($goodNow.height)" }
+    $pressParams = @{ Mode = 'invoke'; Handle = $h; Name = 'احفظ'; Index = 0; ExpectAutomationId = 'saveGood' }
+    if ($goodRect) { $pressParams['ExpectRect'] = $goodRect }
+    $press = Invoke-Uia $pressParams
     $after = $label.Text
     $dump2 = Invoke-Uia @{ Mode = 'dump'; Handle = $h; Max = 200 }
     $effectSeen = @($dump2.elements | Where-Object { $_.name -eq 'اتحفظ' }).Count -gt 0
