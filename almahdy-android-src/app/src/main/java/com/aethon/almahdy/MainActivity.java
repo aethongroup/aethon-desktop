@@ -178,7 +178,7 @@ public class MainActivity extends Activity {
             }
             contentReady = true;
             Log.i(TAG, "shell ready ms=" + (SystemClock.uptimeMillis() - createdMs)
-                    + " painted=" + pageCommitted);
+                    + " pageCommitted=" + pageCommitted);
             // This arrives on the WebView's JavaScript bridge thread, and the reveal takes views off
             // the tree and starts an animation: it belongs on the thread that owns them.
             runOnUiThread(new Runnable() {
@@ -199,7 +199,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void ready() {
             Log.i(TAG, "data ready ms=" + (SystemClock.uptimeMillis() - createdMs)
-                    + " painted=" + pageCommitted);
+                    + " pageCommitted=" + pageCommitted);
         }
     }
 
@@ -442,13 +442,13 @@ public class MainActivity extends Activity {
                 // the page's own word in a later reading of the log.
                 long ranAt = SystemClock.uptimeMillis() - createdMs;
                 Log.i(TAG, "cap fired ms=" + ranAt + " due ms=" + capDueAt + " late ms="
-                        + (ranAt - capDueAt) + " painted=" + pageCommitted + " content=" + contentReady);
+                        + (ranAt - capDueAt) + " pageCommitted=" + pageCommitted + " contentReady=" + contentReady);
                 // The valve. It does not lift the cover: lifting it here is what showed a blank
                 // window for nearly three seconds on a device whose page arrived at 4.3 s. A splash
                 // that lingers is not a defect; a splash that lifts onto nothing is. So the valve
                 // names the page that never spoke, and the cover stays where it is.
                 Log.i(TAG, "the page never spoke: no signal from the page " + SPLASH_CAP_MS
-                        + " ms after start (painted=" + pageCommitted + " content=" + contentReady
+                        + " ms after start (pageCommitted=" + pageCommitted + " contentReady=" + contentReady
                         + "), so the cover stays where it is and this launch is not a measurement");
             }
         }, SPLASH_CAP_MS);

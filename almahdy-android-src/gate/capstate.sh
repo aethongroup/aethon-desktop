@@ -21,7 +21,7 @@ LOG=${1:?log file}
 
 REVEAL=$(sed -n 's/.*\(platform splash is released\|cover fade starts\) ms=\([0-9][0-9]*\).*/\2/p' "$LOG" 2>/dev/null | head -1 || true)
 LATE=$(sed -n 's/.*cap fired ms=\([0-9][0-9]*\) due ms=\([0-9][0-9]*\) late ms=\(-\{0,1\}[0-9][0-9]*\).*/\3/p' "$LOG" 2>/dev/null | head -1 || true)
-PAINTED=$(sed -n 's/.*cap fired ms=[0-9][0-9]* due ms=[0-9][0-9]* late ms=-\{0,1\}[0-9][0-9]* painted=\([a-z]*\).*/\1/p' "$LOG" 2>/dev/null | head -1 || true)
+PAINTED=$(sed -n 's/.*cap fired ms=[0-9][0-9]* due ms=[0-9][0-9]* late ms=-\{0,1\}[0-9][0-9]* pageCommitted=\([a-z]*\).*/\1/p' "$LOG" 2>/dev/null | head -1 || true)
 [ -n "${PAINTED:-}" ] || PAINTED="not read"
 
 if [ -z "${LATE:-}" ]; then

@@ -21,11 +21,11 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 fail=0
 
-printf 'I ALMAHDY : cap fired ms=8000 due ms=8000 late ms=0 painted=true content=false\nI ALMAHDY : the page never spoke: no signal from the page 8000 ms after start\n' > "$TMP/valve.txt"
+printf 'I ALMAHDY : cap fired ms=8000 due ms=8000 late ms=0 pageCommitted=true contentReady=false\nI ALMAHDY : the page never spoke: no signal from the page 8000 ms after start\n' > "$TMP/valve.txt"
 got=$(bash "$G/capstate.sh" "$TMP/valve.txt")
 [ "${got%% *}" = "CAP_NO_REVEAL" ] || { echo "FAIL: a valve-fired launch read as '$got', expected CAP_NO_REVEAL"; fail=1; }
 
-printf 'I ALMAHDY : cap fired ms=8000 due ms=8000 late ms=0 painted=true content=false\nI ALMAHDY : reveal: cover fade starts ms=8010\n' > "$TMP/lifted.txt"
+printf 'I ALMAHDY : cap fired ms=8000 due ms=8000 late ms=0 pageCommitted=true contentReady=false\nI ALMAHDY : reveal: cover fade starts ms=8010\n' > "$TMP/lifted.txt"
 got=$(bash "$G/capstate.sh" "$TMP/lifted.txt")
 [ "${got%% *}" = "CAP_AND_REVEAL" ] || { echo "FAIL: a cover that lifted anyway read as '$got', expected CAP_AND_REVEAL"; fail=1; }
 

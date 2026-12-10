@@ -1099,16 +1099,16 @@ case "$CAP_STATE" in
     set -- $CAP_READING
     CAP_LATE_MS=$2; CAP_PAINTED=$3
     if [ "$CAP_LATE_MS" -gt 500 ]; then
-      row FAIL "$(inp "cap log:read")" "the valve fired ${CAP_LATE_MS} ms after it was due with the page's signal suppressed (page painted=${CAP_PAINTED}), and the cover never lifted, which is right - but the valve ran late by the app's own main thread holding the runnable, so the wait it names is longer than the wait it was set to"
+      row FAIL "$(inp "cap log:read")" "the valve fired ${CAP_LATE_MS} ms after it was due with the page's signal suppressed (wrapper pageCommitted=${CAP_PAINTED}), and the cover never lifted, which is right - but the valve ran late by the app's own main thread holding the runnable, so the wait it names is longer than the wait it was set to"
     elif [ "$CAP_LATE_MS" -lt -500 ]; then
-      row FAIL "$(inp "cap log:read")" "the valve fired ${CAP_LATE_MS} ms EARLY with the page's signal suppressed (page painted=${CAP_PAINTED}) - a wait shorter than the one it was set to is not the valve that was written"
+      row FAIL "$(inp "cap log:read")" "the valve fired ${CAP_LATE_MS} ms EARLY with the page's signal suppressed (wrapper pageCommitted=${CAP_PAINTED}) - a wait shorter than the one it was set to is not the valve that was written"
     else
-      row PASS "$(inp "cap log:read")" "with the page's signal suppressed on the device the cover never lifted, and the valve named the page at ${CR_CAPVAL_SHOW} (${CAP_LATE_MS} ms from due, page painted=${CAP_PAINTED}, suppression line at ${CP_IGNORED_SHOW}): the cover lifts on the page's own word and on nothing else, and a page that never speaks leaves a splash, not a blank window"
+      row PASS "$(inp "cap log:read")" "with the page's signal suppressed on the device the cover never lifted, and the valve named the page at ${CR_CAPVAL_SHOW} (${CAP_LATE_MS} ms from due, wrapper pageCommitted=${CAP_PAINTED}, suppression line at ${CP_IGNORED_SHOW}): the cover lifts on the page's own word and on nothing else, and a page that never speaks leaves a splash, not a blank window"
     fi ;;
   CAP_AND_REVEAL)
     set -- $CAP_READING
     CAP_LATE_MS=$2; CAP_PAINTED=$3; CP_REVEAL_MS=$4
-    row FAIL "$(inp "cap log:read")" "the cover lifted at ${CP_REVEAL_MS} ms although the page's signal was suppressed and the valve fired at ${CR_CAPVAL_SHOW} (${CAP_LATE_MS} ms from due, page painted=${CAP_PAINTED}): something other than the page's own word lifted it, and that is the blank window this change removes" ;;
+    row FAIL "$(inp "cap log:read")" "the cover lifted at ${CP_REVEAL_MS} ms although the page's signal was suppressed and the valve fired at ${CR_CAPVAL_SHOW} (${CAP_LATE_MS} ms from due, wrapper pageCommitted=${CAP_PAINTED}): something other than the page's own word lifted it, and that is the blank window this change removes" ;;
   NO_CAP_LINE)
     row COULD-NOT-MEASURE "$(inp "cap log:read", "cap line:refused")" "the valve: with the page's signal suppressed the log carried no cap line ('cap fired ms=... due ms=... late ms=...') and no reveal, so whether the valve fired at all is not in this log. The row refuses to guess" ;;
   *)
