@@ -384,14 +384,19 @@ jobs:
       - name: Read the APK back with aapt2 and check the signature
         shell: bash
         run: |
-          set -e
+          # pipefail, because every verdict below is read through a pipe: `"$APKSIGNER" verify | tee` under
+          # plain `set -e` returns tee's status, so an APK whose signature does not verify passed this row
+          # and the row is named for the check that could not fail. Measured on 10 Dec.
+          set -e -o pipefail
           APK=$(ls "$GITHUB_WORKSPACE"/Almahdy-Android-*.apk 2>/dev/null | head -1 || true)
           test -f "$APK" || { echo "FAIL: the build produced no Almahdy APK in the workspace"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
           # || true so a runner with no build-tools fails on the check below with a reason,
           # not on the assignment with none.
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
           test -n "$AAPT" || { echo "FAIL: no aapt2 under $ANDROID_HOME/build-tools"; ls "$ANDROID_HOME"/build-tools 2>/dev/null | head; exit 1; }
-          "$AAPT" dump badging "$APK" > /tmp/badging.txt
+          if ! "$AAPT" dump badging "$APK" > /tmp/badging.txt 2>/tmp/badging.err; then
+            echo "COULD-NOT-RUN: aapt2 could not read the package's badging ($(head -1 /tmp/badging.err)), so nothing on this row is a verdict about the APK"; exit 3
+          fi
           head -6 /tmp/badging.txt
           grep -q "package: name='com.aethon.almahdy'" /tmp/badging.txt || { echo "FAIL: wrong package id"; exit 1; }
           grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: wrong versionName"; exit 1; }
@@ -404,7 +409,12 @@ jobs:
           # not on the assignment with none.
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)
           test -n "$APKSIGNER" || { echo "FAIL: no apksigner under $ANDROID_HOME/build-tools"; ls "$ANDROID_HOME"/build-tools 2>/dev/null | head; exit 1; }
-          "$APKSIGNER" verify --print-certs -v "$APK" | tee /tmp/certs.txt
+          if ! "$APKSIGNER" verify --print-certs -v "$APK" > /tmp/certs.txt 2>&1; then
+            echo "FAIL: apksigner will not verify this APK's signature, so it must not be published. Its own words:"
+            sed -n '1,20p' /tmp/certs.txt
+            exit 1
+          fi
+          cat /tmp/certs.txt
           sha256sum "$APK" | tee /tmp/apk.sha256
 
       - name: The APK's permissions are the ones this product decided on
@@ -433,7 +443,10 @@ jobs:
           # for drawables that were plainly there (runs 47732055187, 47732530032).
           # Read resources.arsc itself instead.
           python3 almahdy-android-src/gate/restable.py "$APK" splash_mark splash_icon
-          "$AAPT" dump resources "$APK" > /tmp/res.txt
+          if ! "$AAPT" dump resources "$APK" > /tmp/res.txt 2>/tmp/res.err; then
+            echo "COULD-NOT-RUN: aapt2 could not dump the resource table ($(head -1 /tmp/res.err)), so whether splash_bg is in the APK was not established - this is not a finding about the APK"; exit 3
+          fi
+          test -s /tmp/res.txt || { echo "COULD-NOT-RUN: aapt2 dumped an empty resource table, so whether splash_bg is in the APK was not established"; exit 3; }
           grep -q 'splash_bg' /tmp/res.txt || { echo "FAIL: no splash_bg colour in the APK"; exit 1; }
 
       - name: The recording needs a reader
