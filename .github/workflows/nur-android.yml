@@ -126,6 +126,11 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick librsvg2-bin
       - name: Package the site into the APK
         shell: bash
+        # The step's own ceiling. Every fetch inside it is now bounded per request, and this bounds the
+        # step: on 10 Dec this step ran thirteen minutes against a 5m39s history with no new output, and
+        # the only thing that would have ended it was the job's 90-minute timeout. A stalled step now
+        # fails as this step, in twelve minutes, instead of holding the job and the night.
+        timeout-minutes: 12
         run: |
           set -e
           bash nur-android-src/gate/mirror.sh "${PACK_SITE:?the deployment address was never pinned}" nur-android-src/app/src/main/assets/www \

@@ -47,7 +47,13 @@ while IFS=$'\t' read -r path bytes sha; do
   OUT=$path
   case "$path" in *.gz) OUT="$path.bin";; esac
   mkdir -p "$DEST/$(dirname "$OUT")"
-  if ! curl -fsS -L --retry 3 --retry-all-errors -o "$DEST/$OUT" "$BASE/$path"; then
+  # A request with no ceiling is an unbounded wait, and on 10 Dec one of them ate the night: this step
+  # had run in 5m39s every time before, then sat in the same step for more than thirteen minutes with no
+  # new output. `--retry` only retries a request that FAILED - a server that accepts the connection and
+  # never answers is not a failure, it is a wait, and there was nothing here to end it. The ceilings are
+  # per request, not for the step: a slow file still gets two minutes and two retries, and a stalled one
+  # now ends and names itself instead of holding the job until its 90-minute timeout.
+  if ! curl -fsS -L --connect-timeout 10 --max-time 120 --retry 2 --retry-delay 2 -o "$DEST/$OUT" "$BASE/$path"; then
     MISSING="$MISSING $path"; continue
   fi
   got=$(sha256sum "$DEST/$OUT" | cut -d' ' -f1)
@@ -124,19 +130,56 @@ fi
 echo "bundling the default reciter's set from ${AUDIO_BASE}${RECITER}/"
 mkdir -p "$DEST/audio"
 BUNDLED=0; BAD=0
+# The set above is a set: the story data implies N DISTINCT verses and each is fetched exactly once, so
+# there is no re-fetch to remove here. What was wrong was the shape of the loop - 578 files, 83 MB,
+# strictly one connection at a time, from a host that is not the deployment - which is why this one step
+# was 13 minutes of a 22-step run. Three changes, none of them a timeout on the whole step:
+#   1. a file already in the bundle with a real mp3 header is not fetched again, so a re-run resumes
+#      instead of re-downloading what it already has;
+#   2. the remaining files are fetched eight at a time instead of one, each with its own ceiling;
+#   3. every file's outcome is written to a result line, so the counts below are read from what actually
+#      happened rather than from a counter the loop increments when it feels like it.
+# xargs is given the work list on stdin, so no filename is ever word-split or glob-expanded.
+TODO=/tmp/nur-audio-todo.txt
+RESULTS=/tmp/nur-audio-results.txt
+: > "$TODO"
+: > "$RESULTS"
 while read -r rel; do
   [ -n "$rel" ] || continue
+  if [ -s "$DEST/$rel" ]; then
+    H=$(od -An -tx1 -N3 "$DEST/$rel" | tr -d ' \n')
+    case "$H" in
+      fff*|494433*) BUNDLED=$((BUNDLED+1)); printf '%s\t%s\n' "$rel" "$(sha256sum "$DEST/$rel" | cut -d' ' -f1)" >> "$AUDIO_LIST"; continue ;;
+      *) rm -f "$DEST/$rel" ;;
+    esac
+  fi
+  printf '%s\n' "$rel"
+done < /tmp/nur-audio.txt > "$TODO"
+echo "  already in the bundle: $BUNDLED recitation(s); to fetch: $(wc -l < "$TODO")"
+export AUDIO_BASE RECITER DEST AUDIO_LIST RESULTS
+fetch_recitation() {
+  rel=$1
+  [ -n "$rel" ] || return 0
   name=${rel#audio/}
-  if ! curl -fsS -L --retry 3 --retry-all-errors -o "$DEST/$rel" "${AUDIO_BASE}${RECITER}/${name}"; then
-    echo "  MISSING: ${AUDIO_BASE}${RECITER}/${name} did not come back"
-    BAD=$((BAD+1)); continue
+  mkdir -p "$DEST/$(dirname "$rel")"
+  if ! curl -fsS -L --connect-timeout 10 --max-time 180 --retry 2 --retry-delay 2 -o "$DEST/$rel" "${AUDIO_BASE}${RECITER}/${name}"; then
+    printf 'MISSING %s\n' "$rel" >> "$RESULTS"; return 0
   fi
   H=$(od -An -tx1 -N3 "$DEST/$rel" | tr -d ' \n')
   case "$H" in
-    fff*|494433*) BUNDLED=$((BUNDLED+1)); printf '%s\t%s\n' "$rel" "$(sha256sum "$DEST/$rel" | cut -d' ' -f1)" >> "$AUDIO_LIST" ;;
-    *) echo "  NOT AUDIO: $rel starts with $H, which is not an mp3 frame"; BAD=$((BAD+1)); rm -f "$DEST/$rel" ;;
+    fff*|494433*) printf 'OK %s\t%s\n' "$rel" "$(sha256sum "$DEST/$rel" | cut -d' ' -f1)" >> "$RESULTS" ;;
+    *) printf 'NOTAUDIO %s %s\n' "$rel" "$H" >> "$RESULTS"; rm -f "$DEST/$rel" ;;
   esac
-done < /tmp/nur-audio.txt
+}
+export -f fetch_recitation
+xargs -r -P 8 -d '\n' -I{} bash -c 'fetch_recitation "$1"' _ {} < "$TODO"
+while read -r kind rel sha; do
+  case "$kind" in
+    OK) BUNDLED=$((BUNDLED+1)); printf '%s\t%s\n' "$rel" "$sha" >> "$AUDIO_LIST" ;;
+    MISSING) echo "  MISSING: ${AUDIO_BASE}${RECITER}/${rel#audio/} did not come back"; BAD=$((BAD+1)) ;;
+    NOTAUDIO) echo "  NOT AUDIO: $rel starts with $sha, which is not an mp3 frame"; BAD=$((BAD+1)) ;;
+  esac
+done < "$RESULTS"
 if [ "$BAD" -gt 0 ]; then
   echo "FAIL: $BAD of $COUNT recitation files the story data implies could not be bundled"
   exit 1
