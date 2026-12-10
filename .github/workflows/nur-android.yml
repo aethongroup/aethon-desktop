@@ -139,15 +139,6 @@ jobs:
             "$WWW/icons/icon-512.png" \
             nur-android-src/app/src/main/res 83 288 \
             "$WWW/icons/mark.svg" "$WWW/icons/mark-dark.svg"
-          # splash_mark and splash_icon are committed as plain grey placeholders so the tree compiles
-          # on its own; the opening screen must be the site's own mark, so every one of them has to
-          # differ from its committed copy once icon.sh has run.
-          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            for n in splash_mark splash_icon; do
-              echo "nur-android-src/app/src/main/res/drawable-$d/$n.png"
-            done
-          done > /tmp/nur-regenerated.txt
-          bash tools/ci/assert-regenerated.sh $(cat /tmp/nur-regenerated.txt)
           # The launcher icon is the designer's own adaptive pair, not the site's flat 512: a
           # transparent foreground the launcher masks and a solid cream background under it, so the
           # home screen shows the arches on cream in any mask shape instead of a white box.
@@ -156,6 +147,24 @@ jobs:
             nur-android-src/branding/adaptive-background-1024.png \
             nur-android-src/app/src/main/res \
             nur-android-src/branding/icon-1024.png
+          # Every resource in this package that a generator writes is committed as a plain grey
+          # placeholder, so the tree compiles on its own and the wrapper compile check has something
+          # real to compile. That bargain only holds if the release proves it replaced them: each of
+          # these files must DIFFER from its committed copy once the two generators above have run.
+          # The two mipmap-anydpi-v26 xmls are not in this list on purpose - they are fixed text that
+          # adaptive.sh writes byte-identically, so there is nothing in them that can go stale and no
+          # placeholder that could ship.
+          : > /tmp/nur-regenerated.txt
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            for n in splash_mark splash_icon; do
+              echo "nur-android-src/app/src/main/res/drawable-$d/$n.png" >> /tmp/nur-regenerated.txt
+            done
+            for n in ic_launcher ic_launcher_round ic_launcher_foreground ic_launcher_background; do
+              echo "nur-android-src/app/src/main/res/mipmap-$d/$n.png" >> /tmp/nur-regenerated.txt
+            done
+          done
+          wc -l < /tmp/nur-regenerated.txt | xargs -I{} echo "checking {} generated resources against their committed placeholders"
+          bash tools/ci/assert-regenerated.sh $(cat /tmp/nur-regenerated.txt)
       - name: Write the bundle's own build stamp into the package
         shell: bash
         run: |
