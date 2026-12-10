@@ -56,10 +56,13 @@ for (const code of locales) {
      number picked by hand. A locale whose control set scores low gets no claim either way. */
   const control = entries.filter(([k]) => /\{\w+\}/.test(k)).slice(0, 20);
   if (maxPer) entries = entries.slice(0, maxPer);
+  /* --longest keeps the prose: the longest values are the sentences a reader reads, and they are where a
+     whole-sentence hallucination hides. A pass that only reaches short labels answers a different question. */
+  const longest = Number(opt('--longest') || 0);
+  if (longest) entries = entries.slice().sort((a, b) => b[1].length - a[1].length).slice(0, longest);
   const strings = [...control.map(([, v]) => v), ...entries.map(([, v]) => v)];
-  const back = [];
-  for (let i = 0; i < strings.length; i += 40) {
-    const batch = strings.slice(i, i + 40);
+  const back = new Array(strings.length).fill('');
+  const send = async (batch) => {
     const r = await fetch('https://datum-tr.aethongroup.workers.dev/translate', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' },
@@ -68,10 +71,20 @@ for (const code of locales) {
     const j = await r.json().catch(() => ({}));
     const outs = (j.results || []).map((x) => x.out || '');
     while (outs.length < batch.length) outs.push('');
-    back.push(...outs);
+    return outs;
+  };
+  /* Eight at a time, then a second attempt one string at a time. The route drops strings from a large
+     batch - not by length, which is why a length limit was the wrong first guess: the same 195-character
+     value comes back alone and vanishes inside a batch of forty. A string that fails twice is recorded as
+     unchecked with that fact, because "the route could not read it" and "the value is fine" must not look
+     the same. */
+  const idx = strings.map((_, i) => i);
+  for (let i = 0; i < idx.length; i += 8) {
+    const slice = idx.slice(i, i + 8);
+    const outs = await send(slice.map((n) => strings[n]));
+    slice.forEach((n, j) => { back[n] = outs[j] || ''; });
   }
-  /* An empty back-translation is not a match: it is a value this route could not read, so it is recorded
-     as unchecked. Scoring it 1.0 made the longest strings - the ones a reader most needs - look clean. */
+  for (const n of idx.filter((n) => !back[n])) back[n] = (await send([strings[n]]))[0] || '';
   const controlScores = control.map(([k], i) => (back[i] ? score(k, back[i]) : null)).filter((x) => x !== null);
   const controlMean = controlScores.length ? controlScores.reduce((a, b) => a + b, 0) / controlScores.length : null;
   const floor = controlMean === null ? null : Math.max(0.2, controlMean - 0.45);

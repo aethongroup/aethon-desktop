@@ -1,5 +1,5 @@
 {
- "_note": "Locales whose values cannot be checked by back-translation, and why. A locale listed here gets no claim either way from i18n_verify_pass.mjs: its route output is not evidence, so a low score there is not a finding and a high one is not a clearance. The list is a property of the route for that language, measured, not a judgement about the pack.",
+ "_note": "Locales whose values cannot be checked by back-translation, and why. A locale listed here gets no claim either way from i18n_verify_pass.mjs: its route output is not evidence, so a low score there is not a finding and a high one is not a clearance. The list is a property of the route for that language, measured, not a judgement about the pack. ga was added after the control set measured 0.14 on its prose: the method cannot reach the locales where the known errors are, which is itself the finding.",
  "checked_at": "2026-12-10",
  "locales": [
   {
@@ -11,6 +11,11 @@
    "code": "ceb",
    "reason": "Weak back-translation: 'Idugang ang mga kapsyon' comes back as 'The Capsons' and 'Idugang ang pahinumdom' as 'Tagged with pahinumdom'. Low scores here measure the route, not the value.",
    "evidence": "calibration run, 14 values read by eye"
+  },
+  {
+   "code": "ga",
+   "reason": "The route cannot read Irish: on the 60 longest values the control set (placeholder-bearing strings whose correct rendering is constrained) scores 0.14, below the 0.20 floor the pass computes from it, so nothing measured there is evidence either way. ga is also the locale that carried four cells holding an unrelated Irish sentence, and those were found by the name check, not by back-translation.",
+   "evidence": "control set 0.14 mean on 60 longest values, 45 of 60 below the floor it computes, 14 unchecked"
   }
  ]
 }
