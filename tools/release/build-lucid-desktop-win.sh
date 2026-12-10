@@ -193,6 +193,23 @@ _want_rb_www_lucid_device_js="$(jq -r '.desktop_files["www/lucid-device.js"]' /t
 test "$_got_rb_www_lucid_device_js" = "$_want_rb_www_lucid_device_js" || { echo "FAIL: packaged lucid-device.js is not the v73 payload"; exit 1; }
 test "$(grep -c 'ab-dot' rb/www/lucid-device.js)" -ge 1 || { echo "FAIL: the packaged device file carries no ab-dot: the shipped build has no window dots"; exit 1; }
 (cd work/dist && for f in *.exe; do sha256sum "$f" > "$f.sha256"; done && cat *.exe.sha256)
+# The installer's own archive test, before anything is uploaded. A hash proves the transfer, not the
+# file: it is computed from the same build, so a broken build gets a correct hash and every check we
+# run agrees with it. NSIS runs its own CRC on the user's machine, and 1.9.97's installer failed it
+# there - "Installer integrity check has failed" - while its size and sha256 matched the published
+# sidecar exactly. Two data errors: uninstallerIcon.ico and the uninstaller. His machine ran the check
+# ours never did, so this is that check.
+SEVEN=$(command -v 7z || command -v 7za || command -v 7z.exe || true)
+[ -n "$SEVEN" ] || { echo "COULD NOT MEASURE: no 7z on this runner, so the installer's own archive test was not run and this build must not publish"; exit 3; }
+for f in work/dist/*.exe; do
+  out=$("$SEVEN" t "$f" 2>&1) || true
+  if ! printf '%s' "$out" | grep -q 'Everything is Ok'; then
+    echo "FAIL: $(basename "$f") fails its own archive test, so it would fail on the user's machine too:"
+    printf '%s\n' "$out" | grep -E 'ERROR|Error' | head -5
+    exit 1
+  fi
+  echo "PASS: $(basename "$f") passes its own archive test ($(stat -c %s "$f" 2>/dev/null || echo '?') bytes)"
+done
 TAG="$TAG"
 node tools/release/version-stamp.mjs --pkg rb/package.json --also rb/www/version.json --tag "$TAG" || { echo "FAIL: the tag publishes a version the packaged app does not carry; fix the tag or the tree before uploading"; exit 1; }
 # A draft is invisible to the route by construction, so a failed or cancelled run leaves
