@@ -24,6 +24,11 @@ on:
         required: false
         default: ''
         type: string
+      expect_version:
+        description: 'The version the installed app must say (for example 1.10.10). Empty means the version line is printed and not asserted.'
+        required: false
+        default: ''
+        type: string
       want_sha256:
         description: 'sha256 the setup.exe must have. Required when installer_url is given, so the bytes measured are named bytes.'
         required: false
@@ -88,13 +93,22 @@ jobs:
         # then removes it and checks what was left. Its line carries every value it compared.
         run: |
           $ErrorActionPreference = 'Continue'
-          $out = & pwsh -NoProfile -File tools/release/install-measure.ps1 -Installer $env:INSTALLER_PATH 2>&1
+          # -ExeName is mandatory and the first run of this job failed all three assertions because I did
+          # not pass it: the script refused to start, and three reds about a product that was never
+          # measured is exactly the failure this project keeps repeating. The parameter is named here, and
+          # a refusal to start is now reported as COULD-NOT-MEASURE rather than as a failed install.
+          $out = & pwsh -NoProfile -File tools/release/install-measure.ps1 -Installer $env:INSTALLER_PATH -ExeName 'LUCID.exe' -ExpectVersion "${{ inputs.expect_version }}" -ProductName 'lucid' 2>&1
           $code = $LASTEXITCODE
           $out | ForEach-Object { Write-Host $_ }
           $text = ($out | Out-String)
           # Three assertions, each on its own line, from the values the measurement printed - never from
           # the script's exit code alone, because "installed" and "installs, launches and uninstalls" are
           # three different facts and a person needs each of them.
+          if ($text -notmatch 'INSTALL installer=') {
+            Write-Host "COULD-NOT-MEASURE: install-measure.ps1 never reached its INSTALL line, so nothing was measured:"
+            Write-Host $text
+            exit 3
+          }
           $installed = $text -match 'INSTALL .*exit_code=0x0*0?\b'
           $exeFound  = $text -match 'exe_found=True'
           $launched  = $text -match 'launch=running'
