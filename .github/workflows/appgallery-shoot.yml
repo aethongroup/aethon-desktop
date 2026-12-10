@@ -16,8 +16,10 @@ on:
         default: discover
         type: choice
         options: [discover, capture]
+# contents: write, not read: a draft release is visible only to a token that can push, and LUCID's
+# build is a draft. The job writes nothing to the repository - it only needs to be allowed to see it.
 permissions:
-  contents: read
+  contents: write
 jobs:
   shoot:
     runs-on: ubuntu-latest
