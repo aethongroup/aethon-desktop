@@ -1023,10 +1023,11 @@ async function handle(request, env) {
         // A failed lookup must not break an install: redirect to the last answer that was complete.
         var latestLast = await readLastGood("os", product2 + "/" + os2);
         if (latestLast && latestLast.url) {
-          // The same one-hop rule on the stale path: a stored answer carries repo, tag and file, so
-          // it can leave for GitHub directly rather than sending the client back to our own /gh.
-          var staleTarget = (latestLast.repo && latestLast.tag && latestLast.file)
-            ? githubAssetUrl(latestLast.repo, latestLast.tag, latestLast.file)
+          // The same one-hop rule on the stale path. The stored answer carries tag and file but not
+          // repo, so the repo comes from the product the route names - which is where every other
+          // lookup in this worker takes it from too.
+          var staleTarget = (latestLast.tag && latestLast.file)
+            ? githubAssetUrl(repoFor(product2), latestLast.tag, latestLast.file)
             : latestLast.url.replace(origin, "");
           return new Response(null, { status: 302, headers: { location: staleTarget + (url.search || ""), "cache-control": "public, max-age=30", "x-dl-stale": "1" } });
         }
@@ -1039,8 +1040,14 @@ async function handle(request, env) {
       // already had - about 1,150 requests a day for a redirect we had just computed. The links
       // people hold are the Pages ones and /gh still answers its own deep links, so nothing anyone
       // sees changes: the hop leaves our host instead of coming back to it.
-      var latestTarget = (body.repo && body.tag && body.file)
-        ? githubAssetUrl(body.repo, body.tag, body.file)
+      //
+      // The repo is taken from the product, not from the answer: the feed this handler reads carries
+      // product, os, version, tag, file, url, size, published, sha256 and notes, and no repo at all. The
+      // first version of this line required body.repo, so the condition was never true and every route
+      // kept handing back the same relative /gh path the commit said it had removed - a fix that could
+      // not run, reading as done.
+      var latestTarget = (body.tag && body.file)
+        ? githubAssetUrl(repoFor(product2), body.tag, body.file)
         : body.url.replace(origin, "");
       var headers = { location: latestTarget + (url.search || ""), "cache-control": refresh ? "no-store" : "public, max-age=300" };
       return new Response(null, { status: 302, headers: headers });

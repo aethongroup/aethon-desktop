@@ -135,10 +135,12 @@ jobs:
             out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$U/latest/orion/$os" || echo "000 ")
             code=${out%% *}; to=${out#* }
             case "$to" in
-              # Our own /gh path, not github.com: since 2026-12-09 every link the router hands out names
-              # a host we control and /gh carries the bytes. The check below still proves the bytes are
-              # an executable, which is what stops a redirect to an error page from passing.
-              https://aethon-dl.aethongroup.workers.dev/gh/*) want=1 ;;
+              # One hop, to GitHub itself: the router builds the absolute releases/download URL from the
+              # repo, tag and file the lookup returned. This check used to require our own /gh path, and
+              # it stayed green through a change that was supposed to remove that hop - a readback that
+              # asserts yesterday's shape certifies yesterday's behaviour. The bytes check below still
+              # proves the destination is a real executable, so a redirect to an error page cannot pass.
+              https://github.com/*/releases/download/*) want=1 ;;
               *) want=0 ;;
             esac
             if [ "$code" = "302" ] && [ "$want" = "1" ]; then
