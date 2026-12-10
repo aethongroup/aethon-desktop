@@ -15,7 +15,7 @@ on:
         description: The product in tools/release/products.json
         required: true
         type: choice
-        options: [lucid, prism, cortex]
+        options: [lucid, prism, cortex, forge]
       tag:
         description: Payload release tag (a counter, for example prism-payload-v132; LUCID tags are lucide-payload-vNNN)
         required: true

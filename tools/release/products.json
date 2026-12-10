@@ -189,5 +189,57 @@
     "assets": {
       "web": "{tag}-web"
     }
+  },
+  "forge": {
+    "manifest": "forge-payload-manifest.json",
+    "web": {
+      "required": [
+        "index.html",
+        "sw.js",
+        "manifest.webmanifest",
+        "_headers",
+        "icons"
+      ],
+      "build": {
+        "file": "sw.js",
+        "regex": "const C=\"(forge-v[0-9]+)\"",
+        "content_addressed": false,
+        "stamped_in_tree": true
+      },
+      "min_files": 16,
+      "dir": "forge-desk-src/app"
+    },
+    "desktop": {
+      "dir": "forge-desk-src",
+      "files": [
+        "main.js",
+        "preload.js",
+        "package.json"
+      ],
+      "web_dir": "app",
+      "must_contain": {
+        "main.js": [
+          "UPDATE_BASE",
+          "update:check",
+          "update:apply"
+        ]
+      }
+    },
+    "android": {
+      "dir": "forge-android-src",
+      "layout": "assets",
+      "tar_root": null,
+      "web_dir": "assets",
+      "required": [
+        "AndroidManifest.xml",
+        "build.sh"
+      ]
+    },
+    "assets": {
+      "web": "{tag}-web",
+      "desktop": "{tag}-desktop",
+      "android": "{tag}-android"
+    },
+    "site": "https://aethonforge.pages.dev"
   }
 }
