@@ -57,6 +57,13 @@ export function idFromCacheName(value, product = 'prism') {
   const s = String(value || '');
   const m = new RegExp(buildSpec(product).regex).exec(s);
   if (m) { const v = String(m[1]).replace(/^v/, ''); return ID.test('v' + v) ? 'v' + v : null; }
+  /* A cache name handed over as itself rather than as the whole CACHE="..." line. The documented
+   * argument is "the id inside a cache name", and prism-build-desktop.yml passes exactly that -
+   * prism-static-vc3c9c83 - so the reader has to take the id off the end of it. Until 10 Dec 2026 the
+   * fallback only accepted a bare id, so the desktop build refused a correct payload with "carries no
+   * build id" (run 48594645835), and the payload had done nothing wrong. */
+  const tail = /(?:^|[-_])v([0-9a-z]+)$/.exec(s.trim());
+  if (tail && tail[1] !== 'unstamped' && ID.test('v' + tail[1])) return 'v' + tail[1];
   return ID.test(s.trim()) ? s.trim() : null;
 }
 
