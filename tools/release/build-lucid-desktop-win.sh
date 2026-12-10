@@ -88,6 +88,16 @@ test "$_got_work_package_json" = "$_want_work_package_json" || { echo "FAIL: wor
 # The shell must come from the same payload as the web tree. The gate on the updater's test
 # hooks lives in main.js; a shell taken from the gate branch would ship the ungated one.
 cp /tmp/p/main.js work/main.js && cp /tmp/p/preload.js work/preload.js
+# agent-client.js is required by main.js and listed in the payload's package.json files, but nothing
+# copied it into work/: the payload tarball carries it, the manifest records its hash, and the packaged
+# app did not have it - so main.js died at require('./agent-client') before any window existed. That is
+# the "no app window" both Windows runs stalled on (48567417819, 48568482325) and 48569826387 named.
+cp /tmp/p/agent-client.js work/agent-client.js || { echo "FAIL: the payload carries no agent-client.js, so the shell would require a file that is not there"; exit 1; }
+_got_work_agent_client_js="$(sha256sum work/agent-client.js | cut -d' ' -f1 || true)"
+_want_work_agent_client_js="$(jq -r '.desktop_files["agent-client.js"] // empty' /tmp/manifest.json)"
+[ -n "$_got_work_agent_client_js" ] || { echo "FAIL: nothing was compared: work/agent-client.js gave no hash"; exit 1; }
+[ -n "$_want_work_agent_client_js" ] || { echo "FAIL: the manifest carries no hash for agent-client.js"; exit 1; }
+test "$_got_work_agent_client_js" = "$_want_work_agent_client_js" || { echo "FAIL: work/agent-client.js is not the payload's agent-client.js"; exit 1; }
 _got_work_main_js="$(sha256sum work/main.js | cut -d' ' -f1 || true)"
 _want_work_main_js="$(jq -r '.desktop_files["main.js"]' /tmp/manifest.json || true)"
 [ -n "${_got_work_main_js}" ] || { echo "FAIL: nothing was compared: work/main.js gave no hash (it was missing or unreadable)"; exit 1; }
@@ -195,7 +205,7 @@ ls dist/*.exe >/dev/null || { echo 'FAIL: no installer was built'; exit 1; }
 # missing extraResources source as a warning, so a shell that ships without its hands looks like a
 # successful build. Name the missing directory here, where the packaging step is still the suspect,
 # instead of leaving the drain row below to report it as an app that will not answer.
-test -f work/dist/win-unpacked/resources/agent/src/index.js || { echo "FAIL: the packaged app has no resources/agent/src/index.js, so the shell would start with no agent to operate the machine"; exit 1; }
+test -f work/dist/win-unpacked/resources/agent/src/index.js || { echo "FAIL: the packaged app has no resources/agent/src/index.js, so the shell would start with no agent to operate the machine"; echo "  work/agent before packaging:"; ls work/agent 2>&1 | head -5; echo "  packaged resources:"; ls work/dist/win-unpacked/resources 2>&1 | head -10; exit 1; }
 echo "PASS: the packaged app carries its desk agent at resources/agent/src/index.js"
 cd ..
 # The package is inspected BEFORE the app is launched, because a packaged main.js that requires a file
