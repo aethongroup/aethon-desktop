@@ -73,13 +73,16 @@ jobs:
           $n = [int]'${{ inputs.repeat }}'
           $exe = Get-ChildItem work/dist -Filter *.exe | Select-Object -First 1
           if (-not $exe) { Write-Host "NO INSTALLER: the diagnostic build produced no exe"; exit 1 }
-          Write-Host "installer: $($exe.FullName) $($exe.Length) bytes"
+          Write-Host "installer: $($exe.FullName) $($exe.Length) bytes (one-click shape: EON's nsis block)"
           Write-Host "sha256 $((Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower())"
           Write-Host "repeats: $n"
           $installed = 0; $crashed = @(); $launched = 0; $clean = 0; $leftover = 0
           for ($r = 1; $r -le $n; $r++) {
             Write-Host "--- run $r of $n"
-            $p = Start-Process -FilePath $exe.FullName -ArgumentList '/S' -PassThru
+            # No arguments: this is the path a person takes by double-clicking. A one-click installer
+            # runs without pages, so "no arguments" is its user path - and the wizard path is exactly
+            # what crashed 8 of 8 in the assisted build.
+            $p = Start-Process -FilePath $exe.FullName -PassThru
             if (-not $p.WaitForExit(300000)) { Write-Host "INSTALL HUNG on run $r"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; $crashed += "run $r hung"; continue }
             $code = $p.ExitCode
             if ($code -ne 0) {

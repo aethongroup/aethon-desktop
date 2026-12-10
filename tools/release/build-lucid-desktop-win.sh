@@ -108,7 +108,10 @@ test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { 
 grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook is missing"; exit 1; }
 cd work
 EB_FLAGS="--win nsis --x64 --publish never"
-if [ "$DIAG_ONECLICK" = "1" ]; then EB_FLAGS="$EB_FLAGS -c.nsis.oneClick=true"; fi
+# electron-builder refuses the pair outright ("allowToChangeInstallationDirectory makes sense only
+# for assisted installer"), so the one-click shape is oneClick plus dropping the directory picker -
+# which is exactly EON's nsis block, the control that installs 8 of 8.
+if [ "$DIAG_ONECLICK" = "1" ]; then EB_FLAGS="$EB_FLAGS -c.nsis.oneClick=true -c.nsis.allowToChangeInstallationDirectory=false"; fi
 echo "electron-builder: $EB_FLAGS"
 for a in 1 2 3; do (npx --yes electron-builder@25.1.8 $EB_FLAGS) && break; echo "retry $a"; sleep 15; done
 ls -l dist
