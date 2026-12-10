@@ -24,6 +24,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { spend, tokensFromText } from './ai-spend.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -56,6 +57,9 @@ async function ask(source, target, text) {
       const j = await r.json();
       const one = (j.results && j.results[0]) || {};
       const out = one.out ? String(one.out).trim() : '';
+      /* Book the spend where the call is made: this is the only place that knows the model, what it
+         sent and what came back. A refusal before the model ran is booked at zero, not at the rate. */
+      spend({ product: 'prism', route: 'i18n-fill', model: j.model || 'm2m100', inTokens: tokensFromText(text), outTokens: tokensFromText(out), estimated: true, ok: !!out, refused: !out, note: out ? undefined : (one.rejected || 'empty') });
       if (out && out !== text) return { out };
       why = one.rejected || (out ? 'the model returned the English string' : 'empty reply');
     } catch (e) { why = 'request failed: ' + (e && e.message ? e.message : e); }
@@ -86,6 +90,12 @@ async function askMany(source, targets, text) {
         if (!r.ok) { why = `http ${r.status}`; await sleep(700 * attempt); continue; }
         const j = await r.json();
         const by = (j && j.byTarget) || {};
+        /* One request carries up to GROUP languages and each language is its own model call inside the
+           worker, so the spend is booked per language and not once per request. */
+        for (const t of slice) {
+          const one = (by[t] && by[t].results && by[t].results[0]) || {};
+          spend({ product: 'prism', route: 'i18n-fill', model: (j && j.model) || 'm2m100', inTokens: tokensFromText(text), outTokens: tokensFromText(one.out || ''), estimated: true, ok: !!one.out, refused: !one.out, note: one.out ? undefined : (one.rejected || 'empty') });
+        }
         for (const t of slice) {
           const one = (by[t] && by[t].results && by[t].results[0]) || {};
           const v = one.out ? String(one.out).trim() : '';

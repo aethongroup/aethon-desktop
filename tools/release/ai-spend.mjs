@@ -1,0 +1,171 @@
+#!/usr/bin/env node
+/* Where the shared Workers AI allowance went, recorded where the call is made.
+ *
+ * Why this exists: the account has 10,000 free neurons a day, shared by every DATUM product, and
+ * nobody could say which product spent them. Cloudflare's own AI analytics dataset is not readable
+ * with the credential this repo holds, and asking for a wider one to read a number is the wrong trade.
+ * So the number is written down at the call site instead: the caller knows its model, what it sent and
+ * what came back, and Cloudflare publishes the rate per model. That is enough to book the spend, and
+ * it survives the credential question because it never asks it.
+ *
+ * A row is one model call. It carries the product, the route, the model, the token counts it was
+ * computed from and the neurons those tokens cost. The rate table is transcribed from
+ * https://developers.cloudflare.com/workers-ai/platform/pricing/ (read 2026-12-11) with the read date
+ * kept beside it, because a rate is a fact about a page and the page can change.
+ *
+ *   import { spend } from './ai-spend.mjs';
+ *   spend({ product: 'prism', route: 'i18n', model: '@cf/meta/m2m100-1.2b', inTokens: 5, outTokens: 6, ms: 120 });
+ *
+ *   node tools/release/ai-spend.mjs --report          # last 24 hours, by product
+ *   node tools/release/ai-spend.mjs --report --days 7
+ *
+ * A model with no rate is booked as unknown rather than as zero: an unknown cost is a fact, and a zero
+ * would be a lie that makes the total look complete.
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+export const RATES_READ_ON = '2026-12-11';
+export const DAILY_FREE_NEURONS = 10000;
+
+/* neurons per million tokens, in and out, as published */
+const TOKEN_RATES = {
+  '@cf/meta/m2m100-1.2b': { in: 31050, out: 31050 },
+  '@cf/meta/llama-3.3-70b-instruct-fp8-fast': { in: 26668, out: 204805 },
+  '@cf/qwen/qwen2.5-coder-32b-instruct': { in: 60000, out: 90909 },
+  '@cf/mistralai/mistral-small-3.1-24b-instruct': { in: 31876, out: 50488 },
+  '@cf/meta/llama-3.1-8b-instruct': { in: 25608, out: 75147 },
+  '@cf/meta/llama-3.1-8b-instruct-fp8-fast': { in: 4119, out: 34868 },
+  '@cf/meta/llama-4-scout-17b-16e-instruct': { in: 24545, out: 77273 },
+};
+/* neurons per unit, for the models billed by audio minute or by character */
+const UNIT_RATES = {
+  '@cf/openai/whisper': { per: 'audioMinute', neurons: 41.14 },
+  '@cf/openai/whisper-large-v3-turbo': { per: 'audioMinute', neurons: 46.63 },
+  '@cf/deepgram/aura-1': { per: 'kChar', neurons: 1363.64 },
+  '@cf/deepgram/aura-2-en': { per: 'kChar', neurons: 2727.27 },
+  '@cf/deepgram/aura-2-es': { per: 'kChar', neurons: 2727.27 },
+  '@cf/deepgram/nova-3': { per: 'audioMinute', neurons: 472.73 },
+  '@cf/black-forest-labs/flux-1-schnell': { per: 'tileStep', neurons: 4.8 },
+};
+
+/* A token count we do not have is estimated from characters at the usual 3.6 chars per token for
+   English and Latin-script text. The estimate is marked as one: est is carried on the row, so a report
+   can separate what was counted from what was inferred. */
+export function tokensFromText(text) {
+  const s = String(text == null ? '' : text);
+  if (!s) return 0;
+  return Math.max(1, Math.ceil(s.length / 3.6));
+}
+
+export function neuronsFor(model, usage = {}) {
+  const id = String(model || '');
+  const tok = TOKEN_RATES[id];
+  if (tok) {
+    const inTok = Number(usage.inTokens) || 0;
+    const outTok = Number(usage.outTokens) || 0;
+    return { neurons: (inTok * tok.in + outTok * tok.out) / 1e6, basis: `tokens ${inTok}/${outTok}`, known: true };
+  }
+  const unit = UNIT_RATES[id];
+  if (unit) {
+    const qty = Number(usage.units) || 0;
+    return { neurons: qty * unit.neurons, basis: `${qty} ${unit.per}`, known: true };
+  }
+  return { neurons: null, basis: 'no published rate in this table', known: false };
+}
+
+/* The ledger is not a repo file: it grows with every call, it belongs to the machine that made the
+   calls, and committing it would put a data file in the way of every lane. It lives beside the
+   checkout instead, and AI_SPEND_LEDGER moves it. */
+const LEDGER = process.env.AI_SPEND_LEDGER
+  ? path.resolve(process.env.AI_SPEND_LEDGER)
+  : path.join(os.homedir(), '.aethon', 'ai-spend.jsonl');
+
+/* Compute the row for one call, without writing it anywhere. A Worker cannot touch a file, so the row
+   is built by the same code everywhere and only the sink differs: a file here, a D1 insert there. */
+export function book(row = {}) {
+  /* A call the provider refused before running the model cost nothing, and booking it at the rate would
+     invent a spend that did not happen. It is still a row, because a refusal is worth seeing. */
+  const { neurons, basis, known } = row.refused ? { neurons: 0, basis: 'refused before the model ran', known: true } : neuronsFor(row.model, row);
+  const out = {
+    ts: row.ts || new Date().toISOString(),
+    product: String(row.product || 'unknown'),
+    route: String(row.route || 'unknown'),
+    model: String(row.model || ''),
+    inTokens: row.inTokens == null ? null : Number(row.inTokens),
+    outTokens: row.outTokens == null ? null : Number(row.outTokens),
+    units: row.units == null ? null : Number(row.units),
+    estimated: !!row.estimated,
+    neurons: neurons == null ? null : Number(neurons.toFixed(4)),
+    rateBasis: basis,
+    rateKnown: known,
+    ok: row.ok === false ? false : true,
+    ms: row.ms == null ? null : Math.round(Number(row.ms)),
+    refused: !!row.refused,
+    note: row.note ? String(row.note).slice(0, 200) : undefined,
+  };
+  return out;
+}
+
+/* Book one call and write it. Never throws: a product must not fail because its accounting did.
+   `sink` takes the row and returns anything; the default appends one JSON line to the ledger file. */
+export function spend(row = {}, sink) {
+  const out = book(row);
+  const write = typeof sink === 'function'
+    ? sink
+    : (r) => {
+        try {
+          fs.mkdirSync(path.dirname(LEDGER), { recursive: true });
+          fs.appendFileSync(LEDGER, JSON.stringify(r) + '\n');
+        } catch (e) { /* accounting never breaks the work it measures */ }
+      };
+  try { write(out); } catch (e) { /* same */ }
+  return out;
+}
+
+function report(days) {
+  if (!fs.existsSync(LEDGER)) {
+    console.log(`no ledger at ${LEDGER} yet: no call has booked its spend from this machine`);
+    return 0;
+  }
+  const since = Date.now() - days * 86400000;
+  const rows = fs.readFileSync(LEDGER, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean)
+    .filter((r) => Date.parse(r.ts) >= since);
+  if (!rows.length) { console.log(`no calls booked in the last ${days} day(s) at ${LEDGER}`); return 0; }
+  const by = new Map();
+  let unknown = 0;
+  for (const r of rows) {
+    const k = r.product + ' / ' + r.route;
+    const a = by.get(k) || { calls: 0, neurons: 0, errors: 0, models: new Set(), unknown: 0, est: 0 };
+    a.calls++; a.errors += r.ok ? 0 : 1; a.models.add(r.model);
+    a.est += r.estimated ? 1 : 0;
+    if (r.neurons == null) { a.unknown++; unknown++; } else a.neurons += r.neurons;
+    by.set(k, a);
+  }
+  const total = [...by.values()].reduce((x, a) => x + a.neurons, 0);
+  console.log(`Workers AI spend, last ${days} day(s), from ${LEDGER}`);
+  console.log(`rates read ${RATES_READ_ON} from developers.cloudflare.com/workers-ai/platform/pricing`);
+  console.log('');
+  console.log('product / route'.padEnd(34) + 'calls'.padStart(7) + 'neurons'.padStart(10) + 'share'.padStart(8) + 'errors'.padStart(8) + '  models');
+  for (const [k, a] of [...by.entries()].sort((x, y) => y[1].neurons - x[1].neurons)) {
+    const share = total ? Math.round((a.neurons / total) * 100) + '%' : '-';
+    console.log(k.padEnd(34) + String(a.calls).padStart(7) + a.neurons.toFixed(1).padStart(10) + share.padStart(8) + String(a.errors).padStart(8) + '  ' + [...a.models].join(', '));
+  }
+  console.log('');
+  console.log(`total booked: ${total.toFixed(1)} neurons of ${DAILY_FREE_NEURONS} free per day` + (unknown ? `, plus ${unknown} call(s) with no published rate (not counted as zero)` : ''));
+  return 0;
+}
+
+const args = process.argv.slice(2);
+const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
+if (!invokedDirectly) {
+  /* imported: no CLI, no output */
+} else if (args.includes('--report')) {
+  const i = args.indexOf('--days');
+  process.exit(report(i >= 0 ? Number(args[i + 1]) || 1 : 1));
+} else if (args.length === 0) {
+  console.log('usage: node tools/release/ai-spend.mjs --report [--days N]');
+  console.log('       import { spend } from this file and call it where the model is called');
+  process.exit(2);
+}

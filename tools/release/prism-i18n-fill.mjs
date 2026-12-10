@@ -35,6 +35,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { spend, tokensFromText } from './ai-spend.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
@@ -119,6 +120,10 @@ async function viaWorker(code, strings) {
       (j.results || []).forEach((res, i) => {
         const v = res && typeof res.out === 'string' ? res.out.trim() : '';
         if (v) out[strings[i]] = v;
+        /* one row per string: this is the call site, so it knows the model and both sides of the text */
+        spend({ product: 'prism', route: 'i18n-fill-batch', model: (j && j.model) || 'm2m100',
+          inTokens: tokensFromText(strings[i]), outTokens: tokensFromText(v), estimated: true,
+          ok: !!v, refused: !v, note: v ? undefined : (res && res.rejected) || 'empty' });
       });
       return out;
     } catch (e) { await sleep(600); }
