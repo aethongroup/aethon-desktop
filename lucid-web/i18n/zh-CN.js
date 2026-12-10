@@ -197,7 +197,7 @@ window.LUCIDTR["zh-CN"] = {
  "Sound is blocked. Tap the screen and try again": "声音被拦截了。点一下屏幕再试",
  "Download app": "下载应用",
  "Install app": "安装应用",
- "Code Canvas": "Code Canvas",
+ "Code Canvas": "代码画布",
  "Code": "代码",
  "Split": "分屏",
  "Run": "运行",

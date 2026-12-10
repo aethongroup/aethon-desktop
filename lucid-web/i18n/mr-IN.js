@@ -217,7 +217,7 @@ window.LUCIDTR["mr-IN"] = {
  "Save code": "कोड जतन करा",
  "Audio": "ऑडिओ",
  "Reflex": "प्रतिबिंब",
- "Smart XO": "Smart XO",
+ "Smart XO": "स्मार्ट एक्सओ",
  "Memory": "स्मृती",
  "New project name": "नवीन प्रकल्पाचे नाव",
  "Current chat": "सध्याची चॅट",

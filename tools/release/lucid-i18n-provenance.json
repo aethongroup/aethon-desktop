@@ -432,6 +432,12 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  },
  "kn-IN": {
@@ -439,6 +445,12 @@
    "source": "machine",
    "route": "m2m",
    "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  },
@@ -448,6 +460,12 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  },
  "si-LK": {
@@ -455,6 +473,12 @@
    "source": "machine",
    "route": "m2m",
    "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  },
@@ -488,6 +512,12 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  },
  "mn-MN": {
@@ -516,6 +546,12 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
   }
  },
  "hy-AM": {
@@ -523,6 +559,12 @@
    "source": "machine",
    "route": "m2m",
    "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
    "at": "2026-12-10"
   }
  },
@@ -634,6 +676,172 @@
    "at": "2026-12-10"
   },
   "Smart XO": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "ar-EG": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "ar-SA": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "ru-RU": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "fa-IR": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "ur-PK": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "pa-IN": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "te-IN": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "th-TH": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "zh-CN": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "zh-TW": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "ja-JP": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "my-MM": {
+  "Cube": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "uk-UA": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "bg-BG": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "el-GR": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "be-BY": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "am-ET": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "ps-AF": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "tg-TJ": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "instruct",
+   "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "ar": {
+  "Code Canvas": {
    "source": "machine",
    "route": "instruct",
    "model": "llama",

@@ -223,7 +223,7 @@ window.LUCIDTR["my-MM"] = {
  "Wireframe": "ဝိုင်ယာဘောင်",
  "Knot": "ထုံး",
  "Sphere": "စက်လုံး",
- "Cube": "Cube",
+ "Cube": "ကုဗ်",
  "Audio saved": "အသံကို သိမ်းဆည်းပြီးပါပြီ။",
  "Could not save the audio right now": "အသံကို ယခု သိမ်းဆည်း၍မရပါ။",
  "Needs internet once to fetch the 3D library.": "3D စာကြည့်တိုက်ကို ရယူရန် အင်တာနက်တစ်ကြိမ် လိုအပ်သည်။",

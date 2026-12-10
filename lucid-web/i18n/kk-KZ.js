@@ -217,7 +217,7 @@ window.LUCIDTR["kk-KZ"] = {
  "Save code": "Кодты сақтау",
  "Audio": "Аудио",
  "Reflex": "Рефлекс",
- "Smart XO": "Smart XO",
+ "Smart XO": "Өткізу/Жою",
  "Memory": "Жады",
  "New project name": "Жаңа жоба атауы",
  "Current chat": "Ағымдағы әңгіме",
