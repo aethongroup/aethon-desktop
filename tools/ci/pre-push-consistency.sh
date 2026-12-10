@@ -66,6 +66,7 @@ i18n-half-strings: eon packs hold no English sentence|node tools/release/i18n-en
 brand-names: lucid packs translate no brand name outside the recorded debt|node tools/i18n-pack-gate.mjs --web lucid-web --all --brands
 page-integrity: prism's inline script compiles and its cache name is a real build number|node tools/release/page-integrity.mjs prism/desk-src/app
 build-id: a tree that must carry its id carries the id its own bytes derive|node tools/release/tree-carries-its-id.mjs
+pipe-status: a pipeline used as a verdict reads the command it means to read|python3 tools/ci/lint-pipe-status.py
 RULES
 }
 

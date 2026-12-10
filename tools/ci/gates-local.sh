@@ -80,6 +80,7 @@ rule "payload-provenance.sh self-test" bash tools/release/payload-provenance.sh 
 rule "provenance-step.sh self-test" bash tools/release/provenance-step.sh --self-test
 rule "payload-freshness.sh self-test" bash tools/release/payload-freshness.sh --self-test
 rule "pre-push-consistency.sh self-test" bash tools/ci/pre-push-consistency.sh --self-test
+rule "lint-pipe-status.py" python3 tools/ci/lint-pipe-status.py
 
 say ""
 # The queue, per product. A number that shrinks in front of whoever reads it is the difference between a

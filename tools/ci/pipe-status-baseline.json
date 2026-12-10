@@ -1,0 +1,977 @@
+{
+ "note": "Frozen findings for lint-pipe-status.py. This list may only shrink.",
+ "findings": [
+  {
+   "file": ".github/workflows/almahdy-android.yml",
+   "line": 128,
+   "text": "echo \"$GOT\" | grep -qF \"\\\"$U\\\"\" || { echo \"FAIL: the constant did not take $U; the file still says: $GOT\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/almahdy-android.yml",
+   "line": 607,
+   "text": "if printf '%s\\n' \"$HAVE\" | grep -qx \"$NAME\"; then",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/almahdy-desk.yml",
+   "line": 48,
+   "text": "dpkg-deb -f \"$DEB\" Package | grep -qx almahdy-desktop || { echo \"FAIL: the deb's package name is not almahdy-desktop\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not dpkg-deb's"
+  },
+  {
+   "file": ".github/workflows/almahdy-desk.yml",
+   "line": 49,
+   "text": "dpkg-deb -f \"$DEB\" Version | grep -qx \"${{ inputs.version }}\" || { echo \"FAIL: the deb does not carry the version the run was asked for\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not dpkg-deb's"
+  },
+  {
+   "file": ".github/workflows/cortex-android-build.yml",
+   "line": 315,
+   "text": "if unzip -p \"$APK\" AndroidManifest.xml | strings -el | grep -q 'OmniNotifications'; then",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/cortex-android-build.yml",
+   "line": 324,
+   "text": "unzip -l \"$APK\" | grep -q 'assets/index.html' || { echo \"FAIL: the APK carries no web layer\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not unzip's"
+  },
+  {
+   "file": ".github/workflows/cortex-android-build.yml",
+   "line": 325,
+   "text": "if \"$AAPT\" dump xmltree --file AndroidManifest.xml \"$APK\" | grep -qi debuggable; then echo \"FAIL: debuggable\"; exit 1; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/cortex-android-build.yml",
+   "line": 384,
+   "text": "|| { echo \"FAIL: the baseline is not an APK zip ($(stat -c%s \"$BASE\") bytes, $(head -c 40 \"$BASE\" | tr -d '\\0' | head -1))\"; exit 1; }",
+   "why": "the pipeline reads head's status, not {'s"
+  },
+  {
+   "file": ".github/workflows/cortex-apk-516.yml",
+   "line": 28,
+   "text": "if $BT/aapt2 dump badging ca516/CORTEX-Android-5.16.0.apk | grep -q 'application-debuggable'; then echo \"FAIL: published APK is debuggable\"; exit 1; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/cortex-apk-516.yml",
+   "line": 31,
+   "text": "test \"$(unzip -l ca516/CORTEX-Android-5.16.0.apk | grep -c 'assets/anim/cortex-')\" = \"8\" || { echo \"FAIL: expected 8 animation clips\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not test's"
+  },
+  {
+   "file": ".github/workflows/cortex-desk-583-linux.yml",
+   "line": 131,
+   "text": "echo \"$VJ\" | grep -q '\"product\": \"CORTEX\"' || { echo \"FAIL: version.json does not name CORTEX: $VJ\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/cortex-desk-583-linux.yml",
+   "line": 132,
+   "text": "echo \"$VJ\" | grep -q \"\\\"version\\\": \\\"$APPV\\\"\" || { echo \"FAIL: version.json disagrees with package.json ($APPV): $VJ\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/cortex-desk-583-linux.yml",
+   "line": 241,
+   "text": "if [ \"$CODE\" = \"302\" ] && echo \"$URL\" | grep -q \"$TAG\"; then break; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/cortex-desk-583-linux.yml",
+   "line": 245,
+   "text": "echo \"$URL\" | grep -q \"$TAG\" || { echo \"FAIL: $R points at a release that is not $TAG: $URL\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/cortex-desk-583-linux.yml",
+   "line": 251,
+   "text": "echo \"$HB\" | grep -q '^200 ' || { echo \"FAIL: the URL $R hands out does not answer 200\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/desktop-release.yml",
+   "line": 221,
+   "text": "echo \"$VJ\" | grep -q \"\\\"product\\\": \\\"$PRODUCT\\\"\" || { echo \"FAIL: version.json does not name $PRODUCT: $VJ\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/desktop-release.yml",
+   "line": 222,
+   "text": "echo \"$VJ\" | grep -q \"\\\"version\\\": \\\"$VERSION\\\"\" || { echo \"FAIL: version.json disagrees with $VERSION: $VJ\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/desktop-release.yml",
+   "line": 352,
+   "text": "echo \"$VJ\" | grep -q \"\\\"product\\\": \\\"$PRODUCT\\\"\" || { echo \"FAIL: version.json does not name $PRODUCT: $VJ\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/desktop-release.yml",
+   "line": 545,
+   "text": "echo \"$VJ\" | grep -q \"\\\"product\\\": \\\"$PRODUCT\\\"\" || { echo \"FAIL: version.json does not name $PRODUCT: $VJ\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/dots-audit.yml",
+   "line": 75,
+   "text": "sleep 10; echo \"--- wm\"; (wmctrl -m || echo \"wmctrl: no window manager answers\") 2>&1; wmctrl -lG 2>&1 | head -5; echo \"--- openbox log\"; tail -5 /tmp/openbox.log || true; pgrep -a openbox || echo \"op",
+   "why": "the pipeline reads head's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/eon-android-build.yml",
+   "line": 429,
+   "text": "unzip -p \"$APK\" assets/public/index.html | grep -qF \"$TREEOPEN\" || { echo \"FAIL: the packaged index does not load the opening screen ($TREEOPEN)\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not unzip's"
+  },
+  {
+   "file": ".github/workflows/forge-desk-1012.yml",
+   "line": 56,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/forge-desk-1013.yml",
+   "line": 71,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/forge-desk-1014.yml",
+   "line": 129,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/forge-desk-1015.yml",
+   "line": 45,
+   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"98\" || { echo \"FAIL: the pack set does not carry 98 json packs\"; exit 1; }",
+   "why": "the pipeline reads wc's status, not test's"
+  },
+  {
+   "file": ".github/workflows/forge-desk-1015.yml",
+   "line": 464,
+   "text": "test -n \"$PACKDIR\" || { echo \"FAIL: no i18n directory anywhere under $RES\"; find \"$RES\" -maxdepth 3 -type d | head -20; exit 1; }",
+   "why": "the pipeline reads head's status, not {'s"
+  },
+  {
+   "file": ".github/workflows/forge-desk-1015.yml",
+   "line": 557,
+   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"98\" || { echo \"FAIL: the pack set does not carry 98 json packs\"; exit 1; }",
+   "why": "the pipeline reads wc's status, not test's"
+  },
+  {
+   "file": ".github/workflows/forge-desk-1015.yml",
+   "line": 619,
+   "text": "test -n \"$PACKDIR\" || { echo \"FAIL: no app/i18n inside $APPDIR\"; find /tmp/sq -maxdepth 3 -type d | head -20; exit 1; }",
+   "why": "the pipeline reads head's status, not {'s"
+  },
+  {
+   "file": ".github/workflows/forge-desk-1015.yml",
+   "line": 93,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/forge-desk-1016.yml",
+   "line": 46,
+   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"98\" || { echo \"FAIL: the pack set does not carry 98 json packs\"; exit 1; }",
+   "why": "the pipeline reads wc's status, not test's"
+  },
+  {
+   "file": ".github/workflows/forge-desk-1016.yml",
+   "line": 465,
+   "text": "test -n \"$PACKDIR\" || { echo \"FAIL: no i18n directory anywhere under $RES\"; find \"$RES\" -maxdepth 3 -type d | head -20; exit 1; }",
+   "why": "the pipeline reads head's status, not {'s"
+  },
+  {
+   "file": ".github/workflows/forge-desk-1016.yml",
+   "line": 558,
+   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"98\" || { echo \"FAIL: the pack set does not carry 98 json packs\"; exit 1; }",
+   "why": "the pipeline reads wc's status, not test's"
+  },
+  {
+   "file": ".github/workflows/forge-desk-1016.yml",
+   "line": 641,
+   "text": "test -n \"$PACKDIR\" || { echo \"FAIL: no app/i18n inside $APPDIR\"; find /tmp/sq -maxdepth 3 -type d | head -20; exit 1; }",
+   "why": "the pipeline reads head's status, not {'s"
+  },
+  {
+   "file": ".github/workflows/forge-desk-1016.yml",
+   "line": 94,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/forge-desktop2.yml",
+   "line": 126,
+   "text": "test -f \"$PAGE\" || { echo \"FAIL: the package carries no app/index.html at $PAGE\"; find \"$RES\" -name index.html | head -5; exit 1; }",
+   "why": "the pipeline reads head's status, not {'s"
+  },
+  {
+   "file": ".github/workflows/forge-desktop2.yml",
+   "line": 91,
+   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"98\" || { echo \"FAIL: the pack set does not carry 98 json packs\"; exit 1; }",
+   "why": "the pipeline reads wc's status, not test's"
+  },
+  {
+   "file": ".github/workflows/forge-mac-1016.yml",
+   "line": 190,
+   "text": "echo \"$F\" | grep -q 'FORGE-macOS-arm64.dmg' || { echo \"FAIL: the mac route does not name the arm64 dmg\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/forge-mac-1016.yml",
+   "line": 87,
+   "text": "echo \"$UP\" | grep -q \"'forge'\" || { echo \"FAIL: the packaged updater does not name the forge product: $UP\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/forge-mac-1017.yml",
+   "line": 215,
+   "text": "echo \"$F\" | grep -q 'FORGE-macOS-arm64.dmg' || { echo \"FAIL: the mac route does not name the arm64 dmg\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/forge-mac-1017.yml",
+   "line": 87,
+   "text": "echo \"$UP\" | grep -q \"'forge'\" || { echo \"FAIL: the packaged updater does not name the forge product: $UP\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/forge-main-source-check.yml",
+   "line": 66,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/forge-web-tree-fresh.yml",
+   "line": 29,
+   "text": "echo \"$LIVE\" | grep -q '\"ok\":true' || { echo \"FAIL: the site is not healthy, so nothing here can be trusted\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/gate-red-reaches-a-person.yml",
+   "line": 128,
+   "text": "| sort -u | head -40 | sed 's/^/- /' || echo \"- the failed log could not be read; open the run above\"",
+   "why": "the pipeline reads sed's status, not ?'s"
+  },
+  {
+   "file": ".github/workflows/ident-desk-2224.yml",
+   "line": 73,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/ident-desktop-release.yml",
+   "line": 260,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/kit-check.yml",
+   "line": 23,
+   "text": "grep -n \"RunPayload\\|/silent\\|--silent\" host/Program.cs | head -6 || echo \"host/Program.cs matched none of RunPayload, /silent, --silent\"",
+   "why": "the pipeline reads head's status, not grep's"
+  },
+  {
+   "file": ".github/workflows/lucid-build-android.yml",
+   "line": 114,
+   "text": "printf '%s' \"$AND_SHA\" | grep -Eq '^[0-9a-f]{64}$' || { echo \"FAIL: the android sha256 in the manifest is not a sha256: '$AND_SHA'\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not printf's"
+  },
+  {
+   "file": ".github/workflows/lucid-build-android.yml",
+   "line": 115,
+   "text": "printf '%s' \"$WEB_SHA\" | grep -Eq '^[0-9a-f]{64}$' || { echo \"FAIL: the web sha256 in the manifest is not a sha256: '$WEB_SHA'\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not printf's"
+  },
+  {
+   "file": ".github/workflows/lucid-build-android.yml",
+   "line": 356,
+   "text": "unzip -p \"$APK\" assets/public/sw.js | grep -qE 'const C = \"' || { echo \"FAIL: the APK carries no bundled web build id\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not unzip's"
+  },
+  {
+   "file": ".github/workflows/lucid-build-android.yml",
+   "line": 357,
+   "text": "unzip -p \"$APK\" assets/public/index.html | grep -q DATUM || { echo \"FAIL: the APK's bundled web does not say DATUM\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not unzip's"
+  },
+  {
+   "file": ".github/workflows/lucid-build-android.yml",
+   "line": 372,
+   "text": "if unzip -p \"$APK\" assets/public/index.html | grep -qi '>AETHON<'; then echo \"FAIL: visible AETHON in the APK's web\"; exit 1; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/lucid-build-android.yml",
+   "line": 72,
+   "text": "printf '%s' \"$t\" | grep -Eq \"$GUARD\" || { echo \"FAIL: the payload guard '$GUARD' does not accept '$t', so it would hide a published payload\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not printf's"
+  },
+  {
+   "file": ".github/workflows/lucid-build-android.yml",
+   "line": 74,
+   "text": "printf '%s' 'prism-payload-v132' | grep -Eq \"$GUARD\" && { echo \"FAIL: the LUCID payload guard accepts a PRISM tag\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not printf's"
+  },
+  {
+   "file": ".github/workflows/lucid-build-android.yml",
+   "line": 75,
+   "text": "printf '%s' 'lucid-payload-788' | grep -Eq \"$GUARD\" && { echo \"FAIL: the payload guard accepts a tag with no -v\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not printf's"
+  },
+  {
+   "file": ".github/workflows/lucid-build-linux.yml",
+   "line": 83,
+   "text": "node tools/release/window-dots.mjs --port 9355 --evidence ev-dots --label LUCID || { echo \"--- app output\"; tail -40 /tmp/lucid-dots.log || true; echo \"--- xvfb\"; ps aux | grep -c '[X]vfb' || true; ex",
+   "why": "the pipeline reads grep's status, not true;'s"
+  },
+  {
+   "file": ".github/workflows/lucid-build-mac.yml",
+   "line": 200,
+   "text": "echo \"$VJ\" | grep -q '\"product\": \"LUCID\"' || { echo \"FAIL: version.json does not name LUCID: $VJ\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/lucid-build-mac.yml",
+   "line": 201,
+   "text": "echo \"$VJ\" | grep -q \"\\\"version\\\": \\\"$APPV\\\"\" || { echo \"FAIL: version.json disagrees with package.json ($APPV): $VJ\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/lucid-control-gate.yml",
+   "line": 158,
+   "text": "| grep -qx \"${{ inputs.tag }}\" || { echo \"FAIL: ${{ inputs.tag }} did not appear in the published list the download worker reads\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not ?'s"
+  },
+  {
+   "file": ".github/workflows/lucid-updater-live.yml",
+   "line": 71,
+   "text": "echo \"$ROUTE\" | grep -q \"\\\"version\\\":\\\"${{ inputs.current }}\\\"\" || { echo \"FAIL: the route does not answer ${{ inputs.current }} yet\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/lucid-updater-live.yml",
+   "line": 74,
+   "text": "grep -E \"app version under test|live route offers\" /tmp/case1.log | head -3 || echo \"no version or route lines in case1.log\"",
+   "why": "the pipeline reads head's status, not grep's"
+  },
+  {
+   "file": ".github/workflows/lucid-updater-live.yml",
+   "line": 89,
+   "text": "grep -E \"app version under test|live route offers\" /tmp/case2.log | head -3 || echo \"no version or route lines in case2.log\"",
+   "why": "the pipeline reads head's status, not grep's"
+  },
+  {
+   "file": ".github/workflows/nur-android.yml",
+   "line": 359,
+   "text": "unzip -l \"$APK\" | grep -q 'assets/www/index.html' || { echo \"FAIL: the page is not in the APK\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not unzip's"
+  },
+  {
+   "file": ".github/workflows/nur-android.yml",
+   "line": 388,
+   "text": "unzip -p \"$APK\" assets/www/index.html | grep -q \"<meta name=\\\"build\\\" content=\\\"$S\\\">\" || { echo \"FAIL: the page inside the APK does not carry the stamp $S\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not unzip's"
+  },
+  {
+   "file": ".github/workflows/nur-android.yml",
+   "line": 407,
+   "text": "if [ -n \"$APK\" ]; then unzip -l \"$APK\" | grep 'assets/www/data/hd/' | head -14; else echo \"  no APK in the workspace\"; fi",
+   "why": "the pipeline reads head's status, not if's"
+  },
+  {
+   "file": ".github/workflows/orion-android.yml",
+   "line": 968,
+   "text": "if ! curl -fsS \"https://datum-dl.pages.dev/versions.json?cb=$RANDOM\" | grep -q '\"advertised\"'; then",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/prism-android-1051-gate.yml",
+   "line": 39,
+   "text": "if strings dex/classes*.dex | grep -q 'datum-dl.aethongroup.workers.dev'; then echo 'the dead update host (datum-dl) is still in the app'; exit 1; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/prism-android-1052-gate.yml",
+   "line": 39,
+   "text": "if strings dex/classes*.dex | grep -q 'datum-dl.aethongroup.workers.dev'; then echo 'the dead update host (datum-dl) is still in the app'; exit 1; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/prism-android-1060-gate.yml",
+   "line": 31,
+   "text": "$BT/aapt dump badging PRISM-Android.apk | grep -q \"application-label:'PRISM'\" || { echo \"FAIL: install name is not PRISM\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not $BT/aapt's"
+  },
+  {
+   "file": ".github/workflows/prism-android-1060-gate.yml",
+   "line": 32,
+   "text": "if $BT/aapt dump xmltree --file AndroidManifest.xml PRISM-Android.apk | grep -qi debuggable; then echo \"FAIL: the published APK is debuggable\"; exit 1; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/prism-android-1060-gate.yml",
+   "line": 33,
+   "text": "$BT/apksigner verify --print-certs PRISM-Android.apk | grep -q 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' || { echo \"FAIL: the APK is not signed with the established PRISM key\"",
+   "why": "the pipeline reads grep's status, not $BT/apksigner's"
+  },
+  {
+   "file": ".github/workflows/prism-apk-1051.yml",
+   "line": 28,
+   "text": "if $BT/aapt2 dump badging pa1051/PRISM-Android-1.0.51.apk | grep -q 'application-debuggable'; then echo \"FAIL: published APK is debuggable\"; exit 1; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/prism-apk-1051.yml",
+   "line": 31,
+   "text": "unzip -l pa1051/PRISM-Android-1.0.51.apk | grep -q 'assets/prism-intro.mp4' || { echo 'FAIL: opening film missing'; exit 1; }",
+   "why": "the pipeline reads grep's status, not unzip's"
+  },
+  {
+   "file": ".github/workflows/prism-build-android.yml",
+   "line": 149,
+   "text": "test -n \"$ENTRY\" || { echo \"FAIL: the payload carries no app/index.html\"; find /tmp/pl -maxdepth 3 | head -30; exit 1; }",
+   "why": "the pipeline reads head's status, not {'s"
+  },
+  {
+   "file": ".github/workflows/prism-build-android.yml",
+   "line": 370,
+   "text": "if \"$AAPT\" dump xmltree --file AndroidManifest.xml \"$APK\" | grep -qi debuggable; then echo \"FAIL: the release APK is debuggable\"; exit 1; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/prism-build-android.yml",
+   "line": 372,
+   "text": "\"$AAPT\" dump xmltree --file AndroidManifest.xml \"$APK\" | grep -q 'aethonprism' || { echo \"FAIL: the APK does not register aethonprism://\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not \"$AAPT\"'s"
+  },
+  {
+   "file": ".github/workflows/prism-build-desktop.yml",
+   "line": 382,
+   "text": "test \"$_lines\" = \"$(ls out | grep -vc '^SHA256SUMS.txt$')\" || {",
+   "why": "the pipeline reads grep's status, not test's"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1042.yml",
+   "line": 58,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1043.yml",
+   "line": 58,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1044.yml",
+   "line": 58,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1045.yml",
+   "line": 58,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1047.yml",
+   "line": 58,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1048.yml",
+   "line": 58,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1054.yml",
+   "line": 66,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1055.yml",
+   "line": 69,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1060.yml",
+   "line": 141,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png ../work/app/icon-512.png 2>/dev/null || true) | head -1); test -n \"$PNG\" || {",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1060.yml",
+   "line": 445,
+   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"96\" || { echo \"FAIL: payload does not carry 96 json packs\"; exit 1; }",
+   "why": "the pipeline reads wc's status, not test's"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1060.yml",
+   "line": 446,
+   "text": "test \"$(ls work/app/i18n/*.js | wc -l)\" = \"96\" || { echo \"FAIL: payload does not carry 96 js packs\"; exit 1; }",
+   "why": "the pipeline reads wc's status, not test's"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1060.yml",
+   "line": 499,
+   "text": "if [ -n \"$APPDIR\" ]; then chmod +x \"$APPDIR\"; rm -rf /tmp/sq && mkdir /tmp/sq && (cd /tmp/sq && \"$OLDPWD/$APPDIR\" --appimage-extract >/dev/null 2>&1); ASAR=$(find /tmp/sq -name app.asar | head -1); fi",
+   "why": "the pipeline reads head's status, not if's"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1060.yml",
+   "line": 72,
+   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"96\" || { echo \"FAIL: payload does not carry 96 json packs\"; exit 1; }",
+   "why": "the pipeline reads wc's status, not test's"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1060.yml",
+   "line": 73,
+   "text": "test \"$(ls work/app/i18n/*.js | wc -l)\" = \"96\" || { echo \"FAIL: payload does not carry 96 js packs\"; exit 1; }",
+   "why": "the pipeline reads wc's status, not test's"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1061.yml",
+   "line": 142,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png ../work/app/icon-512.png 2>/dev/null || true) | head -1); test -n \"$PNG\" || {",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1061.yml",
+   "line": 446,
+   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"96\" || { echo \"FAIL: payload does not carry 96 json packs\"; exit 1; }",
+   "why": "the pipeline reads wc's status, not test's"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1061.yml",
+   "line": 447,
+   "text": "test \"$(ls work/app/i18n/*.js | wc -l)\" = \"96\" || { echo \"FAIL: payload does not carry 96 js packs\"; exit 1; }",
+   "why": "the pipeline reads wc's status, not test's"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1061.yml",
+   "line": 500,
+   "text": "if [ -n \"$APPDIR\" ]; then chmod +x \"$APPDIR\"; rm -rf /tmp/sq && mkdir /tmp/sq && (cd /tmp/sq && \"$OLDPWD/$APPDIR\" --appimage-extract >/dev/null 2>&1); ASAR=$(find /tmp/sq -name app.asar | head -1); fi",
+   "why": "the pipeline reads head's status, not if's"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1061.yml",
+   "line": 73,
+   "text": "test \"$(ls work/app/i18n/*.json | wc -l)\" = \"96\" || { echo \"FAIL: payload does not carry 96 json packs\"; exit 1; }",
+   "why": "the pipeline reads wc's status, not test's"
+  },
+  {
+   "file": ".github/workflows/prism-desk-1061.yml",
+   "line": 74,
+   "text": "test \"$(ls work/app/i18n/*.js | wc -l)\" = \"96\" || { echo \"FAIL: payload does not carry 96 js packs\"; exit 1; }",
+   "why": "the pipeline reads wc's status, not test's"
+  },
+  {
+   "file": ".github/workflows/prism-main-source-check.yml",
+   "line": 55,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-215.yml",
+   "line": 51,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-216.yml",
+   "line": 51,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-220.yml",
+   "line": 51,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-221.yml",
+   "line": 57,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-222.yml",
+   "line": 57,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-223.yml",
+   "line": 57,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-224.yml",
+   "line": 516,
+   "text": "echo \"$ASSETS\" | grep -qx \"${{ matrix.p }}-Setup.exe\" || { echo \"FAIL: release ${{ matrix.tag }} is missing ${{ matrix.p }}-Setup.exe\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/sentrix-224.yml",
+   "line": 517,
+   "text": "echo \"$ASSETS\" | grep -q '\\.AppImage$' || { echo \"FAIL: release ${{ matrix.tag }} has no AppImage\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/sentrix-224.yml",
+   "line": 518,
+   "text": "echo \"$ASSETS\" | grep -q '\\.deb$' || { echo \"FAIL: release ${{ matrix.tag }} has no deb\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/sentrix-224.yml",
+   "line": 57,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-225.yml",
+   "line": 531,
+   "text": "echo \"$ASSETS\" | grep -qx \"${{ matrix.p }}-Setup.exe\" || { echo \"FAIL: release ${{ matrix.tag }} is missing ${{ matrix.p }}-Setup.exe\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/sentrix-225.yml",
+   "line": 532,
+   "text": "echo \"$ASSETS\" | grep -q '\\.AppImage$' || { echo \"FAIL: release ${{ matrix.tag }} has no AppImage\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/sentrix-225.yml",
+   "line": 533,
+   "text": "echo \"$ASSETS\" | grep -q '\\.deb$' || { echo \"FAIL: release ${{ matrix.tag }} has no deb\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/sentrix-225.yml",
+   "line": 57,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-226.yml",
+   "line": 531,
+   "text": "echo \"$ASSETS\" | grep -qx \"${{ matrix.p }}-Setup.exe\" || { echo \"FAIL: release ${{ matrix.tag }} is missing ${{ matrix.p }}-Setup.exe\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/sentrix-226.yml",
+   "line": 532,
+   "text": "echo \"$ASSETS\" | grep -q '\\.AppImage$' || { echo \"FAIL: release ${{ matrix.tag }} has no AppImage\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/sentrix-226.yml",
+   "line": 533,
+   "text": "echo \"$ASSETS\" | grep -q '\\.deb$' || { echo \"FAIL: release ${{ matrix.tag }} has no deb\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/sentrix-226.yml",
+   "line": 57,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-227.yml",
+   "line": 57,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-227.yml",
+   "line": 603,
+   "text": "if git ls-remote --tags origin \"refs/tags/${{ matrix.tag }}\" | grep -q .; then echo \"FAIL: tag ${{ matrix.tag }} already exists; refusing to publish over it.\"; exit 1; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/sentrix-227.yml",
+   "line": 608,
+   "text": "echo \"$ASSETS\" | grep -qx \"${{ matrix.p }}-Setup.exe\" || { echo \"FAIL: release ${{ matrix.tag }} is missing ${{ matrix.p }}-Setup.exe\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/sentrix-227.yml",
+   "line": 609,
+   "text": "echo \"$ASSETS\" | grep -q '\\.AppImage$' || { echo \"FAIL: release ${{ matrix.tag }} has no AppImage\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/sentrix-227.yml",
+   "line": 610,
+   "text": "echo \"$ASSETS\" | grep -q '\\.deb$' || { echo \"FAIL: release ${{ matrix.tag }} has no deb\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/sentrix-228.yml",
+   "line": 57,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-228.yml",
+   "line": 619,
+   "text": "if git ls-remote --tags origin \"refs/tags/${{ matrix.tag }}\" | grep -q .; then echo \"FAIL: tag ${{ matrix.tag }} already exists; refusing to publish over it.\"; exit 1; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/sentrix-228.yml",
+   "line": 624,
+   "text": "echo \"$ASSETS\" | grep -qx \"${{ matrix.p }}-Setup.exe\" || { echo \"FAIL: release ${{ matrix.tag }} is missing ${{ matrix.p }}-Setup.exe\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/sentrix-228.yml",
+   "line": 625,
+   "text": "echo \"$ASSETS\" | grep -q '\\.AppImage$' || { echo \"FAIL: release ${{ matrix.tag }} has no AppImage\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/sentrix-228.yml",
+   "line": 626,
+   "text": "echo \"$ASSETS\" | grep -q '\\.deb$' || { echo \"FAIL: release ${{ matrix.tag }} has no deb\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not echo's"
+  },
+  {
+   "file": ".github/workflows/sentrix-desk-213.yml",
+   "line": 51,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-desk-214.yml",
+   "line": 51,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-desk-2210.yml",
+   "line": 51,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-desk-2211.yml",
+   "line": 54,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-desk-2212.yml",
+   "line": 54,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-desk-2213.yml",
+   "line": 59,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-desk-2216.yml",
+   "line": 74,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-desk-229.yml",
+   "line": 51,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-2210.yml",
+   "line": 176,
+   "text": "if git ls-remote --tags origin \"refs/tags/sentrix-mac-v2.2.10\" | grep -q .; then echo \"FAIL: tag sentrix-mac-v2.2.10 already exists; refusing to publish over it.\"; exit 1; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-2210.yml",
+   "line": 181,
+   "text": "for f in Sentrix-macOS-arm64.dmg Sentrix-macOS-x64.dmg Sentrix-macOS-arm64.dmg.sha256 Sentrix-macOS-x64.dmg.sha256; do echo \"$ASSETS\" | grep -qx \"$f\" || { echo \"FAIL: release sentrix-mac-v2.2.10 is mi",
+   "why": "the pipeline reads grep's status, not for's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-2211.yml",
+   "line": 179,
+   "text": "if git ls-remote --tags origin \"refs/tags/sentrix-mac-v2.2.11\" | grep -q .; then echo \"FAIL: tag sentrix-mac-v2.2.11 already exists; refusing to publish over it.\"; exit 1; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-2211.yml",
+   "line": 184,
+   "text": "for f in Sentrix-macOS-arm64.dmg Sentrix-macOS-x64.dmg Sentrix-macOS-arm64.dmg.sha256 Sentrix-macOS-x64.dmg.sha256; do echo \"$ASSETS\" | grep -qx \"$f\" || { echo \"FAIL: release sentrix-mac-v2.2.11 is mi",
+   "why": "the pipeline reads grep's status, not for's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-2212.yml",
+   "line": 179,
+   "text": "if git ls-remote --tags origin \"refs/tags/sentrix-mac-v2.2.12\" | grep -q .; then echo \"FAIL: tag sentrix-mac-v2.2.12 already exists; refusing to publish over it.\"; exit 1; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-2212.yml",
+   "line": 184,
+   "text": "for f in Sentrix-macOS-arm64.dmg Sentrix-macOS-x64.dmg Sentrix-macOS-arm64.dmg.sha256 Sentrix-macOS-x64.dmg.sha256; do echo \"$ASSETS\" | grep -qx \"$f\" || { echo \"FAIL: release sentrix-mac-v2.2.12 is mi",
+   "why": "the pipeline reads grep's status, not for's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-2213.yml",
+   "line": 179,
+   "text": "if git ls-remote --tags origin \"refs/tags/sentrix-mac-v2.2.13\" | grep -q .; then echo \"FAIL: tag sentrix-mac-v2.2.13 already exists; refusing to publish over it.\"; exit 1; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-2213.yml",
+   "line": 184,
+   "text": "for f in Sentrix-macOS-arm64.dmg Sentrix-macOS-x64.dmg Sentrix-macOS-arm64.dmg.sha256 Sentrix-macOS-x64.dmg.sha256; do echo \"$ASSETS\" | grep -qx \"$f\" || { echo \"FAIL: release sentrix-mac-v2.2.13 is mi",
+   "why": "the pipeline reads grep's status, not for's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-2216.yml",
+   "line": 183,
+   "text": "if git ls-remote --tags origin \"refs/tags/sentrix-mac-v2.2.16\" | grep -q .; then echo \"FAIL: tag sentrix-mac-v2.2.16 already exists; refusing to publish over it.\"; exit 1; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-2216.yml",
+   "line": 188,
+   "text": "for f in IDENT-macOS-arm64.dmg IDENT-macOS-x64.dmg IDENT-macOS-arm64.dmg.sha256 IDENT-macOS-x64.dmg.sha256; do echo \"$ASSETS\" | grep -qx \"$f\" || { echo \"FAIL: release sentrix-mac-v2.2.16 is missing $f",
+   "why": "the pipeline reads grep's status, not for's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-224.yml",
+   "line": 180,
+   "text": "for f in Sentrix-macOS-arm64.dmg Sentrix-macOS-x64.dmg Sentrix-macOS-arm64.dmg.sha256 Sentrix-macOS-x64.dmg.sha256; do echo \"$ASSETS\" | grep -qx \"$f\" || { echo \"FAIL: release sentrix-mac-v2.2.4 is mis",
+   "why": "the pipeline reads grep's status, not for's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-225.yml",
+   "line": 180,
+   "text": "for f in Sentrix-macOS-arm64.dmg Sentrix-macOS-x64.dmg Sentrix-macOS-arm64.dmg.sha256 Sentrix-macOS-x64.dmg.sha256; do echo \"$ASSETS\" | grep -qx \"$f\" || { echo \"FAIL: release sentrix-mac-v2.2.5 is mis",
+   "why": "the pipeline reads grep's status, not for's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-226.yml",
+   "line": 180,
+   "text": "for f in Sentrix-macOS-arm64.dmg Sentrix-macOS-x64.dmg Sentrix-macOS-arm64.dmg.sha256 Sentrix-macOS-x64.dmg.sha256; do echo \"$ASSETS\" | grep -qx \"$f\" || { echo \"FAIL: release sentrix-mac-v2.2.6 is mis",
+   "why": "the pipeline reads grep's status, not for's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-227.yml",
+   "line": 176,
+   "text": "if git ls-remote --tags origin \"refs/tags/sentrix-mac-v2.2.7\" | grep -q .; then echo \"FAIL: tag sentrix-mac-v2.2.7 already exists; refusing to publish over it.\"; exit 1; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-227.yml",
+   "line": 181,
+   "text": "for f in Sentrix-macOS-arm64.dmg Sentrix-macOS-x64.dmg Sentrix-macOS-arm64.dmg.sha256 Sentrix-macOS-x64.dmg.sha256; do echo \"$ASSETS\" | grep -qx \"$f\" || { echo \"FAIL: release sentrix-mac-v2.2.7 is mis",
+   "why": "the pipeline reads grep's status, not for's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-228.yml",
+   "line": 176,
+   "text": "if git ls-remote --tags origin \"refs/tags/sentrix-mac-v2.2.8\" | grep -q .; then echo \"FAIL: tag sentrix-mac-v2.2.8 already exists; refusing to publish over it.\"; exit 1; fi",
+   "why": "the pipeline reads grep's status, not if's"
+  },
+  {
+   "file": ".github/workflows/sentrix-mac-228.yml",
+   "line": 181,
+   "text": "for f in Sentrix-macOS-arm64.dmg Sentrix-macOS-x64.dmg Sentrix-macOS-arm64.dmg.sha256 Sentrix-macOS-x64.dmg.sha256; do echo \"$ASSETS\" | grep -qx \"$f\" || { echo \"FAIL: release sentrix-mac-v2.2.8 is mis",
+   "why": "the pipeline reads grep's status, not for's"
+  },
+  {
+   "file": ".github/workflows/sentrix-win-221-preview.yml",
+   "line": 51,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/stash-build.yml",
+   "line": 60,
+   "text": "\"$HOME/sdk/jdk-17/bin/javac\" -version 2>&1 | grep -q '17\\.' || { echo \"FAIL: the JDK build.sh will use is not 17\"; exit 1; }",
+   "why": "the pipeline reads grep's status, not \"$HOME/sdk/jdk-17/bin/javac\"'s"
+  },
+  {
+   "file": ".github/workflows/styled-eon-1100.yml",
+   "line": 54,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/styled-eon-1110.yml",
+   "line": 54,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/styled-eon-1111.yml",
+   "line": 59,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/styled-eon-191.yml",
+   "line": 54,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/styled-eon-192.yml",
+   "line": 54,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/styled-eon-193.yml",
+   "line": 54,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/styled-lucid-sentrix.yml",
+   "line": 54,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/styled-sentrix-210.yml",
+   "line": 51,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/styled-sentrix-211.yml",
+   "line": 51,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  },
+  {
+   "file": ".github/workflows/styled-sentrix-212.yml",
+   "line": 51,
+   "text": "if [ -n \"$ICO\" ]; then cp \"$ICO\" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo \"making app.ico from $PNG\"; python -m p",
+   "why": "the pipeline reads head's status, not true)'s"
+  }
+ ]
+}

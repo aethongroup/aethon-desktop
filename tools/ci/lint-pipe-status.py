@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""lint-pipe-status.py - a pipeline's exit status is its last command's, and the last command is usually the
+one nobody cares about.
+
+On 10 Dec the row that proves the Al-Mahdi APK is signed read the signature as
+`"$APKSIGNER" verify --print-certs -v "$APK" | tee /tmp/certs.txt`. Under `set -e` alone that returns tee's
+status, so the check could not fail the row. `set -e; false | tee f` reaches the end and exits 0.
+
+The same shape covers every stage that swallows a status: tee, head, tail, wc, grep -q, cat, sort, uniq. A
+gate that reads `aapt2 dump ... | head` cannot tell a dump that worked from one that failed, and a gate that
+reads `ls ... | wc -l` cannot tell an empty directory from a missing one.
+
+What this finds: inside a workflow `run:` block that does not set pipefail, a pipeline whose last stage is one
+of those commands, where the pipeline is used as a check - it carries `||`, or it sits in an `if`, or the block
+sets -e (so its status is meant to stop the step).
+
+Two endings, from tools/gate/codes.json: 0 nothing new, 1 a finding that is not in the baseline, 3 the files
+could not be read. The baseline may only shrink: a frozen finding that has gone is reported, so the list cannot
+rot into a wall of things nobody is fixing.
+
+  python3 tools/ci/lint-pipe-status.py            # check against the baseline
+  python3 tools/ci/lint-pipe-status.py --write    # rewrite the baseline from what is there now
+"""
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+BASE = os.path.join(ROOT, 'tools', 'ci', 'pipe-status-baseline.json')
+MASKING = ('tee', 'head', 'tail', 'wc', 'grep', 'cat', 'sort', 'uniq', 'awk', 'sed')
+PASS, FAIL, COULD_NOT_RUN = 0, 1, 3
+
+
+def run_blocks(path):
+    """Yield (start_line, block_text) for each `run: |` block, keeping the line the block starts on so a
+    finding names a line a person can open."""
+    with open(path, encoding='utf-8') as f:
+        lines = f.read().split('\n')
+    i = 0
+    while i < len(lines):
+        m = re.match(r'^(\s*)run:\s*\|\s*$', lines[i])
+        if not m:
+            i += 1
+            continue
+        indent = len(m.group(1))
+        start = i + 1
+        j = i + 1
+        body = []
+        while j < len(lines):
+            line = lines[j]
+            if line.strip() and (len(line) - len(line.lstrip())) <= indent:
+                break
+            body.append(line)
+            j += 1
+        yield start + 1, '\n'.join(body)
+        i = j
+
+
+def findings_in(path):
+    rel = os.path.relpath(path, ROOT)
+    out = []
+    for start, block in run_blocks(path):
+        if re.search(r'set\s+-\w*o\s+pipefail|set\s+-o\s+pipefail|pipefail', block):
+            continue
+        if not re.search(r'set\s+-e|set\s+-[a-z]*e', block):
+            continue
+        for n, line in enumerate(block.split('\n')):
+            stripped = line.strip()
+            if stripped.startswith('#') or '|' not in stripped:
+                continue
+            # every stage of every pipeline on the line
+            for pipe in re.split(r'\|\|', stripped):
+                stages = [s.strip() for s in pipe.split('|')]
+                if len(stages) < 2:
+                    continue
+                last = stages[-1].split()[0] if stages[-1].split() else ''
+                if os.path.basename(last) not in MASKING:
+                    continue
+                # `|| true` is a deliberate swallow and it is visible in the line, so it is not a
+                # finding here - the finding is a pipeline whose status decides something. Counting the
+                # deliberate ones would turn the baseline into an amnesty, which is the thing a frozen
+                # list becomes when it stops meaning "this is a defect we know about".
+                if re.search(r'\|\|\s*(true|:)\s*(#.*)?$', stripped):
+                    continue
+                used_as_check = bool(re.search(r'\|\|\s*(exit|\{|echo)', stripped)) or stripped.startswith('if ') or bool(re.search(r'&&\s*(exit|\{)', stripped))
+                if not used_as_check:
+                    continue
+                out.append({'file': rel, 'line': start + n, 'text': stripped[:200],
+                            'why': 'the pipeline reads %s\'s status, not %s\'s' % (os.path.basename(last), stages[0].split()[0] if stages[0].split() else '?')})
+                break
+    return out
+
+
+def main(argv):
+    workflows = os.path.join(ROOT, '.github', 'workflows')
+    if not os.path.isdir(workflows):
+        print('COULD-NOT-RUN: no .github/workflows here, so no pipeline was read')
+        return COULD_NOT_RUN
+    found = []
+    for name in sorted(os.listdir(workflows)):
+        if name.endswith(('.yml', '.yaml')):
+            found.extend(findings_in(os.path.join(workflows, name)))
+    key = lambda f: '%s:%d' % (f['file'], f['line'])
+    current = {key(f): f for f in found}
+
+    if '--write' in argv:
+        json.dump({'note': 'Frozen findings for lint-pipe-status.py. This list may only shrink.',
+                   'findings': [current[k] for k in sorted(current)]},
+                  open(BASE, 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
+        print('wrote %d frozen finding(s) to %s' % (len(current), os.path.relpath(BASE, ROOT)))
+        return PASS
+
+    if not os.path.isfile(BASE):
+        print('COULD-NOT-RUN: the baseline %s is missing, so nothing was compared' % os.path.relpath(BASE, ROOT))
+        return COULD_NOT_RUN
+    frozen = {key(f): f for f in json.load(open(BASE, encoding='utf-8'))['findings']}
+    new = [current[k] for k in sorted(current) if k not in frozen]
+    gone = [frozen[k] for k in sorted(frozen) if k not in current]
+    for f in new:
+        print('NEW   %s:%d  %s\n      %s' % (f['file'], f['line'], f['why'], f['text']))
+    for f in gone:
+        print('GONE  %s:%d  a frozen finding is no longer there - remove it from the baseline so the list keeps shrinking' % (f['file'], f['line']))
+    if new or gone:
+        print('RESULT: FAIL - %d new, %d stale, %d frozen' % (len(new), len(gone), len(frozen)))
+        return FAIL
+    print('RESULT: PASS - %d frozen finding(s), none new, none stale. A pipeline whose status is used as a verdict names the command it is reading, or the step sets pipefail.' % len(frozen))
+    return PASS
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
