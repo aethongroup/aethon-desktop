@@ -144,8 +144,21 @@ jobs:
           for f in dist/*.dmg; do shasum -a 256 "$f" | sed 's#  dist/#  #' > "../$(basename "$f").sha256"; done
           cat ../*.dmg.sha256
           cp dist/*.dmg ../
-          ("dist/mac/LUCID.app/Contents/MacOS/LUCID" --remote-debugging-port=9333 --no-sandbox --disable-gpu > ../../app.log 2>&1 &)
-          for i in $(seq 1 40); do curl -s http://127.0.0.1:9333/json > ../../targets.json && grep -q 'index.html' ../../targets.json && break; sleep 2; done
+          # Which bundle to launch is a fact about the runner, not a preference. This job builds an x64
+          # and an arm64 dmg; run 48676144305 launched dist/mac (x64) unconditionally and got a process
+          # that stayed alive 85s, wrote 0 bytes to app.log and never opened port 9333. A bundle behind a
+          # translation layer is one of the two shapes that produces that, and the other is a main process
+          # genuinely blocked - so launch the native bundle and turn Electron's own logging on, which is
+          # what makes an empty log a fact with a name instead of a silence.
+          RUNARCH="$(uname -m)"
+          if [ "$RUNARCH" = "arm64" ]; then BUNDLE=dist/mac-arm64/LUCID.app; else BUNDLE=dist/mac/LUCID.app; fi
+          echo "runner arch: $RUNARCH; launching $BUNDLE"
+          test -d "$BUNDLE" || { echo "FAIL: no bundle at $BUNDLE for this runner arch ($RUNARCH)"; exit 1; }
+          (ELECTRON_ENABLE_LOGGING=1 "$BUNDLE/Contents/MacOS/LUCID" --remote-debugging-port=9333 --no-sandbox --disable-gpu --enable-logging > ../../app.log 2>&1 &)
+          for i in $(seq 1 40); do curl -s http://127.0.0.1:9333/json > ../../targets.json 2>/dev/null && grep -q 'index.html' ../../targets.json && break; sleep 2; done
+          if ! grep -q 'index.html' ../../targets.json 2>/dev/null; then
+            echo "no debuggable window: app.log $(wc -c < ../../app.log | tr -d ' ') bytes, targets.json $(wc -c < ../../targets.json 2>/dev/null | tr -d ' ') bytes, listeners on 9333: $(lsof -nP -iTCP:9333 -sTCP:LISTEN 2>/dev/null | tail -n +2 | wc -l | tr -d ' ')"
+          fi
           # The DIAG has to answer "it launched and wrote nothing" as well as "it crashed": stderr is already
           # merged into app.log, so an empty app.log with a live process is a different fact from a dead one.
           # Print the process state, the quarantine attribute, the signature verdict and the crash report body,
