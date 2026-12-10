@@ -127,6 +127,14 @@
    "back_translation": "OK",
    "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
+  },
+  "Recording finished but could not be added": {
+   "source": "fallback",
+   "route": "none",
+   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
+   "back_translation": "",
+   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
+   "at": "2026-12-10"
   }
  },
  "be": {
@@ -735,6 +743,14 @@
    "back_translation": "N/A",
    "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
+  },
+  "Recording finished but could not be added": {
+   "source": "fallback",
+   "route": "none",
+   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
+   "back_translation": "",
+   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
+   "at": "2026-12-10"
   }
  },
  "es": {
@@ -884,6 +900,14 @@
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
    "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "Recording finished but could not be added": {
+   "source": "fallback",
+   "route": "none",
+   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
+   "back_translation": "",
+   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
    "at": "2026-12-10"
   }
  },
@@ -1340,6 +1364,14 @@
    "model": "translate.googleapis.com",
    "back_translation": "OK",
    "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "Recording finished but could not be added": {
+   "source": "fallback",
+   "route": "none",
+   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
+   "back_translation": "",
+   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
    "at": "2026-12-10"
   }
  },
@@ -2179,6 +2211,14 @@
    "back_translation": "OK",
    "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
+  },
+  "Recording finished but could not be added": {
+   "source": "fallback",
+   "route": "none",
+   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
+   "back_translation": "",
+   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
+   "at": "2026-12-10"
   }
  },
  "ky": {
@@ -2218,6 +2258,14 @@
    "model": "translate.googleapis.com",
    "back_translation": "CHECK",
    "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "Recording finished but could not be added": {
+   "source": "fallback",
+   "route": "none",
+   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
+   "back_translation": "",
+   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
    "at": "2026-12-10"
   }
  },
@@ -2266,6 +2314,14 @@
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
    "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "Recording finished but could not be added": {
+   "source": "fallback",
+   "route": "none",
+   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
+   "back_translation": "",
+   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
    "at": "2026-12-10"
   }
  },
@@ -2374,6 +2430,14 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "back-translation lost the meaning: thanks",
+   "at": "2026-12-10"
+  },
+  "Recording finished but could not be added": {
+   "source": "fallback",
+   "route": "none",
+   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
+   "back_translation": "",
+   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
    "at": "2026-12-10"
   }
  },
@@ -2825,6 +2889,14 @@
    "back_translation": "OK",
    "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
+  },
+  "Recording finished but could not be added": {
+   "source": "fallback",
+   "route": "none",
+   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
+   "back_translation": "",
+   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
+   "at": "2026-12-10"
   }
  },
  "my": {
@@ -3058,6 +3130,14 @@
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
    "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "Recording finished but could not be added": {
+   "source": "fallback",
+   "route": "none",
+   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
+   "back_translation": "",
+   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
    "at": "2026-12-10"
   }
  },
@@ -3399,6 +3479,14 @@
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
    "at": "2026-12-10"
+  },
+  "Recording finished but could not be added": {
+   "source": "fallback",
+   "route": "none",
+   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
+   "back_translation": "",
+   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
+   "at": "2026-12-10"
   }
  },
  "sd": {
@@ -3655,6 +3743,14 @@
    "back_translation": "N/A",
    "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
+  },
+  "Recording finished but could not be added": {
+   "source": "fallback",
+   "route": "none",
+   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
+   "back_translation": "",
+   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
+   "at": "2026-12-10"
   }
  },
  "sn": {
@@ -3734,6 +3830,14 @@
    "model": "translate.googleapis.com",
    "back_translation": "OK",
    "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
+   "at": "2026-12-10"
+  },
+  "Recording finished but could not be added": {
+   "source": "fallback",
+   "route": "none",
+   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
+   "back_translation": "",
+   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
    "at": "2026-12-10"
   }
  },
@@ -4077,6 +4181,14 @@
    "back_translation": "N/A",
    "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
    "at": "2026-12-10"
+  },
+  "Recording finished but could not be added": {
+   "source": "fallback",
+   "route": "none",
+   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
+   "back_translation": "",
+   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
+   "at": "2026-12-10"
   }
  },
  "tg": {
@@ -4108,6 +4220,14 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
+   "at": "2026-12-10"
+  },
+  "Recording finished but could not be added": {
+   "source": "fallback",
+   "route": "none",
+   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
+   "back_translation": "",
+   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
    "at": "2026-12-10"
   }
  },
@@ -4611,6 +4731,14 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Tracking the phone.",
    "at": "2026-12-10"
+  },
+  "Recording finished but could not be added": {
+   "source": "fallback",
+   "route": "none",
+   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
+   "back_translation": "",
+   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
+   "at": "2026-12-10"
   }
  },
  "zh-TW": {
@@ -4654,6 +4782,14 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Tracking the phone.",
+   "at": "2026-12-10"
+  },
+  "Recording finished but could not be added": {
+   "source": "fallback",
+   "route": "none",
+   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
+   "back_translation": "",
+   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
    "at": "2026-12-10"
   }
  },
