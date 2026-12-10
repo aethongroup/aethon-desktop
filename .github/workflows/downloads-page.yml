@@ -33,6 +33,14 @@ on:
     # deliberately not wired to dispatch this: an alarm that mutates the thing it watches makes a red
     # harder to read, and if the regeneration is itself broken the result is a loop instead of a signal.
     - cron: '37 3 * * *'
+    # The sweep, every 30 minutes, and it is not a second full rebuild. The page is what every install
+    # link points at, and on 10 Dec it stood stale for an hour after two generations died on GitHub 504s
+    # and the only thing that moved it was another commit landing; a daily clock means up to twelve hours
+    # of a stale public page. The sweep reads the live build.json and the newest successful generation
+    # and stops right there when they are the same commit - no release listing, no generation, no deploy.
+    # Only when the live generation is older does it fall through to the normal path, where the feed
+    # comparison below still decides whether anything deploys.
+    - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       skip_deploy:
@@ -117,7 +125,31 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Sweep - is the live generation older than the newest successful one?
+        id: sweep
+        # Only the 30-minute sweep takes this path. A release, a dispatch and the daily clock all have
+        # work to do regardless, and the daily clock in particular exists to notice a release that was
+        # pulled, which never changes the feed.
+        if: github.event.schedule == '*/30 * * * *'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          live=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
+            | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+          newest=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=20&status=success" \
+            --jq '[.workflow_runs[] | select(.head_branch == "main")] | .[0].head_sha // ""' 2>/dev/null || true)
+          echo "live generation: ${live:-an unreadable build.json}; newest successful generation: ${newest:-unknown}"
+          if [ -n "$live" ] && [ -n "$newest" ] && [ "$live" = "$newest" ]; then
+            echo "the edge already serves the newest successful generation, so there is nothing to deploy: the sweep stops here and reads no release list"
+            echo "behind=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "the live generation is not the newest successful one, so this sweep generates and lets the comparison below decide"
+            echo "behind=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Generate the feed without touching a single download link
+        if: steps.sweep.outputs.behind != 'false'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # The decide probe: it answers "is the live feed behind" and the deploy job below regenerates with
@@ -126,6 +158,7 @@ jobs:
 
       - name: Is the live feed behind this one?
         id: cmp
+        if: steps.sweep.outputs.behind != 'false'
         run: |
           set -euo pipefail
           # Compare what a visitor actually downloads, not the feed's provenance. `generated` is a
@@ -176,7 +209,11 @@ jobs:
           # Three runs have work to do even when nothing moved: the daily clock (its job is to notice a
           # release that was pulled, which never changes the feed), a run asked to serve a candidate
           # pin, and a run asked to deploy nothing and only prove the generation.
-          if [ "${{ github.event_name }}" = "schedule" ]; then run=true; fi
+          # The daily clock does work even when nothing moved: its job is to notice a release that was
+          # pulled, which never changes the feed. The 30-minute sweep gets no such treatment - it has
+          # already established that the live generation is behind, so the comparison above decides, and
+          # a sweep that finds the feed identical deploys nothing.
+          if [ "${{ github.event.schedule }}" = "37 3 * * *" ]; then run=true; fi
           if [ -n "${{ inputs.pin }}" ]; then run=true; fi
           if [ "${{ inputs.skip_deploy }}" = "true" ]; then run=true; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
