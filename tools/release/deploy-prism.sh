@@ -11,6 +11,14 @@ bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install gh \
 # publish the file fails here instead of shipping a dead download.
 #
 # Usage: tools/release/deploy-prism.sh v267
+#
+# Exit codes, the fleet rule:
+#   0  pass - the deploy landed and the release behind it published
+#   1  fail - nothing shipped, or the deploy itself did not land
+#   3  could not measure - the run could not establish one of the two outcomes
+#   4  shipped without its release - the site serves this build and the download behind it did not
+#      publish. Not 3: this was measured, and it is the worst of the four because something is live.
+#      Do not redeploy to fix it; rerun prism-web-release.yml for the build.
 # Needs: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the environment, gh authenticated for the repo.
 set -euo pipefail
 B="${1:-}"
@@ -309,5 +317,5 @@ echo "OUTCOME deploy: PASS - $B is live on https://${PROJECT}-axd.pages.dev"
 echo "OUTCOME release: $REL - prism-web-$B"
 if [ "$REL" != "PASS" ]; then
   echo "FAIL: the deploy published $B and the release behind it did not publish, so the site is live with no download behind it. That is not a failed deploy - do not redeploy to fix it. Rerun prism-web-release.yml for $B."
-  exit 3
+  exit 4
 fi
