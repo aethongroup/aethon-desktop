@@ -476,3 +476,29 @@ it, so the header can stay". The list of five came from memory and a narrow grep
 only as good as the list of readers, so the list comes from a grep for the sidecar filename pattern
 across the whole repo (`\.sha256|SHA256SUMS`, every file type, workflows included), never from what
 someone remembers writing.
+
+## A check compares two records of the same kind
+
+If one side of a comparison is derived from bytes, the other side must be derived from bytes too, and by
+the same tool. A commit, a hand-typed number, a version stamped at deploy time and never committed, and a
+version written into a file are four different kinds of record. Comparing any two of them answers a
+question nobody asked.
+
+**The failure it prevents is silent in both directions**: a correct tree refused, and a wrong tree passed,
+and neither looks like a bug in the gate. The first reads as a flaky gate and gets re-run; the second reads
+as a green and never gets looked at again.
+
+LUCID, 10 December. The payload freshness step compared the committed `sw.js` - which carries the id of the
+last commit that touched it, because the deploy stamps the tree inside its own runner and never commits the
+stamp back - against the live site, which serves the id the tree's bytes derive. Both numbers were real,
+they described different things, and the gate refused a correct tree. The fix was not a looser comparison:
+the tree's id is now derived from its own bytes with `build-id.py --from-tree`, the same tool that reads
+the site, so both sides are byte records and the file-by-file comparison still proves the bytes.
+
+**How to build the list of affected products.** Not by reading workflows and remembering what they compare.
+`tools/release/products.json` declares, per product, whether its build id is content-addressed
+(`content_addressed`) and whether the committed tree carries it (`stamped_in_tree`), and every comparison
+site traces back to those two facts. The first pass at the sidecar rule, an hour before this one, produced a
+list from memory that was missing the reader that was blocking a release; the second pass came from the
+data and was exhaustive by construction. A list of readers or comparisons is only as good as how it was
+built.
