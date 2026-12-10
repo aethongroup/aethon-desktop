@@ -232,66 +232,41 @@ A green gate on a build that reports nothing is the same false pass the whole fi
 so the run's verdict is now FAIL on the two surfaces and NOT MEASURED on the timing, and the
 build does not ship on it.
 
-## A branch that says "I could not measure" is a path, and it gets its own input
+## The could-not-measure path is a path, and it gets its own input
 
-The four above are rows that could not fail for the thing they named. This is the same fault one
-step out: a row whose *failure* branch was never run.
-
-fa973de2 read the page's opening declaration with
-
-    OPENING_DECLARED_DP=$(grep -o 'html\.inapp #spl \.splbox{[^}]*}' "$PAGE_COPY" | sed ... | head -1)
-
-`grep` exits 1 when it matches nothing, and under `set -e` with `pipefail` that ended the whole run
-at the assignment. The branch that exists to say "the page declared no width, so this row cannot be
-measured" could never run: a page with no such rule killed the gate instead of being reported. It
-was found by reading, not by a test, because the three paths that had been proven were the red on a
-real strip, the red on a planted frame and the green on a matching pair - and the fourth, the one
-that matters when the page says nothing, had never been given an input at all.
-
-The rule: **a branch that reports "I could not measure this" is a path like any other and gets its
-own planted input.** Prove it the way the other three are proved - a page with no rule, the same page
-after the fix printing `NO WIDTH FOUND IN THE RULE` and exiting 0, frames.py taking that empty
-declaration to exit 3 with the could-not-measure sentence, and run.sh mapping exit 3 to the row. Four
-paths, four inputs.
+Shared rule 2. This lane's case is where that rule was found: `fa973de2` read the page's opening
+declaration with a `grep -o ... | sed ... | head -1` pipeline, `grep` exits 1 when it matches nothing, and
+under `set -e` with `pipefail` that ended the whole run at the assignment - so the branch that exists to say
+"the page declared no width, so this row cannot be measured" could never run. A page with no such rule
+killed the gate instead of being reported. It was found by reading, not by a test: the three paths that had
+been proven were the red on a real strip, the red on a planted frame and the green on a matching pair, and
+the fourth, the one that matters when the page says nothing, had never been given an input at all.
 
 Two habits that keep it honest: a read whose emptiness is meaningful is allowed to come back empty on
 purpose (`|| true` on the match, and parse with a command that cannot fail), and every could-not-measure
-line names which declaration was missing, so the next reader knows what to fetch rather than what to
-guess.
+line names which declaration was missing, so the next reader knows what to fetch rather than what to guess.
 
-## A wake that waits on something outside is a cadence, never a one-shot
+## The wakes this lane runs
 
-The same rule one step out again. A one-shot wake with a trigger does not fire late when its trigger
-is unmet - it does not fire at all. A wait set that way looks scheduled and waits on nothing.
+Shared rule 12, which took this lane's wording when the rules were merged into one list: a wake that waits
+on something outside must be a cadence on that condition, and a one-shot is for a clock time that matters
+in itself, where it takes no trigger.
 
-On the night this was found, the wake that was supposed to read a CI run and then deploy was a
-one-shot at 05:58 with the trigger "the run has finished". The run was still going at 05:58, so the
-wake was dropped, and the deploy would have waited on a wake that had already gone. It is a cadence
-on that condition now: the same trigger, every ten minutes, so an unmet cycle is skipped and the next
-one still comes.
+The night that earned it: the wake that was supposed to read a CI run and then deploy was a one-shot at
+05:58 with the trigger "the run has finished". The run was still going at 05:58, so the wake was dropped,
+and the deploy would have waited on a wake that had already gone.
 
-So: a wake that waits on something outside must be a cadence on that condition. A one-shot is for a
-clock time that matters in itself, and for that use it takes no trigger.
+## The read-back runs before the ref moves
 
-## A read-back that runs after the ref moves is not a read-back
-
-A commit is a claim about a branch, and the only thing that makes the claim true is reading the branch
-back. That check has to run against the state the commit was built on, before the ref is patched - or
-the write must be conditional on the ref still being where the commit expects it.
-
-On the night this was found, two lanes were editing the same file. The head moved under a commit, the
-stash pop came back conflicted, and the commit went out carrying three merge-conflict markers in
-gate/README.md. The read-back did report the failure - after the ref had already moved, which is the
-wrong order for it to be worth anything: by then the damage is on the branch and the report is a
-notification, not a gate.
-
-So: read the branch's head and the blob you are about to write *before* the write, refuse the write
-if the head is not what the commit was built on, and read the branch back after it. Both, in that
-order. And the corollary that cost the most: if a stash pop comes back conflicted, the commit stops,
-whatever the time is. Do not commit a file another lane's commit has just landed in without reading
-its head first.
+Shared rule 11. The night that earned it: two lanes were editing the same file, the head moved under a
+commit, the stash pop came back conflicted, and the commit went out carrying three merge-conflict markers in
+`gate/README.md`. The read-back did report the failure - after the ref had already moved, which is the wrong
+order for it to be worth anything: by then the damage is on the branch and the report is a notification,
+not a gate.
 
 ## A download link can serve the previous tag for ten minutes
+
+Shared rule 39.
 
 The site's `/dl/<os>` route answers 302 with a fixed location
 (`https://aethon-dl.aethongroup.workers.dev/latest/lucid/<os>`) and no query string, so
@@ -390,70 +365,41 @@ is how long the app's main thread was blocked, and it does not depend on the cap
 `tests/coldstart-verdict-test.sh` feeds those cases to the verdict and checks the exit codes and the
 lines, so the change can be shown to fail for a real reason without a device.
 
-## Rule eight: a push, not a ref update
+## Pushing in a shared tree
 
-A commit built through the API with a parent read a while ago, and then pointed at `main` by
-updating the ref, rewinds `main` to that parent: everything that landed in between is orphaned.
-Two commits of this lane went that way in one night, and one of them came back on its own, which is
-what a moving ref looks like rather than a lost commit.
+Shared rule 10. This lane lost two commits to it in one night: a commit built through the API with a parent
+read a while ago, then pointed at `main` by updating the ref, rewinds `main` to that parent and orphans
+everything that landed in between. One of the two came back on its own, which is what a moving ref looks
+like rather than a lost commit. Commit locally, `git push`, rebase on a non-fast-forward rejection, never
+force, and record `main`'s sha immediately before and after the push so a drop shows up in the same minute
+instead of at the next checkpoint.
 
-So: commit locally, `git push`, and if the push is rejected as non-fast-forward, read the head,
-rebase onto it and push again. Never force. Never point a ref at a commit built on a head read
-earlier.
+## A repeated could-not-measure is a fault in the instrument
 
-Record `main`'s sha immediately before the push and immediately after it, in the commit message or
-in the report. A drop then shows up in the same minute instead of at the next checkpoint.
+Shared rule 9, with this lane's case: run 48472058968 reported "status bar not read" on the mark's centring
+row, and every run since fix 1 landed had said the same thing while reading as honest caution. The gate
+grepped the app's log for `padTop=`, and the app's own insets line had never printed a `padTop` at all. The
+row had been measuring nothing since it was written.
 
-## Rule nine: a could-not-measure that repeats on every run is a fault in the instrument
+The same insight one level down is shared rule 7: a judgement that was made must not be swallowed by an
+unrelated refusal on the same row, so a judgement that was made prints its own marker (`GAP JUDGED: PASS
+...`) and the run reports it, instead of the row collapsing into could-not-measure and losing what it knew.
 
-Run 48472058968 reported "status bar not read" on the mark's centring row. Every run since fix 1
-landed had said the same thing, and it read as honest caution. It was not: the gate grepped the app's
-log for `padTop=`, and the app's own insets line had never printed a `padTop` at all - only the
-cutout (0 on that device) and the bottom padding. The read could not match on any device, and the
-dumpsys fallback's pattern did not match that image either. The row had been measuring nothing since
-it was written, while looking like a row that knew better than to guess.
+## Comments go above the block
 
-So: a row that has been exit 3 on every run since it was written is either measuring something the
-product never produces, or reading a value that does not exist. Both are the instrument's fault. The
-instrument gets looked at, not the product, and a repeated could-not-measure is a bug report against
-the gate itself.
+Shared rule 32, with this lane's proof: `tests/strip-env-test.sh` reads the block out of `run.sh` and runs
+it against a stub `python3` that prints what it received, because a stub that echoes its environment is the
+only thing that can tell two identical-looking commands apart. Run 48475119096 is the case - the second
+launch's strip lost its launch label and its cap-ended state, and the failure read as a product fault about
+frame colours.
 
-The same insight one level down: a judgement that was made must not be swallowed by an unrelated
-refusal on the same row. The strip can be could-not-measure for one reading and still have measured
-another, so a judgement that was made prints its own marker (`GAP JUDGED: PASS ...`) and the run
-reports it, instead of the row collapsing into could-not-measure and losing what it knew.
+## Rows assert their own inputs
 
-## Rule ten: a comment between env assignments and the command ends the continuation
-
-A block like
-
-    VAR=1 \
-    OTHER=2 \
-      python3 tool.py
-
-is one command. Put a comment line between the last assignment and `python3` and the backslash
-continuation ends there: the assignments become their own commands, and `python3` runs with nothing
-set. Nothing in the output says so. The first command in the script looked normal, the second one
-silently fell back to an older rule, and the failure read as a product fault about frame colours
-rather than as a strip that had been built differently (run 48475119096, where the second launch's
-strip lost its launch label and its cap-ended state this way).
-
-Two commands that look identical in the source and are not is the worst shape we have. So: comments
-go above the block, never inside it. `tests/strip-env-test.sh` reads the block out of run.sh and runs
-it against a stub `python3` that prints what it received, because a stub that echoes its environment
-is the only thing that can tell two identical-looking commands apart.
-
-## Rule eleven: a row asserts its own inputs before it judges
-
-Every row names the inputs it needs, checks they are not empty, and refuses with the names of the ones
-that are missing. It never falls back to a default and never judges on an empty value.
-
-Three faults in one run are the same fault seen from three sides: the strip read the window insets
-before it launched the app, so it read a line nothing had written yet; the opening and cap rows read
-an ANR state whose only producer sat far below them, so they refused on every run; and the second
-strip's environment never reached its command at all. Each is a row judging an input whose producer
-had not run. One rule, stated before the row is written, catches all three, and it is cheaper than
-the next three.
+Shared rules 4 and 28. Three faults in one run are the same fault seen from three sides: the strip read the
+window insets before it launched the app, so it read a line nothing had written yet; the opening and cap
+rows read an ANR state whose only producer sat far below them, so they refused on every run; and the second
+strip's environment never reached its command at all. Each is a row judging an input whose producer had not
+run.
 
 ## The opening has two markers, and they are judged separately
 
@@ -487,35 +433,20 @@ Measured in headless Chrome at 390x844 against the mock worker, cold profile, st
 1500 ms, four launches: first paint 108 / 208 / 144 / 188 ms, shell marker 195 / 244 / 196 / 223 ms
 (+87 / +36 / +52 / +35 ms after paint), data marker 1701 / 1691 / 1724 / 1672 ms.
 
-## Rule twelve: every row names the evidence it read, and a row without it is refused
+## Every row prints its input bracket
 
-A row's sentence says what it concluded. It did not say, per row, which of the things it depends on
-were actually read and which were refused - so a row that had read nothing looked exactly like a row
-that had read everything, and the reader had to reconstruct it from the echoes above.
+Shared rule 28. This lane's mechanics: `inp` builds the bracket, one `name:state` pair per input in the
+order the row used them; `row STATE INPUTS text` takes it as the second argument; a row called without one
+prints no row, registers a red naming what it was called with, and says so on stderr; long lists are named
+by group (`cold launch readings`, `second strip`, `hand-over frames`) because the summary prints every row's
+bracket and has to stay readable; and `tests/row-inputs-test.sh` proves both directions, with a static count
+that catches any new row arriving without a bracket (92 of 92 today).
 
-Every row now prints its inputs first, in one bracket:
+And the rule that goes with it: a repair is a change, and a change needs the same proof as the original. A
+row rebuilt to fix a fault is judged by the same test as the row written the first time - both directions,
+on planted evidence - not by the fact that it was written to fix something.
 
-    PASS: [launch log: read] the opening ended on the page's own word: it said its shell was up at ...
-    COULD-NOT-MEASURE: [strip frames: refused, launch log: read] the strip came back ...
-
-- The bracket comes from `inp`, one `name:state` pair per input, in the order the row used them. The
-  state is `read` or `refused` and nothing else; anything else prints as `?state?` rather than passing
-  through as if it were a state.
-- `row STATE INPUTS text` takes the bracket as its second argument. A row called without one prints
-  no row, registers a red naming what it was called with, and says so on stderr. It cannot be
-  forgotten quietly.
-- Long lists are named by group (`cold launch readings`, `second strip`, `hand-over frames`), because
-  the summary prints every row's bracket and the summary has to stay readable.
-- `tests/row-inputs-test.sh` proves both directions: a row with a bracket prints and registers it, a
-  row without one is refused, an unknown state is marked, and a static count catches any new row that
-  arrives without a bracket (92 of 92 today).
-
-And the rule that goes with it: a repair is a change, and a change needs the same proof as the
-original. A row rebuilt to fix a fault is judged by the same test as the row that was written the
-first time - both directions, on planted evidence - not by the fact that it was written to fix
-something.
-
-## Rule thirteen: the cap is a valve, not a deadline
+## The cap is a valve, not a deadline
 
 The opening had a 2500 ms cap that lifted the cover when it fired. On the emulator that produced the
 worst possible result and it took a log to see it: run 48486379076 measured the page's first paint at
@@ -549,30 +480,23 @@ own source is checked for a reveal call inside the cap block, for a time bound l
 for the 8000 ms value. Planted against the pre-valve wrapper it fails on all five.
 
 
-## Rule fourteen: a strip measures from a baseline it read, and a refused strip is not an absent mark
+## A strip measures from a baseline it read
 
-The Android 11 leg of run 48486379076 spent 240 s taking 14 cold starts and ended on
-`FAIL: the app's own opening mark never appeared in any of the 14 cold starts`. Nothing about that
-sentence was true of the app. Two faults in the instrument produced it:
+Shared rules 15 and 4. The Android 11 leg of run 48486379076 spent 240 s taking 14 cold starts and ended on
+`FAIL: the app's own opening mark never appeared in any of the 14 cold starts`, and nothing about that
+sentence was true of the app. The baseline was `adb shell cut -d' ' -f1 /proc/uptime`; the host shell
+removed the quotes, the device received `cut -d -f1`, toybox refused it, the value came back empty, and every
+frame offset was computed from zero - fourteen launches read as 53 s to 281 s late and every strip was
+refused. In the same log the app's own clock said `firstframe ms=26-85` and `pagepaint ms=1091-1892` on
+every launch, and the frames the strip did pull carried the mark at centre 270,444.
 
-- **The clock zero was read through a shell that ate its quoting.** The baseline was
-  `adb shell cut -d' ' -f1 /proc/uptime`; the host shell removed the quotes, the device received
-  `cut -d -f1`, toybox refused it, the value came back empty, and every frame offset was computed
-  from zero. Fourteen launches read as 53 s to 281 s late and every strip was refused. It is one
-  command with nothing to quote now (`adb shell cat /proc/uptime`, field taken on this side, in
-  `uptime-base.sh`), and a baseline that is not a number is a loud could-not-measure that refuses the
-  strip instead of becoming a zero. In the same log the app's own clock said `firstframe ms=26-85` and
-  `pagepaint ms=1091-1892` on every launch, and the frames the strip did pull carried the mark at
-  centre 270,444 - the app was fine and the instrument was blind.
-- **A refused strip was counted as a launch where the mark did not paint.** The poll loop only knew
-  "the judge returned 3", which covers both "this strip never saw a launch" and "the mark is absent
-  from frames that did". `strip-verdict.sh` now takes the two counts separately: all strips refused
-  is `COULD NOT RUN`, exit 3, and says no photograph of a launch exists to read; a red needs at least
-  one strip that saw the launch and came back without the mark, and names how many of how many.
+The lane's fix: `uptime-base.sh` reads it as one command with nothing to quote (`adb shell cat /proc/uptime`,
+field taken on this side), a baseline that is not a number is a loud could-not-measure that refuses the
+strip instead of becoming a zero, and `strip-verdict.sh` takes the two counts separately - all strips refused
+is COULD NOT RUN, exit 3, saying no photograph of a launch exists to read, while a red needs at least one
+strip that saw the launch and came back without the mark, and names how many of how many.
 
-The general rule: when a measurement has a zero, read the zero and refuse it if it is not a number,
-and never let a refused measurement stand in for a negative finding.
+`tests/strip-baseline-test.sh` and `tests/strip-verdict-test.sh` prove both directions with a planted device
+and planted counts. All five gate self-tests run in the workflow before the build, so an instrument that
+stops telling two states apart fails the run before it measures anything.
 
-`tests/strip-baseline-test.sh` and `tests/strip-verdict-test.sh` prove both directions with a planted
-device and planted counts. All five gate self-tests now run in the workflow before the build, so an
-instrument that stops telling two states apart fails the run before it measures anything.

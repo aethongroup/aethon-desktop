@@ -36,7 +36,7 @@ from 14 rules to 39.
 9.   A could-not-measure that repeats on every run since the row was written is a fault in the instrument until proven otherwise
 10.  Push, do not update a ref
 11.  Read the head and the blob before a write, refuse when the head is not what the commit was built on, and stop on a conflicted stash pop whatever the time is
-12.  A one-shot wake whose trigger is unmet is dropped, not deferred
+12.  A wake that waits on something outside is a cadence, never a one-shot
 13.  A row named for a path it did not take is a row named for a thing it does not check
 14.  A notice behind authentication is not evidence
 15.  A check may not use a failed read as a verdict
@@ -183,13 +183,16 @@ A write built on a head that has moved is a write to a file nobody has read.
 **Earned by:** the release and gate lanes of 2026-12-09/10, where a patch built against one head was
 applied to another and the conflict had to be read rather than resolved by taking a side.
 
-## 12. A one-shot wake whose trigger is unmet is dropped, not deferred
+## 12. A wake that waits on something outside is a cadence, never a one-shot
 
 A wake waiting on an outside condition is a cadence on that condition. A one-shot with an unmet trigger
-never fires, and that is the contract, not a failure.
+never fires, and that is the contract, not a failure; a one-shot is for a clock time that matters in
+itself, and for that use it takes no trigger.
 
-**Earned by:** the DATUM lane's wakes of 2026-12-10, where a one-shot created for a single check kept
-being read as a promise that the check would happen.
+**Earned by:** the Al-Mahdi gate, 2026-12-10: the wake that was to read a CI run and then deploy was a
+one-shot at 05:58 with the trigger "the run has finished", the run was still going, so the wake was dropped
+and the deploy would have waited on a wake that had already gone. And the DATUM lane the same day, where a
+one-shot created for a single check kept being read as a promise that the check would happen.
 
 ## 13. A row named for a path it did not take is a row named for a thing it does not check
 
