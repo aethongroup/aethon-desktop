@@ -1139,6 +1139,21 @@
       }
     }
   },
+  "eon-android-v1.12.15": {
+    "published": "2026-12-10T14:23:45Z",
+    "assets": {
+      "EON-Android-1.12.15.apk": {
+        "sha256": "3751669fe8a48f4253c5f855a5b12c3ae158ef30ae5fc3a9d1334f66c795fd20",
+        "size": 5622354,
+        "created": "2026-12-10T14:23:46Z"
+      },
+      "EON-Android-1.12.15.sha256": {
+        "sha256": "ba807722b13e26342ba56dd954ad01d601897ab46ce9be9d4eb533d04206e90a",
+        "size": 90,
+        "created": "2026-12-10T14:23:46Z"
+      }
+    }
+  },
   "eon-android-v1.12.2": {
     "published": "2026-12-05T16:27:56Z",
     "assets": {
@@ -9828,6 +9843,86 @@
       }
     }
   },
+  "lucide-payload-v880": {
+    "published": "2026-12-10T14:23:44Z",
+    "assets": {
+      "lucid-payload-manifest.json": {
+        "sha256": "c823ccdd029c8c6438f9ac63315d77be2f11883fdfc5ea16680737c4220540f5",
+        "size": 24655,
+        "created": "2026-12-10T14:23:42Z"
+      },
+      "lucide-payload-v880-android.tar.gz": {
+        "sha256": "1e3139c1282dbd9e3f576ce61fbb6cf5fb4c8c5662ddb90924ded517fdc6f0dc",
+        "size": 4512011,
+        "created": "2026-12-10T14:23:42Z"
+      },
+      "lucide-payload-v880-desktop.tar.gz": {
+        "sha256": "479152d5623be55fc30aea1686a73d9e20dca152288233f2a948c081bfadad85",
+        "size": 3043030,
+        "created": "2026-12-10T14:23:42Z"
+      },
+      "lucide-payload-v880-web.tar.gz": {
+        "sha256": "aa856d81e11214878030a9a93c8c99185124850064b42186174d8bb5a4db2354",
+        "size": 3032160,
+        "created": "2026-12-10T14:23:42Z"
+      },
+      "lucide-payload-v880-web.zip": {
+        "sha256": "26106620758b675620684c9bc1a75a7ded5eabed0459e807fe2a0083aa2b46ee",
+        "size": 3322847,
+        "created": "2026-12-10T14:23:42Z"
+      },
+      "payload.json": {
+        "sha256": "d11cc8c3015bf96a56c2a2768f83a9399c566a88b79dccc0cde814b138cad2d8",
+        "size": 774,
+        "created": "2026-12-10T14:23:42Z"
+      },
+      "payload.stamp.txt": {
+        "sha256": "564dd087b11d6536a91fd15dade5ae6ee65d2bc14a5fa3abb7421935ea8d1c35",
+        "size": 151,
+        "created": "2026-12-10T14:23:43Z"
+      }
+    }
+  },
+  "lucide-payload-v881": {
+    "published": "2026-12-10T14:31:44Z",
+    "assets": {
+      "lucid-payload-manifest.json": {
+        "sha256": "c8fb6bc5f4ec2aaac2d1b7a1a03339dd2c5b686d3335b480a8a3ead00b515865",
+        "size": 24655,
+        "created": "2026-12-10T14:31:42Z"
+      },
+      "lucide-payload-v881-android.tar.gz": {
+        "sha256": "0b72a9330dfad0b684855aa2f889a74bf10be19673ea602c6d8e440b27d86a6a",
+        "size": 4512015,
+        "created": "2026-12-10T14:31:42Z"
+      },
+      "lucide-payload-v881-desktop.tar.gz": {
+        "sha256": "b9f02ee4c585b342d9980188bc58c62f0697a66a111e121776d21c21dc1d33d7",
+        "size": 3043278,
+        "created": "2026-12-10T14:31:42Z"
+      },
+      "lucide-payload-v881-web.tar.gz": {
+        "sha256": "c9599ad6d81c5cdb1ea2f95099dc45ff68ec005dbe70f657b3ed481b5fe26f4d",
+        "size": 3032157,
+        "created": "2026-12-10T14:31:42Z"
+      },
+      "lucide-payload-v881-web.zip": {
+        "sha256": "3aa3eee87299a0f4bcf1dff19b1c047a19c39bd027d576de992d8884f7e386dd",
+        "size": 3322847,
+        "created": "2026-12-10T14:31:42Z"
+      },
+      "payload.json": {
+        "sha256": "12b60f26ac69e32a79ed333d4242ea809fc7cb4dbc38eb9812bb684264afb4f0",
+        "size": 774,
+        "created": "2026-12-10T14:31:43Z"
+      },
+      "payload.stamp.txt": {
+        "sha256": "c445b088458e315c07bdebf80c5c8d2a6312cceda629bff975750388e7325025",
+        "size": 151,
+        "created": "2026-12-10T14:31:43Z"
+      }
+    }
+  },
   "msix-test": {
     "published": "2026-11-29T09:31:06Z",
     "assets": {
@@ -14753,6 +14848,31 @@
       }
     }
   },
+  "prism-payload-v159": {
+    "published": "2026-12-10T14:31:58Z",
+    "assets": {
+      "prism-payload-manifest.json": {
+        "sha256": "5622600a3d1f8d4c7ceb3cd57402e31a20cf0c3d687cd929156c20bd1f5593ab",
+        "size": 28130,
+        "created": "2026-12-10T14:31:56Z"
+      },
+      "prism-payload-v159-desktop.tar.gz": {
+        "sha256": "299462a48380bd0c330940d2cf4b7472700d8a8916155214df59a1cdeaed3ed6",
+        "size": 4067603,
+        "created": "2026-12-10T14:31:56Z"
+      },
+      "prism-payload-v159-web.tar.gz": {
+        "sha256": "d7a25c1e943cc929d33ac86325d542344a0a891b9a282abddbf5d34465b5e270",
+        "size": 4054451,
+        "created": "2026-12-10T14:31:56Z"
+      },
+      "prism-payload-v159-web.zip": {
+        "sha256": "160d22f98162da8e564c73a934916cf9020b091315185f339e6b4f3dc47ad1d6",
+        "size": 4473617,
+        "created": "2026-12-10T14:31:56Z"
+      }
+    }
+  },
   "prism-payload-v88": {
     "published": "2026-12-06T03:48:32Z",
     "assets": {
@@ -16555,6 +16675,21 @@
         "sha256": "7f63fd4371d92e0b0507356352b1dd979eb7483594c392440f750a4828aeb565",
         "size": 89,
         "created": "2026-12-09T12:03:11Z"
+      }
+    }
+  },
+  "prism-web-vc3c9c83": {
+    "published": "2026-12-10T14:32:16Z",
+    "assets": {
+      "prism-vc3c9c83-web.zip": {
+        "sha256": "34e5be3c0f5c50027b8335b0bbbf8cd3bd681cdfd0e0044ba019e1eb881222d3",
+        "size": 4473653,
+        "created": "2026-12-10T14:32:17Z"
+      },
+      "SHA256SUMS.txt": {
+        "sha256": "0e62315eb87df1490fa39b444ca7f908e3f190fce45aa17a6a2cd0297bbaaa79",
+        "size": 89,
+        "created": "2026-12-10T14:32:19Z"
       }
     }
   },
