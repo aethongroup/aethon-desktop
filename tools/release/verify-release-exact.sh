@@ -31,6 +31,31 @@ done
 couldnot() { echo "COULD NOT LOOK: $*"; exit 3; }
 fail() { echo "FAIL: $*"; FAILED=1; }
 
+IDENTITY_JSON=${IDENTITY_JSON:-$(dirname "${BASH_SOURCE[0]:-$0}")/products.json}
+
+identity_declared_for() {  # identity_declared_for <tag> -> yes when products.json names this family
+  local fam
+  fam=$(printf '%s' "$1" | sed -n 's/^\(.*\)-v[0-9][0-9.]*$/\1/p')
+  [ -n "$fam" ] || return 0
+  [ -r "$IDENTITY_JSON" ] || return 0
+  if [ "$(jq -r --arg f "$fam" '.identity[$f] // ""' "$IDENTITY_JSON" 2>/dev/null)" != "" ]; then
+    echo yes
+  fi
+}
+
+identity_path_for() {  # identity_path_for <tag> -> the file the identity lives in, for this tag
+  local fam path
+  fam=$(printf '%s' "$1" | sed -n 's/^\(.*\)-v[0-9][0-9.]*$/\1/p')
+  path=""
+  if [ -n "$fam" ] && [ -r "$IDENTITY_JSON" ]; then
+    path=$(jq -r --arg f "$fam" '.identity[$f] // ""' "$IDENTITY_JSON" 2>/dev/null || true)
+  fi
+  if [ -z "$path" ] && [ -r "$IDENTITY_JSON" ]; then
+    path=$(jq -r '.identity.default // ""' "$IDENTITY_JSON" 2>/dev/null || true)
+  fi
+  printf '%s' "${path:-assets/build-identity.json}"
+}
+
 verify() { # tag repo asset dir sidecar
   local tag="$1" repo="$2" asset="$3" dir="$4" sidecar="${5:-}"
   FAILED=0
@@ -102,10 +127,22 @@ verify() { # tag repo asset dir sidecar
     echo "asset $asset: $got, which is what $sc says"
   fi
 
-  # 4. The build identity inside the APK, which is what the build wrote about itself.
-  local ident commit version
-  ident=$(unzip -p "$dir/$asset" assets/build-identity.json 2>/dev/null) \
-    || couldnot "the asset carries no assets/build-identity.json, so the commit it was built from was not measured"
+  # 4. The build identity inside the APK, which is what the build wrote about itself. Which file that is
+  # comes from tools/release/products.json (see its "identity" entry), so a product that writes its
+  # identity somewhere else declares it once instead of this script growing a list. A family that
+  # DECLARES a path and then publishes an asset without it fails: a declared identity that is absent is
+  # a product that stopped writing what it promised, not an instrument that could not look.
+  local ident commit version ipath ideclared
+  ipath=$(identity_path_for "$tag"); ideclared=$(identity_declared_for "$tag")
+  ident=$(unzip -p "$dir/$asset" "$ipath" 2>/dev/null) || ident=""
+  if [ -z "$ident" ]; then
+    if [ "$ideclared" = yes ]; then
+      fail "products.json declares this family's identity at $ipath and the asset does not carry it, so the commit it was built from was not measured"
+      echo "RESULT: the tag and the asset's bytes agree, and the identity the product declares is missing from the asset. This release does not prove what it carries."
+      return 1
+    fi
+    couldnot "the asset carries no $ipath, so the commit it was built from was not measured"
+  fi
   commit=$(printf '%s' "$ident" | jq -r '.commit // ""' 2>/dev/null)
   # The build writes versionName; `version` is accepted because an older identity carried it.
   version=$(printf '%s' "$ident" | jq -r '.versionName // .version // ""' 2>/dev/null)
@@ -190,7 +227,23 @@ STUBEOF
   mv "$FIX/h.sha256" "$FIX/LUCID-1.10.2-release.apk.sha256"
   rc=$(run lucid-android-v1.10.2); [ "$rc" = 0 ] || { echo "FAIL a sidecar with a '# built on' header must still pass -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
   printf '# built on win22/20261207.389.1 at commit %s\n' "$C" > "$FIX/LUCID-1.10.2-release.apk.sha256"
+
+
   rc=$(run lucid-android-v1.10.2); [ "$rc" = 3 ] || { echo "FAIL a sidecar with no hash line must be COULD-NOT-LOOK, not a mismatch -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+
+  # The identity file is declared in products.json. A family that declares one and then publishes an
+  # asset without it must REFUSE, not shrug: nur-android 1.0.6 (run 48663065620) went out with its
+  # provenance unread precisely because nothing knew which file to look in. A family that declares
+  # nothing keeps the old COULD-NOT-LOOK, which is honest about an instrument that cannot look.
+  IDENT_FIX=$(mktemp)
+  printf '%s' '{"identity":{"default":"assets/build-identity.json","lucid-android":"assets/declared.json"}}' > "$IDENT_FIX"
+  setup "$C" 1.10.2 "{\"object\":{\"type\":\"commit\",\"sha\":\"$C\"}}"
+  rc=$(IDENTITY_JSON="$IDENT_FIX" run lucid-android-v1.10.2); [ "$rc" = 1 ] || { echo "FAIL a declared identity that is absent must refuse -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "declares this family's identity at assets/declared.json" /tmp/vre.out || { echo "FAIL the refusal names the declared path"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  setup "$C" 1.10.2 "{\"object\":{\"type\":\"commit\",\"sha\":\"$C\"}}"
+  rc=$(IDENTITY_JSON="$IDENT_FIX" run some-other-android-v1.10.2); [ "$rc" = 0 ] || { echo "FAIL an undeclared family keeps the default path and passes on a good asset -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  rm -f "$IDENT_FIX"
+
 
   setup "$C" 1.9.99 "{\"object\":{\"type\":\"commit\",\"sha\":\"$C\"}}"
   rc=$(run lucid-android-v1.10.2); [ "$rc" = 1 ] || { echo "FAIL a tag whose version differs from the APK must refuse -> $rc"; failed=$((failed+1)); }

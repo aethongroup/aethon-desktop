@@ -301,6 +301,20 @@ jobs:
           sed -i -E "s/versionCode [0-9]+/versionCode $VCODE/" "$G"
           sed -i -E "s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" "$G"
           grep -E "versionCode $VCODE|versionName \"$VERSION\"" "$G"
+      - name: Write the identity the release check reads
+        shell: bash
+        run: |
+          set -e
+          # assets/build-identity.json is the file tools/release/verify-release-exact.sh reads to bind the
+          # bytes a person downloads to the commit they were built from, and tools/release/products.json
+          # declares that path for this family. This product never wrote one, so every nur-android release
+          # was published with its provenance unread - 1.0.6 (run 48663065620) went out that way. The path
+          # is written here from the workflow's own commit, never typed by hand.
+          ID=nur-android-src/app/src/main/assets/build-identity.json
+          mkdir -p "$(dirname "$ID")"
+          printf '{"commit":"%s","version":"%s","versionCode":%s,"run":"%s"}\n' \
+            "$GITHUB_SHA" "$VERSION" "$VCODE" "$GITHUB_RUN_ID" > "$ID"
+          cat "$ID"
       - name: Build the APK
         id: build
         shell: bash

@@ -20,7 +20,6 @@
     "orion-android-src/gate/run.sh|bare-exit|in check_theme(): `exit N` skips the verdict function, so no row-level capture and no ANR question",
     "orion-android-src/gate/run.sh|bare-exit|in settled_layout(): `exit N` skips the verdict function, so no row-level capture and no ANR question",
     "orion-android-src/gate/run.sh|one-sample|in settled_layout(): layout_line is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
-    "orion-android-src/gate/run.sh|one-sample|in settled_layout(): wm size is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
     "orion-android-src/gate/updater-proof.sh|one-sample|in find_tap(): dumpsys is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
     "tools/release/gate/migration.sh|one-sample|in launch_read(): dumpsys is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
     "tools/release/gate/opening.sh|one-sample|in note(): wm size is read once (line N) and the row can still emit a verdict - the agreement that counts is the last two readings, not the first",
