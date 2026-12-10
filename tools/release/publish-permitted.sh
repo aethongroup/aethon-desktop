@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Does the gate's own verdict permit a release?
+#
+# Usage: publish-permitted.sh <verdict-file>
+#
+# Exit 0 means a release may happen, and prints the rows it will name as unmeasured.
+# Exit 1 means it may not, and says which line refused it.
+#
+# Why this exists as a file and not as a shell snippet inside the workflow: a job status cannot tell
+# exit 3 (this machine could not measure some rows) from exit 1 (a row went red). Both are "failure".
+# The gate writes what it actually found to ev/verdict.txt, and this reads that. The rule is the one
+# settled on 10 Dec: zero red rows may ship, with every row it could not measure named in the release
+# note; one red row is the app and nothing ships over it.
+set -u
+
+V=${1:-}
+[ -n "$V" ] || { echo "REFUSED: no verdict file was named, so nothing is known about this build"; exit 1; }
+if [ ! -f "$V" ]; then
+  echo "REFUSED: $V does not exist. A build with no verdict from the gate is a build nobody measured, and it does not ship."
+  exit 1
+fi
+
+get() { sed -n "s/^$1=//p" "$V" | head -1; }
+verdict=$(get verdict)
+failed=$(get failed)
+passed=$(get passed)
+cnr=$(get could_not_run)
+cnm=$(get could_not_measure)
+na=$(get not_applicable)
+rate=$(get strip_rate)
+
+echo "verdict=$verdict passed=$passed failed=$failed could_not_run=$cnr could_not_measure=$cnm not_applicable=$na strip_rate=$rate"
+
+# A count that is not a number is not a zero. The gate that wrote this file has already been wrong
+# once in the other direction (14 refused strips read as "the mark never appeared"), so an unreadable
+# count refuses rather than passing for zero.
+case "${failed:-}" in
+  ''|*[!0-9]*) echo "REFUSED: the failed count is '${failed:-unreadable}', which is not a number. Nothing is shipped on a count nobody can read."; exit 1 ;;
+esac
+test "$failed" = "0" || { echo "REFUSED: the gate recorded $failed failed row(s). A red row is the app, and a release does not ship over it."; exit 1; }
+
+case "$verdict" in
+  PASS|COULD-NOT-RUN|COULD-NOT-MEASURE) ;;
+  '') echo "REFUSED: the verdict file names no verdict, so this build has none."; exit 1 ;;
+  *) echo "REFUSED: the gate's verdict is '$verdict'. Only PASS, COULD-NOT-RUN and COULD-NOT-MEASURE ship, and only with zero failed rows and the gap named."; exit 1 ;;
+esac
+
+echo "PERMITTED: $passed row(s) passed and none failed. The rows it could not measure, which the release note must name:"
+grep '^unmeasured_row=' "$V" | sed 's/^unmeasured_row=/  /' || true
+if ! grep -q '^unmeasured_row=' "$V"; then
+  echo "  (none)"
+fi

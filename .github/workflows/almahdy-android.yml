@@ -122,6 +122,7 @@ jobs:
           bash almahdy-android-src/gate/tests/valve-test.sh
           bash almahdy-android-src/gate/tests/strip-baseline-test.sh
           bash almahdy-android-src/gate/tests/strip-verdict-test.sh
+          bash almahdy-android-src/gate/tests/publish-permitted-test.sh
 
       - uses: actions/setup-java@v4
         with:
@@ -560,7 +561,12 @@ jobs:
   publish:
     needs: [android, opening-pre12]
     runs-on: ubuntu-latest
-    if: inputs.publish == 'true'
+    # always(), so the condition is evaluated at all when a leg did not pass: a job whose needs did not
+    # all succeed is skipped before its own `if` is read, which is how a red android leg became "no
+    # release and no reason". What decides a release is not the android job's status - it cannot tell
+    # exit 3 (this machine could not measure some rows) from exit 1 (a row went red) - but the gate's own
+    # verdict file, read in the step below. Cancelled is not measured, so it is not shipped.
+    if: always() && inputs.publish == 'true' && needs.android.result != 'cancelled' && needs.opening-pre12.result != 'failure' && needs.opening-pre12.result != 'cancelled'
     env:
       VERSION: ${{ inputs.version || '1.0.0' }}
       PUBLISH: ${{ inputs.publish || 'false' }}
@@ -571,6 +577,15 @@ jobs:
         with:
           name: almahdy-android-${{ inputs.version || '1.0.0' }}-release
           path: apk
+      - name: Read the gate's verdict before anything is shipped
+        shell: bash
+        run: |
+          # The gate wrote this on the phone, next to the verdict line it printed. The rule lives in
+          # tools/release/publish-permitted.sh, where a test proves it both ways: zero red rows may
+          # ship with every row it could not measure named in the note; one red row is the app and
+          # nothing ships over it. A red row is the app; a row this machine could not measure is not
+          # a red, and it does not stop a release - but it is named, so nobody reads this as a clean pass.
+          bash tools/release/publish-permitted.sh apk/ev/verdict.txt
       - name: Name it
         run: |
           set -e
@@ -610,6 +625,22 @@ jobs:
             echo ""
             echo "The store at almahdy-store.pages.dev as an app: full screen, no browser bar, back button, and it updates itself inside the app."
             echo "signing: $CERT"
+            # What this build was measured on, and what it was not. A release note that only lists the
+            # good rows is the same fault as a green that came from a row nobody could measure.
+            if [ -f apk/ev/verdict.txt ]; then
+              echo ""
+              echo "What the gate measured on this build:"
+              sed -n 's/^passed=/  rows passed: /p;s/^failed=/  rows failed: /p;s/^not_applicable=/  rows not applicable to this device: /p' apk/ev/verdict.txt
+              if grep -q '^unmeasured_row=' apk/ev/verdict.txt; then
+                echo ""
+                echo "What it could not measure on this machine, named - these are not passes and not failures:"
+                sed -n 's/^unmeasured_row=/  /p' apk/ev/verdict.txt | cut -c1-240
+              fi
+              RATE=$(sed -n 's/^strip_rate=//p' apk/ev/verdict.txt | head -1)
+              echo ""
+              echo "Speed was not measured on this build. The runner has no GPU device, so the emulator draws every frame on the CPU and sampled the launch strip at ${RATE:-an unread number} ms per frame against an 800 ms bound: too coarse to resolve a launch. That number is a fact about the runner, not about this app's start time."
+              echo "Android 11 leg: ${{ needs.opening-pre12.result }}."
+            fi
           } > "$NOTES"
           # The code is derived from the version name, never typed, and it has to rise above the highest
           # code ever shipped for THIS package (tools/published-versioncode.txt, one line per

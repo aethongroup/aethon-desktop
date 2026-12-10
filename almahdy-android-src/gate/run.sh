@@ -311,6 +311,22 @@ verdict() {  # verdict [state] [exit code]
     fi
   fi
   VERDICT_STATE=$state
+  # The verdict as a file, because the publish job is a different machine that cannot read a log line
+  # without guessing at it. A job status cannot tell exit 3 (this machine could not measure some rows)
+  # from exit 1 (a row went red); this file can, and it names every row it did not pass. Written here,
+  # next to the line it prints, so the two cannot disagree.
+  {
+    echo "verdict=$state"
+    echo "passed=$pass"
+    echo "failed=$red"
+    echo "could_not_run=$cnr"
+    echo "could_not_measure=$cnm"
+    echo "not_applicable=$na"
+    echo "strip_rate=${STRIP_RATE:-unread}"
+    awk -F'|' '$1!="PASS"{printf "unmeasured_row=%s %s\n", $1, $2}' "$ROWS" 2>/dev/null || true
+  } > ev/verdict.txt
+  echo "--- the verdict, as the publish job will read it: ev/verdict.txt"
+  sed 's/^/  /' ev/verdict.txt 2>/dev/null || true
   echo "--- every row this run judged ($pass passed, $red failed, $cnr could not run, $cnm could not be measured, $na not applicable)"
   sed 's/|/ - /' "$ROWS" 2>/dev/null | sed 's/^/  /' || true
   # The not-applicable rows again, by name, and their count. One row that does not describe this device
