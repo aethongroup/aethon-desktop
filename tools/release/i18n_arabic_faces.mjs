@@ -100,14 +100,18 @@ for (const p of PRODUCTS) {
   const families = [...new Set(bundled.map((f) => f.family))];
   /* The page needs the product's own CSS and its font files reachable: a copy of the sheet next to the fonts, so
      relative url() in @font-face still resolves. */
-  let css;
+  /* Always a copy, always beside the original, and a url() that starts at the site root is made relative to the
+     sheet. A leading slash means "from the site root", and a copy that keeps it points at the root of nothing: the
+     face then fails to load, and a face that failed to load measures as the fallback on both sides of the
+     comparison, which reads as a pass. Serving anything is not an option - a tool that hangs is worse than one
+     that cannot measure. */
   const base = path.dirname(sheetPath);
-  if (/\.html?$/.test(p.sheet)) {
-    /* The extracted CSS is written beside the product, not in /tmp: @font-face urls are relative to the sheet, so a
-       copy in /tmp cannot load the product's own fonts and every face silently measures as the fallback. */
-    css = path.join(base, '.faces-probe-' + Math.random().toString(36).slice(2) + '.css');
-    fs.writeFileSync(css, cssSource(p.sheet, fs.readFileSync(sheetPath, 'utf8')));
-  } else css = sheetPath;
+  const rawSheet = /\.html?$/.test(p.sheet)
+    ? cssSource(p.sheet, fs.readFileSync(sheetPath, 'utf8'))
+    : fs.readFileSync(sheetPath, 'utf8');
+  const css = path.join(base, '.faces-sheet-' + Math.random().toString(36).slice(2) + '.css');
+  fs.writeFileSync(css, rawSheet.replace(/url\(\s*(['"]?)\//g, 'url($1'));
+  const cssHref = path.basename(css);
   const probe = (sel) => `<div data-s="${sel}"></div>`;
   const page = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <link rel="stylesheet" href="file://${css}">
@@ -144,10 +148,17 @@ document.fonts.ready.then(async()=>{
   for(const d of document.querySelectorAll('[data-k]')){
     const el=d.dataset.self?document.body:d.firstElementChild; if(!el) continue;
     const cs=getComputedStyle(el);
-    for(const f of FACES){ try{ await document.fonts.load(cs.fontWeight+' '+cs.fontSize+" '"+f+"'", PHRASES.join(' ')); }catch(e){} }
+    const loaded={};
+    for(const f of FACES){
+      const spec=cs.fontWeight+' '+cs.fontSize+" '"+f+"'";
+      try{ await document.fonts.load(spec, PHRASES.join(' ')); }catch(e){}
+      /* Assert the face is there before comparing against it. A face that did not load measures as the fallback, and
+         the fallback compared with itself is a pass - so an unloaded face must never reach the comparison. */
+      try{ loaded[f]=document.fonts.check(spec, PHRASES[0]); }catch(e){ loaded[f]=false; }
+    }
     const row={family:cs.fontFamily.split(',')[0].replace(/["']/g,''),size:cs.fontSize,weight:cs.fontWeight,
-      w:PHRASES.map(t=>meas(el,t)),faces:{},generic:{}};
-    for(const f of FACES) row.faces[f]=PHRASES.map(t=>at(cs,"'"+f+"'",t));
+      w:PHRASES.map(t=>meas(el,t)),faces:{},loaded,generic:{}};
+    for(const f of FACES) if(loaded[f]) row.faces[f]=PHRASES.map(t=>at(cs,"'"+f+"'",t));
     row.generic.sans=PHRASES.map(t=>at(cs,'sans-serif',t));
     row.generic.serif=PHRASES.map(t=>at(cs,'serif',t));
     out.stacks[d.dataset.k]=row;
@@ -162,10 +173,16 @@ document.fonts.ready.then(async()=>{
   const m = dom.match(/F (\{[^<]*\})/);
   if (!m) { console.log(`${p.name}: UNMEASURED - the page did not report widths. Not a pass.`); failed++; continue; }
   const res = JSON.parse(m[1].replace(/&quot;/g, '"'));
-  if (css.includes('.faces-probe-')) { try { fs.unlinkSync(css); } catch (e) {} }
+  try { fs.unlinkSync(css); } catch (e) {}
   const near = (a, b) => a.every((w, i) => Math.abs(w - b[i]) < 0.6);
   for (const [key, v] of Object.entries(res.stacks)) {
-    const which = families.find((f) => near(v.w, v.faces[f] || []));
+    const usable = families.filter((f) => v.loaded && v.loaded[f] && v.faces[f]);
+    if (!usable.length) {
+      rows.push({ product: p.name, stack: key, family: v.family, widths: v.w, verdict: 'COULD-NOT-MEASURE: no bundled Arabic face reported as loaded', ok: false, unmeasured: true });
+      if (!JSON_OUT) console.log(`${p.name.padEnd(12)} ${key.padEnd(14)} ${v.size.padEnd(6)} ${v.family.padEnd(18)} ${v.w.map((w) => w.toFixed(2)).join(' / ').padEnd(18)} COULD-NOT-MEASURE  no bundled Arabic face reported as loaded`);
+      continue;
+    }
+    const which = usable.find((f) => near(v.w, v.faces[f] || []));
     const generic = near(v.w, v.generic.sans) ? 'sans-serif' : near(v.w, v.generic.serif) ? 'serif' : '';
     const verdict = which ? `bundled: ${which}` : generic ? `SYSTEM FALLBACK: ${generic}` : 'no bundled face and not the generic fallback';
     const ok = Boolean(which);
@@ -176,5 +193,7 @@ document.fonts.ready.then(async()=>{
   if (!families.length && !JSON_OUT) console.log(`${p.name.padEnd(12)} (no Arabic-capable face is bundled with this product at all)`);
 }
 if (JSON_OUT) console.log(JSON.stringify(rows, null, 1));
-console.log(failed ? `\nFAIL: ${failed} text stack(s) resolve to a face the product does not ship` : '\nok: every text stack draws Arabic with a face the product ships');
-process.exit(failed ? 1 : 0);
+const unmeasured = rows.filter((r) => r.unmeasured).length;
+if (unmeasured) console.log(`\nCOULD NOT MEASURE: ${unmeasured} row(s) had no loaded bundled face, so nothing is claimed about them.${failed > unmeasured ? ` ${failed - unmeasured} row(s) failed.` : ''}`);
+else console.log(failed ? `\nFAIL: ${failed} text stack(s) resolve to a face the product does not ship` : '\nok: every text stack draws Arabic with a face the product ships, and every face used was asserted loaded');
+process.exit(unmeasured ? 3 : failed ? 1 : 0);
