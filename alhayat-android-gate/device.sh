@@ -55,12 +55,12 @@ tap_frac() { # x_frac y_frac label before_png after_png
   note "tap $3 at $1,$2 of the display = ${x},${y} px"
   adb shell input tap "$x" "$y" >/dev/null 2>&1 || true
   sleep "$SETTLE_SECONDS"
-  shot "$4"
-  if [ "$(md5of "$3")" = "$(md5of "$4")" ]; then
-    note "the screen did NOT change after the tap on $3 (${4} is identical to $3)"
+  shot "$5"
+  if [ "$(md5of "$4")" = "$(md5of "$5")" ]; then
+    note "the screen did NOT change after the tap on $4 ($5 is identical to $4)"
     return 1
   fi
-  note "the screen changed after the tap on $3 ($(md5of "$3" | cut -c1-8) -> $(md5of "$4" | cut -c1-8))"
+  note "the screen changed after the tap on $4 ($(md5of "$4" | cut -c1-8) -> $(md5of "$5" | cut -c1-8))"
   return 0
 }
 
@@ -145,6 +145,7 @@ case "$FRONT" in
 esac
 sleep "$SETTLE_SECONDS"
 shot 01-first-screen
+MD5_FIRST=$(md5of 01-first-screen)
 ocr 01-first-screen
 FIRST=$(readtext 01-first-screen)
 FIRST_TREE=$(screen_text first)
@@ -186,17 +187,17 @@ if [ -n "$PERM" ]; then
 else
   note "PASS: no permission dialog window is present"
 fi
-BOUNDS=$(printf '%s\n' "$WIN" | grep -A40 "$PKG" | grep -m1 -oE '(Frames: containing=|mFrame=)\[?[^ ]+' | sed 's/.*=\[\?//')
+BOUNDS=$(printf '%s\n' "$WIN" | grep -A40 "$PKG" | grep -m1 -oE 'Requested w=[0-9]+ h=[0-9]+' | sed 's/Requested //')
+FILLS=$(printf '%s\n' "$WIN" | grep -A40 "$PKG" | grep -m1 -cE 'mAttrs=\{\(0,0\)\(fillxfill\)')
 note "raw window lines for $PKG (printed so the shape of this dump is in the log, not assumed):"
 printf '%s\n' "$WIN" | grep -A6 "$PKG" | head -12 | sed 's/^/    /' 
 note "app window frame: ${BOUNDS-}"
-if [ -n "$BOUNDS" ]; then
-  case "$BOUNDS" in
-    *"0,0][$W,$H"*) note "PASS: the app's frame is the whole display ($BOUNDS), so nothing is laid out under a reserved bar" ;;
-    *) unmeasured "the app's frame is $BOUNDS on a ${W}x${H} display; whether the content sits under a painted bar is read from the screenshot, not from geometry" ;;
-  esac
+if [ -z "$BOUNDS" ]; then
+  unmeasured "the window dump carried no requested size for $PKG, so the app's extent is not established from geometry"
+elif [ "$BOUNDS" = "w=$W h=$H" ] && [ "$FILLS" -ge 1 ]; then
+  note "PASS: the app requested the whole display ($BOUNDS) with attributes (0,0)(fillxfill), so its content is not laid out inside a reserved bar"
 else
-  unmeasured "the device named no frame for $PKG, so the app's extent is not established from geometry"
+  unmeasured "the app requested $BOUNDS on a ${W}x${H} display with fillxfill attribute count $FILLS; whether a bar is painted over the content is read from the screenshot, not from geometry"
 fi
 shot 02-full-screen
 # The language state is read here, on the screen the toggle was measured on, before anything else
