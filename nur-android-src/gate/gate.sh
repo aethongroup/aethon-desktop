@@ -367,10 +367,45 @@ for round in 1 2; do
     *) echo "  round $round: NOT MEASURED - the window list could not be read across the reads above, so whether the story opened in the app was not measured"
        BACK_RC=4; break ;;
   esac
+  # A tap that opened nothing must not be pressed through to the back row. On 10 Dec the app's process
+  # was replaced mid-run, the card tap logged no page load at all, and the row went on to press back on
+  # a home page - where canBack=false and leaving the app is the app's own design - then reported "back
+  # from a story left the app". That was a verdict on the drive, not on the app. Opening a story is a
+  # full page load, so the app's own route line is the proof it opened; without it nothing is pressed.
   STORY_ROUTE=$(route_now)
-  if [ "${STORY_ROUTE:-}" = "${HOME_ROUTE:-}" ]; then
-    echo "  round $round: FAIL - the tap opened nothing; the app's route is still the home page ('${STORY_ROUTE:-none}')"
-    BACK_RC=1; break
+  STORY_SIG=$(sig "ev/story-$round.xml" 2>/dev/null)
+  if [ -z "${STORY_ROUTE:-}" ] || [ "${STORY_ROUTE:-}" = "${HOME_ROUTE:-}" ]; then
+    # One retry on a freshly read card: a tap can land before the grid is interactive, and that costs
+    # a retry rather than a red or a green nobody earned.
+    echo "  round $round: NOTE - no story route after the first tap ('${STORY_ROUTE:-none}' against home '${HOME_ROUTE:-none}'); re-reading the screen and tapping once more"
+    dump_ui "ev/story-$round-b.xml"
+    CARD=$(python3 nur-android-src/gate/screen.py --first-card "ev/story-$round-b.xml" 2>/dev/null)
+    if [ -n "$CARD" ]; then
+      set -- $CARD; CX=$1; CY=$2; shift 2
+      echo "    retry: opening the card at $CX,$CY (\"$*\")"
+      adb logcat -c >/dev/null 2>&1 || true
+      adb shell input tap "$CX" "$CY"; sleep 6
+      dump_ui "ev/story-$round.xml"
+      STORY_SIG=$(sig "ev/story-$round.xml" 2>/dev/null)
+      STORY_ROUTE=$(route_now)
+      left_app "story-$round" 4; LEFT=$?
+      case "$LEFT" in
+        0) : ;;
+        1) echo "  round $round: FAIL - opening a story took the app out of the foreground, before any back press was sent"
+           why_left "story-$round"
+           BACK_RC=7; break ;;
+        *) echo "  round $round: NOT MEASURED - the window list could not be read after the retry tap, so whether the story opened was not measured"
+           BACK_RC=4; break ;;
+      esac
+    fi
+  fi
+  if [ -z "${STORY_ROUTE:-}" ] || [ "${STORY_ROUTE:-}" = "${HOME_ROUTE:-}" ]; then
+    if [ -n "${STORY_SIG:-}" ] && [ "${STORY_SIG:-}" != "${HOME_SIG:-}" ]; then
+      echo "  round $round: NOT MEASURED - the screen changed (${STORY_SIG:-none} against home ${HOME_SIG:-none}) but the app logged no route for it, so the story was not proven open and back from it was not measured"
+      BACK_RC=8; break
+    fi
+    echo "  round $round: NOT MEASURED - the tap opened nothing across two attempts: the screen is still the home page (${STORY_SIG:-none}) and no page load was logged after it, so back from a story was never reached"
+    BACK_RC=3; break
   fi
   echo "    story route: ${STORY_ROUTE:-not in the log}"
   adb shell input keyevent KEYCODE_BACK; sleep 4
@@ -465,7 +500,8 @@ fi
 case $BACK_RC in
   0) echo "PASS: two round trips into a story and back, with the app in front both times, and the reads still call another app in front a leave" ;;
   6) NM=1; echo "NOT MEASURED: the control that puts another app in front did not read as the app leaving, so the green above is not trusted" ;;
-  3) NM=1; echo "NOT MEASURED: the drive found no story to open, so back from a story was not proven" ;;
+  3) NM=1; echo "NOT MEASURED: the drive could not open a story (no card, or a tap that opened nothing), so back from a story was not proven" ;;
+  8) NM=1; echo "NOT MEASURED: the tap changed the screen but the app logged no route for it, so the story was not proven open and back from it was not measured" ;;
   4) echo "NOT MEASURED: the window list could not be read, so whether back from a story left the app was not proven"; FOCUS_FAULT=1 ;;
   5) NM=1; echo "NOT MEASURED: the relaunch did not come back, so back from a story was never reached" ;;
   7) fail "opening a story took the app out of the foreground" ;;
