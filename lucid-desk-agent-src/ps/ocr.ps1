@@ -10,9 +10,20 @@ try {
   Add-Type -AssemblyName System.Runtime.WindowsRuntime
   if ($Languages) {
     [void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+    [void][Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]
     $available = @()
     foreach ($l in [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages) { $available += $l.LanguageTag }
-    @{ ok = $true; available = $available } | ConvertTo-Json -Compress
+    # The row asks TryCreateFromLanguage, not the list. Those are two different
+    # questions and on run 48437036304 they gave two different answers: the
+    # install step's check read the list and saw ar-SA, while the row asked for an
+    # engine and was refused, listing en-US only. So this reports both, and the
+    # one that counts is the one the row asks.
+    $createAr = $false
+    try {
+      $lang = New-Object Windows.Globalization.Language('ar-SA')
+      $createAr = ($null -ne [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang))
+    } catch { }
+    @{ ok = $true; available = $available; create_ar = $createAr; host = ('powershell ' + $PSVersionTable.PSVersion.ToString()) } | ConvertTo-Json -Compress
     exit 0
   }
   if (-not $Path) { @{ ok = $false; reason = 'no_image' } | ConvertTo-Json -Compress; exit 0 }

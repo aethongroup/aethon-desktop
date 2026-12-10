@@ -109,16 +109,37 @@ long it had waited. On timeout the reason says which of three facts it is:
 window list never answered). The fixtures plant a frame that arrives on the third
 look, a frame that never arrives, no browser at all, and a probe that throws.
 
-## The OCR install step checks with the engine
+The reason codes are spelled `frame_window_missing` (the chooser looked and there
+was no frame in that list), `frame_window_never_appeared` (the bounded wait expired
+with a browser but no frame), `no_browser_window` and `probe_error`. The commit
+message for 9774dc6 spells the second one `frame_window_ever_appeared`; that is a
+typo in the message, not a fifth code, and the pushed commit is left alone. Both
+spellings are written here so a search finds this paragraph either way.
+
+## The OCR install step asks the question the row asks
 
 `Add-WindowsCapability` reported success on run 48434863904 and the pack was not
-there: the row afterwards asked for `ar-SA` and the engine listed `en-US` alone. A
-step that installs a language pack has to ask the thing that will read with it, so
-the step now calls `ps/ocr.ps1 -Languages` after installing, puts the engine's list
-and a verdict on the run page, and exits 1 when no `ar-*` tag is there. The step is
-`continue-on-error`, so the job stays green while the step shows as failed with its
-reason. A best-effort install may not install; it may not report success when it
-did not.
+there: the row afterwards asked for `ar-SA` and the engine listed `en-US` alone.
+
+The first version of this verification asked a different question and got a
+different answer, which is worse than not verifying at all. It read
+`OcrEngine.AvailableRecognizerLanguages` and saw `ar-SA` in the list, so it exited
+0 while the row, 24 seconds later, asked `TryCreateFromLanguage('ar-SA')` and was
+refused. On run 48437036304 the install step was green and the `ocr` row was
+`could_not_run` with `ocr_lang_unavailable` and `available: ["en-US"]`. A tag can be
+listed and the engine still refuse to be created.
+
+So `ps/ocr.ps1 -Languages` now reports three things from the same host the product
+uses (`powershell.exe`, 5.1): the language list, `create_ar` - whether an `ar-SA`
+recognizer can actually be created - and the host that answered. The install step's
+verdict is `create_ar`, the same question the row asks, and it exits 1 whenever that
+is false, whatever the list says. It is `continue-on-error`, so the job stays green
+while the step shows as failed with its reason.
+
+The rule: when two places report on the same capability, they must ask the same
+question, and the one that measures the product's path is the truth. Until they
+agree, the row is the truth - on this machine the engine runs, it lists `en-US`
+only, and LUCID cannot OCR Arabic there.
 
 ## Why the typing row prints what it prints
 

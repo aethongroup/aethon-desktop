@@ -103,24 +103,30 @@ jobs:
           # the thing that will read with it, or it is a step that succeeds without
           # doing the thing it names.
           $langs = @()
+          $createAr = $false
+          $engineHost = ''
           $engineError = ''
           try {
             $raw = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./ps/ocr.ps1 -Languages | ConvertFrom-Json
-            if ($raw.ok) { $langs = @($raw.available) } else { $engineError = [string]$raw.reason }
+            if ($raw.ok) { $langs = @($raw.available); $createAr = [bool]$raw.create_ar; $engineHost = [string]$raw.host }
+            else { $engineError = [string]$raw.reason }
           } catch { $engineError = $_.Exception.Message }
-          $hasArabic = (@($langs | Where-Object { $_ -match '^ar' }).Count -gt 0)
-          $verdict = 'OCR verdict: ar-SA is installed and the engine lists it.'
-          if (-not $hasArabic) {
-            $verdict = 'OCR verdict: the pack did not take. The engine lists ' + ($langs -join ', ') + ' and no ar-* tag' + $(if ($engineError) { ' (engine error: ' + $engineError + ')' } else { '' }) + '.'
+          # The question that counts is the one the row asks: can an ar-SA
+          # recognizer be created. The language list is reported next to it because
+          # on run 48437036304 the two disagreed - the list showed ar-SA and the row
+          # was refused an engine and listed en-US - and the row was right.
+          $verdict = 'OCR verdict: the engine created an ar-SA recognizer.'
+          if (-not $createAr) {
+            $verdict = 'OCR verdict: the pack did not take. An ar-SA recognizer could not be created; the engine lists ' + ($langs -join ', ') + $(if ($engineError) { ' (engine error: ' + $engineError + ')' } else { '' }) + '.'
           }
-          $md = @('### Windows OCR, Arabic', '', 'Attempted: ' + ($tried -join '; '), '', 'OCR capabilities installed now: ' + ($after -join ', '), '', 'Engine languages after the install: ' + ($langs -join ', '), '', $verdict, '')
+          $md = @('### Windows OCR, Arabic', '', 'Attempted: ' + ($tried -join '; '), '', 'OCR capabilities installed now: ' + ($after -join ', '), '', 'Asked through: ' + $engineHost, 'Engine languages after the install: ' + ($langs -join ', '), 'ar-SA recognizer created: ' + $createAr, '', $verdict, '')
           Write-Output ($md -join "`n")
           if ($env:GITHUB_STEP_SUMMARY) { Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ($md -join "`n") -Encoding utf8 }
           # The step's own claim is what it verified. It is best effort, so a pack
           # that will not install does not colour the build - but it may not report
           # success either, and continue-on-error keeps the job green while this
           # step shows as failed with the reason.
-          if (-not $hasArabic) { exit 1 }
+          if (-not $createAr) { exit 1 }
 
       # The rows this machine can measure, and the ones that decide the job:
       # capture, input, typing, the accessibility tree, files, the pipe. A failing

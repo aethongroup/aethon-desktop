@@ -117,9 +117,10 @@ their reason on every run. A green capability run covers the rows that can be
 measured and is never coverage of Office. Windows OCR with Arabic is in the same
 position unless the optional OCR language capability installs on the runner: the
 workflow attempts the install and then asks the OCR engine which languages it
-has, so the run page says whether the pack took rather than whether the command
-returned. On the last run it did not take, and the step said so instead of
-reporting success.
+has - asking whether an `ar-SA` recognizer can actually be created, not only
+whether the language is listed - so the run page says whether the pack took rather
+than whether the command returned. On the last run it did not take, and the step
+said so instead of reporting success.
 
 Verified above the Windows boundary: the whole loop against a fake screen (127
 tests), the pipe over a real socket, the policy and permission behaviour, the
