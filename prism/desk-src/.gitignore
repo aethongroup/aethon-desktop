@@ -1,0 +1,8 @@
+# The pack .js files under app/i18n are generated at build time from the .json beside them, so they
+# are output, not source. The page loads i18n/<code>.js as a script tag and keeps the .json as its
+# fetch fallback; stamp-build.mjs and make-payload.mjs emit both into whatever tree they write, so a
+# committed tree that carries no .js still produces and serves one. Tracked, they were rewritten by
+# every fill, which moved the content-addressed build id and re-lit the same red check on every push.
+# This file sits outside app/ on purpose: a .gitignore inside the web tree is a served file, and it
+# would move the build id.
+app/i18n/*.js
