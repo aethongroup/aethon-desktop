@@ -67,6 +67,25 @@ screen_text() {
 room_identity() {
   printf '%s\n' "$1" | grep -inE '(غرفة|قاعة|room|class)[[:space:]]*[:#-]?[[:space:]]*[A-Za-z0-9\u0600-\u06FF_-]{2,}' || true
 }
+front_activity() { adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'mResumedActivity|topResumedActivity'; }
+# A permission dialog is a real screen the app puts in front of a person, so it is reported as what
+# it is and then dismissed with the back key, which is the deny path - the gate does not grant a
+# permission on the app's behalf and then call the flow unobstructed.
+clear_permission_dialog() {
+  local front i
+  for i in 1 2 3; do
+    front=$(front_activity)
+    case "$front" in
+      *permissioncontroller*|*GrantPermissions*)
+        note "a permission dialog is in front: $front"
+        note "dismissing it with the back key, which is the deny path; this gate does not grant permissions for the app"
+        adb shell input keyevent 4 >/dev/null 2>&1 || true
+        sleep 2 ;;
+      *) return 0 ;;
+    esac
+  done
+  return 0
+}
 tap_frac() { # x_frac y_frac label before_png after_png
   local x y
   x=$(awk -v w="${W:?}" -v f="$1" 'BEGIN{printf "%d", w*f}')
@@ -241,7 +260,8 @@ fi
 
 # ---- 5. the room loads, and coming back lands in the same room -----------------------------
 echo "=== 5. the room loads, and a reload lands in the same room"
-tap_frac 0.918 0.348 "the language toggle, to return to the app's own opening language" 05-arabic 02b-english || note "the toggle did not move the screen back"
+clear_permission_dialog
+tap_frac 0.918 0.348 "the language toggle, to return to the app's own opening language" 05-arabic 02b-english || tap_frac 0.08 0.348 "the language toggle, at the left where an RTL layout puts it" 05-arabic 02b-english || note "the toggle did not move the screen back"
 tap_frac 0.5 0.49 "Start a new room" 02b-english 03-room || unmeasured "the tap on 'Start a new room' moved nothing, so no room was entered and there is nothing to come back to"
 ocr 03-room
 ROOM1=$(readtext 03-room)
@@ -258,7 +278,11 @@ if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
   MOVED=0
   for cand in "0.5 0.62" "0.5 0.56" "0.5 0.68" "0.5 0.75" "0.85 0.55"; do
     set -- $cand
-    if tap_frac "$1" "$2" "the continue control" 03b-named 03c-continued; then MOVED=1; break; fi
+    tap_frac "$1" "$2" "the continue control" 03b-named 03c-continued
+    clear_permission_dialog
+    shot 03d-after-dialog
+    if [ "$(md5of 03c-continued)" != "$(md5of 03d-after-dialog)" ]; then MOVED=1; break; fi
+    cp ev/03d-after-dialog.png ev/03c-continued.png
   done
   if [ "$MOVED" = "1" ]; then
     cp ev/03c-continued.png ev/03-room.png
