@@ -547,9 +547,18 @@ jobs:
           # exists, so without this the tag keeps naming an earlier attempt's commit while this run replaces
           # the assets: prism-android-v1.0.118's tag named 9c84a2be and v1.0.117's named 96a47b94, and no run
           # on 10 Dec built either commit. Re-pointed here, while the release is a draft, and read back.
-          gh api --method PATCH "repos/${{ github.repository }}/git/refs/tags/${{ inputs.tag }}" \
-            -f sha="${{ github.sha }}" -F force=true >/dev/null \
-            || { echo "FAIL: the tag ${{ inputs.tag }} could not be re-pointed at ${{ github.sha }}, so it would publish under a name that lies"; exit 1; }
+          # A draft release has no tag ref yet - GitHub creates it when the release is published - so the
+          # ref is created here when it is absent and re-pointed when it exists. Measured on a scratch draft
+          # on 10 Dec: the ref answered 404, and PATCHing it answered 422 "Reference does not exist".
+          if gh api "repos/${{ github.repository }}/git/ref/tags/${{ inputs.tag }}" >/dev/null 2>&1; then
+            gh api --method PATCH "repos/${{ github.repository }}/git/refs/tags/${{ inputs.tag }}" \
+              -f sha="${{ github.sha }}" -F force=true >/dev/null \
+              || { echo "FAIL: the tag ${{ inputs.tag }} could not be re-pointed at ${{ github.sha }}, so it would publish under a name that lies"; exit 1; }
+          else
+            gh api --method POST "repos/${{ github.repository }}/git/refs" \
+              -f ref="refs/tags/${{ inputs.tag }}" -f sha="${{ github.sha }}" >/dev/null \
+              || { echo "FAIL: the tag ${{ inputs.tag }} could not be created at ${{ github.sha }}, so it would publish under a name that lies"; exit 1; }
+          fi
           TAG_SHA=$(gh api "repos/${{ github.repository }}/commits/${{ inputs.tag }}" --jq .sha)
           test "$TAG_SHA" = "${{ github.sha }}" \
             || { echo "FAIL: the tag ${{ inputs.tag }} names $TAG_SHA and this run built ${{ github.sha }}"; exit 1; }
