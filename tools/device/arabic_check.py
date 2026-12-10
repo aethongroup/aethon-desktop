@@ -687,11 +687,17 @@ def main():
     # them up: 97 innerText lines is the page's shape, and the script rows count visible text nodes, of
     # which a page carries about twice as many. Run 48489790962 read "97 visible lines, 107 in arabic
     # script, 62 still English", which cannot be added up because it never was one surface.
-    surface1 = ('%d visible text node(s)' % len(chrome) if prov1 else
+    surface1 = ('%d counted text node(s)' % len(chrome) if prov1 else
                 'NOT MEASURED (the text nodes could not be read, so these count innerText lines)')
     print('launch 1: %d visible lines (innerText) | over their %s: %d in %s script, %d still English, %d mixed '
           '(%s and English on the same line)'
           % (len(lines), surface1, len(in_script), script_name, len(eng), len(mixed), script_name))
+    if prov1 and len(prov1) != len(chrome):
+        # Two node numbers on one page and no word saying why they differ is the same trap as 278 against
+        # 91 + 62 + 2: the painted count is every visible text node, the counted one leaves out the
+        # elements named above, and the row says which is which rather than printing both as "nodes".
+        print('launch 1: %d text node(s) painted, %d counted; the %d left out are the elements named above'
+              % (len(prov1), len(chrome), len(prov1) - len(chrome)))
     # The three counts are not a partition and a reader will try to make them one: a mixed line is in both
     # of the first two, and a node that is neither the script nor an English word is in none of them.
     print('launch 1: a mixed line is counted in both of the first two and a line that is neither is in '
@@ -786,9 +792,10 @@ def main():
               % (st3.get('lang'), st3.get('dir'), st3.get('saved'), surf3.get('media'), surf3.get('clips'),
                  len(lines3), len(in_script_lines(chrome3, EXPECT_LANG)) if script_name != 'latin' else 0,
                  script_name, len(english_lines(chrome3))))
-        print('SURFACE STATES: fresh media=%s lines=%d nodes=%s | after the language switch media=%s lines=%d '
-              'nodes=%s' % (surface.get('media'), len(lines), nodes_field(prov1, chrome), surf3.get('media'),
-                            len(lines3), nodes_field(prov3, chrome3)))
+        print('SURFACE STATES: fresh media=%s lines=%d painted nodes=%s | after the language switch media=%s '
+              'lines=%d painted nodes=%s'
+              % (surface.get('media'), len(lines), nodes_field(prov1, chrome), surf3.get('media'),
+                 len(lines3), nodes_field(prov3, chrome3)))
         if st3.get('lang') != EXPECT_LANG:
             fails.append('the second starting state came up in lang=%s, not %s, so it measured a different '
                          'page than the fresh install and its count is not comparable' % (st3.get('lang'), EXPECT_LANG))
