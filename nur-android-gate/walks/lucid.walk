@@ -1,0 +1,6 @@
+# LUCID opens on its own chat screen, signed out, with five suggestion chips and an Online badge.
+# Every shot line is: shot <file-stem>|<marker that must be in the window dump>|<one line for the report>
+shot lucid-01|Ask me anything|LUCID's chat screen with its suggestion chips
+tap Explain a hard idea
+sleep 25
+shot lucid-02|Explain a hard idea|A conversation with a real answer to the question it was asked

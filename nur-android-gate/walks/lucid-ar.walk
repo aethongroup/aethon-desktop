@@ -1,0 +1,5 @@
+# LUCID in Arabic: the app follows the device locale (251 Arabic characters on an ar-EG device on 10 Dec).
+shot lucid-ar-01|اسألني أي حاجة|شاشة محادثة LUCID مع الاقتراحات
+tap اشرحلي فكرة صعبة
+sleep 25
+shot lucid-ar-02|اشرحلي فكرة صعبة|محادثة فيها إجابة حقيقية على السؤال

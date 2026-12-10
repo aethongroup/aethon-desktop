@@ -1,0 +1,9 @@
+# EON: first launch is the Android notification permission dialog, so the walk answers it before anything
+# else. Behind it is the entity list, empty, with EON's own ready-made templates.
+# Every shot line is: shot <file-stem>|<marker that must be in the window dump>|<one line for the report>
+tap Allow
+sleep 4
+shot eon-01|EON|The entity list on first launch, before any entity exists
+tap Create this EON
+sleep 8
+shot eon-02|EON|An entity created from EON's own template

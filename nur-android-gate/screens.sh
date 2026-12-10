@@ -194,6 +194,11 @@ while IFS= read -r step; do
     ""|\#*) continue ;;
     tap\ *) tap_text "${step#tap }" >/dev/null 2>&1 || echo "  MISS: '${step#tap }' is not on this screen, so the steps after it were skipped"; sleep 4 ;;
     sleep\ *) sleep "${step#sleep }" ;;
+    type\ *) # type <text>: typed into whatever has focus. A $NAME is expanded from the environment, so a
+             # walk file can name an account without the account's password living in the repository.
+             TXT=$(printf '%s' "${step#type }" | envsubst) 
+             adb shell input text "$TXT" >/dev/null 2>&1 || echo "  NOT MEASURED: could not type"
+             sleep 1 ;;
     shot\ *) shot_keep "${step#shot }" ;;
     *) echo "  unknown step: $step" ;;
   esac

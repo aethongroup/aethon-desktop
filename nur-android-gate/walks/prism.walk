@@ -1,2 +1,14 @@
-# PRISM's AppGallery walk. Discovery pass: the launch dump is captured, nothing is claimed yet.
-# Every shot line is: shot <file-stem>|<marker that must be on the glass>|<one line for the report>
+# PRISM's AppGallery walk. Discovery on 10 Dec found the app opens straight into the studio - the project
+# list is behind Projects - with "Add sample clip" and "Import videos / photos" on the glass.
+# Every shot line is: shot <file-stem>|<marker that must be in the window dump>|<one line for the report>
+tap PROJECT NAME
+sleep 2
+type Launch film
+sleep 2
+tap Add sample clip
+sleep 6
+shot prism-01|PROJECT NAME|Studio with a named project open and a clip loaded
+shot prism-02|V1|Timeline with a real clip on the track and the playhead inside it
+tap Export
+sleep 5
+shot prism-03|Export|Export panel open over a real clip
