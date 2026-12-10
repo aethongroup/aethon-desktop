@@ -21,6 +21,11 @@ function markUnder() { const t = top(); for (const w of wins.values()) w.el.clas
 
 export const wm = {
   get open() { return [...wins.keys()]; },
+  // What a caller needs to answer "did my launch land?": the apps that own a window now, and how many
+  // launches are still queued for a screen that is not up yet. Without these a caller can only look at
+  // its own placeholder and hope.
+  get apps() { return [...wins.values()].map(w => w.appId); },
+  get pending() { return waiting.length; },
 };
 
 const DK = () => { const D = window.__omniDesk; return D && D.active() ? D : null; };
@@ -163,7 +168,10 @@ export function openApp(appId, opts = {}) {
       w.el.classList.remove('min');
       if (opts.params) w.refresh && w.refresh(opts.params);
       focus(w);
-      return;
+      // Return the window that already exists. This used to return undefined, so a caller could not
+      // tell "brought to the front" from "did not open" - and a page that had handed off to the
+      // window manager sat on its own "Opening app…" for good.
+      return w;
     }
   }
   const id = 'win' + (++seq);
@@ -281,6 +289,7 @@ export function openApp(appId, opts = {}) {
     window.addEventListener('pointerup', up);
   });
   focus(entry);
+  return entry;
 }
 
 // Serializable window layout snapshot; excludes DOM, app internals and sensitive session data.

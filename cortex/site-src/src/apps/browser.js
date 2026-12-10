@@ -177,8 +177,7 @@ function renderOmni(page, address, navigate) {
     </div>`;
     fillNetDir(page, navigate);
   } else if (r.type === 'app') {
-    window.__omni.openAddress(address);
-    page.innerHTML = `<div class="pad center"><p class="muted">${t('Opening app…')}</p></div>`;
+    launchApp(page, r.app, navigate);
     return;
   } else if (r.type === 'world') {
     visitWorld(r.world.id);
@@ -224,6 +223,49 @@ function renderOmni(page, address, navigate) {
     return renderNetIdentity(page, address, navigate);
   }
   page.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => navigate(b.dataset.nav));
+}
+
+/* Handing an app to the window manager used to be the end of this page: it wrote "Opening app…" and
+   returned, and nothing ever replaced that line. Three launches leave no new window - the target is the
+   Browser itself, the app is already open and only comes to the front, or the screen is not up yet - and
+   in all three the placeholder was the last thing anyone saw: a spinner that cannot end, with no way out
+   but reloading the whole shell. Closing an app opened this way made it worse, because focus came back to
+   this window and found the same dead line.
+   So the page always settles. A launch that lands sends the Browser back to its start page, which is a
+   place a person can act from; a launch that does not land says so, with Retry and Back. The labels are
+   existing translated keys on purpose: a new English string here would ship untranslated in 103 packs. */
+function launchApp(page, appId, navigate) {
+  // The Browser cannot open itself in a second window; that request means the start page.
+  if (appId === 'browser') { navigate('cortex://home'); return; }
+  page.innerHTML = `<div class="pad center"><p class="muted">${t('Opening app…')}</p></div>`;
+  const entry = window.__omni.openAddress('cortex://app/' + appId);
+  if (entry) { navigate('cortex://home'); return; }
+  // A launch queued for a screen that is not up yet lands a moment later. Wait for it, but not forever:
+  // a page that waits without an end is the defect this replaced.
+  const deadline = Date.now() + 3000;
+  const tick = setInterval(() => {
+    const apps = (window.__omni.wm && window.__omni.wm.apps) || [];
+    if (apps.includes(appId)) { clearInterval(tick); navigate('cortex://home'); return; }
+    if (Date.now() > deadline) { clearInterval(tick); launchFailed(page, appId, navigate); }
+  }, 150);
+}
+
+function launchFailed(page, appId, navigate) {
+  const apps = (window.__omni && window.__omni.APPS) || {};
+  const name = t((apps[appId] && apps[appId].nameKey) || appId);
+  page.innerHTML = `<div class="pad center">
+    <h2>${esc(name)}</h2>
+    <p class="muted">${t('Launch failed')}</p>
+    <p class="mono small">cortex://app/${esc(appId)}</p>
+    <div class="row">
+      <button class="cta small" id="launch-retry">${t('Retry')}</button>
+      <button class="ghost small" id="launch-back">${t('Back')}</button>
+    </div>
+  </div>`;
+  const retry = page.querySelector('#launch-retry');
+  const back = page.querySelector('#launch-back');
+  if (retry) retry.onclick = () => launchApp(page, appId, navigate);
+  if (back) back.onclick = () => navigate('cortex://home');
 }
 
 function fillNetDir(page, navigate) {
