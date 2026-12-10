@@ -22,6 +22,14 @@ and it flags a fallback whose default is a live host whatever else it does. It l
 that are genuinely optional: SDK and tool paths, ports, timings, counts, evidence directories. Those
 have a right default and a wrong one that fails closed.
 
+It reads that defect in two syntaxes, because the class is the value and not the shape it arrives in: a
+`${V:-x}` fallback on the assignment line, and a branch that exists because the input may be missing and
+fills it with a value written down - `if [ -z "$V" ]; then V="https://prod"; fi`, on one line or several.
+On 2026-12-10 the second form was invisible to this check, which printed "no fallback turns a missing
+input into a plausible one" over a tree where a missing host had become a live host. What it still does
+not read, and now says so: a value the branch computes at that moment (`V=$(pid_of)`), because the line
+carries its own provenance, and a case arm, which no file in the tree uses for this today.
+
 An optional input keeps its empty default when the file tests for its absence - `[ -n "$V" ]`,
 `[ -z "$V" ]`, `[ "$V" = "" ]`. That test is the script saying what it does when the value does not
 arrive, so the empty default is not a value substituted for a missing input. The exemption is for an
@@ -87,6 +95,20 @@ COMPARE = re.compile(r'(==|!=|-eq|-ne|-lt|-le|-gt|-ge|(?:^|\s)=(?:\s|$))')
 EMPTY_TEST = (re.compile(r'\[\s+-[nz]\s+"?\$\{?([A-Za-z_][A-Za-z0-9_]*)'),
               re.compile(r'\[\s+"?\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?"?\s*!?=\s*""'))
 LISTY = re.compile(r'(\bcomm\b|sort\s+-u|\bfor\s+\w+\s+in\s|printf\s+\'%s\\n\'|EXPECTED|ALLOWED|REQUIRED|KEYS)')
+
+# A fallback does not have to arrive through ${V:-x}. `if [ -z "$V" ]; then V="https://prod"; fi` invents the
+# same plausible value on the same path, and on 2026-12-10 this check walked past exactly that shape while
+# printing "no fallback turns a missing input into a plausible one" - a green line about a tree where a
+# missing host had become a live host. The class is the value, not the syntax it arrives in, so the branch
+# forms are read here: an assignment in an if/elif/else body, in a case arm, and in a one-line `then V=x`.
+ASSIGN = re.compile(r'^(?:export\s+|readonly\s+|local\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$')
+INLINE_BRANCH = re.compile(r'\b(?:then|else)\s+(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=([^;]*)')
+BRANCH_OPEN = re.compile(r'^(if|case)\b')
+BRANCH_CLOSE = re.compile(r'^(fi|esac)\b')
+# A value computed from an entropy source is not a remembered value: it is different on every run, so it
+# cannot be the host that quietly measured production, which is the failure this check exists for.
+ENTROPY = re.compile(r'/dev/(?:u|a)?random\b|\$RANDOM\b|\buuidgen\b|openssl\s+rand\b')
+DERIVED = re.compile(r'\$\{?[A-Za-z_][A-Za-z0-9_]*')
 TARGET = re.compile(r'(\badb\s+install\b|\bam\s+start\b|--pkg\b|\binstall\b|\bcd\b|\bcp\b|\bmv\b|\bpush\b|'
                     r'\bwrangler\b|\bcurl\b|\bpages\s+deploy\b|--url\b|\bnode\s|\bbash\s)')
 
@@ -169,6 +191,83 @@ def emptiness_tested(lines):
     return found
 
 
+def invented(rhs):
+    """The value a branch would put in place of a missing input, or None when it is not one.
+
+    Three shapes are not inventions. An empty value decides nothing. A value built from another variable
+    carries the caller's own decision through - `EMAIL="screens+${GITHUB_RUN_ID}@..."` names an account
+    from the run id, and with no run id nothing is assigned at all. A value computed from an entropy
+    source cannot be remembered, so it cannot silently point at the wrong target. Everything else is a
+    value somebody wrote down standing in for one the caller never sent, which is the defect.
+    """
+    v = rhs.strip().rstrip(';').strip()
+    if not v:
+        return None
+    if ENTROPY.search(v):
+        return None
+    bare = v.strip('\'"')
+    if DERIVED.search(bare):
+        return None
+    if '$(' in bare or '`' in bare:
+        # A value the branch computes at that moment carries its own provenance on the line: `$(pid_of)`
+        # says where the number came from and a reader can weigh it. The defect is the remembered value,
+        # the one that reads like data the caller sent - "Screens Review", a host, a version - because
+        # nothing on the line says it was invented. This rule reads the remembered form and says so here
+        # rather than implying it reads both.
+        return None
+    return bare
+
+
+def branch_lines(lines):
+    """Line index -> the condition that governs it, for lines inside an if/elif body.
+
+    Indentation is the only structure a shell file reliably offers here, so an opener pushes and fi pops, and
+    a line belongs to a branch when an opener above it is still open at a lower indentation. `elif` replaces
+    the condition, `else` clears it: a value invented because the input was absent is the defect, and an
+    `else` branch is the path where the input arrived, so nothing there is standing in for it. A one-line
+    `if ...; then V=...; fi` closes on its own line and never pushes; INLINE_BRANCH reads those.
+    """
+    inside = {}
+    stack = []
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped or stripped.startswith('#'):
+            continue
+        indent = len(line) - len(line.lstrip())
+        if BRANCH_OPEN.match(stripped):
+            if not BRANCH_CLOSE.search(stripped[stripped.find(' '):] if ' ' in stripped else ''):
+                stack.append([indent, condition_of(stripped)])
+            continue
+        if re.match(r'^(elif|else)\b', stripped):
+            if stack:
+                stack[-1][1] = condition_of(stripped) if stripped.startswith('elif') else ''
+            continue
+        if BRANCH_CLOSE.match(stripped):
+            while stack and stack[-1][0] >= indent:
+                stack.pop()
+            continue
+        for depth, cond in stack:
+            if depth < indent:
+                inside[i] = cond
+                break
+    return inside
+
+
+def condition_of(stripped):
+    """The test an if/elif line makes, without the keyword or the then."""
+    body = stripped[2:] if stripped.startswith('if') else stripped[4:]
+    body = re.split(r';\s*then\b|\bthen\b', body)[0]
+    return body
+
+
+def tests_absence(cond, var):
+    """Whether this condition asks whether `var` arrived, which is the branch that stands in for it."""
+    for rx in EMPTY_TEST:
+        if var in rx.findall(cond):
+            return True
+    return False
+
+
 def excused(lines, idx):
     """A written reason within three lines above, or on the line itself."""
     for j in range(max(0, idx - LOOKAHEAD), idx + 1):
@@ -237,6 +336,51 @@ def scan(path):
             if reason:
                 continue
             hits.append((rel, i + 1, var, default[:40], why, reason == ''))
+    # The same defect in the branch syntax. Kept after the fallback pass so a file's findings read in line
+    # order once both are sorted by the caller.
+    in_branch = branch_lines(lines)
+    for i, line in enumerate(lines):
+        if line.lstrip().startswith('#') or line.lstrip().startswith('//'):
+            continue
+        if MESSAGE.match(line):
+            continue
+        cands = []
+        if i in in_branch:
+            m = ASSIGN.match(line.strip())
+            if m:
+                cands.append((m.group(1), m.group(2), in_branch[i]))
+        for m in INLINE_BRANCH.finditer(line):
+            head = line[:line.find('then')] if 'then' in line else line[:m.start()]
+            cond = condition_of(head.strip()) if head.strip().startswith('if') else head
+            cands.append((m.group(1), m.group(2), cond))
+        for var, rhs, cond in cands:
+            # Only a branch that exists because THIS input may be missing stands in for it. An ordinary
+            # variable assigned in a loop or a counter incremented in a branch is not an input at all, and
+            # reading every assignment as one made this rule report 60 accumulators as fallbacks.
+            if not tests_absence(cond, var):
+                continue
+            val = invented(rhs)
+            if val is None:
+                continue
+            host = host_of(val)
+            if host == 'local':
+                continue
+            if host:
+                hits.append((rel, i + 1, var, val[:40],
+                             'defaults to a live host (%s) inside a branch - not exemptable' % host, False))
+                continue
+            if OPTIONAL.match(var):
+                continue
+            cats = usage(lines, i, var)
+            if not cats:
+                continue
+            why = ('fills a missing input with %r inside a branch, then feeds %s'
+                   % (val[:28], ', '.join(cats[:2])))
+            reason = excused(lines, i)
+            if reason:
+                continue
+            hits.append((rel, i + 1, var, val[:40], why, reason == ''))
+    hits.sort(key=lambda h: h[1])
     return hits
 
 
@@ -300,6 +444,34 @@ WANT=${WANT:-2.0}
 [ -n "$WANT" ] || echo "no expectation given"
 if [ "$WANT" != "$GOT" ]; then exit 1; fi
 ''', True),
+        # The shape that printed green on 2026-12-10: same invented value, different syntax.
+        ('a host invented inside an absence branch', '''set -u
+HOST=${HOST:-}
+if [ -z "$HOST" ]; then HOST="https://sentrix.aethongroup.workers.dev"; fi
+curl -sS "$HOST/api/ping"
+''', True),
+        ('a value invented in a branch body, not on one line', '''set -u
+EXPECT=${EXPECT:-}
+if [ -z "$EXPECT" ]; then
+  EXPECT="2.0"
+fi
+if [ "$EXPECT" != "$GOT" ]; then exit 1; fi
+''', True),
+        ('a branch that copies another required input', '''set -u
+EMAIL=${EMAIL:-}
+if [ -z "$EMAIL" ]; then EMAIL="screens+${GITHUB_RUN_ID}@aethongroup.dev"; fi
+curl -sS -d "{\"email\":\"$EMAIL\"}" "$BASE/signup"
+''', False),
+        ('a password generated inside a branch', '''set -u
+PW=${PW:-}
+if [ -z "$PW" ]; then PW="$(head -c 18 /dev/urandom | base64)"; fi
+curl -sS -d "{\"password\":\"$PW\"}" "$BASE/signup"
+''', False),
+        ('a branch value nothing uses as an input', '''set -u
+NOTE=${NOTE:-}
+if [ -z "$NOTE" ]; then NOTE="no note given"; fi
+echo "$NOTE"
+''', False),
     ]
     bad = 0
     tmp = tempfile.mkdtemp()
@@ -355,6 +527,8 @@ PROOFS = [
     ('rtl-check-eon-BASE.mjs', 3, 'BASE'),
     ('numcheck-BASE.mjs', 3, 'BASE'),
     ('run-APK.sh', 2, 'APK'),
+    # The branch form, planted: the host invented one line after the absence test rather than on it.
+    ('shoot-host-in-if.sh', 8, 'SCREENS_HOST'),
 ]
 
 
