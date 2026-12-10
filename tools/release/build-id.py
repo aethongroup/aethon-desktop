@@ -47,25 +47,24 @@ def _build_fields():
 BUILD_FIELDS = _build_fields()
 
 
-def _product_roots():
-    """Where each product's served bytes live, straight from products.json.
+def _spec(product):
+    """The product's id declaration, out of products.json's own web.build block.
 
-    The id has to be one derivation for the whole fleet, and a product whose deployment serves more than one
-    directory cannot be expressed as "the web directory". FORGE is that product: Pages serves public/, and the
-    deployment also ships functions/ and wrangler.toml, so a hash of public/ alone names a tree that is not
-    what the deployment serves - the door a functions-only change walks through. The roots live beside the
-    product in products.json, so the next product adds a list rather than a branch here.
+    Ten tools read that file, so the definition belongs inside the entry they already read rather than in a
+    file beside each tree - a definition per tree is the same defect one level down. What is declared here is
+    everything the derivation needs: the roots whose bytes make the build id, the roots whose bytes make the
+    server id, which files are derived rather than content, the meta name that carries the id on the page, and
+    the definition number the ids are comparable under.
     """
     here = os.path.dirname(os.path.abspath(__file__))
     try:
         products = json.load(open(os.path.join(here, "products.json"), encoding="utf-8"))
     except Exception:
         return {}
-    out = {}
-    for name, body in products.items():
-        if isinstance(body, dict) and isinstance(body.get("id_roots"), list) and body["id_roots"]:
-            out[name] = body["id_roots"]
-    return out
+    body = products.get(product)
+    if not isinstance(body, dict):
+        return {}
+    return ((body.get("web") or {}).get("build") or {})
 
 
 def _is_generated(rel):
@@ -168,38 +167,39 @@ def server_id(webdir):
     return "v" + h.hexdigest()[:7]
 
 
-def product_tree_id(product, repo_root):
-    """The id of every byte the deployment serves, for a product that declares its roots.
-
-    One hash over public/, functions/ and wrangler.toml, with the same per-file rules tree_id() applies: the
-    id-bearing fields blanked, version.json and generated i18n left aside, and _-prefixed host config left to
-    server_id(). A product that declares no roots keeps the single-directory derivation exactly as it was.
-    """
-    roots = _product_roots().get(product)
-    if not roots:
-        sys.exit("FAIL: %s declares no id_roots in products.json, so there is no multi-root id to derive" % product)
+def _walk_roots(roots, repo_root, excluded):
     files = []
     for root in roots:
         base = os.path.join(repo_root, root)
         if os.path.isfile(base):
-            files.append((root, base))
+            files.append((os.path.basename(root), base))
             continue
         if not os.path.isdir(base):
-            sys.exit("FAIL: %s names the root %s and it is not in this tree" % (product, root))
+            sys.exit("FAIL: %s names the root %s and it is not in this tree" % (product_name, root))
         for cur, dirs, names in os.walk(base):
             dirs.sort()
             for n in sorted(names):
                 path = os.path.join(cur, n)
-                rel = os.path.relpath(path, repo_root).replace(os.sep, "/")
-                # _-prefixed files are the host's config, and server_id() is what identifies those: the same
-                # complement tree_id() keeps, so no file is counted twice and none is left out of both.
-                if os.path.basename(rel).startswith("_"):
-                    continue
-                if _is_generated(rel):
+                rel = os.path.relpath(path, base).replace(os.sep, "/")
+                if _excluded(rel, excluded):
                     continue
                 files.append((rel, path))
-    if not files:
-        sys.exit("FAIL: %s declares roots but they hold no files" % product)
+    return files
+
+
+def _excluded(rel, patterns):
+    base = os.path.basename(rel)
+    for pat in patterns or []:
+        if pat == "_*" and base.startswith("_"):
+            return True
+        if pat.startswith("i18n/") and pat.endswith("*.js") and rel.split("/")[-2:-1] == ["i18n"] and rel.endswith(".js"):
+            return True
+        if pat in (base, rel):
+            return True
+    return False
+
+
+def _hash_files(files, spec):
     h = hashlib.sha256()
     for rel, path in sorted(files):
         data = open(path, "rb").read()
@@ -212,10 +212,41 @@ def product_tree_id(product, repo_root):
                 return whole[:m.start(1) - m.start(0)] + b"vID" + whole[m.end(1) - m.start(0):]
             data = _re.sub(_blank, data)
         if os.path.basename(rel) == "index.html":
-            data = re.sub(rb'(<meta name="(?:build|lucid-build)" content=")[^"]*(")', rb"\1vID\2", data)
+            meta = (spec.get("meta") or "build").replace("-", r"\-")
+            data = re.sub((r'(<meta name="(?:build|' + meta + r')" content=")[^"]*(")').encode(), rb"\1vID\2", data)
             data = re.sub(rb'((?:src|href)="(?!https?:)[^"?]+\.(?:js|css))\?v=[0-9a-z]+', rb"\1?v=vID", data)
         h.update(rel.encode("utf-8") + b"\0" + hashlib.sha256(data).hexdigest().encode("ascii") + b"\0")
     return "v" + h.hexdigest()[:7]
+
+
+def deploy_id(build, server):
+    """The id a deployment serves: the served bytes and the shipped worker code, under their own name.
+
+    This is the third name and never "build id" widened. A build id and a deploy id are different facts -
+    the served page can stay put while the worker changes, which is exactly the door that made a
+    functions-only deploy invisible. LUCID compares build ids because that is all it declares; FORGE
+    compares deploy ids because its deployment is a page and a worker.
+    """
+    h = hashlib.sha256(("served:" + build + "\0worker:" + server + "\0").encode("utf-8"))
+    return "v" + h.hexdigest()[:7]
+
+
+def product_ids(product, repo_root):
+    """(build, server, deploy) for a product that declares roles, or exit saying what it does not declare."""
+    global product_name
+    product_name = product
+    spec = _spec(product)
+    roots = spec.get("served")
+    if not roots:
+        sys.exit("FAIL: %s declares no web.build.served in products.json, so there is no multi-root id" % product)
+    excl = spec.get("excluded")
+    build = _hash_files(_walk_roots(roots, repo_root, excl), spec)
+    sroots = spec.get("worker") or []
+    server = _hash_files(_walk_roots(sroots, repo_root, None), spec) if sroots else "none"
+    return build, server, deploy_id(build, server)
+
+
+product_name = ""
 
 
 if len(sys.argv) == 4 and sys.argv[2] == "--from-tree":
@@ -225,7 +256,10 @@ if len(sys.argv) == 6 and sys.argv[2] == "--from-tree" and sys.argv[4] == "--def
     print(tree_id(sys.argv[3], int(sys.argv[5])))
     sys.exit(0)
 if len(sys.argv) == 4 and sys.argv[2] == "--from-roots":
-    print(product_tree_id(sys.argv[1], sys.argv[3]))
+    b, sv, dp = product_ids(sys.argv[1], sys.argv[3])
+    print("build " + b)
+    print("server " + sv)
+    print("deploy " + dp)
     sys.exit(0)
 if len(sys.argv) == 3 and sys.argv[2] == "--current-def":
     print(ID_DEF)

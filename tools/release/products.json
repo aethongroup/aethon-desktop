@@ -207,7 +207,22 @@
         "file": "sw.js",
         "regex": "const C=\"(forge-v[0-9a-z]+)\"",
         "content_addressed": false,
-        "stamped_in_tree": true
+        "stamped_in_tree": true,
+        "excluded": [
+          "version.json",
+          "manifest-files.json",
+          "i18n/*.js",
+          "_*"
+        ],
+        "meta": "build",
+        "id_def": 2,
+        "served": [
+          "public"
+        ],
+        "worker": [
+          "functions",
+          "wrangler.toml"
+        ]
       },
       "min_files": 16,
       "dir": "forge-desk-src/app"
@@ -243,11 +258,6 @@
       "desktop": "{tag}-desktop",
       "android": "{tag}-android"
     },
-    "site": "https://aethonforge.pages.dev",
-    "id_roots": [
-      "public",
-      "functions",
-      "wrangler.toml"
-    ]
+    "site": "https://aethonforge.pages.dev"
   }
 }
