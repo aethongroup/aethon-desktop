@@ -110,6 +110,24 @@ sleep 12
 shot 01-browser
 screen 01-browser
 
+# A browser that has never been opened puts its own first-run screens in front of the page: on this
+# image that was "Welcome to Chrome" with "Add account to device" and "Use without an account", and
+# the first attempt at this capture stalled there and photographed nothing else. These are tapped
+# through by their own words, and the page is then asked for again.
+for w in "Use without an account" "Accept & continue" "No thanks" "Got it" "Continue"; do
+  if tap_text "$w"; then
+    sleep 5
+    shot "01a-after-$(echo "$w" | tr ' ' '-')"
+    screen "01a-after-$(echo "$w" | tr ' ' '-')"
+  fi
+done
+echo "=== 1b. the page, asked for again once the browser is past its own screens"
+adb shell am start -a android.intent.action.VIEW -d "$URL" \
+  -n com.android.chrome/com.google.android.apps.chrome.Main >/dev/null 2>&1 || true
+sleep 15
+shot 01b-browser-loaded
+screen 01b-browser-loaded
+
 echo "=== 2. the browser's own warning about the file"
 # Chrome asks before keeping an APK. The words differ by version, so try each and photograph first.
 shot 02-browser-warning
