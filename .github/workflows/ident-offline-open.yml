@@ -79,6 +79,11 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          # The machine the app is measured on, stated here rather than left to the image's default:
+          # the same numbers the shared gate uses (cores 4, guest RAM 3072 MB), so a row from this run
+          # can say what measured it.
+          cores: 4
+          ram-size: 3072M
           disable-animations: false
           script: bash .github/ident-offline/open.sh
 
