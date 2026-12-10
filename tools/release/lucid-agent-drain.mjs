@@ -106,7 +106,9 @@ async function main() {
 
   // The effect on the machine: a PNG the agent wrote while operating it. The path is the agent's own.
   const blob = JSON.stringify(events) + ' ' + JSON.stringify(done || {});
-  const png = (blob.match(/[A-Za-z]:\\\\[^"']*?\.png/) || blob.match(/[A-Za-z]:\\[^"']*?\.png/) || [])[0];
+  // Windows paths reach here JSON-escaped, plain, or with forward slashes depending on which PowerShell
+  // wrote them, so all three shapes are looked for rather than the one that happened to appear first.
+  const png = (blob.match(/[A-Za-z]:\\\\[^"']*?\.png/) || blob.match(/[A-Za-z]:\\[^"']*?\.png/) || blob.match(/[A-Za-z]:\/[^"']*?\.png/) || [])[0];
   if (!png) {
     out('FAIL: the command ran but no file the agent wrote is named in its result, so there is no effect to point at');
     return 1;

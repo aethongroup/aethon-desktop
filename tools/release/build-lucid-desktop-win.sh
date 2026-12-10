@@ -381,6 +381,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 })().catch(e=>{console.log('FAIL: '+e);process.exit(1);});
 
 JSEOF
+# The lint that keeps a check from comparing an unstripped CRLF value, beside the scripts it guards.
+bash tools/release/check-crlf-guards.sh || { echo "FAIL: a desktop build script reads JSON without stripping CR"; exit 1; }
 # One command out through the packaged shell, and what comes back. This is the row that answers "can a
 # person make LUCID do something on this machine", and it runs against the app this build just made,
 # through the surface preload.js ships - no hook is added for it. The window above is still open and the
