@@ -98,19 +98,31 @@ drawing_diagnostic() { # $1 = label. Called after an idle probe failed: say what
 
 idle_probe() { # $1 = label -> PASS/FAIL about whether the window stops drawing when nothing happens
   # A dump that waits for an idle window never lands on a window that keeps animating, so the question
-  # "does it idle" is asked directly: how many frames does the app render in six seconds while nothing on
-  # the screen is supposed to be changing.
-  local label="$1" f1 f2 delta
-  f1=$(frames); sleep 6; f2=$(frames)
-  case "${f1}${f2}" in
-    ''|*[!0-9]*) unreadable "the frame counters around $label read '${f1}' and '${f2}', so whether the window went idle there was not measured"; return ;;
-  esac
-  delta=$((f2 - f1))
-  note "frames rendered around $label: $f1 then $f2, so $delta frames in 6 s ($(focus))"
-  if [ "$delta" -le 2 ]; then
-    pass "the window stopped drawing while nothing was happening at $label ($delta frames in 6 s)"
+  # "does it idle" is asked directly. A zero-tolerance count is not that question: the same cold launch
+  # measured 1 frame in 6 s on one build and 10 on the next, so a count of frames on its own is a coin.
+  # What matters is that the window settles and then stays settled, so the counter is read once a second
+  # and the verdict is about the tail: the last three one-second deltas have to be zero. The total is
+  # bounded as well, at 30 frames in 6 s - three times the largest launch burst measured across builds
+  # (10 frames, 1.0.9-test/11, probe 48550293336) - so a window that only settles after a long burst of
+  # drawing still fails. A window that blinks a cursor twice a second never has three quiet seconds in a
+  # row, which is the defect this exists to catch, and it caught it at 11 frames in 6 s on 1.0.9-test/10.
+  local label="$1" f prev i d total=0 seq='' tail
+  prev=$(frames)
+  for i in 1 2 3 4 5 6; do
+    sleep 1; f=$(frames)
+    case "${prev}${f}" in
+      ''|*[!0-9]*) unreadable "the frame counters around $label read '${prev}' then '${f}', so whether the window went idle there was not measured"; return ;;
+    esac
+    d=$((f - prev)); total=$((total + d)); seq="$seq $d"; prev=$f
+  done
+  tail=$(printf '%s\n' $seq | awk '{a[NR]=$1} END{n=NR; if(n<3){print "short"; exit} print (a[n]==0 && a[n-1]==0 && a[n-2]==0) ? "settled" : "drawing"}')
+  note "frames rendered around $label: $prev, so $total frames in 6 s, one-second deltas:$seq ($(focus))"
+  if [ "$total" -gt 30 ]; then
+    fail "the window drew $total frames in 6 s at $label, above the 30-frame bound (three times the largest launch burst measured across builds, 10 frames on 1.0.9-test/11); one-second deltas:$seq"
+  elif [ "$tail" = settled ]; then
+    pass "the window settled at $label and stayed settled: one-second deltas:$seq, $total frames in 6 s against a 30-frame bound"
   else
-    fail "the window kept drawing at $label: $delta frames in 6 s with nothing on the screen meant to change, which is why a dump that waits for an idle window never lands"
+    fail "the window kept drawing at $label: one-second deltas:$seq, so the counter never held still for three seconds running, which is why a dump that waits for an idle window never lands"
   fi
 }
 
