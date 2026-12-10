@@ -82,8 +82,8 @@ fi
 
 # 3. The key goes into the public repository's secrets and nowhere else: not a file, not a release,
 #    not a log, not a commit. gh encrypts it with the repository's public key before it leaves here.
-command -v gh >/dev/null || { echo "FAIL: gh is not installed, so the secrets cannot be set"; exit 2; }
-command -v base64 >/dev/null || { echo "FAIL: base64 is not installed"; exit 2; }
+command -v gh >/dev/null || { echo "COULD-NOT-RUN: gh is not installed, so the secrets were not set and nothing was published"; exit 3; }
+command -v base64 >/dev/null || { echo "COULD-NOT-RUN: base64 is not installed, so the keystore was not read and nothing was published"; exit 3; }
 B64=$(base64 -w0 < "$KEYSTORE")
 printf '%s' "$B64" | gh secret set AH_KEYSTORE_B64 --repo "$REPO" >/dev/null
 printf '%s' "$PW"  | gh secret set AH_KEYSTORE_PASSWORD --repo "$REPO" >/dev/null
