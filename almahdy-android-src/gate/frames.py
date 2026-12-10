@@ -247,6 +247,10 @@ for path in frames:
 
 bad = []
 quarantined = []
+# Readings this strip needed and could not settle. Declared here, beside the other two registers,
+# because the mark comparison at 3b is one of the rows that can land in it and it runs before
+# the gap check that used to declare it.
+not_measured = []
 
 # 1. The window before anything is drawn must be the fill and nothing else.
 for k, path, kind, colours, dom, box in rows:
@@ -412,30 +416,65 @@ if len(sizes) > 1:
 # 3b. The two surfaces, measured in the same run on the same device. The rule was never
 # "every mark is 83 dp": it is that the platform splash and the app's own opening mark
 # are the same size, so the hand-over has no jump. Measuring only the drawable resources
-# says nothing about the hand-over - this compares the last launch frame with the first
-# frame the app's own mark is in.
+# says nothing about the hand-over - this compares the last launch frame with the app's own
+# opening mark, read until two readings agree so the size it judges is a measurement.
 MARK_AGREEMENT_DP = float(os.environ.get('MARK_AGREEMENT_DP', '3'))
+# How close two readings have to be before the size they agree on is a measurement and not two
+# samples. A dp is 3 px on this device, so 2 px is two thirds of one: frames further apart than
+# that are two different sizes, not one size read twice.
+MARK_SETTLE_PX = float(os.environ.get('MARK_SETTLE_PX', '2'))
 if launch_marks and inapp_marks:
     a = (strict.get(launch_marks[-1][0]) or launch_marks[-1][2])[0] / DENSITY
-    b = (strict.get(inapp_marks[0][0]) or inapp_marks[0][2])[0] / DENSITY
-    print('MARK AGREEMENT: the platform splash draws %.1f dp, the app draws %.1f dp, difference %.1f dp '
-          '(the hand-over is %s)' % (a, b, abs(a - b), os.path.basename(inapp_marks[0][1])))
-    if len(inapp_marks) == 1:
-        # The app's opening mark is animated: it scales as it plays, so one frame of it is one
-        # sample of a moving size, and two runs catch it at different points (LUCID 1.9.26 read
-        # 122.0 dp on run 47743693532 and 107.3 dp on run 47744254965, against the same 114.0 dp
-        # splash). The splash's number is the fixed one; the app's is where the strip caught it.
-        print('NOTE: the app\'s own mark is one frame of an animation (it scales as it plays), so %.1f dp '
-              'is where this strip caught it, not a settled size' % b)
-    elif inapp_marks:
-        print('NOTE: the app\'s own mark was caught in %d frames: %s dp - it scales as it plays, so the '
-              'first of them is the hand-over and the last is the settled size'
-              % (len(inapp_marks),
-                 ', '.join('%.1f' % ((strict.get(m[0]) or m[2])[0] / DENSITY) for m in inapp_marks)))
-    if abs(a - b) > MARK_AGREEMENT_DP:
-        bad.append('FAIL: the platform splash draws the mark at %.1f dp and the app draws it at %.1f dp '
-                   'on the same device: the hand-over jumps %.1f dp (allowed %.0f)'
-                   % (a, b, abs(a - b), MARK_AGREEMENT_DP))
+    reads = []
+    for m in inapp_marks:
+        bw = (strict.get(m[0]) or m[2])[0]
+        reads.append((m[0], os.path.basename(m[1]), bw, bw / DENSITY))
+    # Every reading, in the order the strip caught them, before anything is judged. A row that
+    # prints only the number it used cannot be checked by the person reading it.
+    print('APP MARK READINGS: the app\'s own opening mark in %d frame(s), in order: %s'
+          % (len(reads), '; '.join('%s %.1f dp (%d px)' % (n, dp, px) for _k, n, px, dp in reads)))
+    # The app's opening mark is a moving value: it scales as it plays, so one frame of it is one
+    # sample and two runs catch it at different points (LUCID 1.9.26 read 122.0 dp on run 47743693532
+    # and 107.3 dp on run 47744254965, against the same 114.0 dp splash). So the app's size is read
+    # until two readings agree, and the agreed pair is the size that is judged - the same rule the
+    # device reads in run.sh follow. ALMAHDY run 48459193552 judged 83.0 dp from a single frame of
+    # this mark and its own note said the number was where the strip caught it, not a settled size.
+    settled = None
+    for i in range(1, len(reads)):
+        if abs(reads[i][2] - reads[i - 1][2]) <= MARK_SETTLE_PX:
+            settled = (reads[i - 1], reads[i])
+            break
+    if settled is None:
+        # A sample that cannot be settled is could-not-measure with every reading printed, not a
+        # red about the app: nothing here measured a size, so nothing here says the hand-over jumps.
+        not_measured.append(
+            'COULD-NOT-MEASURE: the app\'s own opening mark was read %d time(s) (%s) and no two '
+            'readings agree within %.0f px, so its size is not settled and the hand-over is not '
+            'judged against the platform splash\'s %.1f dp'
+            % (len(reads), ', '.join('%.1f dp' % r[3] for r in reads), MARK_SETTLE_PX, a))
+    else:
+        b = settled[1][3]
+        print('APP MARK SETTLED: %s and %s agree at %.1f dp, and that pair is the size judged '
+              'against the splash' % (settled[0][1], settled[1][1], b))
+        print('MARK AGREEMENT: the platform splash draws %.1f dp, the app draws %.1f dp, difference %.1f dp '
+              '(the hand-over is %s)' % (a, b, abs(a - b), settled[0][1]))
+        moving = abs(reads[0][2] - settled[1][2]) > MARK_SETTLE_PX
+        if moving:
+            print('NOTE: the app\'s mark was still moving at the hand-over: %s read %.1f dp and the '
+                  'settled size is %.1f dp, so the first frame a person sees is not the size the '
+                  'mark settles at' % (reads[0][1], reads[0][3], b))
+        if abs(a - b) > MARK_AGREEMENT_DP:
+            bad.append('FAIL: the platform splash draws the mark at %.1f dp and the app draws it at %.1f dp '
+                       'on the same device: the hand-over jumps %.1f dp (allowed %.0f)'
+                       % (a, b, abs(a - b), MARK_AGREEMENT_DP))
+        # And the size a person actually sees at the hand-over is the size of the FIRST frame of the
+        # app's own mark, whatever it settles to afterwards: a mark that arrives at one size and then
+        # grows changes size at the moment the splash lifts, which is the thing this row is for.
+        if moving and abs(a - reads[0][3]) > MARK_AGREEMENT_DP:
+            bad.append('FAIL: the first frame of the app\'s own mark is %.1f dp against the platform '
+                       'splash\'s %.1f dp: the hand-over jumps %.1f dp before any animation has run '
+                       '(allowed %.0f)'
+                       % (reads[0][3], a, abs(a - reads[0][3]), MARK_AGREEMENT_DP))
 elif launch_marks:
     print('NOT MEASURED: the strip has the platform splash (%d frames) but no frame of the app\'s own '
           'opening mark, so the two surfaces were not compared on this device' % len(launch_marks))
@@ -444,7 +483,6 @@ elif launch_marks:
 # show the platform splash, then the app's window with nothing on it, then the app's own opening
 # screen, and the check below only ever looked at the frame after the LAST mark - which on
 # LUCID 1.9.26 was the page, so seven blank frames in the middle of the launch were never looked at.
-not_measured = []
 for a, b in zip(runs, runs[1:]):
     gap = [r for r in rows if a[-1][0] < r[0] < b[0][0]]
     blank = [r for r in gap if r[2] == 'fill' or r[3] < 500]

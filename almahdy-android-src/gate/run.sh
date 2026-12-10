@@ -547,8 +547,8 @@ FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAM
 # says is printed and kept with the frames; the verdict is the main thread below.
 STRIP_NOTE=""
 if [ "$FRAME_RC" = "3" ]; then
-  STRIP_NOTE="the strip could not settle the launch surface (frames.py exit 3); its own lines above say whether the instrument or the launch is why"
-  row COULD-NOT-RUN "$STRIP_NOTE"
+  STRIP_NOTE="the strip came back could-not-measure (frames.py exit 3): a reading it needs would not settle, and its own COULD-NOT-MEASURE line above names which one and prints every reading it had"
+  row COULD-NOT-MEASURE "$STRIP_NOTE"
 elif [ "$FRAME_RC" = "4" ]; then
   if quarantine_allowed; then
     QUARANTINE=1
@@ -561,8 +561,25 @@ elif [ "$FRAME_RC" != "0" ]; then
   STRIP_NOTE="the strip came back with findings (frames.py exit $FRAME_RC)"
   echo "strip: CORROBORATION ONLY - $STRIP_NOTE; the frames above stay as the record of what was on screen"
 fi
-sleep 8
+# The log has to be read after the launch has finished, not after a fixed pause: the frames of the
+# strip and the app's own clock are reconciled through the reveal line, and run 48459193552 dumped
+# this log before that line existed (its last line was pagepaint ms=1780, with no reveal at all), so
+# the strip's content frame and the app's own timing could not be put beside each other at all. The
+# wait is bounded and printed, and a launch that never says it revealed is said out loud rather than
+# silently read as a short one.
+COLD_WAITS=0
+while [ "$COLD_WAITS" -lt 60 ]; do
+  if adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -qE 'platform splash is released ms=|cover fade starts ms='; then break; fi
+  COLD_WAITS=$((COLD_WAITS + 1)); sleep 0.25
+done
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cold-log.txt 2>/dev/null || true
+echo "--- cold start: waited ${COLD_WAITS} x 250 ms for the launch's own reveal line before reading its log"
+if grep -qE 'platform splash is released ms=|cover fade starts ms=' /tmp/almahdy-cold-log.txt 2>/dev/null; then
+  echo "--- the launch's own reveal, for reconciling the strip's frames with the app's clock"
+  grep -E 'platform splash is released ms=|cover fade starts ms=|pagepaint ms=|firstframe ms=' /tmp/almahdy-cold-log.txt 2>/dev/null | sed 's/^[0-9T:.-]* *[0-9]* *[0-9]* I ALMAHDY : /  /' || true
+else
+  echo "strip: NOTE - this launch never logged a reveal line in the ${COLD_WAITS} x 250 ms waited, so its frames cannot be reconciled with the app's own clock; the content-ready rows below measure the reveal on launches of their own"
+fi
 echo "--- the app's own instruments"
 grep -E "fade: the marker is armed|stall: the watchdog is armed" /tmp/almahdy-cold-log.txt 2>/dev/null | sed 's/^[0-9T:.-]* *[0-9]* *[0-9]* I ALMAHDY : /  /' || true
 grep -q "stall: the watchdog is armed" /tmp/almahdy-cold-log.txt 2>/dev/null \
@@ -1262,7 +1279,7 @@ COVER_FADE_START_MS=${COVER_FADE2:-} COVER_GONE_MS=${COVER_GONE2:-} \
   python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-16-second-launch.png || SECOND_VERDICT=$?
 case "$SECOND_VERDICT" in
   0) row PASS "the second launch's strip judged the launch surface and the splash-to-app-mark comparison" ;;
-  3) row COULD-NOT-RUN "the second launch's strip could not settle the launch surface (frames.py exit 3) - what could not be settled is printed above, and nothing here is a pass" ;;
+  3) row COULD-NOT-MEASURE "the second launch's strip came back could-not-measure (frames.py exit 3): a reading it needs would not settle, and its own COULD-NOT-MEASURE line above names which one and prints every reading it had. Nothing here is a pass, and nothing here is a finding about the app either" ;;
   *) row FAIL "the second launch's strip failed the launch rules above; that is the launch a person gets every time after the first. The rows after this one are still judged: run 48451083426 exited here and reported 5 rows out of 11, which reads as a verdict and is not one" ;;
 esac
 # The fade's own verdicts are asserted here, after the second strip, and not where they were
