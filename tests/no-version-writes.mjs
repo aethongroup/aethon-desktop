@@ -24,34 +24,72 @@ const WRITES = [
   [/sed -i[^\n]*['"]version['"]/, 'sed-edits a version field'],
 ];
 
-if (!existsSync(EXC)) {
-  console.log('FAIL: ' + EXC + ' is missing, so this test would pass by having nothing to compare against');
-  process.exit(1);
-}
-const recorded = JSON.parse(readFileSync(EXC, 'utf8'));
-const exceptions = new Set(recorded.files || []);
-const files = readdirSync(DIR).filter((f) => /\.ya?ml$/.test(f));
+/* --self-test proves this checker can fail. Until 10 December it had no test of any kind: the
+   exception list, the grow rule and the shrink note were all unexercised, so a checker that had stopped
+   matching anything would have printed PASS forever. Three cases in a temporary tree: an unlisted
+   workflow that writes a version must FAIL, a listed one must pass, and a listed one that has stopped
+   writing must be reported as stale. */
+const SELF_TEST = process.argv.includes('--self-test');
 
-const grew = [];
-const still = [];
-for (const f of files) {
-  const text = readFileSync(join(DIR, f), 'utf8');
-  const hit = WRITES.find(([re]) => re.test(text));
-  if (!hit) continue;
-  if (exceptions.has(f)) still.push(f);
-  else grew.push(f + ' (' + hit[1] + ')');
+function run(dir, exc, quiet) {
+  if (!existsSync(exc)) {
+    return { rc: 1, out: ['FAIL: ' + exc + ' is missing, so this test would pass by having nothing to compare against'] };
+  }
+  const recorded = JSON.parse(readFileSync(exc, 'utf8'));
+  const exceptions = new Set(recorded.files || []);
+  const files = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
+  const grew = [];
+  const still = [];
+  for (const f of files) {
+    const text = readFileSync(join(dir, f), 'utf8');
+    const hit = WRITES.find(([re]) => re.test(text));
+    if (!hit) continue;
+    if (exceptions.has(f)) still.push(f);
+    else grew.push(f + ' (' + hit[1] + ')');
+  }
+  const stale = [...exceptions].filter((f) => !files.includes(f) || !WRITES.some(([re]) => re.test(readFileSync(join(dir, f), 'utf8'))));
+  const out = [];
+  out.push('workflows on disk: ' + files.length);
+  out.push('recorded as still writing a version on ' + recorded.recorded_at + ': ' + exceptions.size);
+  out.push('still writing: ' + still.length + ', no longer writing: ' + stale.length);
+  if (grew.length) {
+    out.push('FAIL: ' + grew.length + ' workflow(s) write a version over the package and are not recorded:');
+    for (const g of grew) out.push('  ' + g);
+    out.push('A workflow must read the payload version and assert it, not write it. See the comment at the top of this file.');
+    return { rc: 1, out };
+  }
+  if (stale.length) out.push('note: ' + stale.length + ' recorded workflow(s) no longer write a version (' + stale.slice(0, 6).join(', ') + (stale.length > 6 ? ', ...' : '') + '); the list can shrink.');
+  out.push('PASS: no workflow outside the recorded list writes a version over the package it builds');
+  return { rc: 0, out, stale: stale.length };
 }
-const stale = [...exceptions].filter((f) => !files.includes(f) || !WRITES.some(([re]) => re.test(readFileSync(join(DIR, f), 'utf8'))));
 
-console.log('workflows on disk: ' + files.length);
-console.log('recorded as still writing a version on ' + recorded.recorded_at + ': ' + exceptions.size);
-console.log('still writing: ' + still.length + ', no longer writing: ' + stale.length);
-
-if (grew.length) {
-  console.log('FAIL: ' + grew.length + ' workflow(s) write a version over the package and are not recorded:');
-  for (const g of grew) console.log('  ' + g);
-  console.log('A workflow must read the payload version and assert it, not write it. See the comment at the top of this file.');
-  process.exit(1);
+if (SELF_TEST) {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const d = mkdtempSync(join(tmpdir(), 'novw-'));
+  const writes = 'jobs:\n  b:\n    steps:\n      - run: node -e "p.version = \'1.0.0\'"\n';
+  const reads = 'jobs:\n  b:\n    steps:\n      - run: node -e "console.log(p.version)"\n';
+  writeFileSync(join(d, 'writes.yml'), writes);
+  writeFileSync(join(d, 'listed.yml'), writes);
+  writeFileSync(join(d, 'fixed.yml'), reads);
+  let fails = 0;
+  const exc = (files) => { const e = join(d, 'exc-' + files.join('-') + '.json'); writeFileSync(e, JSON.stringify({ recorded_at: '2026-12-10', files })); return e; };
+  const unlisted = run(d, exc([]));
+  if (unlisted.rc === 1 && unlisted.out.some((l) => l.includes('writes.yml'))) {
+    console.log('ok   an unlisted workflow that writes a version fails, and the message names it');
+  } else { console.log('FAIL an unlisted workflow that writes a version was not caught'); fails++; }
+  const listed = run(d, exc(['writes.yml', 'listed.yml']));
+  if (listed.rc === 0) console.log('ok   a recorded workflow passes');
+  else { console.log('FAIL a recorded workflow was still reported'); fails++; }
+  const shrunk = run(d, exc(['writes.yml', 'listed.yml', 'fixed.yml']));
+  if (shrunk.rc === 0 && shrunk.stale === 1) console.log('ok   a recorded workflow that has stopped writing is reported as stale');
+  else { console.log('FAIL a stale recorded entry was not reported, so the list could only grow'); fails++; }
+  if (run(d, join(d, 'no-such.json')).rc === 1) console.log('ok   a missing exception file fails rather than passing on nothing');
+  else { console.log('FAIL a missing exception file passed'); fails++; }
+  console.log(fails ? 'self-test FAILED: ' + fails + ' case(s)' : 'self-test passed: unlisted fails, recorded passes, stale is reported, and a missing list fails');
+  process.exit(fails ? 1 : 0);
 }
-if (stale.length) console.log('note: ' + stale.length + ' recorded workflow(s) no longer write a version (' + stale.slice(0, 6).join(', ') + (stale.length > 6 ? ', ...' : '') + '); the list can shrink.');
-console.log('PASS: no workflow outside the recorded list writes a version over the package it builds');
+
+const { rc, out } = run(DIR, EXC);
+for (const line of out) console.log(line);
+process.exit(rc);

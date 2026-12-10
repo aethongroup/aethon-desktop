@@ -224,7 +224,42 @@ row_a
         print(('  ok   ' if good else '  FAIL ') + name + ('' if good else ' (got %s)' % sorted(got)))
         ok += good
     print('%d of %d planted cases behave' % (ok, len(cases)))
-    return 0 if ok == len(cases) else 1
+
+    # The frozen list, both directions: an entry that matches is exempt, and an entry that matches
+    # nothing is reported. Without these, the only exemption this check has was never exercised.
+    import json
+    frozen_ok = 0
+    with tempfile.TemporaryDirectory() as d:
+        gate = os.path.join(d, 'gate.sh')
+        open(gate, 'w').write('#!/bin/bash\nverdict_fail() { echo "FAIL: $*"; exit 1; }\n'
+                              'row_a() { exit 1; }\n')
+        bad_rows = findings([gate])
+        global ROOT
+        keep, ROOT = ROOT, d
+        try:
+            matching = os.path.join(d, 'frozen.json')
+            entries = sorted({key(p, k, bad_text(p, k, i, t, bad_rows)) for p, i, k, t in bad_rows})
+            open(matching, 'w').write(json.dumps({'why': 'planted', 'entries': entries}))
+            rc_match = judge_frozen(bad_rows, matching)
+            stale = os.path.join(d, 'stale.json')
+            open(stale, 'w').write(json.dumps({'why': 'planted', 'entries': entries + ['nowhere.sh|bare-exit|gone']}))
+            rc_stale = judge_frozen(bad_rows, stale)
+        finally:
+            ROOT = keep
+    if rc_match == 0:
+        frozen_ok += 1
+        print('  ok   a frozen row is exempt, and the pass says it is debt rather than a clean bill')
+    else:
+        print('  FAIL a frozen row was still reported as new')
+    if rc_stale == 1:
+        frozen_ok += 1
+        print('  ok   a frozen entry that matches nothing is reported as stale')
+    else:
+        print('  FAIL a stale frozen entry was not reported, so the list could only ever grow')
+    ok += frozen_ok
+    total = len(cases) + 2
+    print('%d of %d planted cases behave' % (ok, total))
+    return 0 if ok == total else 1
 
 
 FROZEN = os.path.join(HERE, 'gate-rows-frozen.json')
@@ -241,12 +276,44 @@ def key(path, kind, text):
     return '%s|%s|%s' % (os.path.relpath(path, ROOT), kind, re.sub(r'\d+', 'N', text.strip()))
 
 
-def load_frozen():
+def load_frozen(path=None):
     import json
     try:
-        return json.load(open(FROZEN))
+        return json.load(open(path or FROZEN))
     except (OSError, ValueError):
         return {'why': '', 'entries': []}
+
+
+def judge_frozen(bad, path=None):
+    """The frozen list, which is this check's only exemption. Returns the exit code.
+
+    It had no test at all until 10 December: the self-test planted shapes and checked that each was
+    caught, and nothing proved that a frozen entry is actually exempt or that a stale one is reported.
+    An exemption nobody holds is a place where a future finding disappears quietly.
+    """
+    frozen = set(load_frozen(path)['entries'])
+    now = {key(p, k, t) for p, i, k, t in bad}
+    new = now - frozen
+    stale = frozen - now
+    for path_, i, kind, msg in bad:
+        k = key(path_, kind, bad_text(path_, kind, i, msg, bad))
+        mark = 'NEW ' if k in new else 'frozen '
+        print('  %s%s:%d  %s  %s' % (mark, os.path.relpath(path_, ROOT), i, kind, msg))
+    for s_ in sorted(stale):
+        print('  stale frozen entry, no longer matches anything - delete it: %s' % s_)
+    if new or stale:
+        print('FAIL: %d new finding(s), %d stale frozen entr(ies). The frozen list may only shrink; a new row '
+              'that can be wrong about what it checks fails the build.' % (len(new), len(stale)))
+        return 1
+    print('PASS: %d finding(s) in %d file(s) are frozen and named as debt - %d bare exit(s) in a verdict gate, '
+          '%d single-sample reading(s), %d process check(s) placed after a row that can end the run. The list '
+          'may only shrink; a green here does NOT mean every row reads twice or that every exit passes the '
+          'verdict function.' % (
+              len(bad), len({b[0] for b in bad}),
+              sum(1 for b in bad if b[2] == 'bare-exit'),
+              sum(1 for b in bad if b[2] == 'one-sample'),
+              sum(1 for b in bad if b[2] == 'late-check')))
+    return 0
 
 
 def main(argv):
@@ -266,29 +333,7 @@ def main(argv):
     if '--count' in argv:
         print('gate-rows: %d finding(s) in %d file(s)' % (len(bad), len({b[0] for b in bad})))
         return 0
-    frozen = set(load_frozen()['entries'])
-    now = {key(p, k, t) for p, i, k, t in bad}
-    new = now - frozen
-    stale = frozen - now
-    for path, i, kind, msg in bad:
-        k = key(path, kind, bad_text(path, kind, i, msg, bad))
-        mark = 'NEW ' if k in new else 'frozen '
-        print('  %s%s:%d  %s  %s' % (mark, os.path.relpath(path, ROOT), i, kind, msg))
-    for s_ in sorted(stale):
-        print('  stale frozen entry, no longer matches anything - delete it: %s' % s_)
-    if new or stale:
-        print('FAIL: %d new finding(s), %d stale frozen entr(ies). The frozen list may only shrink; a new row '
-              'that can be wrong about what it checks fails the build.' % (len(new), len(stale)))
-        return 1
-    print('PASS: %d finding(s) in %d file(s) are frozen and named as debt - %d bare exit(s) in a verdict gate, '
-          '%d single-sample reading(s), %d process check(s) placed after a row that can end the run. The list '
-          'may only shrink; a green here does NOT mean every row reads twice or that every exit passes the '
-          'verdict function.' % (
-              len(bad), len({b[0] for b in bad}),
-              sum(1 for b in bad if b[2] == 'bare-exit'),
-              sum(1 for b in bad if b[2] == 'one-sample'),
-              sum(1 for b in bad if b[2] == 'late-check')))
-    return 0
+    return judge_frozen(bad)
 
 
 if __name__ == '__main__':

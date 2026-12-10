@@ -474,18 +474,22 @@ def self_test():
         cfound = [(n, d) for _p, n, rule, d in count_findings([cpath]) if rule == 'count-to-flag']
     finally:
         os.unlink(cpath)
-    caught_count = [n for n, _d in cfound]
-    if caught_count != [4]:
-        problems.append(f'rule 3 should catch only the unguarded count at line 4 of its planted file, '
-                        f'it caught {caught_count}')
+    caught_count = sorted(n for n, _d in cfound)
+    # line 4: an unguarded count. line 17: the marker with no reason, which used to be an exemption.
+    # The marked case is piped too, because the old fixture's grep -c had no pipe and so was never a
+    # candidate: the marker's allow direction was not being exercised at all.
+    if caught_count != [4, 17]:
+        problems.append(f'rule 3 should catch the unguarded count at line 4 and the reasonless marker at '
+                        f'line 17 of its planted file, it caught {caught_count}')
 
     if problems:
         print('FAIL: a rule of the gate check no longer works:')
         for p in problems:
             print('  ' + p)
         return 1
-    print('PASS: rule 3 still catches a count handed to a flag with no zero check and still allows '
-          'a zero-checked one, a marked one and a value that is not a count')
+    print('PASS: rule 3 still catches a count handed to a flag with no zero check and a count-ok: marker '
+          'with no reason behind it, and still allows a zero-checked one, a marked one with its reason, '
+          'and a value that is not a count')
     print('PASS: rule 1 still catches an unasserted read on either side and in both bracket forms, '
           'and still ignores counters, arithmetic and the captured-value idiom; rule 2 still catches '
           'a variable that crosses a line and a construct that spans lines in a one-shell-per-line '
@@ -497,6 +501,18 @@ def self_test():
 # ---------------------------------------------------------------- rule 3
 
 COUNT_ASSIGN = re.compile(r'^[ \t]*(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)=\$\((.*)\)[ \t]*$')
+# The marker said "with the reason zero is a real answer" and then accepted any line that carried it, so
+# `# count-ok:` on its own silenced a count with nothing written down. Every other exemption in this tree
+# demands a reason; this one now does too, and both directions are held in the self-test.
+COUNT_OK = 'count-ok:'
+COUNT_OK_REASON = 12
+
+
+def count_ok(line):
+    """True when the line carries count-ok: and says why. A marker with no reason is not an exemption."""
+    if COUNT_OK not in line:
+        return False
+    return len(line.split(COUNT_OK, 1)[1].strip()) >= COUNT_OK_REASON
 COUNTER_READ = re.compile(r'\|\s*(?:wc\s+-[lw]|grep\s+-[a-zA-Z]*c\b)')
 
 
@@ -510,11 +526,16 @@ def count_findings(paths):
         except OSError:
             continue
         for i, line in enumerate(lines):
-            m = COUNT_ASSIGN.match(line)
+            # The marker rides in a trailing comment, and COUNT_ASSIGN needs the line to end at the
+            # closing parenthesis - so with the comment in place the assignment never matched, and the
+            # exemption the docstring documents could not apply to any line at all. Match the code half
+            # and read the marker from the whole line.
+            code = line.split('#', 1)[0].rstrip()
+            m = COUNT_ASSIGN.match(code)
             if not m or not COUNTER_READ.search(m.group(2)):
                 continue
             var = m.group(1)
-            if 'count-ok:' in line:
+            if count_ok(line):
                 continue
             use = re.compile(r'--[A-Za-z0-9-]+[ \t]+"\$\{?' + var + r'\b')
             guard = re.compile(r'(?:-z[ \t]+"\$\{?' + var + r'\b|"\$\{?' + var + r'\}?"[ \t]*(?:=|-eq)[ \t]*"?0\b)')
@@ -523,7 +544,7 @@ def count_findings(paths):
                 if guard.search(later):
                     break
                 if use.search(later):
-                    if 'count-ok:' in later:
+                    if count_ok(later):
                         break
                     out.append((path, i + 1, 'count-to-flag',
                                 f'{var} is a count from a pipeline that prints 0 when the read fails, '
@@ -541,12 +562,15 @@ coldstart-verdict.py --strip-frames "$FRAMES"
 FRAMES2=$(ls /tmp/frames/*.png 2>/dev/null | wc -l)
 if [ "$FRAMES2" = "0" ]; then exit 3; fi
 coldstart-verdict.py --strip-frames "$FRAMES2"
-# allowed: marked, because zero is a real answer here
-ERRS=$(grep -c ERROR log.txt || true)  # count-ok: zero errors is a real count
-report.py --errors "$ERRS"
 # allowed: a value that is not a count
 SHA=$(sha256sum f | cut -d' ' -f1)
 report.py --sha "$SHA"
+# allowed: piped, and the marker carries its reason
+NOTES=$(ls /tmp/notes/*.md 2>/dev/null | wc -l)  # count-ok: zero notes is a real answer on a clean image
+report.py --notes "$NOTES"
+# caught: the marker on its own, which used to silence this and said nothing about why
+WARNS=$(ls /tmp/warn/*.txt 2>/dev/null | wc -l)  # count-ok:
+report.py --warnings "$WARNS"
 """
 
 

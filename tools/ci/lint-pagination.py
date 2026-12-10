@@ -93,17 +93,26 @@ for (let page = 1; page <= 2; page++) {
 }
 '''
     short = 'for page in $(seq 1 5); do curl "x?per_page=50&page=$page"; done\n'
+    # The marker with nothing after it. The exemption needs a reason, and until now nothing held that
+    # direction: the only marked case in this self-test carried its reason, so a bare marker would have
+    # silenced a bound silently and this check would have stayed green about it.
+    bare_marker = '''// pagination-cap-ok:
+for (let page = 1; page <= 2; page++) {
+  const r = await fetch(url);
+}
+'''
     tmp = tempfile.mkdtemp()
     paths = {}
     bare = 'echo "PASS"\n'
     measured = 'echo "PASS: $n routes answered"\n'
-    for name, body in (('bad.mjs', bad), ('good.mjs', good), ('short.sh', short), ('bare.sh', bare), ('measured.sh', measured)):
+    for name, body in (('bad.mjs', bad), ('good.mjs', good), ('short.sh', short), ('bare.sh', bare), ('measured.sh', measured), ('baremarker.mjs', bare_marker)):
         p = os.path.join(tmp, name)
         open(p, 'w').write(body)
         paths[name] = p
     hits_bad = scan(paths['bad.mjs'])
     hits_good = scan(paths['good.mjs'])
     hits_short = scan(paths['short.sh'])
+    hits_bare_marker = scan(paths['baremarker.mjs'])
     ok = True
     if not hits_bad:
         print('SELF-TEST FAIL: a planted three-page loop was not flagged')
@@ -120,8 +129,11 @@ for (let page = 1; page <= 2; page++) {
     if scan(paths['measured.sh']):
         print('SELF-TEST FAIL: a PASS that names what it measured was flagged anyway')
         ok = False
+    if not hits_bare_marker:
+        print('SELF-TEST FAIL: a pagination-cap-ok: marker with no reason behind it was accepted')
+        ok = False
     if ok:
-        print('SELF-TEST PASS: a planted fixed-page loop is flagged, an explained bound is not, a shell loop is flagged, and a bare PASS is flagged while a measured one is not')
+        print('SELF-TEST PASS: a planted fixed-page loop is flagged, an explained bound is not, a shell loop is flagged, a bare PASS is flagged while a measured one is not, and a marker with no reason is still a finding')
     return 0 if ok else 1
 
 

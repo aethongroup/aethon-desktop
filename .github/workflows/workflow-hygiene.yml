@@ -28,6 +28,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: The check still catches an unrecorded write, and still reports a stale entry
+        run: node tests/no-version-writes.mjs --self-test
       - name: No workflow writes a version over the package it builds
         run: node tests/no-version-writes.mjs
 
