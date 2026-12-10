@@ -471,6 +471,27 @@ else
   grep -q 'Success' ev/install-published.txt || { echo "FAIL: the published app did not install, so the upgrade question cannot be asked"; exit 1; }
   VC_BEFORE=$(devicever); VN_BEFORE=$(devicename)
   note "on the device from the published APK: versionCode ${VC_BEFORE:-unreadable} versionName ${VN_BEFORE:-unreadable}"
+  # ---- what the upgrade has to keep ----------------------------------------------------------
+  # A versionCode that goes up says an update installs. It does not say the update keeps what the
+  # person already had, and that is the only way this line can cost someone their files. So a file
+  # goes into the app's own download folder while the published build is the one installed, and
+  # after the over-install the same path is read back and compared byte for byte. The file is put
+  # there by this run rather than downloaded by the published build, because what is being asked is
+  # not whether the published build can download: it is whether an update over it leaves a file in
+  # that folder alone. The app's own file screen is asked separately, below, because a file the
+  # shell can see and the app cannot list is still a file the person has lost.
+  UP_NAME="upgrade-before-$(date +%s).mp4"
+  UP_LOCAL=ev/upgrade-probe.bin
+  UP_BEFORE=""
+  head -c 65536 /dev/urandom > "$UP_LOCAL"
+  UP_SHA=$(sha256sum "$UP_LOCAL" | cut -d' ' -f1)
+  adb shell mkdir -p /sdcard/Download/STASH > ev/upgrade-mkdir.txt 2>&1 || true
+  if adb push "$UP_LOCAL" "/sdcard/Download/STASH/$UP_NAME" > ev/upgrade-push.txt 2>&1; then
+    UP_BEFORE=$(adb shell sha256sum "/sdcard/Download/STASH/$UP_NAME" 2>/dev/null | tr -d '\r' | cut -d' ' -f1)
+    note "seeded /sdcard/Download/STASH/$UP_NAME under versionCode ${VC_BEFORE:-?}: runner sha256 $UP_SHA, device sha256 ${UP_BEFORE:-nothing}"
+  else
+    unmeasured "a file could not be put in the app's download folder before the over-install, so whether the upgrade keeps an existing file was not measured: $(tail -2 ev/upgrade-push.txt | tr '\n' ' ')"
+  fi
   echo "=== install the new APK over it"
   adb install -r "$APK" > ev/install.txt 2>&1
   sed 's/^/  /' ev/install.txt
@@ -485,6 +506,16 @@ else
     fi
   else
     fail "the device did not report a versionCode before (${VC_BEFORE:-none}) and after (${VC_AFTER:-none}) the over-install, so the versionCode step was not checked"
+  fi
+  if [ -n "$UP_BEFORE" ]; then
+    UP_AFTER=$(adb shell sha256sum "/sdcard/Download/STASH/$UP_NAME" 2>/dev/null | tr -d '\r' | cut -d' ' -f1)
+    if [ -z "$UP_AFTER" ]; then
+      fail "the file that was in the download folder before the over-install is gone after it ($UP_NAME), so this upgrade loses what the person already downloaded"
+    elif [ "$UP_AFTER" != "$UP_BEFORE" ]; then
+      fail "the file that was in the download folder before the over-install has different bytes after it ($UP_NAME, $UP_BEFORE -> $UP_AFTER)"
+    else
+      pass "the upgrade kept the file that was in the download folder before it ($UP_NAME, sha256 $UP_AFTER unchanged across the over-install)"
+    fi
   fi
   # The installed file read back off the device: that certificate is the one Android accepted, which is
   # stronger evidence than comparing two files on the runner.
@@ -629,6 +660,17 @@ shot 02-allfiles-before
 echo "=== one download, from whichever source answers this emulator's IP"
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 ui 02-home
+# The app's own screen, not a shell listing: the file seeded before the over-install is the one the
+# upgrade was asked to keep, and whether the new build still shows it is the app's answer.
+if [ -n "${UP_NAME:-}" ] && [ -s ev/ui-02-home.xml ]; then
+  if grep -q "$UP_NAME" ev/ui-02-home.xml; then
+    pass "the new build's own file screen shows $UP_NAME, a file that was in the folder before it was installed"
+  else
+    fail "the new build's own file screen does not show $UP_NAME, a file that was in the folder before it was installed"
+  fi
+elif [ -n "${UP_NAME:-}" ]; then
+  unreadable "there is no dump of the file screen (ev/ui-02-home.xml), so whether the new build lists $UP_NAME was not measured"
+fi
 # The URL is entered where the app offers a field. The field is found by its class, not by a guessed id, and a
 # missing field is NOT MEASURED rather than a failed download.
 FIELD=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-02-home.xml 2>/dev/null | head -1)
