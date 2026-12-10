@@ -126,7 +126,10 @@ check_fit() {  # check_fit <label> <reading file>: the grid has to fit this phon
 # and this gate passed it, so the check is tested with that exact line planted.
 bash "$(dirname "$0")/version-check-test.sh"
 
-APK=$(ls ORION-Android-*.apk | head -1)
+# `|| true` because `ls` exits 2 when nothing matched, and under pipefail that killed this step before
+# it could say there was no APK to install - the line beneath exists to say exactly that.
+APK=$(ls ORION-Android-*.apk 2>/dev/null | head -1 || true)
+test -n "$APK" || { echo "FAIL: no ORION-Android-*.apk in $(pwd), so there is nothing to install and nothing below is about the app"; exit 1; }
 echo "installing $APK"
 adb install -r "$APK"
 # The launcher is built by the page, and a profile that has run the app before is not a

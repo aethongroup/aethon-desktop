@@ -179,6 +179,28 @@ jobs:
           set -e
           cd orion-android-src
           chmod +x gradlew
+          # The gate's own codes, so a build that never measured the app says so instead of reddening the
+          # product row. On 10 Dec this step failed with "Could not resolve
+          # com.google.errorprone:error_prone_annotations:2.3.1 ... Received status code 429 from server:
+          # Too Many Requests" - Maven Central rate-limiting the runner, nothing to do with ORION - and
+          # the row read as a verdict on the app.
+          . ../tools/gate/verdict.sh
+          # One retry, then the distinction that matters: a dependency host that answered 429 or a 5xx is
+          # could-not-run, and any other failure is a real one and stays a red.
+          gradle_build() {
+            local task=$1 rc=0
+            ./gradlew --no-daemon "$task" 2>&1 | tee /tmp/gradle.log || rc=$?
+            if [ "$rc" -ne 0 ] && grep -qE 'status code (429|5[0-9][0-9]) from server|Could not (GET|HEAD) .*status code (429|5[0-9][0-9])' /tmp/gradle.log; then
+              echo "the dependency host answered with a rate-limit or a server error; retrying once before deciding"
+              sleep 20
+              rc=0
+              ./gradlew --no-daemon "$task" 2>&1 | tee -a /tmp/gradle.log || rc=$?
+              if [ "$rc" -ne 0 ] && grep -qE 'status code (429|5[0-9][0-9]) from server|Could not (GET|HEAD) .*status code (429|5[0-9][0-9])' /tmp/gradle.log; then
+                gate_could_not_run "the build could not resolve its dependencies: the repository host answered 429 or 5xx twice, so nothing about ORION was compiled or measured. That is not a verdict on the app."
+              fi
+            fi
+            return "$rc"
+          }
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > /tmp/orion-release.keystore
             cat >> app/build.gradle <<'GRADLE'
@@ -197,13 +219,15 @@ jobs:
               }
           }
           GRADLE
-            ./gradlew --no-daemon assembleRelease
-            APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+            gradle_build assembleRelease
+            # `|| true` because `ls` exits 2 when nothing matched, and with pipefail that would kill the
+            # step before the test below could say which task produced nothing.
+            APK=$(ls app/build/outputs/apk/release/*.apk 2>/dev/null | head -1 || true)
             echo "signed=release" >> "$GITHUB_OUTPUT"
           else
             echo "No keystore secret is set: building a debug-signed APK. It installs for testing and it is not a release build."
-            ./gradlew --no-daemon assembleDebug
-            APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+            gradle_build assembleDebug
+            APK=$(ls app/build/outputs/apk/debug/*.apk 2>/dev/null | head -1 || true)
             echo "signed=debug" >> "$GITHUB_OUTPUT"
           fi
           test -n "$APK" || { echo "FAIL: no APK was produced"; exit 1; }
