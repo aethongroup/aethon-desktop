@@ -17,8 +17,8 @@
   },
   {
    "path": "app.js",
-   "bytes": 112913,
-   "sha256": "e472b98ca57dd5b9f7de1087326020cb11639dc016d82dd633865f5436ee73f9"
+   "bytes": 113615,
+   "sha256": "ec29f0f56afdfb6cd7ce82d96970a9a8b787be86315f64ad735d6eecf5d6bc0a"
   },
   {
    "path": "data/adhkar.js",
@@ -1442,8 +1442,8 @@
   },
   {
    "path": "index.html",
-   "bytes": 69919,
-   "sha256": "e0575d987a7040867b3be74fa7104ac53e9cef1c785c030e0e4073b9e173970e"
+   "bytes": 71028,
+   "sha256": "d00dc4eda11592f1d55be00d1a4ea06750b12ac6b259114dce3ca9d23d78ddae"
   },
   {
    "path": "lang/fr.json",
@@ -1512,12 +1512,14 @@
   }
  ],
  "count": 302,
- "bytes": 17186897,
+ "bytes": 17188708,
  "build": {
-  "stamp": "nur-web-v164",
-  "files": 302,
-  "bytes": 17186897,
-  "digest": "0944f9f4ee25b8fd5268f60957f69944a8aeeb83e64d25672d713bfe9e9ad55c"
+  "stamp": "nur-web-v165",
+  "build": "ecee94d3a164aaeb",
+  "branch": "main",
+  "count": 302,
+  "bytes": 17188708,
+  "digest": "725a7eb2f53cf888ef377e6a0b100ef59dd416cf8ea53f5ab11af627647f3a14"
  },
- "deployment_url": "https://nur-bpc.pages.dev"
+ "deployment_url": "https://e49bb345.nur-bpc.pages.dev"
 }
