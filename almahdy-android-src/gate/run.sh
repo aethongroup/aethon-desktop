@@ -151,9 +151,11 @@ verdict() {  # verdict [state] [exit code]
   # so it keeps the run off green exactly as a could-not-run row does. NOT APPLICABLE is a row that
   # does not describe this device at all - the app runs no opening animation of its own from Android
   # 12 - and it is printed and counted rather than dropped, because a row deleted is a row nobody
-  # reads, and this one says which device shape it stopped applying to.
+  # reads, and this one says which device shape it stopped applying to. Both are one token on purpose:
+  # row() takes the state from $1, so a two-word state recorded a row the counts could not see, which
+  # is a row disappearing in the quietest way available.
   cnm=$(grep -c '^COULD-NOT-MEASURE|' "$ROWS" 2>/dev/null || true)
-  na=$(grep -c '^NOT APPLICABLE|' "$ROWS" 2>/dev/null || true)
+  na=$(grep -c '^NOT-APPLICABLE|' "$ROWS" 2>/dev/null || true)
   # grep -c prints 0 for "no line matched" and nothing at all when the file cannot be read, so an
   # empty count is not "none": it is a verdict that cannot be counted. Defaulting it to 0 would report
   # a run as green on the strength of a file nobody could read, which is a comparison decided by a
@@ -187,9 +189,18 @@ verdict() {  # verdict [state] [exit code]
   VERDICT_STATE=$state
   echo "--- every row this run judged ($pass passed, $red failed, $cnr could not run, $cnm could not be measured, $na not applicable)"
   sed 's/|/ - /' "$ROWS" 2>/dev/null | sed 's/^/  /' || true
+  # The not-applicable rows again, by name, and their count. One row that does not describe this device
+  # is information; the same row not applicable in every run is a row nobody has ever measured, and a
+  # green run would say nothing about it. Naming them here is what makes that visible without anyone
+  # having to remember which rows went not applicable last time. Nothing fails on it: a gate that went
+  # red because the device is old would be a gate nobody could run.
+  if [ "$na" -gt 0 ] 2>/dev/null; then
+    echo "--- $na row(s) that do not describe this device, named: a row here that never applies anywhere is a row that does not exist"
+    grep '^NOT-APPLICABLE|' "$ROWS" 2>/dev/null | sed 's/^NOT-APPLICABLE|/  not applicable: /' || true
+  fi
   case "$state" in
     PASS)
-      echo "VERDICT: PASS - $pass row(s) passed, $red red, $cnr could not run." ;;
+      echo "VERDICT: PASS - $pass row(s) passed, $red red, $cnr could not run, $na not applicable." ;;
     FAILED)
       echo "VERDICT: FAILED - $red red row(s), $cnr could-not-run row(s), $pass passed. Every row is listed above with its own state, so one failure is not read as eleven." ;;
     COULD-NOT-RUN)
@@ -993,7 +1004,7 @@ if [ "$NO_COVER" = "1" ]; then
   # Not a 0 that means "we stopped looking": on this API level there is no animation of the app's own
   # to log a frame of, and the row names the animation that replaced it instead of reading 0 steps as
   # a fade that never advanced.
-  row NOT APPLICABLE "on this API level the app runs no opening animation of its own: the reveal is the window manager's window transition, so there are no ramp frames to judge. The 0 step(s) logged above mean 'this build animates nothing here', not 'the animation never advanced'"
+  row NOT-APPLICABLE "on this API level the app runs no opening animation of its own: the reveal is the window manager's window transition, so there are no ramp frames to judge. The 0 step(s) logged above mean 'this build animates nothing here', not 'the animation never advanced'"
 else
 case "$FADE_TRACE_RC" in
   0) row PASS "the fade's own animation frames span 120 to 400 ms with no gap over 100 ms between them" ;;
