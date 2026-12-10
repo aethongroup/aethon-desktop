@@ -1,8 +1,39 @@
 {
-  "version": 1,
-  "include": [
-    "/api/*",
-    "/i18n/*"
-  ],
-  "exclude": []
+ "version": 1,
+ "include": [
+  "/*"
+ ],
+ "exclude": [
+  "/",
+  "/404.html",
+  "/aethon-splash.js",
+  "/anim/*",
+  "/app.css",
+  "/app.js",
+  "/apple-touch-icon.png",
+  "/auditor-portal.html",
+  "/auditor.html",
+  "/auth.html",
+  "/brand/*",
+  "/cortex-mark.png",
+  "/cortex-open.js",
+  "/favicon-16.png",
+  "/favicon-32.png",
+  "/favicon-48.png",
+  "/hls.min.js",
+  "/i18n/*",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/icon-splash.png",
+  "/icon.svg",
+  "/icons/*",
+  "/index.html",
+  "/manifest-files.json",
+  "/manifest.webmanifest",
+  "/playlists/*",
+  "/robots.txt",
+  "/sw.js",
+  "/version.json",
+  "/wall-blur.png"
+ ]
 }
