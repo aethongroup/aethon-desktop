@@ -817,6 +817,36 @@ else
   fi
   row PASS "the cover faded over ${FADE_SPAN} ms with the device's animation scales at 1.0"
 fi
+# The fade as the animation's own frames saw it. Pixels cannot judge it on this emulator - the
+# recorder keeps 250 to 625 ms a frame - but the animation logs one line per frame it actually ran,
+# and a fade whose thread was held logs full opacity and then nothing for a second.
+FADE_TRACE_RC=0
+awk '/cover ramp frame/ {
+       t=""; a="";
+       for (i = 1; i <= NF; i++) {
+         if ($i ~ /^at=/) t = substr($i, 4) + 0;
+         if ($i ~ /^alpha=/) a = substr($i, 7) + 0;
+       }
+       if (t == "") next;
+       if (n > 0) { g = t - p; if (g > maxg) maxg = g; }
+       if (a >= 0.95) full = t;
+       if (a <= 0.05 && zero == 0) zero = t;
+       p = t; n++;
+     }
+     END {
+       if (n < 2) { printf "fade trace: %d frame(s) logged, so the animation was not seen running\n", n; exit 3 }
+       span = zero - full;
+       printf "fade trace: %d animation frame(s), full opacity at %d, gone at %d, span %d ms, largest gap between frames %d ms\n", n, full, zero, span, maxg;
+       if (span < 120 || span > 400) exit 1;
+       if (maxg > 100) exit 2;
+       exit 0;
+     }' /tmp/almahdy-cold-log.txt || FADE_TRACE_RC=$?
+case "$FADE_TRACE_RC" in
+  0) row PASS "the fade's own animation frames span 120 to 400 ms with no gap over 100 ms between them" ;;
+  1) row FAIL "the fade's animation frames do not span 120 to 400 ms: the span printed above is what the animation actually ran, not what it asked for" ;;
+  2) row FAIL "the fade's animation frames span the right time but one gap between them is over 100 ms, which is the main thread holding the animation: the cover sat still and then jumped" ;;
+  *) row COULD-NOT-RUN "the app logged fewer than two animation frames for the fade, so the fade was not seen running and nothing here is a pass" ;;
+esac
 case "$FADE_VERDICT" in
   0) row PASS "the cover faded, and a frame of the burst began its capture inside the fade on the app's own clock" ;;
   2) row COULD-NOT-RUN "the app's fade lasted longer than 0 ms, but the burst's frames cost more than the fade did, so no frame could land inside it - the fade's existence is the app's own log, its visibility is not measured" ;;

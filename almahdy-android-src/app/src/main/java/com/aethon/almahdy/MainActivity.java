@@ -1159,6 +1159,22 @@ public class MainActivity extends Activity {
                         removeCover(c);
                     }
                 })
+                // One line per animation frame, for the gate's camera. The pixels cannot judge this
+                // fade: this emulator records at 250 to 625 ms a frame, and a 180 ms fade falls
+                // between two of them whatever the instrument. The animation's own frames can: a fade
+                // that ran logs a run of alphas a few milliseconds apart, and a fade whose thread was
+                // held logs one alpha at full opacity and the next at zero, more than a second later.
+                // That gap is the defect, and it is the one thing this row is for.
+                .setUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+                    @Override
+                    public void onAnimationUpdate(android.animation.ValueAnimator a) {
+                        if (!fadeMarkerArmed) {
+                            return;
+                        }
+                        Log.i(TAG, "cover ramp frame at=" + SystemClock.elapsedRealtime()
+                                + " alpha=" + String.format(java.util.Locale.US, "%.3f", c.getAlpha()));
+                    }
+                })
                 .start();
         // A backstop for the case where the animation never runs at all: a cover stranded over the
         // page is worse than a cut. It is scheduled well past the fade so it can never cut one, and it
