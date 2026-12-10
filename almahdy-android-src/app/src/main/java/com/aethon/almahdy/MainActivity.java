@@ -123,6 +123,13 @@ public class MainActivity extends Activity {
     /** Gate hook: a launch that must behave like a page which never signals, to prove the cap. */
     private volatile boolean ignoreContentReady;
     /**
+     * Whether this launch built the activity from nothing - the same fact the gate calls a cold
+     * start. Kept as a field because the line that names the first URL is logged from createWeb(),
+     * which has no Bundle to ask: T221 read savedInstanceState there and the wrapper stopped
+     * compiling (compile (almahdy) on c7c0f39, "cannot find symbol: variable savedInstanceState").
+     */
+    private boolean coldStart;
+    /**
      * The valve, not a deadline. The cover lifts on the page's own first signal and on nothing else;
      * this number is only how long the wrapper waits before it says out loud that the page never
      * spoke. It is set above the worst measured arrival on the slowest device this is tested on: on
@@ -200,11 +207,12 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         createdMs = SystemClock.uptimeMillis();
+        coldStart = savedInstanceState == null;
         ignoreContentReady = getIntent() != null
                 && getIntent().getBooleanExtra("aethon_ignore_content_ready", false);
         pageBg = String.format("#%06x", 0xFFFFFF
                 & androidx.core.content.ContextCompat.getColor(this, R.color.splash_bg));
-        Log.i(TAG, "oncreate start, cold=" + (savedInstanceState == null));
+        Log.i(TAG, "oncreate start, cold=" + coldStart);
         armStallWatchIfAsked();
 
         // Edge to edge for real: the window is laid out over the system bars,
@@ -398,7 +406,7 @@ public class MainActivity extends Activity {
         /* The first URL the wrapper loads, said out loud. A run that finds no shell signal cannot
            otherwise tell a page that never booted from an older page the device was still serving
            from its own cache, and run 48482948017 had exactly that gap. */
-        Log.i(TAG, "load url=" + SITE + " cold=" + (savedInstanceState == null));
+        Log.i(TAG, "load url=" + SITE + " cold=" + coldStart);
         web.loadUrl(SITE);
         /* The gate's console probe: `am start ... --ez aethon_console_probe true` makes the wrapper
            call console.log inside the page's own JS context. A page that prints nothing on its own
