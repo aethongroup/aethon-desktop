@@ -103,10 +103,38 @@ case "$_liveb" in
       if [ "$_livec" = "$_head" ]; then
         echo "FAIL: the published build $_liveb names this very commit ($_head) and yet its id differs from $B, so one of the two ids is wrong"; exit 1
       fi
-      _cmp="$(gh api "repos/$REPO/compare/$_livec...$_head" --jq .status 2>/dev/null || echo unknown)"
-      case "$_cmp" in
-        ahead) echo "   forward: $B is built from $_head, ahead of the published $_liveb ($_livec)" ;;
-        *) _refuse="the published build $_liveb ($_livec) is not behind this tree ($_head, compare said '$_cmp'), so this deploy would move the site to older or unrelated bytes" ;;
+      # The order is a question about two commits that are usually both in this checkout, so it is
+      # answered here first: `git merge-base --is-ancestor` exits 0 when the published commit is an
+      # ancestor of this tree, which is what forward-only means, and exits 1 when it is not. Asking
+      # GitHub first made this guard fail on an unauthenticated gh with compare 'unknown' while the
+      # answer was one local command away - a check that cannot tell "not behind" from "could not ask",
+      # which is the fault this repo just spent the night removing from six other gates. The API is
+      # asked only when one of the two commits is not in the local history, and the line says which
+      # check answered, so a reader can tell a verdict from a guess.
+      _order=""; _by=""
+      if git cat-file -e "${_livec}^{commit}" 2>/dev/null && git cat-file -e "${_head}^{commit}" 2>/dev/null; then
+        _by="local history"
+        set +e
+        git merge-base --is-ancestor "$_livec" "$_head" 2>/dev/null
+        _mb=$?
+        set -e
+        case "$_mb" in
+          0) _order=ahead ;;
+          # "not an ancestor" is only a verdict when the history here is whole. A shallow clone has no
+          # connecting path to a commit it did not fetch, so the same exit 1 there means "cannot see the
+          # chain", not "older": that is left unknown so the API answers it.
+          1) if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then _order=unknown; else _order=behind-or-unrelated; fi ;;
+          *) _order=unknown ;;
+        esac
+      fi
+      if [ -z "$_order" ] || [ "$_order" = "unknown" ]; then
+        _by="the GitHub compare API"
+        _cmp="$(gh api "repos/$REPO/compare/$_livec...$_head" --jq .status 2>/dev/null || echo unknown)"
+        case "$_cmp" in ahead) _order=ahead ;; *) _order="$_cmp" ;; esac
+      fi
+      case "$_order" in
+        ahead) echo "   forward: $B is built from $_head, ahead of the published $_liveb ($_livec), answered by $_by" ;;
+        *) _refuse="the published build $_liveb ($_livec) is not behind this tree ($_head, $_by said '$_order'), so this deploy would move the site to older or unrelated bytes" ;;
       esac
     fi
     if [ -n "$_refuse" ]; then
