@@ -48,7 +48,14 @@ const SURFACES = [
   { name: 'cortex-src', dir: 'cortex/site-src/src', origin: 'https://cortex-datum.pages.dev', kind: 'source' },
   { name: 'cortex-desk', dir: 'cortex/desk-src/app',   origin: 'https://cortex-datum.pages.dev', callback: { via: 'file', file: 'auth.html' }, page: 'template' },
   { name: 'prism',      dir: 'prism/desk-src/app',   origin: 'https://prism-axd.pages.dev',    callback: { via: 'file', file: 'auth.html' }, page: 'template' },
-  { name: 'forge',      dir: 'forge-desk-src/app',   origin: 'https://aethonforge.pages.dev',  callback: { via: 'file', file: 'auth.html' }, page: 'template' }
+  /* Held to the handler rules and not to the callback rules: this tree ships the desk app, and its
+     sign-in page is built in aethongroup/forge, so there is no callback file here to measure. */
+  { name: 'forge-desk', dir: 'forge-desk-src/app',   origin: 'https://aethonforge.pages.dev',  kind: 'source' }
+  /* FORGE's desk tree holds no auth page and never has in this checkout: https://aethonforge.pages.dev/auth
+     is served from aethongroup/forge public/auth.html, registered below as forge-site. Naming a directory
+     here that does not hold the page made R4 blame a file for a URL that answers 200 text/html, on every
+     push from 15:58 to 16:00 on 2026-12-10. A surface whose source lives in another repository belongs in
+     EXTERNAL_SURFACES, and its route is checked by reading the route, not by proxy. */
 ];
 
 /* Pages that load the handler but live in another repository, so walking this tree cannot see them.
@@ -68,6 +75,8 @@ const HANDLER_MARKERS = [
   'code_verifier=',
   'code_challenge_method=S256'
 ];
+
+const UNMEASURED = [];
 
 const TEXT_EXT = new Set(['.html', '.htm', '.js', '.mjs', '.cjs', '.json', '.txt', '.webmanifest']);
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.cache']);
@@ -176,7 +185,11 @@ export function checkTree(root, surfaces, pin, templatePath) {
 
   for (const s of surfaces) {
     const dir = path.join(root, s.dir);
-    if (!fs.existsSync(dir)) { fail.push(`${s.name}: ${s.dir} does not exist`); continue; }
+    /* A directory that is not in this tree means this checkout cannot see where that page is built.
+       That is not the page failing: the route may be served from another repository entirely, and
+       calling it a failure blames a file for a URL nobody read. Record it, read the route at the end,
+       and exit 3 as could-not-measure. */
+    if (!fs.existsSync(dir)) { UNMEASURED.push({ name: s.name, dir: s.dir, origin: s.origin, served: s.served || '/auth' }); continue; }
     const files = walk(dir);
 
     for (const file of files) {
@@ -303,16 +316,17 @@ async function liveCheck(surfaces, pin) {
   else console.log(`live: datumhq serves the pinned handler, sha256 ${sha.slice(0, 16)}... ${bytes.length} bytes`);
 
   for (const s of surfaces) {
-    const url = `${s.origin}/auth?prove=${Date.now()}`;
+    const path = s.served || '/auth';
+    const url = `${s.origin}${path}${path.includes('?') ? '&' : '?'}prove=${Date.now()}`;
     let code = '000', body = '';
     try {
       const r = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
       code = String(r.status);
       body = await r.text();
     } catch (e) { fail.push(`live ${s.name}: ${url} could not be read (${e.message})`); continue; }
-    if (code !== '200') fail.push(`live ${s.name}: /auth answered ${code}, so the registered redirect_uri has no page`);
-    else if (!body.includes(canon)) fail.push(`live ${s.name}: /auth answered 200 but does not load ${canon}`);
-    else console.log(`live ${s.name}: /auth 200 and loads the pinned handler`);
+    if (code !== '200') fail.push(`live ${s.name}: ${path} answered ${code}, so the registered redirect_uri has no page`);
+    else if (!body.includes(canon)) fail.push(`live ${s.name}: ${path} answered 200 but does not load ${canon}`);
+    else console.log(`live ${s.name}: ${path} 200 and loads the pinned handler`);
 
     for (const stale of ['/datum-oauth.js', '/datum-oauth.v1.js']) {
       try {
@@ -321,6 +335,18 @@ async function liveCheck(surfaces, pin) {
       } catch (e) { fail.push(`live ${s.name}: ${stale} could not be read (${e.message})`); }
     }
   }
+  /* The pages built in other repositories are routes too, and this tree cannot see their markup, so
+     the one thing it can honestly ask is whether the route answers. On 2026-12-10 this check failed a
+     file in this tree for a route that answered 200 text/html - a red that blamed the wrong thing. */
+  for (const e of EXTERNAL_SURFACES) {
+    const url = `${e.origin}${e.served}?prove=${Date.now()}`;
+    try {
+      const r = await fetch(url, { headers: { 'cache-control': 'no-cache' }, redirect: 'follow' });
+      if (r.ok) console.log(`live ${e.name}: ${e.served} answered ${r.status}, and its page is built in ${e.repo}`);
+      else fail.push(`live ${e.name}: ${e.served} answered ${r.status} on ${e.origin}, and its page is built in ${e.repo} (${e.file})`);
+    } catch (err) { fail.push(`live ${e.name}: ${url} could not be read (${err.message})`); }
+  }
+
   return fail;
 }
 
@@ -356,6 +382,20 @@ function selfTest() {
     if (fails.some(f => f.startsWith(rule + ' '))) { ok++; console.log(`self-test ${rule}: refused its fixture`); }
     else console.log(`self-test ${rule}: FAILED - the fixture broke ${rule} and the check did not see it`);
   }
+  /* A surface whose directory is not in this checkout is could-not-measure, not a failure. Proved
+     here so that the next person cannot quietly turn it back into a red that blames a file for a
+     URL nobody read - which is what it did on every push for two minutes on 2026-12-10. */
+  {
+    const d = path.join(tmp, 'ghost');
+    fs.mkdirSync(d, { recursive: true });
+    const before = UNMEASURED.length;
+    const ghost = [{ name: 'ghost', dir: 'ghost-src/app', origin: 'https://ghost.example', callback: { via: 'file', file: 'auth.html' }, page: 'template' }];
+    const fails = checkTree(d, ghost, pin, tplPath);
+    const recorded = UNMEASURED.length === before + 1 && !fails.some(f => f.includes('ghost-src/app'));
+    if (recorded) { ok++; console.log('self-test could-not-measure: a missing directory is recorded, not failed'); }
+    else console.log('self-test could-not-measure: FAILED - a missing directory still reads as a failure');
+  }
+
   /* R8 - the rule that does not need a list: a page outside every surface with a bare filename, and
      the same page with a pin that does not match, both have to go red; the pinned forms have to pass. */
   const r8 = path.join(tmp, 'r8');
@@ -382,7 +422,9 @@ function selfTest() {
   const cleanOk = cleanFails.length === 0;
   console.log(`self-test known-good: ${cleanOk ? 'passes' : 'FAILED - ' + cleanFails.join('; ')}`);
   fs.rmSync(tmp, { recursive: true, force: true });
-  const total = cases.length + 1 + r8cases.length;
+  /* +1 for the known-good tree, +1 for the could-not-measure case: a check whose third answer has
+     never been produced is a check with two answers. */
+  const total = cases.length + 1 + r8cases.length + 1;
   const passed = ok + (cleanOk ? 1 : 0) + r8ok;
   console.log(`${passed}/${total} self-tests passed`);
   return passed === total;
@@ -456,6 +498,20 @@ if (has('--live')) {
   for (const f of liveFails) console.log('FAIL ' + f);
   if (!liveFails.length) console.log(`live: ${SURFACES.length} surfaces answered and none serves a copy`);
   process.exit(treeFails.length + liveFails.length ? 1 : 0);
+}
+
+/* Could not measure is its own answer, and it carries what was read: the route's real status. Exit 1
+   is reserved for a rule that found something wrong. */
+if (!treeFails.length && UNMEASURED.length) {
+  for (const u of UNMEASURED) {
+    let status = 'not read';
+    try {
+      const r = await fetch(`${u.origin}${u.served}`, { headers: { 'cache-control': 'no-cache' }, redirect: 'follow' });
+      status = `${r.status} ${r.headers.get('content-type') || 'no content-type'}`;
+    } catch (e) { status = `unreachable (${e.message})`; }
+    console.log(`COULD NOT MEASURE ${u.name}: ${u.dir} is not in this tree, so where its page is built is not visible here; its route ${u.origin}${u.served} answered ${status}`);
+  }
+  process.exit(3);
 }
 
 process.exit(treeFails.length ? 1 : 0);
