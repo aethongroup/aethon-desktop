@@ -136,7 +136,7 @@ class NotUiWeTranslate(unittest.TestCase):
         self.assertEqual(got[0][0], 'div:nth-of-type(4)#toast')
 
     def test_a_built_in_template_name_is_counted(self):
-        # prism/desk-src/app/index.html: the TP array at line 5222 is the app's own ten text templates and
+        # prism/desk-src/app/index.html: the TP array at line 5224 is the app's own ten text templates and
         # tpLabel (5237) resolves each through T(key), so these are UI and an Arabic name on a French page
         # is a defect. The two entries with no key keep a literal Arabic name - that is the defect.
         sel = 'div:nth-of-type(6)#tplm>div:nth-of-type(1)>div:nth-of-type(1)#tpl>button:nth-of-type(9)'

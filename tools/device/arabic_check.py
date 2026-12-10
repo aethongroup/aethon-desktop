@@ -300,7 +300,7 @@ def data_elements(prov):
 
     A template button inside #tpl is NOT excluded, and that was decided by reading the app rather than by
     how the names look: the ten text templates are built in at prism/desk-src/app/index.html, the TP array
-    at line 5222, and each label is resolved through tpLabel (line 5237) - T(key) for the eight that carry
+    at line 5224, the two keyless entries at 5233, and each label is resolved through tpLabel (line 5237) - T(key) for the eight that carry
     a key, and the literal name for the two that do not (the comment above the array says so). They are
     the app's own gallery, so they are UI: in Arabic they must be Arabic, and the two with no key are
     Arabic whatever the page's language is, which is a defect for the row to report, not to exclude.
