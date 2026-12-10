@@ -261,6 +261,17 @@ jobs:
             # Measure the folder through the filesystem API, and say so when the measurement itself
             # fails: Get-ChildItem with -ErrorAction SilentlyContinue returns nothing for a folder it
             # could not read, and "0 items left" would then be a report about the tool, not the folder.
+            # The product's uninstall hook writes a log. Print it whether the folder went or not: a
+            # green row then proves the hook ran, and a red row names the reason it could not finish.
+            $hookLog = Get-ChildItem $env:TEMP -Filter '*uninst*.log' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($hookLog) {
+              Write-Host "the uninstall hook wrote $($hookLog.FullName):"
+              Get-Content $hookLog.FullName -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $_" }
+            } else {
+              $marker = Get-ChildItem $env:TEMP -Filter '*uninst*.nolog' -ErrorAction SilentlyContinue | Select-Object -First 1
+              if ($marker) { Write-Host "THE HOOK COULD NOT WRITE ITS LOG: $(Get-Content $marker.FullName -Raw)" }
+              else { Write-Host "THE HOOK LEFT NO LOG: it did not run, so the folder was not going to be removed by it" }
+            }
             $exists = [System.IO.Directory]::Exists($dir)
             Write-Host "folder exists after the wait: $exists"
             if ($exists) {

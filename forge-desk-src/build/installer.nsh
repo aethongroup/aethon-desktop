@@ -1,24 +1,15 @@
-; FORGE uninstaller: remove the empty install folder.
+; FORGE uninstaller: remove the empty install folder, and log what happened.
 ;
-; Measured on a clean windows-latest runner (run 48519383813, FORGE 1.0.20): the uninstaller exits 0,
-; leaves no Un_A process, and the install directory holds 0 entries afterwards - but the directory
-; itself is still there. PRISM, built from the same electron-builder 25.1.8, removes its folder in 2s
-; on the same runner (run 48520652918), and the one difference in the two configs is that PRISM
-; installs oneClick:true while FORGE installs oneClick:false. So the leftover is a property of the
-; assisted installer's uninstall section, not of the files: everything is gone except the directory
-; the uninstaller was running out of, which it cannot delete while it is still in it.
-;
-; This hook writes a small command file and starts it detached, so the removal happens a few seconds
-; after the uninstaller has exited and deleted itself. It does not touch %APPDATA%\FORGE: a person's
-; projects are their data, and the uninstaller's own "delete app data" choice still owns that.
+; The uninstaller exits 0, leaves no Un_A process and empties the folder, but cannot remove the
+; directory it is running out of (measured: FORGE 1.0.20 run 48519383813, EON 1.12.14 run 48522722928).
+; The shared cleanup in tools/release/nsis/uninstall-cleanup.nsh does the removal from a detached
+; command after the uninstaller has gone, and writes %TEMP%\forge-uninst.log so the installer run
+; check can print what it did instead of inferring it. %APPDATA%\FORGE is untouched: a person's
+; projects are their data and the uninstaller's own app-data choice owns that.
+
+!define DATUM_UNINST_LOG "forge-uninst.log"
+!include "uninstall-cleanup.nsh"
 
 !macro customUnInstall
-  Push $0
-  FileOpen $0 "$TEMP\forge-uninst.cmd" w
-  FileWrite $0 'ping -n 5 127.0.0.1 >nul$\r$\n'
-  FileWrite $0 'rmdir /s /q "$INSTDIR"$\r$\n'
-  FileWrite $0 'del "%~f0"$\r$\n'
-  FileClose $0
-  nsExec::Exec 'cmd /c start "" /min "$TEMP\forge-uninst.cmd"'
-  Pop $0
+  !insertmacro datumUninstallCleanup "${DATUM_UNINST_LOG}"
 !macroend

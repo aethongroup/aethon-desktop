@@ -18,7 +18,7 @@ permissions:
 env:
   # One number for both legs and the release title, so a release cannot be named after a build
   # that packaged a different version. Sits above the macOS 1.0.16 already published.
-  VER: 1.0.21
+  VER: 1.0.22
   SITE: https://aethonforge.pages.dev
 jobs:
   installers:
@@ -50,6 +50,10 @@ jobs:
           test -f forge-desk-src/package.json || { echo "forge-desk-src is missing from this checkout"; exit 1; }
           mkdir -p work out
           cp -r forge-desk-src/. work/
+          # The uninstall cleanup is shared: one file under tools/release/nsis that every
+          # product's build/installer.nsh includes, so the fix lands once and not per product.
+          test -f tools/release/nsis/uninstall-cleanup.nsh || { echo 'the shared uninstall cleanup is missing from this checkout'; exit 1; }
+          cp tools/release/nsis/uninstall-cleanup.nsh work/build/uninstall-cleanup.nsh
           # FORGE's page ships from aethonforge.pages.dev; the copy in this repo is whatever someone last
           # refreshed it to (369,973 bytes, and no build stamp in it at all), while the live page is a
           # different size and shape. A package is only current if it wraps what the site serves now, so
