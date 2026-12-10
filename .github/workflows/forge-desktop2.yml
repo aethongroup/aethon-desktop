@@ -239,7 +239,11 @@ jobs:
   publish:
     needs: installers
     # Runs when a build just succeeded, or when we were told to publish an earlier run's artifacts.
-    if: ${{ inputs.publish && (inputs.publish_artifact_run_id != '' || needs.installers.result == 'success') }}
+    # always() is load-bearing: in the carry mode the installers job is SKIPPED by design, and GitHub skips
+    # every job that needs a skipped job unless the condition asks to run anyway. Without it this whole path
+    # was unreachable - dispatched twice, skipped twice (runs 48535332696 and 48535405951) - so the fix that
+    # lets the published bytes be the tested bytes could never have published anything.
+    if: ${{ always() && inputs.publish && (inputs.publish_artifact_run_id != '' || needs.installers.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
