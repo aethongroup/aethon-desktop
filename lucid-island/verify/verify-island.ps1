@@ -12,6 +12,9 @@ $ProgressPreference = 'SilentlyContinue'
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 $script:checks = @()
+# One token per run of this script. Every op id carries it, so a late duplicate reply
+# from an earlier attempt cannot match this attempt's id and be counted as its answer.
+$script:attempt = [guid]::NewGuid().ToString('N').Substring(0, 8)
 
 # --- results are written the moment there is a verdict -----------------------
 # Written once at the end, a run killed by the job timeout leaves no results.json
@@ -269,6 +272,61 @@ public class W32 {
 "@
 }
 
+# --- why the app went quiet -------------------------------------------------
+# A row that times out against the app has to separate three worlds: the app exited, the app is alive
+# but that one op never came back, or the app is alive and still answering other ops. Without this
+# every such row reads "no reply", and a crash, a blocked event loop and one hung handler look
+# identical from outside. The app is also started with stdout and stderr redirected into the results
+# directory, so the artifact carries the app's own words and not only the harness's reading of its
+# silence.
+function Start-App([string]$tag, [string[]]$extraArgs = @()) {
+  $outFile = Join-Path $OutDir "app-$tag.out.txt"
+  $errFile = Join-Path $OutDir "app-$tag.err.txt"
+  $startArgs = @{ FilePath = $AppPath; PassThru = $true; RedirectStandardOutput = $outFile; RedirectStandardError = $errFile }
+  if ($extraArgs -and $extraArgs.Count -gt 0) { $startArgs['ArgumentList'] = $extraArgs }
+  $p = Start-Process @startArgs
+  return [pscustomobject]@{ proc = $p; out = $outFile; err = $errFile }
+}
+
+function Get-AppTail([string]$file, [int]$n = 6) {
+  try {
+    if ($file -and (Test-Path $file)) {
+      $lines = @(Get-Content -Path $file -Tail $n -ErrorAction SilentlyContinue | Where-Object { $_ -and $_.Trim() })
+      if ($lines.Count -gt 0) { return ($lines -join ' | ') }
+    }
+  } catch { }
+  return ''
+}
+
+function Get-SilenceCause($appState, $conn, $reader) {
+  $parts = @()
+  $proc = $null
+  if ($appState) { $proc = $appState.proc }
+  if ($proc) {
+    try {
+      if (Get-Process -Id $proc.Id -ErrorAction SilentlyContinue) {
+        $parts += "app alive (pid $($proc.Id))"
+      } else {
+        $code = $null
+        try { $code = $proc.ExitCode } catch { }
+        if ($null -ne $code) { $parts += "app EXITED with code $code" } else { $parts += 'app EXITED (code not available)' }
+      }
+    } catch { $parts += "app liveness unknown: $($_.Exception.Message)" }
+  } else {
+    $parts += 'no handle on the app process'
+  }
+  if ($conn -and $reader) {
+    $again = Invoke-Pipe $conn $reader ([ordered]@{ v = 1; id = 'cause-probe'; op = 'state' }) 2000
+    if ($again -and $again.ok) { $parts += 'a second state op DID answer, so the app and its pipe are alive and the op that failed is the one that never came back' }
+    else { $parts += 'a second state op also got no answer, so the app is not serving its pipe at all' }
+  }
+  $errFile = ''
+  if ($appState) { $errFile = $appState.err }
+  $tail = Get-AppTail $errFile 6
+  if ($tail) { $parts += "app stderr: $tail" } else { $parts += 'app stderr: empty' }
+  return ($parts -join '; ')
+}
+
 function Save-Screenshot($name) {
   $file = Join-Path $OutDir "$name.png"
   try {
@@ -313,27 +371,56 @@ function Invoke-Pipe($conn, $reader, $obj, $timeoutMs = 5000, $writeTimeoutMs = 
   # Every caller passes either the pipe client or the StreamWriter wrapped around it; the write needs
   # the underlying stream so it can be an async task with a deadline.
   $client = if ($conn -is [System.IO.StreamWriter]) { $conn.Flush(); $conn.BaseStream } else { $conn }
+  if ($obj.id -and $obj.id -notlike "*#$($script:attempt)") { $obj.id = "$($obj.id)#$($script:attempt)" }
   $json = ($obj | ConvertTo-Json -Compress -Depth 6)
   $bytes = [System.Text.Encoding]::UTF8.GetBytes($json + "`n")
-  $t0 = Get-Date
+
+  $writeClock = [System.Diagnostics.Stopwatch]::StartNew()
   $task = $client.WriteAsync($bytes, 0, $bytes.Length)
   if (-not $task.Wait($writeTimeoutMs)) {
-    Write-Host ("[pipe] {0}: the write did not return within {1}ms - the app stopped answering after the handshake, cause not measured" -f $obj.id, $writeTimeoutMs)
+    Write-Host ("[pipe] op={0} write=BLOCKED(>{1}ms) reply=- window={2}ms" -f $obj.id, $writeTimeoutMs, $timeoutMs)
+    Write-Host ("[pipe] {0}: the write did not return within {1}ms - the app stopped reading its pipe, cause not measured" -f $obj.id, $writeTimeoutMs)
     return @{ __writeBlocked = $true; id = $obj.id }
   }
-  Write-Host ("[pipe] > {0} ({1} bytes, written in {2}ms)" -f $obj.id, $bytes.Length, [int]((Get-Date) - $t0).TotalMilliseconds)
-  $deadline = (Get-Date).AddMilliseconds($timeoutMs)
-  while ((Get-Date) -lt $deadline) {
+  $writeMs = [int]$writeClock.ElapsedMilliseconds
+
+  # The reply window opens when the write returns, not when the op was attempted. Otherwise a write
+  # that took ten minutes is printed as a reply that took ten minutes, which is what happened on
+  # 2026-12-10 and sent two lanes looking for a slow handler.
+  $writeClock.Restart()
+  $dropped = 0
+  $droppedSample = ''
+  while ($writeClock.ElapsedMilliseconds -lt $timeoutMs) {
     $line = Read-PipeLine $reader 500
     if ($null -eq $line) { continue }
     $msg = $null
-    try { $msg = $line | ConvertFrom-Json } catch { continue }
+    try { $msg = $line | ConvertFrom-Json } catch { $msg = $null }
+    if ($null -eq $msg) {
+      # A line that will not parse is not silence: count it and keep a sample, so a malformed reply
+      # and an absent one never print the same thing.
+      $dropped += 1
+      if (-not $droppedSample) { $droppedSample = $line }
+      continue
+    }
     if ($msg -and $msg.id -eq $obj.id) {
-      Write-Host ("[pipe] < {0} answered in {1}ms" -f $obj.id, [int]((Get-Date) - $t0).TotalMilliseconds)
+      $replyMs = [int]$writeClock.ElapsedMilliseconds
+      $tail = ''
+      if ($dropped -gt 0) {
+        $sample = [string]$droppedSample
+        if ($sample.Length -gt 80) { $sample = $sample.Substring(0, 80) + '...' }
+        $tail = " dropped=$dropped sample=$sample"
+      }
+      Write-Host ("[pipe] op={0} write={1}ms reply={2}ms window={3}ms ok={4}{5}" -f $obj.id, $writeMs, $replyMs, $timeoutMs, $msg.ok, $tail)
       return $msg
     }
   }
-  Write-Host ("[pipe] {0}: no reply within {1}ms - the app was asked and did not answer" -f $obj.id, $timeoutMs)
+  $tailNone = ''
+  if ($dropped -gt 0) {
+    $sample = [string]$droppedSample
+    if ($sample.Length -gt 80) { $sample = $sample.Substring(0, 80) + '...' }
+    $tailNone = " dropped=$dropped sample=$sample"
+  }
+  Write-Host ("[pipe] op={0} write={1}ms reply=NONE window={2}ms{3}" -f $obj.id, $writeMs, $timeoutMs, $tailNone)
   return $null
 }
 
@@ -385,7 +472,8 @@ $app = $null
 Set-Check-Name 'pipe'
 try {
   if (-not (Test-Path $AppPath)) { throw "app not found: $AppPath" }
-  $app = Start-Process -FilePath $AppPath -PassThru
+  $appState = Start-App 'pipe'
+  $app = $appState.proc
   $deadline = (Get-Date).AddSeconds(45)
   while ((Get-Date) -lt $deadline -and -not (Get-Process -Id $app.Id -ErrorAction SilentlyContinue)) { Start-Sleep -Milliseconds 500 }
 
@@ -428,7 +516,7 @@ try {
   } elseif ($st -and $st.ok) {
     Add-Check 'pipe.state' 'pass' ("ok=true, nowPlaying={0}, timer={1}" -f ($null -ne $st.result.nowPlaying), $st.result.timer.status) ''
   } else {
-    Add-Check 'pipe.state' 'fail' 'state request did not come back ok' ''
+    Add-Check 'pipe.state' 'fail' ("state request did not come back ok. " + (Get-SilenceCause $appState $writer $reader)) ''
   }
 
   $notify = Invoke-Pipe $client $reader ([ordered]@{ v = 1; id = 'verify-notify'; op = 'notify'; title = 'verification'; body = 'pipe notify'; source = 'verify' })
@@ -442,7 +530,7 @@ try {
   } elseif ($notify -and $notify.ok -and $found) {
     Add-Check 'pipe.notify' 'pass' 'notification accepted and visible in state' ''
   } else {
-    Add-Check 'pipe.notify' 'fail' 'notification was not visible in the next state' ''
+    Add-Check 'pipe.notify' 'fail' ("notification was not visible in the next state. " + (Get-SilenceCause $appState $writer $reader)) ''
   }
 
   $view = Invoke-Pipe $client $reader ([ordered]@{ v = 1; id = 'verify-view'; op = 'view'; mode = 'panel' })
@@ -453,7 +541,7 @@ try {
   } elseif ($view -and $view.ok) {
     Add-Check 'pipe.view' 'pass' 'view op accepted; panel requested' $shot
   } else {
-    Add-Check 'pipe.view' 'fail' 'view op was not accepted' $shot
+    Add-Check 'pipe.view' 'fail' ("view op was not accepted. " + (Get-SilenceCause $appState $writer $reader)) $shot
   }
 
   $client.Dispose()
