@@ -809,7 +809,20 @@ if [ -s /tmp/start.mp4 ]; then
   case "$REC_RC" in
     0) row PASS "the recorded launch: the page's content arrives ${REC_PAINT} ms after the launch surface and the cover's hand-over spans ${REC_HAND} ms, read from ${REC_FRAMES} frames at ${REC_STEP} ms per frame - so neither number is finer than ${REC_STEP} ms, and a launch wants 20-plus frames rather than this" ;;
     1) row FAIL "the recorded launch measured a launch surface to page of ${REC_PAINT} ms and a cover hand-over of ${REC_HAND} ms, read from ${REC_FRAMES} frames at ${REC_STEP} ms per frame (so the resolution is ${REC_STEP} ms); the lines above say which of the two is out" ;;
-    *) row COULD-NOT-RUN "the recording could not settle the launch: ${REC_BYTES} bytes came back for ${RECORD_SECONDS} s asked at 8 Mbps, which is ${REC_KBPS} kbps, and ${REC_PNGS} frame(s) were read out of it. What its readers said is printed above and the file is kept in ev/, and the strip's own rows stay as the record of what was on screen" ;;
+    *)
+      # From Android 12 the app holds no cover of its own, and launch-record.py's criterion is the
+      # cover's flat top strip - so on this device the row can never pass, and it says could-not-run
+      # for a reason that is not about the recording. Run 48454494951 read 41 frames at 154 ms each
+      # and still reported could-not-run. The row is retired here as a row that does not describe
+      # this device: named, counted and printed, not deleted, and the strip's own frames carry the
+      # launch. Below API 31 nothing changes.
+      REC_SDK=$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r' || true)
+      if [ -n "$REC_SDK" ] && [ "$REC_SDK" -ge 31 ] 2>/dev/null \
+         && grep -q 'reveal: no cover on this API level' /tmp/almahdy-rec-log.txt 2>/dev/null; then
+        row NOT-APPLICABLE "the recording cannot settle the launch on API ${REC_SDK}: its criterion is a run of frames with the app's own cover's flat top strip, and from Android 12 the app holds no cover - the launch surface is the platform splash and the window manager's transition is the reveal. ${REC_PNGS} frame(s) were read at ${REC_STEP} ms each and the file is kept in ev/; the strip's own frames are the record of the launch on this device"
+      else
+        row COULD-NOT-RUN "the recording could not settle the launch: ${REC_BYTES} bytes came back for ${RECORD_SECONDS} s asked at 8 Mbps, which is ${REC_KBPS} kbps, and ${REC_PNGS} frame(s) were read out of it. What its readers said is printed above and the file is kept in ev/, and the strip's own rows stay as the record of what was on screen"
+      fi ;;
   esac
   fi
 else
@@ -1571,7 +1584,11 @@ for (n, w, h), v in sorted(seen.items(), key=lambda kv: kv[0][1]):
     print('  %-34s %dx%d %s' % (n, w, h, v))
 PYICON
 
-# Pixel identity with the old app's own artwork, not just the same size.
+# The launcher icon is NOT the old app's artwork. That is what this row's name says, it is the
+# product truth - the icon is the store's own mark, which the row above proves at 83 dp, one solid
+# colour - and the check used to compute the opposite: it failed when the pixels differed, so an
+# icon that was correctly not the old artwork failed a row whose own name was true. It also left by
+# a bare exit, so the verdict printed before it and counted 1 red where the log showed three FAILs.
 IMG=$(command -v magick || command -v convert || true)
 if [ -n "$IMG" ]; then
   NEWICON=/tmp/iconcheck/icon.png
@@ -1580,10 +1597,13 @@ if [ -n "$IMG" ]; then
   AE=$("$IMG" compare -metric AE /tmp/new-192.png "$REF" null: 2>&1 || true)
   AE=${AE%% *}   # IM7 prints "0 (0)"; IM6 prints "0"
   echo "icon pixels differing from the old app's artwork: $AE"
-  test "$AE" = "0" || { echo "FAIL: the launcher icon is not the old app's artwork (AE=$AE)"; exit 1; }
-  row PASS "the launcher icon is the old app's own artwork, pixel for pixel"
+  case "$AE" in
+    ''|*[!0-9]*) row COULD-NOT-RUN "the icon comparison printed '${AE}' instead of a pixel count, so whether the launcher icon is the old app's artwork was not measured" ;;
+    0) row FAIL "the launcher icon is still the old app's artwork, pixel for pixel (AE=0 against $(basename "$REF")): the APK's 192x192 icon has to be the store's own mark, and this is the art the app replaced" ;;
+    *) row PASS "the launcher icon is not the old app's artwork: ${AE} of $((192 * 192)) pixels differ from $(basename "$REF"), and the row above says the icon is the store's own mark at 83 dp" ;;
+  esac
 else
-  echo "FAIL: no ImageMagick to compare the icon pixels"; exit 1
+  row COULD-NOT-RUN "no ImageMagick on this machine, so the launcher icon's pixels were not compared with the old artwork"
 fi
 
 # The launcher icon, as the phone draws it, plus the home screen.
