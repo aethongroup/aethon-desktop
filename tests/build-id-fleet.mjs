@@ -33,7 +33,10 @@ const idFromFile = (p, file) => execFileSync('python3', [join(root, 'tools/relea
    worker and write the meta, which is the thing this check is about. */
 function stamp(p, dir, id) {
   if (p === 'lucid') return execFileSync('node', [join(root, 'tools/release/lucid-stamp.mjs'), '--dir', dir, '--build', id], { encoding: 'utf8', stdio: 'pipe' });
-  return execFileSync('node', [join(root, 'tools/release/stamp-build.mjs'), '--src', dir], { encoding: 'utf8', stdio: 'pipe' });
+  /* --product, because this test copies each tree to a temp directory: stamp-build recognises a product by
+     its web.dir inside the repo, and a copied tree is not at that path. The product is the one this check is
+     already looping over, so it is named rather than guessed from a path that does not exist here. */
+  return execFileSync('node', [join(root, 'tools/release/stamp-build.mjs'), '--src', dir, '--product', p], { encoding: 'utf8', stdio: 'pipe' });
 }
 
 function biggestShippedJs(dir) {
