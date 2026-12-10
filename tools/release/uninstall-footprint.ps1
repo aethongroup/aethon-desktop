@@ -1,9 +1,11 @@
 # uninstall-footprint.ps1 - what does uninstalling leave behind?
 # Snapshots the machine BEFORE install, AFTER install + a 15 s launch, and AFTER the uninstaller, then prints
 # what the uninstall did not take back: files and folders, shortcuts, services, scheduled tasks, autostart
-# (Run keys), uninstall registry entries, and still-running processes. The answer is the diff, with the lists
-# printed, never only a verdict. Exit 0 nothing left, 1 something left, 3 nothing could be measured.
-param([Parameter(Mandatory)][string]$Installer, [string]$Product = 'LUCID', [string]$ExeName = 'LUCID.exe')
+# (Run keys), uninstall registry entries, and still-running processes. The answer is the diff, with every
+# leftover printed in full and counted per root, never a capped list and never only a verdict.
+# Exit 0 nothing left, 1 something left, 3 nothing could be measured.
+# -SelfTest plants more leftovers than the old 40-line cap and checks the report prints all of them.
+param([string]$Installer, [string]$Product = 'LUCID', [string]$ExeName = 'LUCID.exe', [switch]$SelfTest)
 $ErrorActionPreference = 'Continue'
 function Say($s) { Write-Host $s }
 
@@ -31,6 +33,77 @@ function Snapshot([string]$label) {
   return $s
 }
 
+# Which root a leftover file lives under, so the report can say where the residue is without the reader
+# scanning every line.
+function Get-Root([string]$p) {
+  if ($p -like "$env:APPDATA\Microsoft\Windows\Start Menu\*") { return 'start-menu-user' }
+  if ($p -like "$env:ProgramData\Microsoft\Windows\Start Menu\*") { return 'start-menu-machine' }
+  if ($p -like "$env:USERPROFILE\Desktop\*") { return 'desktop-user' }
+  if ($p -like "$env:PUBLIC\Desktop\*") { return 'desktop-public' }
+  if ($p -like "$env:LOCALAPPDATA\Programs\*") { return 'localappdata-programs' }
+  if ($p -like "$env:LOCALAPPDATA\*") { return 'localappdata' }
+  if ($p -like "$env:APPDATA\*") { return 'appdata-roaming' }
+  if ($p -like "$env:ProgramData\*") { return 'programdata' }
+  if ($p -like "$env:ProgramFiles\*") { return 'programfiles' }
+  if ($p -like "${env:ProgramFiles(x86)}\*") { return 'programfiles-x86' }
+  return 'other'
+}
+
+# The diff and its printout, in one place so the self-test drives the same code the run drives.
+# Returns the lines to print plus the counts the verdict needs. Prints every leftover: no cap.
+function Report-Footprint($before, $mid, $after, [string]$exePath) {
+  $lines = New-Object System.Collections.Generic.List[string]
+  $left = $false
+  foreach ($k in 'files', 'services', 'tasks', 'autostart', 'uninstall_entries', 'processes') {
+    $new = @($after[$k] | Where-Object { $before[$k] -notcontains $_ })
+    $created = @($mid[$k] | Where-Object { $before[$k] -notcontains $_ })
+    $lines.Add(("{0}: created by install+launch={1}; still present after uninstall={2}" -f $k, $created.Count, $new.Count))
+    if ($created.Count -gt 0) {
+      $created | Select-Object -First 25 | ForEach-Object { $lines.Add("   created: $_") }
+      if ($created.Count -gt 25) { $lines.Add(("   created list truncated here: showed 25 of {0}; the leftover list below is complete" -f $created.Count)) }
+    }
+    if ($new.Count -gt 0) {
+      $left = $true
+      foreach ($item in $new) { $lines.Add("   LEFT BEHIND: $item") }
+    }
+  }
+  if ($exePath) {
+    if (Test-Path $exePath) { $left = $true; $lines.Add("   LEFT BEHIND: $exePath (the installed exe itself)") }
+    else { $lines.Add("exe after uninstall: absent ($exePath)") }
+  }
+  $newFiles = @($after.files | Where-Object { $before.files -notcontains $_ })
+  if ($newFiles.Count -gt 0) {
+    $byRoot = $newFiles | Group-Object { Get-Root $_ } | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Count)" }
+    $lines.Add(("leftover files by root: {0}" -f ($byRoot -join ' ')))
+  }
+  return [pscustomobject]@{ Lines = $lines.ToArray(); LeftBehind = $left; LeftoverFiles = $newFiles.Count }
+}
+
+if ($SelfTest) {
+  # Plant more leftovers than the old 40-line cap, spread across roots, and require every one to be printed.
+  $empty = @{ files = @(); services = @(); tasks = @(); autostart = @(); uninstall_entries = @(); processes = @() }
+  $before = $empty.Clone(); $mid = $empty.Clone(); $after = $empty.Clone()
+  $planted = New-Object System.Collections.Generic.List[string]
+  for ($i = 1; $i -le 55; $i++) { $planted.Add("$env:APPDATA\$Product\planted-$i.tmp") }
+  for ($i = 1; $i -le 3; $i++) { $planted.Add("$env:LOCALAPPDATA\Programs\$Product\planted-$i.dll") }
+  for ($i = 1; $i -le 2; $i++) { $planted.Add("$env:LOCALAPPDATA\lucid-desktop-updater\planted-$i.exe") }
+  $after.files = @($planted)
+  $r = Report-Footprint $before $mid $after ''
+  $printed = @($r.Lines | Where-Object { $_ -like '*LEFT BEHIND:*' }).Count
+  Say "selftest: planted $($planted.Count) leftover files, the report printed $printed LEFT BEHIND lines"
+  Say "selftest: leftover file count reported as $($r.LeftoverFiles), verdict LeftBehind=$($r.LeftBehind)"
+  if ($printed -ne $planted.Count) { Say "SELFTEST FAIL: printed $printed of $($planted.Count) leftovers, so the list is truncated"; exit 1 }
+  if ($r.LeftoverFiles -ne $planted.Count) { Say "SELFTEST FAIL: counted $($r.LeftoverFiles) leftovers but $($planted.Count) were planted"; exit 1 }
+  $rootLine = @($r.Lines | Where-Object { $_ -like 'leftover files by root:*' })[0]
+  Say "selftest: $rootLine"
+  if (-not ($rootLine -match "localappdata-programs=3") -or -not ($rootLine -match "appdata-roaming=55")) {
+    Say "SELFTEST FAIL: the per-root counts do not match what was planted ($rootLine)"; exit 1
+  }
+  Say "SELFTEST PASS: every planted leftover was printed and counted"
+  exit 0
+}
+
+if (-not $Installer) { Say "COULD NOT MEASURE: no installer path was given"; exit 3 }
 if (-not (Test-Path $Installer)) { Say "COULD NOT MEASURE: installer not found at $Installer"; exit 3 }
 $before = Snapshot 'before-install'
 $p = Start-Process -FilePath $Installer -ArgumentList '/S' -PassThru
@@ -50,16 +123,9 @@ try { $null = $up | Wait-Process -Timeout 180 -ErrorAction Stop } catch { Say "u
 Start-Sleep -Seconds 8
 $after = Snapshot 'after-uninstall'
 
-$left = $false
-foreach ($k in 'files', 'services', 'tasks', 'autostart', 'uninstall_entries', 'processes') {
-  # what exists after that was NOT there before install: the footprint that survived the uninstall
-  $new = @($after[$k] | Where-Object { $before[$k] -notcontains $_ })
-  $created = @($mid[$k] | Where-Object { $before[$k] -notcontains $_ })
-  Say ("{0}: created by install+launch={1}; still present after uninstall={2}" -f $k, $created.Count, $new.Count)
-  $created | Select-Object -First 25 | ForEach-Object { Say "   created: $_" }
-  if ($new.Count -gt 0) { $left = $true; $new | Select-Object -First 40 | ForEach-Object { Say "   LEFT BEHIND: $_" } }
-}
+$r = Report-Footprint $before $mid $after $exe.FullName
+foreach ($line in $r.Lines) { Say $line }
 if ($after.services.Count -gt 0) { foreach ($sv in $after.services) { if ($sv -match 'state=Running') { Say "DEFECT: a service is still RUNNING after uninstall: $sv" } } }
-if ($left) { Say "RESULT: the uninstall left something behind (lists above)"; exit 1 }
+if ($r.LeftBehind) { Say "RESULT: the uninstall left something behind (lists above)"; exit 1 }
 Say "RESULT: nothing created by install+launch is still present after uninstall"
 exit 0

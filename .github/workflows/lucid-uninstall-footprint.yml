@@ -23,6 +23,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Prove the report prints every leftover (planted fault)
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/release/uninstall-footprint.ps1 -SelfTest
       - name: Get the installer from the run's artifact
         shell: pwsh
         env:
