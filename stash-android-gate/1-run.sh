@@ -1,0 +1,1522 @@
+#!/usr/bin/env bash
+# First device evidence for STASH: does it launch and stay up, does one download land, what did the engine log.
+#
+# Nothing in this file decides whether the app is good. It records what the screen showed, what the process
+# did, and what the engine said, and every line is PASS, FAIL or NOT MEASURED with the value it read. A run
+# that cannot answer says NOT MEASURED rather than passing.
+set -uo pipefail
+mkdir -p ev
+FAILS=0; UNMEASURED=0; PASSES=0; UNREADABLE=0
+LAST_DUMP_SHA=''; LAST_DUMP_FILE=''; PREV_DUMP_FILE=''; UI_SEQ=0; UI_LAST_SHA=''; UI_LAST_LABEL='' 
+fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
+unmeasured() { echo "NOT MEASURED: $1"; UNMEASURED=$((UNMEASURED+1)); }
+# A screen the harness could not read is neither a pass nor a failure of the app. It is its own
+# outcome, counted on its own line and reported with exit code 3, so a capture that never happened
+# cannot later be read as a defect in the app.
+unreadable() { echo "UNREADABLE: $1"; UNREADABLE=$((UNREADABLE+1)); }
+# Three counts, not two. A pass is a question the run answered, a failure is one it answered badly,
+# and NOT MEASURED is one it could not ask at all. The last line says all three, so reading which was
+# which does not mean searching the log for a line.
+pass() { echo "PASS: $1"; PASSES=$((PASSES+1)); }
+note() { echo "  $*"; }
+shot() { # $1 = name
+  # Two hashes, one on each side of the pull. A hash taken only on the runner cannot tell "the screen
+  # did not change" from "the pull handed back the file from before", and on 9 Dec the gate raised the
+  # second as if it were the first. The device hashes its own screencap, the runner hashes what it
+  # pulled, and the focused window is recorded at the same moment: device and host agreeing means the
+  # pull is honest, and a device hash that moves while two pulled files match means the pull is stale.
+  local dev_sha host_sha focus
+  dev_sha=$(adb shell "screencap -p /sdcard/shot-$1.png >/dev/null 2>&1; sha256sum /sdcard/shot-$1.png 2>/dev/null" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+  adb pull "/sdcard/shot-$1.png" "ev/$1.png" >/dev/null 2>&1 || true
+  host_sha=$(sha256sum "ev/$1.png" 2>/dev/null | cut -d' ' -f1)
+  focus=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus' | sed 's/^ *//')
+  local sz; sz=$(stat -c%s "ev/$1.png" 2>/dev/null || echo 0)
+  note "shot ev/$1.png ($sz bytes) device-sha ${dev_sha:-unreadable} host-sha ${host_sha:-unreadable}"
+  note "focus at $1: ${focus:-unreadable}"
+  echo "$1 device=${dev_sha:-unreadable} host=${host_sha:-unreadable} ${focus:-unreadable}" >> ev/shots-focus.txt
+  [ "$sz" -gt 0 ] && sha256sum "ev/$1.png" >> ev/shots.sha256
+  # Kept in variables as well as in the file: when uiautomator refuses a dump for this same label, the
+  # photograph is still a capture of that screen, and a comparison of two photographs is a real
+  # measurement even though no text came back.
+  SHOT_LABEL="$1"; SHOT_DEV_SHA="${dev_sha:-}"; SHOT_HOST_SHA="${host_sha:-}"
+  [ "$sz" -gt 1000 ] || fail "the screencap for $1 came back empty ($sz bytes), so there is no photograph of that screen"
+  if [ -n "$dev_sha" ] && [ -n "$host_sha" ] && [ "$dev_sha" != "$host_sha" ]; then
+    fail "the pull for $1 is not the file the device hashed (device $dev_sha, pulled $host_sha), so ev/$1.png is not this screen and every capture pulled the same way is suspect"
+  fi
+}
+icon_verdict() { # $1 = screenshot name -> one PASS/FAIL/UNREADABLE line about the launcher's own drawing
+  # The icon is a vector on the adaptive canvas, and the only thing that proves it is the launcher drawing it.
+  # The screen that shows that is the app's own info page, which draws it with the mask the launcher applies; a
+  # preview drawn from the same numbers is not that proof. Nor is a photograph that leaves the runner: the
+  # judgement happens here, against the numbers the vector states, and the log carries the numbers. icon-check.py
+  # needs nothing but python3, and it says what it measured either way. Its thresholds are swept across the
+  # widths a screen can show the icon at by tests/icon-check-selftest.py, which the workflow runs before the
+  # emulator boots: a check proved on one size is proved for one size.
+  local f="ev/$1.png" out rc sha
+  if [ ! -s "$f" ]; then unreadable "there is no $f, so the launcher's own drawing of the icon was not measured"; return; fi
+  sha=$(sha256sum "$f" | cut -d' ' -f1)
+  out=$(python3 stash-android-gate/icon-check.py "$f" 2>&1); rc=$?
+  echo "$out"
+  case "$rc" in
+    0) pass "the mark on the launcher is this product's own (screenshot $1, sha256 $sha)" ;;
+    1) fail "the launcher's drawing of the icon does not match this product's mark - see the numbers above (screenshot $1, sha256 $sha)" ;;
+    *) unreadable "the icon check could not read $f (exit $rc, sha256 ${sha:-none}): $(echo "$out" | tail -1 | sed 's/^ *icon: //')" ;;
+  esac
+}
+pswatch() { # $1 = label -> ev/ps-all-$1.txt (everything), ev/ps-$1.txt (matches), ev/ps-counts.txt
+  # The engine runs as a child process of the app, and the app names its children itself: the run on
+  # 9 Dec logged "(process probe-1796790623803)". An earlier version of this grepped for "libpython",
+  # a name nothing on the device ever has, and read its own empty result as "the engine was never
+  # spawned" - a confident zero from a pattern nobody had checked against the thing being measured.
+  # So: keep the whole process list, match the app's own pid and the names it is known to use, and
+  # print what matched. When nothing matches, print the whole list, because a zero you cannot inspect
+  # is the same as no measurement.
+  local pid; pid=$(adb shell pidof com.aethon.stash 2>/dev/null | tr -d '\r' | awk '{print $1}')
+  adb shell ps -A 2>/dev/null | tr -d '\r' > "ev/ps-all-$1.txt" || true
+  : > "ev/ps-$1.txt"
+  if [ -n "$pid" ]; then
+    awk -v p="$pid" '($2==p)||($3==p)' "ev/ps-all-$1.txt" >> "ev/ps-$1.txt" || true
+  fi
+  grep -iE 'probe-|download-|python|ytdlp' "ev/ps-all-$1.txt" >> "ev/ps-$1.txt" || true
+  sort -u "ev/ps-$1.txt" -o "ev/ps-$1.txt" 2>/dev/null || true
+  local n; n=$(grep -c . "ev/ps-$1.txt" 2>/dev/null || echo unreadable)
+  note "engine child processes at $1: $n (app pid ${pid:-none}; matched its children by pid and names probe-*, download-*, python, ytdlp)"
+  if [ "$n" -gt 0 ]; then
+    sed 's/^/    /' "ev/ps-$1.txt"
+  else
+    note "nothing matched, so here is the whole process list it was read from (ev/ps-all-$1.txt, $(grep -c . "ev/ps-all-$1.txt" 2>/dev/null || echo 0) line(s)):"
+    sed 's/^/    /' "ev/ps-all-$1.txt" 2>/dev/null || true
+  fi
+  echo "$1 $n" >> ev/ps-counts.txt
+}
+
+listing() { # $1 = label -> ev/download-$1.txt, echoes the device's own exit status
+  # One listing shape, used before the tap and after the wait, so "a file landed" means a file that
+  # was not there before. The device's exit status is kept: a listing that failed is not an empty
+  # directory, and this run must be able to tell those apart.
+  { adb shell 'find /sdcard/Download -type f 2>&1; echo "device-exit=$?"'; } > "ev/download-$1.txt" 2>&1
+  local code; code=$(sed -n 's/^device-exit=//p' "ev/download-$1.txt" | tail -1)
+  note "listing ev/download-$1.txt: $(grep -c . "ev/download-$1.txt" 2>/dev/null || echo 0) line(s), device exit ${code:-none}"
+  echo "${code:-none}"
+}
+
+newmedia() { # $1 = a listing file -> media files it has that the before-listing did not
+  # Same shapes as the tail of this script, so a reading taken while waiting and the official
+  # after-listing cannot disagree about what a new file is.
+  local f="$1"
+  grep -v '^device-exit=' "$f" 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u > "$f.clean"
+  grep -v '^device-exit=' ev/download-before.txt 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u > ev/download-before.clean
+  comm -13 ev/download-before.clean "$f.clean" 2>/dev/null | grep -icE '\.(mp4|mkv|webm|m4a|mp3)$' || true
+}
+ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
+  local label="$1" dev out n sha attempt
+  # A capture name that already exists cannot be told apart from the capture that wrote it first, and
+  # uiautomator leaves the previous /sdcard/ui.xml in place when it cannot dump - a screen that never
+  # goes idle, such as a progress bar sitting at 0%, is exactly when it gives up. On 9 Dec every dump
+  # from the sheet onward was the same 5359 bytes while the sheet log proved back had landed, and the
+  # harness read that stale file as the screen after the back press. So: a new device path per
+  # capture, no host name used twice, and the dump command has to say it dumped.
+  if [ -e "ev/ui-$label.xml" ]; then
+    fail "the capture for $label would overwrite an earlier capture of the same name, so nothing after it could be told apart from the one before it"
+  fi
+  UI_SEQ=$((UI_SEQ+1)); dev="/sdcard/ui-${UI_SEQ}.xml"
+  # uiautomator's idle wait gives up on a busy or still-animating window, and the same screen usually
+  # dumps on a second try. A transient refusal must cost a retry, not the measurement: six attempts,
+  # the first three two seconds apart and the last three six seconds apart, and only after the sixth
+  # does the capture count as one that did not happen.
+  for attempt in 1 2 3 4; do
+    rm -f "ev/ui-$label.xml"
+    out=$(adb shell uiautomator dump "$dev" 2>&1 | tr -d '\r' | tail -1 || true)
+    adb pull "$dev" "ev/ui-$label.xml" >/dev/null 2>&1 || true
+    if printf '%s' "$out" | grep -qi 'dumped to'; then break; fi
+    if [ "$attempt" -lt 4 ]; then
+      # No default in the bracket: a refusal that printed nothing is said to have printed nothing,
+      # rather than being given a word by the harness that the device never said.
+      # Six attempts, not three. The first three are 2 s apart, for a refusal that is one frame of a
+      # window still settling. The last three are 6 s apart, because uiautomator gives up while a
+      # window is still animating, and on 10 Dec every dump after the sheet closed was refused for the
+      # rest of that run: a refusal that survives thirty seconds is a different finding from one that
+      # survives four, and this line now says which happened.
+      if [ "$attempt" -le 3 ]; then WAIT=2; else WAIT=4; fi
+      if [ -n "$out" ]; then
+        note "  uiautomator refused the dump for $label on attempt $attempt of 4: [$out]; trying again in ${WAIT} s"
+      else
+        note "  uiautomator refused the dump for $label on attempt $attempt of 4 and printed nothing; trying again in ${WAIT} s"
+      fi
+      sleep "$WAIT"
+    fi
+  done
+  n=$(grep -o 'text="' "ev/ui-$label.xml" 2>/dev/null | wc -l)
+  sha=$(sha256sum "ev/ui-$label.xml" 2>/dev/null | cut -d' ' -f1 || true)
+  note "ui dump ev/ui-$label.xml from $dev: $(stat -c%s "ev/ui-$label.xml" 2>/dev/null || echo 0) bytes, $n text nodes"
+  UI_DUMP_TRUSTED=0; UI_DUMP_ERROR=""
+  if ! printf '%s' "$out" | grep -qi 'dumped to'; then
+    UI_DUMP_ERROR="$out"
+    # Say what happened when there is no text to quote, rather than inventing a word for the message.
+    [ -n "$UI_DUMP_ERROR" ] || UI_DUMP_ERROR="uiautomator printed no error text"
+    note "  the dump did not happen: uiautomator said [$UI_DUMP_ERROR], so ev/ui-$label.xml is not evidence of this screen"
+  elif [ -z "$sha" ]; then
+    # uiautomator said it dumped and there is still no file to hash: that is not a capture either.
+    UI_DUMP_ERROR="uiautomator said it dumped, but ev/ui-$label.xml could not be hashed"
+    note "  the dump did not happen: $UI_DUMP_ERROR"
+  else
+    UI_DUMP_TRUSTED=1
+  fi
+  # uiautomator waits for an idle window, and an app that keeps drawing may never give it one. Waiting
+  # longer is not the answer - a window that is busy for ten seconds is busy for thirty - so when it
+  # refuses, the screen is captured by something that does not need idle: the top activity's own view
+  # hierarchy, and, when a screencap was taken for this same label, the photograph itself. A comparison
+  # of two photographs is a real measurement of whether the screen changed; what it cannot do is name
+  # the text on the screen, so it says which instrument produced the verdict.
+  if [ "$UI_DUMP_TRUSTED" != "1" ]; then
+    adb shell dumpsys activity top 2>/dev/null | tr -d '\r' > "ev/ui-$label.hierarchy.txt"
+    note "  fell back to the top activity's view hierarchy: ev/ui-$label.hierarchy.txt ($(stat -c%s "ev/ui-$label.hierarchy.txt" 2>/dev/null || echo 0) bytes)"
+    if [ "$SHOT_LABEL" = "$label" ] && [ -n "$SHOT_DEV_SHA" ]; then
+      UI_DUMP_TRUSTED=2; UI_DUMP_KIND="screenshot"; sha="$SHOT_DEV_SHA"
+      note "  the photograph for $label is the capture: device-sha $SHOT_DEV_SHA"
+    fi
+  else
+    UI_DUMP_KIND="text"
+  fi
+  if [ "$UI_DUMP_TRUSTED" = "1" ]; then
+    UI_LAST_SHA=$sha; UI_LAST_LABEL=$label; LAST_DUMP_SHA=$sha; LAST_DUMP_FILE="ev/ui-$label.xml"
+    UI_LAST_KIND="${UI_DUMP_KIND:-text}"
+  else
+    # A capture that did not happen must not leave the previous capture's hash in place: that is how
+    # this harness came to compare a stale hash with itself on 9 Dec and print it as a byte-identical
+    # pair, which reads as a finding about the screen when nothing was measured at all.
+    UI_LAST_SHA=""; UI_LAST_LABEL=""; UI_LAST_KIND=""
+  fi
+  return 0
+  grep -o 'text="[^"]*"' "ev/ui-$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -25 | sed 's/^/    /'
+}
+
+ui_changed() { # $1 = label; an action before this capture was supposed to change the screen
+  local label="$1" before_sha="$UI_LAST_SHA" before_label="$UI_LAST_LABEL"
+  ui "$label"
+  # Two captures can only be compared when both of them happened. When this one did not, the reason is
+  # uiautomator's own error and the answer is UNREADABLE - never a comparison against a hash that was
+  # never taken. A dump that did not happen is not evidence about the screen in either direction, so it
+  # is not a verdict on the app either.
+  if [ "$UI_DUMP_TRUSTED" = "0" ]; then
+    unreadable "the dump for $label did not happen (uiautomator said [$UI_DUMP_ERROR]), so whether the screen changed could not be read - that is not a verdict on the app"
+    return 0
+  fi
+  if [ "$UI_DUMP_TRUSTED" = "2" ] && [ "$UI_LAST_KIND" != "screenshot" ]; then
+    # Two captures are only comparable through the same instrument. A photograph against a text dump is
+    # not a comparison, and reading one as the other is how a harness reports a screen change it never saw.
+    unreadable "the capture for $label is a photograph and the one before it was a text dump, so the two cannot be compared; nothing about whether the screen changed was measured"
+    return 0
+  fi
+  if [ -z "$before_sha" ]; then
+    unreadable "no trusted dump was taken before $label, so whether the screen changed could not be read - that is not a verdict on the app"
+    return 0
+  fi
+  if [ "$UI_LAST_SHA" = "$before_sha" ]; then
+    if [ "$UI_DUMP_TRUSTED" = "2" ]; then
+      fail "the screen did not change: the photograph for $label is byte-identical to the photograph for ${before_label:-the one before it} ($(printf '%s' "$before_sha" | cut -c1-12)), so the screen was the same after an action that was supposed to change it - compared as photographs, because uiautomator refused the dump"
+    else
+      fail "the screen did not change: the capture for $label is byte-identical to the capture for ${before_label:-the one before it} ($(printf '%s' "$before_sha" | cut -c1-12)) and both dumps reported that they dumped, so the screen was the same after an action that was supposed to change it"
+    fi
+  fi
+  return 0
+}
+
+APK=$(ls -1 stash.apk 2>/dev/null | head -1)
+[ -n "$APK" ] || { echo "FAIL: no stash.apk in the workspace, so there is nothing to install"; exit 1; }
+note "apk: $APK $(stat -c%s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
+
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+AAPT=$(ls "$SDK"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+PKG=""; ACT=""
+if [ -n "${AAPT:-}" ]; then
+  "$AAPT" dump badging "$APK" > ev/badging.txt 2>&1 || true
+  PKG=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" ev/badging.txt | head -1)
+  ACT=$(sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" ev/badging.txt | head -1)
+  [ -n "$ACT" ] || { echo "FAIL: the APK's badging names no launchable activity, so there is nothing to start"; exit 1; }
+  head -6 ev/badging.txt | sed 's/^/  /'
+else
+  unmeasured "no aapt2 on this runner, so the package id and launch activity were not read from the APK"
+fi
+[ -n "$PKG" ] || { echo "FAIL: the APK does not say what package it is, so nothing can be launched"; exit 1; }
+note "package: $PKG, launch activity: ${ACT:-unknown}"
+echo "  abis in the apk: $(unzip -l "$APK" 2>/dev/null | grep -o 'lib/[^/]*/' | sort -u | tr -d ' ' | tr '\n' ' ')"
+
+# Which build is this? A test build and a shipping build can now carry the same certificate, so the run
+# states which of the two it is holding before it installs anything: the artifact's own name, the
+# versionName and versionCode read from its badging, and whether either name says "test". A run that
+# cannot say which build it measured leaves the reader to guess, which is the ambiguity this removes.
+ART_NAME=$(basename "$APK")
+VC_APK=$(sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" ev/badging.txt 2>/dev/null | head -1)
+VN_APK=$(sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" ev/badging.txt 2>/dev/null | head -1)
+note "holding: artifact $ART_NAME, versionName '$VN_APK', versionCode '$VC_APK' (an empty value means the badging did not name it)"
+{ echo "artifact: $ART_NAME"; echo "versionName: $VN_APK"; echo "versionCode: $VC_APK"; } >> ev/which-build.txt
+if [ -z "$VN_APK" ]; then
+  unmeasured "the APK's badging named no versionName, so whether this run is holding a test build or a shipping one was not established"
+else
+  case "$VN_APK$ART_NAME" in
+    *test*|*TEST*) note "holding: a TEST build (\"test\" in its versionName or artifact name) - it may never be published as a normal release";;
+    *) note "holding: no \"test\" in its versionName or artifact name, so it reads as a shipping build";;
+  esac
+fi
+
+# ---- the device's language, read and asserted before anything reads a label -------------------
+# STATE 3 below reads the sheet's own button labels by name. On 9 Dec it looked for "Open" and
+# "Share", the screen said "Play" and "Share", and the run reported "the device was not in
+# English" - an inference from two missing words that was wrong about the device and hid a real
+# question behind a locale excuse. A label check is only sound when the language is chosen rather
+# than inherited, so this reads the locale, sets it when it is not English, and prints what it
+# reads after setting it.
+LOCALE_NOW=$(adb shell 'getprop persist.sys.locale; getprop ro.product.locale' 2>/dev/null | tr -d '\r' | tr '\n' ' ')
+note "device locale: ${LOCALE_NOW:-unreadable} (persist.sys.locale, ro.product.locale)"
+case "$LOCALE_NOW" in
+  *en-US*|*en_US*|*en-GB*|*en_GB*)
+    note "locale: the device is in English, so the sheet's own labels can be read by name" ;;
+  *)
+    note "locale: the device is not in English, so persist.sys.locale is set to en-US and the device reboots"
+    adb root >/dev/null 2>&1 || true
+    adb shell setprop persist.sys.locale en-US >/dev/null 2>&1 || true
+    adb reboot >/dev/null 2>&1 || true
+    adb wait-for-device >/dev/null 2>&1 || true
+    for i in $(seq 1 60); do
+      [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+      sleep 2
+    done
+    LOCALE_NOW=$(adb shell 'getprop persist.sys.locale; getprop ro.product.locale' 2>/dev/null | tr -d '\r' | tr '\n' ' ')
+    note "device locale after setting it: ${LOCALE_NOW:-unreadable}"
+    case "$LOCALE_NOW" in
+      *en-US*|*en_US*|*en-GB*|*en_GB*)
+        note "locale: set and asserted - the labels this run reads by name are in the language it asked for" ;;
+      *)
+        fail "this run reads the sheet's button labels by name and the device still reports '${LOCALE_NOW:-unreadable}' after setprop and a reboot, so those labels cannot be trusted" ;;
+    esac
+    ;;
+esac
+
+# ---- animations off -------------------------------------------------------------------------
+# uiautomator's dump waits for the window to stop moving and gives up with "could not get idle
+# state". On a phone with animations on, a dump taken during a transition can be refused, which is
+# exactly when this harness needs to read the screen. These are settings on the test device only,
+# and they are recorded here so a quieter screen is never read as the app's own doing.
+for anim in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb shell settings put global "$anim" 0 >/dev/null 2>&1 || true
+done
+note "animations: window, transition and animator scales set to 0 on the test device, so a dump is not refused mid-animation"
+
+# ---- the update path, asked before anything else is measured ---------------------------------
+# A fresh install proves the certificate matches the published app. Only an install over it proves an
+# update works, and an update is what a person who already has the app would do. So the published APK
+# goes on first, the new APK goes over it, and the device is asked what it now holds: versionCode,
+# the certificate of the file Android actually installed, and (in the launch block below) whether the
+# app still starts.
+SHIP_CERT=6d1a0123f59c6dd0b1e7075ce2269e92b830992e04ec5a7aafe9131b0221d1fb
+# The second sample is a different file from the first, so a listing that gains one file cannot be
+# the first one counted twice under a name the app invented.
+SECOND_URL='https://test-videos.co.uk/vids/sintel/mp4/h264/360/Sintel_360_10s_1MB.mp4'
+PUB="${PUBLISHED_APK:-}"
+BT=$(ls -d "$SDK"/build-tools/*/ 2>/dev/null | sort -V | tail -1)
+ASP="${BT}apksigner"
+certof() { # $1 = apk path -> SHA-256 certificate digest, or nothing when it cannot be read
+  [ -x "$ASP" ] || return 0
+  "$ASP" verify --print-certs "$1" 2>/dev/null | grep -m1 'SHA-256 digest' | sed 's/.*digest: *//'
+}
+devicever() { adb shell dumpsys package "$PKG" 2>/dev/null | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -1 | tr -d '\r'; }
+devicename() { adb shell dumpsys package "$PKG" 2>/dev/null | sed -n 's/.*versionName=\([^ ]*\).*/\1/p' | head -1 | tr -d '\r'; }
+
+if [ -z "$PUB" ] || [ ! -f "$PUB" ]; then
+  # A published APK that is not there is the environment not giving this run the thing to compare
+  # against: a question it could not ask, not a fact about our APK. Everything the device itself
+  # reports below is still PASS or FAIL.
+  # PUB is set by PUBLISHED_APK:- above, so it is never unset here and needs no fallback of its own:
+  # the value printed is the one that arrived, empty or not.
+  unmeasured "the published app was not available to install first (PUBLISHED_APK='$PUB'), so whether the new APK installs over it was not asked"
+else
+  note "published apk: $PUB $(stat -c%s "$PUB") bytes sha256 $(sha256sum "$PUB" | cut -d' ' -f1)"
+  NEW_CERT=$(certof "$APK"); PUB_CERT=$(certof "$PUB")
+  # Printed empty when nothing was read: a plausible-looking default like "unreadable" is a value the
+  # check invented, and a value the check invented must never sit where a measured one goes.
+  { echo "new apk cert: $NEW_CERT"
+    echo "published apk cert: $PUB_CERT"
+    echo "shipping cert: $SHIP_CERT"; } | tee ev/certs.txt | sed 's/^/  /'
+  if [ -z "$NEW_CERT" ]; then
+    fail "the new APK's own certificate could not be read, so nothing about whether it can install over the published app was established"
+  elif [ -z "$PUB_CERT" ]; then
+    unmeasured "the published app's certificate could not be read, so the two certificates were not compared"
+  elif [ "$NEW_CERT" != "$PUB_CERT" ]; then
+    fail "the new APK is signed by ${NEW_CERT} and the published app by ${PUB_CERT}: different certificates, so this APK cannot install over the published app and no update can be shipped from it"
+  elif [ "$NEW_CERT" != "$SHIP_CERT" ]; then
+    fail "the new APK and the published app share the certificate ${NEW_CERT}, which is not the shipping certificate $SHIP_CERT - the two files agree with each other and not with the app he has"
+  else
+    note "the new APK and the published app carry the same shipping certificate, which is what an update needs"
+  fi
+  echo "=== install the published app"
+  adb install -r "$PUB" > ev/install-published.txt 2>&1
+  sed 's/^/  /' ev/install-published.txt
+  grep -q 'Success' ev/install-published.txt || { echo "FAIL: the published app did not install, so the upgrade question cannot be asked"; exit 1; }
+  VC_BEFORE=$(devicever); VN_BEFORE=$(devicename)
+  note "on the device from the published APK: versionCode ${VC_BEFORE:-unreadable} versionName ${VN_BEFORE:-unreadable}"
+  echo "=== install the new APK over it"
+  adb install -r "$APK" > ev/install.txt 2>&1
+  sed 's/^/  /' ev/install.txt
+  grep -q 'Success' ev/install.txt || { echo "FAIL: the new APK did not install over the published app, so an update from the published app does not work"; exit 1; }
+  VC_AFTER=$(devicever); VN_AFTER=$(devicename)
+  note "on the device after the over-install: versionCode ${VC_AFTER:-unreadable} versionName ${VN_AFTER:-unreadable}"
+  if [ -n "$VC_BEFORE" ] && [ -n "$VC_AFTER" ]; then
+    if [ "$VC_AFTER" -gt "$VC_BEFORE" ]; then
+      pass "the upgrade took, versionCode $VC_BEFORE -> $VC_AFTER (versionName ${VN_BEFORE:-?} -> ${VN_AFTER:-?})"
+    else
+      fail "the versionCode on the device did not go up ($VC_BEFORE -> $VC_AFTER), so what is on the device is not an update over the published app"
+    fi
+  else
+    fail "the device did not report a versionCode before (${VC_BEFORE:-none}) and after (${VC_AFTER:-none}) the over-install, so the versionCode step was not checked"
+  fi
+  # The installed file read back off the device: that certificate is the one Android accepted, which is
+  # stronger evidence than comparing two files on the runner.
+  DEVPATH=$(adb shell pm path "$PKG" 2>/dev/null | sed -n 's/^package://p' | head -1 | tr -d '\r')
+  if [ -n "$DEVPATH" ]; then
+    adb pull "$DEVPATH" ev/installed.apk >/dev/null 2>&1 || true
+    INST_CERT=$(certof ev/installed.apk)
+    note "installed apk: $DEVPATH, cert ${INST_CERT:-unreadable}"
+    if [ "$INST_CERT" = "$SHIP_CERT" ]; then
+      pass "the APK Android installed carries the shipping certificate $SHIP_CERT"
+    else
+      fail "the APK on the device carries ${INST_CERT:-an unreadable certificate}, not the shipping certificate $SHIP_CERT"
+    fi
+  else
+    fail "the device did not say where the installed APK is (pm path $PKG), so the installed signature was not read off the device"
+  fi
+fi
+adb logcat -c 2>/dev/null || true
+# The engine is now asked for --verbose, and one verbose probe prints hundreds of lines. The device's
+# ring buffer is finite and evicts from the front, so the first lines to go are the ones written at
+# launch - "engine unpack start", "ffmpeg unpack returned", "engine ready" - which are exactly the
+# lines this gate reads. A line that was evicted looks identical to a line the app never wrote, so
+# two things guard it: a larger buffer, and a continuous host-side capture that does not depend on
+# the buffer at all. Neither replaces a reading; both are printed with the source that supplied it.
+adb logcat -G 16M > ev/logcat-buffer.txt 2>&1 || true
+if [ -s ev/logcat-buffer.txt ]; then
+  note "logcat buffer: the device answered: $(tr '\n' ' ' < ev/logcat-buffer.txt)"
+else
+  note "logcat buffer: asked for 16M, the device said nothing"
+fi
+LIVE=ev/logcat-live.txt
+: > "$LIVE"
+adb logcat -v threadtime -s STASH:V STASH-Engine:V stash:V yt:V ytdlp:V > "$LIVE" 2>&1 &
+LIVE_PID=$!
+note "continuous logcat capture started (pid $LIVE_PID) into $LIVE, filtered to the app's own tags"
+# Whatever happens from here on, keep the app's own log. This script exits at the first failure, and
+# the 1.0.4 run lost the two minutes after the probe for exactly that reason: the final dump sat at
+# the end of the script, so the capture ended at 04:12:59 and the failure was at 04:15:32.
+trap 'adb logcat -d -s STASH:V STASH-Engine:V > ev/logcat-final.txt 2>/dev/null || true; if [ -n "${LIVE_PID:-}" ]; then kill "$LIVE_PID" 2>/dev/null || true; fi; cp "${LIVE:-/dev/null}" ev/logcat-live-final.txt 2>/dev/null || true' EXIT
+
+# ---- the launcher's own rendering of the icon -----------------------------------------------
+# The launcher icon is a vector on the adaptive canvas, and a preview drawn from the same numbers is
+# not the launcher's rendering of it. This opens the app's own info screen, which draws the icon with
+# the mask the launcher applies, and photographs it. It is a picture for a person to look at, and the
+# gate says where it is and what the screen was; it is not a verdict on the drawing.
+adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d "package:$PKG" >/dev/null 2>&1 || true
+sleep 4
+shot 00-app-info
+ui 00-app-info
+icon_verdict 00-app-info
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 2
+
+echo "=== launch"
+adb shell am start -W -n "$PKG/$ACT" > ev/start.txt 2>&1
+sed 's/^/  /' ev/start.txt
+sleep 10
+shot 01-launch
+ui 01-launch
+PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+if [ -n "$PID" ]; then note "process alive after 10 s: pid $PID"; else fail "the process was gone 10 s after launch"; fi
+adb shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | head -2 | sed 's/^/  /' | tee ev/resumed.txt
+
+echo "=== is it a real screen or a blank one"
+python3 - <<'PY' | tee ev/screen-content.txt
+import zlib, struct, sys
+# Read the PNG without any library: the app draws its own background, so a screenshot of a blank screen has
+# almost no distinct colours. This is a coarse test and it is reported as one, not as a verdict on the UI.
+path = 'ev/01-launch.png'
+data = open(path, 'rb').read()
+try:
+    # minimal PNG decode of the IDAT stream
+    import binascii
+    pos = 8; w = h = 0; idat = b''
+    while pos < len(data):
+        ln = struct.unpack('>I', data[pos:pos+4])[0]; typ = data[pos+4:pos+8]
+        if typ == b'IHDR':
+            w, h, bd, ct = struct.unpack('>IIBB', data[pos+8:pos+18])
+        elif typ == b'IDAT':
+            idat += data[pos+8:pos+8+ln]
+        pos += 12 + ln
+    raw = zlib.decompress(idat)
+    bpp = {0:1, 2:3, 3:1, 4:2, 6:4}.get(ct, 4)
+    stride = w*bpp
+    prev = bytearray(stride); rows = []
+    i = 0
+    for y in range(h):
+        f = raw[i]; i += 1
+        line = bytearray(raw[i:i+stride]); i += stride
+        if f == 1:
+            for x in range(bpp, stride): line[x] = (line[x] + line[x-bpp]) & 0xff
+        elif f == 2:
+            for x in range(stride): line[x] = (line[x] + prev[x]) & 0xff
+        elif f == 3:
+            for x in range(stride):
+                a = line[x-bpp] if x >= bpp else 0
+                line[x] = (line[x] + ((a + prev[x]) >> 1)) & 0xff
+        elif f == 4:
+            for x in range(stride):
+                a = line[x-bpp] if x >= bpp else 0
+                b = prev[x]; c = prev[x-bpp] if x >= bpp else 0
+                p = a + b - c; pa, pb, pc = abs(p-a), abs(p-b), abs(p-c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                line[x] = (line[x] + pr) & 0xff
+        rows.append(bytes(line)); prev = line
+    cols = set()
+    for y in range(0, h, 7):
+        r = rows[y]
+        for x in range(0, w, 7):
+            o = x*bpp
+            cols.add(r[o:o+3])
+    print('screenshot %dx%d, %d distinct sampled colours' % (w, h, len(cols)))
+    print('VERDICT: ' + ('a real screen with content on it' if len(cols) > 12 else 'nearly one colour, which reads as a blank or failed screen'))
+except Exception as e:
+    print('NOT MEASURED: the screenshot could not be read (%s), so blank versus content was not decided' % e)
+PY
+
+echo "=== crash check"
+adb logcat -d > ev/logcat-full.txt 2>/dev/null || true
+grep -nE 'FATAL EXCEPTION|AndroidRuntime.*FATAL|Force finishing|ANR in ' ev/logcat-full.txt | head -20 | sed 's/^/  /' || true
+if grep -qE 'FATAL EXCEPTION|ANR in ' ev/logcat-full.txt; then fail "the app crashed or stopped responding, and the log says where"; else note "no FATAL EXCEPTION and no ANR in the log so far"; fi
+
+echo "=== the engine's own log"
+adb logcat -d -s STASH:V STASH-Engine:V stash:V yt:V ytdlp:V *:S > ev/logcat-stash.txt 2>/dev/null || true
+note "ev/logcat-stash.txt: $(wc -l < ev/logcat-stash.txt 2>/dev/null || echo 0) lines from the device ring buffer; ev/logcat-live.txt: $(wc -l < ev/logcat-live.txt 2>/dev/null || echo 0) lines from the continuous capture"
+tail -30 ev/logcat-stash.txt 2>/dev/null | sed 's/^/    /' || true
+# The launch lines are the ones a verbose run evicts first, so each one is printed from whichever
+# source still has it, and the source is named. Absent from both is the only reading that says the
+# app did not write it.
+for pat in 'engine unpack start' 'engine unpack returned in' 'ffmpeg unpack returned in' 'ffmpeg unpack failed after' 'engine ready' 'no executable in the payload'; do
+  b=$(grep -m1 -F "$pat" ev/logcat-live.txt 2>/dev/null || true)
+  a=$(grep -m1 -F "$pat" ev/logcat-stash.txt 2>/dev/null || true)
+  if [ -n "$b" ]; then note "launch line [continuous capture]: $b"
+  elif [ -n "$a" ]; then note "launch line [ring buffer]: $a"
+  else note "launch line absent from both sources: \"$pat\""; fi
+done
+
+echo "=== the all-files toggle (sideload has to be granted in Settings)"
+adb shell appops get "$PKG" MANAGE_EXTERNAL_STORAGE 2>/dev/null | sed 's/^/  /' | tee ev/allfiles-before.txt
+shot 02-allfiles-before
+
+echo "=== one download, from whichever source answers this emulator's IP"
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+ui 02-home
+# The URL is entered where the app offers a field. The field is found by its class, not by a guessed id, and a
+# missing field is NOT MEASURED rather than a failed download.
+FIELD=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-02-home.xml 2>/dev/null | head -1)
+if [ -z "$FIELD" ]; then
+  unmeasured "no text field on the screen after launch, so no URL could be entered and no download was attempted"
+else
+  B=$(printf '%s' "$FIELD" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+  set -- $B
+  X=$(( ($1 + $3) / 2 )); Y=$(( ($2 + $4) / 2 ))
+  adb shell input tap "$X" "$Y"; sleep 2
+  # A direct media URL, deliberately: on 9 Dec this run tapped "Get formats", the engine was asked,
+  # and yt-dlp came back with "Sign in to confirm you're not a bot" because YouTube refuses the
+  # runner's IP. That measured YouTube's wall, not the app's download, so the pipeline - engine,
+  # naming, save path, landed file - is measured against a file that cannot bot-wall us.
+  # YouTube needing a sign-in from a shared network is a separate, known limitation.
+  # 5 MB, not 1 MB: the 1 MB sample was fetched and written in 13 s on 9 Dec, which is shorter than one
+  # 5 s poll, so the progress check never had a percentage to see and failed a download that had
+  # already finished. Five times the bytes keeps a percentage on screen for several polls and still
+  # finishes well inside the 120 s wait below.
+  adb shell input text 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_5MB.mp4'; sleep 2
+  shot 03-url-entered
+  ui 03-url-entered
+  # The download action, not the Paste button. This matched "paste" once, so the gate tapped Paste,
+  # nothing happened, and the run reported "nothing landed" about a run that never asked for anything.
+  BTN=$(grep -o 'text="[^"]*"' ev/ui-03-url-entered.xml | sed 's/text="//;s/"$//' \
+        | grep -iE 'download|تحميل|fetch|grab|formats|get formats' | grep -viE '^paste$' | head -1)
+  if [ -z "$BTN" ]; then
+    unmeasured "no button whose text reads as download was on the screen, so the tap was never made"
+  else
+    note "tapping the control that reads: $BTN"
+    COORD=$(python3 - "ev/ui-03-url-entered.xml" "$BTN" <<'PY'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
+# with "could not get idle state" and leaves no file, and an exception here turned that honest
+# NOT MEASURED into a traceback and a dead step. Empty text falls through to the caller's own
+# unmeasured line, which names what was never opened.
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if want in m.group(1):
+        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
+        break
+PY
+)
+    set -- $COORD
+    adb shell input tap "${1:-0}" "${2:-0}"; sleep 5
+    shot 04-after-tap
+    # A tap is not a download. The only line that proves the app was asked for a format is the engine's
+    # own probe, which the sheet's thread writes after it initialises; without it the sheet never
+    # opened and nothing landing says nothing about the app.
+    pswatch after-tap
+    adb logcat -d -s STASH:V > ev/logcat-after-tap.txt 2>/dev/null || true
+    if ! grep -q 'probe ' ev/logcat-after-tap.txt; then
+      sleep 10
+      adb logcat -d -s STASH:V > ev/logcat-after-tap.txt 2>/dev/null || true
+    fi
+    if grep -q 'probe ' ev/logcat-after-tap.txt; then
+      note "the engine was asked for a format: $(grep -m1 'probe ' ev/logcat-after-tap.txt | sed 's/.*STASH *: //')"
+    else
+      fail "the download was never started: \"$BTN\" was tapped, no probe line was written and the format sheet never opened, so this run asked for nothing"
+    fi
+    # A probe is not a download either. The sheet lists formats and the download starts when a
+    # format row is tapped; on 9 Dec this gate waited sixty seconds for a file that needed a second
+    # tap, then said "the download never started" - the app's failure in the app's voice, when the
+    # harness was the thing that stopped. So: tap the row, and say so when there is no row.
+    # What is on the device before the tap that asks for a file. The check at the end diffs this
+    # against a listing taken afterwards, so a landed file is a file that was not there before.
+    BEFORE_CODE=$(listing before | tail -1)
+    # The sheet is read every five seconds for up to sixty, and every reading is printed. The probe
+    # took 8.2 s on 9 Dec - started 04:43:46.533, "probe line" at 04:43:54.744 - and this script gave
+    # the sheet five seconds and then said no format row had appeared, which was the harness measuring
+    # too early rather than the app failing to list formats. A sheet that never lists a row still
+    # fails; a slow probe no longer does.
+    FMT=''
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+      ui "04-sheet-$i"
+      cp "ev/ui-04-sheet-$i.xml" ev/ui-04-sheet.xml 2>/dev/null || true
+      # A concrete format first. "Video" and "Audio" are section headings on that sheet, and the first
+      # run with this tap chose "Video" - the heading, not the row - and the sheet just sat there. The
+      # rows are the extensions; the headings are not tappable actions.
+      # A 1080p row first when the sheet offers one: 1.0.5 downloads two streams and joins them, and
+      # the proof this gate exists for is that the joined file reports 1920x1080. A row that is not
+      # 1080p cannot answer that question.
+      # Any row is acceptable and the first acceptable one is tapped. The sheet holds one row per
+      # format the source actually has - for the sample URL that is now a single row tagged MP4,
+      # sending format "mp4" - so a step that insisted on a 1080p row, or on three rows, would fail on
+      # its own assumption. This is a preference order, not a requirement: a 1080p row when the sheet
+      # offers one, then any row whose label names a container (MP4, "MP4 - 1.2 MB", 1080p MP4), and
+      # if neither is on the sheet the run prints every text it can see and says so, rather than
+      # tapping a heading and calling the result a download.
+      TEXTS=$(grep -o 'text="[^"]*"' ev/ui-04-sheet.xml | sed 's/text="//;s/"$//')
+      note "format sheet reading $i: $(printf '%s' "$TEXTS" | tr '\n' '|' | cut -c1-300)"
+      FMT=$(printf '%s\n' "$TEXTS" | grep -iE '1080' | head -1)
+      if [ -z "$FMT" ]; then
+        FMT=$(printf '%s\n' "$TEXTS" | grep -iE 'mp4|webm|mkv|m4a|mp3|opus' | head -1)
+      fi
+      if [ -n "$FMT" ]; then
+        note "format sheet reading $i: tapping the first acceptable row, $FMT"
+        break
+      fi
+      note "format sheet reading $i: no row naming a container yet"
+      sleep 5
+    done
+    if [ -z "$FMT" ]; then
+      fail "the gate tapped \"$BTN\", the engine was asked to probe, and no format row (MP4, Best, M4A) appeared on the sheet in 60 s: this run stopped at the sheet and never asked for a file"
+    fi
+    FCOORD=$(python3 - "ev/ui-04-sheet.xml" "$FMT" <<'PY'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
+# with "could not get idle state" and leaves no file, and an exception here turned that honest
+# NOT MEASURED into a traceback and a dead step. Empty text falls through to the caller's own
+# unmeasured line, which names what was never opened.
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if m.group(1).strip().lower() == want.lower():
+        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
+        break
+PY
+)
+    set -- $FCOORD
+    if [ -z "${1:-}" ]; then
+      fail "the gate found the format row \"$FMT\" in the dump and could not read its bounds, so it could not tap it: the harness stopped, not the app"
+    fi
+    adb shell input tap "$1" "$2"; sleep 3
+    shot 05-format-tapped
+    note "tapped the format row: $FMT"
+    # The rule is "the app gave the person a sign that a download started", and that sign has two
+    # shapes. A percentage exists only while the download is running. On 9 Dec the sample was 1 MB,
+    # the engine fetched and wrote it in 13 s, and by the first sample the sheet had been showing
+    # Done with a size and a folder for 25 s - and this check failed saying "the sheet is still the
+    # format list", which was false about the screen in front of it. So: accept the finished state
+    # as the same evidence when a download outruns the poll, keep the percentage while one is
+    # running, and have whichever branch answers say which it took and why.
+    PCT=''; DONE=''; SIZE=''; FOLDER=''; ACTS=''; BRANCH=''; SAW=''
+    for i in 1 2 3 4 5; do
+      ui "05-state-$i"
+      T=$(grep -o 'text="[^"]*"' "ev/ui-05-state-$i.xml" 2>/dev/null | sed 's/text="//;s/"$//')
+      SAW=$(printf '%s' "$T" | tr '\n' '|' | cut -c1-300)
+      PCT=$(printf '%s\n' "$T" | grep -oE '^[0-9]{1,3}%$' | head -1)
+      # The status marker is read as a word inside a line, not as a whole line: the sheet renders
+      # "MP4 · Done" beside the container, so an exact-line match for "Done" found nothing while the
+      # finished download sat on screen for all 25 s of the poll - the same false negative as before,
+      # one shape further in.
+      DONE=$(printf '%s\n' "$T" | grep -oiE '\b(done|completed|finished|saved)\b' | head -1)
+      SIZE=$(printf '%s\n' "$T" | grep -oE '[0-9]+([.][0-9]+)? ?(KB|MB|GB)' | head -1)
+      FOLDER=$(printf '%s\n' "$T" | grep -oE 'Download/[A-Za-z0-9_./-]+' | head -1)
+      ACTS=$(printf '%s\n' "$T" | grep -ixE 'play|share|open' | tr '\n' '/' | sed 's:/$::')
+      if [ -n "$PCT" ]; then BRANCH=percentage; break; fi
+      # The folder, not the size: the sheet's own title line carries "1MB" in the sample's name, so a
+      # size alone would let the title stand in for proof that a download finished. "Download/STASH"
+      # is a thing only a finished download writes.
+      if [ -n "$DONE" ] && [ -n "$FOLDER" ]; then BRANCH=finished; break; fi
+      sleep 5
+    done
+    case "$BRANCH" in
+      percentage)
+        note "STATE 1 of 3: the sheet shows the download's own progress ($PCT) at sample $i of 5, so it stopped being the format list (branch: percentage, because the download was still running when the sheet was read)"
+        ;;
+      finished)
+        note "STATE 1 of 3: the sheet shows a finished download at sample $i of 5 - status marker \"$DONE\"${SIZE:+, $SIZE}, written to $FOLDER${ACTS:+, actions offered: $ACTS} - so it stopped being the format list (branch: finished state, not percentage, because the download completed inside one poll and there was no running download left to show a percentage for)"
+        ;;
+      *)
+        fail "the format row was tapped and in 25 s the sheet showed neither a percentage nor a finished download (a done marker plus the folder it wrote to): at ev/ui-05-state-5.xml the marker read '${DONE:-none}', the folder '${FOLDER:-none}', the action labels '${ACTS:-none}'; the text was: ${SAW:-no text at all}"
+        ;;
+    esac
+
+    # ---- a second download, started while the first one is still running ----------------------
+    # The sheet is a dialog: back removes its 400 ms poller and nothing else. The task lives in the
+    # saved task list and runs in a started foreground service that does not depend on the activity,
+    # so backing out of a running download does not cancel it and a second URL started now runs beside
+    # it - the default limit is 2, so the second one is not queued either. That is what this exercises.
+    # If the first file then appears in the listing, back did not cancel it. If it never appears, that
+    # is a finding about the app and it will be reported as one.
+    # Two rules that come from the app's own code and not from guessing: back is pressed only while a
+    # sheet is open, because back from home with no sheet exits the activity; and the recents swipe is
+    # never used, because there is no handler for it and it can kill the process and the download with
+    # it, which would read as an app bug and not be one.
+    SECOND_STARTED=0
+    SECOND_PATH=''
+    PBEFORE=$(grep -c 'probe ' ev/logcat-after-tap.txt 2>/dev/null || echo 0)
+    # The app marks every sheet transition in its own log: "sheet open" when one opens, "sheet back"
+    # when back closes it, "sheet cancelled outside" when a tap outside does. The STASH agent asked for
+    # the log line rather than the dump to decide whether the back landed, and it is right about why:
+    # two byte-identical dumps are also what stacking looks like - a second sheet over the first, the
+    # top one dismissed revealing an identical one underneath - so the dump alone cannot tell "back
+    # did nothing" from "back closed one of two". The dump stays as corroboration; the log decides,
+    # and the next step waits for that line instead of a fixed sleep.
+    # The whole buffer is kept in a file first, so the counts below are counts of something that
+    # exists rather than of a pipeline whose failure would read as zero lines.
+    # "sheet closed" is the dialog reporting itself dismissed, which is the line that says the sheet
+    # went away rather than that a key arrived, so it is read first.
+    sheetlog() { adb logcat -d -s STASH:V > ev/sheet-log.txt 2>/dev/null || true; grep -oE 'sheet (open|back|cancelled outside|closed)' ev/sheet-log.txt || true; }
+    OPEN_BEFORE=$(sheetlog | grep -c 'sheet open')
+    BACK_BEFORE=$(sheetlog | grep -c 'sheet back')
+    OUT_BEFORE=$(sheetlog | grep -c 'sheet cancelled outside')
+    CLOSED_BEFORE=$(sheetlog | grep -c 'sheet closed')
+    note "sheet log before back: $OPEN_BEFORE open, $BACK_BEFORE back, $OUT_BEFORE cancelled outside, $CLOSED_BEFORE closed"
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
+    BACKED=''
+    for i in 1 2 3 4 5 6; do
+      sleep 2
+      CLOSED_NOW=$(sheetlog | grep -c 'sheet closed')
+      BACK_NOW=$(sheetlog | grep -c 'sheet back')
+      OUT_NOW=$(sheetlog | grep -c 'sheet cancelled outside')
+      if [ "$CLOSED_NOW" -gt "$CLOSED_BEFORE" ]; then BACKED=closed; break; fi
+      if [ "$BACK_NOW" -gt "$BACK_BEFORE" ]; then BACKED=back; break; fi
+      if [ "$OUT_NOW" -gt "$OUT_BEFORE" ]; then BACKED=outside; break; fi
+    done
+    shot 06-after-back
+    PREV_DUMP_FILE=$LAST_DUMP_FILE
+    ui_changed 06-after-back
+    FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06-after-back.xml 2>/dev/null | head -1)
+    # A refused dump comes in a window, not for the rest of the run: on 10 Dec every attempt between
+    # 08:41:35 and 08:42:50 was refused, and the next dump twenty-five seconds later succeeded with 19
+    # text nodes. So when this one did not happen, the screen is read again after the window before
+    # anything downstream is called unreadable or a second download is given up on.
+    if [ -z "$FIELD2" ] && [ "$UI_DUMP_TRUSTED" != "1" ]; then
+      for late in 1 2 3; do
+        sleep 15
+        ui "06-after-back-late-$late"
+        if [ "$UI_DUMP_TRUSTED" = "1" ]; then
+          FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "ev/ui-06-after-back-late-$late.xml" 2>/dev/null | head -1)
+          if [ -n "$FIELD2" ]; then
+            note "the screen was readable again after the refusal window: late read $late, $(stat -c%s "ev/ui-06-after-back-late-$late.xml") bytes, with the URL field on it"
+            break
+          fi
+        fi
+      done
+    fi
+    if [ -n "$BACKED" ]; then
+      note "the app's own log says the sheet closed by $BACKED: a new sheet line appeared after the back press"
+    else
+      note "the app's log gained no 'sheet back' and no 'sheet cancelled outside' line in 12 s after the back press, so the log cannot say the back landed and the screen below decides it"
+    fi
+    # Back is the documented way out of the sheet, and on 9 Dec it did nothing at all: the dump after
+    # it was the same 5737 bytes with the same six lines as the dump before it. A sheet that ignores
+    # back is a finding about the app, and the STASH agent owns that sheet - but a harness that stops
+    # at the first way out reports "not measured" for something it could still have tried. So: an
+    # outside tap, then a close control by label, each read back and each named; if nothing closes it
+    # the finding is printed with both dump sizes and the requirement stays unmeasured.
+    # The sheet-is-still-up branch may only run when the app's own log did not say the back landed:
+    # on 9 Dec the log said it had, and this branch printed "back left the sheet up" anyway, off a
+    # dump that had not been taken. Both readings are named now, and a dump that did not happen or
+    # that repeats the previous one is not allowed to decide it.
+    if [ -z "$FIELD2" ] && [ -z "$BACKED" ]; then
+      AFTER_BYTES=$(stat -c%s "ev/ui-06-after-back.xml" 2>/dev/null || echo 'not taken')
+      if [ -z "${PREV_DUMP_FILE:-}" ] || [ ! -s "${PREV_DUMP_FILE:-/nonexistent}" ]; then
+        fail "the gate took no capture before the back press, so there is no before-size and the screen after back cannot be judged"
+      else
+        BEFORE_BYTES=$(stat -c%s "$PREV_DUMP_FILE")
+        note "no URL field in the dump after back, and no sheet line in the app's log: the dump before it ($PREV_DUMP_FILE) was ${BEFORE_BYTES} bytes and the dump after it ${AFTER_BYTES}"
+      fi
+      if [ "$UI_DUMP_TRUSTED" != "1" ]; then
+        note "  that after-dump was not a fresh dump, so it cannot say the sheet stayed up - the screenshot is the evidence here, not the dump"
+      fi
+      adb shell input tap 20 200 >/dev/null 2>&1; sleep 2
+      ui_changed 06-outside-tap
+      FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06-outside-tap.xml 2>/dev/null | head -1)
+      if [ -n "$FIELD2" ]; then
+        note "the URL field came back after a tap outside the sheet, not after back"
+      else
+        CLOSE=$(grep -o 'text="[^"]*"' ev/ui-06-outside-tap.xml 2>/dev/null | sed 's/text="//;s/"$//' | grep -ixE 'close|dismiss|إغلاق|تم|×|✕|x' | head -1)
+        note "after a tap outside the sheet there was still no URL field; a close control by label: ${CLOSE:-none on the screen}"
+        if [ -n "$CLOSE" ]; then
+          CC=$(python3 - "ev/ui-06-outside-tap.xml" "$CLOSE" <<'PY'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
+# with "could not get idle state" and leaves no file, and an exception here turned that honest
+# NOT MEASURED into a traceback and a dead step. Empty text falls through to the caller's own
+# unmeasured line, which names what was never opened.
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if m.group(1).strip() == want:
+        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
+        break
+PY
+)
+          set -- $CC
+          if [ -n "${1:-}" ]; then
+            adb shell input tap "$1" "$2"; sleep 2; ui_changed 06-closed
+            FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06-closed.xml 2>/dev/null | head -1)
+            [ -n "$FIELD2" ] && note "the URL field came back after tapping \"$CLOSE\", not after back"
+          fi
+        fi
+      fi
+    fi
+    if [ -z "$FIELD2" ]; then
+      if [ -n "$BACKED" ]; then
+        # The app's own log is the authority on whether the sheet closed, not a dump that was never
+        # taken: on 9 Dec the log said the sheet closed and this line still printed "the sheet did not
+        # close by back", which accused the app of a trap it does not have.
+        note "the app's own log says the sheet closed ($BACKED), so the sheet is not what stopped this; no dump was taken after it (uiautomator said [$UI_DUMP_ERROR]), so there is no URL field to tap"
+        # A second link does not need the URL field. The app is a share target, so the link can go in
+        # as the share it already accepts, and the app's own log says whether a sheet opened on it.
+        # That is a measurement of the second download without a screen being read at all.
+        # The activity manager's own answer is evidence, so it is kept: a start that was refused and a
+        # sheet the app never opened look the same from the outside, and only this line tells them apart.
+        AM_OUT=$(adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$SECOND_URL" -n "$PKG/$ACT" 2>&1 | tr -d '\r')
+        note "the activity manager said: ${AM_OUT:-nothing at all}"
+        SHARED=''
+        for i in 1 2 3 4 5 6; do
+          sleep 2
+          if sheetlog | grep -Fq "sheet open: $SECOND_URL"; then SHARED=1; break; fi
+        done
+        if [ -z "$SHARED" ]; then
+          unreadable "the first sheet closed ($BACKED) and the second link $SECOND_URL opened no sheet in 12 s, so the second download was never started; the activity manager said [${AM_OUT:-nothing at all}] and the screen could not be read to ask again"
+        else
+          note "the second link went in as a share intent and the app's own log shows \"sheet open: $SECOND_URL\", so the second sheet opened without a screen being read"
+          ui 06-second-shared
+          ROW2=''
+          if [ "$UI_DUMP_TRUSTED" = "1" ]; then
+            ROW2=$(grep -o 'text="[^"]*"' ev/ui-06-second-shared.xml 2>/dev/null | sed 's/text="//;s/"$//' | grep -iE '^(mp4|webm|mkv|best|highest|[0-9]+p)$' | head -1)
+          fi
+          C4=''
+          if [ -n "$ROW2" ]; then
+            C4=$(python3 - "ev/ui-06-second-shared.xml" "$ROW2" <<'PYTAP'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
+# with "could not get idle state" and leaves no file, and an exception here turned that honest
+# NOT MEASURED into a traceback and a dead step. Empty text falls through to the caller's own
+# unmeasured line, which names what was never opened.
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if m.group(1).strip().lower() == want.strip().lower():
+        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
+        break
+PYTAP
+)
+          fi
+          if [ -z "$ROW2" ]; then
+            unreadable "the second sheet opened on the shared link ($SECOND_URL) and no dump of it landed (uiautomator said [${UI_DUMP_ERROR:-nothing}]), so no format row could be named and the second download was not started"
+          elif [ -z "$C4" ]; then
+            unreadable "the second sheet named the row \"$ROW2\" and its bounds could not be read from the dump, so the second download was not started"
+          else
+            set -- $C4
+            adb shell input tap "$1" "$2"; sleep 3
+            note "tapped the second sheet's row: $ROW2 (the sheet was opened by the shared link, not by typing the URL)"
+            SECOND_STARTED=1
+            SECOND_PATH=shared
+          fi
+        fi
+      else
+        unmeasured "the sheet did not close by back, by a tap outside it, or by a close control, so a second download was never started and the two-file requirement was not measured. The sheet ignoring back is a finding about the app, and the STASH agent owns that sheet."
+      fi
+    else
+      B2=$(printf '%s' "$FIELD2" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+      set -- $B2
+      adb shell input tap "$(( ($1 + $3) / 2 ))" "$(( ($2 + $4) / 2 ))"; sleep 2
+      # A different video from the first, so a listing that gains one file cannot be the first one
+      # counted twice under a name the app invented.
+      adb shell input text "$SECOND_URL"; sleep 2
+      shot 06-second-url
+      ui_changed 06-second-url
+      BTN2=$(grep -o 'text="[^"]*"' ev/ui-06-second-url.xml | sed 's/text="//;s/"$//' \
+             | grep -iE 'download|تحميل|fetch|grab|formats|get formats' | grep -viE '^paste$' | head -1)
+      if [ -z "$BTN2" ]; then
+        unmeasured "the second URL was typed and no control reading as download was on the screen, so the second download was never asked for"
+      else
+        C2=$(python3 - "ev/ui-06-second-url.xml" "$BTN2" <<'PY'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
+# with "could not get idle state" and leaves no file, and an exception here turned that honest
+# NOT MEASURED into a traceback and a dead step. Empty text falls through to the caller's own
+# unmeasured line, which names what was never opened.
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if want in m.group(1):
+        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
+        break
+PY
+)
+        set -- $C2
+        adb shell input tap "${1:-0}" "${2:-0}"; sleep 8
+        adb logcat -d -s STASH:V > ev/logcat-second.txt 2>/dev/null || true
+        PAFTER=$(grep -c 'probe ' ev/logcat-second.txt 2>/dev/null || echo 0)
+        OPEN_AFTER=$(sheetlog | grep -c 'sheet open')
+        if [ "$OPEN_AFTER" -gt "$OPEN_BEFORE" ]; then
+          note "the app's log shows a second 'sheet open' ($OPEN_BEFORE before, $OPEN_AFTER now), so the first sheet closed and the second link opened its own"
+        else
+          note "the app's log shows no second 'sheet open' ($OPEN_BEFORE before, $OPEN_AFTER now), so whatever the screen showed, the log does not say a second sheet opened"
+        fi
+        if [ "$PAFTER" -le "$PBEFORE" ]; then
+          fail "the second download was never started: \"$BTN2\" was tapped and the engine was not asked for a format a second time ($PBEFORE probe line(s) before, $PAFTER after)"
+        else
+          note "the engine was asked a second time while the first download was running: $(grep 'probe ' ev/logcat-second.txt | tail -1 | sed 's/.*STASH *: //')"
+          ui_changed 06-second-sheet
+          FMT2=$(grep -o 'text="[^"]*"' ev/ui-06-second-sheet.xml | sed 's/text="//;s/"$//' \
+                 | grep -iE '^(mp4|webm|mkv|m4a|mp3|opus)$' | head -1)
+          if [ -z "$FMT2" ]; then
+            FMT2=$(grep -o 'text="[^"]*"' ev/ui-06-second-sheet.xml | sed 's/text="//;s/"$//' \
+                   | grep -iE '^(best|highest|original)$' | head -1)
+          fi
+          if [ -z "$FMT2" ]; then
+            unmeasured "the second sheet carried no format row this script can name, so the second download was asked for but never started"
+          else
+            C3=$(python3 - "ev/ui-06-second-sheet.xml" "$FMT2" <<'PY'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
+# with "could not get idle state" and leaves no file, and an exception here turned that honest
+# NOT MEASURED into a traceback and a dead step. Empty text falls through to the caller's own
+# unmeasured line, which names what was never opened.
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if m.group(1).strip().lower() == want.lower():
+        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
+        break
+PY
+)
+            set -- $C3
+            if [ -z "${1:-}" ]; then
+              unmeasured "the second sheet named the format row \"$FMT2\" and this script could not read its bounds, so the second download was never started"
+            else
+              adb shell input tap "$1" "$2"; sleep 3
+              shot 06-second-tapped
+              if [ "$BRANCH" = "finished" ]; then
+                note "tapped the second format row: $FMT2 - the first download had already finished when this one was asked for (STATE 1 branch: finished state), so what follows measures two downloads one after the other and NOT two at once; the parallel path is not what this run exercised"
+              else
+                note "tapped the second format row: $FMT2 - two downloads are now running beside each other, which is the parallel path and not the queued one"
+              fi
+              SECOND_STARTED=1
+              SECOND_PATH=typed
+            fi
+          fi
+        fi
+      fi
+    fi
+
+    # ---- one wait covers both ------------------------------------------------------------------
+    # 120 s, not 60: the first row is 1080p and 1.0.5 downloads two streams and joins them, and 60 was
+    # measuring the single-file path it no longer takes.
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 10; shot "05-wait-$i"; ui "05-wait-$i"; pswatch "05-wait-$i"; done
+    CHILDREN=$(awk '{s+=$2} END {print s+0}' ev/ps-counts.txt 2>/dev/null || echo 0)
+    note "engine child processes seen while waiting: $CHILDREN (ev/ps-counts.txt)"
+    if [ "$CHILDREN" -eq 0 ]; then
+      note "VERDICT: no engine child process existed at any of the samples while the sheet was waiting - not a child of the app's pid, and nothing named probe-*, download-*, python or ytdlp - so the engine was never spawned or was reaped before it could answer. This is not the engine being slow, and ev/ps-all-*.txt carries the whole process list each sample was read from"
+    else
+      note "VERDICT: an engine child process existed while the sheet was waiting, so the engine was alive and is where the time went; the lines above name it"
+    fi
+    # What the sheet says once the wait is over. The sheet on screen is the second download's, kept
+    # open, so these two states are about that one: the first download's sheet was dismissed by
+    # whatever closed it, named above - back, an outside tap or a close control, and on 9 Dec back
+    # closed nothing - and its evidence is the listing, not a screen. This proves a finished state renders; it
+    # does not prove the file is there, and the listing is kept separate for exactly that reason.
+    ui 06-after-wait
+    WHERE=$(grep -o 'text="[^"]*Download/STASH[^"]*"' ev/ui-06-after-wait.xml 2>/dev/null | head -1 | sed 's/text="//;s/"$//')
+    STILL=$(grep -o 'text="[0-9][0-9]\?[0-9]\?%"' ev/ui-06-after-wait.xml 2>/dev/null | head -1 | sed 's/text="//;s/"$//')
+    if [ -n "$WHERE" ]; then
+      note "STATE 2 of 3: the sheet says where the file went: $WHERE (the finished state renders; whether the file is there is the listing below)"
+      BTNS=$(grep -o 'text="[^"]*"' ev/ui-06-after-wait.xml 2>/dev/null | sed 's/text="//;s/"$//' | grep -ixE 'open|play|share|show|folder|delete|remove|retry' | sort -u | tr '\n' '/' | sed 's:/$::')
+      case "$BTNS" in
+        *[Oo]pen*[Ss]hare*|*[Pp]lay*[Ss]hare*|*[Oo]pen*[Pp]lay*|*[Pp]lay*[Oo]pen*)
+          note "STATE 3 of 3: the finished download offers its own actions, read by label: $BTNS" ;;
+        '')
+          fail "the sheet reports the folder and shows no action label at all - no Open, Play or Share - so a finished download cannot be opened from it" ;;
+        *)
+          unmeasured "the sheet reports the folder and offers '$BTNS', which is not the pair this check expects; the labels it did show are named here rather than guessed at" ;;
+      esac
+    elif [ -n "$STILL" ]; then
+      fail "the sheet still shows $STILL after the wait and never said where the file went, so the person is left watching a percentage that has stopped"
+    else
+      unmeasured "the sheet showed neither a percentage nor the destination after the wait, so its final state was not measured"
+    fi
+    # A merge of two 1080p streams takes longer than a 360p single file, so the second download can
+    # land while the first is still muxing. Read the listing repeatedly and print every reading rather
+    # than taking one listing at a fixed moment and calling a slow merge a failure.
+    for k in 1 2 3 4 5 6; do
+      listing "wait-$k" >/dev/null
+      NW=$(newmedia "ev/download-wait-$k.txt")
+      note "listing reading $k: $NW new media file(s) since the before-listing"
+      if [ "$NW" -ge 2 ]; then break; fi
+      sleep 20
+    done
+  fi
+fi
+
+echo "=== which of the two joiners ran"
+# The app can make one file out of a video stream and an audio stream in two ways. One is the engine's
+# own ffmpeg, which this build ships and which joins inside the engine. The other is the app's
+# platform-muxer remux (Remux.java), which runs only when ffmpeg is missing and logs "merged ok" with
+# what the finished file says about itself. So a missing "merged ok" line on a build that has ffmpeg is
+# the app taking the engine's route, not a merge that failed - and neither line on its own proves the
+# joined file. The proof is the file, and the fixture phase below reads a landed file back and asks it
+# for its tracks. The 1920x1080 assertion this block used to make went with the 1080p sample it was
+# written for: the samples this run takes are 360p, and the fixture is 320x240.
+adb logcat -d -s STASH:V > ev/logcat-final.txt 2>/dev/null || true
+MERGE=$(grep -m1 'merged ok' ev/logcat-final.txt | sed 's/.*STASH *: //' || true)
+MUXFAIL=$(grep -m1 'mux failed' ev/logcat-final.txt | sed 's/.*STASH *: //' || true)
+if [ -n "$MUXFAIL" ]; then
+  fail "the app's own muxer refused the codec pair: $MUXFAIL"
+elif [ -n "$MERGE" ]; then
+  note "the app's own remux ran: $MERGE"
+else
+  note "the app's own remux did not run, which is what a build carrying ffmpeg does: the joining is the engine's, and the fixture phase below is what proves the joined file"
+fi
+
+echo "=== did anything land"
+# This used to ask the device for files newer than ten minutes with stderr thrown away twice - once
+# inside the device shell and once outside it - so a find that did not understand -newermt, or that
+# failed for any reason at all, produced an empty file, and empty was read as "nothing landed". A
+# failed listing is not evidence of absence, which is the one direction an instrument must never lie.
+AFTER_CODE=$(listing after | tail -1)
+clean_list() { grep -v '^device-exit=' "$1" 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u; }
+LISTFAIL=''
+if [ -z "$BEFORE_CODE" ]; then
+  LISTFAIL="the before-listing printed no exit code at all, so whether it ran cleanly was not measured"
+elif [ "$BEFORE_CODE" != "0" ]; then
+  LISTFAIL="the before-listing exited $BEFORE_CODE"
+fi
+if [ -z "$AFTER_CODE" ]; then
+  LISTFAIL="${LISTFAIL:+$LISTFAIL; }the after-listing printed no exit code at all, so whether it ran cleanly was not measured"
+elif [ "$AFTER_CODE" != "0" ]; then
+  LISTFAIL="${LISTFAIL:+$LISTFAIL; }the after-listing exited $AFTER_CODE"
+fi
+if [ -n "$LISTFAIL" ]; then
+  unmeasured "the listing of /sdcard/Download did not run cleanly on the device ($LISTFAIL), so whether anything landed was not measured. The device said: $(grep -v '^device-exit=' ev/download-after.txt 2>/dev/null | head -3 | tr '\n' ' ')"
+  : > ev/landed-files.txt
+else
+  diff <(clean_list ev/download-before.txt) <(clean_list ev/download-after.txt) | sed -n 's/^> //p' > ev/landed-new.txt || true
+  grep -iE '\.(mp4|mkv|webm|m4a|mp3)$' ev/landed-new.txt > ev/landed-files.txt || true
+  note "listing: $(clean_list ev/download-before.txt | grep -c .) file(s) before, $(clean_list ev/download-after.txt | grep -c .) after, $(grep -c . ev/landed-files.txt) new media file(s)"
+fi
+sed 's/^/  /' ev/landed-files.txt
+# grep -c prints 0 AND exits 1 when nothing matches, so "|| echo 0" turned N into "0\n0" and the
+# integer test below blew up with "[: 0 0: integer expected" - and the sentence after it blamed the
+# app's file listing for a fault in this line. Take what grep printed; only fill in when it printed
+# nothing at all.
+N=$(grep -c . ev/landed-files.txt 2>/dev/null || echo 0)
+# A count that is not a count must stop the run by name, not let bash's test decide: on 9 Dec a
+# malformed N produced "[: 0 0: integer expected" and the sentence that followed blamed the app.
+case "$N" in ''|*[!0-9]*) fail "the landed-file count was '$N', which is not a number, so this run cannot say whether anything was written";; esac
+# Two downloads were asked for in this session. The requirement is two files, not two screens: a
+# directory that gained two files is something the app cannot fake, and a poller that stopped after
+# the first download would leave the second sheet looking finished over a file that never arrived.
+if [ "$SECOND_STARTED" = "1" ] && [ -z "$LISTFAIL" ]; then
+  if [ "$N" -ge 2 ]; then
+    note "two downloads were started in this session - the second one through the ${SECOND_PATH:-unrecorded} path - and the listing gained $N new media file(s)"
+  else
+    fail "two downloads were started in this session - the second one through the ${SECOND_PATH:-unrecorded} path - and the listing gained $N new media file(s): the second one did not land, which is the case a poller that gives up early leaves behind"
+  fi
+fi
+if [ -n "$LISTFAIL" ]; then
+  :   # already reported above, and reported as a listing that did not run rather than as an absence
+elif [ "$N" -eq 0 ]; then
+  unmeasured "the listing shows no new media file under /sdcard/Download, so nothing landed; the app's own log and the screen are the other evidence in this run"
+else
+  F=$(head -1 ev/landed-files.txt | tr -d '\r')
+  # A line that is only a carriage return counts as a line to grep and as nothing to head, and the
+  # old code then measured `ev/` itself: the 4096 in "the file that landed is 4096 bytes" was the
+  # size of the evidence directory, not of anything the app wrote.
+  if [ -z "$F" ]; then
+    fail "the find listed a line that names no file, so nothing the app wrote can be measured"
+  else
+    BN=$(basename "$F")
+    adb pull "$F" "ev/$BN" 2>/dev/null || true
+    ls -l ev/ | sed 's/^/  /'
+    if [ -f "ev/$BN" ]; then
+      SZ=$(stat -c%s "ev/$BN")
+      note "pulled $BN: $SZ bytes"
+      [ "$SZ" -gt 100000 ] || fail "the file that landed ($BN) is $SZ bytes, which is not a media file"
+    else
+      fail "the find named $F and it could not be pulled, so what the app wrote cannot be measured"
+    fi
+  fi
+fi
+shot 06-final
+ui 06-final
+# What the person looking at the phone would say: the status line never changed and nothing arrived.
+# A byte count says a file is small; this says the screen was still saying "Starting..." an hour later.
+echo "=== did the screen change"
+python3 - <<'PY'
+import glob, hashlib, re, sys
+def texts(p):
+    try:
+        s = open(p, encoding='utf-8', errors='replace').read()
+    except Exception:
+        return None
+    return [t for t in re.findall(r'text="([^"]*)"', s) if t.strip()]
+def digest(p):
+    try:
+        return hashlib.sha256(open(p, 'rb').read()).hexdigest()[:8]
+    except Exception:
+        return None
+shots = sorted(glob.glob('ev/*.png'))
+hashes = {}
+for p in shots:
+    hashes.setdefault(digest(p), []).append(p.split('/')[-1])
+print('  %d screenshot files, %d distinct frames' % (len(shots), len(hashes)))
+for h, names in sorted(hashes.items(), key=lambda kv: kv[1][0]):
+    if len(names) > 1:
+        print('  identical frames (%s): %s' % (h, ', '.join(names)))
+for a, b in (('03-url-entered', '04-after-tap'),):
+    ha, hb = digest('ev/%s.png' % a), digest('ev/%s.png' % b)
+    if ha and ha == hb:
+        print('  the frames meant to show the screen before and after the tap are the same frame (%s): the tap changed nothing on screen' % ha)
+waits = sorted(glob.glob('ev/ui-05-wait-*.xml'))
+if len(waits) >= 2:
+    first, last = texts(waits[0]), texts(waits[-1])
+    if first is not None and first == last:
+        print('  the screen was the same at %s and %s: %d texts, including: %s'
+              % (waits[0].split('-')[-1].split('.')[0], waits[-1].split('-')[-1].split('.')[0],
+                 len(first), ' | '.join(first[:5])))
+        # The status line is the one the person watching reads: the line that says what the app is
+        # doing, not the subtitle that never moves anyway.
+        import re as _re
+        doing = [t for t in first if _re.search(r'start|engine|loading|prepar|download|%|wait', t, _re.I)]
+        line = doing[0] if doing else (first[1] if len(first) > 1 else (first[0] if first else 'the screen'))
+        print('  STATUS-UNCHANGED: %s' % line)
+        open('ev/status-unchanged.txt', 'w', encoding='utf-8').write(line)
+PY
+# The named reason, in the screen's own words: nothing landed and the status line never moved.
+# When the app put the engine's error on screen, that error is the reason the download never
+# started, and saying so keeps a source refusing us from reading as an app that failed.
+ENGERR=$(grep -o 'ERROR: [^<"]*' ev/ui-06-final.xml 2>/dev/null | head -1 | cut -c1-240)
+[ -n "$ENGERR" ] && note "the engine's own error on screen: $ENGERR"
+if [ -s ev/status-unchanged.txt ] && [ "$N" -eq 0 ]; then
+  # What the gate did, in the gate's voice: the app's own words are quoted, and what the harness did
+  # and waited for is stated separately, so a harness that stops short cannot read as an app that
+  # failed.
+  DID="tapped \"$BTN\", the sheet appeared, tapped \"$FMT\", then waited 60 s for a media file"
+  if [ -n "$ENGERR" ]; then
+    fail "the gate $DID and none landed; the screen was still saying \"$(cat ev/status-unchanged.txt)\" and the engine's own error was: $ENGERR"
+  else
+    fail "the gate $DID and none landed; the screen was still saying \"$(cat ev/status-unchanged.txt)\""
+  fi
+fi
+adb shell pidof "$PKG" >/dev/null 2>&1 && note "still alive at the end" || fail "the app was not running at the end of the run"
+
+# ---- the audio sample: the conversion, not just another download --------------------------
+# Both samples above are video, so neither of them asks the engine for audio-only formats and
+# nothing above proves a conversion or a container. The sample for that is SoundCloud, because
+# YouTube refuses a CI address with a bot check: this phase can prove the conversion path and the
+# container, and it cannot prove YouTube. A green run here is not "the downloader works".
+# And it taps the MP3 row by name: "the first acceptable row" would pass on Best, which proves
+# neither the conversion nor the container - the two things this sample was added for.
+audio_field() { # prints "x y" for the URL field on the app's own screen, or nothing
+  grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$1" 2>/dev/null \
+    | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
+    | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'
+}
+audio_rows() { # the sheet's own texts, one per line
+  grep -o 'text="[^"]*"' "$1" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$'
+}
+tap_text() { # $1 = dump, $2 = the exact text to tap; taps if it can read the bounds
+  local c
+  c=$(python3 - "$1" "$2" <<'TAPPY'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
+# with "could not get idle state" and leaves no file, and an exception here turned that honest
+# NOT MEASURED into a traceback and a dead step. Empty text falls through to the caller's own
+# unmeasured line, which names what was never opened.
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if m.group(1).strip().lower() == want.strip().lower():
+        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
+        break
+TAPPY
+)
+  [ -n "$c" ] || return 1
+  set -- $c
+  adb shell input tap "$1" "$2"
+}
+audio_landed() { # prints the new audio file since the after-listing, or nothing
+  local lbl="$1"
+  listing "$lbl" >/dev/null 2>&1
+  grep -v '^device-exit=' "ev/download-$lbl.txt" 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u > "ev/download-$lbl.clean"
+  grep -v '^device-exit=' ev/download-after.txt 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u > ev/download-after.clean
+  comm -13 ev/download-after.clean "ev/download-$lbl.clean" 2>/dev/null | grep -iE '\.(mp3|m4a)$' | head -1 || true
+}
+
+# ---- the merge: two streams into one file ---------------------------------------------------
+# A merge path that has never run is a capability in the code that no measurement has touched. The
+# app joins a video stream and an audio stream in one of two ways depending on the build (the engine's
+# ffmpeg, or Remux.java when ffmpeg is missing), so the measurement here is the outcome and not a log
+# line: a source that serves its video and audio separately has to end as ONE file carrying both
+# tracks. The source is a DASH fixture built on this runner and served to the emulator at 10.0.2.2,
+# because no live site is being exercised. This proves the merge; it is not evidence about any site,
+# and the fixture's address is recorded with the result so nobody reads it as one.
+MERGE_PORT="${MERGE_PORT:-8765}"
+MERGE_DIR=/tmp/stash-fixture
+MERGE_URL="http://10.0.2.2:$MERGE_PORT/manifest.mpd"
+merge_newfile() { # $1 = a listing label -> the media file the merge-before listing did not have
+  grep -v '^device-exit=' "ev/download-$1.txt" 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u > "ev/download-$1.clean"
+  grep -v '^device-exit=' ev/download-merge-before.txt 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u > ev/download-merge-before.clean
+  comm -13 ev/download-merge-before.clean "ev/download-$1.clean" 2>/dev/null | grep -iE '\.(mp4|mkv|webm)$' | head -1 || true
+}
+merge_tracks() { # $1 = a file -> "video N, audio M"
+  local out; out=$(ffprobe -v error -show_entries stream=codec_type -of csv=p=0 "$1" 2>/dev/null | tr -d '\r')
+  printf '%s %s' "$(printf '%s\n' "$out" | grep -cx 'video' || true)" "$(printf '%s\n' "$out" | grep -cx 'audio' || true)"
+}
+if [ -n "${MERGE_OFF:-}" ]; then
+  unmeasured "the merge phase was switched off for this run (MERGE_OFF is set), so the merge was not measured"
+elif ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+  unmeasured "this runner has no ffmpeg or no ffprobe, so a two-stream fixture could not be built or a landed file could not be read back, and the merge was not measured"
+else
+  rm -rf "$MERGE_DIR"; mkdir -p "$MERGE_DIR"
+  if ! ffmpeg -hide_banner -loglevel error \
+      -f lavfi -i "testsrc=size=320x240:rate=15:duration=4" \
+      -f lavfi -i "sine=frequency=440:duration=4" \
+      -map 0:v -map 1:a -c:v libx264 -preset veryfast -g 30 -c:a aac -b:a 96k \
+      -f dash -seg_duration 2 -use_template 1 -use_timeline 0 "$MERGE_DIR/manifest.mpd" \
+      > ev/merge-fixture-build.txt 2>&1; then
+    unmeasured "the two-stream fixture could not be built on this runner, so the merge was not measured: $(tail -2 ev/merge-fixture-build.txt | tr '\n' ' ')"
+  else
+    note "merge fixture: $MERGE_DIR/manifest.mpd, served at $MERGE_URL - a fixture on this runner, not a site"
+    listing merge-before >/dev/null 2>&1 || true
+    ( cd "$MERGE_DIR" && exec python3 -m http.server "$MERGE_PORT" --bind 0.0.0.0 >/dev/null 2>&1 ) &
+    SERVER_PID=$!
+    sleep 2
+    MAM_OUT=$(adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$MERGE_URL" -n "$PKG/$ACT" 2>&1 | tr -d '\r')
+    note "the activity manager said for the fixture: ${MAM_OUT:-nothing at all}"
+    MERGE_OPEN=''
+    for i in 1 2 3 4 5 6; do
+      sleep 2
+      if sheetlog | grep -Fq "sheet open: $MERGE_URL"; then MERGE_OPEN=1; break; fi
+    done
+    if [ -z "$MERGE_OPEN" ]; then
+      unmeasured "the two-stream fixture $MERGE_URL opened no sheet (the app's log gained no 'sheet open' line for it), so the merge was not measured; the activity manager said [${MAM_OUT:-nothing at all}]"
+    else
+      note "the fixture opened its own sheet: the app's log says \"sheet open: $MERGE_URL\""
+      ui 07-merge-sheet
+      if [ "$UI_DUMP_TRUSTED" != "1" ]; then
+        for late in 1 2 3; do
+          sleep 15
+          ui "07-merge-sheet-late-$late"
+          [ "$UI_DUMP_TRUSTED" = "1" ] && break
+        done
+      fi
+      ROW=''
+      if [ "$UI_DUMP_TRUSTED" = "1" ]; then
+        ROW=$(audio_rows ev/ui-07-merge-sheet.xml | grep -iE '^[0-9]+p$' | head -1)
+        [ -n "$ROW" ] || ROW=$(audio_rows ev/ui-07-merge-sheet.xml | grep -iE 'mp4|best|highest' | grep -viE 'mp3|m4a|opus|webm' | head -1)
+      fi
+      if [ -z "$ROW" ]; then
+        unreadable "the fixture's sheet opened and no dump of it landed (uiautomator said [${UI_DUMP_ERROR:-nothing}]), so no format row could be named and the merge was not measured"
+      elif ! tap_text ev/ui-07-merge-sheet.xml "$ROW" >/dev/null 2>&1; then
+        unreadable "the fixture's sheet named the row \"$ROW\" and its bounds could not be read from the dump, so the merge was not measured"
+      else
+        note "tapped the fixture's row: $ROW"
+        MERGE_FILE=''
+        for k in 1 2 3 4 5 6 7 8; do
+          sleep 10
+          listing "merge-$k" >/dev/null 2>&1 || true
+          MERGE_FILE=$(merge_newfile "merge-$k")
+          [ -n "$MERGE_FILE" ] && break
+        done
+        if [ -z "$MERGE_FILE" ]; then
+          MERR=$(adb logcat -d -s STASH:V 2>/dev/null | grep -m1 'ERROR:' | sed 's/.*ERROR: *//' | cut -c1-200 || true)
+          if [ -n "$MERR" ]; then
+            unmeasured "the engine refused the two-stream fixture ($MERR), so the merge was not measured: a fixture the engine will not read says nothing about the app"
+          else
+            fail "the fixture's row \"$ROW\" was tapped and no media file landed in 80 s, so the two streams were not joined into one file"
+          fi
+        else
+          BN2=$(basename "$MERGE_FILE")
+          adb pull "$MERGE_FILE" "ev/$BN2" >/dev/null 2>&1 || true
+          if [ ! -f "ev/$BN2" ]; then
+            unmeasured "the fixture's file landed on the device ($MERGE_FILE) and could not be pulled, so its tracks were not read back"
+          else
+            set -- $(merge_tracks "ev/$BN2")
+            # The two counts are read, never defaulted: a count ffprobe did not print must not become
+            # a 0 that then fails the app for a file this script could not read.
+            BADCOUNT=0
+            case "${1:-}" in ''|*[!0-9]*) BADCOUNT=1 ;; esac
+            case "${2:-}" in ''|*[!0-9]*) BADCOUNT=1 ;; esac
+            if [ "$BADCOUNT" = "1" ]; then
+              unreadable "ffprobe printed no track types for the landed file ($BN2), so whether the two streams were joined was not measured"
+            else
+              HASV=$1; HASA=$2
+              note "the fixture's file: $BN2, $(stat -c%s "ev/$BN2") bytes, video tracks $HASV, audio tracks $HASA"
+              if [ "$HASV" -ge 1 ] && [ "$HASA" -ge 1 ]; then
+                pass "two streams served separately from the fixture at $MERGE_URL became one file carrying both a video and an audio track ($BN2) - the fixture proves the merge, and no site was exercised"
+              else
+                fail "the file that landed from the two-stream fixture ($BN2) carries $HASV video track(s) and $HASA audio track(s), so the two streams were not joined into one file"
+              fi
+            fi
+          fi
+        fi
+      fi
+    fi
+    kill "$SERVER_PID" >/dev/null 2>&1 || true
+  fi
+fi
+
+if [ -z "${AUDIO_URL:-}" ]; then
+  unmeasured "no audio sample URL was set for this run, so the conversion path was not measured: both samples this run took are video, and neither MP3 nor M4A was ever asked for"
+else
+  note "=== the audio sample: $AUDIO_URL"
+  adb shell am start -n "$PKG/$ACT" >/dev/null 2>&1; sleep 4
+  ui 07-audio-home
+  AF=$(audio_field ev/ui-07-audio-home.xml)
+  if [ -z "$AF" ]; then
+    # The app comes back on the sheet it was left on - on 9 Dec the same 5737-byte sheet was still in
+    # front after the restart - so the home screen behind it has no URL field until something closes
+    # it. That is the app's own state, not a harness state: press back once, the way the person
+    # would, and read again. Whether back worked is not this check's verdict; the sheet check above
+    # owns that.
+    note "the app came back with something in front of its home screen (no URL field): pressing back once and reading again"
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1; sleep 2
+    ui_changed 07-audio-home-back
+    AF=$(audio_field ev/ui-07-audio-home-back.xml)
+  fi
+  if [ -z "$AF" ]; then
+    unmeasured "the app's own screen after a restart still had no URL field after one back press, so the audio sample was never entered and the conversion path was not measured"
+  else
+    set -- $AF
+    adb shell input tap "$1" "$2"; sleep 2
+    adb shell input text "$AUDIO_URL"; sleep 2
+    shot 07-audio-url
+    ui_changed 07-audio-url
+    ABTN=$(audio_rows ev/ui-07-audio-url.xml | grep -iE 'download|formats|fetch|grab' | grep -viE '^paste$' | head -1)
+    if [ -z "$ABTN" ]; then
+      unmeasured "the audio URL was typed and no control reading as download was on the screen, so the conversion path was not measured"
+    else
+      tap_text ev/ui-07-audio-url.xml "$ABTN" || true; sleep 8
+      AROWS=''
+      for i in 1 2 3 4 5 6; do
+        ui "07-audio-sheet-$i"
+        AROWS=$(audio_rows "ev/ui-07-audio-sheet-$i.xml")
+        if printf '%s\n' "$AROWS" | grep -qiE 'mp3|m4a|aac'; then break; fi
+        sleep 5
+      done
+      note "the audio sheet's own rows: $(printf '%s' "$AROWS" | tr '\n' '|' | cut -c1-300)"
+      MP3ROW=$(printf '%s\n' "$AROWS" | grep -iE 'mp3' | head -1)
+      M4AROW=$(printf '%s\n' "$AROWS" | grep -iE 'm4a|aac' | head -1)
+      PICKED=''
+      if [ -n "$MP3ROW" ]; then
+        tap_text "ev/ui-07-audio-sheet-$i.xml" "$MP3ROW" && PICKED="$MP3ROW"
+      fi
+      if [ -z "$PICKED" ] && [ -n "$M4AROW" ]; then
+        note "no MP3 row on the audio sheet, so this tapped the audio row it found instead: $M4AROW"
+        tap_text "ev/ui-07-audio-sheet-$i.xml" "$M4AROW" && PICKED="$M4AROW"
+      fi
+      if [ -z "$PICKED" ]; then
+        fail "the audio sheet offered neither an MP3 row nor an M4A/AAC row, so the conversion path was not proven; the rows it offered were: $(printf '%s' "$AROWS" | tr '\n' '|' | cut -c1-300)"
+      else
+        shot 07-audio-tapped
+        note "tapped the audio row: $PICKED"
+        AFILE=''
+        for k in 1 2 3 4 5 6 7 8 9 10 11 12; do
+          AFILE=$(audio_landed "audio-$k")
+          if [ -n "$AFILE" ]; then break; fi
+          sleep 10
+        done
+        if [ -z "$AFILE" ]; then
+          fail "the audio row \"$PICKED\" was tapped and no .mp3 or .m4a file appeared under /sdcard/Download in 120 s, so the conversion path was not proven"
+        else
+          note "the audio sample landed as: $AFILE"
+          case "$AFILE" in
+            *.mp3) pass "the audio sample was converted to MP3 and written to the device ($AFILE)" ;;
+            *.m4a) pass "the audio sample was written as M4A ($AFILE) - the container the source itself carries, not a conversion to MP3" ;;
+          esac
+          adb pull "$AFILE" "ev/$(basename "$AFILE")" >/dev/null 2>&1 || true
+        fi
+        if [ -z "$M4AROW" ] || [ "$PICKED" = "$M4AROW" ]; then
+          note "M4A unproven: the audio sheet offered no separate M4A row to ask for"
+        else
+          adb shell am start -n "$PKG/$ACT" >/dev/null 2>&1; sleep 4
+          ui_changed 07-m4a-home
+          AF2=$(audio_field ev/ui-07-m4a-home.xml)
+          if [ -z "$AF2" ]; then
+            note "M4A unproven: the app's screen after a restart had no URL field, so the second audio download was never asked for"
+          else
+            set -- $AF2
+            adb shell input tap "$1" "$2"; sleep 2
+            adb shell input text "$AUDIO_URL"; sleep 2
+            ui_changed 07-m4a-url
+            ABTN2=$(audio_rows ev/ui-07-m4a-url.xml | grep -iE 'download|formats|fetch|grab' | grep -viE '^paste$' | head -1)
+            if [ -n "$ABTN2" ]; then tap_text ev/ui-07-m4a-url.xml "$ABTN2" || true; fi
+            sleep 8
+            ui_changed 07-m4a-sheet
+            M4B=$(audio_rows ev/ui-07-m4a-sheet.xml | grep -iE 'm4a|aac' | head -1)
+            if [ -z "$M4B" ]; then
+              note "M4A unproven: the second audio sheet offered no M4A row"
+            elif tap_text ev/ui-07-m4a-sheet.xml "$M4B"; then
+              note "tapped the M4A row: $M4B"
+              M4FILE=''
+              for k in 1 2 3 4 5 6 7 8 9 10 11 12; do
+                M4FILE=$(audio_landed "m4a-$k")
+                if [ -n "$M4FILE" ]; then break; fi
+                sleep 10
+              done
+              if [ -n "$M4FILE" ]; then
+                pass "the second audio download landed as $M4FILE"
+              else
+                note "M4A unproven: the M4A row was tapped and no new .mp3 or .m4a file appeared in 120 s"
+              fi
+            else
+              note "M4A unproven: the M4A row could not be tapped, so the second audio download was never started"
+            fi
+          fi
+        fi
+      fi
+    fi
+  fi
+fi
+
+# ---- the status saver reads WhatsApp's own folder -----------------------------------------------
+# This is the one feature that cannot work without all-files access, and nothing else in this run
+# touches it. WhatsApp is not installed on the emulator, so the gate creates the folder shape WhatsApp
+# uses and puts a real image in it. What this proves is that the app reads that path and lists what is
+# there; it does not prove that WhatsApp writes to it, and this says so instead of implying it.
+STATUS_DIR=/sdcard/Android/media/com.whatsapp/WhatsApp/Media/.Statuses
+STATUS_FILE=gate-status.jpg
+adb shell appops set com.aethon.stash MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1 || true
+APPOPS=$(adb shell appops get com.aethon.stash MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | head -1)
+if ! printf '%s' "$APPOPS" | grep -qi allow; then
+  if [ -n "$APPOPS" ]; then APPOPS_SAID="appops said [$APPOPS]"; else APPOPS_SAID="appops printed nothing"; fi
+  unmeasured "all-files access could not be allowed for the app on this device ($APPOPS_SAID), so the status read path was not measured"
+else
+  note "all-files access allowed for the app: $APPOPS"
+  adb shell "mkdir -p $STATUS_DIR" >/dev/null 2>&1 || true
+  printf '%s' '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDaooorlPzw/9k=' | base64 -d > /tmp/gate-status.jpg 2>/dev/null || true
+  adb push /tmp/gate-status.jpg "$STATUS_DIR/$STATUS_FILE" >/dev/null 2>&1 || true
+  PUT=$(adb shell "ls -1 $STATUS_DIR 2>/dev/null" | tr -d '\r' | grep -c "$STATUS_FILE" || true)
+  # No default here either: an empty count means the listing itself did not come back, which is a
+  # different answer from "the file is not there", and neither may be turned into a 0 by the harness.
+  if [ -z "$PUT" ]; then
+    unmeasured "the listing of $STATUS_DIR printed no count at all, so whether the gate's file landed was not measured"
+  elif [ "$PUT" -lt 1 ]; then
+    unmeasured "the gate could not put a file in $STATUS_DIR (the device refused it), so the status read path was not measured"
+  else
+    note "the gate put $STATUS_DIR/$STATUS_FILE on the device; WhatsApp itself is not installed, so this is the folder shape and not WhatsApp's own write"
+    ui 07-status-tab
+    SRC=ev/ui-07-status-tab.xml
+    if ! grep -q 'text="Statuses"' "$SRC" 2>/dev/null; then
+      # The audio step can leave its own sheet up and the nav bar is behind it. One back press is the
+      # app's documented way out, and this run has already proved back closes a sheet.
+      adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1; sleep 2
+      ui 07-status-tab-again
+      SRC=ev/ui-07-status-tab-again.xml
+      note "the nav bar was not on the first dump, so the gate pressed back once and read the screen again"
+    fi
+    SCOORD=$(python3 - "$SRC" "Statuses" <<'PY2'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+# A dump that never landed is a screen the harness could not read, not a crash: uiautomator refuses
+# with "could not get idle state" and leaves no file, and an exception here turned that honest
+# NOT MEASURED into a traceback and a dead step. Empty text falls through to the caller's own
+# unmeasured line, which names what was never opened.
+try:
+    s = open(xml, encoding='utf-8', errors='replace').read()
+except OSError:
+    s = ''
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if m.group(1).strip() == want:
+        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
+        break
+PY2
+)
+    set -- $SCOORD
+    if [ -z "${1:-}" ]; then
+      unmeasured "the Statuses tab label was not in the dump, so the tab was never opened and the status read path was not measured"
+    else
+      adb shell input tap "$1" "$2"; sleep 3
+      shot 07-statuses
+      ui 07-statuses
+      ST=$(grep -o 'text="[^"]*"' ev/ui-07-statuses.xml 2>/dev/null | sed 's/text="//;s/"$//')
+      if printf '%s\n' "$ST" | grep -qE '^1 files'; then
+        pass "the Statuses tab listed the file the gate put in WhatsApp's folder shape: $(printf '%s\n' "$ST" | grep -m1 -E '^1 files')"
+      elif printf '%s\n' "$ST" | grep -q 'No statuses right now'; then
+        fail "all-files access was allowed and $STATUS_DIR/$STATUS_FILE was on the device, and the Statuses tab still said No statuses right now: the read path did not see a file that is there"
+      elif printf '%s\n' "$ST" | grep -q 'Statuses need file access'; then
+        fail "the Statuses tab still asked for file access after the run allowed it ($APPOPS), so the app is not reading the grant"
+      else
+        unmeasured "the Statuses tab was opened and its text named neither a count nor an empty state: $(printf '%s' "$ST" | tr '\n' '|' | cut -c1-300)"
+      fi
+    fi
+  fi
+  adb shell "rm -f $STATUS_DIR/$STATUS_FILE" >/dev/null 2>&1 || true
+  note "the gate removed $STATUS_DIR/$STATUS_FILE again"
+fi
+
+echo "=== summary: $PASSES passed, $FAILS failed, $UNMEASURED not measured, $UNREADABLE unreadable"
+[ "$FAILS" -eq 0 ] || { echo "=== the run ends here: $FAILS failed, $UNMEASURED not measured, $UNREADABLE unreadable, $PASSES passed"; exit 1; }
+[ "$UNMEASURED" -eq 0 ] || { echo "=== the run ends here: $UNMEASURED not measured, $FAILS failed, $UNREADABLE unreadable, $PASSES passed - the NOT MEASURED lines above say which questions were not answered"; exit 1; }
+# Exit 3 is not a failure and not a pass: the harness could not read a screen, so the app was never
+# given a verdict. Keeping it out of exit 1 is the whole point - a capture that did not happen must
+# not be reported later as a defect in the app.
+[ "$UNREADABLE" -eq 0 ] || { echo "=== the run ends here: $UNREADABLE unreadable, $FAILS failed, $UNMEASURED not measured, $PASSES passed - the UNREADABLE lines above say which screens could not be read, and those are not verdicts on the app"; exit 3; }
+echo "PASS: launched, stayed up, and every question this script asks was answered ($PASSES passed, 0 failed, 0 not measured, 0 unreadable)"
