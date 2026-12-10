@@ -77,6 +77,25 @@ TILE = ('<node class="android.widget.Button" text="\u0627\u0644\u0642\u0631\u062
 STORY_LOW = ('<node class="android.widget.Button" text="\u0642\u0635\u0629 \u0646\u0648\u062d" '
              'clickable="true" resource-id="app/story-card-7" bounds="[40,1400][1040,1600]" />')
 
+# The Quran route the story row never took: run 48663065620 tapped the tile at 542,1233, reached the
+# surah index and stopped, so no ayah was ever pressed. These are the three targets that route needs,
+# taken from that run's own dumps (audio-home.xml, audio-story.xml).
+QURAN_TILE_FX = ('<node class="android.widget.Button" text="\u0627\u0644\u0642\u0631\u0622\u0646 '
+                 '\u0627\u0644\u0643\u0631\u064a\u0645 \u0661\u0661\u0664 \u0633\u0648\u0631\u0629" '
+                 'clickable="true" bounds="[42,1131][1042,1336]" />')
+QURAN_LABEL = ('<node class="android.widget.TextView" text="\u0627\u0644\u0642\u0631\u0622\u0646 '
+               '\u0627\u0644\u0643\u0631\u064a\u0645" clickable="false" bounds="[42,286][1042,391]" />')
+SURAH_1 = ('<node class="android.widget.Button" text="1 \u0633\u064f\u0648\u0631\u064e\u0629\u064f '
+           '\u0671\u0644\u0652\u0641\u064e\u0627\u062a\u0650\u062d\u064e\u0629\u0650 7 \u0622\u064a\u0629" '
+           'clickable="true" bounds="[42,813][1042,1002]" />')
+SURAH_2 = ('<node class="android.widget.Button" text="2 \u0633\u064f\u0648\u0631\u064e\u0629\u064f '
+           '\u0627\u0644\u0628\u064e\u0642\u064e\u0631\u064e\u0629\u0650 286 \u0622\u064a\u0629" '
+           'clickable="true" bounds="[42,1013][1042,1202]" />')
+AYAH_BTN = ('<node class="android.widget.Button" text="00:12" clickable="true" '
+            'bounds="[860,700][1040,780]" />')
+AYAH_TEXT = ('<node class="android.widget.TextView" text="\u0628\u0650\u0633\u0652\u0645\u0650 '
+             '\u0627\u0644\u0644\u0647\u0650" clickable="false" bounds="[42,300][1040,700]" />')
+
 CASES = [
     # name, nodes, mode, expected substring ("" means the chooser must print nothing)
     ("a card behind a Close control", CARD + CLOSE, "--first-card", "540 600"),
@@ -104,6 +123,13 @@ CASES = [
     # it and the loose one takes it - which is the defect, planted, so the difference stays visible.
     ("feature tiles only, no stories on the glass", TILE, "--story-card-strict", ""),
     ("the loose rule takes a feature tile", TILE, "--story-card", "540 1250"),
+    # The Quran route: a tile is a target when the row names it, a surah row is a numbered region, and
+    # an ayah's listen button is the only node whose whole label is a duration.
+    ("the Quran tile on the home screen", QURAN_TILE_FX, "--quran-tile", "542 1233"),
+    ("the Quran heading is not the tile", QURAN_LABEL, "--quran-tile", ""),
+    ("the first surah row on the index", SURAH_1 + SURAH_2, "--surah-row", "542 907 1 "),
+    ("an ayah's listen button", AYAH_TEXT + AYAH_BTN, "--ayah-play", "950 740 00:12"),
+    ("ayah text is not a listen button", AYAH_TEXT, "--ayah-play", ""),
     ("a story card below the tiles", TILE + STORY_LOW, "--story-card-strict",
      "540 1500 \u0642\u0635\u0629 \u0646\u0648\u062d story-card"),
 ]

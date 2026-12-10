@@ -17,6 +17,12 @@ Three questions, three modes, one parser:
                        run 48663065620 did before it reported about audio on a surah index.
   --play <dump>        a play control if the page names one, otherwise the first tappable control in
                        the upper third, as `x y text`.
+  --quran-tile <dump>  the Quran feature tile on the home screen: the one node whose text opens with
+                       "القرآن الكريم" and has real bounds. Run 48663065620's audio row took it for a
+                       story card, which is why the story rule is strict; this is the row that wants it.
+  --surah-row <dump>   the first surah row on the index, a numbered clickable region on the glass.
+  --ayah-play <dump>   an ayah's own listen button: the only node on a surah screen whose whole text
+                       is a duration (mm:ss), with real bounds. Nothing else is pressed.
   --play-strict <dump> a control the page itself names as play, and nothing else. No fallback: on a
                        story page the controls are #playAll ("استمع للقصة · mm:ss") and #playBtn
                        (aria-label "تشغيل" or "إيقاف"), and if neither is there nothing is pressed.
@@ -26,6 +32,7 @@ prints nothing (and exits 0) when it cannot answer, so the caller says NOT MEASU
 reading an empty string as a result.
 """
 import hashlib
+import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -202,6 +209,60 @@ def story_card(nodes, height, strict=False):
     return pool[0]
 
 
+QURAN_TILE_TEXT = "\u0627\u0644\u0642\u0631\u0622\u0646 \u0627\u0644\u0643\u0631\u064a\u0645"
+
+
+def quran_tile(nodes, height):
+    """The Quran feature tile: the one control whose label opens with its name and which has real bounds.
+
+    This is a target the row names on purpose, not a chooser guessing at what is a story, so a text
+    match is the right rule here - and it is what the story row must not do, which is why the two rules
+    live side by side.
+    """
+    for n in nodes:
+        if (n["clickable"] and area_of(n) >= MIN_TAP_AREA
+                and (n["text"] or "").strip().startswith(QURAN_TILE_TEXT)):
+            return n
+    return None
+
+
+def surah_row(nodes, height):
+    """The first surah row: a numbered clickable region in the body, on the glass."""
+    rows = [
+        n
+        for n in nodes
+        if n["clickable"]
+        and in_body(n, height)
+        and area_of(n) >= MIN_TAP_AREA
+        and re.match(r"^\d+\s", (n["text"] or "").strip())
+    ]
+    if not rows:
+        return None
+    rows.sort(key=lambda n: n["box"][1])
+    return rows[0]
+
+
+def ayah_play(nodes, height):
+    """An ayah's listen button: a real control whose whole label is the ayah's duration.
+
+    The surah screen draws one per ayah, `<button class="mini-btn js-play" data-i="i">mm:ss</button>`.
+    A node whose entire text is mm:ss is that button and nothing else on the screen, so the row presses
+    a control a person would press rather than a coordinate that happens to be over the text.
+    """
+    hits = [
+        n
+        for n in nodes
+        if n["clickable"]
+        and in_body(n, height)
+        and area_of(n) >= MIN_TAP_AREA
+        and re.match(r"^\d{1,3}:\d{2}$", (n["text"] or "").strip())
+    ]
+    if not hits:
+        return None
+    hits.sort(key=lambda n: n["box"][1])
+    return hits[0]
+
+
 def says_dismiss(text):
     """A label that is a way out of what is over the page, not a way into the page.
 
@@ -306,6 +367,15 @@ def main():
     elif mode == "--story-card":
         found = story_card(nodes, height)
         why = "story-card"
+    elif mode == "--quran-tile":
+        found = quran_tile(nodes, height)
+        why = "quran-tile"
+    elif mode == "--surah-row":
+        found = surah_row(nodes, height)
+        why = "surah-row"
+    elif mode == "--ayah-play":
+        found = ayah_play(nodes, height)
+        why = "ayah-play"
     elif mode == "--story-card-strict":
         found = story_card(nodes, height, strict=True)
         why = "story-card"

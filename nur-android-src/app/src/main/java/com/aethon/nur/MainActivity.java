@@ -866,6 +866,40 @@ public class MainActivity extends Activity {
             int armed = PrayerAdhan.setSchedule(this, sched);
             Log.i(TAG, "probe=adhan scheduled times=" + armed + " at=" + at);
         }
+        final boolean playerProbe = intent.getBooleanExtra("nur_player_probe", false);
+        if (playerProbe) {
+            // The page's OWN player. The audio probe above makes its own element so it can prove the APK
+            // can decode a file it carries; that says nothing about whether a control on the page is
+            // wired to the player a person hears. This one watches the element the page uses and reports
+            // the player's own clock against wall time, so "it says it is playing" and "it is playing"
+            // stop being the same reading. It reports nothing until the element has a source, and it
+            // never creates one.
+            web.postDelayed(new Runnable() {
+                int ticks = 0;
+                @Override
+                public void run() {
+                    ticks++;
+                    web.evaluateJavascript(
+                            "(function(){try{"
+                          + "var a=document.querySelector('audio');"
+                          + "if(!a||!(a.currentSrc||a.src)){NurProbe.report('player=idle');return 'idle';}"
+                          + "var s=(a.currentSrc||a.src);"
+                          + "if(window.__nurPlayerArmed){"
+                          + "NurProbe.report('player t1='+a.currentTime.toFixed(2)+' at='+Date.now()"
+                          + "+' paused='+a.paused+' src='+s);return 't1';}"
+                          + "if(a.currentTime>0&&!a.paused){window.__nurPlayerArmed=true;"
+                          + "NurProbe.report('player t0='+a.currentTime.toFixed(2)+' at='+Date.now()"
+                          + "+' src='+s);return 't0';}"
+                          + "NurProbe.report('player=waiting ready='+a.readyState+' paused='+a.paused"
+                          + "+' err='+(a.error?a.error.code:'none')+' src='+s);"
+                          + "return 'waiting';}catch(e){NurProbe.report('player=err '+e);return 'err';}})()",
+                            null);
+                    if (ticks < 90) {
+                        web.postDelayed(this, 1000);
+                    }
+                }
+            }, 3000);
+        }
         if (intent.getBooleanExtra("nur_adhan_now", false)) {
             // The gate's deterministic adhan: fire the service and the audio path right now. Nothing
             // waits for a prayer time, so the check cannot come back NOT MEASURED because a schedule

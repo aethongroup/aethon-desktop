@@ -319,6 +319,88 @@ else
   grep -E "console|page build|loaded=" "$LOG" | tail -5 || true
 fi
 
+echo "--- quran: the page's own player, one ayah pressed, its clock against wall time"
+# The story row above proves the APK can decode a file it carries. It does not prove the page's own
+# player is wired to a control a person presses, and 48663065620 never reached a story screen at all.
+# This row walks the route that run stopped on - the Quran tile, the first surah, the first ayah's own
+# listen button - and then asks the player's clock whether it moved while wall time passed, the way the
+# adhan row does. A recitation that reports playing while nothing decodes is the same defect as a play
+# control that is not there, and only the clock tells them apart.
+QPLAY=""
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez nur_player_probe true >/dev/null 2>&1 || true
+sleep 6
+dump_ui ev/quran-home.xml
+QT=$(python3 nur-android-src/gate/screen.py --quran-tile ev/quran-home.xml 2>/dev/null)
+if [ -z "$QT" ]; then
+  echo "NOT MEASURED: the Quran tile was not on the home screen, so no surah was opened and no ayah was pressed"
+else
+  set -- $QT
+  echo "    opening the Quran at $1,$2 (\"${3:-no label}\")"
+  adb shell input tap "$1" "$2"
+  sleep 4
+  dump_ui ev/quran-index.xml
+  SR=$(python3 nur-android-src/gate/screen.py --surah-row ev/quran-index.xml 2>/dev/null)
+  if [ -z "$SR" ]; then
+    echo "NOT MEASURED: the index drew no surah row with real bounds, so no surah screen was reached"
+  else
+    set -- $SR
+    echo "    opening a surah at $1,$2 (\"${3:-no label}\")"
+    adb shell input tap "$1" "$2"
+    sleep 8
+    dump_ui ev/quran-surah.xml
+    AP=$(python3 nur-android-src/gate/screen.py --ayah-play ev/quran-surah.xml 2>/dev/null)
+    if [ -z "$AP" ]; then
+      echo "NOT MEASURED: the surah screen named no ayah listen button - no control labelled mm:ss with real bounds - so nothing was pressed"
+    else
+      set -- $AP
+      echo "    pressing the ayah's listen button at $1,$2 (\"${3:-no label}\")"
+      adb shell input tap "$1" "$2"
+      for i in $(seq 1 12); do
+        adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true
+        if grep -q "probe=player t1=" "$LOG"; then QPLAY=1; break; fi
+        sleep 2
+      done
+    fi
+  fi
+fi
+grep -E "probe=player" "$LOG" | tail -6 || true
+if [ -n "$QPLAY" ]; then
+  # Both numbers are the page's own: the player's clock at two moments, and Date.now() at those same
+  # moments. A clock that advanced by a fraction of the wall time it took is a player stalling, and that
+  # is the one reading this row is allowed to call a failure.
+  T0=$(grep -o "probe=player t0=[0-9.]* at=[0-9]*" "$LOG" | tail -1)
+  T1=$(grep -o "probe=player t1=[0-9.]* at=[0-9]*" "$LOG" | tail -1)
+  QSRC=$(grep "probe=player t1=" "$LOG" | tail -1 | grep -o "src=[^ ]*" | cut -d= -f2-)
+  READ=$(printf '%s\n%s\n' "$T0" "$T1" | awk '
+    { v=""; w=""
+      for (i=1;i<=NF;i++) { if ($i ~ /^t[01]=/) { split($i,a,"="); v=a[2] } if ($i ~ /^at=/) { split($i,b,"="); w=b[2] } }
+      if (NR==1) { a0=v; w0=w } else { a1=v; w1=w } }
+    END { if (a0=="" || a1=="") print "nan nan"; else printf "%.0f %.0f\n", (a1-a0)*1000, (w1-w0) }')
+  set -- $READ
+  A=${1:-nan}; W=${2:-nan}
+  if [ "$A" = "nan" ]; then
+    echo "NOT MEASURED: the player reported a source but not two clock readings, so nothing here measures playback"
+  elif [ "$(awk -v a="$A" -v w="$W" 'BEGIN{print (a>=1500 && w>0)?1:0}')" = 1 ]; then
+    echo "PASS: the player's clock moved ${A}ms while ${W}ms of wall time passed, from ${QSRC:-no src reported}"
+  elif [ "$(awk -v w="$W" 'BEGIN{print (w>=3000)?1:0}')" = 1 ]; then
+    fail "the player held a source and its clock did not move: ${A}ms of audio in ${W}ms of wall time, from ${QSRC:-no src reported}"
+  else
+    echo "NOT MEASURED: the player's clock moved ${A}ms in only ${W}ms of wall time, too short a window to judge"
+  fi
+else
+  QERR=$(grep -E "probe=player=waiting" "$LOG" | tail -1 | grep -o "err=[^ ]*" | cut -d= -f2-)
+  if [ -n "$(grep -E 'probe=player=waiting' "$LOG" | tail -1)" ] && [ "${QERR:-none}" != "none" ]; then
+    echo "NOT MEASURED: the ayah was pressed and the player took a source, but it reported err=$QERR before it played, so this run cannot say whether the recitation decodes"
+  elif [ -n "$(grep -E 'probe=player=waiting' "$LOG" | tail -1)" ]; then
+    fail "the ayah's listen button was pressed and the player took a source, but it never started: $(grep -E 'probe=player=waiting' "$LOG" | tail -1)"
+  else
+    echo "NOT MEASURED: the page's player never took a source after an ayah was pressed, so there was nothing to measure. What the page said instead:"
+    grep -E "probe=player|probe=audio" "$LOG" | tail -4 || true
+  fi
+fi
+
 echo "--- back: from a story, twice, and then at the root"
 # This row used to assert that back never leaves the app, and on 10 Dec it failed a build whose app
 # was behaving exactly as written: MainActivity:1074 goes back while the WebView has history and
