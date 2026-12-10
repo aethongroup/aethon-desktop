@@ -1,3 +1,4 @@
+# Release token probe (diagnostic only; never publishes a release).
 # Which POST /releases shapes does the default workflow token get refused on? Draft releases only, all deleted.
 # Cases, same job, contents: write: A new tag; B a tag that already exists; C the same tag as A while A's draft
 # still exists. Each prints the HTTP status and the response body's own message, verbatim.
