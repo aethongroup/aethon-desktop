@@ -31,10 +31,11 @@ import path from 'node:path';
 
 const RETIRED = 'aethongroup.pages.dev';
 const WORKER = 'forge-publish.aethongroup.workers.dev';
-const KNOWN = [{
-  file: 'package.json', text: 'hello@aethongroup.pages.dev', count: 2,
-  note: 'author email and linux maintainer in the installer metadata use the retired domain as a mail domain; the build workflows write the same value in by hand. Waiting on the address that replaces it.',
-}];
+/* The address the installer metadata carries, stated here so the next person does not have to infer it
+   from the value. It is not a working mailbox: it mirrors the company's pages domain because that is
+   what was there before, and nobody should read it as a support address. A real one is a separate
+   change and belongs to the person who owns the mailbox, not to this check. */
+const ADDRESS = 'hello@datumhq.pages.dev';
 
 function walk(d) {
   return fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {
@@ -46,28 +47,32 @@ function walk(d) {
 
 function check(dir) {
   const problems = [];
-  const knownLeft = [];
+  const notes = [];
   const page = path.join(dir, 'app', 'index.html');
-  if (!fs.existsSync(page)) return { problems: [`${page} does not exist, so nothing below was checked`], knownLeft, notChecked: [] };
+  if (!fs.existsSync(page)) return { problems: [`${page} does not exist, so nothing below was checked`], notes: [], notChecked: [] };
   const html = fs.readFileSync(page, 'utf8');
 
-  // 1. the retired domain, across every text file in the tree
+  // 1. the retired domain, across every text file in the tree. No exceptions: the one that used to be
+  // excused here was the installer metadata's mail domain, and it is now the company's own address.
   for (const f of walk(dir)) {
     let text;
     try { text = fs.readFileSync(f, 'utf8'); } catch { continue; }
     if (!text.includes(RETIRED)) continue;
     // Strip the worker URL before counting. Subtracting one count from another let a second allowed
     // URL hide a new retired one, which is the kind of arithmetic a gate must not do.
-    let bad = (text.split(WORKER).join('').split(RETIRED).length - 1);
+    const bad = (text.split(WORKER).join('').split(RETIRED).length - 1);
     if (bad === 0) continue;
     const rel = path.relative(dir, f).split(path.sep).join('/');
-    const k = KNOWN.find((x) => x.file === rel);
-    if (k) {
-      const n = text.split(k.text).length - 1;
-      if (n > 0) { knownLeft.push(`${rel}: ${n} x ${k.text} - ${k.note}`); bad -= Math.min(n, k.count); }
-    }
-    if (bad > 0) problems.push(`${rel}: ${bad} reference(s) to the retired domain ${RETIRED}`);
+    problems.push(`${rel}: ${bad} reference(s) to the retired domain ${RETIRED}`);
   }
+
+  // 1b. and the address that is there instead is the one that was chosen, so a later edit to some
+  // other pages address is not silently accepted as "not the retired one".
+  const pkg = path.join(dir, 'package.json');
+  if (fs.existsSync(pkg)) {
+    const pj = fs.readFileSync(pkg, 'utf8');
+    if (!pj.includes(ADDRESS)) problems.push(`package.json: the installer metadata no longer carries ${ADDRESS}, which is the address that was chosen to replace the retired one`);
+  } else problems.push('package.json is not in this tree, so the installer metadata was NOT CHECKED');
 
   // 2. the product name
   if (/Forge AI/.test(html)) problems.push('app/index.html: "Forge AI" is back; the product is named FORGE and nothing else');
@@ -110,7 +115,7 @@ function check(dir) {
   if (!html.includes('The image files themselves are not sent.')) problems.push('app/index.html: the corrected privacy sentence is gone ("The image files themselves are not sent."), so the claim that images are never sent may be back');
   if (/never (send|sends|sent)\s+(your\s+)?(images|photos|screenshots)/i.test(html)) problems.push('app/index.html: the page promises images are never sent, which is not true of the feature that reads text from them');
 
-  return { problems, knownLeft, notChecked };
+  return { problems, notes, notChecked };
 }
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > -1 ? process.argv[i + 1] : d; };
@@ -149,6 +154,11 @@ if (process.argv.includes('--self-test')) {
       if (!hit) throw new Error('the live auto branch does not clear forge-tl, so this case has nothing to plant');
       fs.writeFileSync(p, head + tail.replace(hit[0], 'setItem("forge-tl","en")'));
     }, true],
+    ['the retired domain back in the installer metadata', (d) => {
+      const p = path.join(d, 'package.json');
+      if (!fs.existsSync(p)) throw new Error('package.json is not in this tree, so this case has nothing to plant');
+      fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(ADDRESS, `hello@${RETIRED}`));
+    }, true],
     ['a manifest language with no dictionary file', (d) => {
       // Written rather than read: this tree carries no packs at all (they come from the packs release),
       // so a case that needed a manifest already here would silently test nothing.
@@ -178,8 +188,9 @@ if (process.argv.includes('--self-test')) {
   process.exit(0);
 }
 
-const { problems, knownLeft, notChecked } = check(dir);
-for (const k of knownLeft) console.log(`known exception: ${k}`);
+const { problems, notes, notChecked } = check(dir);
+for (const n of notes) console.log(`note: ${n}`);
+console.log(`note: the installer metadata carries ${ADDRESS}. It is not a working mailbox - it mirrors the company's pages domain and is not a support address.`);
 for (const n of notChecked) console.log(`NOT CHECKED: ${n}`);
 if (problems.length) {
   console.error(`FAIL: FORGE desk source (${dir})\n  ${problems.join('\n  ')}`);
