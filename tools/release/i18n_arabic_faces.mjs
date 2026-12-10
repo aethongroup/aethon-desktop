@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-/* Which face actually draws the Arabic.
+/* A run that could not see must never look like a run that saw nothing wrong.
+ *
+ * Which face actually draws the Arabic.
  *
  * A stack whose first entries carry no Arabic glyph does not fail: the browser resolves the missing glyphs one at
  * a time from whatever the device has, so an Arabic heading comes out in the phone's own Arabic face and the same
@@ -18,7 +20,12 @@
  *   node tools/release/i18n_arabic_faces.mjs
  *   node tools/release/i18n_arabic_faces.mjs --json
  *
- * Exit 1 when a text stack resolves to a face the product does not ship.
+ * What a passing row claims, exactly: a bundled face draws the Arabic. It does not claim the intended family
+ * does - two family names for one file have identical widths, and the tool matches whichever it happens to try
+ * first. Do not quote the label as proof of the family.
+ *
+ * Exit 3 when any row could not be measured (no bundled Arabic face reported as loaded), 1 when a text stack
+ * resolves to a face the product does not ship, 0 when clean.
  */
 import fs from 'node:fs';
 import path from 'node:path';
