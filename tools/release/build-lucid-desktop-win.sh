@@ -229,9 +229,12 @@ ls dist/*.exe >/dev/null || { echo 'FAIL: no installer was built'; exit 1; }
 # missing extraResources source as a warning, so a shell that ships without its hands looks like a
 # successful build. Name the missing directory here, where the packaging step is still the suspect,
 # instead of leaving the drain row below to report it as an app that will not answer.
+cd ..
+# The agent check belongs after the build, not beside the packaging call: while the script is inside
+# work/ (for electron-builder) every work/... path points at work/work/..., and this check reported the
+# agent missing from a build that had it (run 48574014982).
 test -f work/dist/win-unpacked/resources/agent/src/index.js || { echo "FAIL: the packaged app has no resources/agent/src/index.js, so the shell would start with no agent to operate the machine"; echo "  work/agent before packaging:"; ls work/agent 2>&1 | head -5; echo "  packaged resources:"; ls work/dist/win-unpacked/resources 2>&1 | head -10; exit 1; }
 echo "PASS: the packaged app carries its desk agent at resources/agent/src/index.js"
-cd ..
 # The package is inspected BEFORE the app is launched, because a packaged main.js that requires a file
 # the package does not carry dies at require time - before any window exists - and the harness then
 # reports "no app window", which is the symptom rather than the cause. With this first, the same failure
