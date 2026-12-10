@@ -26,6 +26,19 @@ looked. Read first, assert second, and let the read say whether it happened:
 instrument fault. Both live beside the gate that uses them, so copy the pair rather than inventing a
 third spelling.
 
+Two cases from the Al-Mahdi gate on a real device, 2026-12-10, both an absence that would not say which
+kind of absence it was:
+
+- an empty reading became a zero: the strip's clock was read with `adb shell cut -d' ' -f1 /proc/uptime`,
+  the host shell ate the quoting, the device got `cut -d -f1`, toybox refused it, the value came back
+  empty, and every frame offset was then measured from zero - fourteen launches read as 53 to 281
+  seconds late. A baseline is read by a command with nothing to quote, and a non-number is refused,
+  never coerced to zero. Zero is a value; empty is not.
+- refused inputs were counted as passes over the thing being judged: the same run's poll loop counted
+  fourteen refused strips as fourteen launches in which the mark did not paint, and went red on the app.
+  Refused readings are counted separately from judged ones, all-refused is could-not-run and exit 3, and
+  a red needs at least one reading that actually saw the thing.
+
 ## 2. Three endings, in this order
 
 1. **any failed row** -> `GATE: FAIL`, exit 1
