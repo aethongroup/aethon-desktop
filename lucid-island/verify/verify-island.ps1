@@ -638,7 +638,15 @@ try {
 # ===========================================================================
 Set-Check-Name 'card'
 try {
-  Get-Process -Name 'LUCID Island' -ErrorAction SilentlyContinue | Stop-Process -Force
+  # Wait for the process to be gone and let go of the redirect handles, rather than only asking it to
+  # die: Start-Process with -RedirectStandardOutput/-RedirectStandardError hands the child file handles
+  # that a surviving process keeps open, and a step that ends while one is still held reads as a stall
+  # rather than as a finish. Bounded, so a process that will not die is named instead of waited on.
+  Get-Process -Name 'LUCID Island' -ErrorAction SilentlyContinue | ForEach-Object {
+    try { Stop-Process -Id $_.Id -Force } catch { }
+    try { [void]$_.WaitForExit(5000) } catch { }
+    try { $_.Dispose() } catch { }
+  }
   Start-Sleep -Milliseconds 800
   $p = Start-Process -FilePath $AppPath -PassThru
   Start-Sleep -Seconds 8
@@ -706,7 +714,15 @@ try {
 # ===========================================================================
 Set-Check-Name 'transparency'
 try {
-  Get-Process -Name 'LUCID Island' -ErrorAction SilentlyContinue | Stop-Process -Force
+  # Wait for the process to be gone and let go of the redirect handles, rather than only asking it to
+  # die: Start-Process with -RedirectStandardOutput/-RedirectStandardError hands the child file handles
+  # that a surviving process keeps open, and a step that ends while one is still held reads as a stall
+  # rather than as a finish. Bounded, so a process that will not die is named instead of waited on.
+  Get-Process -Name 'LUCID Island' -ErrorAction SilentlyContinue | ForEach-Object {
+    try { Stop-Process -Id $_.Id -Force } catch { }
+    try { [void]$_.WaitForExit(5000) } catch { }
+    try { $_.Dispose() } catch { }
+  }
   Start-Sleep -Milliseconds 800
   $p = Start-Process -FilePath $AppPath -PassThru
   Start-Sleep -Seconds 8
@@ -781,7 +797,15 @@ foreach ($scale in @(1, 1.5)) {
   $name = "scale.$($scale.ToString('0.0'))"
   Set-Check-Name 'scale'
   try {
-    Get-Process -Name 'LUCID Island' -ErrorAction SilentlyContinue | Stop-Process -Force
+    # Wait for the process to be gone and let go of the redirect handles, rather than only asking it to
+  # die: Start-Process with -RedirectStandardOutput/-RedirectStandardError hands the child file handles
+  # that a surviving process keeps open, and a step that ends while one is still held reads as a stall
+  # rather than as a finish. Bounded, so a process that will not die is named instead of waited on.
+  Get-Process -Name 'LUCID Island' -ErrorAction SilentlyContinue | ForEach-Object {
+    try { Stop-Process -Id $_.Id -Force } catch { }
+    try { [void]$_.WaitForExit(5000) } catch { }
+    try { $_.Dispose() } catch { }
+  }
     Start-Sleep -Milliseconds 800
     $p = Start-Process -FilePath $AppPath -ArgumentList "--force-device-scale-factor=$scale" -PassThru
     Start-Sleep -Seconds 8

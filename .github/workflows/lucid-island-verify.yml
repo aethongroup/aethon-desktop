@@ -55,6 +55,9 @@ jobs:
           } finally { $a.Dispose() }
 
       - name: Verify on Windows
+        # A hang must read as a timeout with a name, not as a stall that the 30-minute job timeout
+        # eventually swallows: the whole script runs in about four minutes when the app behaves.
+        timeout-minutes: 12
         shell: pwsh
         env:
           LUCID_ISLAND_DEBUG: '1'
