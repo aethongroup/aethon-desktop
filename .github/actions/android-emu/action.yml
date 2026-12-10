@@ -106,6 +106,17 @@ runs:
         echo "using $ADB"
         "$ADB" start-server || true
         "$ADB" devices || true
+    # The tools a gate reads a recording or a picture with. The runners ship neither ffmpeg nor ffprobe,
+    # and a gate that counts frames without them measures an absence: on 10 Dec Al-Mahdi's gate reported
+    # "0 frames read out of N bytes" while the kept mp4 was healthy - h264, 1080x2220, 46 frames, 7.05s,
+    # moov at 0x1c - because `|| true` swallowed "command not found". It is installed here, in the one
+    # action every Android gate runs through, rather than added to each workflow that happens to read a
+    # video, so a gate written tomorrow has them too. require-binaries checks by binary and names what
+    # is missing, so a runner without apt fails saying which tool it could not provide.
+    - name: The tools a gate reads a recording with
+      shell: bash
+      run: bash tools/ci/require-binaries.sh ffmpeg
+
     - name: The emulator package, pinned and installed with retries
       shell: bash
       env:
