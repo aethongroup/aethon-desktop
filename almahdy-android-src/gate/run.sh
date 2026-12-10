@@ -115,7 +115,7 @@ fail() {
 # This makes no check pass - the run still exits with the status it found - it only stops a red run
 # from being a blind one too. On a green run the files are already there and this does nothing.
 capture_icon_evidence() {
-  local rc=$?
+  local rc=${1:-$?}
   if [ ! -s ev/almahdy-3-home.png ]; then
     echo "--- launcher icon and drawer, captured on the way out (exit $rc)"
     adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$PKG >/dev/null 2>&1 || true
@@ -279,9 +279,18 @@ save_strip() {
     echo "evidence: no frames were produced; there is no strip to keep" | tee -a ev/verdict.txt
   fi
   echo "exit: $rc" >> ev/verdict.txt
-  exit $rc
 }
-trap save_strip EXIT
+# One exit handler, not two. This file used to set `trap save_strip EXIT` here, which silently
+# replaced the icon trap installed at the top: run 48434338150, red at the main-thread check, kept
+# its frames and carried no picture of the icon at all, which is exactly what the icon trap was
+# added to prevent. Both handlers now run, in this order, and the run still exits with the status it
+# found rather than with the status of the last handler.
+on_exit() {
+  local rc=$1
+  save_strip
+  capture_icon_evidence "$rc"
+}
+trap 'on_exit $?' EXIT
 
 # The strip is judged against the window the app actually draws into. The app
 # logs its own insets, so the strip is read after the launch rather than before.
