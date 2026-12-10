@@ -150,7 +150,13 @@ if [ "$VERSION_ONLY" = "1" ]; then
 else
   node tools/release/check-cache-version.mjs --pre "$APP"
 fi
-node tools/release/i18n_served_gate.mjs "$OUT" | tail -2
+# The declared fallbacks are named here, on the release line, and not left inside the gate's log: a green
+# run is exactly when nobody opens that log, and a fallback is a locale that will read English.
+SERVED=$(mktemp)
+node tools/release/i18n_served_gate.mjs "$OUT" > "$SERVED"
+grep -E '^declared English fallbacks:' "$SERVED" || echo "declared English fallbacks: none"
+tail -2 "$SERVED"
+rm -f "$SERVED"
 
 echo "== 3/6 deploy"
 if [ "${SKIP_UPLOAD:-0}" = "1" ]; then

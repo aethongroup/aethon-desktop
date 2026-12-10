@@ -42,6 +42,11 @@ const CHECKS = [
   { key: 'Sample photo',
     /* The seeded sample's label. It has to still be about a photo or a sample when it comes back. */
     test: (t) => /sample|example|demo|photo|image|picture|bild|foto|صورة|תמונה|画像|이미지|fotografia|фото/i.test(t) },
+  { key: 'Follow the phone',
+    /* The picker's first row: the app takes its language from the device instead of a stored choice.
+       A back-translation has to still be about the phone (or the device) and about following it; a value
+       that comes back as "three phones" - which is what m2m100 gives for Cebuano - is about neither. */
+    test: (t) => /phone|telephon|mobile|cell|device|handset|t[ée]l[ée]|telefon/i.test(t) && /follow|track|watch|use|according|same|language|set|choos|match|pick/i.test(t) },
   { key: 'Sample failed: ',
     test: (t) => /sample|example|demo/i.test(t) && /fail|error|not work|could not|unsuccess/i.test(t) },
 ];
@@ -65,7 +70,7 @@ async function back(code, text) {
   return '';
 }
 
-const files = fs.readdirSync(DIR).filter((f) => f.endsWith('.json') && f !== 'en.json').sort();
+const files = fs.readdirSync(DIR).filter((f) => f.endsWith('.json') && f !== 'index.json' && f !== 'en.json').sort();
 /* The sidecar is what turns a provenance claim into a record: per locale, per exact string, which route
    produced the value, which model, and when. A run that cannot read it has not checked the thing it
    reports on, so it stops and names the path it looked for instead of substituting an empty object that
@@ -82,9 +87,13 @@ const save = () => { if (WRITE) fs.writeFileSync(SIDECAR, JSON.stringify(sidecar
 let requests = 0, kept = 0, rejected = 0, fallbacks = 0;
 const rejectedList = [], fallbackList = [];
 
+/* Per key, not per locale: the old skip asked whether a locale had a record for EVERY key, so adding one
+   key re-ran the whole table for all 97 locales. That is how filling one string became four invocations,
+   each spending the worker's answers on strings that were already settled. --redo puts a key back
+   through the judgement deliberately. */
+const REDO = args.includes('--redo');
 for (const f of files) {
   const code = f.replace(/\.json$/, '');
-  if (sidecar[code] && CHECKS.every((c) => sidecar[code][c.key])) continue;
   if (LIMIT && requests >= LIMIT) break;
   const file = path.join(DIR, f);
   let text = fs.readFileSync(file, 'utf8');
@@ -100,6 +109,7 @@ for (const f of files) {
   };
 
   for (const { key, test } of CHECKS) {
+    if (!REDO && sidecar[code] && sidecar[code][key]) continue;
     const value = pack[key];
     if (!(typeof value === 'string' && value.trim())) {
       entry[key] = { source: 'fallback', reason: 'the model produced no value for this locale', at: AT };
