@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The negative test for the cold-start verdict. Each case feeds the verdict a measurement and states
-# the exit code and the lines it must produce. The two branches that matter: a real regression in the
-# main thread has to go red, and a strip that cannot sample has to say so without passing anything.
+# the exit code and the lines it must produce. The three branches that matter: a real regression in the
+# main thread has to go red, a stall on a box that cannot sample has to be quarantined rather than
+# called either, and a strip that cannot sample has to say so without passing anything.
 set -u
 V="$(dirname "$0")/../coldstart-verdict.py"
 PASS=0; FAIL=0
@@ -25,9 +26,16 @@ case_run "main thread over the ceiling goes red" 1 "main thread: FAIL" \
 #    come from the main thread rather than from the strip.
 case_run "strip cannot sample is unmeasured, not a pass" 0 "strip: UNMEASURED" \
   --mainthread-ms 1500 --ceiling-ms 4000 --strip-ms-per-frame 1400 --strip-frames 40
-# 4. Same unresolvable strip, but the app really did stall: the gate still goes red.
-case_run "unresolvable strip does not hide a stall" 1 "main thread: FAIL" \
+# 4. Same unresolvable strip, and a wait over the ceiling - but on a box sampling at 1400 ms/frame a
+#    5200 ms wait is the machine, not the app (a quiet run on this emulator samples near 330-500). The
+#    verdict is neither a pass nor a failure: it is quarantined, exit 4, and a run on a quiet machine
+#    decides it. The red branch stays covered by case 2, where the same stall is on a box that can
+#    sample; a red must mean the product failed, never that the box was busy.
+case_run "a stall on a box that cannot sample is quarantined, not a pass and not a red" 4 "main thread: QUARANTINED" \
   --mainthread-ms 5200 --ceiling-ms 4000 --strip-ms-per-frame 1400 --strip-frames 40
+# 4b. ...and the same wait on a box that CAN sample is a red, so the quarantine is not a hiding place.
+case_run "the same stall on a sampling box is still a red" 1 "main thread: FAIL" \
+  --mainthread-ms 5200 --ceiling-ms 4000 --strip-ms-per-frame 330 --strip-frames 40
 # 5. No main-thread number at all: nothing is judged, and it is not a pass.
 case_run "no main-thread number is not measured" 3 "main thread: NOT MEASURED" \
   --mainthread-ms "" --ceiling-ms 4000 --strip-ms-per-frame 120 --strip-frames 40

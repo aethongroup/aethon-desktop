@@ -113,6 +113,10 @@ jobs:
       # lifted the cover onto a blank window, a strip whose clock zero was read as empty and turned 14
       # good launches into a red. Running them here is what makes them load-bearing: an instrument
       # that stops being able to tell two states apart fails the run before it measures anything.
+      # The last two were written and then never run here, and both had gone stale against the rules
+      # they were written for: the ANR test still expected an outside-window ANR to judge a row after
+      # one ANR became one row, and the cold-start test still expected a red where the rule had become
+      # a quarantine. A test nobody runs is a claim nobody checks.
       - name: The gate's own instruments, proved both ways
         shell: bash
         run: |
@@ -123,6 +127,8 @@ jobs:
           bash almahdy-android-src/gate/tests/strip-baseline-test.sh
           bash almahdy-android-src/gate/tests/strip-verdict-test.sh
           bash almahdy-android-src/gate/tests/publish-permitted-test.sh
+          bash almahdy-android-src/gate/tests/anr-window-test.sh
+          bash almahdy-android-src/gate/tests/coldstart-verdict-test.sh
 
       - uses: actions/setup-java@v4
         with:
@@ -773,6 +779,19 @@ jobs:
                 echo ""
                 echo "What this run did not measure, named - these are not passes and not failures:"
                 sed -n 's/^unmeasured_row=/  /p' verdict/verdict.txt | cut -c1-240
+              fi
+              # A quarantined row ships only when it is named here, with the evidence that settled it.
+              # For the app's responsiveness that evidence is two consecutive clean re-runs of the
+              # exact path that failed: the note names the box that failed and the two that did not.
+              if grep -q '^quarantined_row=' verdict/verdict.txt; then
+                echo ""
+                echo "Quarantined rows - neither a pass nor a failure, settled by the evidence named with each:"
+                sed -n 's/^quarantined_row=/  /p' verdict/verdict.txt | cut -c1-400
+                ANR=$(sed -n 's/^anr=//p' verdict/verdict.txt | head -1)
+                if [ "$ANR" = "quarantined-2-clean-reruns" ]; then
+                  echo ""
+                  echo "The app stopped responding on a first launch on one runner and did not on two consecutive re-runs of the same path - fresh install, first launch, the permission dialogs up - on comparable runners. Two clean re-runs, not one: an ANR on first launch is the class where a single sample says least."
+                fi
               fi
               RATE=$(sed -n 's/^strip_rate=//p' verdict/verdict.txt | head -1)
               echo ""

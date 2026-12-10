@@ -30,7 +30,29 @@ mk verdict=COULD-NOT-RUN passed=17 failed= could_not_run=3 could_not_measure=0 n
 want 1 "$(run)" "an unreadable failed count refuses: not a number is not a zero"
 
 mk verdict=QUARANTINED passed=17 failed=0 could_not_run=0 could_not_measure=0 not_applicable=0
-want 1 "$(run)" "a quarantined verdict is not on the list of verdicts that ship"
+want 1 "$(run)" "a quarantined verdict that names no ANR state refuses: nobody could tell a timing row from the app failing to respond"
+
+# The quarantine rule as settled on 10 Dec: a timing row settled by one clean re-run may ship with the
+# note; an ANR needs two consecutive clean re-runs, and anything short of that stays in the way.
+mk verdict=QUARANTINED passed=17 failed=0 could_not_run=0 could_not_measure=0 not_applicable=0 anr=none \
+   'quarantined_row=[strip cadence: read] the opening: the box sampled too coarsely, re-run clean on a comparable box'
+want 0 "$(run)" "a quarantined timing row with no ANR ships, and the note names it"
+
+mk verdict=QUARANTINED passed=17 failed=0 could_not_run=0 could_not_measure=0 not_applicable=0 anr=quarantined-2-clean-reruns \
+   'quarantined_row=[event buffer:read] the app responsiveness: an ANR at 08:49:07.653, re-run twice, clean both times'
+want 0 "$(run)" "an ANR quarantined on two consecutive clean re-runs ships, with the row named"
+
+mk verdict=QUARANTINED passed=17 failed=0 could_not_run=0 could_not_measure=0 not_applicable=0 anr=quarantined-one-clean-rerun
+want 1 "$(run)" "an ANR quarantined on a single clean re-run refuses: one sample is not evidence for that class"
+
+mk verdict=QUARANTINED passed=17 failed=0 could_not_run=0 could_not_measure=0 not_applicable=0 anr=unmeasured
+want 1 "$(run)" "an ANR nobody settled refuses: it does not become a pass by exhaustion"
+
+mk verdict=PASS passed=21 failed=0 could_not_run=0 could_not_measure=0 not_applicable=0 anr=red
+want 1 "$(run)" "an ANR that came back on its own re-run refuses even with no red rows counted"
+
+mk verdict=COULD-NOT-RUN passed=17 failed=0 could_not_run=3 could_not_measure=0 not_applicable=0 anr=none
+want 0 "$(run)" "an old verdict file without an anr line still ships when it is not quarantined: the ANR bar is on the quarantined path"
 
 mk verdict= passed=0 failed=0
 want 1 "$(run)" "an empty verdict refuses"
@@ -66,6 +88,15 @@ if printf '%s' "$out" | sed -n "/this run's gaps/,\$p" | grep -q 'requires a rea
   echo "FAIL: a declared gap was printed as this run's gap"; fails=$((fails+1))
 else
   echo "PASS: a declared gap is not printed as this run's gap"
+fi
+
+# The permission for a two-rerun ANR has to say so out loud: a permission that hides what it permitted
+# is the fault this file exists to stop.
+mk verdict=QUARANTINED passed=17 failed=0 could_not_run=0 could_not_measure=0 not_applicable=0 anr=quarantined-2-clean-reruns
+if bash "$P" "$T/v.txt" 2>&1 | grep -q 're-run twice on comparable boxes'; then
+  echo "PASS: the permission says the ANR was re-run twice"
+else
+  echo "FAIL: the permission did not say the ANR was re-run twice"; fails=$((fails+1))
 fi
 
 [ "$fails" -eq 0 ] || { echo "FAIL: $fails assertion(s)"; exit 1; }

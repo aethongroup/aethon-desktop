@@ -199,8 +199,10 @@ anr_state() {  # prints UNREAD, VOIDS or JUDGE
 # cannot be compared with the one where the app last passed. The comparison is the strip's own sampling
 # rate, because that is the number this harness measures about itself.
 anr_rerun_first_launch() {
-  local rate=${STRIP_RATE:-}
-  case "${rate:-}" in
+  # No empty default here: the case below is what decides that an unread rate cannot compare a box,
+  # and a fallback on the subject of that case would decide it before the case ran.
+  local rate="${STRIP_RATE-}"
+  case "$rate" in
     ''|*[!0-9]*)
       echo "anr re-run: the strip's sampling rate was not read (${rate:-unset}), so no box can be compared with the one this app last passed on - not attempted"
       return 3 ;;
@@ -209,6 +211,7 @@ anr_rerun_first_launch() {
     echo "anr re-run: this box sampled at $rate ms/frame, above the ${ANR_RERUN_MAX_MS} ms/frame where this app last passed a first launch clean, so a re-run here would not be comparable - not attempted"
     return 3
   fi
+  ANR_RERUN_RATE=$rate
   echo "anr re-run: fresh install, first launch, permission dialogs up, on a box sampling at $rate ms/frame"
   adb uninstall "$PKG" >/dev/null 2>&1 || true
   if ! adb install "$APK" >/dev/null 2>&1; then
@@ -400,6 +403,12 @@ verdict() {  # verdict [state] [exit code]
     echo "declared=$donly"
     echo "quarantined=$qrow"
     echo "strip_rate=${STRIP_RATE:-unread}"
+    # What this run can say about the app's responsiveness, in one token: none (the session's event
+    # buffer was read and carried no ANR for this package), quarantined-2-clean-reruns (an ANR outside
+    # every capture window, re-run twice on comparable boxes, clean both times), red (the re-run raised
+    # it again), or unread/unmeasured (nothing settled it). publish-permitted.sh reads this, because a
+    # quarantined verdict is shippable for a timing row and not for an ANR.
+    echo "anr=${ANR_STATE:-unread}"
     # Three kinds of not-pass, three keys, because they mean three different things to whoever reads
     # this file: a declared gap that will be the same on every run of this harness, a row that does not
     # describe this device, and a row this run did not measure. Only the last one is about the run.
@@ -1853,6 +1862,10 @@ if [ "$EVENTS_RC" -ne 0 ] || [ "$EVENTS_LINES" -eq 0 ]; then
 fi
 # Deliberately not defaulted: anr_check sets it, and only on a buffer it actually read.
 ANR_VOIDS=
+# The ANR verdict this session reached, as one token, written to the verdict file. unread until a
+# buffer is read and says otherwise: an unread state is not "no ANR", and publish-permitted.sh refuses
+# a quarantined verdict whose anr= line is unread or missing for that reason.
+ANR_STATE=unread
 ANR_RC=0
 if [ "$EVENTS_RC" -eq 0 ] && [ "$EVENTS_LINES" -gt 0 ]; then
   anr_check /tmp/almahdy-events.txt "cold start" || ANR_RC=$?
@@ -2432,6 +2445,9 @@ if [ "$CRASH_RC" -ne 0 ]; then
 fi
 SESS_ANR_RC=0
 anr_check /tmp/almahdy-events-all.txt "the session" || SESS_ANR_RC=$?
+if [ "$SESS_ANR_RC" = "0" ]; then
+  ANR_STATE=none
+fi
 if [ "$SESS_ANR_RC" = "3" ]; then
   SESSION_OK=0
   row COULD-NOT-MEASURE "$(inp "event buffer:read", "ANR state:read")" "the session: the app raised an ANR while the strip was loading the device, so 'no ANR for the whole session' was not measured - the ANR and its time are above, and this row does not claim the buffer carried none"
@@ -2445,19 +2461,47 @@ fi
 # exhaustion.
 ANR_OUTSIDE=$(sort -u /tmp/gate-anr-outside.txt 2>/dev/null | tr '\n' ' ' | sed 's/ *$//' || true)
 ANR_RERUN_MAX_MS=${ANR_RERUN_MAX_MS:-1400}
+# How many consecutive clean re-runs an ANR row needs before it may be quarantined rather than block the
+# release: two. One is a single sample of "it did not happen this time", and an ANR on first launch is
+# both the worst thing that can reach a user and the thing most likely to be intermittent, so this is
+# the class where one sample says least. Two clean re-runs on comparable boxes may ship with the note
+# naming the box that failed and the two that did not; either one showing the ANR is a red and blocks,
+# with no third attempt and no averaging. A timing row keeps its single clean re-run: that is what a
+# quarantine is for. The verdict file carries the outcome as anr=, and publish-permitted.sh reads it.
+ANR_RERUN_CLEAN_NEEDED=2
 if [ -n "${ANR_OUTSIDE:-}" ]; then
   echo "--- the app's responsiveness: an ANR outside every capture window, at: $ANR_OUTSIDE"
-  RERUN_RC=0
-  anr_rerun_first_launch || RERUN_RC=$?
-  case "$RERUN_RC" in
-    0) SESSION_OK=0
-       QUARANTINE=1
-       row QUARANTINED "$(inp "event buffer:read", "anr re-run:read")" "the app's responsiveness: the app raised an ANR at $ANR_OUTSIDE on a box sampling at ${STRIP_RATE} ms/frame, and the same path - fresh install, first launch, permission dialogs up - was re-run on a box at or under ${ANR_RERUN_MAX_MS} ms/frame and came back clean, so that ANR is quarantined as contention. One row for one ANR, not three" ;;
-    1) SESSION_OK=0
-       fail "the app stopped responding on a first launch and did it again on a re-run of the same path on a box sampling at ${STRIP_RATE} ms/frame: the box is not the story, the app is" ;;
-    *) SESSION_OK=0
-       row COULD-NOT-MEASURE "$(inp "event buffer:read", "anr re-run:refused")" "the app's responsiveness: an ANR was recorded at $ANR_OUTSIDE and it was not re-run, because this box sampled at ${STRIP_RATE} ms/frame - above the ${ANR_RERUN_MAX_MS} where this app last passed a first launch clean - so the ANR is neither explained nor cleared, and it stays in the way" ;;
-  esac
+  RERUN_CLEAN=0
+  RERUN_LAST_RC=0
+  ANR_RERUN_RATES=
+  while [ "$RERUN_CLEAN" -lt "$ANR_RERUN_CLEAN_NEEDED" ]; do
+    ANR_RERUN_RATE=
+    RERUN_RC=0
+    anr_rerun_first_launch || RERUN_RC=$?
+    RERUN_LAST_RC=$RERUN_RC
+    [ -n "${ANR_RERUN_RATE:-}" ] && ANR_RERUN_RATES="${ANR_RERUN_RATES}${ANR_RERUN_RATES:+, }${ANR_RERUN_RATE}"
+    if [ "$RERUN_RC" = "0" ]; then
+      RERUN_CLEAN=$((RERUN_CLEAN+1))
+      echo "anr re-run: clean, $RERUN_CLEAN of $ANR_RERUN_CLEAN_NEEDED consecutive"
+    else
+      break
+    fi
+  done
+  if [ "$RERUN_CLEAN" -ge "$ANR_RERUN_CLEAN_NEEDED" ]; then
+    SESSION_OK=0
+    QUARANTINE=1
+    ANR_STATE="quarantined-2-clean-reruns"
+    row QUARANTINED "$(inp "event buffer:read", "anr re-run:read")" "the app's responsiveness: the app raised an ANR at $ANR_OUTSIDE on a box sampling at ${STRIP_RATE} ms/frame, and the same path - fresh install, first launch, permission dialogs up - was re-run twice on boxes sampling at ${ANR_RERUN_RATES} ms/frame, both at or under ${ANR_RERUN_MAX_MS}, and came back clean both times, so that ANR is quarantined as contention. Two clean re-runs, not one: an ANR on first launch is the class where a single sample says least. One row for one ANR, not three"
+  else
+    case "$RERUN_LAST_RC" in
+      1) SESSION_OK=0
+         ANR_STATE=red
+         fail "the app stopped responding on a first launch and did it again on a re-run of the same path on a box sampling at ${ANR_RERUN_RATES} ms/frame: the box is not the story, the app is. No third attempt - a red on the re-run is a red" ;;
+      *) SESSION_OK=0
+         ANR_STATE=unmeasured
+         row COULD-NOT-MEASURE "$(inp "event buffer:read", "anr re-run:refused")" "the app's responsiveness: an ANR was recorded at $ANR_OUTSIDE and the re-run that would settle it could not be made here ($RERUN_CLEAN of ${ANR_RERUN_CLEAN_NEEDED} consecutive clean re-runs, on a box sampling at ${STRIP_RATE} ms/frame against the ${ANR_RERUN_MAX_MS} where this app last passed a first launch clean), so the ANR is neither explained nor cleared, and it stays in the way. It does not become a pass by exhaustion" ;;
+    esac
+  fi
 fi
 if grep -q "com.aethon.almahdy" /tmp/almahdy-crash.txt 2>/dev/null; then
   echo "--- crash buffer at the end"
