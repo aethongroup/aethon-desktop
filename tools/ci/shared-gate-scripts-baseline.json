@@ -24,13 +24,6 @@
   },
   {
    "rule": "copy",
-   "file": "cortex-android-src/gate-port/safearea.py",
-   "line": 0,
-   "text": "a copy of tools/release/safearea.py",
-   "why": "a shared gate script is called, not copied - a copy falls behind the file it came from"
-  },
-  {
-   "rule": "copy",
    "file": "nur-android-src/gate/opening.sh",
    "line": 0,
    "text": "a copy of tools/release/gate/opening.sh",
