@@ -101,8 +101,39 @@ async function main() {
 
   const done = await ev(`window.aethonDesktop.agent.request("approve", { planId: ${JSON.stringify(plan.planId)} }, 90000)`);
   out('approve came back as: ' + JSON.stringify(done && { ok: done.ok, event: done.event, code: done.code, message_ar: done.message_ar }));
-  const seen = await ev('JSON.stringify(window.__drainEvents || [])');
-  const events = JSON.parse(seen || '[]');
+
+  // The approve is acked the moment the agent takes it; the step runs after that ack. Reading the events at
+  // the ack can only show what happened before the step started, so "no effect" there cannot tell "the
+  // approved plan never reached the runner" from "it reached the runner a moment after I looked". Wait for
+  // the step to settle and print every event as it lands; the dispatch boundary is then in this log either
+  // way, and if nothing arrives in 90 s the row says exactly that.
+  const settleStatuses = ['done', 'failed', 'cancelled', 'denied'];
+  const printed = new Set();
+  let events = [];
+  let settled = null;
+  const deadline = Date.now() + 90000;
+  while (Date.now() < deadline) {
+    events = JSON.parse((await ev('JSON.stringify(window.__drainEvents || [])')) || '[]');
+    for (const e of events) {
+      const key = JSON.stringify(e);
+      if (printed.has(key)) continue;
+      printed.add(key);
+      out('event: ' + [e.event || '?', e.state ? 'state=' + e.state : '', e.status ? 'status=' + e.status : '',
+        e.stepId ? 'step=' + e.stepId : '', e.kind ? 'kind=' + e.kind : '', e.code ? 'code=' + e.code : '',
+        e.summary_ar ? 'summary_ar=' + e.summary_ar : ''].filter(Boolean).join(' '));
+    }
+    settled = events.find((e) => e.event === 'step' && settleStatuses.indexOf(e.status) >= 0) ||
+              events.find((e) => e.event === 'result') ||
+              events.find((e) => e.event === 'state' && e.state === 'idle');
+    if (settled) break;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  if (!settled) {
+    out('events the card would have shown: ' + events.map((e) => e.event || '?').join(', '));
+    out('FAIL: the approve was acked and then no step, result or idle state arrived within 90 s, so the approved plan never reached the runner');
+    return 1;
+  }
+  out('step settled as: ' + JSON.stringify({ event: settled.event, status: settled.status, state: settled.state, code: settled.code, summary_ar: settled.summary_ar }));
   out('events the card would have shown: ' + events.map((e) => e.event || '?').join(', '));
 
   // The effect on the machine: a PNG the agent wrote while operating it. The path is the agent's own.
