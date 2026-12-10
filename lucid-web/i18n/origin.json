@@ -60,5 +60,99 @@
    },
    "reading": "Neither route yields a pack. A pass rate of 2 in 10 is not a language pack, and Hawaiian passes nothing. The NLLB-200 family is the usual candidate for these four codes, but this worker exposes no NLLB route (its /health lists m2m100 plus three instruct models) and the provider catalog page could not be read from here, so that remains unverified rather than established."
   }
+ },
+ "transplant": {
+  "note": "A slot exists exactly where a product's own pack left that string English, and the other products' packs left the same strings English too: the hard strings are hard everywhere. Measured across all five products, cross-product transplant closes 34 of the 1,748 English slots the gate counts, so this is a one-off correction, not a source of packs.",
+  "entries": [
+   {
+    "locale": "ug-CN",
+    "source": "OFF",
+    "value": "تاقاق",
+    "transplanted_from": "cortex",
+    "from_locale": "ug",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "yi",
+    "source": "Online",
+    "value": "אָנליין",
+    "transplanted_from": "prism",
+    "from_locale": "yi",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "yi",
+    "source": "Preview",
+    "value": "פֿאָרויסווייַז",
+    "transplanted_from": "forge",
+    "from_locale": "yi",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "yi",
+    "source": "Continue with email",
+    "value": "פאָרזעצן מיט בליצפּאָסט",
+    "transplanted_from": "prism",
+    "from_locale": "yi",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "yi",
+    "source": "You enter your password on the secure DATUM page, never inside this app.",
+    "value": "איר אַרייַן דיין פּאַראָל אויף די זיכער DATUM בלאַט, קיינמאָל אין דעם אַפּ.",
+    "transplanted_from": "prism",
+    "from_locale": "yi",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "yi",
+    "source": "Menu",
+    "value": "מעניו",
+    "transplanted_from": "forge",
+    "from_locale": "yi",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "yi",
+    "source": "Rename",
+    "value": "רענאַמע",
+    "transplanted_from": "cortex",
+    "from_locale": "yi",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "yi",
+    "source": "Download app",
+    "value": "אראפנעמען די אפּ",
+    "transplanted_from": "prism",
+    "from_locale": "yi",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   }
+  ],
+  "total": 8
  }
 }

@@ -158,7 +158,7 @@ window.LUCIDTR["ug-CN"] = {
  "Earlier": "ئىلگىرى",
  "Pinned": "Pinned",
  "You": "سەن",
- "OFF": "OFF",
+ "OFF": "تاقاق",
  "NOT ASKED": "سورىمىدى",
  "UNAVAILABLE": "UNAVAILABLE",
  "Allow": "رۇخسەت قىلىڭ",

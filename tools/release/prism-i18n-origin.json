@@ -168,5 +168,33 @@
    "the_787_narrow_slice": "One- and two-word sources in a target collision, candidate accepted only if it passes the meaning test and collides with nothing: 28 of 787 groups fixed, 589 stayed, 170 unjudgeable, 1046 worker calls. Reading the 28: about 6-8 are improvements (it \"Filled\"->riempito, tl \"Image\"->Imahe, hu \"Audio\"->Audió), the rest are worse (\"Fit\"->Fitxa in ca, \"Retry\"->Tilbagetræk in da, \"Fit\"->\"fit ist\" in de, \"Chill\"->چیلنج \"challenge\" in ur, \"Saving…\"->การประหยัด \"saving money\" in th). A non-colliding candidate is not a correct one, so the collision test bounds the damage it can do to the pack's consistency, not its correctness.",
    "conclusion": "No model pass improves these packs on any measurement taken so far. What worked was deterministic: the DATUM wordmark restore, the sr transliteration, and the kept-source-words rule as a gate rather than a fix."
   }
+ },
+ "transplant": {
+  "note": "A slot exists exactly where a product's own pack left that string English, and the other products' packs left the same strings English too: the hard strings are hard everywhere. Measured across all five products, cross-product transplant closes 34 of the 1,748 English slots the gate counts, so this is a one-off correction, not a source of packs.",
+  "entries": [
+   {
+    "locale": "ky",
+    "source": "Redo",
+    "value": "Кайра жасоо",
+    "transplanted_from": "forge",
+    "from_locale": "ky",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "ky",
+    "source": "Open",
+    "value": "Ачуу",
+    "transplanted_from": "forge",
+    "from_locale": "ky",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   }
+  ],
+  "total": 2
  }
 }

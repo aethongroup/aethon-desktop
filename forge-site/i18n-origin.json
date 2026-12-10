@@ -1,0 +1,129 @@
+{
+ "transplant": {
+  "note": "A slot exists exactly where a product's own pack left that string English, and the other products' packs left the same strings English too: the hard strings are hard everywhere. Measured across all five products, cross-product transplant closes 34 of the 1,748 English slots the gate counts, so this is a one-off correction, not a source of packs.",
+  "entries": [
+   {
+    "locale": "el",
+    "source": "Chat",
+    "value": "Συνομιλία",
+    "transplanted_from": "lucid",
+    "from_locale": "el-GR",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "hy",
+    "source": "Chat",
+    "value": "Զրույց",
+    "transplanted_from": "lucid",
+    "from_locale": "hy-AM",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "my",
+    "source": "Chat",
+    "value": "စကားစမြည်",
+    "transplanted_from": "lucid",
+    "from_locale": "my-MM",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "my",
+    "source": "Classic",
+    "value": "ဂန္ထဝင်",
+    "transplanted_from": "cortex",
+    "from_locale": "my",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "my",
+    "source": "Rounded",
+    "value": "လုံးဝန်းသော",
+    "transplanted_from": "prism",
+    "from_locale": "my",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "si",
+    "source": "Edit",
+    "value": "සංස්කරණය කරන්න",
+    "transplanted_from": "prism",
+    "from_locale": "si",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "sr",
+    "source": "Font",
+    "value": "Фонт",
+    "transplanted_from": "prism",
+    "from_locale": "sr",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "sr",
+    "source": "Desktop",
+    "value": "Десктоп",
+    "transplanted_from": "cortex",
+    "from_locale": "sr",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "sr",
+    "source": "Auto",
+    "value": "Аутоматски",
+    "transplanted_from": "lucid",
+    "from_locale": "sr-RS",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "sr",
+    "source": "Chat",
+    "value": "Разговор",
+    "transplanted_from": "lucid",
+    "from_locale": "sr-RS",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "ta",
+    "source": "Chat",
+    "value": "அரட்டை",
+    "transplanted_from": "lucid",
+    "from_locale": "ta-IN",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   }
+  ],
+  "total": 11
+ }
+}

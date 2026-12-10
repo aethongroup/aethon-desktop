@@ -244,7 +244,7 @@
  "Bento": "Bento",
  "Add a language switcher to the website (98 languages, machine translation, needs internet)": "Ավելացնել լեզվի փոխարկիչ կայքում (98 լեզու, մեքենայական թարգմանություն, անհրաժեշտ է ինտերնետ)",
  "Other languages are machine translated and need internet. English and Arabic are written by hand.": "Այլ լեզուները մեքենայական թարգմանված են և պահանջում են ինտերնետ։ Անգլերենը և արաբերենը գրված են ձեռքով։",
- "Chat": "Chat",
+ "Chat": "Զրույց",
  "Tell Forge what to do": "Ասեք Forge-ին, թե ինչ անել",
  "Write in plain English or Arabic. Forge does exactly what you say and tells you what it did. It never adds text you did not ask for without saying so.": "Գրեք պարզ անգլերենով կամ արաբերենով։ Forge-ը անում է հենց այն, ինչ ասում եք, և ասում է, թե ինչ է արել։ Այն երբեք չի ավելացնում տեքստ, որը դուք չեք խնդրել՝ առանց այդ մասին ասելու։",
  "e.g. change the title to My Shop, make it blue, add a pricing section with 3 plans": "օրինակ՝ փոխել վերնագիրը՝ My Shop, դարձնել այն կապույտ, ավելացնել գնացուցակի բաժին՝ 3 պլանով",
