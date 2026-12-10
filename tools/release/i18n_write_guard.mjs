@@ -8,7 +8,11 @@
  * every content-addressed tree that is stale and then re-runs the invariant, failing the run if the
  * tree still does not carry its own id.
  *
- * Usage: node tools/release/i18n_write_guard.mjs
+ * Restamp only the trees you wrote to: pass --only <tree> (repeatable). A stale tree you did not
+ * touch is reported and left alone, because another lane may be building from it right now and a
+ * restamp landing under a concurrent build is how one lane's rebase eats another's fix.
+ *
+ * Usage: node tools/release/i18n_write_guard.mjs --only prism/desk-src/app
  */
 import { execFileSync } from 'child_process';
 
@@ -17,6 +21,7 @@ const run = (args) => {
   catch (e) { return { ok: false, out: (e.stdout || '') + (e.stderr || '') }; }
 };
 
+const only = process.argv.slice(2).reduce((acc, a, i, arr) => (a === '--only' ? acc.concat(arr[i + 1]) : acc), []);
 const before = run(['tools/release/tree-carries-its-id.mjs']);
 if (before.ok) {
   console.log(before.out.trim().split('\n').slice(-1)[0]);
@@ -28,6 +33,10 @@ const dirs = { prism: 'prism/desk-src/app', lucid: 'lucid-web', cortex: 'cortex/
 for (const name of stale) {
   const src = dirs[name];
   if (!src) { console.log(`cannot restamp ${name}: no tree path known here`); continue; }
+  if (only.length && !only.some((o) => o === src || src.startsWith(o))) {
+    console.log(`finding, not a chore: ${name} (${src}) is stale and this run did not write to it - left alone for its owner`);
+    continue;
+  }
   const r = run(['tools/release/stamp-build.mjs', '--src', src]);
   console.log(r.out.trim().split('\n').slice(-1)[0]);
 }
