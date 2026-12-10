@@ -67,6 +67,9 @@ on:
         type: string
 permissions:
   contents: read
+  # The quarantine job at the end cancels the runs queued behind a feed state this run has already
+  # measured. Nothing else in this workflow writes anything outside the Pages project.
+  actions: write
 # Every writer of the datum-dl project shares one group: a release-triggered run, the freshness cron's
 # dispatch and a person can all ask for a deploy within the same minute, and two deploys racing the
 # same project is the 8 December shape (the second one replaced the first with a directory that had
@@ -137,13 +140,19 @@ jobs:
           # The run was green and the live feed never received the fields. A field this comparison cannot
           # see is a field that never ships, and the writer's own hash is the only thing that changes
           # exactly when the writing changes.
+          #
+          # `stale` is here for the same reason in the other direction: a quarantined row keeps its
+          # version, tag, url, size and sha256, so without it the comparison would call a quarantined feed
+          # identical to the live one and the mark would never deploy - and, once the asset came back,
+          # the row would keep saying stale forever because nothing else about it changed.
           strip() {
             jq -S '{ generator: (.generator // ""),
                      products: ((.products // {}) | to_entries
                        | map({product: .key,
                               platforms: ((.value.platforms // {}) | to_entries
                                 | map({os: .key, version: (.value.version // ""), tag: (.value.tag // ""),
-                                       url: (.value.url // ""), size: (.value.size // 0), sha256: (.value.sha256 // "")})
+                                       url: (.value.url // ""), size: (.value.size // 0), sha256: (.value.sha256 // ""),
+                                       stale: (.value.stale.reason // "")})
                                 | sort_by(.os))})
                        | sort_by(.product)) }' "$1";
           }
@@ -177,6 +186,10 @@ jobs:
     if: needs.decide.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      # Empty unless this generation quarantined a row: the generator exits 1 for that on purpose, after
+      # writing everything else, and the quarantine job at the end is what fails the run.
+      quarantined: ${{ steps.gen.outputs.quarantined }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -187,13 +200,33 @@ jobs:
           node-version: '22'
 
       - name: Generate the page and the feeds from the release feed
+        id: gen
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FEED_LINK_FAULT: ${{ inputs.link_fault }}
         run: |
-          set -euo pipefail
-          node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --check-links | tee /tmp/gen.txt
+          set -uo pipefail
+          # A row whose file is not there is quarantined, not fatal: the generator writes every other row
+          # and the redirects, marks the bad row stale at its last published value, and exits 1. So the
+          # exit code alone does not decide here - the marker does. A non-zero exit with no quarantined
+          # row in the marker is a failure in this step, where it belongs; a non-zero exit with rows
+          # continues, and the quarantine job at the end of the workflow fails the run naming them. On
+          # 2026-12-10 one row held every product's door for hours because the whole generation stopped
+          # here.
+          rc=0
+          node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --check-links --quarantine-out quarantine.json | tee /tmp/gen.txt || rc=$?
           grep -q "platform(s) resolved" /tmp/gen.txt || { echo "FAIL: the generator did not report"; exit 1; }
+          if [ "$rc" != "0" ]; then
+            Q=$(jq -c '[.rows[] | {key, verdict, detail, kept}]' quarantine.json 2>/dev/null || echo '')
+            if [ -z "$Q" ] || [ "$Q" = "[]" ]; then
+              echo "FAIL: the generator exited $rc and named no quarantined row, so this is not a quarantine and this generation is not publishable"
+              exit 1
+            fi
+            echo "QUARANTINE: the generator exited $rc with these row(s) quarantined: $Q"
+            echo "every other row was written and is publishable, so this generation deploys; this run fails at the end naming these rows"
+            echo "quarantined=$Q" >> "$GITHUB_OUTPUT"
+          fi
+          set -euo pipefail
           # A page with no links is not a page. Count what was emitted and refuse an empty result.
           LINKS=$(grep -o 'https://aethon-dl\.aethongroup\.workers\.dev/gh/[^"]*' downloads/index.html | sort -u | wc -l)
           echo "distinct download links on the page: $LINKS"
@@ -507,4 +540,54 @@ jobs:
             sleep 15
           done
           echo "FAIL: the site rebuild did not finish within ten minutes; the site may be a release behind"
+          exit 1
+
+  # A quarantined row is one product's problem, and it must not become everyone's - but it must not go
+  # quiet either. This job is the last thing the workflow does, after the deploy and after the site
+  # rebuild, for two reasons: the generation that quarantined the row is still worth publishing (every
+  # other row in it is fresh), and the run still has to end red with the row named.
+  #
+  # It also stops the queue. Measured 2026-12-10: three runs failed on one row and four more sat queued
+  # behind them, each of which would have measured the same feed state and failed the same way. One
+  # attempt per feed state is enough, so the runs still queued when this one finishes are cancelled and
+  # named. Nothing that has started is cancelled: it is already measuring.
+  quarantine:
+    needs: [decide, page, site]
+    if: always() && needs.page.outputs.quarantined != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: "One attempt per feed state: cancel what is still queued behind this one"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          total=0
+          for status in queued pending waiting; do
+            # pagination-cap-ok: this is a queue, not a history. A hundred queued runs of one workflow is
+            # already the defect this job exists to stop; the first page is the whole of it.
+            ids=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?status=${status}&per_page=50" \
+              --jq ".workflow_runs[] | select(.id != ${GITHUB_RUN_ID}) | .id" 2>/dev/null || true)
+            for id in $ids; do
+              if gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/cancel" >/dev/null 2>&1; then
+                echo "cancelled ${status} run ${id}"
+                total=$((total + 1))
+              else
+                echo "could not cancel ${status} run ${id}; it may have started, and leaving it is safer than guessing"
+              fi
+            done
+          done
+          echo "cancelled ${total} run(s) still queued behind this feed state"
+
+      - name: Fail, naming the quarantined rows
+        env:
+          Q: ${{ needs.page.outputs.quarantined }}
+        run: |
+          set -uo pipefail
+          echo "quarantined rows: $Q"
+          printf '%s' "$Q" | jq -r '.[] | "  \(.key): \(.verdict) (\(.detail)) kept \(.kept.version // "nothing, never published")"' || true
+          echo "FAIL: a feed row named a file that is not there, so this run is not green."
+          echo "      Everything else in the feed was generated and deployed, redirects included."
+          echo "      The quarantined row keeps its last published value and carries \"stale\" in the feed,"
+          echo "      with the reason and this run's id. Fix the asset or the row; the next run clears the mark."
           exit 1

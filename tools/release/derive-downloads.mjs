@@ -186,9 +186,23 @@ const PUBLIC_BASE = 'https://aethon-dl.aethongroup.workers.dev';
 // was 3,700 of the account's requests in a day. The first row of every run still goes through the
 // proxy, so a router that stops serving still fails the check instead of passing quietly.
 const DIRECT_BASE = 'https://github.com/';
-const directUrl = (u) => (typeof u === 'string' && u.startsWith(PUBLIC_BASE + '/gh/'))
-  ? DIRECT_BASE + u.slice((PUBLIC_BASE + '/gh/').length)
-  : u;
+// /gh/<owner>/<repo>/<tag>/<file> is our proxy's shape. The same bytes on github.com live under
+// /<owner>/<repo>/releases/download/<tag>/<file>, and until this was fixed here the mapping dropped
+// only the /gh prefix, which builds .../<repo>/<tag>/<file> - a 404 on every row in the feed.
+// That was 0342661e, at 14:29Z on 2026-12-10, and from the first run after it the link check failed
+// the whole generation naming forge/linux: its asset answers 206 through the proxy and 206 on
+// github.com at the right path, so the feed was never the problem, this instrument was. Every door in
+// the fleet stayed shut from 14:41Z on a row that was fine. An instrument that cannot look must never
+// be reported as a product defect, and a row it cannot reach must never be called a missing file.
+const directUrl = (u) => {
+  if (typeof u !== 'string' || !u.startsWith(PUBLIC_BASE + '/gh/')) return u;
+  const parts = u.slice((PUBLIC_BASE + '/gh/').length).split('/');
+  // Fewer than four segments is not the route's shape; leaving it alone lets the check answer for it
+  // rather than building a URL out of a guess.
+  if (parts.length < 4) return u;
+  const [owner, repo, ...rest] = parts;
+  return `${DIRECT_BASE}${owner}/${repo}/releases/download/${rest.join('/')}`;
+};
 const PRODUCTS = R.PRODUCTS;
 const PLATFORMS = R.PLATFORMS;
 const ALIASES = R.ALIASES;        // historical product keys, the worker's own table (sentrix -> ident)
@@ -572,6 +586,10 @@ function webLineFor(product) {
 // ---- outputs ------------------------------------------------------------------------------
 
 mkdirSync(OUT, { recursive: true });
+// Where a quarantined row is written down for the caller that has to fail the run. Outside the published
+// tree on purpose: a file in `downloads/` is deployed, and a stale quarantine list sitting on the public
+// site after the row recovered would be worse than no file at all.
+const QUARANTINE_OUT = String(arg('quarantine-out', join(OUT, '..', 'quarantine.json')));
 
 function bytes(n) {
   if (!n) return '';
@@ -581,6 +599,17 @@ function bytes(n) {
 function day(iso) {
   if (!iso) return '';
   return new Date(iso).toISOString().slice(0, 10);
+}
+// The sentence a person reads beside a quarantined row. The verdict is a machine word; the sentence says
+// what happened to the file and what the link is.
+function staleLine(s) {
+  const reason = String((s && s.reason) || '');
+  const why = reason.startsWith('missing: ')
+    ? `the file it names answers ${reason.slice('missing: '.length)}`
+    : (reason.startsWith('sha256: ')
+      ? 'the file at that link is not the file the release feed describes'
+      : reason);
+  return `Newest release unverified (${why}). This is the last build we published.`;
 }
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -626,7 +655,10 @@ function productSection(product) {
     // wrong, and an empty cell reads like a bug.
     const shown = r.version ? (/^\d+$/.test(r.version) ? r.tag : r.version) : (r.tag || 'no version');
     const macNote = (os === 'mac' || os === 'mac-intel') ? `<span class="macfirst">${esc(MAC_FIRST_OPEN)}</span>` : '';
-    return `<li><a href="${esc(r.url)}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}</li>`;
+    // A quarantined row is shown, not hidden: the build is real and downloadable, and the one thing this
+    // page must never do is present an unverified row as the newest thing we have.
+    const staleNote = r.stale ? `<span class="stale">${esc(staleLine(r.stale))}</span>` : '';
+    return `<li><a href="${esc(r.url)}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}${staleNote}</li>`;
   }).join('\n');
   return `<section><h2>${esc(label)}</h2>${any ? '' : '<p class="empty">No release published yet.</p>'}<ul>${items}</ul></section>`;
 }
@@ -637,7 +669,10 @@ const visible = Object.keys(PRODUCTS).filter((p) => !PRODUCTS[p].hidden && !UNLI
 const PROBE_PRODUCT = visible.find((p) => PAGE_PLATFORMS.some((os) => resolved[p][os] && resolved[p][os].ok)) || visible[0] || 'prism';
 const hidden = Object.keys(PRODUCTS).filter((p) => PRODUCTS[p].hidden && !UNLISTED.has(p));
 
-const html = `<!doctype html>
+// Rendered after the link check, not before it: the page has to say that a row is quarantined, and the
+// quarantine happens in the check below. A function for that reason - the page used to be rendered from
+// rows that had not been checked yet.
+const renderPage = () => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -664,6 +699,7 @@ a:hover{border-color:#3d4457;background:#10131a}
 li.none{padding:9px 13px;border:1px dashed #232734;border-radius:10px;min-width:210px;color:#6f7688}
 li.none .os{color:#6f7688}
 .why{display:block;font-size:12px}
+.stale{display:block;margin-top:6px;font-size:12px;line-height:1.45;color:#fca5a5}
 footer{margin-top:44px;color:#5b6172;font-size:12px}
 footer a{display:inline;border:0;padding:0;color:#8f95a6;min-width:0}
 /* This page is static and every link on it points at the router. If the router stops answering the
@@ -710,8 +746,52 @@ ${hidden.length ? `<section><h2>Reachable, not advertised</h2><ul>${hidden.map((
 </body>
 </html>
 `;
+// ---- one bad row must not freeze every door --------------------------------------------------
+// 2026-12-10, from 14:41Z: one row's asset answered 404 and every downloads-page run stopped at the
+// link check before writing anything. The feed is one document per product plus one redirect table for
+// all of them, so one row's defect held every product's door at its old version for hours -
+// /latest/prism/web answered the old tag while the worker's feed already named the new one.
+// Fail-closed was the right direction and the wrong scope.
+//
+// So a row whose claim does not match the bytes at its URL is quarantined instead of stopping the
+// generation: it keeps the value it last published, it carries `stale` saying why and which run found
+// it, everything else regenerates and deploys, and the run still fails naming the row. A row that names
+// a file that is not there is never published as fresh - the value kept is not a guess, it is the last
+// thing that was true, and the row says out loud that it is old.
+const quarantined = [];
+const RUN_ID = process.env.GITHUB_RUN_ID || null;
+function quarantine(product, os, verdict, detail, url) {
+  const prevRow = ((previousFeed && previousFeed.products && previousFeed.products[product]
+    && previousFeed.products[product].platforms) || {})[os] || null;
+  const foundBy = { run: RUN_ID, commit: COMMIT, generator: GENERATOR };
+  const entry = { product, os, verdict, detail, url, foundBy, at: NOW, kept: null };
+  if (prevRow && prevRow.version) {
+    // The last value published for this row, carried verbatim, plus the mark. Verbatim matters: this
+    // row is what the live feed already says, so a generation that quarantines it publishes exactly
+    // what is there today and nothing about it is invented here.
+    resolved[product][os] = Object.assign({ ok: true }, prevRow, {
+      stale: {
+        reason: `${verdict}: ${detail}`,
+        foundBy,
+        at: NOW,
+        keptFrom: { version: prevRow.version, tag: prevRow.tag, checkedAt: prevRow.checkedAt || null }
+      }
+    });
+    entry.kept = { version: prevRow.version, tag: prevRow.tag };
+    console.error(`QUARANTINE ${product}/${os}: ${verdict} (${detail}) - keeping ${prevRow.version} (${prevRow.tag}), the last value that was published, and marking the row stale`);
+  } else {
+    // Nothing was ever published for this row, so there is nothing true to keep. It is not written at
+    // all: a feed row naming a file that is not there is worse than a missing row, and the page already
+    // knows how to say "no build published".
+    resolved[product][os] = { ok: false, why: 'quarantined', detail, url };
+    console.error(`QUARANTINE ${product}/${os}: ${verdict} (${detail}) - nothing was ever published for this row, so it is not written at all`);
+  }
+  quarantined.push(entry);
+  return entry;
+}
+
 // The link check runs before anything is written, so a row that disagrees with the bytes at its URL
-// stops the feed being written rather than being recorded and shipped.
+// is quarantined before it can be recorded as fresh.
 if (CHECK_LINKS) {
   // Two different things used to share one verdict here, and the deploy went red on the wrong one.
   // A fetch that failed (timeout, connection reset, 5xx, 429) says nothing about the feed: the row may
@@ -826,15 +906,19 @@ if (CHECK_LINKS) {
       if (/^HTTP 404 from the download route/.test(detail)) {
         console.error(`FAIL: the release lists the file and the download route still answers 404 after ${ATTEMPTS} attempts. The row is right and the route is wrong; the two disagree about ${url}`);
       }
-      process.exit(1);
+      quarantine(product, os, 'missing', detail, url);
+      continue;
     }
     if (verdict === 'ok') {
       row.checkedAt = new Date().toISOString();
       row.checkedSha256 = gotSha;
       if (row.sha256 && gotSha && row.sha256 !== gotSha) {
         console.log(`MISMATCH ${product}/${os} the row states sha256 ${row.sha256} and the bytes at its URL hash to ${gotSha}: ${url}`);
-        console.error(`FAIL: the feed row ${product}/${os} disagrees with the file it names. The row is a claim; the fetch is the confirmation, and they differ.`);
-        process.exit(1);
+        console.error(`FAIL: the feed row ${product}/${os} disagrees with the file it names. The row is a claim; the fetch is the confirmation, and they differ. It is quarantined, not published as fresh.`);
+        // Same defect class as a 404 and the same blast radius: a row whose hash does not describe the
+        // bytes at its URL must not ship, and must not stop the other products from shipping.
+        quarantine(product, os, 'sha256', `the row states ${row.sha256} and the bytes hash to ${gotSha}`, url);
+        continue;
       }
     }
     if (verdict === 'unfetchable') {
@@ -842,7 +926,7 @@ if (CHECK_LINKS) {
       console.log(`UNFETCHABLE ${product}/${os} could not be fetched after ${ATTEMPTS} attempts: ${detail} ${url}`);
     }
   }
-  console.log(`link check: ${checked} row(s) checked, ${retried} transient retry(ies), ${mismatch} mismatch(es), ${unfetchable} could not be fetched`);
+  console.log(`link check: ${checked} row(s) checked, ${retried} transient retry(ies), ${mismatch} mismatch(es), ${quarantined.length} quarantined, ${unfetchable} could not be fetched`);
   if (unfetchable) {
     console.error(`FAIL: ${unfetchable} feed row(s) could not be fetched after ${ATTEMPTS} attempts. A row nobody could check is not a row that checked out.`);
     process.exit(1);
@@ -850,7 +934,7 @@ if (CHECK_LINKS) {
   console.log('every generated link resolves 200');
 }
 
-writeFileSync(join(OUT, 'index.html'), html);
+writeFileSync(join(OUT, 'index.html'), renderPage());
 
 // The update feeds: the same body the worker returns, so an app that reads either gets one answer.
 const versionDir = join(OUT, 'version');
@@ -890,6 +974,10 @@ for (const product of Object.keys(PRODUCTS)) {
         platforms[os].checkedAt = prevRow.checkedAt;
         platforms[os].checkedSha256 = prevRow.checkedSha256 === undefined ? null : prevRow.checkedSha256;
       }
+      // A quarantined row says so in the feed itself: which verdict, what it found, and which run found
+      // it. Without this the row would be indistinguishable from a fresh one that happens to be a
+      // version behind, which is the reading that costs someone an afternoon.
+      if (r.stale) platforms[os].stale = r.stale;
       if (r.compare) platforms[os].compare = r.compare;
       if (os === 'web') {
         platforms[os].build = r.build === undefined ? null : r.build;
@@ -964,6 +1052,10 @@ if (previousFeed && previousFeed.products) {
         // move, the next generation had nothing to record, and this guard failed the run on both.
         // It is still a drop in the one case the field exists for: the bytes moved under one tag and the
         // generation did not record it.
+        // `stale` is a state, not a fact about the row: it is written by the run that found the row's
+        // file missing, and it is gone the first time a run finds the row good again. Its absence is the
+        // row saying "fresh", which is the whole point of the mark, so it is not a dropped field.
+        if (field === 'stale') continue;
         if (field === 'assetChanged') {
           const movedUnderOneTag = prevRow && nextRow && prevRow.sha256 && nextRow.sha256
             && prevRow.sha256 !== nextRow.sha256 && prevRow.tag && nextRow.tag && prevRow.tag === nextRow.tag;
@@ -1233,7 +1325,7 @@ for (const product of visible) {
   for (const os of PAGE_PLATFORMS) {
     const r = resolved[product][os];
     if (!r) continue;
-    if (r.ok) { resolvedCount++; summary.push(`${product}/${os}: ${r.version} ${r.file} (${r.tag})`); }
+    if (r.ok) { resolvedCount++; summary.push(`${product}/${os}: ${r.version} ${r.file} (${r.tag})${r.stale ? ' STALE, KEPT FROM THE LAST PUBLISHED ROW' : ''}`); }
     else if (r.why === 'no_asset') { missing++; summary.push(`${product}/${os}: NO BUILD PUBLISHED`); }
   }
 }
@@ -1245,3 +1337,20 @@ if (orderReport) {
 }
 console.log(`\n${resolvedCount} platform(s) resolved, ${missing} declared-but-unpublished, ${shaFiles} checksum(s) published, ${Object.keys(PRODUCTS).length} products`);
 
+// ---- the run still fails, and it fails naming the row ------------------------------------------
+// Everything above was written, redirects included, so the rest of the fleet's doors move. This is the
+// last thing the generator does, after every file is on disk, because a caller that deploys what this run
+// produced must be able to: the exit code says "one row is not fresh", not "nothing here is publishable".
+// A row that names a missing file is never published as fresh, and a run that found one never goes green.
+if (quarantined.length) {
+  const rows = quarantined.map((q) => ({ ...q, key: `${q.product}/${q.os}` }));
+  writeFileSync(QUARANTINE_OUT, JSON.stringify({ generated, run: RUN_ID, commit: COMMIT, generator: GENERATOR, rows }, null, 2) + '\n');
+  console.error(`\nFAIL: ${rows.length} feed row(s) quarantined: ${rows.map((q) => q.key).join(', ')}`);
+  for (const q of rows) {
+    console.error(`      ${q.key}: ${q.verdict} (${q.detail}) at ${q.url}`);
+    console.error(`      kept ${q.kept ? `${q.kept.version} (${q.kept.tag}), the last published value, marked stale` : 'nothing, because no value was ever published for this row; the row is not written'}`);
+  }
+  console.error('      Every other row in this generation was written and is publishable, redirects included.');
+  console.error(`      The rows carry "stale" in the feed; the list this run wrote is ${QUARANTINE_OUT}.`);
+  process.exit(1);
+}
