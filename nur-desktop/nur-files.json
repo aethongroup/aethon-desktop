@@ -1,0 +1,1588 @@
+{
+ "files": [
+  {
+   "path": "404.html",
+   "bytes": 793,
+   "sha256": "d6f8b6b77135485854efa551a971abe5525d49260ba36d4363f24d2ef6cc212b"
+  },
+  {
+   "path": "adhkar-ui.js",
+   "bytes": 4863,
+   "sha256": "83544038aa19edb22158bc6f6d2452fa586af22a9bd837f92a9fab2cfcdfe274"
+  },
+  {
+   "path": "app.css",
+   "bytes": 82182,
+   "sha256": "4c1ed1ca524a6ff841bb3a67354b6b31efa8b28c1d626c0739b0225316e3fd54"
+  },
+  {
+   "path": "app.js",
+   "bytes": 114756,
+   "sha256": "19b7236e0a007eea70b70c3d98fa28a630969a83d41917b6f2619a9512e6e824"
+  },
+  {
+   "path": "data/adhkar.js",
+   "bytes": 79526,
+   "sha256": "74f97bdaaeeae0b46ae23d6d8d57645d716b3f96d0ee8ab5046bfd2e8e92b550"
+  },
+  {
+   "path": "data/fill.json",
+   "bytes": 12015,
+   "sha256": "51c0e79a8e20b24d645b9b732c7b4c40d7805063f99710b895cd39f8c474b8bb"
+  },
+  {
+   "path": "data/hadith-books.json",
+   "bytes": 43571,
+   "sha256": "4d52b7eb7255c966767ad080a1ab405269e5d01b28404355702da4adc3bf6b89"
+  },
+  {
+   "path": "data/hadith.js",
+   "bytes": 428738,
+   "sha256": "c954c0e80567c711ce2a0e711d7780b06ff508da676b6a4375babcb7af5eb923"
+  },
+  {
+   "path": "data/hd/abudawud.json.gz",
+   "bytes": 956276,
+   "sha256": "283e1dffa3b52b1e98fd1a60537db1bb88708cf770a266582c7be98b0d67b5d4"
+  },
+  {
+   "path": "data/hd/bukhari.json.gz",
+   "bytes": 1489722,
+   "sha256": "9797c947cfb4979527082f11dadde467e4e7c2e336e8041cd3c55035feb7cb3c"
+  },
+  {
+   "path": "data/hd/head.json.gz",
+   "bytes": 92667,
+   "sha256": "782eece9967f1f009509302c80f0df150012a389af5238410f1f7c289b9e0f8a"
+  },
+  {
+   "path": "data/hd/ibnmajah.json.gz",
+   "bytes": 661387,
+   "sha256": "9951a1d8575abc22b512e4da409f30ad0bbca6559a2e4bdc7ddaf413ddec936f"
+  },
+  {
+   "path": "data/hd/malik.json.gz",
+   "bytes": 302554,
+   "sha256": "6b9c0ac080c23f2479dc5261bc9a0da230169f419dd1f024dcbbd6ace180d397"
+  },
+  {
+   "path": "data/hd/manifest.json",
+   "bytes": 929,
+   "sha256": "15636fd1d2a989008756ab50a09bbc213028d156fbaaf20f2dc01f3ce9d4d3ee"
+  },
+  {
+   "path": "data/hd/muslim.json.gz",
+   "bytes": 1177310,
+   "sha256": "adde79690712b80a74d4d18c1bf5fc80fb34d1ada079d7389d677873473309ca"
+  },
+  {
+   "path": "data/hd/nasai.json.gz",
+   "bytes": 802050,
+   "sha256": "db3f18cbafd23f9ba6050956ba5024b35d59d465df278185f8477131d7f8b3b5"
+  },
+  {
+   "path": "data/hd/tirmidhi.json.gz",
+   "bytes": 923158,
+   "sha256": "7d235a844f1bf39e4d3c6b31a612b8fdae5f4538c54cb6db1b685ff2c5fab911"
+  },
+  {
+   "path": "data/index.js",
+   "bytes": 72235,
+   "sha256": "1ffac7e1daa783785a3f7fa8498eae4ab817c75328aa67fb37de8220569b1638"
+  },
+  {
+   "path": "data/mushaf/basmala.js",
+   "bytes": 208,
+   "sha256": "8692981a8c91601a5a84a17be9fe5cab572b67aaffc6190e4f2200f68163713a"
+  },
+  {
+   "path": "data/mushaf/p-01.js",
+   "bytes": 216056,
+   "sha256": "fc805f52761ccf99620188d32c1e7b4b363fb448dd05b34f19355e754840e982"
+  },
+  {
+   "path": "data/mushaf/p-02.js",
+   "bytes": 217979,
+   "sha256": "eb895f36959a6d5b911ae001d3e8bf447a77d5b9b5773b85e55cdf5151f57136"
+  },
+  {
+   "path": "data/mushaf/p-03.js",
+   "bytes": 221532,
+   "sha256": "7cd6345f43c7c2dc7b9d3b73304b9fac0ba3092ad0788086cc8a4894d3da529c"
+  },
+  {
+   "path": "data/mushaf/p-04.js",
+   "bytes": 214427,
+   "sha256": "3935fd2648047c6dc9451d05b6bc3b11f386ff930ebd972c496ab0ee7a150887"
+  },
+  {
+   "path": "data/mushaf/p-05.js",
+   "bytes": 218368,
+   "sha256": "2ee1956ce42031a461b59eabb524263b39f3df08dc0e0f2af58496a5450b2030"
+  },
+  {
+   "path": "data/mushaf/p-06.js",
+   "bytes": 214327,
+   "sha256": "6cad9d32241b03b46b967851763e9c6997a81ced011addc3f79c83b6ff3df0fd"
+  },
+  {
+   "path": "data/mushaf/p-07.js",
+   "bytes": 213786,
+   "sha256": "487bd00e714e8db1a66cccfbe8ddfbcf8763f8561d37dec6dd8454997128ad3e"
+  },
+  {
+   "path": "data/mushaf/p-08.js",
+   "bytes": 216718,
+   "sha256": "55a28ea29a4322a8ed0ffa968ad9716ca007d3f9968141001342ae047d8d52c9"
+  },
+  {
+   "path": "data/mushaf/p-09.js",
+   "bytes": 221362,
+   "sha256": "b74b1b46cfc66af1c3e30e2029ded736b71a0949f589468a0c55517bc78c8853"
+  },
+  {
+   "path": "data/mushaf/p-10.js",
+   "bytes": 221647,
+   "sha256": "c83073260a740a2a67af22b67280cf2cb51425fe13146a899c910b5f340d3147"
+  },
+  {
+   "path": "data/mushaf/p-11.js",
+   "bytes": 226249,
+   "sha256": "3d95fcf7d2634f6467bf298d00a1b03e83ccaf047eb2ee7365f98bca11bd1aed"
+  },
+  {
+   "path": "data/mushaf/p-12.js",
+   "bytes": 205626,
+   "sha256": "5c2518ffcab5d86fdec9975f3a2b26faeb97b04a25b859ae982ae1ede5b57e33"
+  },
+  {
+   "path": "data/mushaf/p-13.js",
+   "bytes": 8779,
+   "sha256": "8dbc605780609c2f629b7d951ddc29e9cabf3c382942627375b2b123b3783a40"
+  },
+  {
+   "path": "data/prophet-refs.json",
+   "bytes": 4269,
+   "sha256": "5726f222f4df1e1c679fb261d52cd0c65eb3964e402047670c6c75252225dd4f"
+  },
+  {
+   "path": "data/q/q-001.js",
+   "bytes": 1283,
+   "sha256": "b4a3f21c12b33eafa66506724777cd14b53da102a60bde8f2df3a95365af76ed"
+  },
+  {
+   "path": "data/q/q-002.js",
+   "bytes": 182100,
+   "sha256": "7aa8cd30be7548b9d15707efba70d7f6415cadd22c453bf1d16782afa5c27c02"
+  },
+  {
+   "path": "data/q/q-003.js",
+   "bytes": 104835,
+   "sha256": "6665a128dd8e9f6b45a5d20b04e6c31d092d65e84f787d6629ea62d18b3945cb"
+  },
+  {
+   "path": "data/q/q-004.js",
+   "bytes": 111343,
+   "sha256": "bd2fbe47d4922d27cbe90842f710bc6ca1d675c5566b8fef76a8f6276a6ffd51"
+  },
+  {
+   "path": "data/q/q-005.js",
+   "bytes": 83260,
+   "sha256": "f98bcf57f451d46b600fced47ec52620e1117d17bdba772ab9499d8bde7f1270"
+  },
+  {
+   "path": "data/q/q-006.js",
+   "bytes": 90598,
+   "sha256": "a6e95a59d49641351588fe9404f18c474b43ca3c5006c1517869230900dde762"
+  },
+  {
+   "path": "data/q/q-007.js",
+   "bytes": 100984,
+   "sha256": "02403db4d0a8172fea422171a23508c05e321078fde1658fa1d46bf791569e49"
+  },
+  {
+   "path": "data/q/q-008.js",
+   "bytes": 37844,
+   "sha256": "8a33c60a59c68c8789a3cf6d83a3634b2e6fabdc442e3bae64c36a7efff77525"
+  },
+  {
+   "path": "data/q/q-009.js",
+   "bytes": 76954,
+   "sha256": "6dc6d5d48c5c55668e19b8f08e1c5c75ec5f7f86d72214f47e2e0ce40019dceb"
+  },
+  {
+   "path": "data/q/q-010.js",
+   "bytes": 53208,
+   "sha256": "c93763b27879f071f9e6ba69859b4f5db0d1244fce1326d086673b4d1472db17"
+  },
+  {
+   "path": "data/q/q-011.js",
+   "bytes": 56494,
+   "sha256": "8a7378962e126507b671333ca222b139c80edb74ce0bab99496148c72b382c82"
+  },
+  {
+   "path": "data/q/q-012.js",
+   "bytes": 51941,
+   "sha256": "581eef8a93b59ec44283c3032bc6cd96a91a2d54ae3e2942b5200adad2160178"
+  },
+  {
+   "path": "data/q/q-013.js",
+   "bytes": 25298,
+   "sha256": "db1cb087fe6521563d18cfae87a321b25e093f38cddabe4f757110d3dab80bab"
+  },
+  {
+   "path": "data/q/q-014.js",
+   "bytes": 24954,
+   "sha256": "cb529f680d7cbbfafaf9f60be4ffb79eaaab6a70a062cdbb4a087f078d74be14"
+  },
+  {
+   "path": "data/q/q-015.js",
+   "bytes": 21780,
+   "sha256": "f4fdec0a5dad7a382ee15422e195549f145d69dbc9f9c65edc3249591df2fabb"
+  },
+  {
+   "path": "data/q/q-016.js",
+   "bytes": 55714,
+   "sha256": "dd6f4b18446af4db547393459b27b5a2590bbb94ce129588e18b29da210cf470"
+  },
+  {
+   "path": "data/q/q-017.js",
+   "bytes": 47597,
+   "sha256": "47dab7750b4cd5314f2c049735c7f5c67130bd3b4796fd3293b377d0915099ab"
+  },
+  {
+   "path": "data/q/q-018.js",
+   "bytes": 47693,
+   "sha256": "a49923d7b19c91d7eacde40708533770dfe8b770cfbbb975d89178626597dcac"
+  },
+  {
+   "path": "data/q/q-019.js",
+   "bytes": 29505,
+   "sha256": "5989cedc94becdc4fa32aaee95a43e934d5030bd16fa75f723d38eab5c4e5186"
+  },
+  {
+   "path": "data/q/q-020.js",
+   "bytes": 40927,
+   "sha256": "91c8dc69249e78c3652ad46f91c26d1dcba5d19255645a847c68c69168434e06"
+  },
+  {
+   "path": "data/q/q-021.js",
+   "bytes": 36621,
+   "sha256": "87ef88d14042ef95c25e33ee5e3b83dc6a245034caabb40ccd2def9564eb4ee5"
+  },
+  {
+   "path": "data/q/q-022.js",
+   "bytes": 37690,
+   "sha256": "b42f4505f5ffa3da8eac6efeb3a4e1de1a4011304b1adde1411571655e858fb5"
+  },
+  {
+   "path": "data/q/q-023.js",
+   "bytes": 32632,
+   "sha256": "620914c336e64cf6dbbb6958d6a91cf16c36394695b812abcb687e5bf28a4050"
+  },
+  {
+   "path": "data/q/q-024.js",
+   "bytes": 39626,
+   "sha256": "c250f134d52ed09a6f473234ebeec311640f4f2476cfe003e44731c68f33ec39"
+  },
+  {
+   "path": "data/q/q-025.js",
+   "bytes": 27758,
+   "sha256": "56c87c616d71e826489f07326a565c8c28f951b8c9a5fb4b9cade3f3a6f2ed2f"
+  },
+  {
+   "path": "data/q/q-026.js",
+   "bytes": 42651,
+   "sha256": "761b545c138939a516b1d2b2272a72ff9b68ae51c7cda0e7e8b99b057e207631"
+  },
+  {
+   "path": "data/q/q-027.js",
+   "bytes": 34724,
+   "sha256": "f771655d512f016c796f75e9957f2c4bd30da8e43d4e5ed6c91913a78fd62aba"
+  },
+  {
+   "path": "data/q/q-028.js",
+   "bytes": 41966,
+   "sha256": "7b9a75fc816e3e5fe685bc828bcb501ed7b5bbe5ea373dfe8bde5c0732a32e6a"
+  },
+  {
+   "path": "data/q/q-029.js",
+   "bytes": 30032,
+   "sha256": "79d6dbae7816e1399a5d5348c4def2860be7f37222d891524007f8841bd5ab12"
+  },
+  {
+   "path": "data/q/q-030.js",
+   "bytes": 24711,
+   "sha256": "772c16e0aa140cf3afc39ab23bba916c179fa2e6468df8626c2e953875cd7253"
+  },
+  {
+   "path": "data/q/q-031.js",
+   "bytes": 15567,
+   "sha256": "6a14d860a99b2b07606824b3273a9cac66a22ad4ce901d30b3025e0a242a2a0c"
+  },
+  {
+   "path": "data/q/q-032.js",
+   "bytes": 11260,
+   "sha256": "f8ebda2f8003d9ccbe26d7602d9477c3ed478705b2c8f0ae1268451f813bee34"
+  },
+  {
+   "path": "data/q/q-033.js",
+   "bytes": 39602,
+   "sha256": "b7ecc7cc5e0941d090fcb984483aeb413b10a74882f7683705a5480369dc4a48"
+  },
+  {
+   "path": "data/q/q-034.js",
+   "bytes": 25725,
+   "sha256": "53258f9482ec5181313fe6fdf68b8dad5306ee5aa887d04ef1b8f8b15fa7dfc5"
+  },
+  {
+   "path": "data/q/q-035.js",
+   "bytes": 22776,
+   "sha256": "cdc938f9a8a765ed248208563a7b6e9f82dfda1125ac2b3385df41ef33808e67"
+  },
+  {
+   "path": "data/q/q-036.js",
+   "bytes": 22420,
+   "sha256": "b9b3408865970d05d300fc533153a88cf436da4db9ee8c98676e661c88a06291"
+  },
+  {
+   "path": "data/q/q-037.js",
+   "bytes": 30438,
+   "sha256": "311284a1d59b0c78547c1c799cccb5f3afad2e8bd1da3b2224cc80bac63ab58a"
+  },
+  {
+   "path": "data/q/q-038.js",
+   "bytes": 23486,
+   "sha256": "09b36e3061caa98c9142a981f9c58d4b89eb87001a5e24333a63ad75dce9cecd"
+  },
+  {
+   "path": "data/q/q-039.js",
+   "bytes": 34580,
+   "sha256": "57aa6cef64d27b38a848ad03515c947e4cb57d8f2676ceeaee29ff96a540d73d"
+  },
+  {
+   "path": "data/q/q-040.js",
+   "bytes": 36314,
+   "sha256": "90e246a0cde5ab67fcbf2ed3175bc31c35714109e103d967f279867d2a2a2604"
+  },
+  {
+   "path": "data/q/q-041.js",
+   "bytes": 24211,
+   "sha256": "367c7bb8db7a36425302ec074f0ea21931459550ecc924170838da8cf94836fb"
+  },
+  {
+   "path": "data/q/q-042.js",
+   "bytes": 25093,
+   "sha256": "8099f37a9624c347431d8432a5f99abcf312b95359a6d05108f2424a607eed32"
+  },
+  {
+   "path": "data/q/q-043.js",
+   "bytes": 26745,
+   "sha256": "7b0049c05e4ed325a14ab0cc4041a61935bc07ce15f4bfdbfca21f28d35b7eaa"
+  },
+  {
+   "path": "data/q/q-044.js",
+   "bytes": 11472,
+   "sha256": "b07f6d7ad15ac3b0a78c73ac0b552bc14a94b0279832ee2718edf81b56ef6e8a"
+  },
+  {
+   "path": "data/q/q-045.js",
+   "bytes": 14891,
+   "sha256": "5780281915bc9ad2703eeae0fb1366a623892d786ffa1a0de2b4ced12d3e4251"
+  },
+  {
+   "path": "data/q/q-046.js",
+   "bytes": 19106,
+   "sha256": "2690a6e84128ac49472fb229916a6aa5dafed21382f8640918183679e1f1e8bb"
+  },
+  {
+   "path": "data/q/q-047.js",
+   "bytes": 17135,
+   "sha256": "4b21e24bf53c20cb727b9409925986383d8bafa918db69dfb5bf792aa5f0d075"
+  },
+  {
+   "path": "data/q/q-048.js",
+   "bytes": 17517,
+   "sha256": "fb472bae4d3596ce6e47f172b8cbd61ac0eebff7e201d3daa48c732efee072d7"
+  },
+  {
+   "path": "data/q/q-049.js",
+   "bytes": 10525,
+   "sha256": "dbeb86e8c6ab0641b92bb34ca010d0f0eda8d5d2a1a0bda9451518e7e52aa548"
+  },
+  {
+   "path": "data/q/q-050.js",
+   "bytes": 11503,
+   "sha256": "6ded0a306312806423c84abc73504f9c6f1173d8c2ce3b841e24b7719e3c99ac"
+  },
+  {
+   "path": "data/q/q-051.js",
+   "bytes": 11987,
+   "sha256": "1568adc8bab2dbb5c553dd6a2d0be2fc83bb2b6f4ede362adb6549283e50311d"
+  },
+  {
+   "path": "data/q/q-052.js",
+   "bytes": 10441,
+   "sha256": "f1d8defdde2d567c8108d93e7ba1be56ecbf6dd72d1dd8a256249b89fe4d6747"
+  },
+  {
+   "path": "data/q/q-053.js",
+   "bytes": 11460,
+   "sha256": "a41082084c072dfec178ce27be10188f376d0c688d14c6fff778b31c2de94b2c"
+  },
+  {
+   "path": "data/q/q-054.js",
+   "bytes": 11649,
+   "sha256": "b4c36094b5d8fdd38b93cd9acadf31a725ba74684464e51b1ad6472f8bcb44fb"
+  },
+  {
+   "path": "data/q/q-055.js",
+   "bytes": 13017,
+   "sha256": "da26c64c58071428b5e0b267df7268b5ed6443990b13bca11b1d866df14183d0"
+  },
+  {
+   "path": "data/q/q-056.js",
+   "bytes": 14060,
+   "sha256": "8a899b44aae2f976f79713ad83d3386c6d27a4681acccdbdb69f1accabad5cf9"
+  },
+  {
+   "path": "data/q/q-057.js",
+   "bytes": 17649,
+   "sha256": "5ad622281fe04591d8ec7a0fae37c3714e76cd5088043e012acda65509475edb"
+  },
+  {
+   "path": "data/q/q-058.js",
+   "bytes": 14231,
+   "sha256": "001a232fced3d78046ee527924035908ed90e9ebdcbff9b13f0dcaff10308372"
+  },
+  {
+   "path": "data/q/q-059.js",
+   "bytes": 13697,
+   "sha256": "4afb75338943b0021d532276785f6afa0c7b67c2bb709d60470da36bc7db609f"
+  },
+  {
+   "path": "data/q/q-060.js",
+   "bytes": 10789,
+   "sha256": "9f2eddba28782d5f8e0434791f7cd6290b7fa821889bdefd44ebaff5217ecc49"
+  },
+  {
+   "path": "data/q/q-061.js",
+   "bytes": 6700,
+   "sha256": "b9eb390c0c7dccc971fe5a6d691a1bc993e4c2392f47f51f6134a1fe6f53eff1"
+  },
+  {
+   "path": "data/q/q-062.js",
+   "bytes": 5302,
+   "sha256": "ca383c3aaf7eebe9a29704d6bd6d1dfe237d520f42e62dbbd23c0cdd333aea27"
+  },
+  {
+   "path": "data/q/q-063.js",
+   "bytes": 5703,
+   "sha256": "c8556793545c5b75d9a848f8f4a0f4a4947054523c1e0341b41f9db313f7ba63"
+  },
+  {
+   "path": "data/q/q-064.js",
+   "bytes": 7790,
+   "sha256": "1bd691417ec5130303a6c609d20beaed36ab47d5f64ee0839d840bb588f29e71"
+  },
+  {
+   "path": "data/q/q-065.js",
+   "bytes": 8663,
+   "sha256": "6266e2304a500ab9da975ced8dba7811a21bb87b31190e5b4f717751e30318eb"
+  },
+  {
+   "path": "data/q/q-066.js",
+   "bytes": 7650,
+   "sha256": "b26ca37ee91830cb3b496f72e174af4f045174b5a8deb9c1668764f14c6ccace"
+  },
+  {
+   "path": "data/q/q-067.js",
+   "bytes": 9893,
+   "sha256": "c9eef4d6e59a0b2a2f4aa1e7c92d2d6e5fbcceb6a09472e7ae79332826fb40f6"
+  },
+  {
+   "path": "data/q/q-068.js",
+   "bytes": 10188,
+   "sha256": "8f9b24f359099a2c7d31b727153c19cc26c8ebbb603ea7964ece8b8e4b419038"
+  },
+  {
+   "path": "data/q/q-069.js",
+   "bytes": 8975,
+   "sha256": "d1b3d3b0dabf1c12e6c3e9eef9468cd29d2bdc6649c47186cbfd86bdeaa287f3"
+  },
+  {
+   "path": "data/q/q-070.js",
+   "bytes": 7602,
+   "sha256": "a7877cc824b56497ca74a2b9cf48043cfc619eabd1cb11bfd13cc01506c35966"
+  },
+  {
+   "path": "data/q/q-071.js",
+   "bytes": 7155,
+   "sha256": "ecb403e0472ea5c588e813b0285d4098fa6fd3adbf5e421ae67ccc5b36cb8e2b"
+  },
+  {
+   "path": "data/q/q-072.js",
+   "bytes": 8527,
+   "sha256": "67ece2407d4ee8152173df96a07a3bc434d62e434eb71a0334fdeac02784a021"
+  },
+  {
+   "path": "data/q/q-073.js",
+   "bytes": 6369,
+   "sha256": "fe9267d4f9f47b3712a4097e05cfa8c96b11d251311502928dc13462fa4004ca"
+  },
+  {
+   "path": "data/q/q-074.js",
+   "bytes": 8650,
+   "sha256": "fc0dee7c62ab63dbb8ca77d531553a95c01a13f3abd9df500036848380b4a93b"
+  },
+  {
+   "path": "data/q/q-075.js",
+   "bytes": 5823,
+   "sha256": "16919a5cbdf32a87023d3e547aabb8a14a4612ba88355bbfca828445a79d14ee"
+  },
+  {
+   "path": "data/q/q-076.js",
+   "bytes": 8158,
+   "sha256": "24e6a0e0518269a69bbe482ba583aa5761d33076a994cafd50b0145cee46dfc8"
+  },
+  {
+   "path": "data/q/q-077.js",
+   "bytes": 6941,
+   "sha256": "6305b5c7790bdef5f6284533f583a4ded8ebfb3d0ae29aae530d33ccaca986b6"
+  },
+  {
+   "path": "data/q/q-078.js",
+   "bytes": 6321,
+   "sha256": "fce10ef6a078798479c9f7dca80ae07dad21f2d15e99e045b4aadc0de60b37e9"
+  },
+  {
+   "path": "data/q/q-079.js",
+   "bytes": 6731,
+   "sha256": "c4bc1fa81b3f5d509d6671222aae4560c3042c47bf48850eac74387b73e9fe6c"
+  },
+  {
+   "path": "data/q/q-080.js",
+   "bytes": 5197,
+   "sha256": "a49ef3bd4e6fcc8c048faa2f220423799d0038844a98329520dfe4fe1a397b30"
+  },
+  {
+   "path": "data/q/q-081.js",
+   "bytes": 3872,
+   "sha256": "e56d889c08abc731b4977fbd244f032da722314951d3020f0ea4141b460f2ad9"
+  },
+  {
+   "path": "data/q/q-082.js",
+   "bytes": 2890,
+   "sha256": "8d79381054c201ad280b9800c09fa8d2a6976f6d3a2d695e8fd5fe2cb68cc23f"
+  },
+  {
+   "path": "data/q/q-083.js",
+   "bytes": 5998,
+   "sha256": "4310c680428e8f186c86b5b155cb2f4a8c1391632b22b987c92069a13c7111ab"
+  },
+  {
+   "path": "data/q/q-084.js",
+   "bytes": 3842,
+   "sha256": "821b98fcb53788e66a33c23f544280b4b3bb537fda8e44ea138d79b75654379d"
+  },
+  {
+   "path": "data/q/q-085.js",
+   "bytes": 3776,
+   "sha256": "d96a15ecb524d82b7dd56db2f32ebce56ffbaf3f5c62d2183e2b2332a11eb421"
+  },
+  {
+   "path": "data/q/q-086.js",
+   "bytes": 2269,
+   "sha256": "17e2040556d310ac6dce8d0f1095f4640651b6e0d7b4dfb71066ef18d6646098"
+  },
+  {
+   "path": "data/q/q-087.js",
+   "bytes": 2627,
+   "sha256": "d51df08492e770b6bd1a8ffffef9dc4d29f12aa5b5dde0fbdef963821ccad251"
+  },
+  {
+   "path": "data/q/q-088.js",
+   "bytes": 3412,
+   "sha256": "09b95c19541a6d3698cfdc493d6b8a6efaf66a795e8ad2103ffebcb3351c3332"
+  },
+  {
+   "path": "data/q/q-089.js",
+   "bytes": 4852,
+   "sha256": "6c4e790a661983288209a6f2a309f4009472a70f98a36f7469b2524cc4c978ef"
+  },
+  {
+   "path": "data/q/q-090.js",
+   "bytes": 2954,
+   "sha256": "3bb488dd0c3840eb466abb3c4b12e4862b2c0df387e582c4858b229ba0e261a0"
+  },
+  {
+   "path": "data/q/q-091.js",
+   "bytes": 2334,
+   "sha256": "e8fb98dd7a19cdb92208d1cdef3a272b005ca40954b9d60457cde7f2dd874c5d"
+  },
+  {
+   "path": "data/q/q-092.js",
+   "bytes": 2856,
+   "sha256": "fa47692052f153a78497be036f26ff85179507736c81a0734b2fbe4250b0eb64"
+  },
+  {
+   "path": "data/q/q-093.js",
+   "bytes": 1660,
+   "sha256": "5eba83f44dfb4715c3f059278d21e2061bc90cf0b3bb498c6959e16d1db7b498"
+  },
+  {
+   "path": "data/q/q-094.js",
+   "bytes": 1103,
+   "sha256": "63154b2415827fb0af47bb41a0180bbb6876fa056f884fbfd5bb67167886e75f"
+  },
+  {
+   "path": "data/q/q-095.js",
+   "bytes": 1321,
+   "sha256": "71b7037838f6408bdb4d7bf647d974f23c98edb337b4b581bc532c0810e7894d"
+  },
+  {
+   "path": "data/q/q-096.js",
+   "bytes": 2496,
+   "sha256": "815fa0eb3400cc6df64b8eb6244a4644ff72f9f963647d3effbd5bc4b7366eae"
+  },
+  {
+   "path": "data/q/q-097.js",
+   "bytes": 1043,
+   "sha256": "2c1268e5a4081c1505f3a8f96c3fdbd56589fc78c4bb070a44d2897eb3bc9ad8"
+  },
+  {
+   "path": "data/q/q-098.js",
+   "bytes": 3021,
+   "sha256": "c02d198ce635d4b94017005ef390d2a9c89b5a86225d3d74f837bd7efa2dc54e"
+  },
+  {
+   "path": "data/q/q-099.js",
+   "bytes": 1406,
+   "sha256": "fbdd1e46ecf83c0e1bc25e57f4664800223b3abda1b09c9160e8c623044aee81"
+  },
+  {
+   "path": "data/q/q-100.js",
+   "bytes": 1593,
+   "sha256": "0ce49af1e6785b6051706f288d23200335236dd55b866477fe5eed621a5683b7"
+  },
+  {
+   "path": "data/q/q-101.js",
+   "bytes": 1485,
+   "sha256": "3aca19c907b4d109eec9b02a78fb3b7ef49cd0fb05b23c5868e491e54776b4f5"
+  },
+  {
+   "path": "data/q/q-102.js",
+   "bytes": 1184,
+   "sha256": "1a4af1d458696637d69553c757871b843f3f89c16b8433054d79cec7e5aa0467"
+  },
+  {
+   "path": "data/q/q-103.js",
+   "bytes": 670,
+   "sha256": "119faf9b3cdc596b5bf1eafd3fbfb3ee2877b3352a1a09bc3d637ffc92c0840a"
+  },
+  {
+   "path": "data/q/q-104.js",
+   "bytes": 1319,
+   "sha256": "18a3e44a7be0bbb7b35e0221aae97fed58fabefff8fd3d4c66d13db93d5fb809"
+  },
+  {
+   "path": "data/q/q-105.js",
+   "bytes": 924,
+   "sha256": "93a5033b7c23e01d6bdff86cfab0b555e8c6aeb72278ffeb50e9ca44ff77ae09"
+  },
+  {
+   "path": "data/q/q-106.js",
+   "bytes": 800,
+   "sha256": "44507bebc1fbdbe4f59a45c7b219af679c7ce8c86f8954e47b4eac4a31009e7c"
+  },
+  {
+   "path": "data/q/q-107.js",
+   "bytes": 1050,
+   "sha256": "b15f9a15b9e692433210eb2af8e46b776b7cf7726ec4ebb1bcdd72555207466f"
+  },
+  {
+   "path": "data/q/q-108.js",
+   "bytes": 556,
+   "sha256": "4cd655b9f7d91c6f5a15033a1b7961e3e45f2b68dff4d4c1f2b8f7df98e556af"
+  },
+  {
+   "path": "data/q/q-109.js",
+   "bytes": 950,
+   "sha256": "44da199a88f6aa1b8040506be2efe8e9e92eb3d3f9cef8275b0e60b753bb7f74"
+  },
+  {
+   "path": "data/q/q-110.js",
+   "bytes": 794,
+   "sha256": "3f01d15acf63216b7fe219cbb2542b84af80aef5b7cf9add3f455ab74aafb06d"
+  },
+  {
+   "path": "data/q/q-111.js",
+   "bytes": 874,
+   "sha256": "6522583650d8adab2bcab897d87c2ed34a0eaa2ec9c9d47044ea8ecae0ff402f"
+  },
+  {
+   "path": "data/q/q-112.js",
+   "bytes": 582,
+   "sha256": "50ffde7748e338baec94df18bdd38fcc481dcb3dd74c9f8a50f297b894883067"
+  },
+  {
+   "path": "data/q/q-113.js",
+   "bytes": 785,
+   "sha256": "a3aacb0687ccb798ebae89ef8687416a16ba0839254bcc0cff930d0778aeb7f7"
+  },
+  {
+   "path": "data/q/q-114.js",
+   "bytes": 820,
+   "sha256": "cb415fe3488f56f0c4aa21efdc87538700a07017b5a20806202a944ccf8b53a2"
+  },
+  {
+   "path": "data/qsearch-en.js",
+   "bytes": 913645,
+   "sha256": "9edb399afc0e0c919af74c8438d4494f87d4e244888ed7e5e7b63d0d28641866"
+  },
+  {
+   "path": "data/qsearch.js",
+   "bytes": 2021671,
+   "sha256": "4d0efbba186ce49a2e89b5453d203198c8e5eefb48da13819b73279b239ecf7c"
+  },
+  {
+   "path": "data/quran.js",
+   "bytes": 13413,
+   "sha256": "76ebcecd6abb959efafe05c522e5af7ae66666af760b560559881a3c0ee4f865"
+  },
+  {
+   "path": "data/reciters.js",
+   "bytes": 3420,
+   "sha256": "4931274844532fc9430a155f30b0db635f31d8278d86ced3d0a524582caba59d"
+  },
+  {
+   "path": "data/refdebt.js",
+   "bytes": 95,
+   "sha256": "c243e9f5c2ddfea97cbc9613071cc47dfa2c400501a470edf3757fa010da21ee"
+  },
+  {
+   "path": "data/s-ad-ahqaf.js",
+   "bytes": 9181,
+   "sha256": "e0df637e2906f2ecd813c1c7eeecf69f19a1095ea4f5537cc441b480faadca55"
+  },
+  {
+   "path": "data/s-adam.js",
+   "bytes": 12281,
+   "sha256": "e08eba91b76489486472a35128ca003fd00155b3b4031468b992c53d3b97c455"
+  },
+  {
+   "path": "data/s-adam.json",
+   "bytes": 11843,
+   "sha256": "7a43899b777087fb4f42417213df1415b83ebd821eecae657e7b6ab1b9a911ef"
+  },
+  {
+   "path": "data/s-ahl-qarya.js",
+   "bytes": 13215,
+   "sha256": "867469a546a1df43900680f134c3aee867b64c3cd7967fe02c770349f5511a05"
+  },
+  {
+   "path": "data/s-ahl-qarya.json",
+   "bytes": 12772,
+   "sha256": "eb6810173d93dae390e1f57f6ef7fef08597ece575fd54f9924529f48e1aab84"
+  },
+  {
+   "path": "data/s-ajl.js",
+   "bytes": 12729,
+   "sha256": "6b9a6015b6c96e3072e4c4f251e64bc240b88e96f17fb26322dd0467b41ee5f2"
+  },
+  {
+   "path": "data/s-ajl.json",
+   "bytes": 12292,
+   "sha256": "0695f41260241c7d08b6ac81237fb82fe0519909085489df9db4f24cc6d8154f"
+  },
+  {
+   "path": "data/s-al-ghar.js",
+   "bytes": 4910,
+   "sha256": "e5f487f524204cfa34aa74dd62d04a9fc2ca2c6fd8fb2dcbb4cd85d8dd082f2a"
+  },
+  {
+   "path": "data/s-alladhina-kharaju.js",
+   "bytes": 3542,
+   "sha256": "8e8ba028090065db759047f8efd895b2766795a05c1e95d41548aabd3b78b528"
+  },
+  {
+   "path": "data/s-alyasa.js",
+   "bytes": 3346,
+   "sha256": "86382c214a49ae3a63fedf11822658a5264da8591e75273e26acae553bb0677b"
+  },
+  {
+   "path": "data/s-alyasa.json",
+   "bytes": 2906,
+   "sha256": "edf8bb2ae08c4c09e2daef910753e0df9576a793b20cbea5124487cba5a4049d"
+  },
+  {
+   "path": "data/s-ashab-al-hijr.js",
+   "bytes": 4711,
+   "sha256": "ec9682a047e53cdc04307450803d04c98cd988cfbe58c85e203be60f097cc0bf"
+  },
+  {
+   "path": "data/s-ashab-al-rass.js",
+   "bytes": 3070,
+   "sha256": "b470b23ff25931e028f63ed390cce43e462055a58b3275804304750df5674d62"
+  },
+  {
+   "path": "data/s-ashab-jannah.js",
+   "bytes": 20355,
+   "sha256": "efa5461008e17e1dab882bb2a0885123e4b2ebbb02489fe8b1c72857a3f4ad94"
+  },
+  {
+   "path": "data/s-ashab-jannah.json",
+   "bytes": 19909,
+   "sha256": "62c87fa90fd81ad62790f81044851e0b2a39b9e31c1add71e4fa61b3f1d8b447"
+  },
+  {
+   "path": "data/s-aykah.js",
+   "bytes": 13445,
+   "sha256": "57f000a15e3a91598dc9db1dc03ade9123d74dcd0ea7ce8f5c7d37f2ffdc6340"
+  },
+  {
+   "path": "data/s-ayyub.js",
+   "bytes": 6995,
+   "sha256": "6cafb90ccd2ba71dcdd7ba50fd8d0508adfcffcea1b656095a4c8df4efd6ee04"
+  },
+  {
+   "path": "data/s-ayyub.json",
+   "bytes": 6556,
+   "sha256": "7b6ab4d1da7b22ef2a0eead8a7bc392755253a905d145187b38cbc62cf8a1572"
+  },
+  {
+   "path": "data/s-baddalu-nima.js",
+   "bytes": 5035,
+   "sha256": "eb8f87ddfb47d669f00ab58d3abc6bbab90c6017de4cc717be1e01b6564373f6"
+  },
+  {
+   "path": "data/s-badr.js",
+   "bytes": 6113,
+   "sha256": "9af5ddb043b00135b67b887b4ff9931bbe2fce96c4caa642d89678364fe18765"
+  },
+  {
+   "path": "data/s-baqara.js",
+   "bytes": 8335,
+   "sha256": "d824134179543b10eb46d6f0bdb2b6863966c589bd6e0cb2b2ff911bb425f113"
+  },
+  {
+   "path": "data/s-baqara.json",
+   "bytes": 7895,
+   "sha256": "3ae9cfdfea87912d0d766ac771cafb0d579cb1c848adb4149bf75a70202a7410"
+  },
+  {
+   "path": "data/s-dawud-sulayman-harth.js",
+   "bytes": 7085,
+   "sha256": "146156286063531e4791f67e70e8c2f37260af0030bccf3f5a15081e7fd2a2de"
+  },
+  {
+   "path": "data/s-dawud.js",
+   "bytes": 11944,
+   "sha256": "9fc17eba27c56925825f0c4fa7bbcf3c2953954da8bf14807fffc5f11b4da989"
+  },
+  {
+   "path": "data/s-dawud.json",
+   "bytes": 11505,
+   "sha256": "7b36b4938e054b52acb7c7707707b4212fd01a3552ce2f99eb5d137f7c2bffa2"
+  },
+  {
+   "path": "data/s-dhul-kifl.js",
+   "bytes": 4395,
+   "sha256": "46bb22c734b71858b9c8c3cfb94b99c8d366d51ac45f1da3cc31ce527c887e40"
+  },
+  {
+   "path": "data/s-dhul-kifl.json",
+   "bytes": 3952,
+   "sha256": "8f396e69307023cad0b45d494af3bb667385dd1b499b27e71cf1963b30a3e10f"
+  },
+  {
+   "path": "data/s-dhul-qarnayn.js",
+   "bytes": 12075,
+   "sha256": "5e17bd2bef7a303fde9ce10ff5f6f352a942c05df78bfe6a6a338a368a991cbe"
+  },
+  {
+   "path": "data/s-dhul-qarnayn.json",
+   "bytes": 11629,
+   "sha256": "8a8252eb03df5c01062b53748aebab5a24cf1a17e5fb50072a825397bf87226e"
+  },
+  {
+   "path": "data/s-fath-makkah.js",
+   "bytes": 3293,
+   "sha256": "acd9b412a759c87c93a87648beaa4bc1327e94f5c17ab3288a659cce71a2c759"
+  },
+  {
+   "path": "data/s-fath-mubin.js",
+   "bytes": 14091,
+   "sha256": "ad88a1c74c2faee0d98568f3279c7e3ce169997f8db186bed3d2bdecc3e0191b"
+  },
+  {
+   "path": "data/s-fil.js",
+   "bytes": 3433,
+   "sha256": "5e64e99d7bb1279274ebeb40b4fc47c2def390fb7a690fb0f8e417190e1dc102"
+  },
+  {
+   "path": "data/s-fil.json",
+   "bytes": 2996,
+   "sha256": "c8989d06648e3930bbd6e979d7d56d0f9055d8d44c76857492a7fe5e6db2d4c6"
+  },
+  {
+   "path": "data/s-harun.js",
+   "bytes": 14688,
+   "sha256": "899a3f260b8181dcf4f425da3b253991885476f2dafa1cf8de1d31a42fef69c5"
+  },
+  {
+   "path": "data/s-harut-marut.js",
+   "bytes": 5795,
+   "sha256": "5285d85d6e443c13e4e86c328fdf2ee454da354d6713735405c92bac0c5b8efe"
+  },
+  {
+   "path": "data/s-harut-marut.json",
+   "bytes": 5350,
+   "sha256": "a1ad0af05dcad801ca0b064c8d16135cfbe9ae649814f53bc18b9f55b6649649"
+  },
+  {
+   "path": "data/s-hawariyyun.js",
+   "bytes": 7626,
+   "sha256": "274188df7646bc24b1e1e6fd33e7abf42128886c24bfa10d1b3151f93d345076"
+  },
+  {
+   "path": "data/s-hud.js",
+   "bytes": 18696,
+   "sha256": "b26a293a97a0b62f7bbd345621159bdeb77cf5fd2b4ce3219f81667e409659d8"
+  },
+  {
+   "path": "data/s-hud.json",
+   "bytes": 18259,
+   "sha256": "c710d48276fd44cdec9d062d03ba82e3b583ee8acdf6f072d6961af4ef55aa65"
+  },
+  {
+   "path": "data/s-hunayn.js",
+   "bytes": 5040,
+   "sha256": "434bcebc5c7ab3b46e2f2ee25a6777c4e2116556fc80184dbd95c5667768edce"
+  },
+  {
+   "path": "data/s-ibrahim-abih.js",
+   "bytes": 7902,
+   "sha256": "df31d3eae4cef82ba671d778769be03404f58fa1f15fc19414bbb5c10f4dbc60"
+  },
+  {
+   "path": "data/s-ibrahim-birds.js",
+   "bytes": 4087,
+   "sha256": "f1118c50704212a7751d63ef7e7c21e5510536477109241ea5e4e0e47da1841b"
+  },
+  {
+   "path": "data/s-ibrahim-birds.json",
+   "bytes": 3640,
+   "sha256": "5e19e1f4c59b86a372f848c1615073b0ba378ea8271a4f25ed51d98b2aa35749"
+  },
+  {
+   "path": "data/s-ibrahim-guests.js",
+   "bytes": 15805,
+   "sha256": "90ca2a951dccf6a89e7d04cbb22e544f4dca7e32937c5d900161ca24ece5bd66"
+  },
+  {
+   "path": "data/s-ibrahim-guests.json",
+   "bytes": 15357,
+   "sha256": "4755777c1a65c6508750f0427009243f7dbdaa76ee8641a0a4d280413a288e3f"
+  },
+  {
+   "path": "data/s-ibrahim-sacrifice.js",
+   "bytes": 15923,
+   "sha256": "1a17552caff3a8668737544441158d2c789fc98002f82d6be608e0b036ceab44"
+  },
+  {
+   "path": "data/s-ibrahim-sacrifice.json",
+   "bytes": 15472,
+   "sha256": "34509d5c9e73cc2fc14ed0d5e8288a9a48e2a2228b79e076eed9445b5a124532"
+  },
+  {
+   "path": "data/s-ibrahim-stars.js",
+   "bytes": 6435,
+   "sha256": "c9179c0d73dae7618497a4d3ebf0773d9123cb160a93718f2563580f689897a9"
+  },
+  {
+   "path": "data/s-ibrahim.js",
+   "bytes": 13635,
+   "sha256": "382f1429a53fec96dd4bf6e4a694d80f21bcb183329f821b3b57cff05d1ed715"
+  },
+  {
+   "path": "data/s-ibrahim.json",
+   "bytes": 13194,
+   "sha256": "627930a19b07b08421e4c8ac36eaa6f4822776a2570fa367ba691ccaaec8c4d3"
+  },
+  {
+   "path": "data/s-idris.js",
+   "bytes": 4288,
+   "sha256": "d58c7308f6805145138e45b2871a703d11ec2415835e3b52d0e6df7fd23d6a64"
+  },
+  {
+   "path": "data/s-idris.json",
+   "bytes": 3849,
+   "sha256": "b93cb63af80c87e3fc12fd72d6c45a00a728aa059c602e1274b2f885cc88c1ff"
+  },
+  {
+   "path": "data/s-ifk.js",
+   "bytes": 12903,
+   "sha256": "0747fbab678c632110741e0a24c6bdf4709e2b803dbe46278761e3c237a9a143"
+  },
+  {
+   "path": "data/s-ilyas.js",
+   "bytes": 7328,
+   "sha256": "9bfc622ed03c9804f7291b07c9b6c92167e5d1c4e8a42f45aeafe2bf99485b41"
+  },
+  {
+   "path": "data/s-ilyas.json",
+   "bytes": 6889,
+   "sha256": "ea756270c9c4128c08ac000bfc6266f198afaffd4915ad49be37c0017271783a"
+  },
+  {
+   "path": "data/s-imran.js",
+   "bytes": 6070,
+   "sha256": "da614852de66b045cb1cd8ad8850b3823a8e7cf7e9c4e224ba1de684fbaf8b0f"
+  },
+  {
+   "path": "data/s-imran.json",
+   "bytes": 5631,
+   "sha256": "be13185dc1ae9ee50e0c0ddcab8b228b948edf75183373297edbdc6c71ea996a"
+  },
+  {
+   "path": "data/s-inshiqaq-qamar.js",
+   "bytes": 2557,
+   "sha256": "369b83a8d22b809eaab6383f7b2fe5bd980cc805f5a9a1313f2987ab266f40be"
+  },
+  {
+   "path": "data/s-iram.js",
+   "bytes": 3580,
+   "sha256": "f485726aad9de6920c3c96ca984248d26bd15e892ee2640cdc45e6a452944b92"
+  },
+  {
+   "path": "data/s-isa.js",
+   "bytes": 16067,
+   "sha256": "8ecf06e99fd8d2b8c53791f59d6b39d35584c19c7601e163287700d231e2a9dc"
+  },
+  {
+   "path": "data/s-isa.json",
+   "bytes": 15630,
+   "sha256": "d5ac499ef7a6282212186f0d82a509036cd2e07fd5b336292cd0b6b80cd1400b"
+  },
+  {
+   "path": "data/s-ishaq.js",
+   "bytes": 15450,
+   "sha256": "c15048d95955fcfff14950ed0e9fd5a1cc0e5fc5b9a03e5803883429b8088d2b"
+  },
+  {
+   "path": "data/s-ishaq.json",
+   "bytes": 15011,
+   "sha256": "339bf2d0f852535aa3ad0a522650c5f424130731c95d21a1acc5fe9016cfa81e"
+  },
+  {
+   "path": "data/s-ismail.js",
+   "bytes": 8176,
+   "sha256": "80bd9092b9c8db14ef65d4c8e563a950c7192ca70e78ef96f896e0ca7a66c158"
+  },
+  {
+   "path": "data/s-ismail.json",
+   "bytes": 7736,
+   "sha256": "5a0ad33382ca8e790e368142171c21ccd7bbf427900001a97b6b2ab740783cef"
+  },
+  {
+   "path": "data/s-israil-fasadayn.js",
+   "bytes": 8746,
+   "sha256": "ac73e24c08d7bf9a00ebb5ab1a75ded1df6185a1d3d18b80bc2767cb3774fa81"
+  },
+  {
+   "path": "data/s-jalaa-nadir.js",
+   "bytes": 8430,
+   "sha256": "9dfaca3d5e244273e4f63f6e4c83e1d6be599f32762c543c485fd2f139cc57e6"
+  },
+  {
+   "path": "data/s-kahf.js",
+   "bytes": 22019,
+   "sha256": "0cc3d17375c0076d5aaef50f2ce85a9f04cc7bd993973c17ed0879cc8e66befe"
+  },
+  {
+   "path": "data/s-kahf.json",
+   "bytes": 21581,
+   "sha256": "f5e1326c2768ea620fc51e69ad7fd5eb9505972de8322b96a50b3a77ecb0ece6"
+  },
+  {
+   "path": "data/s-khandaq.js",
+   "bytes": 21705,
+   "sha256": "9c63347754777201432d383a167e1ffc9eb4e06bfe62aa20eefa78d4073c9889"
+  },
+  {
+   "path": "data/s-luqman.js",
+   "bytes": 9620,
+   "sha256": "95d0ea848d6c586e24f52864137efd1f571a03d8ca8c5db74ca3c496ad2cc266"
+  },
+  {
+   "path": "data/s-luqman.json",
+   "bytes": 9180,
+   "sha256": "4c2f06c0d83a11e7791afff4dddfad1697201f88105757f7af0e4cff78355f6f"
+  },
+  {
+   "path": "data/s-lut.js",
+   "bytes": 12455,
+   "sha256": "fcc5f102b890164c7a9985c5c66df0a75e2803608d1b7848282b5f599243bef9"
+  },
+  {
+   "path": "data/s-lut.json",
+   "bytes": 12018,
+   "sha256": "71e37584c9cbfdc26c5516ee4730cbed3f0463030fda4b14387865603a36bd4a"
+  },
+  {
+   "path": "data/s-maidah.js",
+   "bytes": 6074,
+   "sha256": "c591276eee325f5cac0a7bcada7e6e9aaf7b68f8d8f10cb063ce959352b73d61"
+  },
+  {
+   "path": "data/s-maryam.js",
+   "bytes": 30110,
+   "sha256": "afaad49aa3a0a7a2f61af4b483bdaa3094b5865ea5d33c84ba912f6ab716498a"
+  },
+  {
+   "path": "data/s-masjid-dirar.js",
+   "bytes": 9280,
+   "sha256": "7a8372d504b60df46e63d194abd52ac73ed71f31ad88b553b89f06552f6a8150"
+  },
+  {
+   "path": "data/s-muhammad.js",
+   "bytes": 10629,
+   "sha256": "531f401401c80ee28233224ec0d36661fdf1f33cfea96acb23b4121a1da24be8"
+  },
+  {
+   "path": "data/s-muhammad.json",
+   "bytes": 10187,
+   "sha256": "f0e7c0b8f82aae6e5bef441fa54976668c21a7faaba21ef1ff20ae2408e73e3b"
+  },
+  {
+   "path": "data/s-mumin-al-firawn.js",
+   "bytes": 19285,
+   "sha256": "5e4bbd414170a85972901d8a1fb3e5a778befad545a37445c42447612fbcee88"
+  },
+  {
+   "path": "data/s-munafiqun.js",
+   "bytes": 13321,
+   "sha256": "d54398754efdc315b36d91beb25077a0d2a66e14a75f5f0f6c0762be223d3ebd"
+  },
+  {
+   "path": "data/s-musa-egypt.js",
+   "bytes": 26827,
+   "sha256": "33dc524a19d3102028a413b040b74537c034e0e4f4c4cb05c3c4a3ca780e3c6b"
+  },
+  {
+   "path": "data/s-musa-egypt.json",
+   "bytes": 26383,
+   "sha256": "bd7938ab2c264445d5df4a4279b4dace9e38fa79f55de12dbd01913e11cb4636"
+  },
+  {
+   "path": "data/s-musa-firawn-dhukhan.js",
+   "bytes": 9785,
+   "sha256": "a63adcbaf78903eeab7a5b5fc8eaf9c65c972cd5df12b3f4746a8ca2d56264e0"
+  },
+  {
+   "path": "data/s-musa-khidr.js",
+   "bytes": 18268,
+   "sha256": "38e587dc2a70d71df19b004858cc21e18a50efabe8da6e8890aeaed071db18a4"
+  },
+  {
+   "path": "data/s-musa-khidr.json",
+   "bytes": 17824,
+   "sha256": "8b6f05c2cecbc3ec3bc3dc2698c57113ba9984e7fa1a8c17195a16de945e230d"
+  },
+  {
+   "path": "data/s-musa-miqat.js",
+   "bytes": 4595,
+   "sha256": "d53a67c6adf309019f4169c50a495d0f71956d3c43f03a2209fa022dc9f67949"
+  },
+  {
+   "path": "data/s-musa-return.js",
+   "bytes": 17949,
+   "sha256": "dc47ab345cc6b52c3a6d00d2d613391c4a8257ece3c4b6076e3e2fa66c3a8006"
+  },
+  {
+   "path": "data/s-musa-return.json",
+   "bytes": 17504,
+   "sha256": "effba22172ce090d862d6efe5a796a2d701f5fb7620616646242637674041e97"
+  },
+  {
+   "path": "data/s-musa-saharah.js",
+   "bytes": 17467,
+   "sha256": "46565c46757cbe2851252390ad6a1f8ce81894551d20cd44132889b173d21687"
+  },
+  {
+   "path": "data/s-nimrud.js",
+   "bytes": 4290,
+   "sha256": "7ec68702ec7511ea920e87a50a77e4e74bf76b3ff574d3b382dabdd30b4caf09"
+  },
+  {
+   "path": "data/s-nimrud.json",
+   "bytes": 3850,
+   "sha256": "cc683207fa046352d697e4bf14e13fd0c3dad78036849efe0db5199ff9563721"
+  },
+  {
+   "path": "data/s-nuh.js",
+   "bytes": 22308,
+   "sha256": "524f9c6f57810d60902dcaf04f8351edae6c866758aadfe9467ee7714a00ebe3"
+  },
+  {
+   "path": "data/s-nuh.json",
+   "bytes": 21871,
+   "sha256": "25419554d3935cd480a30df87080101e4f1f2ae7cc44f25fefdaa1172e512ff9"
+  },
+  {
+   "path": "data/s-qabil-habil.js",
+   "bytes": 7167,
+   "sha256": "b36bbc50eb5b88bd5374d1a2989aa2262933bec71308c9e8210745c452abd27d"
+  },
+  {
+   "path": "data/s-qarun.js",
+   "bytes": 9823,
+   "sha256": "89610619fb8c6ac7bd8154421cc8e4f3c2c7d42a01f9f034fcf7dc2da6ca659c"
+  },
+  {
+   "path": "data/s-qarun.json",
+   "bytes": 9384,
+   "sha256": "45680ba77d7fd99e5f0ac0cb4c7e5126f1ac18c8b71dc90ade734d792185b611"
+  },
+  {
+   "path": "data/s-qaryah-marr.js",
+   "bytes": 5924,
+   "sha256": "d347fafee3af7109e9fd75c133ec113e35d0d8fff3aba46a4e05261d5dd4e752"
+  },
+  {
+   "path": "data/s-rum.js",
+   "bytes": 6930,
+   "sha256": "168224e15f6929581912c1f89855d5f709174018dfbd74224969a030a140bc77"
+  },
+  {
+   "path": "data/s-saba.js",
+   "bytes": 7954,
+   "sha256": "f4068356590dda756dd99d09c611bd479e73ce059bd96293d3fc6352f1c1885e"
+  },
+  {
+   "path": "data/s-saba.json",
+   "bytes": 7516,
+   "sha256": "83d98388cafad29a5afd3fdc81f97fd15b2cb8a91bb598f4a7f61921ceeea898"
+  },
+  {
+   "path": "data/s-sabt.js",
+   "bytes": 6874,
+   "sha256": "fd72bc454889406df8d1980d0a09292da3d8153a9b5ec24aa41d50a3a30e63dc"
+  },
+  {
+   "path": "data/s-sabt.json",
+   "bytes": 6436,
+   "sha256": "32fad5ac9487e2c5fbc2505ce231807c00729a13d68fa9de0df43f984a379e77"
+  },
+  {
+   "path": "data/s-salih.js",
+   "bytes": 15924,
+   "sha256": "2e5defc47c09cea1e11968a3ec94e788cb3ec9c6280cf61bd65ead2f27d5c294"
+  },
+  {
+   "path": "data/s-salih.json",
+   "bytes": 15485,
+   "sha256": "1858f2531c250b85b2a78866675448e9234279a99508064b5059d8b734da1e03"
+  },
+  {
+   "path": "data/s-shuayb.js",
+   "bytes": 23648,
+   "sha256": "766bde5a24019f1faea7328b7bdd88c2a991b70c28f9a1e4de7131e8b7972d08"
+  },
+  {
+   "path": "data/s-shuayb.json",
+   "bytes": 23208,
+   "sha256": "5aed8afabb02be4e346ff42de0deb1111bcb5b2c62f551483ad3967b6b4d9208"
+  },
+  {
+   "path": "data/s-sulayman.js",
+   "bytes": 28283,
+   "sha256": "9f9e47fcc889cc02d1d5d020c1413c9234fda5274c50a5d003e1c4014e8730cc"
+  },
+  {
+   "path": "data/s-sulayman.json",
+   "bytes": 27841,
+   "sha256": "8549e78a549cc9f9c2135bbbefcaea064d180b0b8c672ca1a119d83240042022"
+  },
+  {
+   "path": "data/s-talut.js",
+   "bytes": 13775,
+   "sha256": "fd914345b757b2212d884bfecabea0929288a7a8916f6094a62833ed19a59ca9"
+  },
+  {
+   "path": "data/s-talut.json",
+   "bytes": 13336,
+   "sha256": "2ab1c1c8d8c09cf80ce417d5f43686468a51f2b62053824b255b88f38496843e"
+  },
+  {
+   "path": "data/s-thamud-shams.js",
+   "bytes": 7473,
+   "sha256": "29bfdafc4bb9cfca7d1a3083ebd252be1ac2708e7c2f337f07cf0c8c7853266b"
+  },
+  {
+   "path": "data/s-two-gardens.js",
+   "bytes": 12798,
+   "sha256": "d7b5bce4d47264aa6510c5c0fd1068b93c746b4cbc99caa8425fc12f6286cccd"
+  },
+  {
+   "path": "data/s-two-gardens.json",
+   "bytes": 12353,
+   "sha256": "1cc426a448d1f9ee3e8d27f3639cd43d27d100240190ecfaaf4abd640fc8229f"
+  },
+  {
+   "path": "data/s-uhud.js",
+   "bytes": 32163,
+   "sha256": "a927cb22d1fff00f9c6f09eb0691b53b824c4cfbe54959bf7a5e4d32c761692f"
+  },
+  {
+   "path": "data/s-ukhdud.js",
+   "bytes": 11449,
+   "sha256": "2fbf2ae2889c70d2b14137d102d173a09f4442cf571539bf3c9be15d0feef570"
+  },
+  {
+   "path": "data/s-ukhdud.json",
+   "bytes": 11009,
+   "sha256": "f35dda97647d82c1eaac080d58dff8f35b6c4c0bb5da9516ef98cbec006cfaeb"
+  },
+  {
+   "path": "data/s-yahya.js",
+   "bytes": 7824,
+   "sha256": "e370da858e492e1d39e3a1d2a836c01c0d4f445d9a28e935797356d52a78d464"
+  },
+  {
+   "path": "data/s-yahya.json",
+   "bytes": 7385,
+   "sha256": "ea6fdf71985f2c508ac6ace17c0a4c881a1665af0971074e5e84e15fc2a69981"
+  },
+  {
+   "path": "data/s-yaqub.js",
+   "bytes": 12403,
+   "sha256": "d12a8ada8738fca3b69319a064a245f2212f98e99bfe6ca7df12df4bceeb86b6"
+  },
+  {
+   "path": "data/s-yaqub.json",
+   "bytes": 11964,
+   "sha256": "be3bb4c69543116db03cd8ed89b53587ae1c16854e6691e25a332036afc7be06"
+  },
+  {
+   "path": "data/s-yunus.js",
+   "bytes": 14207,
+   "sha256": "6225cf779044fe002ba881245ea1a0783092277376b6b40c6a0a71305fbdb2f4"
+  },
+  {
+   "path": "data/s-yunus.json",
+   "bytes": 13768,
+   "sha256": "8ba2dcb492d4e561af656f8e88703552a62ed8ab8a591caf4672cbacfdf48174"
+  },
+  {
+   "path": "data/s-yusuf.js",
+   "bytes": 42164,
+   "sha256": "5fdc4da26d3d5225faf2c88048d107e207b73efed2824f2944b6b898c5729e20"
+  },
+  {
+   "path": "data/s-yusuf.json",
+   "bytes": 41725,
+   "sha256": "c165fd5f7c828e28f64204c472e079c77d4a60c4abccc7bab735256e8e025347"
+  },
+  {
+   "path": "data/s-zakariya.js",
+   "bytes": 16795,
+   "sha256": "6a2d02568f5d025c8efbe29fd2829ab5a9d8bdb03db60d1b6d8f4a8f6d3a5c7b"
+  },
+  {
+   "path": "data/s-zakariya.json",
+   "bytes": 16353,
+   "sha256": "a94a2fccd70c39ef9169d49b7c6b558d948f144f907afe2140644d6590bc8573"
+  },
+  {
+   "path": "data/verse-hashes.json",
+   "bytes": 62487,
+   "sha256": "65cffe8f982a2d7d36b5b50b55b3a6e8df854db39351b87ca8000cc992018259"
+  },
+  {
+   "path": "fill-ui.js",
+   "bytes": 4914,
+   "sha256": "2f6f4d352029a0f391071d1d7686f86c60febe4a6a67ec898b238ac5491dba61"
+  },
+  {
+   "path": "fonts/amiri-400.woff2",
+   "bytes": 108560,
+   "sha256": "9abf8a10b4a2f27b698740522c9beec9ded7728aeef0738ac0d6e175bf6249d7"
+  },
+  {
+   "path": "fonts/amiri-700.woff2",
+   "bytes": 10444,
+   "sha256": "199be132b6fbb2fef143b30bae2eb04c63268758d29c03ff057b52cbee91636e"
+  },
+  {
+   "path": "fonts/amiri-quran.woff2",
+   "bytes": 45680,
+   "sha256": "35f4f02bbde81b20118a788f8b212bff385eb499df0746d277b5b478f32e733e"
+  },
+  {
+   "path": "hadith-all.js",
+   "bytes": 21238,
+   "sha256": "8772ab2debdbe21d14920cd24a3e810c52aa1c034e5ed165af53476a2697e438"
+  },
+  {
+   "path": "hifz.js",
+   "bytes": 12243,
+   "sha256": "e22abc15be37f5e27d77f911f80e4de63331baec5e3bc5ffef2b3e107468ffe0"
+  },
+  {
+   "path": "icons/adaptive-background-1024.png",
+   "bytes": 5338,
+   "sha256": "78ae9e9d1769277849e7cc9ede316138f88847ffad98d856dc4de2662d5a53c7"
+  },
+  {
+   "path": "icons/adaptive-background-432.png",
+   "bytes": 1335,
+   "sha256": "c905c49f6357fc5e52464bbcc84631e44f05c7118150344289a6e3cd9772fc67"
+  },
+  {
+   "path": "icons/adaptive-foreground-1024.png",
+   "bytes": 32302,
+   "sha256": "da50c93eeaace348ee563c60b51874d41f6083ae872119477ed1ac4d83c7a326"
+  },
+  {
+   "path": "icons/adaptive-foreground-432.png",
+   "bytes": 12578,
+   "sha256": "6491e870e84f6325b17e54417ff38a4bd0e1e125464388f06e8dde30c4862617"
+  },
+  {
+   "path": "icons/apple-touch-icon-180.png",
+   "bytes": 9310,
+   "sha256": "6ea4c2c2f8788918e15285a4469f9215e39e9963c27ba1e5cccc860f8cfde3e2"
+  },
+  {
+   "path": "icons/favicon-32.png",
+   "bytes": 1194,
+   "sha256": "b325876645890a32e6d9047a787ea3aaf33b41d7cc8a007f96fef856b93ff8e8"
+  },
+  {
+   "path": "icons/favicon-dark.svg",
+   "bytes": 519,
+   "sha256": "fd362759509f8947314a056144ad5ba00b2f2333a73bfacf44f77eee53d08fea"
+  },
+  {
+   "path": "icons/favicon.svg",
+   "bytes": 519,
+   "sha256": "3263e4f6d82ddbb69bad799b4791ec4bfac623774e4d25c7e9bf666bd7156a4e"
+  },
+  {
+   "path": "icons/icon-1024.png",
+   "bytes": 53932,
+   "sha256": "b695f904b8a7b2df2ae694dbcd1fb4c23452662f190bc23354223f78ac900239"
+  },
+  {
+   "path": "icons/icon-192-dark.png",
+   "bytes": 9500,
+   "sha256": "997256f7fda652cbf51dc133f1b05d861509e2f4df39a47b8696061982f7cded"
+  },
+  {
+   "path": "icons/icon-192.png",
+   "bytes": 10202,
+   "sha256": "c8e2881e5c4273174c2bb04920f72865ba43d2aadcb0d0e377716c4ad79e7d79"
+  },
+  {
+   "path": "icons/icon-512.png",
+   "bytes": 26030,
+   "sha256": "b39a172a5636ba920cdabd125126bf98ed568d5fc05c1e952fbdbdd98c7010d1"
+  },
+  {
+   "path": "icons/icon-maskable-512.png",
+   "bytes": 18348,
+   "sha256": "f742daeb4ac196c3c72fad956a4895afcf1f6148232019a0be5160dd6a7f164b"
+  },
+  {
+   "path": "icons/mark-dark.svg",
+   "bytes": 464,
+   "sha256": "0ab8c50fdb143cbb8d451820bdb691c1dd418692569c0d2f71933a26f1157cba"
+  },
+  {
+   "path": "icons/mark.svg",
+   "bytes": 464,
+   "sha256": "69f532e3ff5526141fa5d827b4b9f44be1dc208f795ee07b20f2935d86be3af4"
+  },
+  {
+   "path": "index.html",
+   "bytes": 71028,
+   "sha256": "62738c0da575a109a3613e23464a48899829edc12fa0fbcb9ff21834807f1b08"
+  },
+  {
+   "path": "lang/fr.json",
+   "bytes": 2072,
+   "sha256": "6f2ef0fa3fb74170b524a5f0eaaf24d59a68179dc469b489e3d344c99c0d5084"
+  },
+  {
+   "path": "lang/index.json",
+   "bytes": 573,
+   "sha256": "506a0805327cf363613e51bb38af9e4d3c50fd7609b9aef674251ab33284eb0a"
+  },
+  {
+   "path": "look.html",
+   "bytes": 4142,
+   "sha256": "8618a27e5753c4209a95cbfbf84a8ddfddb977321dbc05ab05fe1022a7e15c4e"
+  },
+  {
+   "path": "manifest.webmanifest",
+   "bytes": 949,
+   "sha256": "eae6c65bcc894a0a1cda9dd08843f64a1c255f27fca65aba0bb8c6db821c3f04"
+  },
+  {
+   "path": "mushaf-ui.js",
+   "bytes": 11951,
+   "sha256": "6ed3def7cfc12493cd6206f3dad2eafe80fbdd456a2998eb3ffe12137dacc976"
+  },
+  {
+   "path": "norm.js",
+   "bytes": 702,
+   "sha256": "ffd89b5831cbce3c35970bb3f66a10b0de6667ac16c522589a14d88c71e90f72"
+  },
+  {
+   "path": "offline.js",
+   "bytes": 16081,
+   "sha256": "c6dc1bb8cffdb45c37dec70e395aa169581f10943aafb197785a0883398abd6e"
+  },
+  {
+   "path": "prayer-ui.js",
+   "bytes": 14581,
+   "sha256": "6ca60bcd45ea30a5ee2c876242681b94cfbb22ebf07d30cbcaa26071e3c4e275"
+  },
+  {
+   "path": "prayer.js",
+   "bytes": 4001,
+   "sha256": "c51e2b0b5c3464338874902458014c859b6d76a8e3325d53ddb1817633939148"
+  },
+  {
+   "path": "ramadan-ui.js",
+   "bytes": 9553,
+   "sha256": "ebfc9622b9eb2e9cdeaccb8cfa93ea53fb6f7e281259e376b45a20706070fd38"
+  },
+  {
+   "path": "search-worker.js",
+   "bytes": 562,
+   "sha256": "923e6c5d9d5ead53470118e3e6b2ae377803b5fd379449ce2800b2f76e1fd467"
+  },
+  {
+   "path": "story-meta.js",
+   "bytes": 3195,
+   "sha256": "9697b495ac8611647218899cfe547ea1859390b0c659ae0c7b5e5c2fd3a79008"
+  },
+  {
+   "path": "sw.js",
+   "bytes": 8041,
+   "sha256": "5187590fb74805d131f5ef0843396ff34848f9110e9d13c09193aef3729700e1"
+  }
+ ],
+ "count": 315,
+ "bytes": 17332671,
+ "build": {
+  "stamp": "nur-web-v179",
+  "files": 315,
+  "bytes": 17332671,
+  "digest": "8941b7a8df0bd02d5da95b84cf08be5cbb9c5aaf18a16bdb7804b844b1e9d15e"
+ },
+ "deployment_url": "https://nur-bpc.pages.dev"
+}

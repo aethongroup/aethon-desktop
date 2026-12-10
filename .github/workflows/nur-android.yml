@@ -56,9 +56,7 @@ jobs:
       # tree was five cuts behind the site. This was never an offline path either - mirror.sh fetches
       # every path the manifest names from the deployment and hashes it, so a runner that cannot reach
       # the site cannot package at all. The one thing a copy in the tree cannot do is describe the
-      # deployment it is sitting inside, so neither build keeps one: this job installs the deployment's own
-      # manifest for the run (nur-manifest-from-deploy.sh), and the desktop fetcher asks the site for it.
-      # The copy that used to be committed here was deleted and gitignored on 10 Dec for that reason.
+      # deployment it is sitting inside, which is why the desktop build keeps one as its own pin.
       - name: The version this run would carry is newer than the newest published one
         shell: bash
         env:

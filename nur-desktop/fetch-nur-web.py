@@ -11,12 +11,6 @@ that was actually tested. One mismatch fails the build and names the file.
 
 No third-party packages: python3 standard library only, so it runs on the runner.
 
-There is no manifest in the tree any more (10 Dec). The one that sat at nur-desktop/nur-files.json was a
-file a build generated, and a generated file with no expiry reads to anyone who opens it as a claim about
-the site: it trailed the deployment by two cuts. The deployment answers for its own bytes, so this fetcher
-asks the site for /nur-files.json and then pins itself to the immutable deployment that manifest names.
---manifest exists only so the planted cases can hand it a manifest they built.
-
 Two rules, learned the expensive way, and both are load-bearing here:
 
 A hash in a manifest and a hash of the served bytes must be computed the same way. The manifest measures
@@ -48,18 +42,7 @@ SITE_ARG = sys.argv[1].rstrip('/')
 SITE = SITE_ARG
 DEST = sys.argv[2]
 HERE = os.path.dirname(os.path.abspath(__file__))
-# Not read from the tree: a committed manifest is a generated file nobody refreshes. Named here only when a
-# caller passes --manifest, which the planted cases do.
-OVERRIDE = None
-if len(sys.argv) > 3:
-    if sys.argv[3] == '--manifest' and len(sys.argv) > 4:
-        OVERRIDE = sys.argv[4]
-    else:
-        print('FAIL: unknown argument %r; usage: fetch-nur-web.py <site> <dest> [--manifest PATH]' % sys.argv[3])
-        sys.exit(2)
-
-# Which measure index.html matched, so the closing line says what was actually compared.
-MEASURE = {}
+MANIFEST = os.path.join(HERE, 'nur-files.json')
 
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 nur-build')
@@ -102,18 +85,10 @@ def take(item):
     except Exception as exc:
         return path, None, 'request failed: %s' % exc
     check = normalise(path, body)
-    # Two generators measure index.html differently and both are exact: the desktop manifest replaces the cut
-    # stamp with BUILD (its "normalisation" field says so), and the deployment's own manifest measures the
-    # served bytes as they are and carries no such field. Reading the manifest from the site (10 Dec) means
-    # both arrive here, so index.html is accepted against either measure and the other files against one.
-    norm_ok = len(check) == item['bytes'] and hashlib.sha256(check).hexdigest() == item['sha256']
-    raw_ok = len(body) == item['bytes'] and hashlib.sha256(body).hexdigest() == item['sha256']
-    if not norm_ok and not (path == 'index.html' and raw_ok):
-        if len(check) != item['bytes'] and len(body) != item['bytes']:
-            return path, None, 'length %d, expected %d (a missing file answered with index.html looks like this)' % (len(check), item['bytes'])
+    if len(check) != item['bytes']:
+        return path, None, 'length %d, expected %d (a missing file answered with index.html looks like this)' % (len(check), item['bytes'])
+    if hashlib.sha256(check).hexdigest() != item['sha256']:
         return path, None, 'sha256 differs from the tested build'
-    if path == 'index.html' and not norm_ok and raw_ok:
-        MEASURE['index.html'] = 'raw'
     if path.endswith('.js') or path.endswith('.json'):
         head = body[:200].lstrip()
         if head.startswith(b'<!doctype') or head.startswith(b'<html'):
@@ -122,42 +97,14 @@ def take(item):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, 'wb') as f:
         f.write(body)
-    # The running total is the manifest's own measure, so the file counts as the length the manifest gave it,
-    # whichever of the two measures that was. Summing a different one here made the total miss by the same
-    # seven bytes the per-file check had just stopped missing.
-    return path, item['bytes'], None
-
-
-def load_manifest():
-    """The manifest comes from the site, or from a file a caller named with --manifest."""
-    if OVERRIDE:
-        print('nur fetcher: manifest read from %s, named by --manifest' % OVERRIDE)
-        return json.load(open(OVERRIDE, encoding='utf-8'))
-    url = SITE_ARG + '/nur-files.json'
-    try:
-        req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'application/json'})
-        with OPENER.open(req, timeout=60) as r:
-            raw = r.read()
-    except Exception as exc:
-        print('FAIL: %s answered nothing usable for the manifest (%s), so this site cannot say which files it '
-              'holds and nothing here can be verified against it' % (url, exc))
-        sys.exit(1)
-    try:
-        man = json.loads(raw.decode('utf-8'))
-    except Exception:
-        print('FAIL: %s did not answer with a manifest; the first bytes are %r. This site answers a missing '
-              'file with its own page, so a manifest that parses is the only thing that says it publishes one'
-              % (url, raw[:120]))
-        sys.exit(1)
-    if not isinstance(man.get('files'), list) or not man['files']:
-        print('FAIL: %s parsed but names no files, so there is nothing to verify' % url)
-        sys.exit(1)
-    print('nur fetcher: manifest read from %s, the deployment answering for its own bytes' % url)
-    return man
+    # The running total is the manifest's own measure, so index.html counts as its normalised length while
+    # the file written above keeps the served bytes. Summing the raw length here made the total miss by the
+    # same seven bytes the per-file check had just stopped missing.
+    return path, len(check), None
 
 
 def main():
-    man = load_manifest()
+    man = json.load(open(MANIFEST, encoding='utf-8'))
     global SITE
     pinned = (man.get('deployment_url') or '').rstrip('/')
     if pinned:
@@ -192,10 +139,7 @@ def main():
         print('FAIL fetched %d bytes, expected %d' % (got, man['bytes']))
         sys.exit(1)
     stamp = BUILD_META.search(open(os.path.join(DEST, 'index.html'), 'rb').read())
-    if MEASURE.get('index.html') == 'raw':
-        print('nur fetcher: index.html was compared as served, because this manifest measures it that way and names no normalisation (%s); the file written to the package is the served file' % (stamp.group(0).decode() if stamp else 'no build meta line found'))
-    else:
-        print('nur fetcher: index.html was compared with its build stamp normalised to BUILD, as the manifest says (%s); the file written to the package keeps its own stamp' % (stamp.group(0).decode() if stamp else 'no build meta line found, so the comparison was on the raw bytes'))
+    print('nur fetcher: index.html was compared with its build stamp normalised to BUILD, as the manifest says (%s); the file written to the package keeps its own stamp' % (stamp.group(0).decode() if stamp else 'no build meta line found, so the comparison was on the raw bytes'))
     index = os.path.join(DEST, 'index.html')
     if not os.path.exists(index):
         print('FAIL no index.html in %s' % DEST)

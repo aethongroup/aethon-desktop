@@ -10,10 +10,7 @@ site from this machine - no network, no Cloudflare, no release - and check that 
   2. refuses a file whose sha256 does not match;
   3. refuses index.html when its length is one byte off;
   4. refuses a file the site does not have, which the site answers with index.html and a 200 - the reason
-     this fetcher exists at all, because "it returned 200" packs HTML under every missing name;
-  5. reads the manifest the site serves, and ignores a stale nur-files.json sitting beside it in the tree -
-     the copy the tree used to carry, which trailed the deployment by two cuts;
-  6. refuses a site that publishes no manifest, instead of falling back to a copy in the tree.
+     this fetcher exists at all, because "it returned 200" packs HTML under every missing name.
 
 Exit code is 0 only when every case behaves as its line says. Each line names the case, so a failure in the
 workflow log says which one broke.
@@ -64,42 +61,32 @@ def serve(directory):
     return httpd, 'http://127.0.0.1:%d' % httpd.server_address[1]
 
 
-def manifest(files, normalise_index=True):
-    """The manifest as its generator writes it. The desktop one normalises index.html's stamp to BUILD; the
-    deployment's own measures the served bytes and carries no normalisation field."""
+def manifest(files):
+    """The manifest as the generator writes it: index.html measured with its stamp normalised to BUILD."""
     entries = []
     for path, body in files:
-        check = normalised(body) if (path == 'index.html' and normalise_index) else body
+        check = normalised(body) if path == 'index.html' else body
         entries.append({'path': path, 'bytes': len(check), 'sha256': hashlib.sha256(check).hexdigest()})
     return {'files': entries, 'bytes': sum(e['bytes'] for e in entries),
             'normalisation': 'index.html: the value of <meta name="build" content="..."> is replaced by the literal BUILD'}
 
 
-def run_case(name, site_files, man, expect_ok, want, tmp, where='override', stale_tree=None):
+def run_case(name, site_files, man, expect_ok, want, tmp):
     site = tempfile.mkdtemp(dir=tmp)
     for path, body in site_files:
         full = os.path.join(site, path)
         os.makedirs(os.path.dirname(full), exist_ok=True)
         with open(full, 'wb') as f:
             f.write(body)
-    if where == 'site':
-        with open(os.path.join(site, 'nur-files.json'), 'w', encoding='utf-8') as f:
-            json.dump(man, f)
     box = tempfile.mkdtemp(dir=tmp)
     shutil.copy(FETCHER, os.path.join(box, 'fetch-nur-web.py'))
-    if where == 'override':
-        with open(os.path.join(box, 'nur-files.json'), 'w', encoding='utf-8') as f:
-            json.dump(man, f)
-    if stale_tree is not None:
-        with open(os.path.join(box, 'nur-files.json'), 'w', encoding='utf-8') as f:
-            json.dump(stale_tree, f)
+    with open(os.path.join(box, 'nur-files.json'), 'w', encoding='utf-8') as f:
+        json.dump(man, f)
     dest = tempfile.mkdtemp(dir=tmp)
     httpd, url = serve(site)
-    args = [sys.executable, os.path.join(box, 'fetch-nur-web.py'), url, dest]
-    if where == 'override':
-        args += ['--manifest', os.path.join(box, 'nur-files.json')]
     try:
-        p = subprocess.run(args, capture_output=True, text=True, timeout=120)
+        p = subprocess.run([sys.executable, os.path.join(box, 'fetch-nur-web.py'), url, dest],
+                           capture_output=True, text=True, timeout=120)
     finally:
         httpd.shutdown()
         httpd.server_close()
@@ -150,16 +137,6 @@ def main():
         man['bytes'] += 10
         results.append(run_case('a missing file answered with index.html is refused',
                                 base, man, False, 'did not match the tested build', tmp))
-        # The tree used to carry a generated manifest that trailed the site by two cuts. A stale copy beside
-        # the fetcher must change nothing: the site's own manifest is the one read.
-        stale = manifest([('index.html', b'<html><head><meta name="build" content="nur-web-vOLD"></head></html>')])
-        results.append(run_case('a stale copy in the tree is ignored, the site\'s manifest is read',
-                                base, manifest(base), True, None, tmp, where='site', stale_tree=stale))
-        # The deployment's own manifest measures index.html as served, and carries no normalisation field.
-        results.append(run_case('a manifest that measures index.html as served is accepted',
-                                base, manifest(base, normalise_index=False), True, None, tmp, where='site'))
-        results.append(run_case('a site that publishes no manifest is refused',
-                                base, None, False, 'did not answer with a manifest', tmp, where='absent'))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print('%d of %d planted cases behaved as their line says' % (sum(1 for r in results if r), len(results)))
