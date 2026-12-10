@@ -23,7 +23,7 @@ jobs:
           UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
           SITE=https://aethonforge.pages.dev
           D=forge-desk-src/app
-          echo "copy before: $(grep -o 'forge-v[0-9]*' $D/sw.js | head -1)"
+          echo "copy before: $(grep -o 'forge-v[0-9a-z]*' $D/sw.js | head -1)"
           LIVE=$(curl -sSL -A "$UA" "$SITE/api/health") || { echo "FAIL: the site answered nothing"; exit 1; }
           echo "live: $LIVE"
           echo "$LIVE" | grep -q '"ok":true' || { echo "FAIL: the site is not healthy, so nothing here can be trusted"; exit 1; }
@@ -83,12 +83,19 @@ jobs:
             done < "$TMP/icons.txt"
           fi
           test -f "$TMP/out/sw.js" || { echo "FAIL: the fetched tree has no sw.js"; exit 1; }
+          # The page itself. It was downloaded to $TMP/index.html for its references and then never copied into
+          # the tree, so the copy was every file the page loads and not the page. The payload pack compares the
+          # tree with what the site serves file for file and refused it (forge-payload-v1, 14:12Z today).
+          cp "$TMP/index.html" "$TMP/out/index.html"
           rm -rf "$D"
           mkdir -p "$D"
           cp -r "$TMP/out/." "$D/"
-          echo "copy after: $(grep -o 'forge-v[0-9]*' $D/sw.js | head -1), $(find $D -type f | wc -l) files"
+          echo "copy after: $(grep -o 'forge-v[0-9a-z]*' $D/sw.js | head -1), $(find $D -type f | wc -l) files"
           grep -q "$(echo "$LIVE" | sed -n 's/.*"build":"\([^"]*\)".*/\1/p')" "$D/sw.js" \
             || { echo "FAIL: the copy does not carry the build id the site reports"; exit 1; }
+          test -f "$D/index.html" || { echo "FAIL: the copy has no index.html, so it is not the page the site serves"; exit 1; }
+          grep -q "forge-v$(echo "$LIVE" | sed -n 's/.*"build":"v\([^"]*\)".*/\1/p')" "$D/index.html" \
+            || { echo "FAIL: the copied page does not carry the build id the site reports"; exit 1; }
       - name: Commit the refreshed tree
         shell: bash
         run: |
@@ -97,7 +104,7 @@ jobs:
           git config user.email aethontechgroup@gmail.com
           git add forge-desk-src/app
           if git diff --cached --quiet; then echo "the copy already matched the site; nothing to commit"; exit 0; fi
-          git commit -q -m "forge: the payload web tree is the page the site serves ($(grep -o 'forge-v[0-9]*' forge-desk-src/app/sw.js | head -1))"
+          git commit -q -m "forge: the payload web tree is the page the site serves ($(grep -o 'forge-v[0-9a-z]*' forge-desk-src/app/sw.js | head -1))"
           # This repo takes a push from several lanes at once, and a refresh that fetched the site correctly
           # still lost its push to a race on the first run. Retry on top of whatever landed, then say which
           # commit carries the tree.
