@@ -79,6 +79,13 @@ def area_of(n):
     return max(0, r - l) * max(0, b - t)
 
 
+# A tap target smaller than a fingertip is not a control: a node whose box is [0,0][0,0] is an overlay
+# with no area, and its centre is the top-left corner of the screen. The card chooser learned this on
+# 10 Dec ("a card is a region, not a label"); the play chooser learned it the same day, by tapping one
+# at 0,0 and reporting a press that never happened.
+MIN_TAP_AREA = 24 * 24
+
+
 def first_card(nodes, height):
     """The thing worth opening, chosen by a signal a dialog's Close control cannot satisfy.
 
@@ -130,13 +137,32 @@ def dismiss_control(nodes, height):
 
 
 def play_control(nodes, height):
-    for n in nodes:
-        low = n["text"].lower()
-        if n["text"] and any(w.lower() in low for w in PLAY_WORDS):
-            return n
-    upper = [n for n in nodes if n["clickable"] and n["box"][3] <= height * 0.45]
+    """A control that starts the recitation, and which rule found it.
+
+    Run 48513232697 tapped `تخطّى` at 0,0 and reported "pressing play": a node with a zero-area box is
+    not a control a person can hit, and a coordinate of zero is not a tap, so the row's tap landed
+    nowhere and the page never printed its probe. The chooser now refuses a zero-area node the way the
+    card chooser already refuses a zero-area card, and it says which rule it used, because "the first
+    tappable thing in the top half" and "the control named play" are different claims.
+    """
+    named = [
+        n
+        for n in nodes
+        if n["text"]
+        and any(w.lower() in n["text"].lower() for w in PLAY_WORDS)
+        and area_of(n) >= MIN_TAP_AREA
+    ]
+    if named:
+        return named[0], "named"
+    upper = [
+        n
+        for n in nodes
+        if n["clickable"] and area_of(n) >= MIN_TAP_AREA and n["box"][3] <= height * 0.45
+    ]
     upper.sort(key=lambda n: n["box"][1])
-    return upper[0] if upper else None
+    if upper:
+        return upper[0], "fallback"
+    return None, "none"
 
 
 def main():
@@ -155,11 +181,15 @@ def main():
             x, y = centre(d["box"])
             print(f"{x} {y} {d['text']}")
         return
-    found = first_card(nodes, height) if mode == "--first-card" else play_control(nodes, height)
+    if mode == "--first-card":
+        found = first_card(nodes, height)
+        why = "card"
+    else:
+        found, why = play_control(nodes, height)
     if not found:
         return
     x, y = centre(found["box"])
-    print(f"{x} {y} {found['text']}")
+    print(f"{x} {y} {found['text']} {why}")
 
 
 if __name__ == "__main__":

@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Planted proof for screen.py's chooser, because the chooser has now been wrong twice.
+"""Planted proof for screen.py's chooser, because the chooser has now been wrong three times.
 
 First it picked a node labelled "Close" as the first story card, so the audio row tapped its way out of
 the page. Then the fix - accept an unlabelled clickable node - would have picked that same Close control
 the first time an overlay was up, this time without a label to give it away. So the rule is a card has to
 clear a floor on its own area, and the drive closes an overlay before it looks for a card.
 
-Every case below is a dump, and the last one is the case that broke it: a Close control and a story card
-on the same screen, where the answer has to be the card.
+Third, on run 48513232697, the play chooser took a clickable node with no area at the top-left corner,
+tapped 0,0, and the row reported a press that never happened. So a tap target has to clear a fingertip
+floor, and the two cases at the end are that failure: a zero-area skip control above a real play button,
+and the same control alone.
 
     python3 nur-android-src/gate/screen-test.py     exit 0 only if every planted dump reads right
 """
@@ -34,6 +36,12 @@ LABELLED = ('<node class="android.view.View" text="قصة آدم" clickable="tru
             'bounds="[40,300][1040,900]" />')
 TAB = ('<node class="android.widget.Button" text="Home" clickable="true" '
        'bounds="[0,1800][360,1920]" />')
+# The failure on run 48513232697: a clickable node with no area at the top-left corner, labelled with a
+# skip control, and the play chooser tapped it and reported a press at 0,0 that never happened.
+ZERO_SKIP = ('<node class="android.view.View" text="\u062a\u062e\u0637\u064e\u0651" clickable="true" '
+             'bounds="[0,0][0,0]" />')
+PLAY_BTN = ('<node class="android.widget.Button" text="\u062a\u0634\u063a\u064a\u0644" clickable="true" '
+            'bounds="[400,900][700,1000]" />')
 
 CASES = [
     # name, nodes, mode, expected substring ("" means the chooser must print nothing)
@@ -43,6 +51,8 @@ CASES = [
     ("a card and a bottom tab", CARD + TAB, "--first-card", "540 600"),
     ("an overlay's scrim over the page", SCRIM + CLOSE + CARD, "--dismiss", "Close"),
     ("no text and no clickable region", TAB, "--first-card", ""),
+    ("a zero-area skip control above a real play button", ZERO_SKIP + PLAY_BTN, "--play", "550 950 \u062a\u0634\u063a\u064a\u0644 named"),
+    ("only a zero-area control on the story screen", ZERO_SKIP, "--play", ""),
 ]
 
 

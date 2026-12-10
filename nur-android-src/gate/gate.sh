@@ -226,7 +226,16 @@ if [ -z "$AUDIO" ]; then
     dump_ui ev/audio-story.xml
     PLAY=$(python3 nur-android-src/gate/screen.py --play ev/audio-story.xml 2>/dev/null)
     if [ -n "$PLAY" ]; then
-      set -- $PLAY; echo "    pressing play at $1,$2 (\"${3:-no label}\")"; adb shell input tap "$1" "$2"
+      set -- $PLAY
+      # A coordinate of zero is not a tap. Run 48513232697 tapped 0,0 on a zero-area node, printed
+      # "pressing play" and moved on: the page never played, and the row read NOT MEASURED about an
+      # instrument that had missed rather than about a page that could not play.
+      if [ "${1:-0}" = "0" ] || [ "${2:-0}" = "0" ]; then
+        echo "    no play control: the chooser returned ${1},${2} (\"${3:-no label}\"), which is the corner of the screen and not a control - nothing was tapped"
+      else
+        [ "${4:-}" = "fallback" ] && echo "    NOTE: no control named play was on the story screen, so the first tappable control in the top half is used"
+        echo "    pressing play at $1,$2 (\"${3:-no label}\", ${4:-unnamed})"; adb shell input tap "$1" "$2"
+      fi
     else
       echo "    no play control was found in ev/audio-story.xml"
     fi
