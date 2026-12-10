@@ -24,6 +24,7 @@ fi
 OUT=${OUT:-/downloads/screens/$APP}
 mkdir -p "$OUT" ev
 SHOTS=0; KEPT=0; DROPPED=0; HARNESS=0
+mkdir -p ev; : > ev/kept-shas.txt
 
 echo "=== the build, checked before it is installed"
 WANT_SHA="${WANT_SHA256:-}"
@@ -168,8 +169,20 @@ d = open(sys.argv[1], 'rb').read(33)
 print(struct.unpack('>I', d[20:24])[0] if d[:8] == b'\x89PNG\r\n\x1a\n' else 0)
 PY
 )
+    # Two files with the same bytes are one screen, however many names the walk gives them. On 10 Dec
+    # prism-01 and prism-02 were byte-identical and both were kept, which is a set claiming two screens
+    # while showing one.
+    local NEW_SHA
+    NEW_SHA=$(sha256sum "$OUT/$name.png" 2>/dev/null | cut -d' ' -f1)
+    if grep -qxF "$NEW_SHA" ev/kept-shas.txt 2>/dev/null; then
+      rm -f "$OUT/$name.png"
+      DROPPED=$((DROPPED+1))
+      echo "  DROPPED $name: byte-identical to a picture already kept in this set ($(echo "$NEW_SHA" | cut -c1-12)) - one screen, two names. $line"
+      return 0
+    fi
     if [ "$SZ" -le 2097152 ] && [ "$W" = "450" ] && [ "$H" = "800" ]; then
-      KEPT=$((KEPT+1)); echo "  KEPT $name.png (${W}x${H}, $SZ bytes): $line"
+      KEPT=$((KEPT+1)); echo "$NEW_SHA" >> ev/kept-shas.txt
+      echo "  KEPT $name.png (${W}x${H}, $SZ bytes): $line"
     else
       rm -f "$OUT/$name.png"
       DROPPED=$((DROPPED+1))
@@ -212,6 +225,14 @@ while IFS= read -r step <&3; do
              adb shell input text "$TXT" >/dev/null 2>&1 || echo "  NOT MEASURED: could not type"
              sleep 1 ;;
     shot\ *) shot_keep "${step#shot }" ;;
+    swipe\ *) # swipe up|down <px>: scroll the content. A phone screen is 450x800, so the drag is measured
+              # against that rather than against whatever panel the emulator started with.
+              DIR=${step#swipe }; DIR=${DIR%% *}; PX=${step#swipe }; PX=${PX#* }; [ "$PX" = "$DIR" ] && PX=400
+              if [ "$DIR" = "down" ]; then Y1=200; Y2=$((200+PX)); else Y1=$((800-PX)); Y2=200; fi
+              adb shell input swipe 225 "$Y1" 225 "$Y2" 300 >/dev/null 2>&1 || echo "  NOT MEASURED: swipe failed"
+              sleep 2 ;;
+    clear\ *) # clear the focused field: 40 deletes is more than any field here holds
+              for i in $(seq 1 40); do adb shell input keyevent 67 >/dev/null 2>&1; done; sleep 1 ;;
     *) echo "  unknown step: $step" ;;
   esac
 done 3< "$WALK"

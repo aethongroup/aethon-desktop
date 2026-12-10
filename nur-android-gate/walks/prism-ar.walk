@@ -1,13 +1,13 @@
-# PRISM in Arabic. The app follows the device locale - discovery on 10 Dec read 408 Arabic characters on an
-# ar-EG device - so this walk is the English one with the labels the Arabic screen actually carries.
-tap اسم المشروع
+# PRISM in Arabic, from the frames of the 10 Dec capture run (the app follows the device locale).
+tap مشروع بدون عنوان
 sleep 2
+clear
 type Launch film
 sleep 2
-tap إضافة مقطع تجريبي
-sleep 6
-shot prism-ar-01|اسم المشروع|الاستوديو بمشروع مسمّى ومقطع محمّل
-shot prism-ar-02|V1|الخط الزمني بمقطع حقيقي والمؤشر داخله
+shot prism-ar-01|Launch film|الاستوديو بمشروع مسمّى ومقطع على المسار
 tap تصدير
 sleep 5
-shot prism-ar-03|تصدير|لوحة التصدير فوق مقطع حقيقي
+shot prism-ar-02|تقسيم إلى أجزاء|لوحة التصدير مع إعدادات المخرجات فوق مقطع حقيقي
+tap تصدير
+sleep 8
+shot prism-ar-03|PRISM.mp4|تصدير حقيقي بدأ من لوحة التصدير

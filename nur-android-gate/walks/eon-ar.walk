@@ -1,7 +1,9 @@
-# EON in Arabic: the app follows the device locale (1,469 Arabic characters on an ar-EG device on 10 Dec).
+# EON in Arabic (the app follows the device locale).
 tap السماح
 sleep 4
-shot eon-ar-01|EON|قائمة الكيانات عند أول تشغيل
-tap أنشئ هذا الـ EON
-sleep 8
-shot eon-ar-02|EON|كيان أُنشئ من قالب EON نفسه
+tap السماح
+sleep 3
+shot eon-ar-01|لا كيانات|قائمة الكيانات عند أول تشغيل بلا نافذة فوقها
+swipe up 400
+sleep 2
+shot eon-ar-02|EON|قوالب الكيانات الجاهزة بعد التمرير
