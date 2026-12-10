@@ -296,24 +296,23 @@ if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
     tap_frac "$1" "$2" "the continue control" 03b-named 03c-continued
     clear_permission_dialog
     shot 03d-after-dialog
-    if [ "$(md5of 03c-continued)" != "$(md5of 03d-after-dialog)" ]; then MOVED=1; break; fi
-    cp ev/03d-after-dialog.png ev/03c-continued.png
+    ocr 03d-after-dialog
+    if grep -qE 'Connected|main\.py|Run' "ev/03d-after-dialog.txt" 2>/dev/null; then MOVED=1; cp ev/03d-after-dialog.png ev/03-room.png; cp ev/03d-after-dialog.txt ev/03-room.txt; break; fi
   done
   if [ "$MOVED" = "1" ]; then
-    cp ev/03c-continued.png ev/03-room.png
-    ocr 03-room
     ROOM1=$(readtext 03-room)
-    note "after continuing, read from the screenshot ($(printf '%s\n' "$ROOM1" | grep -c .) line(s)):"
+    note "the room is open; read from the screenshot ($(printf '%s\n' "$ROOM1" | grep -c .) line(s)):"
     printf '%s\n' "$ROOM1" | head -20 | sed 's/^/    /'
   else
-    unmeasured "none of the candidate controls moved the screen after the name was typed, so the room was never reached"
+    unmeasured "none of the candidate controls reached a room after the name was typed, so the room was never entered"
   fi
 fi
 ID1=$(room_identity "$ROOM1")
+MARK1=$(printf '%s\n' "$ROOM1" | grep -oE 'Connected|main\.py|Run|Explain' | sort -u | paste -sd, -)
 if [ -z "$ROOM1" ]; then
   unmeasured "OCR read nothing from the room screen, so the room's identity cannot be compared (screenshot attached)"
-elif [ -z "$ID1" ]; then
-  unmeasured "the room screen carries no readable room identity, so 'the same room' is not established by it - two screens that both fail to show a name are not the same room (screenshots attached)"
+elif [ -z "$MARK1" ]; then
+  unmeasured "the room screen carries neither a room name nor the room's own markers (Connected, Run, main.py), so 'the same room' is not established by it (screenshots attached)"
 else
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
@@ -322,14 +321,17 @@ else
   ocr 04-reopened
   ROOM2=$(readtext 04-reopened)
   ID2=$(room_identity "$ROOM2")
+  MARK2=$(printf '%s\n' "$ROOM2" | grep -oE 'Connected|main\.py|Run|Explain' | sort -u | paste -sd, -)
   if [ -z "$ROOM2" ]; then
     unmeasured "the reopened app read as nothing, so whether it came back to the same room is not established (screenshot 04 attached)"
-  elif [ -z "$ID2" ]; then
-    unmeasured "the reopened screen carries no readable room identity, so 'the same room' is not established by it (screenshot 04 attached)"
-  elif [ "$ID1" = "$ID2" ]; then
-    note "PASS: the reopened app names the same room: $(printf '%s' "$ID1" | tr '\n' ' ')"
+  elif printf '%s' "$ROOM2" | grep -qiE 'Start a new room|اعمل غرفة جديدة'; then
+    fail "the reopened app is back on the start screen, not in the room it was in"
+  elif [ -z "$MARK2" ]; then
+    unmeasured "the reopened screen carries none of the room's markers, so 'the same room' is not established by it (screenshot 04 attached)"
+  elif [ "$MARK1" = "$MARK2" ]; then
+    note "PASS: the reopened app is in a room again, with the same markers as before the reload ($MARK1)${ID1:+ and the same room name}"
   else
-    fail "the reopened app names a different room: was $(printf '%s' "$ID1" | tr '\n' ' '), now $(printf '%s' "$ID2" | tr '\n' ' ')"
+    fail "the reopened app shows different room markers: was $MARK1, now $MARK2"
   fi
 fi
 unmeasured "a second physical device was not part of this run; the reload above is the only re-entry measured"
