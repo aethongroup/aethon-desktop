@@ -36,6 +36,11 @@ on:
         required: false
         default: lucid
         type: string
+      extra_flags:
+        description: extra electron-builder -c flags for this build, for bisecting one define at a time
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -85,7 +90,7 @@ jobs:
           # control the cross needs: without it a mixed cell that fails cannot be told apart from a
           # harness that fails at everything.
           if [ "${{ inputs.script_shape }}" = "eon" ]; then
-            echo "shape: EON's own script, unchanged"
+            echo "shape: EON's own script, plus whatever extra_flags asks for"
             cp "$GITHUB_WORKSPACE/tools/release/nsis/uninstall-cleanup.nsh" build/uninstall-cleanup.nsh
             SHAPE_FLAGS=""
           else
@@ -93,10 +98,34 @@ jobs:
             rm -f build/installer.nsh
             SHAPE_FLAGS="-c.nsis.oneClick=false -c.nsis.allowToChangeInstallationDirectory=true"
           fi
+          EXTRA="${{ inputs.extra_flags }}"
+          echo "extra flags: ${EXTRA:-none}"
           npm install --no-audit --no-fund
-          npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never $SHAPE_FLAGS \
-            -c.directories.output="$RUNNER_TEMP/cross/dist" 2>&1 | tail -30
+          # The whole log goes to a file and is uploaded as an artifact. It used to be piped through
+          # tail -5, which threw away electron-builder's own debug output - including the -D defines that
+          # decide which template branches compile. That is where the installer difference lives, and
+          # this step had decided in advance that it was not interesting.
+          LOG="$RUNNER_TEMP/build-${SHAPE:-diag}.log"
+          export DEBUG=electron-builder,electron-builder:*
+          set +e
+          npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never $SHAPE_FLAGS $EXTRA \
+            -c.directories.output="$RUNNER_TEMP/cross/dist" >"$LOG" 2>&1
+          RC=$?
+          set -e
+          echo "build exit $RC; log $LOG $(wc -l <"$LOG") lines"
+          tail -20 "$LOG"
+          test "$RC" = "0" || { echo "FAIL: the build itself failed, see the log artifact"; exit 1; }
           ls -l "$RUNNER_TEMP/cross/dist"/*.exe
+
+      - name: Keep the whole build log, because the interesting part is not always at the end
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-build-log-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/build-*.log
+            ${{ runner.temp }}/cross/dist/builder-debug.yml
+          retention-days: 14
 
       - name: Install, launch and remove it N times, and count
         shell: pwsh
