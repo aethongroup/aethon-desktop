@@ -143,21 +143,27 @@ public class MainActivity extends Activity {
         }
 
         /**
-         * The page's first real render is on screen. The page calls this once, at the moment it takes
-         * its opening ground off, two frames later so the wrapper never lifts onto a page that has been
-         * emptied and not yet drawn. A browser never reaches this: it has no bridge.
+         * The page's own frame is on screen: its name, its frame, and the empty places where the rows
+         * will be, before the state has arrived. The page calls this once, two frames later so the
+         * wrapper never lifts onto a page that has been emptied and not yet drawn, and the wrapper
+         * reveals on it - because this is the moment a person sees the app instead of its mark. A
+         * browser never reaches this: it has no bridge.
+         *
+         * Until this existed the only marker was the data one below, so a cold cache kept the opening
+         * mark up for the whole state round-trip: 2826 ms of blank on the emulator (run 48479753067),
+         * and the same wait on a phone with a slow connection.
          */
         @JavascriptInterface
-        public void ready() {
+        public void shell() {
             if (ignoreContentReady) {
                 // The gate's second direction. It has to be a real launch with a real page and the
                 // signal actually arriving, or the cap is proved by an argument instead of a device.
-                Log.i(TAG, "content ready ignored by request ms="
+                Log.i(TAG, "shell ready ignored by request ms="
                         + (SystemClock.uptimeMillis() - createdMs));
                 return;
             }
             contentReady = true;
-            Log.i(TAG, "content ready ms=" + (SystemClock.uptimeMillis() - createdMs)
+            Log.i(TAG, "shell ready ms=" + (SystemClock.uptimeMillis() - createdMs)
                     + " painted=" + pageCommitted);
             // This arrives on the WebView's JavaScript bridge thread, and the reveal takes views off
             // the tree and starts an animation: it belongs on the thread that owns them.
@@ -167,6 +173,19 @@ public class MainActivity extends Activity {
                     maybeReveal();
                 }
             });
+        }
+
+        /**
+         * The state has arrived and been rendered. This is a marker, not a reveal: the shell is
+         * already on screen, so there is nothing left to lift, and the opening is not held open for
+         * it any more. It is logged so the gate can say when the numbers landed and how far behind
+         * the shell they were, which is the wait this change was made to stop putting in front of a
+         * person.
+         */
+        @JavascriptInterface
+        public void ready() {
+            Log.i(TAG, "data ready ms=" + (SystemClock.uptimeMillis() - createdMs)
+                    + " painted=" + pageCommitted);
         }
     }
 

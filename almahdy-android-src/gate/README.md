@@ -452,3 +452,35 @@ an ANR state whose only producer sat far below them, so they refused on every ru
 strip's environment never reached its command at all. Each is a row judging an input whose producer
 had not run. One rule, stated before the row is written, catches all three, and it is cheaper than
 the next three.
+
+## The opening has two markers, and they are judged separately
+
+Until 2026-12-10 the page had one marker, `signalReady()`, reachable only from `hideSpl()`, which
+runs after `api('state')` returns and `render()` finishes. So the wrapper held its opening mark for
+the whole state round-trip: run 48479753067 measured a 2826 ms blank gap on the emulator, and a
+phone with a slower connection waits longer. The opening was waiting for the data, and the data is
+not what a person needs to see first - the frame is.
+
+Now the page signals twice.
+
+- `AlmahdyProbe.shell()` - the app's own frame is on screen: the header with the yard's name, and a
+  card with the empty places where the rows will be. The wrapper reveals on this one, because this
+  is the moment a person sees the app instead of its mark. The page sends it two frames after it
+  draws the shell, and keeps waiting while the page has recorded no paint at all (bounded at six
+  frames): two rAFs alone landed 48 ms before the browser's first-paint entry in one cold run.
+- `AlmahdyProbe.ready()` - the state has arrived and been rendered. This is a marker, not a reveal:
+  the cover is already off, and the opening is not held open for it any more.
+
+The gate follows the same split. The opening row judges the shell marker, because that is what a
+person sees. A second row judges the data marker on its own, and fails if it lands *before* the
+shell marker - a page that signals its shell after the numbers are already drawn has not made the
+opening faster, it has only moved the marker. The cap's second direction suppresses the shell
+signal (`shell ready ignored by request`), which is the same suppression the old single marker had.
+
+The shell carries no numbers. Empty and loading is honest; a zero or a last-known figure presented
+as current is not. The tab bar is left empty on purpose, because which tabs a person gets depends on
+his role and permissions and those arrive with the state.
+
+Measured in headless Chrome at 390x844 against the mock worker, cold profile, state held back
+1500 ms, four launches: first paint 108 / 208 / 144 / 188 ms, shell marker 195 / 244 / 196 / 223 ms
+(+87 / +36 / +52 / +35 ms after paint), data marker 1701 / 1691 / 1724 / 1672 ms.

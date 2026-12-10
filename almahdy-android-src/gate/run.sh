@@ -878,9 +878,13 @@ while [ "$CR_WAITS" -lt 60 ]; do
 done
 adb logcat -d -s "$CR_TAG" >/tmp/cr-log.txt 2>/dev/null || true
 echo "content-ready: waited ${CR_WAITS} x 250 ms for the reveal line"
-grep -E 'pagepaint ms=|page painted ms=|content ready ms=|page shown at the cap|platform splash is released|cover fade starts|splash held until' /tmp/cr-log.txt | sed 's/^/content-ready: /' || true
+grep -E 'pagepaint ms=|page painted ms=|shell ready ms=|data ready ms=|page shown at the cap|platform splash is released|cover fade starts|splash held until' /tmp/cr-log.txt | sed 's/^/content-ready: /' || true
 CR_NUM() { grep -m1 -oE "$1" /tmp/cr-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
-CR_READY=$(CR_NUM 'content ready ms=[0-9]+')
+# The page now signals twice: the shell (its own frame on screen, which is what the wrapper reveals
+# on) and the data (the state rendered). The opening is judged by the shell, because that is what a
+# person sees; the data marker is its own row below.
+CR_READY=$(CR_NUM 'shell ready ms=[0-9]+')
+CR_DATA=$(CR_NUM 'data ready ms=[0-9]+')
 CR_PAINT=$(CR_NUM 'pagepaint ms=[0-9]+')
 CR_REVEAL=$(CR_NUM '(platform splash is released|cover fade starts) ms=[0-9]+')
 # A count of the cap's own line in the log that was just read - never a default standing in for a
@@ -892,9 +896,10 @@ if grep -q 'page shown at the cap' /tmp/cr-log.txt 2>/dev/null; then CR_CAP=1; f
 # shell fallback: a fallback prints a word that reads like a measurement, and the whole point of
 # these rows is that a value nothing measured must never look like one.
 if [ -z "$CR_PAINT" ]; then CR_PAINT_SHOW="no paint line"; else CR_PAINT_SHOW="$CR_PAINT ms"; fi
-if [ -z "$CR_READY" ]; then CR_READY_SHOW="no content line"; else CR_READY_SHOW="$CR_READY ms"; fi
+if [ -z "$CR_READY" ]; then CR_READY_SHOW="no shell line"; else CR_READY_SHOW="$CR_READY ms"; fi
+if [ -z "$CR_DATA" ]; then CR_DATA_SHOW="no data line"; else CR_DATA_SHOW="$CR_DATA ms"; fi
 if [ -z "$CR_REVEAL" ]; then CR_REVEAL_SHOW="no reveal line"; else CR_REVEAL_SHOW="$CR_REVEAL ms"; fi
-echo "content-ready: painted ${CR_PAINT_SHOW}, the page said it had content at ${CR_READY_SHOW}, the opening ended at ${CR_REVEAL_SHOW}, the cap line appears ${CR_CAP} time(s)"
+echo "content-ready: painted ${CR_PAINT_SHOW}, the page said its shell was up at ${CR_READY_SHOW}, the state landed at ${CR_DATA_SHOW}, the opening ended at ${CR_REVEAL_SHOW}, the cap line appears ${CR_CAP} time(s)"
 # The ANR state of THIS launch, read before the rows that judge it. The only ANR read in the script
 # sat at the cold-start block, far below these rows, so both of them came back could-not-measure on
 # run 48475119096 with "anr_check set nothing" - a row refusing on every run because of where it sat,
@@ -928,19 +933,38 @@ elif [ "$(anr_state)" = "VOIDS" ]; then
   # came back FAIL at 3857 ms, which read as the page's signal never arriving.
   row COULD-NOT-MEASURE "the opening: the app raised an ANR while the strip was loading the device (its time and the window it fell in are above), so this launch was not measured - the page's paint, its content signal and the reveal are printed above and none of them is judged"
 elif [ -z "$CR_REVEAL" ]; then
-  row COULD-NOT-MEASURE "the opening: the app's log carried no reveal line in 15 s, so nothing here says whether the opening ended at all (painted ${CR_PAINT_SHOW}, content ${CR_READY_SHOW})"
+  row COULD-NOT-MEASURE "the opening: the app's log carried no reveal line in 15 s, so nothing here says whether the opening ended at all (painted ${CR_PAINT_SHOW}, shell ${CR_READY_SHOW})"
 elif [ -z "$CR_READY" ]; then
   # What this row saw, and nothing it did not. Run 48463610931 said "the skeleton is what shows behind the
   # mark" while the same run's burst read 20 near-black frames with no launch surface in any of them -
   # the skeleton was never observed here, and a red that names a symptom it did not see points the next
   # person at the wrong thing.
-  row FAIL "the opening: the page never said it had content and the wrapper logged no paint line either, so the cap ended the opening at ${CR_REVEAL} ms (painted ${CR_PAINT_SHOW}, content ${CR_READY_SHOW}). The page's own signal did not reach the wrapper; what was on screen behind the mark is not something this log says"
+  row FAIL "the opening: the page never said its shell was up and the wrapper logged no paint line either, so the cap ended the opening at ${CR_REVEAL} ms (painted ${CR_PAINT_SHOW}, shell ${CR_READY_SHOW}). The page's own signal did not reach the wrapper; what was on screen behind the mark is not something this log says"
 elif [ "$CR_CAP" -gt 0 ]; then
-  row FAIL "the opening: the cap ended it at ${CR_REVEAL} ms although the page only said it had content at ${CR_READY} ms - the page is slower than the 2500 ms cap, so for $((CR_READY - CR_REVEAL)) ms the opening was over and the page had not yet said it had content"
+  row FAIL "the opening: the cap ended it at ${CR_REVEAL} ms although the page only said its shell was up at ${CR_READY} ms - the page is slower than the 2500 ms cap, so for $((CR_READY - CR_REVEAL)) ms the opening was over and the page had not yet said its shell was up"
 elif [ "$CR_REVEAL" -ge "$CR_READY" ]; then
-  row PASS "the opening ended on the page's own word: it said it had content at ${CR_READY} ms, the opening ended at ${CR_REVEAL} ms, $((CR_REVEAL - CR_READY)) ms later, before the 2500 ms cap (the page painted at ${CR_PAINT_SHOW}, and this row is the distance from the signal, not from the paint)"
+  row PASS "the opening ended on the page's own word: it said its shell was up at ${CR_READY} ms, the opening ended at ${CR_REVEAL} ms, $((CR_REVEAL - CR_READY)) ms later, before the 2500 ms cap (the page painted at ${CR_PAINT_SHOW}, and this row is the distance from the shell signal, not from the paint)"
 else
-  row FAIL "the opening ended at ${CR_REVEAL} ms, before the page said it had content at ${CR_READY} ms - something other than the page's signal ended it"
+  row FAIL "the opening ended at ${CR_REVEAL} ms, before the page said its shell was up at ${CR_READY} ms - something other than the page's signal ended it"
+fi
+
+# The second marker, judged on its own. The opening is not held open for it any more, so what this
+# row has to say is two things: that the state did land, and that it landed after the shell rather
+# than before it. A data marker earlier than the shell marker would mean the shell was signalled
+# after the numbers were already on screen - the one way to make this change look fast without
+# painting anything first, which is exactly what it must not do.
+if [ "$(anr_state)" = "UNREAD" ]; then
+  row COULD-NOT-MEASURE "the data marker: whether this launch raised an ANR was never read (anr_check set nothing), so the moment the state landed is printed above (data ${CR_DATA_SHOW}, shell ${CR_READY_SHOW}) and is not judged"
+elif [ "$(anr_state)" = "VOIDS" ]; then
+  row COULD-NOT-MEASURE "the data marker: the app raised an ANR while the strip was loading the device, so this launch was not measured - the state's arrival is printed above (data ${CR_DATA_SHOW}, shell ${CR_READY_SHOW}) and is not judged"
+elif [ -z "$CR_DATA" ]; then
+  row FAIL "the data marker: the page never said the state had landed (no 'data ready ms=' line in 15 s), so either the state never arrived or the page stopped before rendering it. The shell was up at ${CR_READY_SHOW}, so the opening is over either way and the app is on screen with its frame and nothing in it"
+elif [ -z "$CR_READY" ]; then
+  row COULD-NOT-MEASURE "the data marker: the state landed at ${CR_DATA} ms but the log carried no shell line, so the order of the two markers cannot be judged"
+elif [ "$CR_DATA" -lt "$CR_READY" ]; then
+  row FAIL "the data marker landed at ${CR_DATA} ms, before the shell marker at ${CR_READY} ms: the page signalled its shell after the numbers were already rendered, so the shell marker is not the first frame a person sees and this launch cannot say the opening got faster"
+else
+  row PASS "the data marker landed at ${CR_DATA} ms, $((CR_DATA - CR_READY)) ms after the shell marker at ${CR_READY} ms: the frame was on screen first and the numbers arrived behind it, which is the wait that used to be in front of the person"
 fi
 
 # Direction two: the signal is suppressed on the device, so the cap has to end the opening. This is
@@ -956,9 +980,9 @@ while [ "$CR_CAP_WAITS" -lt 60 ]; do
 done
 adb logcat -d -s "$CR_TAG" >/tmp/cr-cap-log.txt 2>/dev/null || true
 echo "content-ready cap: waited ${CR_CAP_WAITS} x 250 ms for the reveal line"
-grep -E 'content ready ignored by request|page shown at the cap|platform splash is released|cover fade starts' /tmp/cr-cap-log.txt | sed 's/^/content-ready cap: /' || true
+grep -E 'shell ready ignored by request|data ready ms=|page shown at the cap|platform splash is released|cover fade starts' /tmp/cr-cap-log.txt | sed 's/^/content-ready cap: /' || true
 CP_NUM() { grep -m1 -oE "$1" /tmp/cr-cap-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
-CP_IGNORED=$(CP_NUM 'content ready ignored by request ms=[0-9]+')
+CP_IGNORED=$(CP_NUM 'shell ready ignored by request ms=[0-9]+')
 CP_REVEAL=$(CP_NUM '(platform splash is released|cover fade starts) ms=[0-9]+')
 CP_CAP=0
 if grep -q 'page shown at the cap' /tmp/cr-cap-log.txt 2>/dev/null; then CP_CAP=1; fi
@@ -1032,7 +1056,7 @@ DIST_READY=""
 DIST_REVEAL=""
 DIST_CAP=""
 DIST_GAP_MAX=""
-for DIST_K in 1 2 3 4 5; do DIST_P[$DIST_K]=""; DIST_R[$DIST_K]=""; DIST_V[$DIST_K]=""; done
+for DIST_K in 1 2 3 4 5; do DIST_P[$DIST_K]=""; DIST_R[$DIST_K]=""; DIST_D[$DIST_K]=""; DIST_V[$DIST_K]=""; done
 while [ "$DIST_I" -lt "$DIST_N" ]; do
   DIST_I=$((DIST_I + 1))
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
@@ -1049,13 +1073,15 @@ while [ "$DIST_I" -lt "$DIST_N" ]; do
   DIST_LOG="/tmp/cr-dist-$DIST_I.txt"
   adb logcat -d -s "$CR_TAG" > "$DIST_LOG" 2>/dev/null || true
   D_P=$(grep -m1 -oE 'pagepaint ms=[0-9]+' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
-  D_R=$(grep -m1 -oE 'content ready ms=[0-9]+' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
+  D_R=$(grep -m1 -oE 'shell ready ms=[0-9]+' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
+  D_D=$(grep -m1 -oE 'data ready ms=[0-9]+' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
   D_V=$(grep -m1 -oE '(platform splash is released|cover fade starts) ms=[0-9]+' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
   D_C=$(grep -m1 -oE 'capped at [0-9]+ ms' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
   DIST_P[$DIST_I]="$D_P"
   DIST_R[$DIST_I]="$D_R"
+  DIST_D[$DIST_I]="$D_D"
   DIST_V[$DIST_I]="$D_V"
-  echo "cap distribution $DIST_I/$DIST_N: paint=$(dist_cell "$D_P") content=$(dist_cell "$D_R") reveal=$(dist_cell "$D_V") cap=$(dist_cell "$D_C")"
+  echo "cap distribution $DIST_I/$DIST_N: paint=$(dist_cell "$D_P") shell=$(dist_cell "$D_R") data=$(dist_cell "$D_D") reveal=$(dist_cell "$D_V") cap=$(dist_cell "$D_C")"
   if [ -n "$D_P" ]; then DIST_PAINT="$DIST_PAINT $D_P"; fi
   if [ -n "$D_R" ]; then DIST_READY="$DIST_READY $D_R"; fi
   if [ -n "$D_V" ]; then DIST_REVEAL="$DIST_REVEAL $D_V"; fi
@@ -1066,7 +1092,7 @@ while [ "$DIST_I" -lt "$DIST_N" ]; do
   fi
 done
 echo "cap distribution, per cold launch (milliseconds from app start):"
-printf '  %-7s %-10s %-10s %-10s %-14s %s\n' launch paint content reveal content-paint reveal-content
+printf '  %-7s %-10s %-10s %-10s %-10s %-14s %s\n' launch paint shell data reveal shell-paint reveal-shell
 for DIST_K in 1 2 3 4 5; do
   GAP_PR="not read"
   GAP_RV="not read"
@@ -1076,8 +1102,8 @@ for DIST_K in 1 2 3 4 5; do
   if [ -n "${DIST_R[$DIST_K]}" ] && [ -n "${DIST_V[$DIST_K]}" ]; then
     GAP_RV=$(( ${DIST_V[$DIST_K]} - ${DIST_R[$DIST_K]} ))
   fi
-  printf '  %-7s %-10s %-10s %-10s %-14s %s\n' "$DIST_K" "$(dist_cell "${DIST_P[$DIST_K]}")" \
-    "$(dist_cell "${DIST_R[$DIST_K]}")" "$(dist_cell "${DIST_V[$DIST_K]}")" "$GAP_PR" "$GAP_RV"
+  printf '  %-7s %-10s %-10s %-10s %-10s %-14s %s\n' "$DIST_K" "$(dist_cell "${DIST_P[$DIST_K]}")" \
+    "$(dist_cell "${DIST_R[$DIST_K]}")" "$(dist_cell "${DIST_D[$DIST_K]}")" "$(dist_cell "${DIST_V[$DIST_K]}")" "$GAP_PR" "$GAP_RV"
 done
 DIST_PAINT_N=$(printf '%s\n' $DIST_PAINT | grep -cE '^[0-9]+$' || true)
 DIST_READY_N=$(printf '%s\n' $DIST_READY | grep -cE '^[0-9]+$' || true)
