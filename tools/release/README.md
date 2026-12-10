@@ -248,3 +248,9 @@ a workflow that never declares `contents: write` gets a read token and cannot cr
 a *draft* release's asset cannot be read at all without write (measured in `orion-os`, runs
 48354774579 and 48355035785). So the first fix is to declare the scope on the job that releases,
 and `RELEASE_TOKEN` is for the cases a repository token cannot cover at all.
+
+## What a tree carries, and where its build id comes from
+
+`tools/release/BUILD-IDENTITY.md`. A committed tree carries a placeholder, `products.json` says
+`stamped_in_tree: false` in the same commit, the id is derived from the bytes being built, and the
+deploy refuses a source tree that carries a real id. Read it before changing a stamp.
