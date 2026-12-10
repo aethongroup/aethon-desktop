@@ -534,10 +534,26 @@ jobs:
           # with its own provenance step red. A check that runs after the artefact is public is not a gate.
           # A re-run re-drafts the tag first, so the file at the public URL is never an older attempt's.
           if gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} >/dev/null 2>&1; then
+            PUBLIC=$(gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} --json isDraft --jq .isDraft)
+            if [ "$PUBLIC" = "false" ]; then
+              echo "FAIL: ${{ inputs.tag }} is already public, and a public tag may already be pinned somewhere, so it is never re-pointed. Cut a new tag for this build."
+              exit 1
+            fi
             gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft
           else
             gh release create "${{ inputs.tag }}" --repo ${{ github.repository }} --draft --target "${{ github.sha }}" --title "PRISM Android ${{ inputs.version }}" --notes "PRISM ${{ inputs.version }} for Android, built from ${{ inputs.payload_tag }}."
           fi
+          # The tag must name the commit that produced the assets in it. A re-run reuses the tag that already
+          # exists, so without this the tag keeps naming an earlier attempt's commit while this run replaces
+          # the assets: prism-android-v1.0.118's tag named 9c84a2be and v1.0.117's named 96a47b94, and no run
+          # on 10 Dec built either commit. Re-pointed here, while the release is a draft, and read back.
+          gh api --method PATCH "repos/${{ github.repository }}/git/refs/tags/${{ inputs.tag }}" \
+            -f sha="${{ github.sha }}" -F force=true >/dev/null \
+            || { echo "FAIL: the tag ${{ inputs.tag }} could not be re-pointed at ${{ github.sha }}, so it would publish under a name that lies"; exit 1; }
+          TAG_SHA=$(gh api "repos/${{ github.repository }}/commits/${{ inputs.tag }}" --jq .sha)
+          test "$TAG_SHA" = "${{ github.sha }}" \
+            || { echo "FAIL: the tag ${{ inputs.tag }} names $TAG_SHA and this run built ${{ github.sha }}"; exit 1; }
+          echo "tag ${{ inputs.tag }} names $TAG_SHA, the commit this run built"
           # --target pins the tag to the commit this run built. Without it the tag lands on whatever the
           # default branch is at the moment the release is created, and main moves during a six minute
           # build: 1.0.118's tag named 9c84a2be while the APK inside it said it was built from 5f39fee1,
@@ -608,6 +624,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
+          # Read the tag back before it becomes public: a promoted release whose tag names a commit nobody
+          # built is the failure 1.0.117 and 1.0.118 shipped with.
+          TAG_SHA=$(gh api "repos/${{ github.repository }}/commits/${{ inputs.tag }}" --jq .sha)
+          test "$TAG_SHA" = "${{ github.sha }}" \
+            || { echo "FAIL: refusing to promote: the tag names $TAG_SHA and this run built ${{ github.sha }}"; exit 1; }
           gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft=false
           DRAFT=$(gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} --json isDraft --jq .isDraft)
           test "$DRAFT" = "false" || { echo "FAIL: the release is still a draft after promotion"; exit 1; }
