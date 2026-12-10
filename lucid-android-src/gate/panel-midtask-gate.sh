@@ -593,6 +593,7 @@ assert_panel_after_task() { # label
   # ending. This row printed neither until run 48504788833, where the panel stayed on Settings in both legs
   # of both builds and its own log could not say which of the two it was.
   app_return_line "$label" "${DEC_BASE:-}"
+  keep_leg_log "$label"
   # The app brings the panel back itself, about 2.7s after its ending line on this image, so the read
   # waits for that state instead of sampling once at a moment the app has not reached yet.
   wait_for_panel "$label" "$OUT/ui-after-$label.xml" 6
@@ -622,6 +623,18 @@ assert_panel_after_task() { # label
 # task was started from it", or "left the screen alone: ... and the window in front is X rather than the screen
 # it was working on (Y)". A verdict that infers the reason from the screen cannot tell a wrong decision from a
 # right one that read the screen wrongly, so the app's own line is printed beside the read.
+# The dumps and screenshots are kept for every leg; the app's own log was not, and that is what turned a
+# question this gate did not anticipate into another run. A leg now keeps its whole logcat beside its
+# evidence, so the next question can be asked of the artifact instead of the device.
+keep_leg_log() { # label
+  local label="$1" f="$OUT/leg-$1-logcat.txt"
+  if adb_t logcat -d > "$f" 2>/dev/null && [ -s "$f" ]; then
+    note "the whole logcat for this leg is kept at $(basename "$f") ($(wc -l < "$f") lines)"
+  else
+    note "the logcat for this leg could not be kept ($label), so this leg cannot be asked anything later that it did not print"
+  fi
+}
+
 app_return_line() { # label [base]
   local label="$1" base="${2:-}" said log
   case "$base" in ''|*[!0-9]*) base="" ;; esac
@@ -1017,6 +1030,7 @@ if tap_start stall; then
         # running with its screen gone, which is exactly the moment this leg exists to judge - and it is
         # judged, rather than declared unmeasurable because its ending happened to say "done".
         if [ "$STALL_PREMISE" != yes ]; then
+          keep_leg_log stall
           app_return_line stall
         elif ! stall_observed "$TASK_ENDED_AFTER"; then
           if ! printf '%s' "${TASK_ENDED_AFTER:-}" | grep -qE '^[0-9]+$'; then harness_fail "TASK_ENDED_AFTER was not a number ('${TASK_ENDED_AFTER:-absent}'), so how long the task ran before Home landed was not measured"; fi
