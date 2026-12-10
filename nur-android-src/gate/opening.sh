@@ -8,6 +8,10 @@
 # the system before onCreate - is never exercised there. This gate runs on
 # API 30 and photographs the cold start, so "the starting window is the
 # drawable" is a picture rather than a claim.
+# The exit codes are not written here: they come from tools/ci/gate-codes.sh, and a gate that cannot
+# read that file says so instead of inventing numbers.
+. "$(dirname "$0")/../../tools/ci/gate-codes.sh" || { echo "FAIL: no gate-codes.sh, so this gate cannot report a verdict"; exit 1; }
+gate_codes_loaded || exit 1
 set -u
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
@@ -179,18 +183,24 @@ if [ "$SAFE_RC" = "3" ]; then
     echo "NOT MEASURED: this gate requires a safe-area measurement and the app reported nothing to measure" | tee -a "$EV/verdict.txt"
     SAFE_NM=1
   else
-    # The sentence used to read "it is not a pass" while the script went on to exit 0, so the words and
-    # the exit code disagreed about the same run. What is true is narrower: this run did not claim the
-    # safe area, and everything it did claim passed. SAFEAREA_REQUIRED=1 is how a caller says the safe
-    # area is part of the claim, and then a missing measurement is exit 3 above.
-    echo "NOT CLAIMED: the safe area was not measured on this run, so this gate's pass covers the opening only" | tee -a "$EV/verdict.txt"
+    # A run that did not measure the safe area has not established that the layout is clean under a
+    # notch, so it cannot report a pass: it is COULD_NOT_MEASURE. The old version printed "it is not a
+    # pass" and exited 0, which is the same lie in quieter words. A caller that genuinely does not need
+    # the safe area in its claim opts out explicitly with SAFEAREA_NOT_REQUIRED=1 and owns that
+    # sentence; nothing is silent by default.
+    if [ "${SAFEAREA_NOT_REQUIRED:-0}" = "1" ]; then
+      echo "NOT CLAIMED BY CHOICE: the caller set SAFEAREA_NOT_REQUIRED=1, so this gate's pass covers the opening only" | tee -a "$EV/verdict.txt"
+    else
+      echo "COULD-NOT-RUN: the safe area was not measured, so this run cannot say the layout is clean under a notch" | tee -a "$EV/verdict.txt"
+      SAFE_NM=1
+    fi
   fi
 fi
 
-[ "$PAINT_BAD" = "0" ] || exit 1
-[ "$FRAME_RC" != "1" ] || exit 1
-[ "$SAFE_BAD" = "0" ] || exit 1
-[ "$PAINT_NM" = "0" ] || exit 3
-[ "$FRAME_RC" != "3" ] || exit 3
-[ "$SAFE_NM" = "0" ] || exit 3
-exit 0
+[ "$PAINT_BAD" = "0" ] || exit "$GATE_FAIL"
+[ "$FRAME_RC" != "1" ] || exit "$GATE_FAIL"
+[ "$SAFE_BAD" = "0" ] || exit "$GATE_FAIL"
+[ "$PAINT_NM" = "0" ] || exit "$GATE_COULD_NOT_MEASURE"
+[ "$FRAME_RC" != "3" ] || exit "$GATE_COULD_NOT_MEASURE"
+[ "$SAFE_NM" = "0" ] || exit "$GATE_COULD_NOT_MEASURE"
+exit "$GATE_PASS"
