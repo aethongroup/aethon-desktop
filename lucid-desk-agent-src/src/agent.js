@@ -447,6 +447,7 @@ class Agent {
       } catch (e) {
         const msg = e && e.message_ar ? e.message_ar : 'الخطوة دي ما اشتغلتش.';
         const code = e && e.code ? e.code : 'step_failed';
+        this.log('dispatch: step=' + step.id + ' threw code=' + code + ' message=' + (e && e.message ? e.message : ''));
         step.status = 'failed';
         this.emit({ event: 'step', planId: plan.planId, stepId: step.id, kind: step.kind, label_ar: step.label_ar, status: 'failed', summary_ar: msg, code });
         return this.finish('failed', done, step, msg, code);
