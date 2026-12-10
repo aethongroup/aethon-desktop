@@ -185,6 +185,13 @@ So the assertion reads the row it means: the label and the value together, on on
 row reports - "battery 87%, 4.2V, 12C", not the word "battery" somewhere on the screen. A row that prints
 its value and its bounds can be judged; a label found loose in a tree cannot.
 
+The same shape one level up, on the runs list rather than on a screen: a run id, a head sha and a status
+do not say which workflow ran. On 2026-12-10 a run list read that way turned a push-triggered
+`downloads-page.yml` on the same commit into what looked like a second, alarming copy of a gate dispatch.
+It was checked instead of escalated, and `.path` said in one call what it was. So a claim that two runs
+are two runs of the same gate reads the workflow path; a claim about a verdict reads the run's own name
+and steps. The id is the label, and it is the one field that cannot tell two workflows apart.
+
 ## 10. A note goes inside the branch that passed
 
 A note printed after an assertion, outside the branch that decided it, runs whatever the assertion found.
