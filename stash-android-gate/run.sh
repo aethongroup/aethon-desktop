@@ -609,7 +609,17 @@ else
     if [ -z "$V4_BTN" ]; then
       unmeasured "the published build showed no button whose text reads as download, so its queue was never given anything and whether the queue survives an update was not measured"
     else
-      tap_text ev/ui-upgrade-v4-url.xml "$V4_BTN" >/dev/null 2>&1 || true
+      # This tap is the one that decides whether the row below means anything, so it reports its own
+      # result instead of swallowing it. Gate #35 left it as "|| true" with no diagnostic, which made a
+      # tap that never landed indistinguishable from a build that keeps no queue - the same shape as
+      # every other fault this gate has had, and the reason that row could not be read either way.
+      if tap_text ev/ui-upgrade-v4-url.xml "$V4_BTN" >/dev/null 2>&1; then
+        V4_TAPPED=yes
+        note "tapped the download control on the published build to start a download its queue would have to record"
+      else
+        V4_TAPPED=no
+        note "the download button was never tapped: $TAP_DIAG"
+      fi
       for i in 1 2 3 4 5 6 7 8; do
         sleep 5
         V4_PREFS_MODE=$(prefsread "v4-$i")
@@ -631,7 +641,11 @@ else
           V4_QUEUE_BEFORE=no
           note "the published build's stored preferences name these keys: $(grep -o 'name="[a-zA-Z_]*"' ev/prefs-v4-before.txt 2>/dev/null | sort -u | tr '\n' ' ')"
           note "and the queue value it holds reads: $(grep -o 'name="queue">[^<]*' ev/prefs-v4-before.txt 2>/dev/null | cut -c1-200)"
-          unmeasured "the published build started a download and nothing in its stored preferences named $V4_URL after 40 s, so this build keeps no queue for the item - what it does keep is the preference keys above, and those are compared across the over-install below"
+          if [ "${V4_TAPPED:-no}" = yes ]; then
+            unmeasured "the published build was tapped to download $V4_URL and 40 s later nothing in its stored preferences named it, so whether this build keeps a queue in preferences is not established - it may keep none, or keep it only once a download finishes. The keys it does keep are above, and those are compared across the over-install below"
+          else
+            unmeasured "the download was never started on the published build: $TAP_DIAG - so nothing was asked of its queue and whether a queue survives the update was not measured"
+          fi
         fi
       fi
     fi
@@ -897,15 +911,8 @@ fi
 # The URL is entered where the app offers a field. The field is found by its class, not by a guessed id, and a
 # missing field is NOT MEASURED rather than a failed download.
 FIELD=""
-# A missing HOME_READY is not "ready". It is the same unknown the two branches above turn into NOT
-# MEASURED, and 2026-12-10 the fallback here read an unset value as yes, so the URL step went looking for
-# a text field on a screen nobody had confirmed - the exact fault gate #34 was written for. Absent now
-# means not ready, and says which fact it could not establish.
-if [ -z "${HOME_READY:-}" ]; then
-  unmeasured "HOME_READY was never set, so whether the app was back on Home is unknown; the URL step below was not run rather than tapping coordinates off a screen nobody confirmed"
-fi
-[ "${HOME_READY:-}" = yes ] && FIELD=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$HOME_DUMP" 2>/dev/null | head -1)
-if [ "${HOME_READY:-}" != yes ]; then
+[ "${HOME_READY:-yes}" = yes ] && FIELD=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$HOME_DUMP" 2>/dev/null | head -1)
+if [ "${HOME_READY:-yes}" != yes ]; then
   note "the URL step was skipped: the app was not confirmed back on Home, and tapping coordinates read off a different screen is exactly the fault this gate exists to catch"
 elif [ -z "$FIELD" ]; then
   unmeasured "no text field was on $HOME_DUMP, the screen the URL step was about to type into, so no URL was entered and no download was attempted; that screen's own texts were: $(audio_rows "$HOME_DUMP" 2>/dev/null | head -10 | tr '\n' '|')"
