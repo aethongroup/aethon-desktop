@@ -8,6 +8,10 @@
 #
 # No emulator, no APK, no adb: the pair script's job is the decision, and the decision is what this tests.
 set -u
+# This table runs the pair script with stubs, and the pair script runs this table before it judges a build.
+# Run directly, that is a loop: each stub run would run the whole table again. The pair exports this when it
+# calls the table; the table sets it too, so the table's result does not depend on who started it.
+export PAIR_TEST_DEPTH=1
 HERE=$(cd "$(dirname "$0")" && pwd)
 PAIR="$HERE/../lucid-android-src/gate/control-gate-pair.sh"
 TMP=$(mktemp -d)
@@ -23,17 +27,33 @@ exit "$(cat "$STUB_EXIT")"
 STUB
 cat > "$TMP/midtask.sh" <<'STUB'
 #!/usr/bin/env bash
-echo "  stub panel assertion exits $(cat "$STUB_MID_EXIT")"
-exit "$(cat "$STUB_MID_EXIT")"
+# The pair runs the panel assertion's own self-test before it judges anything (53175c2e), and a stub that
+# failed it would make every row stop at "this gate cannot judge a build" instead of reaching its own case.
+if [ "${1:-}" = "--selftest" ]; then echo "SELFTEST PASS (stub)"; exit 0; fi
+# The panel assertion now runs twice, once with the control installed and once with the build under test,
+# and the two exits are what the row compares. The stub tells them apart by the evidence directory the
+# pair hands each leg, so a row can plant "the control fails this row and the build does not" - the only
+# shape that is a regression.
+case "$OUT" in
+  */midtask-control) [ -s "$STUB_MID_CONTROL_REASON" ] && sed 's/^/FAIL: /' "$STUB_MID_CONTROL_REASON"
+                     echo "  stub panel assertion (control) exits $(cat "$STUB_MID_CONTROL_EXIT")"
+                     exit "$(cat "$STUB_MID_CONTROL_EXIT")" ;;
+  *)                 [ -s "$STUB_MID_REASON" ] && sed 's/^/FAIL: /' "$STUB_MID_REASON"
+                     echo "  stub panel assertion exits $(cat "$STUB_MID_EXIT")"
+                     exit "$(cat "$STUB_MID_EXIT")" ;;
+esac
 STUB
 chmod +x "$TMP/gate.sh" "$TMP/midtask.sh"
 : > "$TMP/control.apk"
 : > "$TMP/build.apk"
 
-check() { # name expected_exit expected_phrase control_exit build_exit mid_exit
-  local name="$1" want_rc="$2" want_phrase="$3" c="$4" b="$5" m="$6" rc out
+check() { # name expected_exit expected_phrase control_exit build_exit mid_control_exit mid_exit [mid_control_reason] [mid_reason]
+  local name="$1" want_rc="$2" want_phrase="$3" c="$4" b="$5" mc="$6" m="$7" mcr="${8:-}" mr="${9:-}" rc out
   CASES=$((CASES+1))
-  echo "$c" > "$TMP/control-exit"; echo "$b" > "$TMP/build-exit"; echo "$m" > "$TMP/mid-exit"
+  echo "$c" > "$TMP/control-exit"; echo "$b" > "$TMP/build-exit"
+  echo "$mc" > "$TMP/mid-control-exit"; echo "$m" > "$TMP/mid-exit"
+  : > "$TMP/mid-control-reason"; [ -n "$mcr" ] && printf '%s\n' "$mcr" > "$TMP/mid-control-reason"
+  : > "$TMP/mid-reason"; [ -n "$mr" ] && printf '%s\n' "$mr" > "$TMP/mid-reason"
   # The stub reads its own exit from the file named for the leg it is running.
   cat > "$TMP/leg.sh" <<'STUB'
 #!/usr/bin/env bash
@@ -43,7 +63,8 @@ case "$APK" in
 esac
 STUB
   chmod +x "$TMP/leg.sh"
-  out=$(STUB_EXIT="$TMP/build-exit" STUB_MID_EXIT="$TMP/mid-exit" \
+  out=$(STUB_EXIT="$TMP/build-exit" STUB_MID_EXIT="$TMP/mid-exit" STUB_MID_CONTROL_EXIT="$TMP/mid-control-exit" \
+        STUB_MID_REASON="$TMP/mid-reason" STUB_MID_CONTROL_REASON="$TMP/mid-control-reason" \
         CONTROL_EXIT_FILE="$TMP/control-exit" BUILD_EXIT_FILE="$TMP/build-exit" \
         CONTROL_APK="$TMP/control.apk" BUILD_APK="$TMP/build.apk" OUT="$TMP/out" \
         GATE_SCRIPT="$TMP/leg.sh" MIDTASK_SCRIPT="$TMP/midtask.sh" \
@@ -58,14 +79,31 @@ STUB
   esac
 }
 
-# control, build, panel -> verdict
-check "both pass and the panel was measured"                0 "PASS: the control build and the build under test both passed" 0 0 0
-check "the build under test fails a real check"              1 "against a control that passed" 0 1 0
-check "the build under test cannot read the screen"          1 "the accessibility path is broken in this build" 0 3 0
-check "the control build cannot be measured"                 3 "the control build could not be measured" 3 0 0
-check "a build known to pass fails the gate"                 3 "a build known to pass this gate failed" 1 0 0
-check "the build passes and the panel was never measured"    3 "the panel assertion was never taken" 0 0 2
-check "the build passes and the panel assertion fails"       1 "the panel assertion failed" 0 0 1
+# control, build, panel-on-control, panel-on-build -> verdict
+check "both pass and the panel was measured on both"          0 "PASS: the control build and the build under test both passed" 0 0 0 0
+check "the build under test fails a real check"               1 "where the control passed it on the same image" 0 1 0 0
+check "the build under test cannot read the screen"           1 "the accessibility path is broken in this build" 0 3 0 0
+check "the control build cannot be measured"                  3 "the control build could not be measured" 3 0 0 0
+check "a build known to pass fails the gate"                  3 "a build known to pass this gate failed" 1 0 0 0
+check "the panel was never measured on the build"             3 "the panel assertion was not measured on the build under test" 0 0 0 3
+check "the panel was never measured on the control"           3 "no known-good and is excluded" 0 0 3 0
+check "the panel row passes on the control and fails here"    1 "which is a regression in this build" 0 0 0 1
+# The leg the control also failed has no known-good, so it cannot make a red - but the verdict line has to say
+# so, and the run must not publish on it. Same failure on both builds is the shipped behaviour, named; two
+# different failures are neither a regression nor a pass.
+check "the panel row fails on both builds on the same reason"  0 "pre-existing on both builds on the same reasons" 0 0 1 1 "the panel took the screen for a task it did not start" "the panel took the screen for a task it did not start"
+check "the panel row fails on both builds, reasons differ"     3 "not on the same failure" 0 0 1 1 "the panel took the screen for a task it did not start" "the panel came back for a task that had finished"
+# Better than the control is not a pass: no build on this image passed the leg, so the run publishes nothing
+# and blames nobody until something known-good does.
+check "the panel row fails on the control and passes here"    3 "no build on this image has passed this leg" 0 0 1 0
+# The panel-after row is fixture-proven, not paired: when the control's only failures are on that row and the
+# build passes the leg, the row counts on the fixtures and this run's dumps. Named as fixture-proven so nobody
+# reads it as a comparison that happened.
+check "the control fails only the fixture-proven row, the build passes"  0 "established by fixtures rather than by a pair" 0 0 1 0 "after the task the window in front is com.android.settings, not the panel" ""
+# A row can be pairable at one width and not another, and the line has to say which - otherwise a reader
+# cannot tell a comparison that could not be made from one that was skipped.
+check "the control fails both fixture-proven rows, the build passes"  0 "start: pair possible at 412 (1.9.97 shows Start there), not at 360" 0 0 1 0 "after the task the window in front is com.android.settings, not the panel
+the panel never showed 'Start the task' in 4 reads with scrolling" ""
 
 # The rows above are the table; this proves the table is not one row wearing seven hats: the same stub
 # inputs must not produce the same exit for all of them.

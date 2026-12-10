@@ -1,0 +1,35 @@
+{
+ "note": "Languages CLDR 49 has no self-entry for, so gen-lang-names.mjs cannot name them from CLDR. Each name here is hand-entered and carries the reference it came from. Adding a code to a picker without adding it here fails gen-lang-names.mjs --check, which is the point: a picker must never show a raw code or an English exonym for a language that is not English.",
+ "entries": {
+  "co": {
+   "native": "Corsu",
+   "en": "Corsican",
+   "note": "CLDR 49 ships no `co` locale. Reference: co.wikipedia.org article \"Lingua corsa\" (retrieved 2026-12-10); \"Corsu\" is the adjective form pickers use as the language label."
+  },
+  "ht": {
+   "native": "Kreyòl ayisyen",
+   "en": "Haitian Creole",
+   "note": "CLDR 49 ships no `ht` locale. Reference: ht.wikipedia.org article title \"Kreyòl ayisyen\" (retrieved 2026-12-10)."
+  },
+  "la": {
+   "native": "Latina",
+   "en": "Latin",
+   "note": "CLDR 49 ships no `la` locale. Reference: la.wikipedia.org article title \"Lingua Latina\" (retrieved 2026-12-10); the language names itself \"Latina\" in a picker label."
+  },
+  "ny": {
+   "native": "Chichewa",
+   "en": "Nyanja",
+   "note": "CLDR 49 ships no `ny` locale. Reference: ny.wikipedia.org article title \"Chilankhulo cha Chichewa\" (retrieved 2026-12-10); the language name inside it is Chichewa."
+  },
+  "sm": {
+   "native": "Gagana Sāmoa",
+   "en": "Samoan",
+   "note": "CLDR 49 ships no `sm` locale. Reference: sm.wikipedia.org article title \"Gagana faʻa Sāmoa\" (retrieved 2026-12-10); the label is the language name without the possessive particle."
+  },
+  "tl": {
+   "native": "Tagalog",
+   "en": "Tagalog",
+   "note": "CLDR 49 has no `tl` locale and maps Tagalog data to `fil` (Filipino), which is a different language name. Reference: tl.wikipedia.org article title \"Wikang Tagalog\" (retrieved 2026-12-10). The two names are the same word in both languages, which is why this entry is flagged same."
+  }
+ }
+}

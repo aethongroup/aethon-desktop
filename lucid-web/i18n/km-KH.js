@@ -195,7 +195,7 @@ window.LUCIDTR["km-KH"] = {
  "Sound is blocked. Tap the screen and try again": "សំឡេងត្រូវបានទប់ស្កាត់។ ប៉ះអេក្រង់ហើយព្យាយាមម្តងទៀត",
  "Download app": "ទាញយកកម្មវិធី",
  "Install app": "ដំឡើងកម្មវិធី",
- "Code Canvas": "ផ្ទាំងកូដ",
+ "Code Canvas": "Code Canvas",
  "Code": "កូដ",
  "Split": "បំបែក",
  "Run": "ដំណើរការ",

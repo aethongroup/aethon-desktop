@@ -59,6 +59,7 @@ jobs:
           rm -rf /tmp/zipcheck && mkdir -p /tmp/zipcheck
           unzip -q -o "/tmp/prism-${{ inputs.build }}-web.zip" -d /tmp/zipcheck
           node tools/release/prism-packs-gate.mjs /tmp/zipcheck
+          node tools/i18n/gen-lang-names.mjs --check
 
       - name: The zip must be the page the site is serving
         shell: bash

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb \
+  || { echo "FAIL: this gate cannot measure anything without adb"; exit 3; }
 # Does the page's console reach logcat? Installed, launched, read.
 #
 # env: PKG (package id), CTAG (logcat tag the wrapper writes console under),

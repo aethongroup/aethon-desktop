@@ -1,0 +1,151 @@
+{
+ "transplant": {
+  "note": "A slot exists exactly where a product's own pack left that string English, and the other products' packs left the same strings English too: the hard strings are hard everywhere. Measured across all five products, cross-product transplant closes 34 of the 1,748 English slots the gate counts, so this is a one-off correction, not a source of packs.",
+  "entries": [
+   {
+    "locale": "be",
+    "source": "Pin",
+    "value": "Замацаваць",
+    "transplanted_from": "lucid",
+    "from_locale": "be-BY",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "bg",
+    "source": "Fit",
+    "value": "Побиране",
+    "transplanted_from": "prism",
+    "from_locale": "bg",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "kk",
+    "source": "Pin",
+    "value": "Бекіту",
+    "transplanted_from": "lucid",
+    "from_locale": "kk-KZ",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "km",
+    "source": "Retro",
+    "value": "រ៉េត្រូ",
+    "transplanted_from": "prism",
+    "from_locale": "km",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "ky",
+    "source": "Classic",
+    "value": "Классикалык",
+    "transplanted_from": "forge",
+    "from_locale": "ky",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "ky",
+    "source": "Cube",
+    "value": "Куб",
+    "transplanted_from": "lucid",
+    "from_locale": "ky-KG",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "ky",
+    "source": "Fit",
+    "value": "Тууралоо",
+    "transplanted_from": "prism",
+    "from_locale": "ky",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "ky",
+    "source": "Pin",
+    "value": "Бекитүү",
+    "transplanted_from": "lucid",
+    "from_locale": "ky-KG",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "lo",
+    "source": "Retro",
+    "value": "ເຣໂທຣ",
+    "transplanted_from": "prism",
+    "from_locale": "lo",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "mn",
+    "source": "Pin",
+    "value": "Бэхлэх",
+    "transplanted_from": "lucid",
+    "from_locale": "mn-MN",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "uk",
+    "source": "Fit",
+    "value": "Вписати",
+    "transplanted_from": "prism",
+    "from_locale": "uk",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "uk",
+    "source": "Pin",
+    "value": "Закріпити",
+    "transplanted_from": "lucid",
+    "from_locale": "uk-UA",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "yi",
+    "source": "OFF",
+    "value": "פון",
+    "transplanted_from": "lucid",
+    "from_locale": "yi",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   }
+  ],
+  "total": 13
+ }
+}

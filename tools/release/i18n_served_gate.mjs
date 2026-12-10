@@ -82,6 +82,24 @@ const provPath = 'tools/release/prism-i18n-provenance.json';
 let prov = {};
 try { prov = JSON.parse(fs.readFileSync(provPath, 'utf8')); } catch (e) { prov = {}; }
 
+/* The legacy list is a file that defines what this check excuses, so it is read or the check stops and
+   names it. An empty object here would silently excuse nothing - or, worse, if it were read as "excuse
+   everything", excuse the defect. */
+const legacyPath = 'tools/release/prism-i18n-legacy-english.json';
+if (!fs.existsSync(legacyPath)) {
+  console.error(`FAIL: the legacy English list was not read: ${legacyPath} does not exist, so every English value in every pack would be judged undeclared and this run would report a red that is not the tree's`);
+  process.exit(1);
+}
+const LEGACY = new Set(JSON.parse(fs.readFileSync(legacyPath, 'utf8')).keys || []);
+
+/* Where the values that have no per-value record came from. This is an origin, not a verdict: the file
+   states that they are machine-generated and not verified, and the line below says so on every run. An
+   absent file is said out loud rather than treated as "no unrecorded values". */
+const originPath = 'tools/release/prism-i18n-origin.json';
+let ORIGIN = null;
+if (fs.existsSync(originPath)) ORIGIN = JSON.parse(fs.readFileSync(originPath, 'utf8'));
+else console.log(`note: no origin record at ${originPath}, so the values below that have no per-value record have no stated origin`);
+
 const rows = [];
 for (const code of offered) {
   if (code === 'en' || code === 'ar') continue;         // inline, measured above
@@ -97,9 +115,21 @@ for (const code of offered) {
   const tracked = new Set(Object.keys(prov[code] || {}));
   const same = (k) => typeof pack[k] === 'string' && pack[k].trim() === k.trim();
   const fallback = askedKeys.filter((k) => tracked.has(k) && same(k) && (prov[code][k].source === 'fallback'));
-  const undeclared = askedKeys.filter((k) => tracked.has(k) && same(k) && prov[code][k].source !== 'fallback');
-  const englishIdentical = askedKeys.filter((k) => !tracked.has(k) && same(k)).length;
-  rows.push({ code, missing, undeclared, fallback, englishIdentical, total: askedKeys.length, keys: Object.keys(pack).length });
+  /* No record is the worst version of not saying where a value came from, so it is undeclared, not
+     skipped. This used to read `tracked.has(k) && ...`, and because `tracked` is built from the sidecar
+     itself, a key with no record at all was invisible to both lists: a tree with 41 English values and no
+     declaration printed VERDICT PASS. A gate whose subject is its own input cannot see the case it
+     exists for. The only values excused are the ones frozen in the legacy list, which is the state that
+     predates this rule and is printed and counted rather than assumed absent. */
+  const undeclared = askedKeys.filter((k) => same(k) && (tracked.has(k) ? prov[code][k].source !== 'fallback' : !LEGACY.has(k)));
+  const englishIdentical = askedKeys.filter((k) => !tracked.has(k) && same(k) && LEGACY.has(k)).length;
+  /* The limit, counted rather than assumed absent: a pack can carry a TRANSLATED value for an asked key
+     with no record at all, and this gate does not judge those - the rule below only looks at values that
+     equal the English string. Someone put a phrase in a locale and the tree does not say where it came
+     from, which is the same defect in a shape this check cannot see. It is printed with its number so the
+     difference between "declared" and "not English, so not examined" is on the row. */
+  const unrecorded = askedKeys.filter((k) => !tracked.has(k) && !same(k) && typeof pack[k] === 'string' && pack[k].trim()).length;
+  rows.push({ code, missing, undeclared, fallback, englishIdentical, unrecorded, total: askedKeys.length, keys: Object.keys(pack).length });
 }
 
 const short = rows.filter((r) => r.error || r.missing.length || r.undeclared.length);
@@ -122,6 +152,9 @@ const fallbackCount = withFallback.reduce((n, r) => n + r.fallback.length, 0);
 if (fallbackCount) console.log(`declared English fallbacks: ${fallbackCount} value(s) in ${withFallback.length} locale(s) -> ${withFallback.map((r) => r.code).join(' ')}`);
 const older = rows.filter((r) => r.englishIdentical).sort((a, b) => b.englishIdentical - a.englishIdentical);
 if (older.length) console.log(`carried English values outside this fill (not counted against the release): ${older.reduce((n, r) => n + r.englishIdentical, 0)} value(s) in ${older.length} locale(s) -> ${older.slice(0, 12).map((r) => r.code + ':' + r.englishIdentical).join(' ')}`);
+const withUnrecorded = rows.filter((r) => r.unrecorded > 0);
+const unrecordedCount = withUnrecorded.reduce((n, r) => n + r.unrecorded, 0);
+if (unrecordedCount) console.log(`LIMIT [not judged by this gate]: ${unrecordedCount} translated value(s) in ${withUnrecorded.length} locale(s) have no per-value record` + (ORIGIN ? `; ${originPath} records their origin as "${ORIGIN.origin}", so their meaning has not been checked by any test` : '') + ` -> ${withUnrecorded.slice(0, 12).map((r) => r.code + ':' + r.unrecorded).join(' ')}${withUnrecorded.length > 12 ? ' ...' : ''}`);
 const complete = rows.filter((r) => !r.error && !r.missing.length && !r.undeclared.length).length;
 console.log(`complete: ${complete}/${rows.length} file-backed locales, ${inlineShort.length === 0 ? 'both inline locales whole' : 'inline locales short'}`);
 if (short.length || inlineShort.length) {

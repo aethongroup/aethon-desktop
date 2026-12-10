@@ -1,4 +1,6 @@
 #!/bin/bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb \
+  || { echo "FAIL: this gate cannot measure anything without adb"; exit 3; }
 # What the island's window is actually added as.
 #
 # The two frames from run 48428496112 show a second pill drawn inside the app's own page and nothing

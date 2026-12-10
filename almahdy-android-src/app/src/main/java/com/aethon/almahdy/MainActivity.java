@@ -106,6 +106,24 @@ public class MainActivity extends Activity {
     // until it has content, and the system splash stays up until then: the
     // start is one cream screen and then the store, never a black flash.
     private volatile boolean pageCommitted;
+    // The page's own word that its first real render is on screen - not that it painted. The first
+    // paint of this page is the skeleton: the page's boxes and empty rows, drawn before the session
+    // and the store's data arrive. Holding the splash to the first paint therefore let the skeleton
+    // through, which is what frame f07 of run 48451083426 photographed (#15191e, 219 colours, one
+    // frame after the mark, before the full page at #11161d, 3382 colours). The page calls
+    // AlmahdyProbe.ready() at the moment it takes its own ground off, and that is what the opening
+    // now waits for, on both the platform splash and the cover below API 31.
+    //
+    // SPLASH_CAP_MS covers this flag exactly as it covers the commit: a page that never signals, a
+    // bridge that never reaches it and a page that signals too late all end at the same cap. A hold
+    // that can only ever wait is the same fault as a check that can only ever pass.
+    private volatile boolean contentReady;
+    /** One opening per launch, whoever ends it: the page's signal, or the cap. */
+    private volatile boolean revealed;
+    /** Gate hook: a launch that must behave like a page which never signals, to prove the cap. */
+    private volatile boolean ignoreContentReady;
+    /** The cap on the opening, in one place: the splash cannot outlast this, whatever the page says. */
+    private static final long SPLASH_CAP_MS = 2500;
     // A cream sheet over the WebView until the page has content. The WebView
     // stays visible (so it keeps compositing); the sheet is what the eye sees
     // instead of its black first surface.
@@ -114,6 +132,7 @@ public class MainActivity extends Activity {
     private boolean coverRemoved;
     private boolean fadeMarkerChecked;
     private boolean fadeMarkerArmed;
+    private boolean stallArmed;
     private boolean firstRunAsked;
 
     /** Gate hook: reports back from the page's own JavaScript, for the emulator proof. */
@@ -122,15 +141,45 @@ public class MainActivity extends Activity {
         public void report(String line) {
             Log.i(TAG, "probe=" + line);
         }
+
+        /**
+         * The page's first real render is on screen. The page calls this once, at the moment it takes
+         * its opening ground off, two frames later so the wrapper never lifts onto a page that has been
+         * emptied and not yet drawn. A browser never reaches this: it has no bridge.
+         */
+        @JavascriptInterface
+        public void ready() {
+            if (ignoreContentReady) {
+                // The gate's second direction. It has to be a real launch with a real page and the
+                // signal actually arriving, or the cap is proved by an argument instead of a device.
+                Log.i(TAG, "content ready ignored by request ms="
+                        + (SystemClock.uptimeMillis() - createdMs));
+                return;
+            }
+            contentReady = true;
+            Log.i(TAG, "content ready ms=" + (SystemClock.uptimeMillis() - createdMs)
+                    + " painted=" + pageCommitted);
+            // This arrives on the WebView's JavaScript bridge thread, and the reveal takes views off
+            // the tree and starts an animation: it belongs on the thread that owns them.
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    maybeReveal();
+                }
+            });
+        }
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         createdMs = SystemClock.uptimeMillis();
+        ignoreContentReady = getIntent() != null
+                && getIntent().getBooleanExtra("aethon_ignore_content_ready", false);
         pageBg = String.format("#%06x", 0xFFFFFF
                 & androidx.core.content.ContextCompat.getColor(this, R.color.splash_bg));
         Log.i(TAG, "oncreate start, cold=" + (savedInstanceState == null));
+        armStallWatchIfAsked();
 
         // Edge to edge for real: the window is laid out over the system bars,
         // and the store's own background runs under the status bar, the
@@ -182,6 +231,11 @@ public class MainActivity extends Activity {
                 // are hidden, so its strip has to be reserved too: otherwise the
                 // page's own bottom row sits under it and reads as clipped.
                 int gestureBottom = insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom;
+                // The status bar's own height, logged because the gate's centring row reads it: run
+                // 48472058968 came back "status bar not read, navigation bar 96 px" on a device whose
+                // insets log carried both bars, and the reason was that this line never carried a top
+                // inset at all - only the cutout, which is 0 on this device.
+                int statusTop = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
                 int cutoutTop = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).top;
                 int cutoutLeft = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).left;
                 int cutoutRight = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).right;
@@ -189,7 +243,7 @@ public class MainActivity extends Activity {
                 Log.i(TAG, "insets status=" + status + " nav=" + nav
                         + " ime=" + ime + " navBottom=" + navBottom + " gesture=" + gestureBottom
                         + " cutoutTop=" + cutoutTop + " cutoutLeft=" + cutoutLeft
-                        + " cutoutRight=" + cutoutRight + " padBottom=" + bottom);
+                        + " cutoutRight=" + cutoutRight + " padTop=" + statusTop + " padBottom=" + bottom);
                 // The page is kept out of the cutout by padding the window rather
                 // than by CSS: with the viewport clear of the notch the WebView
                 // reports a zero safe area, so nothing is counted twice.
@@ -264,8 +318,14 @@ public class MainActivity extends Activity {
                             + " url=" + url);
                 }
                 pageCommitted = true;
-                revealPage();
-                Log.i(TAG, "page shown ms=" + (SystemClock.uptimeMillis() - createdMs));
+                if (!contentReady) {
+                    // Not an error and not a wait with no end: the cap below ends it either way. It is
+                    // logged so a run can say which of the two ended the opening, and how long the
+                    // page took to get from its first paint to its first real screen.
+                    Log.i(TAG, "page painted ms=" + (SystemClock.uptimeMillis() - createdMs)
+                            + ", holding the opening until the page says it has content");
+                }
+                maybeReveal();
             }
 
             @Override
@@ -280,15 +340,35 @@ public class MainActivity extends Activity {
         // The sheet that holds the screen until the page has drawn is the
         // launch surface itself, not a flat fill: the mark stays where it was
         // instead of disappearing for the length of the page load.
-        cover = new View(this);
         // The cover is the same layer-list as the starting window: the mark at
         // 83 dp of ink on the fill. Both Android surfaces carry that same 83 dp,
         // because the platform's own splash icon comes to 83 dp on every phone
         // and a cover that followed the short side would pop at the hand-over.
-        cover.setBackgroundResource(R.drawable.launch_background);
-        root.addView(cover, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT));
+        //
+        // It is only needed where there is no platform splash to hold. From Android 12 the platform's
+        // splash is the app's opening screen - the same fill, the same mark - it is held until the page
+        // draws, and its exit is the window transition the system runs. A cover on top of that would be
+        // a second opening screen that can only fade by animating on this thread, and at launch this
+        // thread is inside the WebView's construction and its first draws: the watchdog measured 320 ms
+        // there and two stalls of 340 and 321 ms inside performDraw (run 48441535608), which is exactly
+        // where the cover's 180 ms fade was asked for and could not run.
+        //
+        // The cover is the symptom and the block is the disease: run 48444087140 put 454 ms of
+        // WebViewChromium.init at createWeb (MainActivity.java:221) on the main thread at 722 ms of the
+        // launch. This buys Android 12 and newer and leaves API 30 and below exactly as they are - the
+        // same block sits behind the same cover there, and the span will still read long on those
+        // phones. The durable fix is to build the WebView off the main thread, or before the reveal
+        // rather than during it, and it is not this change.
+        if (Build.VERSION.SDK_INT < 31) {
+            cover = new View(this);
+            cover.setBackgroundResource(R.drawable.launch_background);
+            root.addView(cover, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT));
+        } else {
+            Log.i(TAG, "reveal: no cover on this API level - the platform splash is the opening screen,"
+                    + " it is held until the page draws, and the system's window transition is the reveal");
+        }
         web.loadUrl(SITE);
         /* The gate's console probe: `am start ... --ez aethon_console_probe true` makes the wrapper
            call console.log inside the page's own JS context. A page that prints nothing on its own
@@ -303,16 +383,35 @@ public class MainActivity extends Activity {
             }, 3000);
         }
 
+        // The cap's due instant, in the same clock the reveal line uses, so a later reader can say
+        // whether the cap fired late instead of subtracting a constant from a measurement. Run
+        // 48467613655 logged "page shown at the cap, after 2500 ms" and "reveal ... ms=5117": the
+        // 2500 was the constant and the 5117 was the app's own reveal, and nothing in the log said
+        // when the cap was due or when it actually ran, so a 2617 ms lateness on a congested main
+        // thread read as a bound that was too tight.
+        final long capPostedAt = SystemClock.uptimeMillis() - createdMs;
+        final long capDueAt = capPostedAt + SPLASH_CAP_MS;
+        Log.i(TAG, "cap posted ms=" + capPostedAt + " due ms=" + capDueAt + " cap=" + SPLASH_CAP_MS);
         web.postDelayed(new Runnable() {
             @Override
             public void run() {
-                if (!pageCommitted) {
-                    Log.i(TAG, "page shown without a commit signal, after 2.5 s");
-                    pageCommitted = true;
-                    revealPage();
+                if (revealed) {
+                    return;
                 }
+                // The cap, covering both signals. A page that never paints, a page that paints and
+                // never says it has content, and a bridge that never reaches it all end here, on
+                // time. The line says which signals had arrived, so the cap cannot be mistaken for
+                // the page's own word in a later reading of the log.
+                long ranAt = SystemClock.uptimeMillis() - createdMs;
+                Log.i(TAG, "cap fired ms=" + ranAt + " due ms=" + capDueAt + " late ms="
+                        + (ranAt - capDueAt) + " painted=" + pageCommitted + " content=" + contentReady);
+                Log.i(TAG, "page shown at the cap, after " + SPLASH_CAP_MS + " ms: painted="
+                        + pageCommitted + " content=" + contentReady);
+                pageCommitted = true;
+                contentReady = true;
+                revealPage();
             }
-        }, 2500);
+        }, SPLASH_CAP_MS);
 
         // The release check is a network call; it waits until the store is on
         // screen instead of competing with the first paint.
@@ -947,6 +1046,7 @@ public class MainActivity extends Activity {
                 return;
             }
             fadeMarkerArmed = true;
+            Log.i(TAG, "fade: the marker is armed");
             // Truncated once per launch, so a phone left for a week cannot grow a file nobody looks at.
             java.io.File marker = new java.io.File(dir, "fade-marker.txt");
             java.io.FileOutputStream cut = new java.io.FileOutputStream(marker, false);
@@ -970,7 +1070,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void noteFadeStartForInstrument(final long atMs) {
+    private void noteMomentForInstrument(final String what, final long atMs) {
         if (!fadeMarkerArmed) {
             return;
         }
@@ -985,7 +1085,7 @@ public class MainActivity extends Activity {
                     java.io.FileOutputStream out =
                             new java.io.FileOutputStream(new java.io.File(dir, "fade-marker.txt"), true);
                     try {
-                        out.write(("fade start at=" + atMs + "\n").getBytes("UTF-8"));
+                        out.write((what + atMs + "\n").getBytes("UTF-8"));
                     } finally {
                         out.close();
                     }
@@ -993,6 +1093,89 @@ public class MainActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    /**
+     * Name what holds the main thread, for the gate's camera, and nothing on a phone in the yard.
+     *
+     * The cover's fade is a property animation, and a property animation is driven by the main
+     * thread: at launch this thread is busy with the page, so the animation cannot advance, the cover
+     * sits at full opacity and then vanishes in one frame - a cut, 1056 ms after the page had painted
+     * (run 48436861578 logged a 180 ms fade and removed the cover 1236 ms after it began). The fade
+     * is the symptom; the block is the defect. A dump of the main thread at the moment it goes quiet
+     * names the call that holds it, which is the only way to fix it without guessing.
+     *
+     * Off unless the harness has put a file called stall-enabled in the app's own external files
+     * directory. It posts a beat to the main thread every 50 ms and, when a beat goes unanswered for
+     * 300 ms, logs how long and where the main thread was, once per stall. The line carries stack
+     * frames and a duration: no data, no paths, nothing a reader of the store's own logs would learn.
+     */
+    private void armStallWatchIfAsked() {
+        if (stallArmed) {
+            return;
+        }
+        stallArmed = true;
+        try {
+            java.io.File dir = getExternalFilesDir(null);
+            if (dir == null || !new java.io.File(dir, "stall-enabled").exists()) {
+                return;
+            }
+            Log.i(TAG, "stall: the watchdog is armed, a beat to the main thread every 50 ms");
+            final android.os.Handler main = new android.os.Handler(getMainLooper());
+            final long mainId = getMainLooper().getThread().getId();
+            final long[] beat = {SystemClock.uptimeMillis()};
+            final int[] dumps = {0};
+            final boolean[] inStall = {false};
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    while (true) {
+                        main.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                beat[0] = SystemClock.uptimeMillis();
+                            }
+                        });
+                        try {
+                            Thread.sleep(50);
+                        } catch (InterruptedException e) {
+                            return;
+                        }
+                        final long waited = SystemClock.uptimeMillis() - beat[0];
+                        if (waited < 300) {
+                            inStall[0] = false;
+                            continue;
+                        }
+                        if (inStall[0] || dumps[0] >= 8) {
+                            continue;
+                        }
+                        inStall[0] = true;
+                        dumps[0]++;
+                        StringBuilder sb = new StringBuilder();
+                        int frames = 0;
+                        try {
+                            for (java.util.Map.Entry<Thread, StackTraceElement[]> e
+                                    : Thread.getAllStackTraces().entrySet()) {
+                                if (e.getKey().getId() != mainId) {
+                                    continue;
+                                }
+                                for (StackTraceElement el : e.getValue()) {
+                                    if (frames++ >= 16) {
+                                        break;
+                                    }
+                                    sb.append("\n    at ").append(el.toString());
+                                }
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                        Log.i(TAG, "stall: the main thread did not run for " + waited
+                                + " ms at " + (SystemClock.uptimeMillis() - createdMs)
+                                + " ms of this launch:" + sb);
+                    }
+                }
+            }).start();
+        } catch (Throwable ignored) {
+        }
     }
 
     /** Take the cover off once, whoever asks first, and say when it went. */
@@ -1009,13 +1192,44 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** The opening ends when the page has painted and said it has content - or at the cap. */
+    private void maybeReveal() {
+        if (pageCommitted && contentReady) {
+            revealPage();
+        }
+    }
+
     /**
      * Take the cream sheet off the WebView once the page has drawn.
      */
     private void revealPage() {
+        if (revealed) {
+            // One opening per launch. Before this, every commit that came after the first - the back
+            // probe's navigation is one - ran the reveal again and wrote the marker again, so a later
+            // reader could take the second instant for the opening's own.
+            return;
+        }
+        revealed = true;
         final View c = cover;
         cover = null;
+        // Armed here, before the branch below, and not after it. Run 48451083426 logged the reveal
+        // moment on the no-cover path and wrote no marker, because the arming call sat after the early
+        // return: the burst watched eight seconds, looked 334 times, found nothing, and the run said a
+        // launch had been photographed when none had. An instrument armed only on the path that used to
+        // exist is the same blindness one branch further in.
+        armInstrumentIfAsked();
         if (c == null) {
+            // No cover on this API level: the platform splash is the opening screen, it is held until
+            // the page draws, and letting go of it is the system's own window transition. The instant
+            // is still logged and still written to the gate's marker file, because it is the moment the
+            // app asks for its reveal on every API level - the burst watches for it either way, and
+            // what it finds 300 ms later (a splash layer still in SurfaceFlinger's list, or none) is
+            // the reveal's own row. Without this line the instrument would have nothing to watch and
+            // would report a launch it never saw.
+            final long revealAt = SystemClock.elapsedRealtime();
+            Log.i(TAG, "reveal: the platform splash is released ms=" + (SystemClock.uptimeMillis() - createdMs)
+                    + " clock=elapsedRealtime at=" + revealAt);
+            noteMomentForInstrument("reveal start at=", revealAt);
             return;
         }
         // The platform splash is released on this same instant - shouldKeepOnScreen() returns
@@ -1042,7 +1256,7 @@ public class MainActivity extends Activity {
         Log.i(TAG, "cover fade starts ms=" + (SystemClock.uptimeMillis() - createdMs)
                 + " duration=" + coverFadeMs
                 + " clock=elapsedRealtime at=" + fadeAt);
-        noteFadeStartForInstrument(fadeAt);
+        noteMomentForInstrument("fade start at=", fadeAt);
         // The fade belongs to the compositor, not to this thread.
         // A ramp posted frame by frame from here draws only when this thread delivers a frame, and at
         // launch this thread is loading the page. Run 48314334372 asked for the fade on the same
@@ -1071,6 +1285,22 @@ public class MainActivity extends Activity {
                     @Override
                     public void run() {
                         removeCover(c);
+                    }
+                })
+                // One line per animation frame, for the gate's camera. The pixels cannot judge this
+                // fade: this emulator records at 250 to 625 ms a frame, and a 180 ms fade falls
+                // between two of them whatever the instrument. The animation's own frames can: a fade
+                // that ran logs a run of alphas a few milliseconds apart, and a fade whose thread was
+                // held logs one alpha at full opacity and the next at zero, more than a second later.
+                // That gap is the defect, and it is the one thing this row is for.
+                .setUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+                    @Override
+                    public void onAnimationUpdate(android.animation.ValueAnimator a) {
+                        if (!fadeMarkerArmed) {
+                            return;
+                        }
+                        Log.i(TAG, "cover ramp frame at=" + SystemClock.elapsedRealtime()
+                                + " alpha=" + String.format(java.util.Locale.US, "%.3f", c.getAlpha()));
                     }
                 })
                 .start();
@@ -1122,11 +1352,14 @@ public class MainActivity extends Activity {
                     new androidx.core.splashscreen.SplashScreen.KeepOnScreenCondition() {
                         @Override
                         public boolean shouldKeepOnScreen() {
-                            return !pageCommitted
-                                    && SystemClock.uptimeMillis() - createdMs < 12000;
+                            // Both signals, and the cap over both: the splash is held until the page
+                            // has painted and said it has content, and never past SPLASH_CAP_MS - so
+                            // the hold cannot outlive the cap even if the timed post never runs.
+                            return !(pageCommitted && contentReady)
+                                    && SystemClock.uptimeMillis() - createdMs < SPLASH_CAP_MS;
                         }
                     });
-            Log.i(TAG, "splash held until the page draws");
+            Log.i(TAG, "splash held until the page says it has content, capped at " + SPLASH_CAP_MS + " ms");
         } catch (Throwable t) {
             Log.i(TAG, "splash could not be held: " + t);
         }

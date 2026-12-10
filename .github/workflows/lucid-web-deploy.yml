@@ -48,6 +48,7 @@ jobs:
           node tools/release/lucid-union-keys-gate.mjs
           node tools/release/lucid-pack-align.mjs
           node tools/release/lucid-union-literal-gate.mjs
+          node tools/i18n/gen-folder-seeds.mjs --check
 
       - name: The id is a function of the content, and that is tested before anything is stamped
         # The blanking list in build-id.py is a list someone has to remember to extend. This runs the
@@ -79,6 +80,21 @@ jobs:
           V=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
           test "$V" = "$PV" || { echo "FAIL: version.json says '$V', the desk package says '$PV'"; exit 1; }
           echo "version.json carries $V"
+
+      - name: The version this site advertises has a published build behind it
+        # On 9 December version.json and the desk package moved to 1.9.99 while the only published
+        # Android release was lucid-android-v1.9.97, so the site advertised a version with no installable
+        # build behind it. version.json is not part of the hashed tree, so one build id carried both
+        # labels and nothing in the deploy noticed. A label may lag the app - old is visible. It may not
+        # run ahead, because that is a claim about a release nobody can install. The check is a script
+        # with its own self-test (tools/release/version-has-release.sh --selftest) so it can be seen to
+        # refuse, and it exits 3 when the release list cannot be read rather than calling that a pass.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          V=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
+          bash tools/release/version-has-release.sh --version "$V" --product lucid --repo "${{ github.repository }}"
 
       - name: What this deploy is supposed to change
         env:
@@ -233,7 +249,12 @@ jobs:
           # still refused. build-id.py is the one place either hash is computed.
           SERVER=$(python3 tools/release/build-id.py lucid --server-of lucid-web)
           echo "[web-release] pair: build $BUILD server $SERVER"
-          node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --zip "/tmp/lucid-$BUILD-web.zip" --publish-only | tee /tmp/publish.txt
+          # The version rides in the release body beside the pair. It cannot ride in the build id:
+          # version.json is the stamp and the id hashes the tree without it, which is how one build id
+          # came to carry 1.9.97 and 1.9.99 under two tags on 9 December.
+          VERSION=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
+          echo "[web-release] version: $VERSION"
+          node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --version "$VERSION" --zip "/tmp/lucid-$BUILD-web.zip" --publish-only | tee /tmp/publish.txt
           # A deploy of the same build publishes nothing new, and asking the router to redeploy the worker
           # for it is a deploy that changes no rule: the three proof runs tonight left three worker deploys
           # queued behind each other. The feed refresh is cheap and stays unconditional; the router one

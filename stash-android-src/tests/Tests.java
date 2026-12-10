@@ -328,6 +328,18 @@ public class Tests {
         eq("pointer-url", Feed.jsonAssetUrl(ptr), "https://github.com/x/update.json");
         ok("pointer-none", Feed.jsonAssetUrl("{\"assets\":[]}") == null, "no json asset");
         ok("pointer-garbage", Feed.jsonAssetUrl("nope") == null, "garbage");
+        // 8b. what the feed said when it carried nothing newer: four facts, not one
+        String noOurs = good.replace("stash-android-v1.0.5", "prism-v1.0.5");
+        ok("explain-null", Feed.explain(null, "stash-android-v", 5).contains("did not come back"), Feed.explain(null, "stash-android-v", 5));
+        ok("explain-empty", Feed.explain("", "stash-android-v", 5).contains("came back empty"), Feed.explain("", "stash-android-v", 5));
+        ok("explain-garbage", Feed.explain("not json", "stash-android-v", 5).contains("not readable JSON"), Feed.explain("not json", "stash-android-v", 5));
+        ok("explain-no-entry", Feed.explain(noOurs, "stash-android-v", 5).contains("carries no stash-android-v entry"), Feed.explain(noOurs, "stash-android-v", 5));
+        ok("explain-none-newer", Feed.explain(good, "stash-android-v", 6).contains("none is newer"), Feed.explain(good, "stash-android-v", 6));
+        ok("explain-flat-older", Feed.explain(flat, "stash-android-v", 9).contains("not newer"), Feed.explain(flat, "stash-android-v", 9));
+        ok("carries-entry-yes", Feed.carriesEntry(good, "stash-android-v"), "ours present");
+        ok("carries-entry-no", !Feed.carriesEntry(noOurs, "stash-android-v"), "ours absent");
+        ok("carries-entry-empty", !Feed.carriesEntry("", "stash-android-v"), "empty body");
+        ok("carries-entry-flat", Feed.carriesEntry(flat, "stash-android-v"), "a flat channel is one entry");
         System.out.println("\nRESULT pass=" + pass + " fail=" + fail);
         if (fail > 0) System.exit(1);
     }

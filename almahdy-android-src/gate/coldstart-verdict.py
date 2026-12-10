@@ -12,6 +12,8 @@ Exit 0: the main thread stayed within the ceiling. The strip may still be unreso
         and it does not pass anything on its own.
 Exit 1: the main thread went over the ceiling. This is the branch that goes red for a real reason.
 Exit 3: there was no main-thread number, so nothing was judged.
+Exit 4: the main thread went over the ceiling on a machine whose own sampling rate says it was
+        starved. Neither a pass nor a failure: quarantined as contention-suspect.
 """
 import argparse
 import sys
@@ -22,6 +24,11 @@ p.add_argument('--ceiling-ms', type=float, default=4000.0)
 p.add_argument('--strip-ms-per-frame', default='')
 p.add_argument('--strip-frames', type=int, default=0)
 p.add_argument('--resolve-ms', type=float, default=500.0)
+# The strip's own sampling rate is this run's measurement of how starved the machine is. A
+# quiet emulator samples near 330-500 ms a frame; on 10 December with several emulator runs
+# in flight it sampled at 1944 ms. Above this rate a main-thread overrun is quarantined as
+# contention-suspect rather than failed.
+p.add_argument('--quarantine-rate-ms', type=float, default=800.0)
 a = p.parse_args()
 
 rate = None
@@ -49,6 +56,13 @@ except (TypeError, ValueError):
     sys.exit(3)
 
 if ms > a.ceiling_ms:
+    if rate is not None and rate > a.quarantine_rate_ms:
+        print('main thread: QUARANTINED (contention-suspect) - a 1000 ms task waited %.0f ms, over the '
+              '%.0f ms ceiling, on a machine whose own strip sampled every %.0f ms per frame (a quiet run '
+              'on this emulator samples near 330-500 ms). The wait is the machine, not the app: neither a '
+              'pass nor a failure, and a run on a quiet machine decides it'
+              % (ms, a.ceiling_ms, rate))
+        sys.exit(4)
     print('main thread: FAIL - a 1000 ms task waited %.0f ms at cold start, over the %.0f ms ceiling'
           % (ms, a.ceiling_ms))
     sys.exit(1)

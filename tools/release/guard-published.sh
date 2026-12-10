@@ -13,7 +13,22 @@ rm -rf "$W" && mkdir -p "$W/dl"
 
 NAME=$(basename "${URL%%\?*}")
 echo "== $LABEL: $NAME"
-curl -fsSL --retry 4 --retry-all-errors -o "$W/dl/$NAME" "$URL"
+# A download that failed on the network is not a verdict about the artifact. On 10 Dec a Maven 429 turned
+# a wrapper compile into "does not compile", and the same shape here would report a rate-limited release
+# read as a broken package. So the status is read and split three ways: 2xx is a download, 429/5xx/no
+# connection is COULD-NOT-RUN (exit 3) with the reason, and any other status is the host saying the asset
+# is not published where the record says it is, which is a real red.
+code=$(curl -sSL --retry 4 --retry-all-errors --retry-delay 5 -o "$W/dl/$NAME" -w '%{http_code}' "$URL") || code=000
+case "$code" in
+  2*) ;;
+  429|5*|000)
+    echo "COULD-NOT-RUN: could not fetch $URL - the host answered $code after four retries."
+    echo "  That is the network or the origin, not a verdict about $LABEL."
+    exit 3 ;;
+  *)
+    echo "FAIL: $URL answered HTTP $code; $NAME is not published where the record says it is"
+    exit 1 ;;
+esac
 echo "sha256 $(sha256sum "$W/dl/$NAME" | cut -d' ' -f1)"
 
 RES=""
@@ -25,18 +40,21 @@ case "$NAME" in
     ;;
   *.exe)
     7z x -y -o"$W/exe" "$W/dl/$NAME" >/dev/null
-    RES=$(find "$W/exe" -maxdepth 3 -type d -name resources | head -1)
+    # `|| true` on the three find-driven lookups here: find exits 1 when the path it was given is gone,
+    # and under set -e with pipefail that killed the unpack before the test below could say the archive
+    # carried no resources directory.
+    RES=$(find "$W/exe" -maxdepth 3 -type d -name resources 2>/dev/null | head -1 || true)
     if [ -z "$RES" ]; then
       # An NSIS installer keeps the app in a nested archive; unpack that layer too before giving up.
       for n in $(find "$W/exe" -maxdepth 3 -name '*.7z' | head -3); do
         7z x -y -o"$W/exe/$(basename "$n").d" "$n" >/dev/null 2>&1 || true
       done
-      RES=$(find "$W/exe" -maxdepth 6 -type d -name resources | head -1)
+      RES=$(find "$W/exe" -maxdepth 6 -type d -name resources 2>/dev/null | head -1 || true)
     fi
     ;;
   *.deb)
     ( cd "$W" && ar x "dl/$NAME" && mkdir -p deb && tar xf data.tar.* -C deb )
-    RES=$(find "$W/deb" -maxdepth 6 -type d -name resources | head -1)
+    RES=$(find "$W/deb" -maxdepth 6 -type d -name resources 2>/dev/null | head -1 || true)
     ;;
   *) echo "FAIL: do not know how to unpack $NAME"; exit 1 ;;
 esac
@@ -45,7 +63,19 @@ echo "resources: $RES"
 
 if [ -f "$RES/app.asar" ]; then
   echo "packed as app.asar"
-  npx --yes @electron/asar@3 extract "$RES/app.asar" "$W/app" >/dev/null
+  # npx fetches the extractor, so this is the second place a rate limit can stop the gate. Same split:
+  # an extractor that could not be downloaded is COULD-NOT-RUN, not a package that fails its guard.
+  if ! npx --yes @electron/asar@3 extract "$RES/app.asar" "$W/app" >"$W/asar.log" 2>&1; then
+    if grep -qiE '429|EAI_AGAIN|ETIMEDOUT|ECONNRESET|ECONNREFUSED|network|registry' "$W/asar.log"; then
+      echo "COULD-NOT-RUN: could not fetch @electron/asar to unpack app.asar:"
+      tail -5 "$W/asar.log" | sed 's/^/  /'
+      echo "  That is the npm registry, not a verdict about $LABEL."
+      exit 3
+    fi
+    echo "FAIL: app.asar could not be unpacked by @electron/asar:"
+    tail -10 "$W/asar.log" | sed 's/^/  /'
+    exit 1
+  fi
   MAIN="$W/app/main.js"; ROOT="$W/app"
 else
   echo "unpacked (resources/app)"

@@ -134,13 +134,24 @@ final class Updater {
             @Override
             public void run() {
                 Release rel = null;
+                String why = "";
                 try {
-                    rel = newestRelease();
+                    Lookup look = newestReleaseExplained();
+                    rel = look.rel;
+                    why = look.why;
                 } catch (Throwable t) {
-                    Log.i(TAG, "update check skipped: " + t);
+                    // The list could not be reached. That is not "there is no update", it is "whether
+                    // there is one was not measured", and it says so rather than returning in silence.
+                    Log.i(TAG, "could not reach the release list, so whether there is an update was not"
+                            + " measured: " + t);
                 }
                 checking = false;
-                if (rel == null) return;
+                if (rel == null) {
+                    if (why.length() > 0) {
+                        Log.i(TAG, "the release list answered and " + why);
+                    }
+                    return;
+                }
                 if (!isNewer(rel.version, BuildConfig.VERSION_NAME)) return;
                 Log.i(TAG, "update available " + rel.version + " (installed "
                         + BuildConfig.VERSION_NAME + ")");
@@ -155,15 +166,44 @@ final class Updater {
         }).start();
     }
 
+    /**
+     * What a walk of the release list found: a release, or the reason there is none to install.
+     *
+     * The walk used to answer null for four different facts and the caller turned every one of them into
+     * a silent return, so "no update" and "this check established nothing" were the same event. The
+     * reason is built by ReleaseLookup, which is pure and proved without a phone.
+     */
+    private static final class Lookup {
+        Release rel;
+        String why = "";
+        boolean reachedEnd = false;
+    }
+
+    /** The release to offer, or null. Kept for callers that only want the release. */
     private static Release newestRelease() throws Exception {
+        return newestReleaseExplained().rel;
+    }
+
+    private static Lookup newestReleaseExplained() throws Exception {
+        Lookup out = new Lookup();
+        int seen = 0;
+        int ours = 0;
+        int pages = 0;
         for (int page = 1; page <= PAGES; page++) {
             JSONArray arr = releasesPage(page);
-            if (arr == null || arr.length() == 0) return null;
+            pages = page;
+            if (arr == null) break;
+            if (arr.length() == 0) {
+                out.reachedEnd = true;
+                break;
+            }
+            seen += arr.length();
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.getJSONObject(i);
                 if (o.optBoolean("draft") || o.optBoolean("prerelease")) continue;
                 String tag = o.optString("tag_name", "");
-                if (!tag.startsWith(PREFIX)) continue;
+                if (!ReleaseLookup.namesThisProduct(tag, PREFIX)) continue;
+                ours++;
                 JSONArray assets = o.optJSONArray("assets");
                 if (assets == null) continue;
                 for (int j = 0; j < assets.length(); j++) {
@@ -180,12 +220,17 @@ final class Updater {
                             rel.shaUrl = s2.optString("browser_download_url", "");
                         }
                     }
-                    return rel;
+                    out.rel = rel;
+                    return out;
                 }
             }
-            if (arr.length() < PER_PAGE) return null;
+            if (arr.length() < PER_PAGE) {
+                out.reachedEnd = true;
+                break;
+            }
         }
-        return null;
+        out.why = ReleaseLookup.explain(seen, ours, pages, out.reachedEnd, PREFIX);
+        return out;
     }
 
     /**

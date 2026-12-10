@@ -28,7 +28,7 @@ try:
     from PIL import Image
 except Exception:
     print('NOT MEASURED: no image library here, so no pixels were read')
-    sys.exit(2)
+    sys.exit(3)
 
 
 def parse_color(s):
@@ -86,8 +86,22 @@ def main():
     try:
         d = json.load(open(a.labels))
     except Exception as e:
-        print('NOT MEASURED: the fit reading did not parse (%s), so no label was measured' % e)
-        return 2
+        # An empty reading and a malformed one look the same to json.load, and they are different
+        # facts: the probe wrote nothing, or it wrote something that is not a reading. Say which, and
+        # say how many bytes arrived, because "did not parse" alone sent the next reader to the parser
+        # when the file had never been written.
+        try:
+            size = os.path.getsize(a.labels)
+        except OSError:
+            size = -1
+        if size == 0:
+            print('NOT MEASURED: the fit probe wrote an empty reading to %s, so no label was measured' % a.labels)
+        elif size < 0:
+            print('NOT MEASURED: there is no fit reading at %s, so no label was measured' % a.labels)
+        else:
+            print('NOT MEASURED: the fit reading at %s did not parse (%s), so no label was measured'
+                  % (a.labels, e))
+        return 3
     if not a.scale:
         try:
             a.scale = float(d.get('dpr') or 1)
@@ -96,10 +110,10 @@ def main():
     labels = d.get('labels') or []
     if not labels:
         print('NOT MEASURED: the fit probe reported no tile labels, so contrast was not measured')
-        return 2
+        return 3
     if not os.path.exists(a.bare):
         print('NOT MEASURED: no screenshot of the background behind the labels')
-        return 2
+        return 3
     img = Image.open(a.bare).convert('RGB')
     W, H = img.size
     px = img.load()
@@ -107,12 +121,12 @@ def main():
     if a.flat:
         if not os.path.exists(a.flat):
             print('NOT MEASURED: the flat screenshot (shadow removed) is missing')
-            return 2
+            return 3
         fi = Image.open(a.flat).convert('RGB')
         if fi.size != img.size:
             print('NOT MEASURED: the two screenshots are different sizes (%s and %s)'
                   % (img.size, fi.size))
-            return 2
+            return 3
         flat = fi.load()
 
     # The baseline key is built from the reading itself - size, theme and language - so the
@@ -125,7 +139,7 @@ def main():
     if not ua:
         print('NOT MEASURED: the reading carries no user agent, so the renderer behind these '
               'rects is unknown and a rect baseline could not be trusted')
-        return 2
+        return 3
     tag = 'android' if ('Android' in ua or ' wv' in ua) else 'chrome'
     key_prefix = '%sx%s-%s-%s-%s' % (d.get('vw'), d.get('vh'), d.get('theme'),
                                      d.get('lang') or 'x', tag)
@@ -136,7 +150,7 @@ def main():
         if not col:
             print('NOT MEASURED: label %r has a colour this judge cannot read: %r'
                   % (L.get('t'), L.get('c')))
-            return 2
+            return 3
         x0 = int(round(L['x'] * a.scale))
         y0 = int(round(L['y'] * a.scale))
         x1 = int(round((L['x'] + L['w']) * a.scale))
@@ -145,7 +159,7 @@ def main():
         x1, y1 = min(W, x1), min(H, y1)
         if x1 - x0 < 2 or y1 - y0 < 2:
             print('NOT MEASURED: label %r falls outside the screenshot' % (L.get('t'),))
-            return 2
+            return 3
         rs = []
         fs = []
         for y in range(y0, y1):

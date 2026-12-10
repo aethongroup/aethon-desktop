@@ -195,7 +195,7 @@ window.LUCIDTR["ha-NG"] = {
  "Sound is blocked. Tap the screen and try again": "An toshe sauti. Taɓa allon ka sake gwadawa",
  "Download app": "Sauke manhaja",
  "Install app": "Shigar da manhaja",
- "Code Canvas": "Zanen code",
+ "Code Canvas": "Code Canvas",
  "Code": "Code",
  "Split": "Raba",
  "Run": "Gudanar",

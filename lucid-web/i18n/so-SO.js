@@ -192,7 +192,7 @@ window.LUCIDTR["so-SO"] = {
  "Sound is blocked. Tap the screen and try again": "Codku waa xannibay Taabo shaashadda oo isku day markale",
  "Download app": "Soo deji abka",
  "Install app": "Ku rakib app",
- "Code Canvas": "Koodhka Canvas",
+ "Code Canvas": "Code Canvas",
  "Code": "Koodhka",
  "Split": "Kala qaybsan",
  "Run": "Orod",

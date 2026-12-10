@@ -193,7 +193,7 @@ window.LUCIDTR['ur-PK'] = {
   "Sound is blocked. Tap the screen and try again": "آواز مسدود ہے۔ اسکرین کو تھپتھپائیں اور دوبارہ کوشش کریں۔",
   "Download app": "ایپ ڈاؤن لوڈ کریں۔",
   "Install app": "ایپ انسٹال کریں۔",
-  "Code Canvas": "کوڈ کینوس",
+  "Code Canvas": "Code Canvas",
   "Code": "کوڈ",
   "Split": "تقسیم",
   "Run": "دوڑو",

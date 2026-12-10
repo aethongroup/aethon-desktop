@@ -1,4 +1,6 @@
 #!/bin/bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb \
+  || { echo "FAIL: this gate cannot measure anything without adb"; exit 3; }
 # Drive Al-Hayat 2.5 the way a person does: type a name, press Enter, land in the room, answer the
 # one dialog it raises, then kill the app and open it again to see whether it goes straight back in.
 #

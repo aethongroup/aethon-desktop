@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb \
+  || { echo "FAIL: this gate cannot measure anything without adb"; exit 3; }
 # CORTEX permission gate: does Android's own sheet appear, and does the grant stick?
 #
 # The complaint this answers: opening the app showed the app's own message about permissions instead of

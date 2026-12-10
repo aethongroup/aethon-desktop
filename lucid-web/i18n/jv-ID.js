@@ -195,7 +195,7 @@ window.LUCIDTR["jv-ID"] = {
  "Sound is blocked. Tap the screen and try again": "Swara diblokir. Tutul layar banjur coba maneh",
  "Download app": "Undhuh aplikasi",
  "Install app": "Instal aplikasi",
- "Code Canvas": "Kanvas kode",
+ "Code Canvas": "Code Canvas",
  "Code": "Kode",
  "Split": "Pisah",
  "Run": "Lakokake",

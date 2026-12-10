@@ -34,6 +34,26 @@ public class ControlTaskService extends Service {
 
     private static volatile boolean running;
     private boolean fromPanel;
+    /* How the last task ended, set by the engine before this service is stopped. Where a task started is
+       not the same fact as where the person is when it ends: a task that stalled had its screen taken
+       away, and putting the panel in front of whatever they are doing now is the grab the gate's stall
+       leg exists to catch. */
+    private static volatile String lastOutcome;
+
+    static void setOutcome(String outcome) { lastOutcome = outcome; }
+
+    /** Whether the panel should come back: only for a task the panel started, and only while the person is
+        still on the screen that task was working on. Where they are decides it, not how it ended - a task
+        that stalled under the panel is still one they are waiting on, and one that finished after they
+        walked away must not pull them back. When the front window cannot be read, the answer is no: taking
+        the screen on a guess is the fault this rule exists to prevent, and the notification opens the panel. */
+    private static boolean stillOnTheTaskScreen(String here, String taskScreen) {
+        if (here == null || here.isEmpty()) return false;
+        if (here.equals(ownPackage)) return true;
+        return taskScreen != null && !taskScreen.isEmpty() && here.equals(taskScreen);
+    }
+
+    private static String ownPackage;
 
     public static boolean isRunning() { return running; }
 
@@ -73,6 +93,8 @@ public class ControlTaskService extends Service {
             Log.i(TAG, "startForeground was refused: " + t.getClass().getSimpleName() + ": " + t.getMessage());
         }
         running = true;
+        lastOutcome = null;
+        ownPackage = getPackageName();
         if (intent != null && intent.hasExtra(EXTRA_FROM_PANEL)) fromPanel = intent.getBooleanExtra(EXTRA_FROM_PANEL, false);
         Log.i(TAG, "task service is foreground (specialUse): the task does not belong to the panel any more");
         ControlEngine.get(getApplicationContext()).start();
@@ -86,7 +108,16 @@ public class ControlTaskService extends Service {
         /* The panel finished itself when the task started, so if the panel is where this began, this is
            the only moment it can come back. Only then: a task started from anywhere else leaves the
            screen where the person left it, and the notification is the way back. */
-        if (fromPanel) {
+        String here = null;
+        String taskScreen = null;
+        try {
+            ControlEngine engine = ControlEngine.get(getApplicationContext());
+            here = engine.foregroundPackageNow();
+            taskScreen = engine.taskScreenPackage();
+        } catch (Throwable t) {
+            Log.w(TAG, "could not read where the person is: " + t.getClass().getSimpleName());
+        }
+        if (fromPanel && stillOnTheTaskScreen(here, taskScreen)) {
             try {
                 Intent back = new Intent(this, ControlPanelActivity.class);
                 back.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -95,6 +126,11 @@ public class ControlTaskService extends Service {
             } catch (Throwable t) {
                 Log.w(TAG, "could not return to the panel: " + t.getClass().getSimpleName() + ": " + t.getMessage());
             }
+        } else if (fromPanel) {
+            Log.i(TAG, "left the screen alone: the panel started this task, it ended "
+                    + (lastOutcome == null ? "without an outcome" : lastOutcome)
+                    + ", and the window in front is " + (here == null ? "unreadable" : here)
+                    + " rather than the screen it was working on (" + (taskScreen == null ? "unknown" : taskScreen) + ")");
         } else {
             Log.i(TAG, "left the screen alone: this task was not started from the panel");
         }

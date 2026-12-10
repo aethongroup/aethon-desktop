@@ -12,9 +12,33 @@ REF="$HERE/refapp"
 STALL=${REF_STALL_MS:-0}
 cd "$REF"
 chmod +x ./gradlew
-ARGS=(--no-daemon :app:assembleDebug)  # no -q: -q swallows the "refapp build: refStall=" line
+# Gradle's own resolution retry is raised, so one 429 inside the build is retried before it surfaces.
+ARGS=(--no-daemon -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=2000 :app:assembleDebug)  # no -q: -q swallows the "refapp build: refStall=" line
 [ "$STALL" = 0 ] || ARGS+=("-PrefStall=$STALL")
-./gradlew "${ARGS[@]}"
+# A dependency the network did not deliver is not a build that does not compile. On 10 Dec a Maven 429
+# made a wrapper compile row say "does not compile" when the compiler was never reached, and this is the
+# same mechanism: the reference app would have gone red for the network and the launch ratio would have
+# had nothing to measure. Three endings: a compiler failure is red, a resolution failure is
+# COULD-NOT-RUN (3) with the artifact and the status, and the log is teed so the caller still reads the
+# "refapp build: refStall=" line off this output.
+GLOG="$REF/build/gradlew.log"
+mkdir -p "$REF/build"
+set +e
+./gradlew "${ARGS[@]}" 2>&1 | tee "$GLOG"
+grc=$?
+set -e
+if [ "$grc" != 0 ]; then
+  if grep -qE 'Could not (resolve|GET|HEAD|download)|status code (429|5[0-9][0-9])|Read timed out|Connection reset' "$GLOG"; then
+    echo "COULD-NOT-RUN: the reference app never reached the compiler - a dependency could not be fetched."
+    grep -oE '(Could not resolve [^ ]+|Could not GET [^ ]+|Could not download [^ ]+)' "$GLOG" | sort -u | head -6 | sed 's/^/  /'
+    grep -oE 'status code [0-9]+' "$GLOG" | sort -u | sed 's/^/  /'
+    echo "  That is the network, not a reference app that does not build."
+    exit 3
+  fi
+  echo "FAIL: the reference app does not compile"
+  tail -25 "$GLOG" | sed 's/^/  /'
+  exit 1
+fi
 APK="$REF/app/build/outputs/apk/debug/app-debug.apk"
 [ -f "$APK" ] || { echo "FAIL: gradle finished but there is no APK at $APK"; exit 1; }
 # The package id from the built manifest, so the caller never assumes it: the slow variant is a

@@ -1,17 +1,28 @@
 #!/usr/bin/env bash
-# Build the opening-screen mark and the cover from the app's own icon.
+# RETIRED 2026-12-10. This script refuses to run.
 #
-#   cover-from-icon.sh <icon-512.png> <res-dir> [dp] [canvas-dp]
+# It was written when the app was blue everywhere and mark-512.png was the old one-tone brown mark:
+# its job was to cut the cover from the blue icon, and to fail if the cover carried the brown mark's
+# colour. Both halves of that premise are now inverted. The store's mark is the brown one, and the
+# platform splash, the SDK<31 cover, the launcher tile and the page's opening all draw it.
 #
-# The store's mark-512.png is the old one-tone brown mark. The app is blue everywhere else now -
-# the page's opening mark, the manifest, the favicons, the launcher PNGs - so a cover cut from
-# mark-512 showed blue (system splash), then brown (this cover), then blue (the page) inside a few
-# hundred milliseconds, which reads as two different apps.
+# It is worse than unused: it writes drawable-<d>/splash_mark.png and splash_icon.png from an
+# untrimmed source at the size it is given, so any run of it overwrites mark.sh's cover - which is
+# now cut at a size of its own (72.3 dp, because the cover is drawn 1:1 in pixels and the 288 dp
+# canvas the system scales is not) - with a copy at the canvas's size, 32 px too wide on the device.
 #
-# So the cover is cut from the same icon-512 the launcher uses. That inverts one rule on purpose:
-# mark.sh refuses a plated source because the mark it replaced was committed with an opaque blue
-# plate, and here the plate is the point - it is the app's own icon. What is still refused is a
-# cover in a different colour from the icon, which is the defect being fixed, and a blank cover.
+# mark.sh owns every one of those files now and checks each one: size, transparent corner, one solid
+# colour. If the cover ever has to come from somewhere else, that is a new decision with a new
+# reason, not a re-run of this.
+cat <<'MSG'
+REFUSED: cover-from-icon.sh is retired (2026-12-10).
+  The app's mark is brown, the cover, the platform splash, the launcher tile and the page all draw
+  it, and mark.sh cuts them at their own sizes (cover 72.3 dp of ink, splash canvas 83 dp of ink).
+  Running this script would overwrite the cover with an untrimmed copy at the canvas's size.
+  Use: bash gate/mark.sh <mark.png> <res-dir> 83 288 72.3
+MSG
+exit 1
+
 set -euo pipefail
 MAGICK=$(command -v magick || command -v convert) || { echo "FAIL: no ImageMagick"; exit 1; }
 src=${1:?icon}; res=${2:?res dir}; dp=${3:-83}; canvas_dp=${4:-288}; mark=${5:-}

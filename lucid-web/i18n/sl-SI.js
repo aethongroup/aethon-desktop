@@ -192,7 +192,7 @@ window.LUCIDTR["sl-SI"] = {
  "Sound is blocked. Tap the screen and try again": "Zvok je blokiran. Dotaknite se zaslona in poskusite znova",
  "Download app": "Prenesite aplikacijo",
  "Install app": "Namestite aplikacijo",
- "Code Canvas": "Koda Canvas",
+ "Code Canvas": "Code Canvas",
  "Code": "Koda",
  "Split": "Split",
  "Run": "Teči",

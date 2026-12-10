@@ -1,0 +1,405 @@
+{
+  "note": "Values that translate a brand name (Code Canvas, LUCID, DATUM, ...). Debt, not permission: these are the values already translated when tools/i18n-pack-gate.mjs learned to check this. The gate fails any brand translated in a pack or key that is NOT listed here, so the list can only shrink as packs are retranslated. Removing an entry that still violates is not possible without fixing the pack - the gate reads the packs, not this file.",
+  "generated_by": "tools/i18n-pack-gate.mjs (brand check)",
+  "generated_at": "2026-12-10",
+  "packs_with_brand_debt": 81,
+  "brand_debt_total": 234,
+  "packs": {
+    "am-ET": [
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ar-EG": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ar-SA": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ar": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "bn-BD": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ca-ES": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ceb-PH": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "cs-CZ": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "cy-GB": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "da-DK": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "el-GR": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "eo": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "et-EE": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "eu-ES": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "fa-IR": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "fi-FI": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "fil-PH": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ga-IE": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "gl-ES": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "gu-IN": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ha-NG": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "he-IL": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "hi-IN": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "hr-HR": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ht-HT": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "hu-HU": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "hy-AM": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "id-ID": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ig-NG": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "is-IS": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ja-JP": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "jv-ID": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ka-GE": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "kk-KZ": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "km-KH": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "kn-IN": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ko-KR": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ku-TR": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ky-KG": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "la": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "lb-LU": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "lo-LA": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "lt-LT": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "lv-LV": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "mg-MG": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "mk-MK": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ml-IN": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "mn-MN": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "mr-IN": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ms-MY": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "mt-MT": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "nb-NO": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ne-NP": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "nl-NL": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "pa-IN": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "pl-PL": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ps-AF": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "pt-PT": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ro-RO": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "sd-PK": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "si-LK": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "sk-SK": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "so-SO": [
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "sq-AL": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "sr-RS": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "sv-SE": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "sw-KE": [
+      "No project open. Start one in Code Canvas.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ta-IN": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "te-IN": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "tg-TJ": [
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "tk-TM": [
+      "No project open. Start one in Code Canvas.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "tr-TR": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ug-CN": [
+      "No project open. Start one in Code Canvas.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "uk-UA": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "ur-PK": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "vi-VN": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "xh-ZA": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "yo-NG": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "zh-CN": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "zh-TW": [
+      "No project open. Start one in Code Canvas.",
+      "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.",
+      "The project is empty. Open Code Canvas and write something first."
+    ],
+    "zu-ZA": [
+      "No project open. Start one in Code Canvas.",
+      "The project is empty. Open Code Canvas and write something first."
+    ]
+  }
+}

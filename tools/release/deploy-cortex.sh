@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install curl \
+  || { echo "FAIL: this gate cannot measure anything without curl"; exit 3; }
 # Deploy CORTEX's web build, static and Functions, and prove what the host serves afterwards.
 #
 # Why this exists: cortex-datum was deployed from a working tree on somebody's machine for its last

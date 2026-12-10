@@ -16,6 +16,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { keptSourceWords } from './prism-i18n-value-rules.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -35,6 +36,18 @@ const CHECKS = [
   { key: 'Language pack unavailable, showing English',
     test: (t) => ['language', 'pack', 'unavail', 'not avail', 'english', 'show', 'display', 'missing']
       .filter((w) => t.toLowerCase().includes(w)).length >= 2 },
+  { key: 'Image',
+    /* A media tile's label. The value may be a short word or an abbreviation, so the test accepts any of
+       the words a back-translation of "image" lands on, in the scripts the packs use. */
+    test: (t) => /imag|photo|picture|bild|imagen|immagine|obraz|изображ|תמונה|صورة|תמונה|画像|이미지|รูป|gambar|afbeelding|billede|kuva/i.test(t) },
+  { key: 'Sample photo',
+    /* The seeded sample's label. It has to still be about a photo or a sample when it comes back. */
+    test: (t) => /sample|example|demo|photo|image|picture|bild|foto|صورة|תמונה|画像|이미지|fotografia|фото/i.test(t) },
+  { key: 'Follow the phone',
+    /* The picker's first row: the app takes its language from the device instead of a stored choice.
+       A back-translation has to still be about the phone (or the device) and about following it; a value
+       that comes back as "three phones" - which is what m2m100 gives for Cebuano - is about neither. */
+    test: (t) => /phone|telephon|mobile|cell|device|handset|t[ée]l[ée]|telefon/i.test(t) && /follow|track|watch|use|according|same|language|set|choos|match|pick/i.test(t) },
   { key: 'Sample failed: ',
     test: (t) => /sample|example|demo/i.test(t) && /fail|error|not work|could not|unsuccess/i.test(t) },
 ];
@@ -58,7 +71,7 @@ async function back(code, text) {
   return '';
 }
 
-const files = fs.readdirSync(DIR).filter((f) => f.endsWith('.json') && f !== 'en.json').sort();
+const files = fs.readdirSync(DIR).filter((f) => f.endsWith('.json') && f !== 'index.json' && f !== 'en.json').sort();
 /* The sidecar is what turns a provenance claim into a record: per locale, per exact string, which route
    produced the value, which model, and when. A run that cannot read it has not checked the thing it
    reports on, so it stops and names the path it looked for instead of substituting an empty object that
@@ -75,9 +88,26 @@ const save = () => { if (WRITE) fs.writeFileSync(SIDECAR, JSON.stringify(sidecar
 let requests = 0, kept = 0, rejected = 0, fallbacks = 0;
 const rejectedList = [], fallbackList = [];
 
+/* Per key, not per locale: the old skip asked whether a locale had a record for EVERY key, so adding one
+   key re-ran the whole table for all 97 locales. That is how filling one string became four invocations,
+   each spending the worker's answers on strings that were already settled. --redo puts a key back
+   through the judgement deliberately. */
+const REDO = args.includes('--redo');
+
+/* The older values, whose origin is recorded in prism-i18n-origin.json as machine-generated and NOT
+   verified, are not judged by a normal run. Judging them would not be bookkeeping: this script's rule is
+   that a value failing its back-translation test becomes a declared English fallback, so a routine
+   --write would move thousands of values across 96 locales from a phrase to English in one pass. That is
+   a visible change to what readers see and it is decided deliberately, never inherited from a default.
+   --redo-legacy is how somebody decides it. */
+const REDO_LEGACY = args.includes('--redo-legacy');
+const ORIGIN_PATH = path.resolve(opt('origin', 'tools/release/prism-i18n-origin.json'));
+let ORIGIN = null;
+if (fs.existsSync(ORIGIN_PATH)) ORIGIN = JSON.parse(fs.readFileSync(ORIGIN_PATH, 'utf8'));
+else console.log(`note: no origin record at ${ORIGIN_PATH}, so nothing is known about the values this run has not judged`);
+const coveredByOrigin = (code) => !!(ORIGIN && ORIGIN.counts && ORIGIN.counts[code] > 0);
 for (const f of files) {
   const code = f.replace(/\.json$/, '');
-  if (sidecar[code] && CHECKS.every((c) => sidecar[code][c.key])) continue;
   if (LIMIT && requests >= LIMIT) break;
   const file = path.join(DIR, f);
   let text = fs.readFileSync(file, 'utf8');
@@ -93,7 +123,12 @@ for (const f of files) {
   };
 
   for (const { key, test } of CHECKS) {
+    if (!REDO && sidecar[code] && sidecar[code][key]) continue;
     const value = pack[key];
+    /* A translated value with no record in a locale the origin file covers is one of the older, unverified
+       values. It is left exactly as it is. */
+    if (!REDO_LEGACY && !(sidecar[code] && sidecar[code][key]) && coveredByOrigin(code)
+        && typeof value === 'string' && value.trim() && value.trim() !== key) continue;
     if (!(typeof value === 'string' && value.trim())) {
       entry[key] = { source: 'fallback', reason: 'the model produced no value for this locale', at: AT };
       insert(key); fallbacks++; fallbackList.push(code + ':' + key);
@@ -105,14 +140,22 @@ for (const f of files) {
       continue;
     }
     requests++;
-    const back_en = await back(code, value);
-    if (!back_en || !test(back_en)) {
+    /* A value that keeps source-language words it should have translated is a fail on its own, whatever
+       the back-translation says: a half-English value back-translates close enough to score a pass. */
+    const keptWords = keptSourceWords(code, value);
+    const back_en = keptWords.length ? '' : await back(code, value);
+    if (keptWords.length || !back_en || !test(back_en)) {
       const esc = JSON.stringify(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const re = new RegExp(JSON.stringify(key) + '\\s*:\\s*' + esc);
       if (!re.test(text)) { rejected++; rejectedList.push(code + ':' + key + ' (not replaceable in place)'); continue; }
       text = text.replace(re, JSON.stringify(key) + ': ' + JSON.stringify(key));
-      entry[key] = { source: 'fallback', reason: back_en ? 'back-translation lost the meaning: ' + back_en : 'back-translation unavailable', at: AT };
-      rejected++; rejectedList.push(code + ':' + key + ' -> ' + (back_en || 'nothing'));
+      entry[key] = {
+        source: 'fallback',
+        reason: keptWords.length ? 'the value keeps source-language words it should have translated: ' + keptWords.join(', ')
+          : back_en ? 'back-translation lost the meaning: ' + back_en : 'back-translation unavailable',
+        at: AT,
+      };
+      rejected++; rejectedList.push(code + ':' + key + ' -> ' + (keptWords.length ? 'kept English: ' + keptWords.join(', ') : (back_en || 'nothing')));
       fallbacks++; fallbackList.push(code + ':' + key);
       continue;
     }

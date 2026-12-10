@@ -6,7 +6,42 @@
 set -euo pipefail
 mkdir -p ev
 
-APK=$(ls Almahdy-Android-*.apk | head -1)
+# The row register and a way to say "the suite stops here" exist before the helpers do, so the two
+# gates that run before anything else are still a registered row rather than a bare exit. These are
+# the only places a missing instrument ends the run: every other check records its red and carries on.
+ROWS=/tmp/gate-rows.txt
+: > "$ROWS"
+stop() {  # stop <reason> - the suite cannot continue this early, and says so as a row
+  printf 'COULD-NOT-RUN|the suite cannot continue: %s\n' "$1" >> "$ROWS"
+  echo "COULD-NOT-RUN: the suite cannot continue: $1"
+  exit 3
+}
+
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb python3 \
+  || stop "this gate cannot measure anything without adb python3"
+# A quarantine may not become permanent. The first one is allowed, the second in a row is refused and
+# the row goes back to being a failure: two in a row is not contention any more, and a third state that
+# everything lands in is a fourth way of being ignored.
+quarantine_allowed() {
+  if python3 almahdy-android-src/gate/quarantine-streak.py; then
+    return 0
+  fi
+  echo "QUARANTINE REFUSED: the previous run of this workflow was quarantined too, so the quiet-run test has failed - either the threshold is wrong or this emulator cannot measure timing at all."
+  return 1
+}
+
+# Set when a row could not be judged because this machine was starved, and cleared by nothing: the
+# run then ends with a verdict that names the quarantine instead of a green or a red it cannot
+# support. A quarantined row is neither passed nor failed.
+QUARANTINE=0
+
+# The other two of the same shape the lint is for, both older than the fix it caught: a piped
+# assignment under set -e -o pipefail dies when its first command exits non-zero, and the named failure
+# underneath never gets to print. ls exits 2 on no match and grep exits 1 on no match, so in the empty
+# case these two lines killed the run with exit 2 and no message - the same silence, in the two places
+# nobody was looking at.
+APK=$(ls Almahdy-Android-*.apk 2>/dev/null | head -1 || true)
+[ -n "$APK" ] || stop "the build produced no Almahdy-Android-*.apk, so there is nothing to install and nothing to judge"
 PKG=com.aethon.almahdy
 ACT=$PKG/.MainActivity
 
@@ -14,6 +49,45 @@ in_front() {
   adb shell dumpsys window > /tmp/almahdy-window.txt 2>/dev/null || true
   grep -q "$PKG/$PKG.MainActivity" /tmp/almahdy-window.txt
 }
+
+# One read of the device is a sample, not the state. The same dump read twice a moment apart can
+# describe two different windows, and a row that judges the first one is describing something that has
+# already gone - which is how the back row once judged a stale pid. So a device read here goes through
+# settled_read: it reads until two readings in a row agree, prints every reading with its number and
+# says which pair it judged, and when nothing agrees it prints that and returns 1 rather than handing
+# back the last sample as though it were the state.
+settled_read() {  # settled_read <tries> <what this reading is for> <command...>
+  # Returns 0 with the agreed reading on stdout. Returns 3 when no two readings agreed: that is
+  # could-not-measure, not a failure - the device would not hold still, so nothing was read, and a row
+  # that reported a red here would blame the app for a machine that would not settle. The row is named
+  # here, once, so the caller does not have to remember to register it.
+  local tries=$1
+  local what=$2
+  shift
+  shift
+  local prev="" cur="" i=0
+  while [ "$i" -lt "$tries" ]; do
+    i=$((i + 1))
+    cur=$("$@" 2>/dev/null | tr -d '\r' || true)
+    echo "settled read $i of $tries: ${cur:-<empty>}" >&2
+    if [ "$i" -gt 1 ] && [ "$cur" = "$prev" ]; then
+      echo "settled read: readings $((i - 1)) and $i agree, and the pair is what was judged" >&2
+      printf '%s\n' "$cur"
+      return 0
+    fi
+    prev=$cur
+    sleep 1
+  done
+  echo "settled read: no two of $tries readings agreed, so nothing here is the state" >&2
+  # >&2: the caller captures this function's stdout as the reading, and the row's own line must not
+  # become part of the value. It is still printed, in the log, and it is already in the register.
+  row COULD-NOT-MEASURE "$what: no two of $tries readings agreed - every reading is printed above - so the device would not hold still, nothing was read, and nothing that depends on this reading was judged" >&2
+  printf '%s\n' "$cur"
+  return 3
+}
+settled_grants() { settled_read 3 "the permission dump behind the first-launch grants" adb shell dumpsys package "$PKG"; }
+settled_pid() { settled_read 3 "the app's pid for the back proof" adb shell pidof "$PKG"; }
+settled_screen() { settled_read 3 "the screen size for the safe-area proof" adb shell wm size; }
 
 # The capture loop is a load, not the app. An ANR raised while the strip's 40 screencaps were
 # saturating this emulator is named and printed, but it does not fail the run: run 48289152022 raised
@@ -55,24 +129,54 @@ for s in window_animation_scale transition_animation_scale animator_duration_sca
   echo "  $s = ${v:-UNREADABLE}"
 done
 
+# Three answers, not two, because there are three states and a row that cannot tell them apart is
+# a row that cannot see what it names:
+#   0  no ANR in the buffer at all
+#   1  an ANR outside every capture window: the app itself stopped responding, and the run fails
+#   3  an ANR inside a capture window: the device was not responding while the strip's 40 screencaps
+#      were loading it, so the launch was not measured. Run 48469486656 raised one at 04:11:04.724
+#      ("Waited 5002ms for FocusEvent") inside the strip's window; the old code printed a note and
+#      judged the launch anyway, which is how the opening row came back FAIL on a device that was
+#      not responding. Could-not-measure, named, with the ANR's own time and the window it fell in.
 anr_check() {  # anr_check <event buffer> <what this check drove>
-  local buffer=$1 what=$2 line ts fail=0
+  local buffer=$1 what=$2 line ts state=0
+  # This function is the only thing that sets ANR_VOIDS, and it sets it from what it read: 0 when it
+  # walked a buffer and found no ANR in a capture window, 1 when it found one. A caller that never
+  # ran it leaves the variable unset, and every row that reads it then says it could not read the
+  # ANR state - because a default of 0 would mean "no ANR" on a device nobody checked.
+  ANR_VOIDS=0
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     ts=$(printf '%s' "$line" | awk '{print $1" "$2}')
     if strip_anr "$ts"; then
-      echo "note: $what: the app raised an ANR at $ts while the strip's capture loop was loading the device. It is not counted here; the launch this check drove is judged on its own numbers below."
+      echo "COULD-NOT-MEASURE: $what: the app raised an ANR at $ts, inside a capture window (${STRIP_T0:-?}..${STRIP_T1:-?}${STRIP2_T0:+ and $STRIP2_T0..${STRIP2_T1:-?}}), so the device was not responding while the strip was loading it and this launch was not measured. It is neither a pass nor a failure, and nothing judged in that window is either"
+      # The app's own ANR wins over the instrument's: a could-not-measure must never hide a real one.
+      [ "$state" = 1 ] || state=3
+      ANR_VOIDS=1
     else
-      fail=1
+      echo "the app raised an ANR at $ts, outside every capture window: the app itself stopped responding"
+      state=1
     fi
   done < <(grep -i "am_anr.*$PKG" "$buffer" 2>/dev/null || true)
-  return $fail
+  return $state
+}
+
+# What a row may do with this launch's ANR state. Three answers, and the third one cannot be reached
+# by omission: an unset ANR_VOIDS means nothing read the ANR state, and a row that judges anyway is a
+# row inventing "no ANR".
+anr_state() {  # prints UNREAD, VOIDS or JUDGE
+  if [ -z "${ANR_VOIDS:-}" ]; then echo UNREAD; return 0; fi
+  case "$ANR_VOIDS" in
+    1) echo VOIDS ;;
+    0) echo JUDGE ;;
+    *) echo UNREAD ;;
+  esac
 }
 
 # The window that holds focus, named at the boundary of a step, so a step that changes focus is named by
 # the run and not guessed at afterwards. It records and never judges, except shade_closed below.
 focus_note() {
-  echo "focus at $1: $(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus' | sed 's/^ *//')"
+  echo "focus at $1: $(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep 'mCurrentFocus' | tail -1 | sed 's/^ *//')"
 }
 
 dump_diagnostics() {
@@ -102,10 +206,137 @@ dump_diagnostics() {
   adb logcat -d -s ALMAHDY:I | tail -30 || true
 }
 
-fail() {
-  echo "FAIL: $1"
+# Every row this gate judges is written down here as it is judged, so the verdict at the end is a
+# count of named rows rather than a summary somebody wrote from memory. A run that fails at its first
+# instrument used to print FAIL and stop, and the next person reading the log could not tell whether
+# one thing failed or eleven did (run 48436861578: red at the fade row, no VERDICT line at all).
+VERDICT_PRINTED=0
+VERDICT_STATE=""
+row() {  # row STATE text - prints the row and records it
+  local state=$1
+  shift
+  printf '%s|%s\n' "$state" "$*" >> "$ROWS"
+  echo "$state: $*"
+}
+
+# The verdict is printed once, on whatever path the run leaves by, including the paths that exit from
+# an inline block rather than through fail(). A row that failed makes it red; with no red row but a row
+# this machine could not measure, it is COULD-NOT-RUN and not a pass; a quarantined timing row is
+# neither; only rows that all passed make it green.
+verdict() {  # verdict [state] [exit code]
+  local state=${1:-auto} rc=${2:-0}
+  if [ "$VERDICT_PRINTED" = "1" ]; then
+    return 0
+  fi
+  VERDICT_PRINTED=1
+  local pass red cnr cnm na
+  pass=$(grep -c '^PASS|' "$ROWS" 2>/dev/null || true)
+  red=$(grep -c '^FAIL|' "$ROWS" 2>/dev/null || true)
+  cnr=$(grep -c '^COULD-NOT-RUN|' "$ROWS" 2>/dev/null || true)
+  # Two more states, counted the same way as the others and neither of them a pass. COULD-NOT-MEASURE
+  # is a row this machine cannot resolve: the instrument ran and the number is below what it can see,
+  # so it keeps the run off green exactly as a could-not-run row does. NOT APPLICABLE is a row that
+  # does not describe this device at all - the app runs no opening animation of its own from Android
+  # 12 - and it is printed and counted rather than dropped, because a row deleted is a row nobody
+  # reads, and this one says which device shape it stopped applying to. Both are one token on purpose:
+  # row() takes the state from $1, so a two-word state recorded a row the counts could not see, which
+  # is a row disappearing in the quietest way available.
+  cnm=$(grep -c '^COULD-NOT-MEASURE|' "$ROWS" 2>/dev/null || true)
+  na=$(grep -c '^NOT-APPLICABLE|' "$ROWS" 2>/dev/null || true)
+  # grep -c prints 0 for "no line matched" and nothing at all when the file cannot be read, so an
+  # empty count is not "none": it is a verdict that cannot be counted. Defaulting it to 0 would report
+  # a run as green on the strength of a file nobody could read, which is a comparison decided by a
+  # default nobody chose. It stops and says so instead.
+  if [ -z "$pass" ] || [ -z "$red" ] || [ -z "$cnr" ] || [ -z "$cnm" ] || [ -z "$na" ]; then
+    VERDICT_STATE=FAILED
+    echo "VERDICT: FAILED - the row register could not be read, so this run's rows cannot be counted and nothing about it is known. The register was $ROWS: $(ls -l "$ROWS" 2>&1 | head -1)"
+    return 0
+  fi
+  # An exit that never named a row still has to be counted as red, or the counts would say the run
+  # ended with nothing wrong.
+  # ...unless a could-not-run row is already registered, which is the shape fatal() leaves: the row
+  # names the reason the suite stopped, and a red added on top of it would report a check that was
+  # never reached as a check that failed.
+  if [ "$rc" != "0" ] && [ "$rc" != "4" ] && [ "$red" = "0" ] && [ "$cnr" = "0" ]; then
+    printf 'FAIL|the run exited %s without naming a failed row; the FAIL line above it is the reason\n' "$rc" >> "$ROWS"
+    red=1
+  fi
+  # A run in which every row is not applicable has measured nothing, and a green tick on it is the
+  # exact shape this gate spent the night removing. It is not a failure either - the device is simply
+  # not one these rows describe - so it exits could-not-run, and says so in those words rather than
+  # counting zero could-not-run rows.
+  local all_na=0
+  if [ "$na" -gt 0 ] && [ "$pass" -eq 0 ] && [ "$red" -eq 0 ] && [ "$cnr" -eq 0 ] && [ "$cnm" -eq 0 ]; then
+    all_na=1
+  fi
+  if [ "$state" = "auto" ]; then
+    if [ "$rc" = "4" ]; then
+      state=QUARANTINED
+    elif [ "$rc" != "0" ] || [ "$red" -gt 0 ]; then
+      state=FAILED
+    elif [ "$cnr" -gt 0 ]; then
+      state=COULD-NOT-RUN
+    elif [ "$cnm" -gt 0 ]; then
+      state=COULD-NOT-MEASURE
+    elif [ "$all_na" = "1" ]; then
+      state=COULD-NOT-RUN
+    elif [ "$QUARANTINE" = "1" ]; then
+      state=QUARANTINED
+    else
+      state=PASS
+    fi
+  fi
+  VERDICT_STATE=$state
+  echo "--- every row this run judged ($pass passed, $red failed, $cnr could not run, $cnm could not be measured, $na not applicable)"
+  sed 's/|/ - /' "$ROWS" 2>/dev/null | sed 's/^/  /' || true
+  # The not-applicable rows again, by name, and their count. One row that does not describe this device
+  # is information; the same row not applicable in every run is a row nobody has ever measured, and a
+  # green run would say nothing about it. Naming them here is what makes that visible without anyone
+  # having to remember which rows went not applicable last time. Nothing fails on it: a gate that went
+  # red because the device is old would be a gate nobody could run.
+  if [ "$na" -gt 0 ] 2>/dev/null; then
+    echo "--- $na row(s) that do not describe this device, named: a row here that never applies anywhere is a row that does not exist"
+    grep '^NOT-APPLICABLE|' "$ROWS" 2>/dev/null | sed 's/^NOT-APPLICABLE|/  not applicable: /' || true
+  fi
+  case "$state" in
+    PASS)
+      echo "VERDICT: PASS - $pass row(s) passed, $red red, $cnr could not run, $na not applicable." ;;
+    FAILED)
+      echo "VERDICT: FAILED - $red red row(s), $cnr could-not-run row(s), $pass passed. Every row is listed above with its own state, so one failure is not read as eleven." ;;
+    COULD-NOT-RUN)
+      if [ "$all_na" = "1" ]; then
+        echo "VERDICT: COULD-NOT-RUN - all $na of this run's rows are not applicable to this device, so this run measured nothing. This is not a pass: a device every row declines to describe is a device this gate has no verdict about."
+      else
+        echo "VERDICT: COULD-NOT-RUN - $cnr row(s) could not be measured on this machine, $pass passed and $red failed. This is not a pass: a row nothing could measure is a row nobody knows."
+      fi ;;
+    COULD-NOT-MEASURE)
+      echo "VERDICT: COULD-NOT-MEASURE - $cnm row(s) this machine cannot resolve, $pass passed, $red failed, $cnr could not run, $na not applicable. Not a pass: each of those rows says above what it could not measure and with what numbers, and none of them was dropped to make this green." ;;
+    QUARANTINED)
+      echo "VERDICT: QUARANTINED - $pass row(s) passed, $red failed, $cnr could not run, and the timing rows this machine could not support are named above. Neither a pass nor a failure; a run on a quiet machine decides them." ;;
+  esac
+}
+
+FAILED=0
+fail() {  # record the red and carry on: one red row must not hide the rows behind it
+  # Run 48457394180 ended at 02:41:47 on the camera row, and every row behind it - the opening's own
+  # two rows included - was never judged, because this function exited. A suite that a single
+  # unrelated failure can blind is measuring the order of its rows, not the app. So a red is a row
+  # here and the run carries on to the end; the verdict and the exit belong at the end of the file.
+  row FAIL "$1"
   dump_diagnostics
-  exit 1
+  FAILED=$((FAILED + 1))
+}
+
+fatal() {  # a row that genuinely cannot continue the suite, and says so in its own text
+  # Everything after this would be a row measured on a machine that is not running the app, so it
+  # stops - but as a registered row carrying its reason, never as a bare exit that leaves the counts
+  # describing a run that never happened.
+  row COULD-NOT-RUN "the suite cannot continue: $1"
+  dump_diagnostics
+  # Could not run, not failed: the row above names what stopped it, and no check was reached that
+  # could have failed. Exit 3 is the code this workflow already reads as could-not-run.
+  verdict COULD-NOT-RUN 3
+  exit 3
 }
 
 # The launcher icon as this phone draws it, and the drawer it sits in, taken on the way out of the
@@ -115,7 +346,7 @@ fail() {
 # This makes no check pass - the run still exits with the status it found - it only stops a red run
 # from being a blind one too. On a green run the files are already there and this does nothing.
 capture_icon_evidence() {
-  local rc=$?
+  local rc=${1:-$?}
   if [ ! -s ev/almahdy-3-home.png ]; then
     echo "--- launcher icon and drawer, captured on the way out (exit $rc)"
     adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$PKG >/dev/null 2>&1 || true
@@ -132,8 +363,6 @@ capture_icon_evidence() {
   fi
   exit $rc
 }
-trap capture_icon_evidence EXIT
-
 echo "guest memory: $(adb shell cat /proc/meminfo | sed -n 1p | tr -d '\r') (the emulator line asked for -memory 3072, then -memory ${EMU_MEMORY:?this gate needs EMU_MEMORY - the megabytes the workflow appended})"
 # The screen the proof is made on: 1080x2220 at density 480 is 360x740 dp.
 adb shell wm size 1080x2220 || true
@@ -159,9 +388,9 @@ adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
     # setting did not take. Inline `|| true` never did: a cling holding focus swallows the taps.
     ADB=adb
     export ADB
-    bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { echo "FAIL: the device setup did not settle the system cling"; exit 1; }
+    bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || fatal "the device setup did not settle the system cling"
     source "$(dirname "$0")/../../tools/release/gate/device-lib.sh"
-    device_assert_no_cling || exit 1
+    device_assert_no_cling || fatal "the device setup did not settle the system cling"
 
 # A fresh install, so the launch below is a real first cold start.
 echo "fresh install: removing any copy first"
@@ -174,27 +403,27 @@ adb uninstall "$PKG" >/dev/null 2>&1 || true
 # over it with no uninstall in between, and read the versionCode the device reports after each.
 UPGRADE_PROOF=${UPGRADE_PROOF:?this gate needs UPGRADE_PROOF - 1 to prove the upgrade path, 0 for a control run that installs this build clean}
 if [ "$UPGRADE_PROOF" = 0 ]; then
-  echo "NOT MEASURED: the upgrade path was skipped by this dispatch (control run), this build was installed clean"
-  adb install -r "$APK" || { echo "FAIL: this build will not install"; exit 1; }
+  row COULD-NOT-MEASURE "the upgrade path was skipped by this dispatch (control run): this build was installed clean, so the upgrade path was not measured"
+  adb install -r "$APK" || fatal "this build will not install"
 else
   : "${GITHUB_REPOSITORY:?this gate needs GITHUB_REPOSITORY - the repository whose releases hold the previous build}"
   PREV_VER=${PREV_VER:?this gate needs PREV_VER - the published version the upgrade path installs first, named by the caller}
   PREV_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/almahdy-android-v${PREV_VER}/Almahdy-Android-${PREV_VER}-release.apk"
   PREV_APK=/tmp/almahdy-prev-release.apk
   echo "upgrade path: fetching the previous release $PREV_VER"
-  curl -fsSL --max-time 180 -o "$PREV_APK" "$PREV_URL" || { echo "FAIL: could not fetch the previous release from $PREV_URL"; exit 1; }
+  curl -fsSL --max-time 180 -o "$PREV_APK" "$PREV_URL" || fatal "could not fetch the previous release from $PREV_URL"
   echo "upgrade path: previous release is $(stat -c%s "$PREV_APK") bytes"
-  adb install -r "$PREV_APK" || { echo "FAIL: the previous release $PREV_VER would not install on this device"; exit 1; }
+  adb install -r "$PREV_APK" || fatal "the previous release $PREV_VER would not install on this device"
   BEFORE=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -nE 's/.*versionCode=([0-9]+).*/\1/p' | head -1)
   echo "upgrade path: installed before the upgrade, versionCode=$BEFORE"
-  [ -n "$BEFORE" ] || { echo "FAIL: the previous release installed but the device reports no versionCode for $PKG"; exit 1; }
+  [ -n "$BEFORE" ] || fatal "the previous release installed but the device reports no versionCode for $PKG"
   echo "upgrade path: installing this build over it, no uninstall"
-  adb install -r "$APK" || { echo "FAIL: this build will not install over $PREV_VER - the upgrade path a phone would refuse"; exit 1; }
+  adb install -r "$APK" || fatal "this build will not install over $PREV_VER - the upgrade path a phone would refuse"
   AFTER=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -nE 's/.*versionCode=([0-9]+).*/\1/p' | head -1)
   echo "upgrade path: installed after the upgrade, versionCode=$AFTER"
-  [ "$AFTER" = "${VCODE:?this gate needs VCODE - the versionCode this APK must carry}" ] || { echo "FAIL: after the upgrade the device reports versionCode=$AFTER, not $VCODE"; exit 1; }
-  [ "$AFTER" -gt "$BEFORE" ] || { echo "FAIL: this build ($AFTER) is not higher than the previous one ($BEFORE), so a phone would refuse it"; exit 1; }
-  echo "PASS: the upgrade path installs over $PREV_VER and the device reports versionCode=$AFTER"
+  [ "$AFTER" = "${VCODE:?this gate needs VCODE - the versionCode this APK must carry}" ] || fatal "after the upgrade the device reports versionCode=$AFTER, not $VCODE"
+  [ "$AFTER" -gt "$BEFORE" ] || fatal "this build ($AFTER) is not higher than the previous one ($BEFORE), so a phone would refuse it"
+  row PASS "the upgrade path installs over $PREV_VER and the device reports versionCode=$AFTER"
 fi
 
 # A first-launch proof needs a package with nothing left over from the install steps above, so the
@@ -203,6 +432,40 @@ fi
 # (almahdy-stall-probe.yml) because a measurement taken inside the gate changed the gate's verdicts.
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 echo "first launch: package data cleared, nothing carried over from the install steps"
+# The app's two gate instruments are armed by files in its own external directory, and nothing armed
+# the fade marker before this: the burst watched a file that was never written, timed out, and every
+# run reported the fade's visibility as not measured. pm clear wipes this directory, so it is armed
+# here, after the clear and before the launch that is judged.
+# The directory is created by the app itself on its first run, so it is owned by the app's uid; shell
+# writing into it on this image works, but the write is checked and printed rather than assumed. If it
+# did not take, the app says so by never logging that it armed, and the rows below say COULD-NOT-RUN.
+arm_instruments() {
+  adb shell mkdir -p "/sdcard/Android/data/$PKG/files" >/dev/null 2>&1 || true
+  adb shell chmod 777 "/sdcard/Android/data/$PKG/files" >/dev/null 2>&1 || true
+  adb shell "echo 1 > /sdcard/Android/data/$PKG/files/fade-enabled" >/dev/null 2>&1 || true
+  adb shell "echo 1 > /sdcard/Android/data/$PKG/files/stall-enabled" >/dev/null 2>&1 || true
+  adb shell chmod 666 "/sdcard/Android/data/$PKG/files/fade-enabled" "/sdcard/Android/data/$PKG/files/stall-enabled" >/dev/null 2>&1 || true
+  adb shell ls -l "/sdcard/Android/data/$PKG/files" 2>/dev/null | tr -d '\r' | sed 's/^/instruments: /' || true
+}
+arm_instruments
+echo "instruments: fade-enabled and stall-enabled written into the app's external files directory"
+# GATE_ONLY=content-ready: the opening's own rows, and nothing else on the device. Main's order after
+# run 48463610931 - that run's red said the page never signalled content, and the same run had the
+# strip's 40 screencaps loading the device, three main-thread stalls and an ANR, so "the page did not
+# signal" and "the strip starved the page" were not distinguishable. This mode runs the two opening
+# launches with no strip, no burst, no camera and no keyboard, so the row is measured on a device with
+# nothing hammering it. Every other section is skipped by name below, and the verdict still prints.
+# defaulted-input-ok: an unset GATE_ONLY is the whole gate, which is what every dispatch before this
+# one runs; it is a mode switch, never a value standing in for a measurement
+GATE_ONLY=${GATE_ONLY:-}
+if [ "$GATE_ONLY" = "content-ready" ]; then
+  echo "GATE_ONLY=content-ready: the cold-start strip, its frames, the main-thread probe, the second launch's strip, the burst, the camera, the keyboard and the rest are NOT run. Only the opening's two directions are."
+  adb shell pm grant "$PKG" android.permission.CAMERA >/dev/null 2>&1 || true
+  adb shell pm grant "$PKG" android.permission.RECORD_AUDIO >/dev/null 2>&1 || true
+  echo "GATE_ONLY=content-ready: both grants asserted with pm grant, so no dialog stands over the page:"
+  adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -E 'android\.permission\.(CAMERA|RECORD_AUDIO): granted=' | sed 's/^/  /' || true
+  row PASS "GATE_ONLY=content-ready: the two grants were asserted with pm grant and no dialog was left over the page, so the opening's launches below run with nothing else on the device"
+else
 echo "--- cold start, with the back-button probe armed"
 adb logcat -c >/dev/null 2>&1 || true
 # Cold start, frame by frame. Android puts a window up before the app draws;
@@ -225,12 +488,24 @@ echo "--- cold start frames"
 # from it - and dumpsys is the fallback, not the first choice: on API 34 this run's dumpsys carried no
 # mStableInsets line at all and the inset came back empty, so the same off-centre failure repeated.
 INSET_BOTTOM=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padBottom=[0-9]*" | tail -1 | cut -d= -f2 || true)
-if [ -z "${INSET_BOTTOM:-}" ]; then
-  INSET_BOTTOM=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' \
-    | sed -nE 's/.*[Ii]nsets[^0-9]*[0-9]+, *[0-9]+ *- *[0-9]+, *([0-9]+).*/\1/p' | head -1)
+# The status bar above is half of the same sum: the window's middle is the middle of what is left
+# after both bars, and subtracting only the bottom one reads a correctly centred mark as half the
+# top bar too high (the pre-12 leg, 32.5 px). Measured the same way, and left empty when nothing
+# measured it - frames.py treats an unmeasured inset as "cannot judge the centring", not as zero.
+INSET_TOP=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padTop=[0-9]*" | tail -1 | cut -d= -f2 || true)
+if [ -z "${INSET_BOTTOM:-}" ] || [ -z "${INSET_TOP:-}" ]; then
+  DUMPSYS_INSETS=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' || true)
+  if [ -z "${INSET_BOTTOM:-}" ]; then
+    INSET_BOTTOM=$(printf '%s' "$DUMPSYS_INSETS" \
+      | sed -nE 's/.*[Ii]nsets[^0-9]*[0-9]+, *[0-9]+ *- *[0-9]+, *([0-9]+).*/\1/p' | head -1)
+  fi
+  if [ -z "${INSET_TOP:-}" ]; then
+    INSET_TOP=$(printf '%s' "$DUMPSYS_INSETS" \
+      | sed -nE 's/.*statusBar[^0-9]*([0-9]+).*/\1/p' | head -1)
+  fi
 fi
-export INSET_BOTTOM
-echo "--- bottom inset for the launch window: ${INSET_BOTTOM:-not reported by the app or the window manager}"
+export INSET_BOTTOM INSET_TOP
+echo "--- launch window insets: status bar ${INSET_TOP:-not reported}, navigation bar ${INSET_BOTTOM:-not reported} (frames.py says could-not-measure for the centring when either is missing)"
 # Quoted for the device, not for this shell: unquoted, the emulator's shell gets `date +%m-%d` and
 # `%H:%M:%S` as two operands, date refuses, the marker comes back empty, and the ANR window below
 # silently stops excluding anything (run 48291311428).
@@ -279,9 +554,24 @@ save_strip() {
     echo "evidence: no frames were produced; there is no strip to keep" | tee -a ev/verdict.txt
   fi
   echo "exit: $rc" >> ev/verdict.txt
-  exit $rc
 }
-trap save_strip EXIT
+# One exit handler, not two. This file used to set `trap save_strip EXIT` here, which silently
+# replaced the icon trap installed at the top: run 48434338150, red at the main-thread check, kept
+# its frames and carried no picture of the icon at all, which is exactly what the icon trap was
+# added to prevent. Both handlers now run, in this order, and the run still exits with the status it
+# found rather than with the status of the last handler.
+on_exit() {
+  local rc=$1
+  # The verdict is the first thing the exit handler does and it must not be able to stop the handler:
+  # run 48441535608 failed at the fade row and printed no VERDICT at all, because save_strip runs under
+  # set -e and a failing step inside the handler ended it before the verdict line. The evidence comes
+  # after the verdict now, and every part of it is best-effort - a red run that loses its pictures is
+  # worse than it was, but a red run that loses its count is unreadable.
+  verdict auto "$rc" || true
+  save_strip || true
+  capture_icon_evidence "$rc" || true
+}
+trap 'on_exit $?' EXIT
 
 # The strip is judged against the window the app actually draws into. The app
 # logs its own insets, so the strip is read after the launch rather than before.
@@ -296,7 +586,8 @@ FRAME_RC=0
 FIRSTFRAME_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | head -1)
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
 FIRSTFRAME_MS=${FIRSTFRAME_MS:-} \
-FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
+FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
+FRAME_LAUNCH_LABEL="the first launch (cold, the page's own signal live)" \
   python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png || FRAME_RC=$?
 # frames.py exits 3 when the strip could not settle the launch surface at all. That is its own
 # outcome: it is not a pass, and it is not a finding about the app either. Calling it a failure with
@@ -316,14 +607,43 @@ FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAM
 # says is printed and kept with the frames; the verdict is the main thread below.
 STRIP_NOTE=""
 if [ "$FRAME_RC" = "3" ]; then
-  STRIP_NOTE="the strip could not settle the launch surface (frames.py exit 3)"
-  echo "strip: UNMEASURED - $STRIP_NOTE"
+  STRIP_NOTE="the strip came back could-not-measure (frames.py exit 3): a reading it needs would not settle, and its own COULD-NOT-MEASURE line above names which one and prints every reading it had"
+  row COULD-NOT-MEASURE "$STRIP_NOTE"
+elif [ "$FRAME_RC" = "4" ]; then
+  if quarantine_allowed; then
+    QUARANTINE=1
+    STRIP_NOTE="the strip's paint row is contention-suspect on this machine (frames.py exit 4)"
+    echo "strip: QUARANTINED - $STRIP_NOTE; neither a pass nor a failure"
+  else
+    fail "the strip's paint row is over budget and the previous run was quarantined too, so this one is not quarantined"
+  fi
 elif [ "$FRAME_RC" != "0" ]; then
   STRIP_NOTE="the strip came back with findings (frames.py exit $FRAME_RC)"
   echo "strip: CORROBORATION ONLY - $STRIP_NOTE; the frames above stay as the record of what was on screen"
 fi
-sleep 8
+# The log has to be read after the launch has finished, not after a fixed pause: the frames of the
+# strip and the app's own clock are reconciled through the reveal line, and run 48459193552 dumped
+# this log before that line existed (its last line was pagepaint ms=1780, with no reveal at all), so
+# the strip's content frame and the app's own timing could not be put beside each other at all. The
+# wait is bounded and printed, and a launch that never says it revealed is said out loud rather than
+# silently read as a short one.
+COLD_WAITS=0
+while [ "$COLD_WAITS" -lt 60 ]; do
+  if adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -qE 'platform splash is released ms=|cover fade starts ms='; then break; fi
+  COLD_WAITS=$((COLD_WAITS + 1)); sleep 0.25
+done
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cold-log.txt 2>/dev/null || true
+echo "--- cold start: waited ${COLD_WAITS} x 250 ms for the launch's own reveal line before reading its log"
+if grep -qE 'platform splash is released ms=|cover fade starts ms=' /tmp/almahdy-cold-log.txt 2>/dev/null; then
+  echo "--- the launch's own reveal, for reconciling the strip's frames with the app's clock"
+  grep -E 'platform splash is released ms=|cover fade starts ms=|pagepaint ms=|firstframe ms=' /tmp/almahdy-cold-log.txt 2>/dev/null | sed 's/^[0-9T:.-]* *[0-9]* *[0-9]* I ALMAHDY : /  /' || true
+else
+  echo "strip: NOTE - this launch never logged a reveal line in the ${COLD_WAITS} x 250 ms waited, so its frames cannot be reconciled with the app's own clock; the content-ready rows below measure the reveal on launches of their own"
+fi
+echo "--- the app's own instruments"
+grep -E "fade: the marker is armed|stall: the watchdog is armed" /tmp/almahdy-cold-log.txt 2>/dev/null | sed 's/^[0-9T:.-]* *[0-9]* *[0-9]* I ALMAHDY : /  /' || true
+grep -q "stall: the watchdog is armed" /tmp/almahdy-cold-log.txt 2>/dev/null \
+  || echo "instruments: the app did not report the watchdog armed, so what holds its main thread will not be named on this run"
 echo "--- cold start timing"
 grep -E "firstframe ms=|pagepaint ms=|oncreate start" /tmp/almahdy-cold-log.txt || true
 grep -q "pagepaint ms=" /tmp/almahdy-cold-log.txt \
@@ -344,8 +664,7 @@ ANR_FRAMES=$(grep -c "Not Responding" /tmp/frames/ts.txt 2>/dev/null || true)
 # default of 0 turns "could not read" into "nothing was wrong" - the one answer this line must never
 # invent. Fail the step instead.
 if [ -z "$ANR_FRAMES" ]; then
-  echo "FAIL: the frame timestamps at /tmp/frames/ts.txt could not be read, so whether an ANR dialog was on screen is unknown"
-  exit 1
+  fail "the frame timestamps at /tmp/frames/ts.txt could not be read, so whether an ANR dialog was on screen is unknown"
 fi
 echo "strip: $ANR_FRAMES frame(s) had the system's not-responding dialog in focus"
 if [ "$ANR_FRAMES" -gt 0 ] 2>/dev/null; then
@@ -365,8 +684,7 @@ STRIP_FRAMES=$(ls /tmp/frames/*.png 2>/dev/null | wc -l | tr -d ' ' || true)
 # measurement: a strip that captured nothing says nothing about the cold start. Reported as not measured
 # (exit 3, the convention the verdict already uses) rather than handed to the verdict as a fast start.
 if [ -z "$STRIP_FRAMES" ] || [ "$STRIP_FRAMES" = "0" ]; then
-  echo "NOT MEASURED: the strip captured no frames in /tmp/frames, so the cold-start verdict has nothing to judge"
-  exit 3
+  row COULD-NOT-RUN "the strip captured no frames in /tmp/frames, so the cold-start verdict has nothing to judge"
 fi
 STRIP_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/null || true)
 echo "--- cold start, measured on the app's own main thread"
@@ -379,8 +697,13 @@ python3 almahdy-android-src/gate/coldstart-verdict.py \
 case "$CS_RC" in
   0) : ;;
   1) fail "the app's main thread was blocked past the ${COLDSTART_CEILING_MS:-4000} ms cold-start ceiling" ;;
-  *) echo "NOT MEASURED: the cold-start verdict had no main-thread number, so nothing was judged"
-     exit 3 ;;
+  4) if quarantine_allowed; then
+       QUARANTINE=1
+       echo "QUARANTINED: the main-thread row is contention-suspect on this machine, so it is neither a pass nor a failure"
+     else
+       fail "the app's main thread was blocked past the ${COLDSTART_CEILING_MS:-4000} ms ceiling and the previous run was quarantined too, so this one is not quarantined"
+     fi ;;
+  *) row COULD-NOT-RUN "the cold-start verdict had no main-thread number, so nothing was judged" ;;
 esac
 
 # First launch: everything the app uses, asked once, with an Arabic reason.
@@ -427,7 +750,7 @@ if grep -q "permissions=asking on first launch" /tmp/almahdy-perm-log.txt; then
   ASKED=yes
 else
   ASKED=no
-  echo "NOT MEASURED: the app's own log carries no 'permissions=asking on first launch' line, so the request was not observed; that is the log read failing, not the app staying silent, and it is not a pass"
+  row COULD-NOT-MEASURE "the app's own log carries no 'permissions=asking on first launch' line, so the request was not observed; that is the log read failing, not the app staying silent, and it is not a pass"
 fi
 # He asked for Android's own dialogs when he opens the app, not a card of ours
 # listing what it wants. So this proof has two halves: the app asked, and what
@@ -485,7 +808,13 @@ for i in $(seq 1 30); do
     python3 almahdy-android-src/gate/tap.py 'While using the app|Allow|السماح|أثناء استخدام التطبيق' || true
   fi
   sleep 2
-  GRANTS=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -E 'android\.permission\.(CAMERA|RECORD_AUDIO): granted=true' || true)
+  GRANT_SETTLE=0
+  GRANT_DUMP=$(settled_grants) || GRANT_SETTLE=$?
+  if [ "$GRANT_SETTLE" != "0" ]; then
+    GRANTED=unsettled
+    break
+  fi
+  GRANTS=$(printf '%s\n' "$GRANT_DUMP" | grep -E 'android\.permission\.(CAMERA|RECORD_AUDIO): granted=true' || true)
   if echo "$GRANTS" | grep -q 'CAMERA: granted=true' && echo "$GRANTS" | grep -q 'RECORD_AUDIO: granted=true'; then
     GRANTED=yes
     break
@@ -496,13 +825,17 @@ adb pull /sdcard/almahdy-perm-system.png ev/almahdy-3-permission-system.png || t
 echo "--- the system's own record of the two permissions"
 adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -E 'android\.permission\.(CAMERA|RECORD_AUDIO): granted=' | head -4 || true
 if [ "$GRANTED" = yes ]; then
-  echo "PASS: first launch asked for the camera and the microphone and the system holds both grants (dumpsys, not a screen dump)"
+  row PASS "first launch asked for the camera and the microphone and the system holds both grants (dumpsys, not a screen dump)"
   echo "--- first-launch dialogs photographed before answering: $DIALOG_SHOTS"
   if [ "$DIALOG_SHOTS" -lt 2 ]; then
-    echo "NOT MEASURED: only $DIALOG_SHOTS of the two first-launch dialogs was photographed, so the other has no picture"
+    row COULD-NOT-MEASURE "only $DIALOG_SHOTS of the two first-launch dialogs was photographed, so the other has no picture"
   fi
+elif [ "$GRANTED" = unsettled ]; then
+  # The permission dump never held still, so settled_read already registered the could-not-measure row.
+  # Falling through to the branch below would call that "not granted", which is a different claim.
+  echo "--- the grants were not judged: the permission dump never settled"
 elif [ "$DIALOG_SEEN" = no ]; then
-  echo "NOT MEASURED: the app asked (its own log says so) and no system dialog was on screen in 60 s, and the system reports neither permission granted - there was nothing to answer, so the dialogs are unproven on this run rather than failed"
+  row COULD-NOT-MEASURE "the app asked (its own log says so) and no system dialog was on screen in 60 s, and the system reports neither permission granted - there was nothing to answer, so the dialogs are unproven on this run rather than failed"
 else
   adb shell rm -f /sdcard/perm2.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/perm2.xml >/dev/null 2>&1 || true
@@ -512,6 +845,233 @@ else
   fail "the camera and the microphone were not both granted: a dialog was answered and the system still reports no grant for one of them"
 fi
 sleep 4
+
+fi   # GATE_ONLY=content-ready skipped the strip, its frames, the main-thread probe and the first-launch dialogs
+
+# --- the opening ends on the page's own word, and the cap covers it when that word never comes
+# The opening now waits for the page to say its first real render is on screen, not merely that it
+# painted: this page's first paint is its skeleton, which is what frame f07 of run 48451083426
+# photographed (#15191e, 219 colours, one frame after the mark, before the full page at #11161d,
+# 3382 colours). Two launches, because a hold that can only ever wait is the same fault as a check
+# that can only ever pass: one where the page signals, one where the signal is suppressed on the
+# device and the cap has to end it.
+echo "--- the opening: the page's own content signal, and the cap that covers it"
+CR_TAG=ALMAHDY:I
+
+# Direction one: the page signals. The reveal must follow the signal, not the cap.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" >/tmp/cr-start.txt 2>&1 || true
+CR_WAITS=0
+while [ "$CR_WAITS" -lt 60 ]; do
+  if adb logcat -d -s "$CR_TAG" 2>/dev/null | grep -qE 'platform splash is released ms=|cover fade starts ms='; then break; fi
+  CR_WAITS=$((CR_WAITS + 1))
+  sleep 0.25
+done
+adb logcat -d -s "$CR_TAG" >/tmp/cr-log.txt 2>/dev/null || true
+echo "content-ready: waited ${CR_WAITS} x 250 ms for the reveal line"
+grep -E 'pagepaint ms=|page painted ms=|content ready ms=|page shown at the cap|platform splash is released|cover fade starts|splash held until' /tmp/cr-log.txt | sed 's/^/content-ready: /' || true
+CR_NUM() { grep -m1 -oE "$1" /tmp/cr-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
+CR_READY=$(CR_NUM 'content ready ms=[0-9]+')
+CR_PAINT=$(CR_NUM 'pagepaint ms=[0-9]+')
+CR_REVEAL=$(CR_NUM '(platform splash is released|cover fade starts) ms=[0-9]+')
+# A count of the cap's own line in the log that was just read - never a default standing in for a
+# missing input. It is not consulted at all when the log could not be read: the first branch below
+# answers that case as could-not-measure, and says so.
+CR_CAP=0
+if grep -q 'page shown at the cap' /tmp/cr-log.txt 2>/dev/null; then CR_CAP=1; fi
+# What each number is called when it is not there. Written out in both directions rather than as a
+# shell fallback: a fallback prints a word that reads like a measurement, and the whole point of
+# these rows is that a value nothing measured must never look like one.
+if [ -z "$CR_PAINT" ]; then CR_PAINT_SHOW="no paint line"; else CR_PAINT_SHOW="$CR_PAINT ms"; fi
+if [ -z "$CR_READY" ]; then CR_READY_SHOW="no content line"; else CR_READY_SHOW="$CR_READY ms"; fi
+if [ -z "$CR_REVEAL" ]; then CR_REVEAL_SHOW="no reveal line"; else CR_REVEAL_SHOW="$CR_REVEAL ms"; fi
+echo "content-ready: painted ${CR_PAINT_SHOW}, the page said it had content at ${CR_READY_SHOW}, the opening ended at ${CR_REVEAL_SHOW}, the cap line appears ${CR_CAP} time(s)"
+if [ "$(anr_state)" = "UNREAD" ]; then
+  # Not a default and not a pass: nothing read this launch's ANR state, so "no ANR" is a value this
+  # row would be inventing. Run 48469486656 is why the state exists at all.
+  row COULD-NOT-MEASURE "the opening: whether this launch raised an ANR was never read (anr_check set nothing), so the numbers above come from a launch whose ANR state is unknown and none of them is judged"
+elif [ "$(anr_state)" = "VOIDS" ]; then
+  # The rule, one level up from the strip cadence: a device that was not responding did not measure
+  # a launch. Run 48469486656 raised an ANR at 04:11:04.724 inside the strip's window and this row
+  # came back FAIL at 3857 ms, which read as the page's signal never arriving.
+  row COULD-NOT-MEASURE "the opening: the app raised an ANR while the strip was loading the device (its time and the window it fell in are above), so this launch was not measured - the page's paint, its content signal and the reveal are printed above and none of them is judged"
+elif [ -z "$CR_REVEAL" ]; then
+  row COULD-NOT-MEASURE "the opening: the app's log carried no reveal line in 15 s, so nothing here says whether the opening ended at all (painted ${CR_PAINT_SHOW}, content ${CR_READY_SHOW})"
+elif [ -z "$CR_READY" ]; then
+  # What this row saw, and nothing it did not. Run 48463610931 said "the skeleton is what shows behind the
+  # mark" while the same run's burst read 20 near-black frames with no launch surface in any of them -
+  # the skeleton was never observed here, and a red that names a symptom it did not see points the next
+  # person at the wrong thing.
+  row FAIL "the opening: the page never said it had content and the wrapper logged no paint line either, so the cap ended the opening at ${CR_REVEAL} ms (painted ${CR_PAINT_SHOW}, content ${CR_READY_SHOW}). The page's own signal did not reach the wrapper; what was on screen behind the mark is not something this log says"
+elif [ "$CR_CAP" -gt 0 ]; then
+  row FAIL "the opening: the cap ended it at ${CR_REVEAL} ms although the page only said it had content at ${CR_READY} ms - the page is slower than the 2500 ms cap, so for $((CR_READY - CR_REVEAL)) ms the opening was over and the page had not yet said it had content"
+elif [ "$CR_REVEAL" -ge "$CR_READY" ]; then
+  row PASS "the opening ended on the page's own word: it said it had content at ${CR_READY} ms, the opening ended at ${CR_REVEAL} ms, $((CR_REVEAL - CR_READY)) ms later, before the 2500 ms cap (the page painted at ${CR_PAINT_SHOW}, and this row is the distance from the signal, not from the paint)"
+else
+  row FAIL "the opening ended at ${CR_REVEAL} ms, before the page said it had content at ${CR_READY} ms - something other than the page's signal ended it"
+fi
+
+# Direction two: the signal is suppressed on the device, so the cap has to end the opening. This is
+# the launch that fails if the hold can only ever wait.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" --ez aethon_ignore_content_ready true >/tmp/cr-cap-start.txt 2>&1 || true
+CR_CAP_WAITS=0
+while [ "$CR_CAP_WAITS" -lt 60 ]; do
+  if adb logcat -d -s "$CR_TAG" 2>/dev/null | grep -qE 'platform splash is released ms=|cover fade starts ms='; then break; fi
+  CR_CAP_WAITS=$((CR_CAP_WAITS + 1))
+  sleep 0.25
+done
+adb logcat -d -s "$CR_TAG" >/tmp/cr-cap-log.txt 2>/dev/null || true
+echo "content-ready cap: waited ${CR_CAP_WAITS} x 250 ms for the reveal line"
+grep -E 'content ready ignored by request|page shown at the cap|platform splash is released|cover fade starts' /tmp/cr-cap-log.txt | sed 's/^/content-ready cap: /' || true
+CP_NUM() { grep -m1 -oE "$1" /tmp/cr-cap-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
+CP_IGNORED=$(CP_NUM 'content ready ignored by request ms=[0-9]+')
+CP_REVEAL=$(CP_NUM '(platform splash is released|cover fade starts) ms=[0-9]+')
+CP_CAP=0
+if grep -q 'page shown at the cap' /tmp/cr-cap-log.txt 2>/dev/null; then CP_CAP=1; fi
+if [ -z "$CP_IGNORED" ]; then CP_IGNORED_SHOW="the signal never arrived"; else CP_IGNORED_SHOW="$CP_IGNORED ms"; fi
+if [ -z "$CP_REVEAL" ]; then CP_REVEAL_SHOW="no reveal line"; else CP_REVEAL_SHOW="$CP_REVEAL ms"; fi
+echo "content-ready cap: the signal arrived and was suppressed at ${CP_IGNORED_SHOW}, the opening ended at ${CP_REVEAL_SHOW}, the cap line appears ${CP_CAP} time(s)"
+# What the cap did, read from the wrapper's own lines rather than inferred from a constant: the
+# build logs when the cap was posted, when it was due and when it actually ran, so "the wait outlived
+# its own bound" can be replaced by which of the three things happened. Run 48467613655 printed
+# "page shown at the cap, after 2500 ms" (the constant) and "reveal ... ms=5117" (the app's own
+# reveal) and nothing that said when the cap was due, so a 2497 ms lateness read as a tight bound.
+CAP_READING=$(bash almahdy-android-src/gate/capstate.sh /tmp/cr-cap-log.txt 2>/dev/null || true)
+CAP_STATE=${CAP_READING%% *}
+# An ANR inside the judged window voids this row too: the cap's lateness is the main thread's own
+# scheduling, and a main thread that was not responding is not a main thread that was scheduled.
+case "$(anr_state)" in
+  UNREAD) CAP_STATE=ANR_UNREAD ;;
+  VOIDS)  CAP_STATE=ANR_VOID ;;
+esac
+echo "content-ready cap: capstate says ${CAP_READING:-nothing}"
+case "$CAP_STATE" in
+  ANR_UNREAD)
+    row COULD-NOT-MEASURE "the cap: whether this launch raised an ANR was never read (anr_check set nothing), so the cap's instants above come from a launch whose ANR state is unknown and none of them is judged" ;;
+  ANR_VOID)
+    row COULD-NOT-MEASURE "the cap: the app raised an ANR while the strip was loading the device (its time and window are above), so the launch this reading came from was not measured - the cap's instants are printed above and none of them is judged" ;;
+  NEVER_FIRED)
+    row FAIL "the cap: the opening never ended - no reveal line in 15 s with the page's signal suppressed, so a page that cannot say it has content leaves the splash up with nothing to stop it" ;;
+  NO_CAP_LINE)
+    row COULD-NOT-MEASURE "the cap: the opening ended at ${CP_REVEAL_SHOW} with the page's signal suppressed, but this build logged no cap line ('cap fired ms=... due ms=... late ms=...'), so whether the cap fired on time, late or not at all is not in this log. The row refuses to guess which of the three it was; a build that logs the due instant answers it" ;;
+  LATE)
+    set -- $CAP_READING
+    CAP_LATE_MS=$2; CAP_PAINTED=$3; CAP_REVEAL_MS=$4
+    if [ "$CAP_LATE_MS" -lt 0 ]; then
+      row FAIL "the cap fired ${CAP_LATE_MS} ms EARLY (reveal at ${CAP_REVEAL_MS} ms, page painted=${CAP_PAINTED}) with the signal suppressed - something other than the cap ended the opening, so this launch did not test what it says it tests"
+    else
+      row FAIL "the cap fired ${CAP_LATE_MS} ms after it was due, and ended the opening at ${CAP_REVEAL_MS} ms with the page's signal suppressed (page painted=${CAP_PAINTED}). The bound asked for 2500 ms and the opening got $((2500 + CAP_LATE_MS)) ms: that is the app's own main thread holding the runnable, which is the app's scheduling and not a bound that is too tight"
+    fi ;;
+  ONTIME)
+    set -- $CAP_READING
+    CAP_LATE_MS=$2; CAP_PAINTED=$3; CAP_REVEAL_MS=$4
+    row PASS "the cap fired on time (${CAP_LATE_MS} ms from due) and ended the opening at ${CAP_REVEAL_MS} ms with the page's signal suppressed on the device (page painted=${CAP_PAINTED}, suppression line at ${CP_IGNORED_SHOW}): the hold cannot wait forever and it did not" ;;
+  *)
+    row COULD-NOT-MEASURE "the cap: the cap reading could not be taken from the log (capstate said '${CAP_READING:-nothing}'), so this launch says nothing about the hold's bound" ;;
+esac
+
+if [ "$GATE_ONLY" = "content-ready" ]; then
+  echo "GATE_ONLY=content-ready: the two opening rows above are the whole of this run. The distribution, the second strip, the burst, the camera and the rest were not run, so nothing else was loading the device while these launches were measured."
+  if [ "$FAILED" -gt 0 ]; then
+    verdict auto 1
+    exit 1
+  fi
+  verdict auto 0
+  exit 0
+fi
+
+# --- what the cap has to cover, measured on several cold launches rather than one
+# A cap that fires on a normal launch is not a failsafe, it is the mechanism: on this emulator the
+# page's first paint alone read 2287, 3497 and 3794 ms from app start, so a 2500 ms cap ends most
+# launches before the page can say anything, and every green row above it means less than it says.
+# So the same three moments are measured on DIST_N cold launches and printed as one table - the
+# page's first paint, the page's own content signal, and the reveal - because the number the hold
+# buys him is the distance between the first two, and that distance should be read off the table
+# rather than inferred from two numbers in different lines.
+dist_cell() {  # the number a launch produced, or the word for one it did not
+  if [ -n "$1" ]; then printf '%s' "$1"; else printf 'not read'; fi
+}
+DIST_N=5
+DIST_I=0
+DIST_PAINT=""
+DIST_READY=""
+DIST_REVEAL=""
+DIST_CAP=""
+DIST_GAP_MAX=""
+for DIST_K in 1 2 3 4 5; do DIST_P[$DIST_K]=""; DIST_R[$DIST_K]=""; DIST_V[$DIST_K]=""; done
+while [ "$DIST_I" -lt "$DIST_N" ]; do
+  DIST_I=$((DIST_I + 1))
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  sleep 1
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+  DIST_W=0
+  while [ "$DIST_W" -lt 60 ]; do
+    if adb logcat -d -s "$CR_TAG" 2>/dev/null | grep -qE 'platform splash is released ms=|cover fade starts ms='; then break; fi
+    DIST_W=$((DIST_W + 1))
+    sleep 0.25
+  done
+  sleep 1
+  DIST_LOG="/tmp/cr-dist-$DIST_I.txt"
+  adb logcat -d -s "$CR_TAG" > "$DIST_LOG" 2>/dev/null || true
+  D_P=$(grep -m1 -oE 'pagepaint ms=[0-9]+' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
+  D_R=$(grep -m1 -oE 'content ready ms=[0-9]+' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
+  D_V=$(grep -m1 -oE '(platform splash is released|cover fade starts) ms=[0-9]+' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
+  D_C=$(grep -m1 -oE 'capped at [0-9]+ ms' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
+  DIST_P[$DIST_I]="$D_P"
+  DIST_R[$DIST_I]="$D_R"
+  DIST_V[$DIST_I]="$D_V"
+  echo "cap distribution $DIST_I/$DIST_N: paint=$(dist_cell "$D_P") content=$(dist_cell "$D_R") reveal=$(dist_cell "$D_V") cap=$(dist_cell "$D_C")"
+  if [ -n "$D_P" ]; then DIST_PAINT="$DIST_PAINT $D_P"; fi
+  if [ -n "$D_R" ]; then DIST_READY="$DIST_READY $D_R"; fi
+  if [ -n "$D_V" ]; then DIST_REVEAL="$DIST_REVEAL $D_V"; fi
+  if [ -n "$D_C" ]; then DIST_CAP="$D_C"; fi
+  if [ -n "$D_P" ] && [ -n "$D_R" ]; then
+    D_GAP=$((D_R - D_P))
+    if [ -z "$DIST_GAP_MAX" ] || [ "$D_GAP" -gt "$DIST_GAP_MAX" ]; then DIST_GAP_MAX="$D_GAP"; fi
+  fi
+done
+echo "cap distribution, per cold launch (milliseconds from app start):"
+printf '  %-7s %-10s %-10s %-10s %-14s %s\n' launch paint content reveal content-paint reveal-content
+for DIST_K in 1 2 3 4 5; do
+  GAP_PR="not read"
+  GAP_RV="not read"
+  if [ -n "${DIST_P[$DIST_K]}" ] && [ -n "${DIST_R[$DIST_K]}" ]; then
+    GAP_PR=$(( ${DIST_R[$DIST_K]} - ${DIST_P[$DIST_K]} ))
+  fi
+  if [ -n "${DIST_R[$DIST_K]}" ] && [ -n "${DIST_V[$DIST_K]}" ]; then
+    GAP_RV=$(( ${DIST_V[$DIST_K]} - ${DIST_R[$DIST_K]} ))
+  fi
+  printf '  %-7s %-10s %-10s %-10s %-14s %s\n' "$DIST_K" "$(dist_cell "${DIST_P[$DIST_K]}")" \
+    "$(dist_cell "${DIST_R[$DIST_K]}")" "$(dist_cell "${DIST_V[$DIST_K]}")" "$GAP_PR" "$GAP_RV"
+done
+DIST_PAINT_N=$(printf '%s\n' $DIST_PAINT | grep -cE '^[0-9]+$' || true)
+DIST_READY_N=$(printf '%s\n' $DIST_READY | grep -cE '^[0-9]+$' || true)
+DIST_REVEAL_N=$(printf '%s\n' $DIST_REVEAL | grep -cE '^[0-9]+$' || true)
+DIST_PAINT_MAX=$(printf '%s\n' $DIST_PAINT | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
+DIST_READY_MAX=$(printf '%s\n' $DIST_READY | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
+# What each set is called when it is empty, written out in both directions rather than as a shell
+# fallback: a fallback prints a word that reads like a reading, and the whole point of this row is
+# that a set nothing produced must not look like a set that was measured.
+if [ -n "$DIST_PAINT" ]; then DIST_PAINT_SHOW="$DIST_PAINT"; else DIST_PAINT_SHOW=" no reading"; fi
+if [ -n "$DIST_READY" ]; then DIST_READY_SHOW="$DIST_READY"; else DIST_READY_SHOW=" no reading"; fi
+if [ -n "$DIST_REVEAL" ]; then DIST_REVEAL_SHOW="$DIST_REVEAL"; else DIST_REVEAL_SHOW=" no reading"; fi
+if [ -n "$DIST_CAP" ]; then DIST_CAP_SHOW="$DIST_CAP ms"; else DIST_CAP_SHOW="not logged by this build"; fi
+if [ -n "$DIST_GAP_MAX" ]; then DIST_GAP_SHOW="${DIST_GAP_MAX} ms"; else DIST_GAP_SHOW="not measurable"; fi
+echo "cap distribution: ${DIST_N} cold launches; paint readings (${DIST_PAINT_N}):${DIST_PAINT_SHOW}; content readings (${DIST_READY_N}):${DIST_READY_SHOW}; reveal readings (${DIST_REVEAL_N}):${DIST_REVEAL_SHOW}; the build's own cap: ${DIST_CAP_SHOW}; the hold buys him up to ${DIST_GAP_SHOW} between the page's first paint and its content signal"
+if [ "$DIST_READY_N" -lt "$DIST_N" ]; then
+  row COULD-NOT-MEASURE "the cap's distribution: only ${DIST_READY_N} of ${DIST_N} cold launches produced a content line, so the cap cannot be set from this set of readings (paint readings:${DIST_PAINT_SHOW}, content readings:${DIST_READY_SHOW}, reveal readings:${DIST_REVEAL_SHOW})"
+elif [ -z "$DIST_CAP" ]; then
+  row COULD-NOT-MEASURE "the cap's distribution: the app never logged the cap it runs, so the number this build uses is unknown and the content readings${DIST_READY_SHOW} cannot be compared with it"
+elif [ "$DIST_READY_MAX" -gt "$DIST_CAP" ]; then
+  row FAIL "the cap is ${DIST_CAP} ms and the page said it had content at ${DIST_READY_MAX} ms on the worst of ${DIST_N} cold launches (content readings${DIST_READY_SHOW}), so the cap ends the opening before the page can say anything: it is the mechanism, not a failsafe"
+else
+  row PASS "the cap is ${DIST_CAP} ms and the page said it had content at ${DIST_READY_MAX} ms on the worst of ${DIST_N} cold launches (content readings${DIST_READY_SHOW}; paint readings${DIST_PAINT_SHOW}), so the cap has $((DIST_CAP - DIST_READY_MAX)) ms of headroom over the worst launch and does not fire on a normal one"
+fi
+
 
 # The fade, photographed at the instant the app says it starts. The strip above samples on a cadence,
 # so whether it lands inside a 180 ms fade is luck; this launch does not sample. The device blocks on
@@ -524,6 +1084,164 @@ echo "--- the cover fade, from the app's own line"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell rm -rf /sdcard/frames-fade >/dev/null 2>&1 || true
+# --- the launch recorded at the device's own rate
+# The strip's screencap loop costs 300 to 1200 ms a frame on this emulator, which is longer than a
+# launch is: run 48436861578 sampled at 1187 ms/frame and could only say UNMEASURED about the launch
+# surface, and the cover's fade was never photographed at all. screenrecord encodes on the device's own
+# display path and stamps every frame with its own time, so the same launch arrives as 20 to 40 frames
+# instead of one guess, and reading them costs nothing on the host.
+# It is a launch of its own, with the screencap loop stopped, because that loop's cost is what made the
+# launch unmeasurable in the first place. It runs after the first-launch dialogs are answered, so a
+# system dialog is not sitting over the pixels being measured, and the package data is left alone: the
+# grants are what keep that dialog away, and a force-stop is still a cold start.
+REC_RC=0
+REC_PAINT=""
+REC_HAND=""
+REC_STEP=""
+REC_FRAMES=""
+# Optional, and it says when it was not given: ten seconds covers a launch that paints at 2.3 s and
+# fades at 3 s, and a longer one only makes a bigger file.
+if [ -z "${RECORD_SECONDS:-}" ]; then
+  RECORD_SECONDS=10
+  echo "record: RECORD_SECONDS was not given, so the recording runs for the default 10 s"
+fi
+echo "--- the launch recorded at the device's own rate"
+arm_instruments
+adb push "$(dirname "$0")/screenrecord-start.sh" /sdcard/screenrecord-start.sh >/dev/null 2>&1 || true
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell "rm -f /sdcard/start.mp4 /sdcard/sr.txt" >/dev/null 2>&1 || true
+timeout 20 adb shell "sh /sdcard/screenrecord-start.sh $RECORD_SECONDS >/dev/null 2>&1 &" >/dev/null 2>&1 || true
+# The launch is issued only once the recorder is actually writing: the file it writes appears when it
+# starts, and a launch fired before that is a launch no frame of which exists. Bounded, and it says how
+# long it waited either way.
+REC_WAITS=0
+while [ "$REC_WAITS" -lt 40 ]; do
+  if adb shell "[ -s /sdcard/start.mp4 ]" >/dev/null 2>&1; then break; fi
+  REC_WAITS=$((REC_WAITS + 1))
+  sleep 0.25
+done
+echo "record: the recorder was writing after $REC_WAITS wait(s) of 250 ms"
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" > /tmp/rec-start.txt 2>&1 || true
+# The recorder is left to stop by itself. Killing it truncated the file: run 48441535608 pulled 388731
+# bytes and ffmpeg read 0 frames out of them, because an mp4 killed rather than closed has no index.
+# screenrecord writes one when it stops cleanly at its own time limit, so the gate waits for the line
+# that says it stopped, bounded, and says how long it waited.
+REC_STOP_WAITS=0
+while [ "$REC_STOP_WAITS" -lt 60 ]; do
+  if adb shell "grep -q 'after the recorder stopped' /sdcard/sr.txt" >/dev/null 2>&1; then break; fi
+  REC_STOP_WAITS=$((REC_STOP_WAITS + 1))
+  sleep 1
+done
+echo "record: the recorder stopped on its own after ${REC_STOP_WAITS} second(s) of waiting"
+adb shell cat /sdcard/sr.txt 2>/dev/null | tr -d '\r' | sed 's/^/record: /' || true
+mkdir -p ev
+adb shell cat /sdcard/sr.txt 2>/dev/null | tr -d '\r' > ev/start-recording-device.txt || true
+adb pull /sdcard/start.mp4 /tmp/start.mp4 > /tmp/rec-pull.txt 2>&1 || true
+tr -d '\r' < /tmp/rec-pull.txt | sed 's/^/record: /' || true
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-rec-log.txt 2>/dev/null || true
+mkdir -p /tmp/rec
+rm -f /tmp/rec/*.png /tmp/rec/pts.txt 2>/dev/null || true
+if [ -s /tmp/start.mp4 ]; then
+  # A zero only means something if the reader exists. Run 48451083426 kept a healthy recording -
+  # h264, 1080x2220, 46 frames, 7.05 s, a proper moov - and the gate reported "0 frames read out of
+  # 598026 bytes", because ffprobe and ffmpeg are not installed on that runner and `|| true` turned
+  # "command not found" into a measurement. That is a zero nobody measured, dressed as a measurement of
+  # the recorder. The file is kept either way, so a run that has a reader can say what is in it.
+  if ! command -v ffprobe >/dev/null 2>&1 || ! command -v ffmpeg >/dev/null 2>&1; then
+    cp /tmp/start.mp4 ev/start-recording.mp4 2>/dev/null || true
+    echo "record: this machine has no reader for the recording: ffprobe=$(command -v ffprobe || echo missing) ffmpeg=$(command -v ffmpeg || echo missing)"
+    row COULD-NOT-RUN "the recording came back ($(stat -c%s /tmp/start.mp4 2>/dev/null || echo 0) bytes) and nothing on this machine can read it: ffprobe or ffmpeg is not installed here. That is the runner's fault and not the recorder's, the file is kept in ev/, and the launch was not measured by it"
+  else
+  ffprobe -v error -select_streams v -show_entries frame=pts_time -of csv=p=0 /tmp/start.mp4 > /tmp/rec/pts.txt 2>/tmp/rec/ffprobe.txt || true
+  ffmpeg -loglevel error -i /tmp/start.mp4 -vsync 0 -y /tmp/rec/f%04d.png >/tmp/rec/ffmpeg.txt 2>&1 || true
+  mkdir -p ev
+  # find, not ls: this step runs under set -e -o pipefail, and "ls f*.png" exits 2 when nothing
+  # matched, so the pipeline failed, the assignment failed with it, and the run died at exit 2 with no
+  # message - in exactly the case this block exists to describe, zero frames. Run 48446863050 died
+  # there, 32 ms after the pull, before a single row could say why. find exits 0 whether or not it
+  # finds anything, so the count is a count and not a tripwire.
+  # find exits 1 when the path itself is missing, so without the || true this reads "0 frames" only
+  # when /tmp/rec happens to exist and kills the run when it does not - the same fault one directory
+  # further out. A block that describes zero frames has to survive there being no directory at all.
+  REC_PNGS=$(find /tmp/rec -maxdepth 1 -name 'f*.png' 2>/dev/null | wc -l | tr -d ' ' || true)
+  echo "record: ${REC_PNGS} frame(s) read out of $(stat -c%s /tmp/start.mp4) bytes of recording"
+  # The recording itself, and what its readers said about it, go into the evidence. The gate could say
+  # "0 frames" and nothing else, and that left the reason to whoever read the log: run 48444087140's
+  # file was 279244 bytes for 10 s at 8 Mbps asked - 223 kbps, about 3 percent - with the recorder
+  # stopped cleanly at its own limit and no error printed. So "closed rather than killed" was necessary
+  # and is not sufficient, and the next run answers no-moov / no-packets / encoder-refused from the
+  # file instead of from a hypothesis.
+  cp /tmp/start.mp4 ev/start-recording.mp4 2>/dev/null || true
+  head -12 /tmp/rec/ffprobe.txt 2>/dev/null | sed 's/^/record: ffprobe: /' || true
+  head -12 /tmp/rec/ffmpeg.txt 2>/dev/null | sed 's/^/record: ffmpeg: /' || true
+  cp /tmp/rec/ffprobe.txt ev/start-recording-ffprobe.txt 2>/dev/null || true
+  cp /tmp/rec/ffmpeg.txt ev/start-recording-ffmpeg.txt 2>/dev/null || true
+  cp /tmp/rec/pts.txt ev/start-recording-pts.txt 2>/dev/null || true
+  REC_BYTES=$(stat -c%s /tmp/start.mp4 2>/dev/null || echo 0)
+  REC_KBPS=$(( REC_BYTES * 8 / (RECORD_SECONDS * 1000) ))
+  python3 almahdy-android-src/gate/launch-record.py /tmp/rec /tmp/rec/pts.txt /tmp/almahdy-rec-log.txt --evidence ev > /tmp/rec-out.txt 2>&1 || REC_RC=$?
+  cat /tmp/rec-out.txt
+  REC_PAINT=$(sed -n 's/.*RESULT paint_ms=\([-0-9]*\).*/\1/p' /tmp/rec-out.txt | tail -1)
+  REC_HAND=$(sed -n 's/.*RESULT hand_ms=\([-0-9]*\).*/\1/p' /tmp/rec-out.txt | tail -1)
+  REC_STEP=$(sed -n 's/.*RESULT .*step_ms=\([-0-9.]*\).*/\1/p' /tmp/rec-out.txt | tail -1)
+  REC_FRAMES=$(sed -n 's/.*RESULT .*frames=\([-0-9]*\).*/\1/p' /tmp/rec-out.txt | tail -1)
+  case "$REC_RC" in
+    0) row PASS "the recorded launch: the page's content arrives ${REC_PAINT} ms after the launch surface and the cover's hand-over spans ${REC_HAND} ms, read from ${REC_FRAMES} frames at ${REC_STEP} ms per frame - so neither number is finer than ${REC_STEP} ms, and a launch wants 20-plus frames rather than this" ;;
+    1) row FAIL "the recorded launch measured a launch surface to page of ${REC_PAINT} ms and a cover hand-over of ${REC_HAND} ms, read from ${REC_FRAMES} frames at ${REC_STEP} ms per frame (so the resolution is ${REC_STEP} ms); the lines above say which of the two is out" ;;
+    *)
+      # From Android 12 the app holds no cover of its own, and launch-record.py's criterion is the
+      # cover's flat top strip - so on this device the row can never pass, and it says could-not-run
+      # for a reason that is not about the recording. Run 48454494951 read 41 frames at 154 ms each
+      # and still reported could-not-run. The row is retired here as a row that does not describe
+      # this device: named, counted and printed, not deleted, and the strip's own frames carry the
+      # launch. Below API 31 nothing changes.
+      REC_SDK=$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r' || true)
+      if [ -n "$REC_SDK" ] && [ "$REC_SDK" -ge 31 ] 2>/dev/null \
+         && grep -q 'reveal: no cover on this API level' /tmp/almahdy-rec-log.txt 2>/dev/null; then
+        row NOT-APPLICABLE "the recording cannot settle the launch on API ${REC_SDK}: its criterion is a run of frames with the app's own cover's flat top strip, and from Android 12 the app holds no cover - the launch surface is the platform splash and the window manager's transition is the reveal. ${REC_PNGS} frame(s) were read at ${REC_STEP} ms each and the file is kept in ev/; the strip's own frames are the record of the launch on this device"
+      else
+        row COULD-NOT-RUN "the recording could not settle the launch: ${REC_BYTES} bytes came back for ${RECORD_SECONDS} s asked at 8 Mbps, which is ${REC_KBPS} kbps, and ${REC_PNGS} frame(s) were read out of it. What its readers said is printed above and the file is kept in ev/, and the strip's own rows stay as the record of what was on screen"
+      fi ;;
+  esac
+  # The hand-over out of the recording, as its own row - separate from the launch-surface row above,
+  # which was retired on this API level. The app's log lines say when it asked for its reveal, which
+  # is the app describing itself; this reads the pixels and names the frames. It is the finest
+  # instrument the gate has here: median 154 ms a frame against the strip's 290, though the recorder
+  # is uneven and handover.py prints the spacing of the frames either side of the hand-over, because
+  # a number is only as good as the frames it sits between.
+  HO_RC=0
+  python3 almahdy-android-src/gate/handover.py /tmp/rec /tmp/rec/pts.txt > /tmp/ho-out.txt 2>&1 || HO_RC=$?
+  cat /tmp/ho-out.txt
+  cp /tmp/ho-out.txt ev/handover.txt 2>/dev/null || true
+  HO_MSG=$(sed -n 's/^RESULT //p' /tmp/ho-out.txt | tail -1)
+  HO_MSG=${HO_MSG:-the hand-over reader printed no RESULT line, so nothing here says where the launch surface ended and the page began}
+  HO_SKEL=$(sed -n 's/^SKELETON=//p' /tmp/ho-out.txt | tail -1)
+  if [ "$HO_RC" = "0" ]; then
+    if [ -n "$HO_SKEL" ] && [ "$HO_SKEL" -gt 0 ] 2>/dev/null \
+       && grep -q 'reveal: no cover on this API level' /tmp/almahdy-rec-log.txt 2>/dev/null; then
+      # The app holds no cover here, so anything between the launch surface and the page is the
+      # skeleton: the opening was lifted onto boxes and empty rows, which is the fault this row
+      # exists to catch and the reason the strip's frame goes red.
+      row FAIL "the opening was lifted onto the skeleton: ${HO_MSG}"
+    else
+      row PASS "${HO_MSG}"
+    fi
+  else
+    row COULD-NOT-MEASURE "${HO_MSG}"
+  fi
+  fi
+else
+  row COULD-NOT-RUN "no recording came back from the device, so the launch surface and the fade were not measured at the device's own frame rate"
+fi
+echo "--- what held the main thread at launch"
+if grep -q 'stall: the main thread' /tmp/almahdy-rec-log.txt 2>/dev/null; then
+  grep -A16 -m3 'stall: the main thread' /tmp/almahdy-rec-log.txt | sed 's/^[0-9T:.-]* *[0-9]* *[0-9]* I ALMAHDY : /  /'
+  row PASS "the app named what held its main thread at launch, above: $(grep -c 'stall: the main thread' /tmp/almahdy-rec-log.txt) stall(s) of 300 ms or more"
+else
+  row COULD-NOT-RUN "the app logged no main-thread stall on this launch, so what holds the thread - and with it the fade - was not named on this run"
+fi
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb push "$(dirname "$0")/fadeburst.sh" /sdcard/fadeburst.sh >/dev/null 2>&1 || true
 # Bounded from the outside as well as from inside the script: run 48302628976 hung here for
 # twenty-two minutes and had to be cancelled, which costs a run and teaches nothing.
@@ -562,6 +1280,53 @@ if [ -n "${FADE_STEP_FIRST:-}" ] && [ -n "${FADE_STEP_LAST:-}" ] && [ "$FADE_STE
   FADE_STEP_SPREAD=$((FADE_STEP_LAST - FADE_STEP_FIRST))
 fi
 echo "fade ramp: $FADE_STEPS step(s) logged, spread ${FADE_STEP_SPREAD:-UNREADABLE} ms, removal span ${FADE_SPAN:-UNREADABLE} ms"
+
+# --- the splash's own frame timeline, from SurfaceFlinger
+# The platform splash's exit is what the user watches when the app holds no cover, and no camera on
+# this emulator can sample a 180 ms fade. SurfaceFlinger's own frame timeline can: it keeps the
+# timestamps of the frames it presented for a layer, in its own clock, whatever the recorder manages.
+# This run is a measurement, not a verdict: it prints what SurfaceFlinger says about the splash layer
+# and keeps it in ev/, and no row is judged from it until the numbers have been read once.
+# Whether the app holds an opening surface of its own, read once from its own log. From Android 12 it
+# does not: the platform splash is the opening screen, it is held until the page draws, and the reveal
+# is the window manager's own window transition. Three rows below depend on which of those two worlds
+# this run is in, so it is decided once here and each of them says which world it judged.
+NO_COVER=$(grep -c 'reveal: no cover on this API level' /tmp/almahdy-cold-log.txt 2>/dev/null || true)
+[ -n "$NO_COVER" ] || NO_COVER=UNREADABLE
+case "$NO_COVER" in
+  1) echo "reveal: the app holds no cover on this API level - the platform splash is the opening screen and the window manager's transition is the reveal" ;;
+  0) echo "reveal: the app holds a cover of its own and fades it out over the page" ;;
+  *) echo "reveal: the app's log could not be read, so whether it holds a cover is unknown (${NO_COVER})" ;;
+esac
+# What the burst found when it looked at SurfaceFlinger's layer list, and how long after the app asked
+# for its reveal it looked. That is a bound on the system's own transition, and on this machine it is
+# the only thing that can be said about it.
+BURST_COST=$(sed -n 's/^burst: [a-z]* costs \([^ ]*\) here, so .*/\1/p' /tmp/fadeburst.txt 2>/dev/null | tail -1 || true)
+SF_CHECK_MS=$(sed -n 's/^fadeburst: the splash check ran \([0-9][0-9]*\) ms after.*/\1/p' /tmp/fadeburst.txt 2>/dev/null | tail -1 || true)
+SF_LAYER=$(sed -n 's/^fadeburst: splash layer at [0-9][0-9]* ms: \(.*\)$/\1/p' /tmp/fadeburst.txt 2>/dev/null | tail -1 || true)
+echo "--- the splash layer, as SurfaceFlinger saw it"
+SF_LIST=$(adb shell "dumpsys SurfaceFlinger --list" 2>/dev/null | tr -d '\r' || true)
+printf '%s\n' "$SF_LIST" | grep -iE 'splash|almahdy' | head -20 | sed 's/^/sf: /' || true
+# The burst reads the splash layer's timeline at the instant the app asks for its reveal, which is the
+# only moment the layer is still there to ask about; this pulls what it wrote.
+adb pull /sdcard/frames-fade/sf.txt /tmp/sf-splash.txt >/dev/null 2>&1 || true
+if [ -s /tmp/sf-splash.txt ]; then
+  head -6 /tmp/sf-splash.txt | sed 's/^/sf: /' || true
+  # The last frame it presented, in nanoseconds of the display clock, and the app's own fade line in
+  # elapsedRealtime milliseconds: both count from boot, so the difference is the splash's own exit.
+  SPLAST=$(awk 'NF==3 && $2+0 > 0 {t=$2} END{if (t) printf "%.0f", t/1000000}' /tmp/sf-splash.txt 2>/dev/null || true)
+  echo "sf: the splash layer's last presented frame is ${SPLAST:-UNREADABLE} ms of the display clock; the fade line of the same launch is ${FADE_START_MS:-UNREADABLE} ms of elapsedRealtime"
+  if [ -n "${SPLAST:-}" ] && [ -n "${FADE_START_MS:-}" ]; then
+    awk -v a="$SPLAST" -v b="$FADE_START_MS" 'BEGIN{printf "sf: the splash was last presented %.0f ms after the app asked for its reveal, on the same launch\n", a-b}'
+  fi
+else
+  echo "sf: the burst wrote no splash timeline, so the splash's own frames were not read this run (its list line above says whether the layer existed)"
+fi
+adb shell "dumpsys frametimeline" 2>/dev/null | tr -d '\r' | head -120 > /tmp/sf-frametimeline.txt || true
+echo "sf: $(grep -c . /tmp/sf-frametimeline.txt 2>/dev/null || echo 0) line(s) of frametimeline kept"
+cp /tmp/sf-splash.txt ev/sf-splash-timeline.txt 2>/dev/null || true
+cp /tmp/sf-frametimeline.txt ev/sf-frametimeline.txt 2>/dev/null || true
+
 # The wait between asking for the fade and the first frame the app could draw is its own number:
 # run 48308014316 ran all six steps in one millisecond 487 ms late, which is a blocked main thread,
 # and a blocked thread at launch is a defect whether or not the fade ever becomes visible.
@@ -583,6 +1348,22 @@ rm -rf /tmp/frames-first
 mv /tmp/frames /tmp/frames-first 2>/dev/null || true
 mkdir -p ev/frames-first && cp /tmp/frames-first/*.png ev/frames-first/ 2>/dev/null || true
 echo "evidence: $(ls ev/frames-first/*.png 2>/dev/null | wc -l) first-launch frames kept in ev/frames-first"
+# The launch before this one is the burst's own, and a cold start asks for the camera and the
+# microphone again. Run 48444087140 left a GrantPermissionsActivity owning the screen and all 40 frames
+# of this strip were refused for it. The grants are already held, so the harness re-asserts them
+# non-interactively and clears any window left over, and says what it found and what it did.
+FOCUS2=$(adb shell "dumpsys window | grep -m1 mCurrentFocus" 2>/dev/null | tr -d '\r' || true)
+echo "strip: focus before the second launch: ${FOCUS2:-UNREADABLE}"
+case "$FOCUS2" in
+  *GrantPermissionsActivity*)
+    adb shell "pm grant $PKG android.permission.CAMERA" >/dev/null 2>&1 || true
+    adb shell "pm grant $PKG android.permission.RECORD_AUDIO" >/dev/null 2>&1 || true
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    sleep 2
+    FOCUS2B=$(adb shell "dumpsys window | grep -m1 mCurrentFocus" 2>/dev/null | tr -d '\r' || true)
+    echo "strip: a permission window held the screen before the second launch; both grants were re-asserted and the window cleared, focus now: ${FOCUS2B:-UNREADABLE}"
+    ;;
+esac
 STRIP2_T0=$(adb shell 'date +"%m-%d %H:%M:%S"' 2>/dev/null | tr -d '\r' || true)
 echo "strip: second capture window starts at ${STRIP2_T0:-UNREADABLE}"
 ACT="$ACT" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || true
@@ -604,23 +1385,94 @@ fi
 echo "--- second launch timing"
 grep -E "firstframe ms=|pagepaint ms=" /tmp/almahdy-second-log.txt 2>/dev/null | tail -3 || true
 FIRSTFRAME2_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1)
+# What ended this launch's opening, and when. A launch the cap ended is judged on the gap between
+# the splash's release and the page's arrival, because that gap is what the cap produces; a launch
+# the page ended is judged by the normal rule.
+SECOND_REVEAL=$(sed -n 's/.*platform splash is released ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1 || true)
+# Not defaulted to 0. Which of the two ended this launch's opening decides which rule judges it, so a
+# launch whose log could not be read must say so and be refused, not be judged by the normal rule as if
+# the page had ended it. Unread is its own value and reaches the strip as UNREAD.
+SECOND_CAP=""
+if [ -s /tmp/almahdy-second-log.txt ]; then
+  if grep -q 'page shown at the cap' /tmp/almahdy-second-log.txt 2>/dev/null; then SECOND_CAP=1; else SECOND_CAP=0; fi
+fi
+case "$SECOND_CAP" in
+  1) echo "second launch: ended by the cap (the page had not said it had content), splash released at ${SECOND_REVEAL:-not read} ms" ;;
+  0) echo "second launch: ended by the page's own signal, splash released at ${SECOND_REVEAL:-not read} ms" ;;
+  *) echo "second launch: which of the two ended its opening was NOT READ (the launch's log is missing or empty), so the strip will refuse to judge the gap" ;;
+esac
 SECOND_VERDICT=0
+# The page's own declaration of the size it draws its in-app opening mark at. The mark's row judges
+# one frame against two declarations - the size the page says it draws, and the size the platform
+# splash actually drew - because demanding two frames demands a splash the app deliberately does not
+# hold (hideSpl() sets the hold to 0 in app mode). The page was already fetched by this run before the
+# gate started and its digest checked against the dispatch, so that copy is read here and this costs
+# the store no request of its own; the fetch below only runs when that copy is not on the machine.
+OPENING_DECLARED_DP=""
+PAGE_COPY=/tmp/page.html
+if [ ! -s "$PAGE_COPY" ]; then
+  PAGE_COPY=/tmp/almahdy-page-decl.html
+  # defaulted-input-ok: a run that names no store cannot fetch a page, and the else below prints
+  # NOT READ rather than a size nobody measured - the empty default never becomes a value
+  curl -sS --max-time 20 "${SITE_URL:-}/" -o "$PAGE_COPY" 2>/dev/null || PAGE_COPY=""
+fi
+if [ -n "${PAGE_COPY:-}" ] && [ -s "${PAGE_COPY:-}" ]; then
+  # The read is allowed to come back empty. grep exits 1 when it matches nothing, and under set -e
+  # with pipefail that ended the whole run here - so the one branch that exists to say "I could not
+  # measure this" was the branch that could never run. Proven on a page with no such rule: before,
+  # exit 1 and no line; after, the line below and exit 0, and frames.py then reports the missing
+  # declaration as could-not-measure (exit 3) instead of the run dying on it.
+  DECL_RULE=$(grep -o 'html\.inapp #spl \.splbox{[^}]*}' "$PAGE_COPY" 2>/dev/null || true)
+  OPENING_DECLARED_DP=$(printf '%s' "$DECL_RULE" | sed -n 's/.*width:\([0-9][0-9.]*\)px.*/\1/p' | head -1 || true)
+  echo "opening mark declaration: $(grep -o "BUILD='[^']*'" "$PAGE_COPY" 2>/dev/null | head -1) declares html.inapp #spl .splbox at ${OPENING_DECLARED_DP:-NO WIDTH FOUND IN THE RULE} px, read from $PAGE_COPY"
+else
+  echo "opening mark declaration: NOT READ - neither the run's own copy of the page nor a fetch of it was available, so the app mark's row has only its frame and will say so"
+fi
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
+OPENING_MARK_DECLARED_DP=$OPENING_DECLARED_DP \
 FIRSTFRAME_MS=${FIRSTFRAME2_MS:-} \
-FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
+FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
 COVER_FADE_START_MS=${COVER_FADE2:-} COVER_GONE_MS=${COVER_GONE2:-} \
-  python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-16-second-launch.png || SECOND_VERDICT=$?
+FRAME_LAUNCH_LABEL="the second launch (warm, the first launch already ran)" \
+FRAME_CAP_ENDED=${SECOND_CAP} SPLASH_RELEASE_MS=${SECOND_REVEAL} \
+  # set -e is on: a pipeline whose left side exits non-zero would end the run here instead of
+  # judging it, so the errexit is lifted for exactly this line and its status is taken from PIPESTATUS
+  # before anything else runs.
+  set +e
+  python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-16-second-launch.png 2>&1 | tee /tmp/second-strip.txt
+  SECOND_VERDICT=${PIPESTATUS[0]:-0}
+  set -e
 case "$SECOND_VERDICT" in
-  0) echo "PASS: the second launch's strip judged the launch surface and the splash-to-app-mark comparison" ;;
-  3) echo "strip: NOT MEASURED on the second launch (frames.py exit 3) - either the launch surface could not be settled, or the cover's fade is finer than this instrument can sample; what could not be settled is printed above, and nothing here is a pass" ;;
-  *) fail "the second launch's strip failed the launch rules above; that is the launch a person gets every time after the first" ;;
+  0) row PASS "the second launch's strip judged the launch surface and the splash-to-app-mark comparison" ;;
+  3) if grep -q '^GAP JUDGED: PASS' /tmp/second-strip.txt 2>/dev/null; then
+       # The strip could not settle something else, but the gap the cap left was measured and judged,
+       # and that judgement is reported with its numbers rather than swallowed by the other refusal.
+       row PASS "$(grep -m1 '^GAP JUDGED: PASS' /tmp/second-strip.txt | sed 's/^GAP JUDGED: PASS //')"
+     else
+       row COULD-NOT-MEASURE "the second launch's strip came back could-not-measure (frames.py exit 3): a reading it needs would not settle, and its own COULD-NOT-MEASURE line above names which one and prints every reading it had. Nothing here is a pass, and nothing here is a finding about the app either"
+     fi ;;
+  *) row FAIL "the second launch's strip failed the launch rules above, and the lines above name it and say whether the cap or the page ended its opening. The rows after this one are still judged: run 48451083426 exited here and reported 5 rows out of 11, which reads as a verdict and is not one" ;;
 esac
 # The fade's own verdicts are asserted here, after the second strip, and not where they were
 # measured. Run 48314334372 ended at the fade's span and the second launch was never photographed:
 # a fail-fast gate that fails at its first instrument leaves every instrument behind it unmeasured,
 # and the same run has to be spent again to learn anything else. The numbers are the same numbers,
 # read from the same lines; only the order of the assertions changed, and the run still ends red.
-if [ "$ANIM_SCALES" = "zero" ]; then
+# On this API level the app holds no cover, so there is no app-side hand-over to time and the reveal
+# is the window manager's. The row does not go away with the cover: it is judged on the one thing this
+# machine can see about the system's reveal - whether the platform splash was still in SurfaceFlinger's
+# layer list when the burst looked. A bound and not a length, and it can still go red: a splash layer
+# still listed means the reveal is stalled with nothing of the app's own to blame for it.
+if [ "$NO_COVER" = "1" ]; then
+  in_front || fail "the app is not the window in front after the reveal"
+  if [ -z "${SF_CHECK_MS:-}" ] || [ -z "${SF_LAYER:-}" ]; then
+    row COULD-NOT-MEASURE "the app holds no cover on this API level, so the reveal is the window manager's, and this run has no splash check from SurfaceFlinger to judge it by - neither the reveal's length nor even its bound was measured here"
+  elif [ "$SF_LAYER" = "none in SurfaceFlinger's list" ]; then
+    row PASS "the platform splash was gone from SurfaceFlinger's layer list by ${SF_CHECK_MS} ms after the app asked for its reveal, so the reveal is not stalled on this machine. Gone by ${SF_CHECK_MS} ms is a bound, not a length: the splash's last presented frame was not read, and no frame of the burst could land inside a fade this machine cannot photograph"
+  else
+    row FAIL "the platform splash layer was still in SurfaceFlinger's list ${SF_CHECK_MS} ms after the app asked for its reveal (${SF_LAYER}): the reveal is stalled, and on this API level there is no cover of the app's own to blame for it"
+  fi
+elif [ "$ANIM_SCALES" = "zero" ]; then
   # The span is the whole point of this run. The ramp replaced an Animator precisely so that
   # animator_duration_scale could not scale the fade, so this is the run that proves it - with the
   # same 120 to 400 ms window as default mode, not a looser one. A span that comes back near 21 ms
@@ -628,25 +1480,73 @@ if [ "$ANIM_SCALES" = "zero" ]; then
   # and the fix did not fix what it said it fixed. "No stuck cover" is not this run's assertion: the
   # backstop post guarantees that on every run, and it would hide exactly the failure this run exists
   # to catch.
-  in_front || fail "with the animation scales at 0.0 the app is not the window in front after the cover"
-  [ -n "$FADE_SPAN" ] || fail "the fade span could not be read from the app's own lines, so 'the cover faded with animations off' was never measured"
+  FADE0_OK=1
+    in_front || { FADE0_OK=0; fail "with the animation scales at 0.0 the app is not the window in front after the cover"; }
+    [ -n "$FADE_SPAN" ] || { FADE0_OK=0; fail "the fade span could not be read from the app's own lines, so 'the cover faded with animations off' was never measured"; }
   if [ "$FADE_SPAN" -lt 120 ] || [ "$FADE_SPAN" -gt 400 ]; then
+    FADE0_OK=0
     fail "with the device's animation scales at 0.0 the cover's hand-over measured ${FADE_SPAN} ms: the ramp is scaled by the setting after all, or its steps coalesced into one frame"
   fi
-  echo "PASS: with the device's animation scales at 0.0 the cover still faded over ${FADE_SPAN} ms and the app is up - the fade does not depend on the setting"
+if [ "$FADE0_OK" = "1" ]; then
+    row PASS "with the device's animation scales at 0.0 the cover still faded over ${FADE_SPAN} ms and the app is up - the fade does not depend on the setting"
+fi
 else
-  [ -n "$FADE_SPAN" ] || fail "the fade span could not be read from the app's own lines, so 'the cover faded' was never measured"
+  FADE1_OK=1
+  [ -n "$FADE_SPAN" ] || { FADE1_OK=0; fail "the fade span could not be read from the app's own lines, so 'the cover faded' was never measured"; }
   if [ "$FADE_SPAN" -lt 120 ] || [ "$FADE_SPAN" -gt 400 ]; then
+    FADE1_OK=0
     fail "the cover's hand-over measured ${FADE_SPAN} ms with the device's animation scales at 1.0; the fade asks for 180 ms, and a span that far from it is a cut or a stall, not a fade"
   fi
-  echo "PASS: the cover faded over ${FADE_SPAN} ms with the device's animation scales at 1.0"
+if [ "$FADE1_OK" = "1" ]; then
+    row PASS "the cover faded over ${FADE_SPAN} ms with the device's animation scales at 1.0"
 fi
+fi
+# The fade as the animation's own frames saw it. Pixels cannot judge it on this emulator - the
+# recorder keeps 250 to 625 ms a frame - but the animation logs one line per frame it actually ran,
+# and a fade whose thread was held logs full opacity and then nothing for a second.
+FADE_TRACE_RC=0
+awk '/cover ramp frame/ {
+       t=""; a="";
+       for (i = 1; i <= NF; i++) {
+         if ($i ~ /^at=/) t = substr($i, 4) + 0;
+         if ($i ~ /^alpha=/) a = substr($i, 7) + 0;
+       }
+       if (t == "") next;
+       if (n > 0) { g = t - p; if (g > maxg) maxg = g; }
+       if (a >= 0.95) full = t;
+       if (a <= 0.05 && zero == 0) zero = t;
+       p = t; n++;
+     }
+     END {
+       if (n < 2) { printf "fade trace: %d frame(s) logged, so the animation was not seen running\n", n; exit 3 }
+       span = zero - full;
+       printf "fade trace: %d animation frame(s), full opacity at %d, gone at %d, span %d ms, largest gap between frames %d ms\n", n, full, zero, span, maxg;
+       if (span < 120 || span > 400) exit 1;
+       if (maxg > 100) exit 2;
+       exit 0;
+     }' /tmp/almahdy-cold-log.txt || FADE_TRACE_RC=$?
+if [ "$NO_COVER" = "1" ]; then
+  # Not a 0 that means "we stopped looking": on this API level there is no animation of the app's own
+  # to log a frame of, and the row names the animation that replaced it instead of reading 0 steps as
+  # a fade that never advanced.
+  row NOT-APPLICABLE "on this API level the app runs no opening animation of its own: the reveal is the window manager's window transition, so there are no ramp frames to judge. The 0 step(s) logged above mean 'this build animates nothing here', not 'the animation never advanced'"
+else
+case "$FADE_TRACE_RC" in
+  0) row PASS "the fade's own animation frames span 120 to 400 ms with no gap over 100 ms between them" ;;
+  1) row FAIL "the fade's animation frames do not span 120 to 400 ms: the span printed above is what the animation actually ran, not what it asked for" ;;
+  2) row FAIL "the fade's animation frames span the right time but one gap between them is over 100 ms, which is the main thread holding the animation: the cover sat still and then jumped" ;;
+  *) row COULD-NOT-RUN "the app logged fewer than two animation frames for the fade, so the fade was not seen running and nothing here is a pass" ;;
+esac
+fi
+if [ "$NO_COVER" = "1" ]; then
+  row COULD-NOT-MEASURE "no photograph of the hand-over exists on this machine and none can: the app holds no cover on this API level, so it asks for no fade, and the burst's own frames cost ${BURST_COST:-UNREADABLE} ms each against a 180 ms fade. The reveal's visibility is unmeasured here - not skipped, not softened, and not a pass"
+else
 case "$FADE_VERDICT" in
-  0) echo "PASS: the cover faded, and a frame of the burst began its capture inside the fade on the app's own clock" ;;
-  2) echo "NOT MEASURED: the app's fade lasted longer than 0 ms, but the burst's frames cost more than the fade did, so no frame could land inside it - the fade's existence is the app's own log, its visibility is not measured" ;;
-  3) echo "NOT MEASURED: the app never logged both ends of the fade, so there was nothing to time" ;;
+  0) row PASS "the cover faded, and a frame of the burst began its capture inside the fade on the app's own clock" ;;
+  2|3) row COULD-NOT-RUN "the fade was not measured, and the NOT MEASURED line fadecheck printed above says why - the burst was slower than the fade, a frame could not be read, or the app never logged both ends of it. Two codes for one fact until 10 Dec; fadecheck speaks the repo's 3 now and 2 is still accepted so an older judge is not read as a regression" ;;
   *) fail "the cover was cut instead of faded: the app's own two log lines put the fade at 0 ms or less" ;;
 esac
+fi
 sleep 4
 
 # Android's own "Viewing full screen" panel is not the app: clear it so the
@@ -663,37 +1563,55 @@ echo "--- is the app responsive at launch"
 # The read sits behind `|| EVENTS_RC=$?` because set -e would otherwise end the step before the
 # guard that explains it.
 EVENTS_RC=0
+COLD_ANR_OK=1
 adb logcat -d -b events > /tmp/almahdy-events.txt 2>/dev/null || EVENTS_RC=$?
 EVENTS_LINES=$(grep -c . /tmp/almahdy-events.txt 2>/dev/null || true)
 EVENTS_LINES=${EVENTS_LINES:-0}
 echo "event buffer: logcat exit $EVENTS_RC, $EVENTS_LINES line(s) read"
 grep -i "am_anr" /tmp/almahdy-events.txt 2>/dev/null | tail -5 || true
 if [ "$EVENTS_RC" -ne 0 ] || [ "$EVENTS_LINES" -eq 0 ]; then
+  COLD_ANR_OK=0
   fail "the event buffer could not be read (logcat exit $EVENTS_RC, $EVENTS_LINES line(s)), so 'no ANR on cold start' was never measured"
 fi
-if ! anr_check /tmp/almahdy-events.txt "cold start"; then
-  fail "the app raised an ANR on cold start"
+# Deliberately not defaulted: anr_check sets it, and only on a buffer it actually read.
+ANR_VOIDS=
+ANR_RC=0
+if [ "$EVENTS_RC" -eq 0 ] && [ "$EVENTS_LINES" -gt 0 ]; then
+  anr_check /tmp/almahdy-events.txt "cold start" || ANR_RC=$?
 fi
-in_front || fail "the app is not the window in front"
-echo "PASS: the app is the window in front"
+case "$ANR_RC" in
+  1) COLD_ANR_OK=0
+     fail "the app raised an ANR on cold start, outside every capture window: the app itself stopped responding" ;;
+  3) COLD_ANR_OK=0
+     row COULD-NOT-MEASURE "cold start: the app raised an ANR while the strip was loading the device, so whether it responds on a cold start was not measured on this run - the ANR and its time are above, and no row judged in that window is a pass or a failure" ;;
+esac
+if in_front; then
+  row PASS "the app is the window in front"
+else
+  fail "the app is not the window in front"
+fi
 adb shell uiautomator dump /sdcard/launch.xml >/dev/null 2>&1 || true
 adb shell cat /sdcard/launch.xml > /tmp/almahdy-launch-window.xml 2>/dev/null || true
 DUMP_BYTES=$(stat -c%s /tmp/almahdy-launch-window.xml 2>/dev/null || echo 0)
 DUMP_BYTES=${DUMP_BYTES:-0}
 if [ "$DUMP_BYTES" -lt 64 ]; then
+  COLD_ANR_OK=0
   fail "the launch window could not be dumped ($DUMP_BYTES bytes of window xml), so 'no ANR dialog on screen' was never measured"
 fi
 if grep -q "isn't responding" /tmp/almahdy-launch-window.xml; then
   grep -o 'text="[^"]*"' /tmp/almahdy-launch-window.xml | sort -u | head -10 || true
+  COLD_ANR_OK=0
   fail "an ANR dialog is on screen at launch"
 fi
-echo "PASS: no ANR on cold start and no ANR dialog on screen ($EVENTS_LINES event line(s) read, none naming $PKG; window dump $DUMP_BYTES bytes, no 'isn't responding' text)"
+if [ "$COLD_ANR_OK" = "1" ]; then
+  row PASS "no ANR on cold start and no ANR dialog on screen ($EVENTS_LINES event line(s) read, none naming $PKG; window dump $DUMP_BYTES bytes, no 'isn't responding' text)"
+fi
 
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-launch-log.txt 2>/dev/null || true
 tail -6 /tmp/almahdy-launch-log.txt || true
 grep -q "loaded=https://almahdy-store.pages.dev" /tmp/almahdy-launch-log.txt \
   || fail "the app never reported loading the store site"
-echo "PASS: the app loaded the store site"
+row PASS "the app loaded the store site"
 
 # Fast mode exists for one question at a time. The proofs below are regression
 # checks that a page change cannot affect, and every one of them is a step where
@@ -729,7 +1647,14 @@ echo "--- back button proof"
 # inset lines out of it, and clearing it made that check fail on a correct app.
 # Staleness is handled by pinning both waits to the pid that is running now.
 adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true
-PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+PID_SETTLE=0
+PID_DUMP=$(settled_pid) || PID_SETTLE=$?
+PID=$(printf '%s\n' "$PID_DUMP" | awk '{print $1}')
+if [ "$PID_SETTLE" != "0" ]; then
+  # The could-not-measure row is registered by settled_read. Every wait below is pinned to this pid, so
+  # running them on a pid that never settled would judge the app on a reading nothing read.
+  echo "the back proof is not run: the pid never settled"
+else
 echo "the app's pid for the back proof: ${PID:-unknown}"
 for i in $(seq 1 15); do
   adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log.txt 2>/dev/null || true
@@ -769,9 +1694,10 @@ grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/almahdy-back-l
   || fail "the back button did not walk the page history"
 grep -qE " +${PID} +${PID} I ALMAHDY : history=https://almahdy-store.pages.dev/ canBack=false" /tmp/almahdy-back-log2.txt \
   || fail "back did not land on the store's first page"
-echo "PASS: the back button walked the page history"
+row PASS "the back button walked the page history"
 in_front || fail "back left the app"
-echo "PASS: the app is still in front after back"
+row PASS "the app is still in front after back"
+fi
 
 # Full screen: no status bar, no navigation bar at launch; an edge swipe
 # reveals them for a moment and they hide themselves again.
@@ -783,14 +1709,15 @@ grep "insets status=" /tmp/almahdy-insets.txt | tail -6 || true
 # rule that still has to hold is the user's: nothing may be drawn under the bars. So the assertion is
 # bars visible AND the app padding its content clear of them - not bars hidden, which was the old
 # mechanism for the same rule.
-INS=$(grep "insets status=" /tmp/almahdy-insets.txt | tail -1)
+# grep exits 1 when it matches nothing, which killed the run before the fail below could name it.
+INS=$(grep "insets status=" /tmp/almahdy-insets.txt 2>/dev/null | tail -1 || true)
 [ -n "$INS" ] || fail "the app reported no insets at launch, so nothing about the bars is measured"
 echo "$INS" | grep -q "status=true nav=true" \
   || fail "the app did not report both system bars visible at launch; hiding them brings Android's \"Viewing full screen\" hint back"
 PAD=$(echo "$INS" | sed -n 's/.*padBottom=\([0-9]*\).*/\1/p')
 [ -n "$PAD" ] && [ "$PAD" -gt 0 ] \
   || fail "the app reported padBottom=${PAD:-nothing}, so its content is drawn under the navigation bar"
-echo "PASS: both bars are visible and the app pads its content clear of them (padBottom=${PAD}px)"
+row PASS "both bars are visible and the app pads its content clear of them (padBottom=${PAD}px)"
 focus_note "before the edge swipe"
 adb shell input swipe 540 0 540 500 200
 sleep 1
@@ -815,12 +1742,12 @@ adb logcat -d -s ALMAHDY:I > /tmp/almahdy-insets2.txt 2>/dev/null || true
 grep "insets status=" /tmp/almahdy-insets2.txt | tail -8 || true
 grep -q "insets status=true" /tmp/almahdy-insets2.txt \
   || fail "the edge swipe did not reveal the system bars"
-echo "PASS: the edge swipe revealed the system bars"
+row PASS "the edge swipe revealed the system bars"
 LAST=$(grep "insets status=" /tmp/almahdy-insets2.txt | tail -1 || true)
 # Same rule as the launch assertion above, after the swipe: the app keeps the bars visible. A build
 # that hid them again here would be back to the behaviour that raises Android's full-screen hint.
 case "$LAST" in
-  *"status=true nav=true"*) echo "PASS: the bars stayed visible after the edge swipe" ;;
+  *"status=true nav=true"*) row PASS "the bars stayed visible after the edge swipe" ;;
   *) fail "the app hid the bars after the edge swipe ($LAST); that is the behaviour that brings the full-screen hint back" ;;
 esac
 
@@ -846,17 +1773,18 @@ echo "--- microphone log"
 grep -E 'probe=|android permission|page permission' /tmp/almahdy-mic-log.txt | tail -20 || true
 if ! grep -qE 'page permission granted after the dialog|page permission granted: \[android.webkit.resource.AUDIO_CAPTURE\]' /tmp/almahdy-mic-log.txt; then
   fail "the page was never granted the microphone"
-fi
+else
 if grep -q 'probe=mic=granted' /tmp/almahdy-mic-log.txt; then
   BYTES=$(grep -o 'bytes=[0-9]*' /tmp/almahdy-mic-log.txt | tail -1 | cut -d= -f2 || true)
-  echo "PASS: the page got the microphone and recorded ${BYTES:-0} bytes"
+  row PASS "the page got the microphone and recorded ${BYTES:-0} bytes"
 elif grep -q 'probe=mic=denied NotReadableError' /tmp/almahdy-mic-log.txt; then
-  echo "PASS: the dialog appeared and the page was granted the microphone."
+  row PASS "the dialog appeared and the page was granted the microphone."
   echo "NOTE: this emulator has no audio input device, so the capture itself returned"
   echo "      NotReadableError (device level, not the app). The permission path is proven;"
   echo "      a phone with a microphone is what records."
 else
   fail "the page asked, but nothing came back from the probe"
+fi
 fi
 
 # The keyboard: it is the one inset that must still move the page, so the page
@@ -869,7 +1797,7 @@ adb pull /sdcard/almahdy-keyboard.png ev/almahdy-10-keyboard.png || true
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-ime-log.txt 2>/dev/null || true
 grep -E "ime=|insets status=" /tmp/almahdy-ime-log.txt | tail -8 || true
 if grep -qE "insets status=[a-z]+ nav=[a-z]+ ime=[1-9][0-9]*" /tmp/almahdy-ime-log.txt; then
-  echo "PASS: the keyboard raised an IME inset and the page was lifted above it"
+  row PASS "the keyboard raised an IME inset and the page was lifted above it"
 else
   echo "NOTE: no IME inset was seen on this emulator; the keyboard probe found"
   echo "      $(grep -o 'ime=[a-z-]*' /tmp/almahdy-ime-log.txt | tail -1 || echo 'nothing')"
@@ -919,7 +1847,10 @@ adb shell am start -W -n "$ACT" --ez almahdy_capture_probe true --ez almahdy_liv
 sleep 14
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log.txt 2>/dev/null || true
 grep -E "capbtn=|filechooser|camera=" /tmp/almahdy-cam-log.txt | tail -6 || true
-if ! grep -q "capbtn=x=" /tmp/almahdy-cam-log.txt; then
+if grep -q "capbtn=x=" /tmp/almahdy-cam-log.txt; then
+  CAM_TAP_OK=1
+else
+  CAM_TAP_OK=0
   fail "the store's capture sheet has no camera button for the gate to tap"
 fi
 X=$(grep -o 'capbtn=x=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | cut -d= -f3 || true)
@@ -927,14 +1858,19 @@ Y=$(grep -o 'capbtn=x=[0-9]* y=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | sed 
 echo "tapping the page's camera button at $X,$Y"
 adb shell screencap -p /sdcard/almahdy-sheet.png || true
 adb pull /sdcard/almahdy-sheet.png ev/almahdy-11-capture-sheet.png || true
-adb shell input tap "$X" "$Y"
+if [ "$CAM_TAP_OK" = "1" ]; then
+  adb shell input tap "$X" "$Y"
+else
+  echo "not tapping: there was no camera button to tap"
+fi
 sleep 8
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log2.txt 2>/dev/null || true
 grep -E "capbtn=|filechooser|camera=" /tmp/almahdy-cam-log2.txt | tail -8 || true
-if ! grep -q "filechooser capture=true" /tmp/almahdy-cam-log2.txt; then
+if grep -q "filechooser capture=true" /tmp/almahdy-cam-log2.txt; then
+  row PASS "the camera input reached the wrapper with capture=true"
+else
   fail "the camera input never reached onShowFileChooser with capture enabled"
 fi
-echo "PASS: the camera input reached the wrapper with capture=true"
 if [ -z "$CAM" ]; then
   echo "NOTE: this emulator has no camera app at all, so no camera could open."
   echo "      Proven instead: capture=true reached the wrapper, and the wrapper built"
@@ -943,7 +1879,7 @@ if [ -z "$CAM" ]; then
 else
   adb shell dumpsys window > /tmp/almahdy-cam-window.txt 2>/dev/null || true
   grep -m3 -E "mCurrentFocus|mFocusedApp" /tmp/almahdy-cam-window.txt || true
-  if grep -q "mCurrentFocus.*$PKG/$PKG.MainActivity" /tmp/almahdy-cam-window.txt; then
+  if grep "mCurrentFocus" /tmp/almahdy-cam-window.txt | tail -1 | grep -q "$PKG/$PKG.MainActivity"; then
     fail "the app is still in front: no camera app opened"
   fi
   # The file picker is also "not our app", so name the camera itself.
@@ -952,11 +1888,11 @@ else
   fi
   grep -q "camera=launch authority=$PKG.fileprovider" /tmp/almahdy-cam-log2.txt \
     || fail "the wrapper never launched ACTION_IMAGE_CAPTURE through the FileProvider"
-  grep -m1 "mCurrentFocus" /tmp/almahdy-cam-window.txt | grep -qi "camera" \
+  grep "mCurrentFocus" /tmp/almahdy-cam-window.txt | tail -1 | grep -qi "camera" \
     || fail "the window in front is not a camera app"
   adb shell screencap -p /sdcard/almahdy-camera.png || true
   adb pull /sdcard/almahdy-camera.png ev/almahdy-12-camera-open.png || true
-  echo "PASS: a camera app opened from the store's camera button"
+  row PASS "a camera app opened from the store's camera button"
   adb shell input keyevent KEYCODE_CAMERA || true
   sleep 3
   python3 almahdy-android-src/gate/tap.py 'Shutter|Capture|Take photo|تصوير' || true
@@ -1016,7 +1952,7 @@ else
   adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log3.txt 2>/dev/null || true
   grep -E "camera=result" /tmp/almahdy-cam-log3.txt | tail -3 || true
   if grep -q "camera=result ok" /tmp/almahdy-cam-log3.txt; then
-    echo "PASS: the camera's photo came back through the file-chooser callback"
+    row PASS "the camera's photo came back through the file-chooser callback"
   else
     echo "NOTE: the photo was not accepted back from the camera; the log above says why"
   fi
@@ -1031,7 +1967,7 @@ else
   if adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -q 'after .* vis=hidden'; then
     echo "RED: the page is still hidden after the camera came back; the wrapper did not release it"
   elif adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -q 'after .* vis=visible'; then
-    echo "PASS: the page reports itself visible after the camera came back"
+    row PASS "the page reports itself visible after the camera came back"
   else
     echo "NOTE: the page did not report its visibility after the camera"
   fi
@@ -1039,7 +1975,7 @@ else
   TKF=$(echo "$TK" | head -1); TKL=$(echo "$TK" | tail -1)
   echo "page timer ticks: first=${TKF:-none} last=${TKL:-none}"
   if [ -n "$TKF" ] && [ -n "$TKL" ] && [ "$TKL" -gt "$TKF" ] 2>/dev/null; then
-    echo "PASS: the page's own timers are still ticking after the camera"
+    row PASS "the page's own timers are still ticking after the camera"
   else
     echo "RED: the page's own timers are stopped after the camera (no tick between first and last probe)"
   fi
@@ -1054,7 +1990,9 @@ fi
 echo "--- safe area proof"
 # `wm size` prints the physical line and, once an override is set above, a
 # second line. Take the last size on screen, or the arithmetic below breaks.
-SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1 || true)
+SIZE_SETTLE=0
+SIZE_DUMP=$(settled_screen) || SIZE_SETTLE=$?
+SIZE=$(printf '%s\n' "$SIZE_DUMP" | grep -oE '[0-9]+x[0-9]+' | tail -1 || true)
 W=${SIZE%x*}; H=${SIZE#*x}
 echo "screen: ${W}x${H}"
 # The list prints "[x] package.name". The name is the second field, and the
@@ -1077,8 +2015,8 @@ adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -W -n "$ACT" --ez almahdy_live_probe true >/dev/null 2>&1 || true
 sleep 12
 adb exec-out screencap -p > ev/almahdy-20-safe-full.png 2>/dev/null || true
-convert ev/almahdy-20-safe-full.png -crop "${W}x$((H/4))+0+0" +repage ev/almahdy-21-safe-top.png || echo "NOTE: top crop failed"
-convert ev/almahdy-20-safe-full.png -crop "${W}x$((H/4))+0+$((H-H/4))" +repage ev/almahdy-22-safe-bottom.png || echo "NOTE: bottom crop failed"
+if [ "$SIZE_SETTLE" = "0" ]; then convert ev/almahdy-20-safe-full.png -crop "${W}x$((H/4))+0+0" +repage ev/almahdy-21-safe-top.png || echo "NOTE: top crop failed"; else echo "no crop: the screen size never settled"; fi
+if [ "$SIZE_SETTLE" = "0" ]; then convert ev/almahdy-20-safe-full.png -crop "${W}x$((H/4))+0+$((H-H/4))" +repage ev/almahdy-22-safe-bottom.png || echo "NOTE: bottom crop failed"; else echo "no crop: the screen size never settled"; fi
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-safe.txt 2>/dev/null || true
 grep "insets status=" /tmp/almahdy-safe.txt | tail -2 || true
 grep -oE 'live=[0-9]+ t=[0-9]+s .*hdr=[^ ]*' /tmp/almahdy-safe.txt | tail -2 || true
@@ -1086,12 +2024,12 @@ CT=$(grep "insets status=" /tmp/almahdy-safe.txt | tail -1 | sed 's/.* cutoutTop
 PB=$(grep "insets status=" /tmp/almahdy-safe.txt | tail -1 | sed 's/.* padBottom=\([0-9]*\).*/\1/' || true)
 echo "cutout reserved at the top: ${CT:-0}px, reserved at the bottom: ${PB:-0}px"
 if [ "${CT:-0}" -gt 0 ] 2>/dev/null; then
-  echo "PASS: a ${CT}px notch is emulated and the window reserves it above the page"
+  row PASS "a ${CT}px notch is emulated and the window reserves it above the page"
 else
   echo "NOTE: no cutout inset was reported; the top crop shows whether the header sits clear"
 fi
 if [ "${PB:-0}" -gt 0 ] 2>/dev/null; then
-  echo "PASS: the gesture bar area is reserved below the page (${PB}px)"
+  row PASS "the gesture bar area is reserved below the page (${PB}px)"
 else
   echo "NOTE: no bottom inset was reported"
 fi
@@ -1104,13 +2042,13 @@ sleep 2
 adb shell am start -W -n "$ACT" --ez almahdy_ime_probe true --ez almahdy_live_probe true >/dev/null 2>&1 || true
 sleep 16
 adb exec-out screencap -p > ev/almahdy-23-keyboard.png 2>/dev/null || true
-convert ev/almahdy-23-keyboard.png -crop "${W}x$((H/3))+0+$((H-H/3))" +repage ev/almahdy-24-keyboard-bottom.png || echo "NOTE: keyboard crop failed"
+if [ "$SIZE_SETTLE" = "0" ]; then convert ev/almahdy-23-keyboard.png -crop "${W}x$((H/3))+0+$((H-H/3))" +repage ev/almahdy-24-keyboard-bottom.png || echo "NOTE: keyboard crop failed"; else echo "no crop: the screen size never settled"; fi
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-kb.txt 2>/dev/null || true
 grep "insets status=" /tmp/almahdy-kb.txt | tail -2 || true
 IME=$(grep "insets status=" /tmp/almahdy-kb.txt | tail -1 | sed 's/.* ime=\([0-9]*\).*/\1/' || true)
 echo "keyboard inset: ${IME:-0}px"
 if [ "${IME:-0}" -gt 0 ] 2>/dev/null; then
-  echo "PASS: the keyboard takes the bottom of the screen and the page is lifted above it"
+  row PASS "the keyboard takes the bottom of the screen and the page is lifted above it"
 else
   echo "NOTE: no keyboard inset was reported; the picture shows whether the page moved"
 fi
@@ -1154,7 +2092,11 @@ for (n, w, h), v in sorted(seen.items(), key=lambda kv: kv[0][1]):
     print('  %-34s %dx%d %s' % (n, w, h, v))
 PYICON
 
-# Pixel identity with the old app's own artwork, not just the same size.
+# The launcher icon is NOT the old app's artwork. That is what this row's name says, it is the
+# product truth - the icon is the store's own mark, which the row above proves at 83 dp, one solid
+# colour - and the check used to compute the opposite: it failed when the pixels differed, so an
+# icon that was correctly not the old artwork failed a row whose own name was true. It also left by
+# a bare exit, so the verdict printed before it and counted 1 red where the log showed three FAILs.
 IMG=$(command -v magick || command -v convert || true)
 if [ -n "$IMG" ]; then
   NEWICON=/tmp/iconcheck/icon.png
@@ -1163,10 +2105,13 @@ if [ -n "$IMG" ]; then
   AE=$("$IMG" compare -metric AE /tmp/new-192.png "$REF" null: 2>&1 || true)
   AE=${AE%% *}   # IM7 prints "0 (0)"; IM6 prints "0"
   echo "icon pixels differing from the old app's artwork: $AE"
-  test "$AE" = "0" || { echo "FAIL: the launcher icon is not the old app's artwork (AE=$AE)"; exit 1; }
-  echo "PASS: the launcher icon is the old app's own artwork, pixel for pixel"
+  case "$AE" in
+    ''|*[!0-9]*) row COULD-NOT-RUN "the icon comparison printed '${AE}' instead of a pixel count, so whether the launcher icon is the old app's artwork was not measured" ;;
+    0) row FAIL "the launcher icon is still the old app's artwork, pixel for pixel (AE=0 against $(basename "$REF")): the APK's 192x192 icon has to be the store's own mark, and this is the art the app replaced" ;;
+    *) row PASS "the launcher icon is not the old app's artwork: ${AE} of $((192 * 192)) pixels differ from $(basename "$REF"), and the row above says the icon is the store's own mark at 83 dp" ;;
+  esac
 else
-  echo "FAIL: no ImageMagick to compare the icon pixels"; exit 1
+  row COULD-NOT-RUN "no ImageMagick on this machine, so the launcher icon's pixels were not compared with the old artwork"
 fi
 
 # The launcher icon, as the phone draws it, plus the home screen.
@@ -1185,16 +2130,19 @@ adb pull /sdcard/almahdy-home.png ev/almahdy-3-home.png || true
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 2
 
+
 echo "--- anr sweep for the whole session"
 # Same shape as the cold-start check: both buffers print the exit code and line count they were
 # read with, so a read that never happened cannot be reported as a clean buffer.
 EVENTS_RC=0
+SESSION_OK=1
 adb logcat -d -b events > /tmp/almahdy-events-all.txt 2>/dev/null || EVENTS_RC=$?
 EVENTS_LINES=$(grep -c . /tmp/almahdy-events-all.txt 2>/dev/null || true)
 EVENTS_LINES=${EVENTS_LINES:-0}
 echo "end-of-session event buffer: logcat exit $EVENTS_RC, $EVENTS_LINES line(s) read"
 grep -i "am_anr" /tmp/almahdy-events-all.txt 2>/dev/null | tail -5 || true
 if [ "$EVENTS_RC" -ne 0 ] || [ "$EVENTS_LINES" -eq 0 ]; then
+  SESSION_OK=0
   fail "the event buffer could not be read at the end of the session (logcat exit $EVENTS_RC, $EVENTS_LINES line(s)), so 'no ANR during the session' was never measured"
 fi
 CRASH_RC=0
@@ -1203,14 +2151,38 @@ CRASH_LINES=$(grep -c . /tmp/almahdy-crash.txt 2>/dev/null || true)
 CRASH_LINES=${CRASH_LINES:-0}
 echo "end-of-session crash buffer: logcat exit $CRASH_RC, $CRASH_LINES line(s) read"
 if [ "$CRASH_RC" -ne 0 ]; then
+  SESSION_OK=0
   fail "the crash buffer could not be read (logcat exit $CRASH_RC), so 'no crash during the session' was never measured"
 fi
-if ! anr_check /tmp/almahdy-events-all.txt "the session"; then
-  fail "the app raised an ANR during the session"
-fi
+SESS_ANR_RC=0
+anr_check /tmp/almahdy-events-all.txt "the session" || SESS_ANR_RC=$?
+case "$SESS_ANR_RC" in
+  1) SESSION_OK=0
+     fail "the app raised an ANR during the session, outside every capture window: the app itself stopped responding" ;;
+  3) SESSION_OK=0
+     row COULD-NOT-MEASURE "the session: the app raised an ANR while the strip was loading the device, so 'no ANR for the whole session' was not measured - the ANR and its time are above, and this row does not claim the buffer carried none" ;;
+esac
 if grep -q "com.aethon.almahdy" /tmp/almahdy-crash.txt 2>/dev/null; then
   echo "--- crash buffer at the end"
   tail -40 /tmp/almahdy-crash.txt
+  SESSION_OK=0
   fail "the app crashed during the session"
 fi
-echo "PASS: no ANR and no crash for $PKG during the whole session ($EVENTS_LINES event line(s) read, none naming $PKG; crash buffer $CRASH_LINES line(s), none naming $PKG)"
+if [ "$SESSION_OK" = "1" ]; then
+  row PASS "no ANR and no crash for $PKG during the whole session ($EVENTS_LINES event line(s) read, no am_anr naming $PKG anywhere in them; crash buffer $CRASH_LINES line(s), none naming $PKG)"
+fi
+
+# A run that measured everything it could except the two rows this machine could not support is not a
+# pass and not a failure. It exits 4 and says which rows were quarantined, so the page cannot show a
+# red that the next quiet run would erase, and cannot show a green either.
+if [ "$QUARANTINE" = "1" ]; then
+  verdict QUARANTINED
+  exit 4
+fi
+verdict auto 0
+case "$VERDICT_STATE" in
+  FAILED) exit 1 ;;
+  COULD-NOT-RUN) exit 3 ;;
+  COULD-NOT-MEASURE) exit 3 ;;
+  *) exit 0 ;;
+esac

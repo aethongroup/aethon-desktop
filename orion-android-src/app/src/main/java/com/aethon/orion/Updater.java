@@ -109,8 +109,12 @@ final class Updater {
                             // check that failed - there is simply nothing to install yet - and saying
                             // "update check failed" here turned "we have never published one" into a
                             // broken update path on the very first release.
-                            Log.i(TAG, "manual check: up to date at " + BuildConfig.VERSION_NAME
-                                    + " - the release list carries no orion android entry");
+                            // Not "up to date". A check that read nothing has not measured anything,
+                            // and an updater that reports current because it found nothing is the
+                            // failure nobody ever sees.
+                            Log.i(TAG, "manual check: nothing to offer - the release list carries no "
+                                    + "products." + PRODUCT + ".platforms." + PLATFORM + " entry; the "
+                                    + "installed build is " + BuildConfig.VERSION_NAME);
                             stateName = "none";
                             stateError = "";
                             stateAt = System.currentTimeMillis();
@@ -333,17 +337,26 @@ final class Updater {
         JSONObject products = root.optJSONObject("products");
         if (products == null) throw new Exception("the version list carries no products");
         JSONObject product = products.optJSONObject(PRODUCT);
-        if (product == null) throw new Exception("the version list carries no " + PRODUCT);
-        JSONObject entry = product.optJSONObject(PLATFORM);
+        if (product == null) throw new Exception("the version list carries no products." + PRODUCT);
+        // products.<product>.platforms.<platform> is the shape the feed publishes, for every product
+        // and for datum-dl, the store and the site. Reading products.<product>.android found nothing
+        // on every check and the app reported that as "no build is listed" - the same defect Nur had.
+        // No fallback to the old path: a reader that quietly tries two shapes hides a shape change.
+        JSONObject platforms = product.optJSONObject("platforms");
+        if (platforms == null) {
+            throw new Exception("the " + PRODUCT + " entry carries no platforms object; it has "
+                    + keys(product));
+        }
+        JSONObject entry = platforms.optJSONObject(PLATFORM);
         if (entry == null) {
-            Log.i(TAG, "release list: no " + PRODUCT + " " + PLATFORM + " build is listed");
-            return null;
+            throw new Exception("the feed carries no products." + PRODUCT + ".platforms." + PLATFORM
+                    + "; platforms has " + keys(platforms));
         }
         String version = entry.optString("version", "");
         String url = entry.optString("url", "");
         if (version.isEmpty() || url.isEmpty()) {
-            throw new Exception("the " + PRODUCT + " " + PLATFORM
-                    + " entry carries no version or no url");
+            throw new Exception("products." + PRODUCT + ".platforms." + PLATFORM
+                    + " carries no version or no url; it has " + keys(entry));
         }
         Release rel = new Release();
         rel.version = version;
@@ -353,6 +366,17 @@ final class Updater {
         rel.shaUrl = url + ".sha256";
         Log.i(TAG, "release list: " + PRODUCT + " " + PLATFORM + " " + version + " at " + url);
         return rel;
+    }
+
+    /** The keys a JSON object actually carries, for a message that says what was there. */
+    private static String keys(JSONObject o) {
+        StringBuilder sb = new StringBuilder("{");
+        java.util.Iterator<String> it = o.keys();
+        while (it.hasNext()) {
+            if (sb.length() > 1) sb.append(", ");
+            sb.append(it.next());
+        }
+        return sb.append("}").toString();
     }
 
     private static boolean isNewer(String candidate, String installed) {

@@ -195,7 +195,7 @@ window.LUCIDTR["mt-MT"] = {
  "Sound is blocked. Tap the screen and try again": "Il-ħoss huwa mblukkat. Agħfas l-iskrin u erġa' pprova",
  "Download app": "Niżżel l-app",
  "Install app": "Installa l-app",
- "Code Canvas": "Kanvas tal-kodiċi",
+ "Code Canvas": "Code Canvas",
  "Code": "Kodiċi",
  "Split": "Aqsam",
  "Run": "Mexxi",

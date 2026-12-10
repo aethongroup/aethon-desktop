@@ -1,0 +1,110 @@
+name: Al-Hayat Android device pass - install over the existing build, open cold, one room, full screen, same room, credit line
+# The six checks the Al-Hayat 2.5 pass was asked for, measured on a wiped emulator image. It runs
+# here because the build machines have no KVM, no adb and no system image.
+#
+# The candidate is bytes that are not published: it is fetched from whatever URL is passed in, and
+# its sha256 is held against the number the build reported before anything is installed. The
+# baseline is the APK the phone already has - the published 2.3.0 - so "install over the existing
+# build" means over the build a person actually has.
+#
+# Three outcomes, printed by the gate rather than inferred from a green tick:
+#   PASS           all six checks ran and held
+#   FAIL           a check ran and did not hold
+#   COULD-NOT-RUN  a check never ran; the job fails with that word, because an unmeasured check is
+#                  not a check that held
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: 'URL of the candidate APK (unpublished bytes are fine; this URL is the only source)'
+        required: true
+        type: string
+      apk_commit:
+        description: 'The commit sha the apk_url must be pinned to; the job fails if the URL does not carry it, so nothing pushed later can change what was installed'
+        required: true
+        type: string
+      want_sha256:
+        description: 'sha256 the candidate must have (a prefix is enough); empty measures whatever the URL serves and says so'
+        required: false
+        default: ''
+        type: string
+      baseline_url:
+        description: 'URL of the build a phone already has, installed first'
+        required: false
+        default: 'https://alhayat-789.pages.dev/AlHayat.apk'
+        type: string
+      expect_vcode:
+        description: 'versionCode the installed 2.5 must carry'
+        required: false
+        default: ''
+        type: string
+      expect_vname:
+        description: 'versionName it must carry (optional)'
+        required: false
+        default: ''
+        type: string
+      settle_seconds:
+        description: 'How long the app gets to settle before each screenshot - required, because a default here would be a number nobody chose'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read what is painted on the screen, not only what ships in the bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ara
+          tesseract --list-langs 2>&1 | tr '\n' ' '; echo
+
+      - name: Fetch the candidate and the build a phone already has
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "candidate commit: ${{ inputs.apk_commit }}"
+          case "${{ inputs.apk_url }}" in
+            *"${{ inputs.apk_commit }}"*) echo "PASS: the URL is pinned to that commit, not to a branch name" ;;
+            *) echo "FAIL: the apk_url does not carry the commit sha ${{ inputs.apk_commit }}, so a later push could change what gets installed"; exit 1 ;;
+          esac
+          CODE=$(curl -sSL -o candidate.apk -w '%{http_code}' "${{ inputs.apk_url }}" || true)
+          echo "candidate: HTTP $CODE from ${{ inputs.apk_url }}"
+          [ "$CODE" = "200" ] || { echo "FAIL: the candidate URL answered $CODE, so there is nothing to install"; exit 1; }
+          GOT=$(sha256sum candidate.apk | cut -d' ' -f1)
+          echo "candidate: $(stat -c%s candidate.apk) bytes sha256 $GOT"
+          WANT="${{ inputs.want_sha256 }}"
+          if [ -n "$WANT" ]; then
+            case "$GOT" in "$WANT"*) echo "PASS: the candidate is the build asked for ($WANT)" ;;
+              *) echo "FAIL: the candidate is $GOT, not $WANT"; exit 1 ;; esac
+          else
+            echo "COULD-NOT-RUN: no expected sha256 was passed, so the candidate's bytes are reported and not held to anything"
+          fi
+          BC=$(curl -sSL -o AlHayat-baseline.apk -w '%{http_code}' "${{ inputs.baseline_url }}" || true)
+          echo "baseline: HTTP $BC from ${{ inputs.baseline_url }}"
+          [ "$BC" = "200" ] || { echo "FAIL: the baseline URL answered $BC, so 'install over the existing build' has no existing build"; exit 1; }
+          echo "baseline: $(stat -c%s AlHayat-baseline.apk) bytes sha256 $(sha256sum AlHayat-baseline.apk | cut -d' ' -f1)"
+
+      - name: Install over the existing build, open cold, one room, full screen, same room, credit line
+        uses: ./.github/actions/android-emu
+        env:
+          EXPECT_VCODE: ${{ inputs.expect_vcode }}
+          EXPECT_VNAME: ${{ inputs.expect_vname }}
+          SETTLE_SECONDS: ${{ inputs.settle_seconds }}
+        with:
+          script: bash alhayat-android-gate/device.sh
+          api-level: '33'
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alhayat-android-device-evidence
+          path: ev
+          compression-level: 0
+          retention-days: 14

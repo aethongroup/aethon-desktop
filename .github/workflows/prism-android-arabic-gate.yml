@@ -75,6 +75,7 @@ jobs:
           CODE=$(printf '%s' "$CODE" | tr '[:upper:]' '[:lower:]')
           test -n "$CODE" || { echo "FAIL: no language could be read from locale $LOC"; exit 1; }
           echo "EXPECT_LANG=$CODE" >> "$GITHUB_ENV"
+          echo "DEVICE_LOCALE=${{ inputs.device_locale }}" >> "$GITHUB_ENV"
           echo "expecting language $CODE from locale $LOC"
 
       - name: Enable KVM
@@ -91,26 +92,14 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: |
-            set -e
-            python3 -m pip install --quiet websocket-client
-            echo "--- emulator api level $(adb shell getprop ro.build.version.sdk), requested locale ${{ inputs.device_locale }}"
-            adb root || true
-            sleep 3
-            adb shell "settings put system system_locales ${{ inputs.device_locale }}"
-            adb shell "setprop persist.sys.locale ${{ inputs.device_locale }}"
-            adb shell "setprop ctl.restart zygote" || true
-            sleep 25
-            echo "--- device locale now: $(adb shell getprop persist.sys.locale)"
-            adb install -r apk/*.apk
-            python3 tools/device/arabic_check.py | tee arabic.txt
-            grep -qF "VERDICT PASS [$EXPECT_LANG]" arabic.txt
-
+          script: bash tools/device/arabic_gate_run.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: prism-arabic-gate
-          path: arabic.txt
+          path: |
+            arabic.txt
+            legalrow.txt
 
           retention-days: 7
       - name: The keys the phone painted are asked, and none of them is still English

@@ -195,7 +195,7 @@ window.LUCIDTR["eu-ES"] = {
  "Sound is blocked. Tap the screen and try again": "Soinua blokeatuta dago. Sakatu pantaila eta saiatu berriro",
  "Download app": "Deskargatu aplikazioa",
  "Install app": "Instalatu aplikazioa",
- "Code Canvas": "Kode-oihana",
+ "Code Canvas": "Code Canvas",
  "Code": "Kodea",
  "Split": "Zatiketa",
  "Run": "Exekutatu",

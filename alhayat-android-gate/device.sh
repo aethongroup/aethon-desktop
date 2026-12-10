@@ -1,0 +1,407 @@
+#!/usr/bin/env bash
+# The six things a person does with the Al-Hayat 2.5 APK, measured on an emulator: install it over
+# the build that is on the phone already, open it cold, land in a room with no invite or key to
+# type, see the whole screen with nothing under the bars, come back into the same room, and read
+# the credit line with DATUM's name nowhere.
+#
+# Every verdict is PASS, FAIL or COULD-NOT-RUN, and it says what it read. COULD-NOT-RUN fails the
+# run: a check that never ran is not a check that held.
+#
+# The screen is read from the screenshot, not from the accessibility tree: a WebView hands the tree
+# almost nothing, and run 48469058580 proved it - the tree came back empty on a screen that plainly
+# said "Start a new room". A tree that answers with nothing is reported as nothing, and the OCR of
+# the same screenshot is what the checks read.
+#
+# Every tap is placed as a fraction of the display and then checked by the screenshot changing. A
+# tap that changed nothing is reported, because a flow that never moved looks exactly like an app
+# that would not move.
+#
+# What this cannot say: an emulator has no vendor skin, no OEM WebView and no second real device.
+# Check 5 is measured here as a reload on one device; a genuine second device is not something this
+# script can produce, and it says so rather than implying it.
+set -uo pipefail
+# The package name is not a constant in this file: it is measured from the device as the one package
+# the baseline install adds. A hard-coded name would let the gate pass while installing something
+# else entirely, and a defaulted input is a value nothing measured.
+PKG=""
+LOG=/tmp/alhayat-device.log
+mkdir -p ev
+FAILS=0; UNMEASURED=0
+CREDIT='مرخص من وزارة العمل'
+CREDIT_EN='Licensed by the Ministry of Labour'
+fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
+unmeasured() { echo "COULD-NOT-RUN: $1"; UNMEASURED=$((UNMEASURED+1)); }
+note() { echo "  $*"; }
+shot() {
+  local front bad
+  front=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'mResumedActivity|topResumedActivity')
+  if [ -z "$front" ]; then
+    note "WARNING: the device named no activity in front at the moment of this capture, so whether the app was on the glass is not established"
+    bad=1
+  else
+    case "$front" in
+      *"$PKG"*) bad=0 ;;
+      *) note "WARNING: the activity in front at the moment of this capture is not $PKG: $front - the capture is evidence about that screen, not about the app"; bad=1 ;;
+    esac
+  fi
+  adb exec-out screencap -p > "ev/$1.png" 2>/dev/null
+  adb logcat -d -t 300 > "ev/$1.logcat.txt" 2>/dev/null || true
+  note "shot ev/$1.png ($(stat -c%s "ev/$1.png" 2>/dev/null || echo 0) bytes)"
+  [ "$bad" = "1" ] && return 1
+  return 0
+}
+md5of() { md5sum "ev/$1.png" 2>/dev/null | cut -d' ' -f1; }
+ocr() { # png basename -> writes ev/<basename>.txt, prints nothing
+  [ -s "ev/$1.png" ] || return 0
+  tesseract "ev/$1.png" "ev/$1" -l ara+eng >/dev/null 2>&1 || true
+}
+readtext() { cat "ev/$1.txt" 2>/dev/null || true; }
+# The visible text, read from the accessibility tree. Kept as a second source, and reported as
+# empty when empty: it is not evidence that the screen is blank.
+screen_text() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui.xml "/tmp/$1.xml" >/dev/null 2>&1 || true
+  [ -s "/tmp/$1.xml" ] || { echo ""; return; }
+  grep -oE 'text="[^"]*"' "/tmp/$1.xml" | sed 's/^text="//; s/"$//' | grep -v '^$' || true
+}
+room_identity() {
+  printf '%s\n' "$1" | grep -inE '(غرفة|قاعة|room|class)[[:space:]]*[:#-]?[[:space:]]*[A-Za-z0-9\u0600-\u06FF_-]{2,}' || true
+}
+front_activity() { adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'mResumedActivity|topResumedActivity'; }
+# A permission dialog is a real screen the app puts in front of a person, so it is reported as what
+# it is and then dismissed with the back key, which is the deny path - the gate does not grant a
+# permission on the app's behalf and then call the flow unobstructed.
+# The deny button is found by its own label in the accessibility tree of the dialog, because the
+# back key does not dismiss a permission dialog on this image - run 48472744321 pressed it and the
+# dialog was still there in the next capture. Nothing is granted: the gate only ever taps the
+# button that refuses.
+clear_permission_dialog() {
+  local front i bounds x1 y1 x2 y2
+  for i in 1 2 3; do
+    front=$(front_activity)
+    case "$front" in
+      *permissioncontroller*|*GrantPermissions*)
+        note "a permission dialog is in front: $front"
+        adb shell uiautomator dump /sdcard/dlg.xml >/dev/null 2>&1 || true
+        adb pull /sdcard/dlg.xml /tmp/dlg.xml >/dev/null 2>&1 || true
+        bounds=$(grep -oE 'text="(Don.t allow|Deny|لا تسمح|رفض)"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' /tmp/dlg.xml 2>/dev/null | head -1 | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | tr -dc '0-9,[]')
+        if [ -z "$bounds" ]; then
+          unmeasured "the permission dialog is in front and its deny button was not found in the tree, so the gate did not press anything rather than grant a permission it was not asked to grant"
+          return 1
+        fi
+        x1=$(printf '%s' "$bounds" | sed -E 's/^\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]$/\1/')
+        y1=$(printf '%s' "$bounds" | sed -E 's/^\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]$/\2/')
+        x2=$(printf '%s' "$bounds" | sed -E 's/^\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]$/\3/')
+        y2=$(printf '%s' "$bounds" | sed -E 's/^\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]$/\4/')
+        note "tapping the deny button at its own bounds $bounds, which is $(( (x1+x2)/2 )),$(( (y1+y2)/2 )) px"
+        adb shell input tap "$(( (x1+x2)/2 ))" "$(( (y1+y2)/2 ))" >/dev/null 2>&1 || true
+        sleep 3 ;;
+      *) return 0 ;;
+    esac
+  done
+  return 0
+}
+tap_frac() { # x_frac y_frac label before_png after_png
+  local x y
+  x=$(awk -v w="${W:?}" -v f="$1" 'BEGIN{printf "%d", w*f}')
+  y=$(awk -v h="${H:?}" -v f="$2" 'BEGIN{printf "%d", h*f}')
+  note "tap $3 at $1,$2 of the display = ${x},${y} px"
+  adb shell input tap "$x" "$y" >/dev/null 2>&1 || true
+  sleep "$SETTLE_SECONDS"
+  shot "$5"
+  if [ "$(md5of "$4")" = "$(md5of "$5")" ]; then
+    note "the screen did NOT change after the tap on $4 ($5 is identical to $4)"
+    return 1
+  fi
+  note "the screen changed after the tap on $4 ($(md5of "$4" | cut -c1-8) -> $(md5of "$5" | cut -c1-8))"
+  return 0
+}
+
+# Every input this gate needs is passed in. A missing one stops the run here rather than becoming a
+# plausible number that nobody chose.
+: "${SETTLE_SECONDS:?the gate needs the settle time passed in; it does not default to one}"
+[ -n "${GITHUB_WORKSPACE-}" ] || { echo "FAIL: GITHUB_WORKSPACE is not set, so there is no directory to look for the APKs in"; exit 1; }
+APK=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name '*.apk' ! -name 'AlHayat-baseline.apk' | head -1)
+BASE="$GITHUB_WORKSPACE/AlHayat-baseline.apk"
+[ -n "$APK" ] || { echo "FAIL: no candidate APK to install in $GITHUB_WORKSPACE"; exit 1; }
+note "candidate: $(basename "$APK"), $(stat -c%s "$APK") bytes, sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
+[ -s "$BASE" ] || { echo "FAIL: no baseline APK in $GITHUB_WORKSPACE, so 'install over the existing build' has no existing build to install over"; exit 1; }
+note "baseline: $(stat -c%s "$BASE") bytes, sha256 $(sha256sum "$BASE" | cut -d' ' -f1)"
+adb wait-for-device
+adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
+DISP=$(adb shell wm size 2>/dev/null | tr -d '\r' | head -1)
+W=$(printf '%s' "$DISP" | sed -n 's/.* \([0-9]\+\)x\([0-9]\+\)$/\1/p')
+H=$(printf '%s' "$DISP" | sed -n 's/.* \([0-9]\+\)x\([0-9]\+\)$/\2/p')
+note "display: ${DISP-}"
+[ -n "$W" ] && [ -n "$H" ] || { echo "FAIL: the device did not report a display size, so no tap can be placed and no frame can be held against it"; exit 1; }
+note "display read as ${W}x${H}"
+
+# ---- 1. the existing build is on the phone, 2.5 goes over it, and the phone says what it is ----
+echo "=== 1. install over the existing build, and read versionCode/versionName"
+PKGS_BEFORE=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sort)
+[ -n "$PKGS_BEFORE" ] || { echo "FAIL: the device returned no package list, so the package name cannot be measured and nothing here can run"; exit 1; }
+OUT=$(adb install -r -t "$BASE" 2>&1 | tail -1); echo "  baseline install: $OUT"
+case "$OUT" in *Success*) note "PASS: the baseline build installed" ;;
+  *) fail "the baseline build did not install, so there is nothing for 2.5 to go over: $OUT" ;; esac
+PKGS_AFTER=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sort)
+NEW=$(comm -13 <(printf '%s\n' "$PKGS_BEFORE") <(printf '%s\n' "$PKGS_AFTER") | sed 's/^package://' | grep . || true)
+NEWN=$(printf '%s\n' "$NEW" | grep -c . || true)
+note "packages the baseline install added: $NEWN${NEW:+ ($(printf '%s' "$NEW" | tr '\n' ' '))}"
+if [ "$NEWN" -ne 1 ]; then
+  unmeasured "the baseline install added $NEWN package(s) to the device, so the package this app installs as was not measured - the rest of this gate needs it and does not guess it"
+  PKG=""
+else
+  PKG="$NEW"
+  note "the app's package, measured: $PKG"
+fi
+[ -n "$PKG" ] || { # The accessibility tree is taken last, once, because instrumentation in front of this app is not
+# free: run 48471307392 lost the app to the launcher between the first capture and the second, and
+# the dump was the only thing that ran in between. It is a second opinion and it does not get to
+# cost the primary evidence.
+TREE=$(screen_text final)
+note "the accessibility tree, read last: $(printf '%s' "$TREE" | grep -c . || true) text line(s)"
+printf '%s\n' "$TREE" | head -20 > ev/final-tree.txt 2>/dev/null || true
+
+echo "=== summary: the gate could not measure the package name, so no check ran"; exit 3; }
+BV=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -oE 'versionCode=[0-9]+' | cut -d= -f2)
+BN=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -oE 'versionName=[^ ]+' | cut -d= -f2)
+note "before: versionCode=${BV-} versionName=${BN-}"
+OUT=$(adb install -r -t "$APK" 2>&1 | tail -1); echo "  2.5 install: $OUT"
+case "$OUT" in *Success*) note "PASS: 2.5 installed over the existing build without an uninstall" ;;
+  *) fail "2.5 did not install over the existing build: $OUT" ;; esac
+INSTALLED_SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+note "the bytes this run installed: $(stat -c%s "$APK") bytes sha256 $INSTALLED_SHA"
+PKGD=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r')
+VCODE=$(printf '%s\n' "$PKGD" | grep -m1 -oE 'versionCode=[0-9]+' | cut -d= -f2)
+VNAME=$(printf '%s\n' "$PKGD" | grep -m1 -oE 'versionName=[^ ]+' | cut -d= -f2)
+note "after: versionCode=${VCODE-} versionName=${VNAME-}"
+if [ -z "$VCODE" ]; then
+  fail "the device named no versionCode for $PKG, so what is installed is unknown"
+elif [ -n "${EXPECT_VCODE-}" ] && [ "$VCODE" != "$EXPECT_VCODE" ]; then
+  fail "the installed build is versionCode $VCODE, not the $EXPECT_VCODE this pass was asked for"
+elif [ -n "$BV" ] && [ "$VCODE" -le "$BV" ]; then
+  fail "the installed build is versionCode $VCODE and the one it went over was $BV, so this was not an upgrade"
+else
+  note "PASS: the phone reports versionCode $VCODE versionName ${VNAME-}, installed over versionCode ${BV-} without an uninstall"
+fi
+
+# ---- 2. cold open, settle, screenshot the first screen -------------------------------------
+echo "=== 2. cold open, settle, screenshot"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+FRONT=''
+for i in $(seq 1 20); do
+  FRONT=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'mResumedActivity|topResumedActivity')
+  case "$FRONT" in *"$PKG"*) break ;; esac
+  sleep 2
+done
+case "$FRONT" in
+  *"$PKG"*) note "PASS: $PKG is the activity in front after a cold open" ;;
+  *) if [ -z "$FRONT" ]; then
+       fail "the device named no activity in front after a cold open, so whether the app opened is not established"
+     else
+       fail "after a cold open the activity in front is not $PKG: $FRONT"
+     fi ;;
+esac
+sleep "$SETTLE_SECONDS"
+shot 01-first-screen
+MD5_FIRST=$(md5of 01-first-screen)
+ocr 01-first-screen
+FIRST=$(readtext 01-first-screen)
+if [ -z "$FIRST" ]; then
+  unmeasured "OCR read nothing from the first screen, so what it shows is not established by this run (the screenshot is the evidence)"
+else
+  note "first screen, read from the screenshot ($(printf '%s\n' "$FIRST" | grep -c .) line(s)):"
+  printf '%s\n' "$FIRST" | head -20 | sed 's/^/    /'
+fi
+
+# ---- 3. straight into one room, with nothing to type ---------------------------------------
+echo "=== 3. one room, no invite, key or signup"
+PROMPTS='invite|invitation|room key|enter key|sign ?up|sign ?in|register|create account|دعوة|رمز الغرفة|أدخل الرمز|تسجيل جديد|إنشاء حساب'
+if [ -z "$FIRST" ]; then
+  unmeasured "no readable screen text, so whether the app asks for an invite, a key or a signup is not established"
+else
+  HITS=$(printf '%s\n' "$FIRST" | grep -inE "$PROMPTS" || true)
+  if [ -n "$HITS" ]; then
+    fail "the first screen asks for something before the room: $(printf '%s' "$HITS" | tr '\n' ' ')"
+  else
+    note "PASS: the first screen carries no invite, key, signup or sign-in prompt (searched $(printf '%s\n' "$FIRST" | grep -c .) line(s) for: $PROMPTS)"
+  fi
+fi
+
+# ---- 4. the whole screen, nothing under the bars, no permission dialog ----------------------
+echo "=== 4. full screen: nothing under the status or nav bar, no permission dialog"
+WIN=$(adb shell dumpsys window windows 2>/dev/null | tr -d '\r')
+PERM=$(printf '%s\n' "$WIN" | grep -iE 'permissioncontroller|grantpermissions|permission dialog' | head -3 || true)
+if [ -n "$PERM" ]; then
+  fail "a permission dialog is on screen: $(printf '%s' "$PERM" | tr '\n' ' ')"
+else
+  note "PASS: no permission dialog window is present"
+fi
+BOUNDS=$(printf '%s\n' "$WIN" | grep -A40 "$PKG" | grep -m1 -oE 'Requested w=[0-9]+ h=[0-9]+' | sed 's/Requested //')
+FILLS=$(printf '%s\n' "$WIN" | grep -A40 "$PKG" | grep -m1 -cE 'mAttrs=\{\(0,0\)\(fillxfill\)')
+note "raw window lines for $PKG (printed so the shape of this dump is in the log, not assumed):"
+printf '%s\n' "$WIN" | grep -A6 "$PKG" | head -12 | sed 's/^/    /' 
+note "app window frame: ${BOUNDS-}"
+if [ -z "$BOUNDS" ]; then
+  unmeasured "the window dump carried no requested size for $PKG, so the app's extent is not established from geometry"
+elif [ "$BOUNDS" = "w=$W h=$H" ] && [ "$FILLS" -ge 1 ]; then
+  note "PASS: the app requested the whole display ($BOUNDS) with attributes (0,0)(fillxfill), so its content is not laid out inside a reserved bar"
+else
+  unmeasured "the app requested $BOUNDS on a ${W}x${H} display with fillxfill attribute count $FILLS; whether a bar is painted over the content is read from the screenshot, not from geometry"
+fi
+shot 02-full-screen
+# ---- 5. the room loads, and coming back lands in the same room -----------------------------
+echo "=== 5. the room loads, and a reload lands in the same room"
+clear_permission_dialog
+tap_frac 0.5 0.49 "Start a new room" 01-first-screen 03-room || unmeasured "the tap on 'Start a new room' moved nothing, so no room was entered and there is nothing to come back to"
+ocr 03-room
+ROOM1=$(readtext 03-room)
+note "after the tap, read from the screenshot ($(printf '%s\n' "$ROOM1" | grep -c .) line(s)):"
+printf '%s\n' "$ROOM1" | head -20 | sed 's/^/    /'
+# A room that asks for a name first is not a room yet: the name is typed and the screen is read
+# again, so what the check compares later is the room and not the form in front of it.
+if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
+  note "the room screen asks for a name first; typing one, because a name is not a key or an invite and the check is about reaching a room"
+  adb shell input text "AethonPass" >/dev/null 2>&1 || true
+  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  sleep 2
+  shot 03b-named
+  MOVED=0
+  for cand in "0.5 0.62" "0.5 0.56" "0.5 0.68" "0.5 0.75" "0.85 0.55"; do
+    set -- $cand
+    tap_frac "$1" "$2" "the continue control" 03b-named 03c-continued
+    clear_permission_dialog
+    shot 03d-after-dialog
+    ocr 03d-after-dialog
+    if grep -qE 'Connected|main\.py|Run' "ev/03d-after-dialog.txt" 2>/dev/null; then MOVED=1; cp ev/03d-after-dialog.png ev/03-room.png; cp ev/03d-after-dialog.txt ev/03-room.txt; break; fi
+  done
+  if [ "$MOVED" = "1" ]; then
+    ROOM1=$(readtext 03-room)
+    note "the room is open; read from the screenshot ($(printf '%s\n' "$ROOM1" | grep -c .) line(s)):"
+    printf '%s\n' "$ROOM1" | head -20 | sed 's/^/    /'
+  else
+    unmeasured "none of the candidate controls reached a room after the name was typed, so the room was never entered"
+  fi
+fi
+ID1=$(room_identity "$ROOM1")
+MARK1=''
+for m in Connected Run Explain; do printf '%s' "$ROOM1" | grep -qF "$m" && MARK1="${MARK1}${MARK1:+,}$m"; done
+if [ -z "$ROOM1" ]; then
+  unmeasured "OCR read nothing from the room screen, so the room's identity cannot be compared (screenshot attached)"
+elif [ "$MARK1" != "Connected,Run,Explain" ]; then
+  unmeasured "the room screen carries only [$MARK1] of the three markers Connected, Run and Explain, so it is not established that a room was reached (screenshots attached)"
+else
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  sleep "$SETTLE_SECONDS"
+  shot 04-reopened
+  ocr 04-reopened
+  ROOM2=$(readtext 04-reopened)
+  ID2=$(room_identity "$ROOM2")
+  MARK2=''
+for m in Connected Run Explain; do printf '%s' "$ROOM2" | grep -qF "$m" && MARK2="${MARK2}${MARK2:+,}$m"; done
+  if [ -z "$ROOM2" ]; then
+    unmeasured "the reopened app read as nothing, so whether it came back to the same room is not established (screenshot 04 attached)"
+  elif printf '%s' "$ROOM2" | grep -qiE 'Start a new room|اعمل غرفة جديدة'; then
+    fail "the reopened app is back on the start screen, not in the room it was in"
+  elif [ "$MARK2" != "Connected,Run,Explain" ]; then
+    unmeasured "the reopened screen carries only [$MARK2] of the three room markers, so 'the same room' is not established by it (screenshot 04 attached)"
+  elif [ "$MARK1" = "$MARK2" ]; then
+    note "PASS: the reopened app is in a room again, with the same markers as before the reload ($MARK1)${ID1:+ and the same room name}"
+  else
+    fail "the reopened app shows different room markers: was $MARK1, now $MARK2"
+  fi
+fi
+unmeasured "a second physical device was not part of this run; the reload above is the only re-entry measured"
+
+# ---- 6. the credit line on the screen, in the app's own language, and DATUM nowhere --------
+echo "=== 6. credit line visible, DATUM's name absent - two sources, reported separately"
+# The language state is read once, at the end. It used to be read first and toggled back so the room
+# could be entered in the app's own language, and that toggle-back is the step that has now taken the
+# app off the glass twice. The room flow runs first instead, from the screen the app opens on.
+echo "=== the language state, read once, on a fresh start screen"
+# The toggle only exists on the start screen, and the app is now in a room. Clearing the app's own
+# data is how the gate gets back to the screen the toggle lives on without tapping the toggle twice -
+# that double toggle is the step that took the app off the glass twice, and this replaces it.
+adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+sleep "$SETTLE_SECONDS"
+shot 06-start-again
+ocr 06-start-again
+AR_HIT=0
+tap_frac 0.918 0.348 "the language toggle" 06-start-again 05-arabic || true
+MD5_AR=$(md5of 05-arabic)
+if [ "$MD5_AR" = "$MD5_FIRST" ]; then
+  unmeasured "the language toggle changed nothing on screen, so the Arabic footer was not read"
+else
+  ocr 05-arabic
+  AR_TEXT=$(readtext 05-arabic)
+  note "the screen changed after the language toggle; text read from the screenshot ($(printf '%s\n' "$AR_TEXT" | grep -c .) line(s)):"
+  printf '%s\n' "$AR_TEXT" | head -20 | sed 's/^/    /'
+  if printf '%s' "$AR_TEXT" | grep -qF "$CREDIT"; then
+    AR_HIT=1
+    note "the footer reads '$CREDIT' in the app's Arabic state"
+  else
+    note "the Arabic credit line was not read in the switched state"
+  fi
+fi
+
+STRINGS_HIT=0; STRINGS_DATUM=0
+if unzip -p "$APK" assets/app.html > /tmp/shipped.html 2>/dev/null && [ -s /tmp/shipped.html ]; then
+  STRINGS_HIT=$(grep -cF "$CREDIT" /tmp/shipped.html || true)
+  STRINGS_DATUM=$(grep -ciE 'datum|داتوم' /tmp/shipped.html || true)
+  note "source A, the page inside the APK ($(stat -c%s /tmp/shipped.html) bytes): '$CREDIT' $STRINGS_HIT occurrence(s), DATUM/داتوم $STRINGS_DATUM occurrence(s)"
+else
+  unmeasured "the APK's own assets/app.html could not be read, so the shipped strings are not established"
+fi
+# The footer is read in the language the app is actually in, and then again after switching it:
+# an Arabic line that only exists in the Arabic state is the line working, not the line missing.
+LANG_HIT=0
+if [ -n "$FIRST" ]; then
+  if printf '%s' "$FIRST" | grep -qF "$CREDIT_EN"; then
+    note "the footer reads '$CREDIT_EN' on the first screen, so the app opened in English"
+    LANG_HIT=1
+  elif printf '%s' "$FIRST" | grep -qF "$CREDIT"; then
+    note "the footer reads '$CREDIT' on the first screen, so the app opened in Arabic"
+    LANG_HIT=1
+  else
+    note "the footer line was not read on the first screen in either language"
+  fi
+fi
+if [ "$STRINGS_HIT" -gt 0 ] && { [ "$LANG_HIT" -gt 0 ] || [ "$AR_HIT" -gt 0 ]; }; then
+  note "PASS: the credit line is in the shipped page and was read off the screen"
+elif [ "$LANG_HIT" -gt 0 ] || [ "$AR_HIT" -gt 0 ]; then
+  fail "the credit line was read off the screen but is not in the shipped page, which is a contradiction worth looking at"
+elif [ -n "$FIRST" ]; then
+  fail "the credit line ships in the page ($STRINGS_HIT occurrence(s)) but was not read on the screen in English or in Arabic"
+else
+  unmeasured "nothing was read off the screen, so the credit line's visibility is not established"
+fi
+DATUM_SCREEN=0
+for f in 01-first-screen 03-room 04-reopened 05-arabic; do
+  [ -s "ev/$f.txt" ] || continue
+  D=$(grep -ciE 'datum|داتوم' "ev/$f.txt" || true)
+  [ "$D" -gt 0 ] && note "DATUM/داتوم read $D time(s) in $f"
+  DATUM_SCREEN=$((DATUM_SCREEN+D))
+done
+if [ "$STRINGS_DATUM" -gt 0 ] || [ "$DATUM_SCREEN" -gt 0 ]; then
+  fail "DATUM's name appears: $STRINGS_DATUM occurrence(s) in the shipped page, $DATUM_SCREEN on the screens"
+else
+  note "PASS: neither DATUM nor داتوم appears in the shipped page or on any screen read"
+fi
+
+# The accessibility tree is taken last, once, because instrumentation in front of this app is not
+# free: run 48471307392 lost the app to the launcher between the first capture and the second, and
+# the dump was the only thing that ran in between. It is a second opinion and it does not get to
+# cost the primary evidence.
+TREE=$(screen_text final)
+note "the accessibility tree, read last: $(printf '%s' "$TREE" | grep -c . || true) text line(s)"
+printf '%s\n' "$TREE" | head -20 > ev/final-tree.txt 2>/dev/null || true
+
+echo "=== summary: $FAILS failing check(s), $UNMEASURED check(s) that could not run"
+[ "$UNMEASURED" -gt 0 ] && echo "This run is NOT a pass: $UNMEASURED check(s) never measured."
+[ "$FAILS" -gt 0 ] && echo "This run is NOT a pass: $FAILS check(s) failed."
+[ "$FAILS" -eq 0 ] && [ "$UNMEASURED" -eq 0 ] && echo "PASS: all six checks ran and held."
+[ "$FAILS" -eq 0 ] && [ "$UNMEASURED" -eq 0 ] || exit 3

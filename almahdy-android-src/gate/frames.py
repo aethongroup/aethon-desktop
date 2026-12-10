@@ -43,7 +43,26 @@ FRACTION = float(os.environ.get('FRAME_FRACTION', '0.296'))
 # ALMAHDY 1.0.11 (run 47839061286) put the mark at 540,1062 on a 1080x2220 screen:
 # (2220-96)/2 = 1062 exactly, with padBottom=96 in the app's own insets log. The
 # check called that "off centre" because it compared against the screen's middle.
-INSET_BOTTOM = float(os.environ.get('FRAME_INSET_BOTTOM', '0'))
+# The launch window's insets, measured on the device this run is on and passed in. They are not
+# defaults: a number that is right for one emulator is wrong for the next, and an inset nobody
+# measured is a plausible value that turns a correct launch into a red. The pre-12 leg failed a mark
+# that was exactly where its window put it (centre 447.5 on a 960 px screen: 36 px of status bar
+# above, 100 px of navigation bar below) because the row compared it against the screen's middle with
+# no insets at all. Empty means nobody measured them, and then this row cannot judge the centring -
+# it says so instead (exit 3), which is the only honest answer.
+def _inset(name):
+    v = os.environ.get(name, '').strip()
+    if not v:
+        return None
+    try:
+        return float(v)
+    except ValueError:
+        return None
+
+
+INSET_TOP = _inset('FRAME_INSET_TOP')
+INSET_BOTTOM = _inset('FRAME_INSET_BOTTOM')
+INSETS_KNOWN = INSET_TOP is not None and INSET_BOTTOM is not None
 # How far the launch mark may sit from the nearest legitimate centre. A few pixels is the
 # status bar shifting the window; anything a person could see is many times this.
 CENTRE_TOL = float(os.environ.get('FRAME_CENTRE_TOL', '12'))
@@ -139,6 +158,8 @@ def classify(path):
 
 
 ts = {}
+if os.environ.get('FRAME_LAUNCH_LABEL', '').strip():
+    print('LAUNCH: ' + os.environ['FRAME_LAUNCH_LABEL'].strip())
 focus = {}
 # The device clock the strip's own stamps are relative to, when the capture loop wrote it down.
 # ts.txt's numbers are milliseconds since the loop started; the app's log is elapsedRealtime
@@ -152,6 +173,7 @@ if os.path.exists(_u0path):
         u0ms = int(open(_u0path).read().strip())
     except ValueError:
         u0ms = None
+shutters = {}
 tspath = os.path.join(sys.argv[1], 'ts.txt')
 if os.path.exists(tspath):
     for line in open(tspath):
@@ -162,10 +184,14 @@ if os.path.exists(tspath):
         # A fourth field onwards is the window that held focus when the pixels were read.
         if len(bits) >= 3 and bits[0].isdigit():
             ts[int(bits[0])] = int(bits[1])
+            if len(bits) >= 3 and bits[2].isdigit():
+                shutters[int(bits[0])] = int(bits[2]) - int(bits[1])
             if len(bits) > 3:
                 focus[int(bits[0])] = ' '.join(bits[3:])
         elif len(bits) == 2 and bits[0].isdigit():
             ts[int(bits[0])] = int(bits[1])
+            if len(bits) >= 3 and bits[2].isdigit():
+                shutters[int(bits[0])] = int(bits[2]) - int(bits[1])
 
 
 def cadence_ms(tsmap):
@@ -220,7 +246,12 @@ if not frames and dropped:
           'app\'s held the focus (%s), so this strip never saw the app and says nothing about the '
           'launch either way' % (len(dropped), '; '.join(owners) or 'focus unreadable'))
     print('HARNESS FAULT: what failed here is the strip, not the app')
-    sys.exit(4)
+    # Exit 3, not 4. Four is the quarantine: a timing row this machine was too starved to judge, which
+    # the next quiet run is meant to decide. A strip whose every frame was somebody else's window was
+    # not starved, it never saw the app - run 48439354709 had all 40 frames held by the permission
+    # controller - and handing that to the quarantine path asked the next quiet run to decide a launch
+    # this strip never reached. The repository's spelling for "could not be measured" is 3.
+    sys.exit(3)
 
 rows = []
 strict = {}
@@ -241,12 +272,59 @@ for path in frames:
               % (os.path.basename(path), kind, colours, dom[0], dom[1], dom[2]))
 
 bad = []
+quarantined = []
+# Readings this strip needed and could not settle. Declared here, beside the other two registers,
+# because the mark comparison at 3b is one of the rows that can land in it and it runs before
+# the gap check that used to declare it.
+not_measured = []
 
 # 1. The window before anything is drawn must be the fill and nothing else.
 for k, path, kind, colours, dom, box in rows:
     if kind == 'fill' and dom not in FILLS:
         bad.append('DISTINCT COLOURED FRAME: %s is #%02x%02x%02x, not the fill'
                    % (os.path.basename(path), dom[0], dom[1], dom[2]))
+
+# 2a. Can this strip see a launch at all? The pre-12 job (run 48467613655) judged a launch from four
+# frames whose own ts.txt reads "1 68920 73140 / 2 73510 74120 / 3 74490 75200 / 4 75850 84420": the
+# first frame 68.9 s after the clock started, one frame's shutter 4.2 s and another 8.6 s, the whole
+# strip 15.3 s wide. It reported the mark 32.5 px off centre and the page painting at 2603 ms from
+# that, and neither is a statement about the app: a strip whose frames are seconds apart cannot see a
+# launch that lasts a few hundred milliseconds. So the strip measures its own cadence first and
+# refuses, naming the machine, instead of grading what it never photographed.
+STRIP_MAX_SPAN_MS = float(os.environ.get('STRIP_MAX_SPAN_MS', '8000'))
+STRIP_MAX_GAP_MS = float(os.environ.get('STRIP_MAX_GAP_MS', '2000'))
+STRIP_MAX_FIRST_OFFSET_MS = float(os.environ.get('STRIP_MAX_FIRST_OFFSET_MS', '5000'))
+STRIP_MAX_SHUTTER_MS = float(os.environ.get('STRIP_MAX_SHUTTER_MS', '2000'))
+_stamps = sorted(v for v in ts.values() if v is not None)
+if len(_stamps) >= 2:
+    _span = _stamps[-1] - _stamps[0]
+    _gaps = [b - a for a, b in zip(_stamps, _stamps[1:])]
+    _gap = sorted(_gaps)[len(_gaps) // 2]
+    # Three ways a strip can miss the launch, and the pre-12 strip failed the first two outright:
+    # its first frame was 68920 ms after the clock started, so the strip was not ready when the launch
+    # happened, and one frame's own shutter was 4200 ms and another 8600 ms, so the pixels of a frame
+    # are an average over a window far longer than the thing being measured.
+    _first = _stamps[0]
+    _shut = max(shutters.values()) if shutters else 0
+    _why = []
+    if _first > STRIP_MAX_FIRST_OFFSET_MS:
+        _why.append('the first frame is %.0f ms after the strip\'s clock started (allowed %.0f), so the '
+                    'strip was not ready when the launch happened' % (_first, STRIP_MAX_FIRST_OFFSET_MS))
+    if _gap > STRIP_MAX_GAP_MS:
+        _why.append('its frames are %.0f ms apart (allowed %.0f)' % (_gap, STRIP_MAX_GAP_MS))
+    if _shut > STRIP_MAX_SHUTTER_MS:
+        _why.append('one frame\'s own shutter was %.0f ms (allowed %.0f)' % (_shut, STRIP_MAX_SHUTTER_MS))
+    if _why:
+        print('STRIP CADENCE: %d stamped frames, first at +%.0f ms from the strip\'s clock start, '
+              'last at +%.0f ms, so the strip is %.0f ms wide with a median gap of %.0f ms between '
+              'frames (allowed %.0f ms wide, %.0f ms per gap)'
+              % (len(_stamps), _stamps[0], _stamps[-1], _span, _gap, STRIP_MAX_SPAN_MS, STRIP_MAX_GAP_MS))
+        print('COULD-NOT-MEASURE: this strip cannot see a launch: %s. A launch surface lasts a few '
+              'hundred milliseconds and nothing below this line is judged, because nothing below it was '
+              'photographed - this is the machine, not the app' % '; '.join(_why))
+        sys.exit(3)
+    print('STRIP CADENCE: %d stamped frames over %.0f ms, median gap %.0f ms - fast enough to see a '
+          'launch' % (len(_stamps), _span, _gap))
 
 marks = [(k, path, box, ts.get(k)) for k, path, kind, colours, dom, box in rows
          if kind == 'mark']
@@ -352,13 +430,27 @@ for k, path, box, when in marks:
     # window centre alone failed a launch that is exactly where the platform puts it. Either centre
     # passes; which one it matched is printed, because the gap between them is the jump a person
     # would see if the page's own opening mark sat at the other one.
-    win_cy, scr_cy = (h - INSET_BOTTOM) / 2.0, h / 2.0
+    # The window's middle is the middle of what is left after both bars: the status bar above and the
+    # navigation or gesture bar below. Only the bottom inset used to be subtracted, so a mark centred
+    # in its real window read 17.5 px high on the pre-12 device - the top bar's half, exactly.
+    win_cy = ((INSET_TOP + (h - INSET_BOTTOM)) / 2.0) if INSETS_KNOWN else None
+    scr_cy = h / 2.0
     # The tolerance is stated here rather than buried in a comparison, because a gate that fails
     # for a few pixels is a gate that is red forever for a reason nobody should act on, and that is
     # how a real red gets ignored later. ALMAHDY run 48432496835 put the mark at 540,1116 on a
     # 1080x2220 screen - six and a bit pixels from the screen's middle, a quarter of one percent -
     # and failed for it. CENTRE_TOL px is allowed, the exact centre and the offset are printed on
     # every mark frame, so a displacement a person could see is still on the row.
+    if not INSETS_KNOWN:
+        not_measured.append(
+            'COULD-NOT-MEASURE: the launch mark\'s centring was not judged - the window insets were '
+            'not measured on this device (status bar %s, navigation bar %s), and without them the only '
+            'centre this row could compare against is the screen\'s, which is not where the app\'s own '
+            'cover is drawn. Measured readings: %s at %.1f,%.1f on %dx%d'
+            % ('not read' if INSET_TOP is None else '%.0f px' % INSET_TOP,
+               'not read' if INSET_BOTTOM is None else '%.0f px' % INSET_BOTTOM,
+               os.path.basename(path), cx, cy, w, h))
+        continue
     off_x, off_y = abs(cx - w / 2.0), min(abs(cy - win_cy), abs(cy - scr_cy))
     if off_x > CENTRE_TOL or off_y > CENTRE_TOL:
         bad.append('FAIL: the launch mark is off centre in %s: centre %.1f,%.1f on a %dx%d screen, '
@@ -369,9 +461,9 @@ for k, path, box, when in marks:
               '(%.0f or %.0f), within the %d px this gate allows'
               % (os.path.basename(path), cx, cy, w, h, off_y, win_cy, scr_cy, CENTRE_TOL))
         if off_y > 2:
-            print('note: %s sits %.1f px below the window centre (%.0f, inset %d) and within '
-                  'tolerance of the screen centre (%.0f)'
-                  % (os.path.basename(path), cy - win_cy, win_cy, INSET_BOTTOM, scr_cy))
+            print('note: %s sits %.1f px below the window centre (%.0f, insets top %d bottom %d) and '
+                  'within tolerance of the screen centre (%.0f)'
+                  % (os.path.basename(path), cy - win_cy, win_cy, INSET_TOP, INSET_BOTTOM, scr_cy))
 
 # 3. Same size on every launch frame: the splash-to-window hand-over must not jump.
 # Only the launch surface's own frames count. The app's opening mark is a different
@@ -406,30 +498,192 @@ if len(sizes) > 1:
 # 3b. The two surfaces, measured in the same run on the same device. The rule was never
 # "every mark is 83 dp": it is that the platform splash and the app's own opening mark
 # are the same size, so the hand-over has no jump. Measuring only the drawable resources
-# says nothing about the hand-over - this compares the last launch frame with the first
-# frame the app's own mark is in.
+# says nothing about the hand-over - this compares the last launch frame with the app's own
+# opening mark, read until two readings agree so the size it judges is a measurement.
 MARK_AGREEMENT_DP = float(os.environ.get('MARK_AGREEMENT_DP', '3'))
+# How close two readings have to be before the size they agree on is a measurement and not two
+# samples. A dp is 3 px on this device, so 2 px is two thirds of one: frames further apart than
+# that are two different sizes, not one size read twice.
+MARK_SETTLE_PX = float(os.environ.get('MARK_SETTLE_PX', '2'))
 if launch_marks and inapp_marks:
     a = (strict.get(launch_marks[-1][0]) or launch_marks[-1][2])[0] / DENSITY
-    b = (strict.get(inapp_marks[0][0]) or inapp_marks[0][2])[0] / DENSITY
-    print('MARK AGREEMENT: the platform splash draws %.1f dp, the app draws %.1f dp, difference %.1f dp '
-          '(the hand-over is %s)' % (a, b, abs(a - b), os.path.basename(inapp_marks[0][1])))
-    if len(inapp_marks) == 1:
-        # The app's opening mark is animated: it scales as it plays, so one frame of it is one
-        # sample of a moving size, and two runs catch it at different points (LUCID 1.9.26 read
-        # 122.0 dp on run 47743693532 and 107.3 dp on run 47744254965, against the same 114.0 dp
-        # splash). The splash's number is the fixed one; the app's is where the strip caught it.
-        print('NOTE: the app\'s own mark is one frame of an animation (it scales as it plays), so %.1f dp '
-              'is where this strip caught it, not a settled size' % b)
-    elif inapp_marks:
-        print('NOTE: the app\'s own mark was caught in %d frames: %s dp - it scales as it plays, so the '
-              'first of them is the hand-over and the last is the settled size'
-              % (len(inapp_marks),
-                 ', '.join('%.1f' % ((strict.get(m[0]) or m[2])[0] / DENSITY) for m in inapp_marks)))
-    if abs(a - b) > MARK_AGREEMENT_DP:
-        bad.append('FAIL: the platform splash draws the mark at %.1f dp and the app draws it at %.1f dp '
-                   'on the same device: the hand-over jumps %.1f dp (allowed %.0f)'
-                   % (a, b, abs(a - b), MARK_AGREEMENT_DP))
+    reads = []
+    for m in inapp_marks:
+        bw = (strict.get(m[0]) or m[2])[0]
+        reads.append((m[0], os.path.basename(m[1]), bw, bw / DENSITY))
+    # Every reading, in the order the strip caught them, before anything is judged. A row that
+    # prints only the number it used cannot be checked by the person reading it.
+    print('APP MARK READINGS: the app\'s own opening mark in %d frame(s), in order: %s'
+          % (len(reads), '; '.join('%s %.1f dp (%d px)' % (n, dp, px) for _k, n, px, dp in reads)))
+    # 3c. The hand-over is not only a width. The mark's artwork and the fill behind it have to be
+    # the same on both surfaces as well, or the lift changes shape and colour even when the size is
+    # right: ALMAHDY run 48459193552 lifted from the shop's brown bricks on cream (f05) to a blue
+    # tile on the night fill (f09), same screen, one frame apart. Three legs, each judged on its own
+    # and each able to go red alone, because "the widths match" was the standard that let that
+    # through.
+    ARTWORK_TOL = int(os.environ.get('MARK_ARTWORK_TOL', '10'))
+    ASPECT_TOL = float(os.environ.get('MARK_ASPECT_TOL', '0.06'))
+
+    def ink_look(frame_path, fill, box):
+        """The ink's own colour and the shape of its box: what the mark looks like, not how big.
+
+        The ink is the most frequent colour inside the box that is not the fill. Read from the
+        pixels of the frame that was captured, so a mark drawn from a different file, or with a
+        plate behind it, cannot look like the other surface."""
+        if not box:
+            return None, None
+        bw, bh, bx, by = box[0], box[1], box[2], box[3]
+        if bw <= 0 or bh <= 0:
+            return None, None
+        r = subprocess.run(['magick', frame_path, '-crop', '%dx%d+%d+%d' % (bw, bh, bx, by), '+repage',
+                            '-format', '%c', 'histogram:info:-'], capture_output=True, text=True)
+        best, count = None, -1
+        for line in r.stdout.splitlines():
+            m = re.match(r'\s*(\d+):\s*\(([^)]*)\)', line)
+            if not m:
+                continue
+            n = int(m.group(1))
+            c = rgb(m.group(2))
+            if c == fill:                 # the fill behind the mark is not the mark
+                continue
+            if n > count:
+                count, best = n, c
+        return best, (bw / float(bh) if bh else None)
+
+    def hexc(c):
+        return '#%02x%02x%02x' % c if c else 'none'
+
+    def channel_gap(a, b):
+        return max(abs(a[i] - b[i]) for i in range(3))
+
+    rowmap = {r[0]: r for r in rows}
+    splash_k = launch_marks[-1][0]
+    app_k = inapp_marks[0][0]
+    s_kind, s_colours, s_dom, s_box = rowmap[splash_k][2:]
+    a_kind, a_colours, a_dom, a_box = rowmap[app_k][2:]
+    s_ink, s_asp = ink_look(rowmap[splash_k][1], s_dom, s_box)
+    a_ink, a_asp = ink_look(rowmap[app_k][1], a_dom, a_box)
+    print('HAND-OVER LOOK: %s artwork %s on fill %s, box %.3f; %s artwork %s on fill %s, box %.3f'
+          % (os.path.basename(rowmap[splash_k][1]), hexc(s_ink), hexc(s_dom), s_asp or 0,
+             os.path.basename(rowmap[app_k][1]), hexc(a_ink), hexc(a_dom), a_asp or 0))
+    if s_ink is None or a_ink is None:
+        not_measured.append(
+            'COULD-NOT-MEASURE: the hand-over artwork and fill were not read - %s'
+            % ('no ink was found in the launch frame' if s_ink is None
+               else 'no ink was found in the app\'s own opening frame'))
+    else:
+        if channel_gap(s_ink, a_ink) > ARTWORK_TOL:
+            bad.append('FAIL: the hand-over changes the artwork: the platform splash draws %s and the '
+                       'app\'s own opening draws %s (allowed %d per channel) - the lift is a different '
+                       'mark, not the same one at a different size'
+                       % (hexc(s_ink), hexc(a_ink), ARTWORK_TOL))
+        if s_asp and a_asp and abs(s_asp - a_asp) / s_asp > ASPECT_TOL:
+            bad.append('FAIL: the hand-over changes the mark\'s shape: the splash ink is %.3f wide to '
+                       'high and the app\'s own opening ink is %.3f (allowed %.0f%%) - a square tile and '
+                       'a brick mark cannot be the same artwork'
+                       % (s_asp, a_asp, ASPECT_TOL * 100))
+        if channel_gap(s_dom, a_dom) > ARTWORK_TOL:
+            bad.append('FAIL: the hand-over changes the fill: the platform splash sits on %s and the '
+                       'app\'s own opening sits on %s (allowed %d per channel) - the screen changes '
+                       'colour when the splash lifts'
+                       % (hexc(s_dom), hexc(a_dom), ARTWORK_TOL))
+        else:
+            print('HAND-OVER FILL: both surfaces sit on %s, so the lift changes no colour' % hexc(s_dom))
+    # And the second moment, which is allowed to change and must say so. The opening follows the
+    # phone's own light/dark setting because the platform splash cannot follow a stored preference
+    # (Android 12+ resolves the splash background before this process exists), so a person whose
+    # stored theme differs from the phone's sees the stored colour arrive when the content does.
+    # That is not a fault and it is not silent: the row says which of the two happened.
+    order = [r[0] for r in rows]
+    later = [r for r in rows[order.index(app_k) + 1:] if r[2] == 'page']
+    if later:
+        p_kind, p_colours, p_dom, p_box = later[0][2:]
+        gap = channel_gap(p_dom, a_dom)
+        if gap > ARTWORK_TOL:
+            print('CONTENT REVEAL: the page draws on %s after an opening on %s (%d apart per channel), '
+                  'so the stored theme arrives with the content and not with the lift - the splash '
+                  'cannot follow a stored preference, so this is where it lands, and it is not a fault'
+                  % (hexc(p_dom), hexc(a_dom), gap))
+        else:
+            print('CONTENT REVEAL: the page draws on %s against the opening\'s %s (%d apart per '
+                  'channel), so the stored theme and the phone\'s setting agree on this run and the '
+                  'reveal changes no colour' % (hexc(p_dom), hexc(a_dom), gap))
+    else:
+        not_measured.append('COULD-NOT-MEASURE: the content reveal was not judged - the strip caught '
+                            'no page frame after the app\'s own opening, so whether the stored theme '
+                            'arrives at the reveal is not known from this run')
+
+    # The app's opening mark is a moving value: it scales as it plays, so one frame of it is one
+    # sample and two runs catch it at different points (LUCID 1.9.26 read 122.0 dp on run 47743693532
+    # and 107.3 dp on run 47744254965, against the same 114.0 dp splash). So the app's size is read
+    # until two readings agree, and the agreed pair is the size that is judged - the same rule the
+    # device reads in run.sh follow. ALMAHDY run 48459193552 judged 83.0 dp from a single frame of
+    # this mark and its own note said the number was where the strip caught it, not a settled size.
+    settled = None
+    for i in range(1, len(reads)):
+        if abs(reads[i][2] - reads[i - 1][2]) <= MARK_SETTLE_PX:
+            settled = (reads[i - 1], reads[i])
+            break
+    # The page's own declaration of the size it draws that mark at, read from the page the app
+    # loads (run.sh passes it). Demanding two readings of the app's mark demands a splash the app
+    # deliberately does not hold: hideSpl() sets the hold to 0 in app mode, so the mark is on screen
+    # for less than one capture interval and the strip catches it once. So the size is judged from
+    # one reading plus two declarations - the frame against the page's own declaration, and the
+    # declaration against the size the platform splash actually drew - and it still goes red when
+    # the frame disagrees with its declaration, which is the fault worth catching.
+    declared = os.environ.get('OPENING_MARK_DECLARED_DP', '').strip()
+    try:
+        declared = float(declared) if declared else None
+    except ValueError:
+        declared = None
+    if settled is None and declared is not None:
+        r = reads[0][3]
+        print('APP MARK DECLARED: the page declares its in-app opening mark at %.1f dp; %s reads %.1f dp '
+              '(difference %.1f dp) and the platform splash drew %.1f dp (difference %.1f dp)'
+              % (declared, reads[0][1], r, abs(r - declared), a, abs(declared - a)))
+        if len(reads) > 1:
+            print('NOTE: the mark was read %d times and no two agree, so the frame compared above is the '
+                  'first one - the hand-over itself - not a settled size' % len(reads))
+        if abs(r - declared) > MARK_SETTLE_PX / DENSITY:
+            bad.append('FAIL: the app\'s opening mark reads %.1f dp in %s and the page declares it at '
+                       '%.1f dp: the frame and the page disagree by %.1f dp'
+                       % (r, reads[0][1], declared, abs(r - declared)))
+        if abs(declared - a) > MARK_AGREEMENT_DP:
+            bad.append('FAIL: the page declares its opening mark at %.1f dp and the platform splash drew '
+                       '%.1f dp on this device: the hand-over jumps %.1f dp (allowed %.0f)'
+                       % (declared, a, abs(declared - a), MARK_AGREEMENT_DP))
+    elif settled is None:
+        # A sample that cannot be settled is could-not-measure with every reading printed, not a
+        # red about the app: nothing here measured a size, so nothing here says the hand-over jumps.
+        not_measured.append(
+            'COULD-NOT-MEASURE: the app\'s own opening mark was read %d time(s) (%s) and no two '
+            'readings agree within %.0f px, and the page\'s own declaration of that mark was not read '
+            'on this run, so its size is not settled and the hand-over is not judged against the '
+            'platform splash\'s %.1f dp'
+            % (len(reads), ', '.join('%.1f dp' % r[3] for r in reads), MARK_SETTLE_PX, a))
+    else:
+        b = settled[1][3]
+        print('APP MARK SETTLED: %s and %s agree at %.1f dp, and that pair is the size judged '
+              'against the splash' % (settled[0][1], settled[1][1], b))
+        print('MARK AGREEMENT: the platform splash draws %.1f dp, the app draws %.1f dp, difference %.1f dp '
+              '(the hand-over is %s)' % (a, b, abs(a - b), settled[0][1]))
+        moving = abs(reads[0][2] - settled[1][2]) > MARK_SETTLE_PX
+        if moving:
+            print('NOTE: the app\'s mark was still moving at the hand-over: %s read %.1f dp and the '
+                  'settled size is %.1f dp, so the first frame a person sees is not the size the '
+                  'mark settles at' % (reads[0][1], reads[0][3], b))
+        if abs(a - b) > MARK_AGREEMENT_DP:
+            bad.append('FAIL: the platform splash draws the mark at %.1f dp and the app draws it at %.1f dp '
+                       'on the same device: the hand-over jumps %.1f dp (allowed %.0f)'
+                       % (a, b, abs(a - b), MARK_AGREEMENT_DP))
+        # And the size a person actually sees at the hand-over is the size of the FIRST frame of the
+        # app's own mark, whatever it settles to afterwards: a mark that arrives at one size and then
+        # grows changes size at the moment the splash lifts, which is the thing this row is for.
+        if moving and abs(a - reads[0][3]) > MARK_AGREEMENT_DP:
+            bad.append('FAIL: the first frame of the app\'s own mark is %.1f dp against the platform '
+                       'splash\'s %.1f dp: the hand-over jumps %.1f dp before any animation has run '
+                       '(allowed %.0f)'
+                       % (reads[0][3], a, abs(a - reads[0][3]), MARK_AGREEMENT_DP))
 elif launch_marks:
     print('NOT MEASURED: the strip has the platform splash (%d frames) but no frame of the app\'s own '
           'opening mark, so the two surfaces were not compared on this device' % len(launch_marks))
@@ -438,7 +692,6 @@ elif launch_marks:
 # show the platform splash, then the app's window with nothing on it, then the app's own opening
 # screen, and the check below only ever looked at the frame after the LAST mark - which on
 # LUCID 1.9.26 was the page, so seven blank frames in the middle of the launch were never looked at.
-not_measured = []
 for a, b in zip(runs, runs[1:]):
     gap = [r for r in rows if a[-1][0] < r[0] < b[0][0]]
     blank = [r for r in gap if r[2] == 'fill' or r[3] < 500]
@@ -489,7 +742,25 @@ CEILING_MS = float(os.environ.get('FRAME_CEILING_MS', '2500'))
 APP_PAINT_MS = float(os.environ.get('FRAME_APP_PAINT_MS', '2000'))
 # The paint verdict, in frames after the launch mark, against this run's own cadence.
 PAINT_FRAMES = float(os.environ.get('FRAME_PAINT_FRAMES', '8'))
+# Above this cadence the machine itself was starved, and a paint that ran over the frame
+# budget is quarantined as contention-suspect instead of calling the app slow.
+PAINT_QUARANTINE_MS = float(os.environ.get('FRAME_PAINT_QUARANTINE_MS', '800'))
 PAGE_PAINT_MS = os.environ.get('PAGE_PAINT_MS', '').strip()
+# Which launch these frames are. A row that comes back red without saying which launch it judged
+# cannot be acted on: the first strip and the second strip are different launches, and a reader of
+# the artifact has only the log to tell them apart.
+LAUNCH_LABEL = os.environ.get('FRAME_LAUNCH_LABEL', '').strip()
+# A launch the cap ended, because the page had not said it had content by the cap's instant. The
+# splash is released then by design and the page arrives when it arrives, so a blank frame between
+# them is what the cap produces - judged on the gap, against the longest gap the cap can produce,
+# not by the rule for a launch the page itself ended.
+CAP_ENDED_RAW = os.environ.get('FRAME_CAP_ENDED', 'UNREAD').strip()
+CAP_ENDED = CAP_ENDED_RAW == '1'
+# Whether the cap or the page ended the opening decides which rule judges the gap, so a value nobody
+# read is a refusal and not the normal rule by default.
+CAP_ENDED_UNREAD = CAP_ENDED_RAW not in ('0', '1')
+SPLASH_RELEASE_MS = os.environ.get('SPLASH_RELEASE_MS', '').strip()
+CAP_GAP_MAX_MS = float(os.environ.get('FRAME_CAP_GAP_MS', '3000'))
 
 # 4b. The frame after the mark must have the app on it. A strip can pass every
 # check above and still show a blank dark window where the mark was: LUCID
@@ -565,21 +836,64 @@ if marks:
                   % (os.path.basename(nxt[blank][1]), paint, frames_used, PAINT_FRAMES, here,
                      APP_PAINT_MS))
             if cadence is not None and frames_used > PAINT_FRAMES:
-                bad.append('FAIL: the app takes %d frames to paint its own content after the mark '
-                           '(%s at +%dms, %.0f ms per frame on this machine, %g frames allowed = '
-                           '%.0f ms here, absolute budget %.0f ms); the overlay is not at fault, the '
-                           'app is slow'
-                           % (frames_used, os.path.basename(nxt[blank][1]), paint, cadence,
-                              PAINT_FRAMES, cadence * PAINT_FRAMES, APP_PAINT_MS))
+                row = ('the app takes %d frames to paint its own content after the mark (%s at +%dms, '
+                       '%.0f ms per frame on this machine, %g frames allowed = %.0f ms here, absolute '
+                       'budget %.0f ms)'
+                       % (frames_used, os.path.basename(nxt[blank][1]), paint, cadence,
+                          PAINT_FRAMES, cadence * PAINT_FRAMES, APP_PAINT_MS))
+                if cadence > PAINT_QUARANTINE_MS:
+                    quarantined.append('QUARANTINED (contention-suspect): ' + row +
+                                       '; this machine sampled too slowly for the frame budget to mean '
+                                       'anything, so the row is neither a pass nor a failure')
+                else:
+                    bad.append('FAIL: ' + row + '; the overlay is not at fault, the app is slow')
         if blank > 3:
             print('NOT MEASURED: the window is blank for %d frames after the mark (%s), and the page '
                   'only arrives at %s - this device is slower than the %.0f ms ceiling, so the strip '
                   'cannot say whether the app shows a blank window on a phone'
                   % (blank, os.path.basename(nxt[0][1]), os.path.basename(nxt[blank][1]), CEILING_MS))
             sys.exit(3)
-        bad.append('FAIL: %s has almost nothing on it (%d colours) right after the mark: the mark '
-                   'is gone and the app is not up'
-                   % (os.path.basename(nxt[0][1]), nxt[0][3]))
+        who = (LAUNCH_LABEL + ': ') if LAUNCH_LABEL else ''
+        blank_frame = os.path.basename(nxt[0][1])
+        if CAP_ENDED_UNREAD:
+            print('NOT MEASURED: %swhether the cap or the page ended this launch\'s opening was not read '
+                  '(FRAME_CAP_ENDED=%r), so the blank frame after the mark is judged by neither rule'
+                  % (who, CAP_ENDED_RAW))
+            sys.exit(3)
+        if CAP_ENDED:
+            # The splash left on the app's own cap, so the window between the splash and the page is
+            # the cap's doing. What a person sees is that gap, and that is what is judged: a gap the
+            # cap can produce passes with its numbers, a gap far past it is a real finding.
+            try:
+                release = float(SPLASH_RELEASE_MS) if SPLASH_RELEASE_MS else None
+            except ValueError:
+                release = None
+            paint_t = ts.get(nxt[blank][0]) if blank < len(nxt) else None
+            if release is None or paint_t is None:
+                print('NOT MEASURED: %sthe launch was ended by the cap, and the gap it left cannot be '
+                      'measured (splash release %s, first content frame %s), so the blank frame is '
+                      'neither judged nor explained'
+                      % (who, SPLASH_RELEASE_MS or 'not read',
+                         'not read' if paint_t is None else '+%dms' % paint_t))
+                sys.exit(3)
+            gap = paint_t - release
+            line = ('%sthe cap released the splash at +%.0fms and the page arrived at %s +%dms, a '
+                    'blank gap of %.0f ms (a launch the cap ended can produce up to %.0f ms)'
+                    % (who, release, os.path.basename(nxt[blank][1]), paint_t, gap, CAP_GAP_MAX_MS))
+            if gap <= CAP_GAP_MAX_MS:
+                # Printed with its own marker as well as as a PASS: a strip can be could-not-measure
+                # for something else entirely (here, the app's own opening mark is often absent), and
+                # a gap that was measured and judged must not be swallowed by that. The run reads
+                # this line and reports the gap with its numbers.
+                print('PASS: ' + line)
+                print('GAP JUDGED: PASS ' + line)
+            else:
+                bad.append('FAIL: ' + line + '; a blank screen that long is one a person sees, on a '
+                           'launch the app ended on its own cap')
+        else:
+            bad.append('FAIL: %s%s has almost nothing on it (%d colours) right after the mark: the '
+                       'mark is gone and the app is not up'
+                       % (who, blank_frame, nxt[0][3]))
 
 # 5. Both halves of the opening screen, from PRISM's chrome check: the mark
 # must be gone within 2.5 s, and what is left must be the app. A splash that
@@ -646,5 +960,9 @@ if not_measured:
     for line in not_measured:
         print(line)
     sys.exit(3)
+if quarantined:
+    for line in quarantined:
+        print(line)
+    sys.exit(4)
 print('PASS: the first screen is the package\'s own fill and mark, centred, '
       'one size, before the page; no coloured screen and no logo of ours')

@@ -9,8 +9,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # No version here. This job builds the payload the tree carries, and the version it asserts
+          # further down is read from that payload. A literal here was 1.0.13 while the payload was
+          # 1.0.18, so the job could not pass whatever else was true - the same shape as a hand-kept
+          # versioncode floor: correct on the day it was written, then silently wrong.
           - p: FORGE
-            ver: 1.0.13
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -18,6 +21,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: The source still holds what the language and privacy work established
+        # The gate that runs on every push lives in workflow-hygiene; this repeats it here because this
+        # is the job that turns the tree into an installer. A build that would ship the retired domain
+        # or the old privacy claim stops before it spends forty minutes on it.
+        shell: bash
+        run: node tools/release/forge-desk-source-gate.mjs
       - name: Build the real installer (payload)
         shell: bash
         run: |
@@ -25,7 +34,7 @@ jobs:
           mkdir -p work
           cp -r forge-desk-src/. work/
           (cd work && npm install)
-          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));const want='${{ matrix.ver }}';if(j.version!==want){console.error('FAIL: this workflow builds '+want+' but the payload it copies is '+j.version+'. No version is written over the package any more: bump the payload first, or build the version it carries.');process.exit(1)};j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const fs=require('fs');const f='work/package.json';const j=JSON.parse(fs.readFileSync(f,'utf8'));j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@datumhq.pages.dev'};j.build.linux.maintainer='DATUM <hello@datumhq.pages.dev>';fs.writeFileSync(f,JSON.stringify(j,null,2));if(!j.version){console.error('FAIL: the payload carries no version, so this build has nothing to assert against');process.exit(1)};fs.writeFileSync('payload-version.txt','payload_version='+j.version+'\n');console.log('payload version: '+j.version)"
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'FORGE',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\\s+/g,' '))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe work/dist/*.AppImage dist/*.exe dist/*.AppImage 2>/dev/null | head -1)"
           ls -l work/dist
@@ -144,7 +153,9 @@ jobs:
             Write-Host "READBACK windows-installed-run$i app=$ver web_index_md5=$md5 datum_files=$datum $ub"
             python visible_check.py rb$i/app
             if ($LASTEXITCODE -ne 0) { throw "visible AETHON in installed web" }
-            if ($ver -ne "${{ matrix.ver }}") { throw "installed app version is $ver" }
+            $wantVer = ((Get-Content payload-version.txt | Where-Object { $_ -match '^payload_version=' }) -replace '^payload_version=','').Trim()
+            if (-not $wantVer) { throw "payload-version.txt carries no payload_version, so this check has nothing to compare the installed version against" }
+            if ($ver -ne $wantVer) { throw "installed app version is $ver but the payload this build packaged is $wantVer" }
             $want = ((Get-Content web-taken.txt | Where-Object { $_ -match '^index_md5=' }) -replace '^index_md5=','').Trim()
             if ($md5 -ne $want) { throw "installed web is not what this build packaged: got $md5 want $want" }
             if ($datum -lt 1) { throw "installed web does not say DATUM" }
@@ -218,6 +229,7 @@ jobs:
           path: |
             FORGE-Setup.exe
             web-taken.txt
+            payload-version.txt
           compression-level: 0
 
           retention-days: 7

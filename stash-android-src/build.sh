@@ -24,7 +24,9 @@ JDK=$(ls -d "$HOME"/sdk/jdk-17* 2>/dev/null | head -1 || true)
 export JAVA_HOME="$JDK"
 export PATH="$JAVA_HOME/bin:$PATH"
 SDK=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/sdk/android-sdk}}
-BT=$(ls -d "$SDK"/build-tools/34.* 2>/dev/null | sort -V | tail -1)
+# `|| true` because `ls` exits 2 when the glob matches nothing, and under set -e with pipefail that
+# killed the build before the fallback on the next line could choose a build-tools directory.
+BT=$(ls -d "$SDK"/build-tools/34.* 2>/dev/null | sort -V | tail -1 || true)
 [ -n "$BT" ] || BT=$SDK/build-tools/34.0.0
 PLAT=$SDK/platforms/android-34/android.jar
 for t in "$BT/aapt2" "$BT/d8" "$BT/zipalign" "$BT/apksigner" "$PLAT"; do

@@ -197,7 +197,7 @@ window.LUCIDTR["vi-VN"] = {
  "Sound is blocked. Tap the screen and try again": "Âm thanh bị chặn. Chạm vào màn hình rồi thử lại",
  "Download app": "Tải ứng dụng",
  "Install app": "Cài ứng dụng",
- "Code Canvas": "Bảng mã",
+ "Code Canvas": "Code Canvas",
  "Code": "Mã",
  "Split": "Chia đôi",
  "Run": "Chạy",

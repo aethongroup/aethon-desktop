@@ -195,7 +195,7 @@ window.LUCIDTR["nb-NO"] = {
  "Sound is blocked. Tap the screen and try again": "Lyden er blokkert. Trykk på skjermen og prøv igjen",
  "Download app": "Last ned appen",
  "Install app": "Installer appen",
- "Code Canvas": "Kodelerret",
+ "Code Canvas": "Code Canvas",
  "Code": "Kode",
  "Split": "Del",
  "Run": "Kjør",

@@ -1,4 +1,6 @@
 #!/bin/sh
+bash "$(dirname "$0")/../../../tools/ci/require-binaries.sh" --no-install unzip \
+  || { echo "FAIL: this gate cannot measure anything without unzip"; exit 3; }
 # Verifies one IDENT Android APK against the set it is supposed to be.
 #   ident-verify.sh <apk> <versionCode> <versionName> <store|full> [site-url]
 #

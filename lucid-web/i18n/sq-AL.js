@@ -195,7 +195,7 @@ window.LUCIDTR["sq-AL"] = {
  "Sound is blocked. Tap the screen and try again": "Zëri është bllokuar. Prek ekranin dhe provo përsëri",
  "Download app": "Shkarko aplikacionin",
  "Install app": "Instalo aplikacionin",
- "Code Canvas": "Kanavacë kodi",
+ "Code Canvas": "Code Canvas",
  "Code": "Kod",
  "Split": "Ndarje",
  "Run": "Ekzekuto",

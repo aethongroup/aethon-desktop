@@ -72,6 +72,24 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: The target is one the runner can name, before anything is downloaded
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        # On 10 Dec Nur's workflow said "target: default'" - one stray apostrophe - and the runner
+        # composed the image name with the quote inside it:
+        #   sdkmanager --install 'system-images;android-33;default';x86_64' --channel=0
+        #   /usr/bin/sh: 1: Syntax error: Unterminated quoted string
+        # The emulator never booted, so the run measured nothing, and the only line that said so was
+        # buried in the SDK install log. A value that cannot be an image name is refused here, in the
+        # action, in one line that names the value - before the download and before the gate.
+        case "$TARGET" in
+          google_apis|google_apis_playstore|default|aosp_atd|google_atd) ;;
+          *) echo "FAIL: target '$TARGET' is not an emulator target the runner can name (google_apis, google_apis_playstore, default, aosp_atd, google_atd). A quote or a space in this value composes an image name the shell refuses, and the emulator never boots."; exit 1 ;;
+        esac
+        echo "the emulator target is '$TARGET'"
+
     - name: Enable KVM
       shell: bash
       run: |
@@ -88,6 +106,17 @@ runs:
         echo "using $ADB"
         "$ADB" start-server || true
         "$ADB" devices || true
+    # The tools a gate reads a recording or a picture with. The runners ship neither ffmpeg nor ffprobe,
+    # and a gate that counts frames without them measures an absence: on 10 Dec Al-Mahdi's gate reported
+    # "0 frames read out of N bytes" while the kept mp4 was healthy - h264, 1080x2220, 46 frames, 7.05s,
+    # moov at 0x1c - because `|| true` swallowed "command not found". It is installed here, in the one
+    # action every Android gate runs through, rather than added to each workflow that happens to read a
+    # video, so a gate written tomorrow has them too. require-binaries checks by binary and names what
+    # is missing, so a runner without apt fails saying which tool it could not provide.
+    - name: The tools a gate reads a recording with
+      shell: bash
+      run: bash tools/ci/require-binaries.sh ffmpeg
+
     - name: The emulator package, pinned and installed with retries
       shell: bash
       env:
@@ -185,6 +214,14 @@ runs:
 
     - name: Install, launch and drive the app on an emulator
       uses: reactivecircus/android-emulator-runner@v2
+      env:
+        # The shape this action declares, for emulator-state.sh to read back from the guest: cores are
+        # fixed at 4 on the launch line below, RAM is the memory input and audio is the audio input.
+        # A gate that reports "the app came back" on a machine of a different shape than the one it
+        # declared is describing that machine, and this is the only place the two are compared.
+        EXPECT_CORES: '4'
+        EXPECT_RAM: ${{ inputs.memory }}
+        EXPECT_AUDIO: ${{ inputs.audio == 'true' && 'present' || 'silent' }}
       with:
         api-level: ${{ inputs['api-level'] }}
         target: ${{ inputs.target }}

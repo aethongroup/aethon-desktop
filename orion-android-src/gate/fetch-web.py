@@ -108,7 +108,7 @@ if WANT_INDEX and SERVED_FILES.get('index.html') and SERVED_FILES['index.html'] 
           ' the file list describe different builds' % (WANT_INDEX[:12], SERVED_FILES['index.html'][:12]))
     sys.exit(1)
 
-ok, bad = [], []
+ok, bad, stale_pin = [], [], []
 
 
 def grab(path):
@@ -125,6 +125,36 @@ with ThreadPoolExecutor(max_workers=12) as pool:
             continue
         got = hashlib.sha256(body).hexdigest()
         if got != SERVED_FILES[path]:
+            # version.json is the one file the site rewrites AFTER it writes its own manifest: the
+            # release step puts the notes into it, so the manifest's pin for it is one build behind from
+            # then on. On 10 Dec that read as "1 file(s) the manifest names did not arrive as published:
+            # version.json (served 6af4f0a41ee3, the manifest says 8f7f6b24db83)" and stopped ORION's
+            # build for a file that was live, valid and newer than the pin. A pin that is behind is a
+            # fact about the pin, and it says so now instead of accusing the site. The page is still
+            # held to the manifest: the served version.json must name the index.html the manifest names,
+            # and when it does not, this is a failure exactly as before.
+            if path == 'version.json':
+                try:
+                    live = json.loads(body)
+                except Exception:
+                    live = None
+                want_index = live.get('indexSha256') if isinstance(live, dict) else None
+                man_index = SERVED_FILES.get('index.html')
+                if (isinstance(live, dict) and live.get('build')
+                        and want_index and man_index and want_index == man_index):
+                    stale_pin.append(
+                        '%s (the manifest pin is behind the live build: the manifest says %s, the site '
+                        'serves %s for build %s, and that version.json names the same index.html the '
+                        'manifest does, so the page and the build agree and only the pin is old)'
+                        % (path, SERVED_FILES[path][:12], got[:12], live.get('build')))
+                    full = os.path.join(DEST, path)
+                    parent = os.path.dirname(full)
+                    if parent:
+                        os.makedirs(parent, exist_ok=True)
+                    with open(full, 'wb') as f:
+                        f.write(body)
+                    ok.append('%s (%d bytes, newer than the manifest pin)' % (path, len(body)))
+                    continue
             bad.append('%s (served %s, the manifest says %s)'
                        % (path, got[:12], SERVED_FILES[path][:12]))
             continue
@@ -142,6 +172,8 @@ for line in ok[:12]:
     print('  ' + line)
 if len(ok) > 12:
     print('  ... and %d more' % (len(ok) - 12))
+for line in stale_pin:
+    print('  ' + line)
 if bad:
     print('FAIL: %d file(s) the manifest names did not arrive as published:' % len(bad))
     for line in bad[:20]:

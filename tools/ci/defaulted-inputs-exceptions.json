@@ -260,11 +260,6 @@
    "file": "orion-android-src/gate/run.sh",
    "var": "D",
    "reason": "frozen 2026-12-09: orion-android-src owns this file and decides"
-  },
-  {
-   "file": "orion-android-src/gate/run.sh",
-   "var": "SW",
-   "reason": "frozen 2026-12-09: orion-android-src owns this file and decides"
   }
  ]
 }

@@ -14,6 +14,14 @@ SDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
 AJ=$SDK/platforms/android-34/android.jar
 OUT=/tmp/wrapper-compile
 mkdir -p "$OUT"
+# The Gradle home is the cache, and the workflow carries it between runs (setup-java's gradle cache).
+# Pinned to one path and printed, because a warm cache is the only thing that makes a 429 on a Maven
+# repository harmless: the second attempt below asks the cache before it asks the network.
+export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$HOME/.gradle}"
+echo "gradle cache: $(du -sh "$GRADLE_USER_HOME" 2>/dev/null | cut -f1 || echo none) at $GRADLE_USER_HOME"
+# Gradle's own resolution retry, raised: a single 429 inside a build is retried by Gradle before the
+# ladder below ever sees it.
+GRADLE_NET=(-Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=2000)
 [ -f "$AJ" ] || { echo "FAIL: no android.jar at $AJ"; exit 1; }
 
 # javac-style wrappers: one source tree, compiled against android.jar alone.
@@ -40,24 +48,84 @@ compile_javac() {
   return 1
 }
 
+# A dependency that could not be fetched is not a wrapper that does not compile.
+# On 10 Dec two rows of this matrix went red as "does not compile" and both were Maven Central answering
+# 429: the wrapper never reached the compiler, so the verdict named a Java error that did not exist and a
+# lane could have spent a night on it. A resolution failure is COULD-NOT-RUN (exit 3) and it names the
+# artifact and the status code it got. Only a compiler diagnostic makes a compile row red.
+resolution_failure() {
+  grep -qE 'Could not (resolve|GET|HEAD|download)|status code (429|5[0-9][0-9])|Read timed out|Connection reset' "$1"
+}
+
+report_resolution_failure() {
+  local log=$1
+  echo "  the artifacts it could not get:"
+  grep -oE '(Could not resolve [^ ]+|Could not GET [^ ]+|Could not download [^ ]+)' "$log" | sort -u | head -6 | sed 's/^/    /'
+  local codes
+  codes=$(grep -oE 'status code [0-9]+' "$log" | sort -u | tr '\n' ' ')
+  [ -n "$codes" ] && echo "  the status codes it got: $codes"
+  echo "  this is a dependency the network did not deliver, not a compiler diagnostic. The ladder below"
+  echo "  asks the Gradle cache first, then waits a minute, then five, before it calls it."
+}
+
 # gradle wrappers: the task the release build runs first.
 compile_gradle() {
   local name=$1 project=$2 node=$3
   shift 3
   local tasks="$*"
   if [ "$node" = "node" ]; then
-    ( cd "$(dirname "$project")" && npm ci --no-audit --no-fund >"$OUT/$name-npm.log" 2>&1 ) \
-      || { echo "FAIL: $name could not install its node modules"; tail -5 "$OUT/$name-npm.log"; return 1; }
+    # npm ci is a network fetch too, and the registry rate-limits by IP the same way Maven Central does.
+    # A registry answer is COULD-NOT-RUN; only a manifest the project itself broke is red.
+    if ! ( cd "$(dirname "$project")" && npm ci --no-audit --no-fund >"$OUT/$name-npm.log" 2>&1 ); then
+      if grep -qiE '429|EAI_AGAIN|ETIMEDOUT|ECONNRESET|ECONNREFUSED|network|registry' "$OUT/$name-npm.log"; then
+        echo "COULD-NOT-RUN: $name could not install its node modules - the registry did not answer."
+        tail -5 "$OUT/$name-npm.log" | sed 's/^/  /'
+        return 3
+      fi
+      echo "FAIL: $name could not install its node modules"; tail -5 "$OUT/$name-npm.log"; return 1
+    fi
   fi
-  if ( cd "$project" && ./gradlew --no-daemon -q $tasks >"$OUT/$name-gradle.log" 2>&1 ); then
-    echo "PASS: $name compiles"
-    return 0
+  # A 429 on Maven Central is an IP-level rate limit on shared runner egress, so the answer to it is time
+  # and a warm cache, not another request in the same second. The ladder: the real build, then the same
+  # build from the Gradle cache with --offline (which needs no network at all), then the network again at
+  # one minute, then at five.
+  local attempt=1 max=4 wait_s
+  while :; do
+    local extra=""
+    [ "$attempt" = 2 ] && extra="--offline"
+    if ( cd "$project" && ./gradlew --no-daemon -q "${GRADLE_NET[@]}" $extra $tasks >"$OUT/$name-gradle.log" 2>&1 ); then
+      if [ "$attempt" = 2 ]; then echo "PASS: $name compiles from the warm Gradle cache, with no network"
+      else echo "PASS: $name compiles"; fi
+      return 0
+    fi
+    if ! resolution_failure "$OUT/$name-gradle.log" || [ "$attempt" -ge "$max" ]; then break; fi
+    case "$attempt" in
+      1) wait_s=0
+         echo "COULD-NOT-RUN so far: $name could not fetch its dependencies. Retrying from the Gradle cache with --offline, which needs no network." ;;
+      2) wait_s=60
+         echo "COULD-NOT-RUN so far: $name is not fully in the Gradle cache either. Waiting 60s, then asking the network again." ;;
+      3) wait_s=300
+         echo "COULD-NOT-RUN so far: $name still cannot fetch. Waiting 300s, then one last attempt." ;;
+    esac
+    report_resolution_failure "$OUT/$name-gradle.log"
+    [ "$wait_s" = 0 ] || sleep "$wait_s"
+    attempt=$((attempt+1))
+  done
+  if resolution_failure "$OUT/$name-gradle.log"; then
+    echo "COULD-NOT-RUN: $name never reached the compiler - a dependency could not be fetched on any of the four attempts."
+    report_resolution_failure "$OUT/$name-gradle.log"
+    tail -15 "$OUT/$name-gradle.log" | sed 's/^/  /'
+    return 3
   fi
   echo "FAIL: $name does not compile"
   # -A3 was too few: EON failed on 2026-12-08 with "Could not resolve kotlin-bom:1.9.10" and the line
   # that says WHY - the repository it was looked for in, or the status it got back - is the fourth
   # line of the block, so the verdict named the artifact and not the cause. Take twelve lines, and
   # always print the tail as well, because the reason is sometimes below the grep's reach.
+  # The first compiler diagnostic, on its own line, because that is the line a person acts on.
+  local first
+  first=$(grep -m1 -E '\.(java|kt):[0-9]+: (error|warning):' "$OUT/$name-gradle.log" || true)
+  [ -n "$first" ] && echo "  first compiler diagnostic: $first"
   local why
   why=$(grep -E "error:|FAILURE|What went wrong" -A12 "$OUT/$name-gradle.log" | head -40 || true)
   if [ -n "$why" ]; then printf '%s\n' "$why"; else
@@ -73,7 +141,16 @@ run() {
   local n=$1
   [ "$want" = "all" ] || [ "$want" = "$n" ] || return 0
   shift
-  "$@" || rc=1
+  # Three endings, kept apart: a compiler diagnostic is red (1), a dependency the network did not
+  # deliver is COULD-NOT-RUN (3), and a red outranks a could-not-run because a red is the one that
+  # needs a person. A wrapper that could not run is not evidence about the wrapper.
+  "$@"
+  local r=$?
+  if [ "$r" = 3 ]; then
+    [ "$rc" = 0 ] && rc=3
+  elif [ "$r" != 0 ]; then
+    rc=1
+  fi
 }
 
 # CORTEX has two flavours (plain and full) and no plain ":app:compileReleaseJavaWithJavac",
@@ -86,5 +163,6 @@ run eon      compile_gradle eon      eon-android-src/android node :app:compileRe
 run lucid    compile_gradle lucid    lucid-android-src/android node :app:compileReleaseJavaWithJavac
 run forge    compile_javac  forge    forge-android-src/src/dev/aethongroup/forge/*.java
 run sentrix  compile_javac  sentrix  android/sentrix/src/app/sentrix/*.java
+run nur      compile_gradle nur      nur-android-src no :app:compileReleaseJavaWithJavac
 
 exit $rc

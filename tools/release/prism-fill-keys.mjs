@@ -1,0 +1,148 @@
+#!/usr/bin/env node
+/* Fill one PRISM key in every pack, from the datum-tr worker, and leave a record for every locale.
+ *
+ *   node tools/release/prism-fill-keys.mjs --key "Follow the phone" [--write] [--verify]
+ *
+ * Why this exists as a tool rather than a script per key: filling one string took four invocations and
+ * still ended with a key that looked done on a dashboard and was not. Three things make that impossible
+ * here.
+ *
+ *   1. The worker answers a per-string verdict, not a count. A body of `translated: 0` carries
+ *      `rejected: "model_error"` when the pair is broken, and carries the same word transiently when a
+ *      request is part of a burst. Reading only `translated` cannot tell those apart, so this reads the
+ *      per-string result, retries the transient case, and writes a locale off only after three tries.
+ *   2. Every locale ends with a record: a value from the worker, or the English string declared as a
+ *      fallback with the reason. There is no path that skips a locale quietly, and the run exits
+ *      non-zero if any locale has no record afterwards.
+ *   3. Writing a kept value and writing a fallback are two different edits. This writes the value it
+ *      was given, anchored on the key, and never re-serialises a pack (that would rewrite every escape
+ *      in the file).
+ *
+ * Judging the value is not this tool's job: prism-i18n-verify.mjs back-translates every value and turns
+ * the ones that lost the meaning into declared fallbacks. --verify runs it in the same invocation.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const args = process.argv.slice(2);
+const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
+const KEY = opt('key', '');
+const DIR = path.resolve(opt('packs', 'prism/desk-src/app/i18n'));
+const SIDECAR = path.resolve(opt('sidecar', 'tools/release/prism-i18n-provenance.json'));
+const WRITE = args.includes('--write');
+const VERIFY = args.includes('--verify');
+const WORKER = 'https://datum-tr.aethongroup.workers.dev';
+const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
+const AT = new Date().toISOString().slice(0, 10);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+if (!KEY) { console.error('FAIL: --key is required, and it is the English string the packs are asked for'); process.exit(2); }
+if (!fs.existsSync(path.join(DIR, 'en.json'))) { console.error(`FAIL: no English pack at ${DIR}/en.json, so there is no source string to fill from`); process.exit(2); }
+
+/* Ask for one string, and say what happened rather than how many came back. */
+async function ask(source, target, text) {
+  let why = 'no attempt';
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const r = await fetch(WORKER + '/translate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA },
+        body: JSON.stringify({ source, target, strings: [text] }),
+      });
+      if (!r.ok) { why = `http ${r.status}`; await sleep(700 * attempt); continue; }
+      const j = await r.json();
+      const one = (j.results && j.results[0]) || {};
+      const out = one.out ? String(one.out).trim() : '';
+      if (out && out !== text) return { out };
+      why = one.rejected || (out ? 'the model returned the English string' : 'empty reply');
+    } catch (e) { why = 'request failed: ' + (e && e.message ? e.message : e); }
+    await sleep(700 * attempt);
+  }
+  return { out: '', why };
+}
+
+function writeValue(text, key, value) {
+  const k = JSON.stringify(key).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const v = JSON.stringify(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (new RegExp(k + '\\s*:\\s*' + v).test(text)) return text;
+  const anyValue = new RegExp(k + '\\s*:\\s*"(?:[^"\\\\]|\\\\.)*"');
+  if (anyValue.test(text)) return text.replace(anyValue, JSON.stringify(key) + ': ' + JSON.stringify(value));
+  const close = text.lastIndexOf('}');
+  const at = text.slice(0, close).replace(/\s*$/, '');
+  return at + (at.endsWith(',') ? '\n' : ',\n') + JSON.stringify(key) + ': ' + JSON.stringify(value) + '\n' + text.slice(close);
+}
+
+const en = JSON.parse(fs.readFileSync(path.join(DIR, 'en.json'), 'utf8'));
+if (typeof en[KEY] !== 'string' || !en[KEY].trim()) {
+  if (WRITE) fs.writeFileSync(path.join(DIR, 'en.json'), writeValue(fs.readFileSync(path.join(DIR, 'en.json'), 'utf8'), KEY, KEY));
+  console.log(`en.json: the key was not there; ${WRITE ? 'added with the English string' : 'would be added (pass --write)'}`);
+}
+/* The record is read, or this says it is not there. An absent record defaulted to an empty object is a
+   silence wearing a value's clothes: the run would then report every locale as "no record" without ever
+   saying the file it looked for was missing. */
+let sidecar = {};
+if (fs.existsSync(SIDECAR)) sidecar = JSON.parse(fs.readFileSync(SIDECAR, 'utf8'));
+else console.log(`note: no provenance record at ${SIDECAR} yet; this run starts one and writes it at the end`);
+
+const locales = fs.readdirSync(DIR).filter((f) => f.endsWith('.json') && f !== 'en.json' && f !== 'index.json').sort();
+const pending = locales.filter((f) => {
+  const c = f.replace(/\.json$/, '');
+  const pack = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
+  const v = typeof pack[KEY] === 'string' ? pack[KEY].trim() : '';
+  return !v || v === KEY;   // the English string in a pack is a fallback, not an answer
+});
+console.log(`${locales.length} locales, ${locales.length - pending.length} already carry a value, ${pending.length} to ask the worker for`);
+
+const results = [];
+let idx = 0;
+await Promise.all(Array.from({ length: 3 }, async () => {
+  while (idx < pending.length) {
+    const f = pending[idx++];
+    const code = f.replace(/\.json$/, '');
+    results.push({ code, ...(await ask('en', code.split('-')[0], KEY)) });
+  }
+}));
+
+let filled = 0, refused = 0;
+const refusedList = [];
+for (const r of results) {
+  const file = path.join(DIR, r.code + '.json');
+  const text = fs.readFileSync(file, 'utf8');
+  if (r.out) {
+    if (WRITE) fs.writeFileSync(file, writeValue(text, KEY, r.out));
+    filled++;
+    console.log(`${r.code.padEnd(7)} ${r.out}`);
+  } else {
+    /* The English string, declared, with the reason the worker gave. A wrong phrase is worse. */
+    if (WRITE) {
+      fs.writeFileSync(file, writeValue(text, KEY, KEY));
+      sidecar[r.code] = { ...(sidecar[r.code] || {}), [KEY]: { source: 'fallback', reason: `the worker produced no value after three attempts (${r.why})`, at: AT } };
+    }
+    refused++; refusedList.push(`${r.code}:${r.why}`);
+    console.log(`${r.code.padEnd(7)} no value (${r.why}) -> ${WRITE ? 'declared English fallback' : 'would be a declared English fallback'}`);
+  }
+}
+if (WRITE) fs.writeFileSync(SIDECAR, JSON.stringify(sidecar, null, 1) + '\n');
+console.log(`\nasked ${pending.length}: ${filled} filled, ${refused} declared fallback` + (refusedList.length ? `\n  ${refusedList.join(' | ')}` : ''));
+
+if (VERIFY && WRITE) {
+  console.log('\n== judging every value by back-translation');
+  execFileSync(process.execPath, ['tools/release/prism-i18n-verify.mjs', '--write'], { stdio: 'inherit' });
+}
+/* The record is the deliverable, so the exit status is about the record and not about the worker. */
+/* This one is the assertion that every locale has a record, so an absent file is not a note: it is the
+   failure. Reading it as an empty object would fail every locale for the wrong reason and would say the
+   record was read when it was not. */
+if (!fs.existsSync(SIDECAR)) {
+  console.error(`FAIL: the provenance record was not read: ${SIDECAR} does not exist, so this run cannot say whether every locale has one`);
+  process.exit(1);
+}
+const prov = JSON.parse(fs.readFileSync(SIDECAR, 'utf8'));
+const without = locales.map((f) => f.replace(/\.json$/, '')).filter((c) => !(prov[c] && prov[c][KEY]));
+if (without.length) {
+  console.error(`FAIL: ${without.length} locale(s) have no record for ${JSON.stringify(KEY)}: ${without.join(' ')}`);
+  console.error('  Run again with --write --verify so every locale ends as a value or a declared fallback.');
+  process.exit(1);
+}
+console.log(`every one of ${locales.length} locales has a record for ${JSON.stringify(KEY)}`);

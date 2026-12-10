@@ -72,6 +72,17 @@ BRANDS = ('PRISM', 'DATUM', 'AETHON', 'LUCID', 'SENTRIX', 'FORGE', 'OMNIVERSE')
 SHORT_ENGLISH = ('OK', 'NO', 'ON', 'OFF')
 SETTLE_TIMEOUT_S = 30
 
+# The surface is seeded, not inherited. addSampleClip() is the app's own way of making the sample
+# project - the same call its button makes - so the page a verdict is taken from is the same page in
+# every run. Before this, leftover state decided the verdict: one run measured 97 visible lines with the
+# sample project present and another measured 89 without it, and the shorter one passed on strings it had
+# never painted. A pass may not be reachable by measuring less.
+SEED_JS = ("(()=>{try{if(typeof addSampleClip!=='function')return 'no addSampleClip in this page';"
+           "addSampleClip();return 'started'}catch(e){return 'error: '+e.message}})()")
+SURFACE_JS = ("JSON.stringify({media:Object.keys((typeof S==='object'&&S&&S.media)||{}).length,"
+              "clips:((typeof S==='object'&&S&&S.tracks)||[]).reduce((n,t)=>n+((t.clips||[]).length),0),"
+              "pid:(typeof S==='object'&&S)?(S.pid||null):null})")
+
 STATE_JS = ("JSON.stringify({lang:document.documentElement.lang,dir:document.documentElement.dir,"
             "saved:(function(){try{return localStorage.getItem('prism-lang');}catch(e){return null;}})(),"
             "navLangs:navigator.languages||[navigator.language||''],"
@@ -256,20 +267,72 @@ def arabic_lines(lines):
     return [s for s in lines if ARABIC.search(s)]
 
 
+def surface_settled(ws, tries=8, wait=2.0):
+    """The app's own sample project appears a moment after the page settles, so the surface is read until
+    it reports one before anything decides to seed.
+
+    A single read taken too early came back empty on a page that was about to carry the app's sample, so
+    the gate seeded a second one on top of it: 104 visible lines on one run and 97 on the next, on the same
+    APK. The larger number was the defect, and it would have been a pass on a page the user never sees.
+    """
+    last = {}
+    for _ in range(tries):
+        try:
+            last = json.loads((ev(ws, SURFACE_JS) or '') or '{}')
+        except Exception:
+            last = {}
+        if last.get('media'):
+            return last
+        time.sleep(wait)
+    return last
+
+
+def launch_in_lang(lang):
+    """Start the app, put its saved choice in `lang` with the app's own setter, then cold-start it.
+
+    The switch test leaves the app's saved choice on fr. Clearing the key from the socket did not move it,
+    and setting it back only if the app happened to be running failed twice: launch 2 came back unsettled,
+    nothing was running for launch 3, and the second starting state came up fr with saved='fr' again. This
+    starts the app first, so there is always a page to set the language on, and the cold start after it is
+    the state that gets measured.
+    """
+    sh('adb shell am start -n %s' % ACT)
+    time.sleep(3)
+    p = pid_of()
+    if not p:
+        print('launch in %s: the app did not come up, so its saved language was not set' % lang)
+        return None, None
+    ws = connect(p)
+    if not ws:
+        print('launch in %s: no devtools socket answered, so its saved language was not set' % lang)
+        return launch()
+    print('launch in %s: the app was set to %s -> %s' % (lang, lang, ev(ws, SET_LANG_JS % lang)))
+    time.sleep(1.5)
+    ws.close()
+    return launch()
+
+
 def launch(clear_saved=False):
     """Cold start, then read the page once it has settled."""
-    sh('adb shell am force-stop %s' % PKG)
-    time.sleep(1)
     if clear_saved:
-        # A saved choice would hide what the device alone does, so it is cleared for the first launch.
+        # A saved choice would hide what the device alone does, so it is cleared before the cold start.
+        # The app has to be RUNNING for the key to be reachable. Clearing after the force-stop found no pid,
+        # skipped the removal without saying so, and the second starting state came up in the language the
+        # switch test had left saved: it measured the French page against the Arabic one, and the 3-line
+        # difference was reported as a surface that moves with the starting state.
         p = pid_of()
-        if p:
+        if not p:
+            print('launch: nothing was running, so there was no saved choice to clear')
+        else:
             ws = connect(p)
-            if ws:
+            if not ws:
+                print('launch: the saved choice could not be cleared (no devtools socket answered), so this '
+                      'launch may still be in the language the previous one left saved')
+            else:
                 ev(ws, "try{localStorage.removeItem('prism-lang')}catch(e){}")
                 ws.close()
-        sh('adb shell am force-stop %s' % PKG)
-        time.sleep(1)
+    sh('adb shell am force-stop %s' % PKG)
+    time.sleep(1)
     sh('adb shell am start -n %s' % ACT)
     p = pid_of()
     if not p:
@@ -347,6 +410,30 @@ def main():
         return 1
     print('launch 1 settled: lang=%s dir=%s saved=%r navLangs=%s'
           % (st.get('lang'), st.get('dir'), st.get('saved'), st.get('navLangs')))
+    def read_surface():
+        try:
+            return json.loads((ev(ws, SURFACE_JS) if ws else '') or '{}')
+        except Exception:
+            return {}
+
+    # Idempotent: seed only when the surface is empty. Seeding unconditionally added a second sample to
+    # a page that already had one, which made the surface 104 lines on one run and 97 on another - the
+    # same non-determinism, arriving from the fix for it.
+    surface = surface_settled(ws) if ws else {}
+    if not surface.get('media'):
+        seeded = ev(ws, SEED_JS) if ws else None
+        print('surface: seeding the sample project -> %s' % (seeded or 'the page did not answer'))
+        time.sleep(4)
+        surface = read_surface()
+    else:
+        print('surface: the page already carried %s media item(s); nothing was seeded' % surface.get('media'))
+    print('surface: media=%s clips=%s project=%s' % (surface.get('media'), surface.get('clips'), surface.get('pid')))
+    if not surface.get('media') or not surface.get('clips'):
+        print('VERDICT COULD-NOT-RUN [%s] (api %s, locale %s): the sample project could not be seeded '
+              '(media=%s clips=%s), so the page under this verdict is not the page this gate measures'
+              % (EXPECT_LANG, api, device, surface.get('media'), surface.get('clips')))
+        return 1
+    st = read_once(ws) or st
     lines = lines_of(st)
     if len(lines) < VISIBLE_MIN:
         # A quiet page is not a painted page, so a short first launch is retried once before this run is
@@ -444,6 +531,47 @@ def main():
         if st2.get('lang') != 'fr':
             fails.append('the saved choice did not survive a relaunch: lang=%s saved=%r'
                          % (st2.get('lang'), st2.get('saved')))
+
+    # The same verdict from a second starting state. The first read is a fresh install (the workflow
+    # clears the app's data before it); this one is the same install after the app has been through a
+    # language switch and its saved choice is cleared again, so the page is back in the device's language
+    # with the app's own data behind it. Two runs of this gate already disagreed on the surface, 104 lines
+    # against 97, and the larger one was the defect. A verdict is only worth something if it is the same
+    # verdict, on the same surface, from both states - so both counts print and a disagreement is a red.
+    st3, ws3 = launch_in_lang(EXPECT_LANG)
+    surf3, lines3 = {}, []
+    if ws3:
+        try:
+            surf3 = json.loads((ev(ws3, SURFACE_JS) or '') or '{}')
+        except Exception:
+            surf3 = {}
+        lines3 = lines_of(st3 or {})
+        ws3.close()
+    if not st3:
+        print('SURFACE STATES: fresh media=%s lines=%d | after the language switch NOT MEASURED'
+              % (surface.get('media'), len(lines)))
+        fails.append('the second starting state never settled, so the same verdict from it was not measured')
+    else:
+        print('launch 3 (after the language switch) settled: lang=%s dir=%s saved=%r, media=%s clips=%s, '
+              '%d visible lines, %d in %s script, %d still English'
+              % (st3.get('lang'), st3.get('dir'), st3.get('saved'), surf3.get('media'), surf3.get('clips'),
+                 len(lines3), len(in_script_lines(lines3, EXPECT_LANG)) if script_name != 'latin' else 0,
+                 script_name, len(english_lines(lines3))))
+        print('SURFACE STATES: fresh media=%s lines=%d | after the language switch media=%s lines=%d'
+              % (surface.get('media'), len(lines), surf3.get('media'), len(lines3)))
+        if st3.get('lang') != EXPECT_LANG:
+            fails.append('the second starting state came up in lang=%s, not %s, so it measured a different '
+                         'page than the fresh install and its count is not comparable' % (st3.get('lang'), EXPECT_LANG))
+        if len(lines3) < VISIBLE_MIN:
+            fails.append('the second starting state painted %d visible lines, under the %d floor, so a '
+                         'verdict from it would be a verdict on a smaller surface' % (len(lines3), VISIBLE_MIN))
+        if surf3.get('media') != surface.get('media'):
+            fails.append('the surface moved with the starting state: fresh media=%s, after the language '
+                         'switch media=%s' % (surface.get('media'), surf3.get('media')))
+        if len(lines3) != len(lines):
+            fails.append('the same page painted %d visible lines from a fresh install and %d after the '
+                         'language switch, so the two states are not the same surface'
+                         % (len(lines), len(lines3)))
 
     if fails:
         for f in fails:

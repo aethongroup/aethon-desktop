@@ -194,7 +194,7 @@ window.LUCIDTR["af-ZA"] = {
  "Sound is blocked. Tap the screen and try again": "Klank is geblokkeer. Tik op die skerm en probeer weer",
  "Download app": "Laai toepassing af",
  "Install app": "Installeer toepassing",
- "Code Canvas": "Kode-doek",
+ "Code Canvas": "Code Canvas",
  "Code": "Kode",
  "Split": "Verdeel",
  "Run": "Loop",

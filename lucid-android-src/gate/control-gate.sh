@@ -22,6 +22,10 @@
 #     ended, this run says so and presses nothing, and panel-tap.py only takes a substring match from a
 #     node the panel marks clickable.
 set -u
+# The exit codes live in one place - tools/gate/codes.json, read by tools/gate/verdict.sh - so this gate does
+# not carry its own number for "I could not measure". Sourcing it fails loudly if the codes cannot be read
+# rather than defaulting, because a default is how a gate ends up green on a number nothing set.
+. "$(dirname "$0")/../../tools/gate/verdict.sh" || { echo "FAIL: the gate exit codes could not be read, so this gate does not know what to exit with"; exit 1; }
 PKG=com.aethon.lucid
 SVC="$PKG/com.aethon.lucid.control.LucidControlService"
 PANEL="$PKG/.MainActivity"
@@ -39,8 +43,8 @@ mkdir -p "$OUT"
 # Missing beside this gate is a harness fault, so this refuses to run rather than blame the app for it.
 HERE="$(cd "$(dirname "$0")" && pwd)"
 if [ ! -f "$HERE/a11y-bound.sh" ]; then
-  echo "HARNESS: FAIL - a11y-bound.sh is missing beside this gate, so it cannot tell a bound service from an unbound one. Refusing to run."
-  exit 2
+  echo "COULD-NOT-RUN - a11y-bound.sh is missing beside this gate, so it cannot tell a bound service from an unbound one. Refusing to run: nothing was measured, and this is the instrument, not the app."
+  exit "$GATE_COULD_NOT_RUN"
 fi
 . "$HERE/a11y-bound.sh"
 
@@ -57,6 +61,27 @@ fail() {
   echo "FAIL: $*"; FAILS=$((FAILS+1))
 }
 note() { echo "  $*"; }
+# A read that failed is not a finding. dumpsys, logcat and pm are the instrument, not the app: when one
+# cannot be read the row says NOT MEASURED and the run ends COULD-NOT-RUN (3), because "no ANR" or "no
+# notification" printed from a read that never happened clears the app on the strength of a probe that
+# never looked. read_out sets READ_OUT; it returns 1 when the read produced nothing usable.
+READ_OUT=""; READ_ERR=""; READ_FAULTS=0
+read_out() {
+  local out rc
+  out=$("$@" 2>&1); rc=$?
+  if [ "$rc" -ne 0 ] || [ -z "$out" ]; then
+    READ_ERR=$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-200)
+    [ -n "$READ_ERR" ] || READ_ERR="exit $rc, no output"
+    READ_OUT=""
+    return 1
+  fi
+  READ_OUT="$out"
+  return 0
+}
+not_measured() { # what could not be looked at, and the instrument's own words
+  READ_FAULTS=$((READ_FAULTS+1))
+  echo "NOT MEASURED: $*"
+}
 
 # Is the accessibility service actually bound, right now?
 #
@@ -102,6 +127,31 @@ shot() {
 
 wifi_state() { adb_t shell settings get global wifi_on 2>/dev/null | tr -d '\r'; }
 
+# A settled process read. One `pidof` can catch the app mid-restart and call a healthy app dead, so this
+# reads up to three times and judges only a pair that agrees; every reading is printed, with the pair it
+# judged, because a reader of the row has to be able to see what the device said. When nothing agrees in
+# three tries the answer is "I could not look" - a device that will not hold still is not a measured
+# failure, so it exits 3 and the caller records it as NOT MEASURED rather than failing the app for it.
+# Prints the pid on stdout (possibly empty: two readings of "no such process" agree, and that is a fact).
+pid_settled() { # pkg
+  local pkg="$1" prev cur i
+  prev=$(adb_t shell pidof "$pkg" 2>/dev/null | tr -d '\r')
+  echo "  pid reading 1: ${prev:-none}"
+  for i in 2 3; do
+    sleep 1
+    cur=$(adb_t shell pidof "$pkg" 2>/dev/null | tr -d '\r')
+    echo "  pid reading $i: ${cur:-none}"
+    if [ "$prev" = "$cur" ]; then
+      echo "  judged on readings $((i-1)) and $i, which agree (${cur:-none})"
+      printf '%s' "$cur"
+      return 0
+    fi
+    prev="$cur"
+  done
+  echo "  no pair of readings agreed in three tries, so this is not a measurement"
+  return 3
+}
+
 # The app's own ending line for the last task: "task ended <kind>: <sentence>".
 ending_line() { adb_t logcat -d 2>/dev/null | grep -o "LUCID-Control: task ended [a-z]*: .*" | tail -1 | sed 's/^LUCID-Control: //'; }
 
@@ -113,6 +163,12 @@ ending_line() { adb_t logcat -d 2>/dev/null | grep -o "LUCID-Control: task ended
 #   APP_FAILED     the app ended with its own failure sentence
 #   PRESSED_NOOP   the app ended done and the Wi-Fi stayed off - it tried and nothing changed
 #   UNKNOWN        no ending line, so the gate cannot say what the task did
+# How many times the app pressed the switch, from its own line: "LUCID-Control: wifi presses=N state=on|off".
+# The ending sentence already separates "pressed and nothing changed" from "never pressed", but a count is
+# a number the row can name, and a build that never pressed twice looks exactly like a press that did not
+# take when only the ending is read. A build without the line reports unknown, which is not a failure.
+wifi_presses() { adb_t logcat -d 2>/dev/null | grep -o "LUCID-Control: wifi presses=[0-9]* state=[a-z]*" | tail -1 | sed 's/.*presses=//; s/ state.*//'; }
+
 wifi_outcome() { # ending_line wifi_on
   local line="${1:-}" on="${2:-}"
   case "$line" in
@@ -151,9 +207,12 @@ tap_label() { # [--optional] label
   label="$1"
   for i in 1 2 3 4; do
     if dump_ui "$OUT/ui-$i.xml"; then
-      xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-$i.xml" "$label" 2>/dev/null)
+      xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-$i.xml" "$label" 2>"$OUT/tap-$i.txt")
       if [ -n "${xy:-}" ]; then
-        note "tapping '$label' at $xy"
+        # The rect travels with the tap. Without it a line that says "tapping Stop" cannot be checked
+        # against what was under the finger, and run 48359239580 is what that costs: it tapped the
+        # Start button while the log said Stop.
+        note "tapping '$label' at $xy ($(tr -d '\n' < "$OUT/tap-$i.txt"))"
         adb_t shell input tap $xy
         return 0
       fi
@@ -252,14 +311,14 @@ open_panel() {
         # A dialog that stays on screen makes every later step unreadable, which is how one ANR became
         # a dozen failures. Wait keeps the process alive, so the run can still measure what it came to
         # measure; the ANR itself is recorded here as its own failure and never as a panel state.
-        xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-dialog.xml" "Wait" 2>/dev/null)
-        if [ -n "${xy:-}" ]; then adb_t shell input tap $xy; note "tapped Wait on the ANR dialog so the rest of the run could still be measured"; sleep 3; fi
+        xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-dialog.xml" "Wait" 2>"$OUT/tap-wait.txt")
+        if [ -n "${xy:-}" ]; then adb_t shell input tap $xy; note "tapped Wait at $xy ($(tr -d '\n' < "$OUT/tap-wait.txt")) on the ANR dialog so the rest of the run could still be measured"; sleep 3; fi
         fail "the app is not responding (a system ANR dialog was in front of the panel); the dialog was dismissed with Wait so the run continued (trace: $OUT/anr-trace.txt)"
         ;;
       *"Allow LUCID to send you notifications"*)
         note "a notification-permission dialog is on screen; answering it"
-        xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-dialog.xml" "Allow" 2>/dev/null)
-        [ -n "${xy:-}" ] && adb_t shell input tap $xy
+        xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-dialog.xml" "Allow" 2>"$OUT/tap-allow.txt")
+        if [ -n "${xy:-}" ]; then adb_t shell input tap $xy; note "tapped Allow at $xy ($(tr -d '\n' < "$OUT/tap-allow.txt")) on the notification dialog"; fi
         sleep 2 ;;
     esac
   fi
@@ -286,9 +345,9 @@ adb_t shell pm list packages | grep -q "$PKG" || fail "the package did not insta
     # The system cling ("Viewing full screen") is turned off by the shared setup, which fails if the
     # setting did not take. Inline `|| true` never did: a cling holding focus swallows the taps.
     # adb_t is a shell function here, so it cannot cross into the setup script: hand it the real adb.
-    bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { echo "FAIL: the device setup did not settle the system cling"; exit 1; }
+    bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { echo "COULD-NOT-RUN - the device setup did not settle the system cling, so no tap below could be measured. That is the device, not the app."; exit "$GATE_COULD_NOT_RUN"; }
     source "$(dirname "$0")/../../tools/release/gate/device-lib.sh"
-    device_assert_no_cling || exit 1
+    device_assert_no_cling || { echo "COULD-NOT-RUN - the system cling is holding focus, so no tap below could be measured. That is the device, not the app."; exit "$GATE_COULD_NOT_RUN"; }
 # The stop control lives in the notification. Granting the permission here is what the user's tap on
 # the panel's own button does; without it the dialog would cover every step below.
 adb_t shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
@@ -455,12 +514,40 @@ if grep -i "Background activity start" "$OUT/activity-starts.txt" | grep -qi "bl
    && grep -i "Background activity start" "$OUT/activity-starts.txt" | grep -qi "$PKG"; then
   fail "the system blocked a background activity start for this app, so the target screen was never allowed to open (see $OUT/activity-starts.txt)"
 fi
-adb_t shell dumpsys notification 2>/dev/null | grep -q "lucid_control" \
-  && note "the running task posted its progress in the lucid_control channel" \
-  || fail "no notification was posted while the task ran, so the step line and the stop control never existed"
-adb_t shell dumpsys notification 2>/dev/null | grep -qi "Stop" \
-  && note "the notification carries a Stop action" \
-  || fail "the notification has no Stop action, so stop is not reachable from another app"
+# The app's own notification record, not the whole dump: grep over the whole dump finds the word "Stop"
+# in anything - a channel description, another app's notification, our own prose - and a pass earned that
+# way says nothing about whether Stop is reachable. Run 48457803021 is why this is a block and not a grep:
+# the control matched somewhere in the dump and the build under test did not, on the same image, minutes
+# apart, and neither reading could say which notification it had matched.
+notif_block() {
+  printf '%s\n' "$READ_OUT" | awk -v pkg="$PKG" '
+    /pkg=/ { inblk = (index($0, pkg) > 0) }
+    inblk { print }
+  '
+}
+NOTIF_TRIES=0; NOTIF_BLOCK=""; NOTIF_WHY=""
+while [ "$NOTIF_TRIES" -lt 3 ]; do
+  NOTIF_TRIES=$((NOTIF_TRIES+1))
+  if read_out adb_t shell dumpsys notification; then
+    NOTIF_BLOCK=$(notif_block)
+    [ -n "$NOTIF_BLOCK" ] && printf '%s\n' "$NOTIF_BLOCK" | grep -qi "Stop" && break
+    NOTIF_WHY="attempt $NOTIF_TRIES found $([ -n "$NOTIF_BLOCK" ] && echo 'the app record without Stop' || echo 'no record for the app')"
+  else
+    NOTIF_WHY="attempt $NOTIF_TRIES could not read the notification list (${READ_ERR})"
+  fi
+  sleep 1
+done
+if [ -n "$NOTIF_BLOCK" ]; then
+  note "the app's own notification record, as the gate read it: $(printf '%s' "$NOTIF_BLOCK" | tr '\n' ' ' | cut -c1-400)"
+  printf '%s\n' "$NOTIF_BLOCK" | grep -q "lucid_control" \
+    && note "the running task posted its progress in the lucid_control channel" \
+    || fail "the app's notification record is not on the lucid_control channel, so the step line and the stop control never existed"
+  printf '%s\n' "$NOTIF_BLOCK" | grep -qi "Stop" \
+    && note "the notification carries a Stop action (read from the app's own record, attempt $NOTIF_TRIES)" \
+    || fail "the app's own notification record carries no Stop action, so stop is not reachable from another app (${NOTIF_WHY:-no attempt explained itself})"
+else
+  not_measured "no notification record for $PKG was found in the dump after $NOTIF_TRIES attempts (${NOTIF_WHY:-no attempt explained itself}), so whether it posted progress or carried Stop is NOT MEASURED - neither row is a verdict on the app"
+fi
 if wait_wifi 1 40; then
   WIFI_OUTCOME=TURNED_ON
   note "wifi_on after the task: $(wifi_state) - the app pressed the switch and the Wi-Fi came on (its ending: $(ending_line))"
@@ -476,6 +563,12 @@ else
     *)
       fail "no ending line from the app and the Wi-Fi stayed off, so this run cannot say what the task did (wifi_on=$(wifi_state))" ;;
   esac
+fi
+WIFI_PRESSES=$(wifi_presses)
+if [ -n "$WIFI_PRESSES" ]; then
+  note "the app's own line says it pressed the switch ${WIFI_PRESSES} time(s) (wifi=${WIFI_OUTCOME:-unknown})"
+else
+  note "the app printed no press count, so how many times the switch was pressed is NOT MEASURED for this run - the ending sentence is the only account of it, and a build without that line cannot be read for a retry"
 fi
 sleep 2
 shot task-done-412
@@ -558,11 +651,23 @@ STOP_PRESSED=no
 # anywhere" - panel-tap.py matched prose - and then failed the build for not reporting "Stopped". So when
 # the log says the task ended, this run says so and does not press, rather than pressing and blaming.
 LOG_NOW=$(adb_t logcat -d 2>/dev/null)
+# Both counts are assigned unconditionally by the two lines below - grep -c prints 0 and exits 1 when it
+# matches nothing, and the `|| true` keeps that 0 - so neither has a default to inherit and neither is
+# written with one. A fallback here would be a value nobody chose standing in for a count the log did
+# give, and this row's whole history is a count that was read at the wrong moment.
+STEP_NOW=$(printf '%s' "$LOG_NOW" | grep -c "LUCID-Control: step 1/4" || true)
 ENDED_NOW=$(printf '%s' "$LOG_NOW" | grep -c "LUCID-Control: task ended" || true)
-if [ "${ENDED_NOW:-0}" -gt "${ENDED_BEFORE:-0}" ]; then
-  note "the task ended before the gate could press Stop (task ended ${ENDED_BEFORE:-0} -> ${ENDED_NOW:-0}), so nothing was in flight and this run does not exercise Stop"
+# Ask the log the direct question - is a task in flight right now - rather than comparing against a count
+# taken earlier in the same run. LOG_BEFORE is read after the panel has been opened, which on this image is
+# already after a one-second task has finished, so a baseline taken then can never see the end and every
+# press is reported as "while the task was still running" whether or not anything was running. Run
+# 48359239580 reported exactly that at 17:21:05 for a task that had ended at 17:20:29. The app writes one
+# "step 1/4" when a task starts and one "task ended" when it ends, so more starts than ends means one is
+# still in flight.
+if [ "$STEP_NOW" -le "$ENDED_NOW" ]; then
+  note "nothing is in flight in the app's own log (step 1/4 $STEP_NOW, task ended $ENDED_NOW): this task finished before the panel could be scrolled to its Stop control, so Stop is not pressed and this row is NOT MEASURED by this run"
 elif tap_label --optional "Stop"; then
-  STOP_PRESSED=yes; note "pressed Stop while the task was still running"
+  STOP_PRESSED=yes; note "pressed Stop with a task in flight in the app's own log (step 1/4 $STEP_NOW > task ended $ENDED_NOW)"
 else
   LOG_AFTER=$(adb_t logcat -d 2>/dev/null)
   ENDED_AFTER=$(printf '%s' "$LOG_AFTER" | grep -c "LUCID-Control: task ended" || true)
@@ -673,9 +778,16 @@ fi
 shot task-done-360
 
 echo "== the app is still alive"
-PID=$(adb_t shell pidof "$PKG" 2>/dev/null | tr -d '\r')
-[ -n "$PID" ] && note "pid $PID" || fail "the app is not running at the end of the gate, so something killed it"
-adb_t shell dumpsys window 2>/dev/null | grep -qi "Application Not Responding" && fail "an ANR dialog is on screen" || note "no ANR"
+if PID=$(pid_settled "$PKG"); then
+  [ -n "$PID" ] && note "pid $PID" || fail "the app is not running at the end of the gate, and two readings agreed on that, so something killed it"
+else
+  not_measured "the process could not be read as settled (three pid readings, no pair agreed), so whether the app is still running is NOT MEASURED - a device that will not hold still is not a measured failure"
+fi
+if read_out adb_t shell dumpsys window; then
+  printf '%s\n' "$READ_OUT" | grep -qi "Application Not Responding" && fail "an ANR dialog is on screen" || note "no ANR"
+else
+  not_measured "the window list could not be read (${READ_ERR}), so whether an ANR dialog was on screen is NOT MEASURED - 'no ANR' from a read that never happened would be a clean bill of health for the app"
+fi
 adb_t logcat -d 2>/dev/null | grep -iE "FATAL EXCEPTION|AndroidRuntime.*$PKG" | head -5 > "$OUT/crash.txt"
 [ -s "$OUT/crash.txt" ] && { fail "the log carries a fatal exception:"; sed -n 1,5p "$OUT/crash.txt"; } || note "no fatal exception in the log"
 
@@ -691,9 +803,9 @@ echo
 echo "checks measured with the service verified bound: ${#MEASURED[@]}"
 for m in "${MEASURED[@]}"; do echo "  bound: $m"; done
 if [ "$HARNESS_FAILS" -gt 0 ]; then
-  echo "HARNESS: FAIL - $HARNESS_FAILS check(s) could not be measured because the accessibility service was not bound ($(elapsed))."
+  echo "COULD-NOT-RUN - $HARNESS_FAILS check(s) could not be measured because the accessibility service was not bound ($(elapsed))."
   echo "This run says nothing about the app: the checks that depend on a screen were measured with no service to read it. Fix the harness, then run it again."
-  exit 2
+  exit "$GATE_COULD_NOT_RUN"
 fi
 # Whether Stop was pressed is a fact the summary needs: a green run where the task finished before the
 # gate could press it has not tested stopping, and must not be summarised as if it had.
@@ -703,24 +815,55 @@ if [ -n "${GITHUB_ENV:-}" ]; then echo "GATE_STOP=$STOP_PRESSED" >> "$GITHUB_ENV
 # PRESSED_NOOP), so it falls to the branch that fails the run. This fallback repeats that initial value
 # in the run's identity line and cannot make a comparison pass.
 # defaulted-input-ok: 'unknown' cannot satisfy any of the compared outcomes; see the lines above
-IDENT="sdk=${SDK:-unknown} fingerprint=${FP:-unknown} apk_sha256=${APKSHA:-unknown} stop=${STOP_PRESSED} wifi=${WIFI_OUTCOME:-unknown}"
+IDENT="sdk=${SDK:-unknown} fingerprint=${FP:-unknown} apk_sha256=${APKSHA:-unknown} stop=${STOP_PRESSED} wifi=${WIFI_OUTCOME:-unknown} presses=${WIFI_PRESSES:-unknown}"
 # The service being bound is not the same as the service being able to look. On 9 December, on API 34, it
 # was bound for every check and the app's own log said "task ended unreadable: Could not read the screen":
 # a newly added window had no accessibility root at all. Every check that needed a screen then failed, and
 # the verdict line said FAIL - the same word a real product fault gets, for the opposite fact: the gate
 # never got its input. COULD-NOT-RUN is its own exit so no caller can read it as a verdict, and so the pair
 # run can tell "this image could not see" from "this build could not".
-UNREADABLE=$(adb_t logcat -d 2>/dev/null | grep -c "LUCID-Control: task ended unreadable" || true)
-if [ "${UNREADABLE:-0}" -gt 0 ]; then
-  echo "RESULT: verdict=COULD-NOT-RUN checks_failed=$FAILS $IDENT"
-  echo "COULD-NOT-RUN: the accessibility service was bound and the app's own log says it could not read a screen (${UNREADABLE} time(s), 'task ended unreadable'). Nothing about this build was measured - this is the instrument, not a verdict. Exit 3."
-  exit 3
+# The final log is a measurement, and a read that failed is not a zero: grep -c prints 0 for a logcat that
+# never arrived, and "the app never said it could not read a screen" from a read that did not happen is the
+# same lie as a green from a broken probe. A failed read goes through not_measured, so the verdict below
+# turns it into COULD-NOT-RUN when nothing else failed, and UNREADABLE is never written with a fallback
+# because a default would be the zero this read is being asked for.
+if FINAL_LOG=$(adb_t logcat -d 2>/dev/null); then
+  UNREADABLE=$(printf '%s' "$FINAL_LOG" | grep -c "LUCID-Control: task ended unreadable" || true)
+else
+  UNREADABLE=0
+  not_measured "the final logcat read failed, so whether the app ever said it could not read a screen is NOT MEASURED; the count below is 0 because nothing was counted, not because nothing was there"
 fi
+# The unreadable-screen verdict follows the same order as a read fault: it may only speak when nothing
+# actually failed. A real failure in the same run outranks it, otherwise a genuine defect hides behind the
+# instrument - and leaving one instrument verdict above the failure line while the others sit below it
+# would look fixed without being fixed.
+# Order of the three endings, and it matters: a row that actually failed outranks a row that could not
+# be read. A dead probe must not turn a real defect into "could not run", which would let the defect hide
+# behind an unrelated read fault - the same lie this change exists to remove, one level up.
+#   any failed row -> FAIL (exit 1); else any read fault -> COULD-NOT-RUN (exit 3); else PASS (exit 0).
 if [ "$FAILS" -eq 0 ]; then
+  if [ "$UNREADABLE" -gt 0 ]; then
+    echo "RESULT: verdict=COULD-NOT-RUN checks_failed=0 read_faults=$READ_FAULTS $IDENT $(elapsed)"
+    echo "COULD-NOT-RUN: the accessibility service was bound and the app's own log says it could not read a screen (${UNREADABLE} time(s), 'task ended unreadable'). Nothing about this build was measured - this is the instrument, not a verdict. Exit 3."
+    exit 3
+  fi
+  # A row whose instrument failed is not a row, and with nothing else red this run is not a verdict on
+  # the app at all: its own exit so no caller can read it as either verdict.
+  if [ "$READ_FAULTS" -gt 0 ]; then
+    echo "RESULT: verdict=COULD-NOT-RUN checks_failed=0 read_faults=$READ_FAULTS $IDENT $(elapsed)"
+    echo "COULD-NOT-RUN: $READ_FAULTS check(s) could not be read at all ($(elapsed)); the NOT MEASURED lines above carry the instrument's own words. Nothing failed, so this is not a red run either - it is a run that did not measure."
+    exit 3
+  fi
   echo "RESULT: verdict=PASS $IDENT $(elapsed)"
   echo "GATE: PASS - $(elapsed)"
   exit 0
 fi
-echo "RESULT: verdict=FAIL checks_failed=$FAILS $IDENT $(elapsed)"
+echo "RESULT: verdict=FAIL checks_failed=$FAILS read_faults=$READ_FAULTS $IDENT $(elapsed)"
 echo "GATE: FAIL - $FAILS check(s) failed - $(elapsed)"
+if [ "$READ_FAULTS" -gt 0 ]; then
+  echo "NOT MEASURED: a further $READ_FAULTS check(s) could not be read at all and are counted in neither direction; the failures above stand on their own and this run is red regardless."
+fi
+if [ "$UNREADABLE" -gt 0 ]; then
+  echo "NOT MEASURED: the app's own log also says it could not read a screen ($UNREADABLE time(s), 'task ended unreadable'); that is an instrument fault counted in neither direction, and the failures above stand on their own. This run is red regardless."
+fi
 exit 1

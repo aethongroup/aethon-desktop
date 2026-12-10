@@ -195,7 +195,7 @@ window.LUCIDTR["sk-SK"] = {
  "Sound is blocked. Tap the screen and try again": "Zvuk je zablokovaný. Klepnite na obrazovku a skúste znova",
  "Download app": "Stiahnuť aplikáciu",
  "Install app": "Nainštalovať aplikáciu",
- "Code Canvas": "Kódové plátno",
+ "Code Canvas": "Code Canvas",
  "Code": "Kód",
  "Split": "Rozdeliť",
  "Run": "Spustiť",

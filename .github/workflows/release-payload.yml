@@ -124,8 +124,20 @@ jobs:
             test "$LIVE" = "$WANT" || { echo "FAIL: the site still serves ${LIVE:-nothing} and this tree hashes to $WANT after 15 minutes, so a payload packed now would bundle a shell that is not what is live. Deploy this tree, then pack again."; exit 1; }
             REPO="$WANT"
           else
-            REPO=$(python3 tools/release/build-id.py "$PRODUCT" "$WEBDIR/sw.js")
-            echo "live site build at pack time: $LIVE; repo tree build: $REPO"
+            # The tree's id is DERIVED from its bytes, not read out of the sw.js field a person wrote.
+            # On 10 Dec at 03:05 this line read the carried value and told the operator "this tree hashes
+            # to v67a81d2" about a tree that derives v1e49be0 - a false sentence in the one message that
+            # decides whether a release proceeds. The carried value is still read, and printed beside the
+            # derivation, because the two disagreeing is the defect: the tree was changed and never
+            # restamped, and a deploy of it would fail at step 1 before packing anything.
+            REPO=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR")
+            CARRIED=$(python3 tools/release/build-id.py "$PRODUCT" "$WEBDIR/sw.js" || true)
+            echo "live site build at pack time: $LIVE; the tree's own bytes derive $REPO; its sw.js carries ${CARRIED:-nothing}"
+            STAMPED=$(jq -r --arg p "$PRODUCT" '.[$p].web.build.stamped_in_tree // false' tools/release/products.json)
+            if [ "$STAMPED" = "true" ] && [ -n "$CARRIED" ] && [ "$CARRIED" != "$REPO" ]; then
+              echo "FAIL: $WEBDIR/sw.js carries $CARRIED and the tree's own bytes derive $REPO, so the tree was changed and never restamped. A deploy of it refuses at its first step and a payload packed from it would name a build it is not. Fix with: node tools/release/stamp-build.mjs --src $WEBDIR, commit the stamp, then pack. Nothing was packed."
+              exit 1
+            fi
             test -n "$LIVE" -a -n "$REPO" || { echo "FAIL: could not read a build id from the site or the tree"; exit 1; }
             LN=$(echo "${LIVE#v}" | grep -E '^[0-9]+$' || true)
             RN=$(echo "${REPO#v}" | grep -E '^[0-9]+$' || true)

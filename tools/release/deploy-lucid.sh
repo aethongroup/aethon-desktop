@@ -14,5 +14,9 @@ node tools/release/lucid-pack-align.mjs
 # The three game pages are one srcdoc string each, so their labels are rewritten by loc() rather than
 # by t(). A phrase missing from that table stays Arabic in every language.
 node tools/release/lucid-union-literal-gate.mjs
+# The folder migration traces a stored chip name back to its key through a word set generated from
+# the packs. A new pack whose Work or Study word is missing from that set leaves its chips in the old
+# language forever, so the set is regenerated and compared here rather than trusted.
+node tools/i18n/gen-folder-seeds.mjs --check
 : "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN}"
 ./node_modules/.bin/wrangler pages deploy lucid-web --project-name=lucid-aethon --branch=main --commit-dirty=true

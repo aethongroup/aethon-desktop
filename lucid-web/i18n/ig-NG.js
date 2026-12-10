@@ -195,7 +195,7 @@ window.LUCIDTR["ig-NG"] = {
  "Sound is blocked. Tap the screen and try again": "Egbochiri ụda. Pịa ihuenyo wee nwaa ọzọ",
  "Download app": "Budata ngwa",
  "Install app": "Wụnye ngwa",
- "Code Canvas": "Kanvas koodu",
+ "Code Canvas": "Code Canvas",
  "Code": "Koodu",
  "Split": "Kewaa",
  "Run": "Gbaa",

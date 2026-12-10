@@ -17,6 +17,20 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const WEB = opt('web', 'lucid-web');
 
+/* Brands are names, not words. A pack that translates one leaves the product called something else on
+   that person's screen: the Dutch sidebar said "Codecanvas" and an Arabic sentence said "كود كانفس" where
+   the product is Code Canvas. lucid-web/app.js now refuses to substitute a brand key into a sentence, but
+   it cannot reach a pack value that translated the brand inside a whole translated sentence, because that
+   value is returned as-is. So the values themselves are checked here.
+   Debt, recorded rather than ignored: 234 values across 81 packs were already translated when this check
+   was written. They are listed in i18n/brand-debt.json and reported as a NOTE, because a gate that goes red
+   on day one for a batch another lane owns teaches everyone to ignore it. Anything NOT in that list fails,
+   so the next fill cannot add to the 234, and the list only shrinks as packs are retranslated. */
+const BRANDS = ['Code Canvas', 'LUCID', 'DATUM', 'PRISM', 'FORGE', 'EON', 'STASH', 'SENTRIX', 'IDENT', 'NUR', 'CORTEX'];
+const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const brandsIn = (key) => BRANDS.filter(b => new RegExp('(^|[^\\p{L}\\p{N}])' + escRe(b) + '($|[^\\p{L}\\p{N}])', 'u').test(key));
+const BRAND_DEBT = (() => { try { return JSON.parse(readFileSync(join(WEB, 'i18n', 'brand-debt.json'), 'utf8')).packs || {}; } catch (e) { return {}; } })();
+
 /* Words that are legitimately identical in a translation: brands, protocols, formats. A value may
    equal its English source only if the source is nothing but these. */
 const PROPER = /^(lucid|datum|google|gemini|groq|openrouter|anthropic|perplexity|xai|telegram|whatsapp|github|linux|windows|macos|android|ios|pdf|docx?|csv|json|html|css|js|ts|url|api|markdown|mcp|sql|npm|yaml|svg|png|jpe?g|webp|mp3|wav|mp4|ok|on|off|ai|ml|tts|stt|http|https|localhost|[A-Z]{2,6})$/i;
@@ -50,7 +64,7 @@ function load(web, code) {
 function provenance(code) {
   try { return JSON.parse(readFileSync(join('tools', 'i18n-provenance.json'), 'utf8'))[code] || null; } catch (e) { return null; }
 }
-function check(web, code, sourceKeys, notes) {
+function check(web, code, sourceKeys, notes, brandNotes) {
   const fails = [];
   const r = load(web, code);
   if (r.missing) return ['no pack file at i18n/' + code + '.js'];
@@ -95,6 +109,24 @@ function check(web, code, sourceKeys, notes) {
   if (!latin && !script && /^(fr|de|es|it|pt|nl|sv|da|no|fi|pl|cs|sk|hu|ro|hr|bs|sl|sq|lv|lt|et|tr|vi|id|ms|sw|az|uz|tl|fil)(-|$)/i.test(code) === false) {
     /* a code we have no rule for is not a failure, but say so, so nobody reads a pass as proof */
   }
+  /* A brand name in the key has to survive in the value, spelled the same way. A pack that turns
+     "Code Canvas" into "Codecanvas" or "كود كانفس" is not translating a word, it is renaming the product. */
+  const brandBad = [];
+  for (const k of keys) {
+    const v = obj[k];
+    if (typeof v !== 'string') continue;
+    for (const b of brandsIn(k)) if (!v.includes(b)) brandBad.push({ key: k, brand: b, value: v });
+  }
+  if (brandBad.length) {
+    const allowed = new Set(BRAND_DEBT[code] || []);
+    const fresh = brandBad.filter(x => !allowed.has(x.key));
+    if (fresh.length) {
+      const x = fresh[0];
+      fails.push(fresh.length + ' value(s) translate a brand name: ' + code + ' ' + JSON.stringify(x.key).slice(0, 60)
+        + ' says ' + JSON.stringify(x.value).slice(0, 80) + ' and does not carry "' + x.brand + '"');
+    }
+    if (brandNotes) brandNotes.push({ code, debt: brandBad.map(x => x.key) });
+  }
   return fails;
 }
 
@@ -137,6 +169,9 @@ function selftest() {
   /* dummy values keep any {placeholder} and are not the English text, so the only thing this
      planted pack can fail on is the unasked key it carries */
   const filled = {}; for (const k of src) filled[k] = k.split(/(\{\w+\})/).map(t => /^\{\w+\}$/.test(t) ? t : t.replace(/[A-Za-z]+/g, 'x')).join('');
+  /* The dummy values above replace every Latin word with x's, which would also mangle a brand name and
+     make this planted pack fail the brand check for a reason this case is not about. Put the brands back. */
+  for (const k of Object.keys(filled)) for (const b of brandsIn(k)) if (!filled[k].includes(b)) filled[k] += ' ' + b;
   filled['A key nothing asks for'] = 'something';
   writeFileSync(extraPath, 'window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR[\'xx-ZZ\'] = ' + JSON.stringify(filled) + ';\n');
   const extraNotes = [];
@@ -145,6 +180,24 @@ function selftest() {
   ok('a pack with an unasked key passes with a note', extra.length === 0 && extraNotes.length === 1, extra.join(' | ') || (extraNotes.length ? 'noted ' + extraNotes[0].unreferenced.length : 'no note, no failure'));
   /* And the failure must survive for a key that IS asked for and missing: plant a real pack with
      one asked key removed. */
+  /* The brand check, planted both ways. A value that translates a brand name has to go red and the row
+     has to name the pack, the key and what the value said; the same sentence with the brand intact has to
+     stay out of it. The 234 values the check tolerates are debt recorded in i18n/brand-debt.json, and a
+     check nobody can show going red is decoration. */
+  const plantBrand = (code, value) => {
+    const p2 = join(WEB, 'i18n', code + '.js');
+    writeFileSync(p2, 'window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR[\'' + code + '\'] = ' + JSON.stringify({ 'No project open. Start one in Code Canvas.': value }) + ';\n');
+    const f2 = check(WEB, code, src, [], []);
+    unlinkSync(p2);
+    return f2;
+  };
+  const brandFails = plantBrand('xx-CC', 'Geen project geopend. Start er een in Codecanvas.');
+  ok('a value that translates a brand name is rejected, naming the pack, the key and the value',
+     brandFails.some(x => /translate a brand name/.test(x) && /xx-CC/.test(x) && /No project open/.test(x) && /Codecanvas/.test(x)),
+     brandFails.join(' | ') || 'no reason given');
+  const brandClean = plantBrand('xx-CD', 'لا يوجد مشروع مفتوح. ابدأ واحداً في Code Canvas.');
+  ok('the same sentence with the brand intact raises no brand failure',
+     !brandClean.some(x => /translate a brand name/.test(x)), brandClean.join(' | ') || 'no brand failure');
   const real = load(WEB, 'ar-EG').obj;
   const drop = src.find(k => k in real);
   const minus = { ...real }; delete minus[drop];
@@ -176,17 +229,49 @@ function haveCodes() {
 const onDisk = existsSync(join(WEB, 'i18n')) ? readdirSync(join(WEB, 'i18n')).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3)) : [];
 const codes = args.includes('--all') ? [...new Set([...haveCodes(), ...onDisk])].filter(c => c !== 'en').sort() : [opt('code')];
 if (args.includes('--all')) console.log('skip en: source language, not a pack');
+/* The brand check on its own, over every pack on disk. This is the mode CI runs: the full gate's other
+   checks (key identity, coverage) are red on packs that predate this file and belong to their own lanes,
+   and a check that ships red is a check nobody reads. This one is green on the tree as it stands and red
+   the moment a pack translates a brand that i18n/brand-debt.json does not already record. */
+if (args.includes('--brands')) {
+  const brandCodes = codes.filter(Boolean);
+  let bad = 0, debtTotal = 0, scanned = 0;
+  for (const code of brandCodes) {
+    const r = load(WEB, code);
+    if (r.missing || r.unparsable) continue;
+    scanned++;
+    const obj = r.obj, allowed = new Set(BRAND_DEBT[code] || []);
+    const badList = Object.keys(obj).filter(k => typeof obj[k] === 'string' && brandsIn(k).some(b => !obj[k].includes(b)));
+    const fresh = badList.filter(k => !allowed.has(k));
+    debtTotal += badList.length - fresh.length;
+    if (fresh.length) {
+      bad++;
+      console.log('FAIL ' + code + ': ' + fresh.length + ' brand name(s) translated outside the debt list, e.g. '
+        + JSON.stringify(fresh[0]).slice(0, 60) + ' -> ' + JSON.stringify(obj[fresh[0]]).slice(0, 80)
+        + ' (the brand it drops is ' + brandsIn(fresh[0]).filter(b => !obj[fresh[0]].includes(b)).join(', ') + ')');
+    }
+  }
+  console.log('brand check: ' + scanned + ' pack(s) read; ' + debtTotal + ' value(s) still translate a brand name, all of them recorded in i18n/brand-debt.json; '
+    + bad + ' pack(s) carry a translation outside that list.');
+  process.exit(bad ? 1 : 0);
+}
 if (args.includes('--all') && codes.length === 0) {
   console.log('FAIL --all: no codes found in window.LUCID_HAVE - refusing to report a pass for checking nothing');
   process.exit(1);
 }
 let failed = 0;
 const allNotes = [];
+const allBrand = [];
 for (const code of codes.filter(Boolean)) {
   const notes = [];
-  const f = check(WEB, code, src, notes);
+  const brandNotes = [];
+  const f = check(WEB, code, src, notes, brandNotes);
   if (f.length) { failed++; console.log('FAIL ' + code + ': ' + f.join(' | ')); }
   else console.log('PASS ' + code);
+  for (const n of brandNotes) {
+    allBrand.push(n);
+    console.log('NOTE ' + n.code + ': ' + n.debt.length + ' value(s) still translate a brand name (' + n.debt.slice(0, 2).map(k => JSON.stringify(k).slice(0, 50)).join(', ') + (n.debt.length > 2 ? ', +' + (n.debt.length - 2) + ' more' : '') + '). Recorded as debt, not permission: a brand translated outside i18n/brand-debt.json fails this gate.');
+  }
   for (const n of notes) {
     allNotes.push(n);
     const shown = n.unreferenced.slice(0, 3).map(k => JSON.stringify(k).slice(0, 70)).join(', ');
@@ -194,6 +279,11 @@ for (const code of codes.filter(Boolean)) {
     console.log('NOTE ' + n.code + ': ' + n.unreferenced.length + ' of ' + n.total + ' keys are unreferenced - no string the interface asks for needs them. '
       + 'Unreferenced, not wrong: nothing asked is missing here. ' + shown + more);
   }
+}
+if (allBrand.length) {
+  const totalBrand = allBrand.reduce((n, x) => n + x.debt.length, 0);
+  console.log('notes: ' + allBrand.length + ' pack(s) still translate a brand name in ' + totalBrand
+    + ' value(s). Recorded as debt in ' + join(WEB, 'i18n', 'brand-debt.json') + '; the fix is a retranslation batch, and any brand translated outside that list fails this gate.');
 }
 if (allNotes.length) {
   /* Tracked next to the packs so the question "does this belong to another build?" can be decided

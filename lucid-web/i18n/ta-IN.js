@@ -192,7 +192,7 @@ window.LUCIDTR["ta-IN"] = {
  "Sound is blocked. Tap the screen and try again": "ஒலி தடுக்கப்பட்டுள்ளது. திரையைத் தட்டி மீண்டும் முயலவும்",
  "Download app": "பயன்பாட்டைப் பதிவிறக்கவும்",
  "Install app": "பயன்பாட்டை நிறுவவும்",
- "Code Canvas": "குறியீடு கேன்வாஸ்",
+ "Code Canvas": "Code Canvas",
  "Code": "குறியீடு",
  "Split": "பிளவு",
  "Run": "ஓடவும்",

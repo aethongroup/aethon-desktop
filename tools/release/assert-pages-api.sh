@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install curl \
+  || { echo "FAIL: this gate cannot measure anything without curl"; exit 3; }
 # Does a deployed Pages site answer an API path as an API, or with the shell HTML?
 #
 # Deploying a Pages site from the repository root uploads the static files and no Functions bundle, and

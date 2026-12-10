@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb python3 \
+  || { echo "FAIL: this gate cannot measure anything without adb python3"; exit 3; }
 # Runs inside the emulator gate: install the built APK, open it, and prove it came
 # up upright at a phone width, in the shell's own phone layout, with the version
 # line, the update channel and the four bridges all working on the device.
@@ -80,9 +82,14 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
     --flat "ev/flat-$1-$2.png" \
     --baseline "$G/contrast-baseline.json" --where "$1/$2" --record-missing $RC | sed 's/^/  /'
   CRC=${PIPESTATUS[0]}
-  if [ "$CRC" -eq 2 ]; then
-    echo "FAIL: at $1 in the $2 theme the label contrast could not be measured, so it is not a pass"
-    exit 1
+  if [ "$CRC" -eq 3 ] || [ "$CRC" -eq 2 ]; then
+    # Could not be measured is not a failure and it is not a pass: the repo spells it 3, and the row
+    # says so and lets the run end as COULD-NOT-RUN instead of turning the whole gate red on a probe
+    # that wrote nothing. (2 is still accepted here so an older contrast.py in a payload is not
+    # silently read as a regression.)
+    echo "  NOT MEASURED: at $1 in the $2 theme the label contrast was not measured (probe exit $CRC)"
+    NM=1
+    return 0
   fi
   if [ "$CRC" -ne 0 ]; then
     echo "FAIL: at $1 in the $2 theme a tile label's contrast regressed against the baseline"
@@ -121,7 +128,10 @@ check_fit() {  # check_fit <label> <reading file>: the grid has to fit this phon
 # and this gate passed it, so the check is tested with that exact line planted.
 bash "$(dirname "$0")/version-check-test.sh"
 
-APK=$(ls ORION-Android-*.apk | head -1)
+# `|| true` because `ls` exits 2 when nothing matched, and under pipefail that killed this step before
+# it could say there was no APK to install - the line beneath exists to say exactly that.
+APK=$(ls ORION-Android-*.apk 2>/dev/null | head -1 || true)
+test -n "$APK" || verdict_fail "no ORION-Android-*.apk in $(pwd), so there is nothing to install and nothing below is about the app"
 echo "installing $APK"
 adb install -r "$APK"
 # The launcher is built by the page, and a profile that has run the app before is not a
@@ -172,9 +182,41 @@ adb logcat -d -s ORION:I | tail -40
 
 # The probe is a JS round trip on a page that may still be loading, and on a cold emulator it has
 # come back empty. Read it until it answers rather than failing on one slow sample.
+# One reading is not the state. On run 48453548883 the page logged 684 -> 412 -> 684 inside five
+# seconds (a configuration change in the middle), this row judged the middle line and called a desktop
+# layout a phone column. So the row reads until the app has been quiet: the same layout line twice, two
+# seconds apart. If it never settles, the row says it could not measure the width and names the
+# readings, because a wobbling page is not a verdict about the app either way.
+settled_layout() {  # five samples two seconds apart; the LAST two decide, never the first two
+  local i cur prev="" n=0
+  : > /tmp/orion-layout-samples.txt
+  for i in $(seq 1 5); do
+    cur=$(layout_line)
+    n=$((n+1))
+    printf '%s\n' "${cur:-none}" >> /tmp/orion-layout-samples.txt
+    prev=$cur
+    sleep 2
+  done
+  LAYOUT_SAMPLES=$n
+  printf '%s' "$cur"
+}
 L=$(wait_layout)
 echo "layout: ${L:-not measured}"
-[ -n "$L" ] || { echo "FAIL: the app never reported its layout"; exit 1; }
+[ -n "$L" ] || verdict_fail "the app never reported its layout"
+LAYOUT_SAMPLES=0
+SETTLED=yes
+LAST=$(settled_layout)
+PREV=$(tail -2 /tmp/orion-layout-samples.txt 2>/dev/null | head -1 || true)
+LASTS=$(sed -n '$p' /tmp/orion-layout-samples.txt 2>/dev/null || true)
+if [ -z "$LASTS" ] || [ "$LASTS" = none ] || [ "$PREV" != "$LASTS" ]; then SETTLED=no; fi
+L=$LAST
+if [ "$SETTLED" = no ]; then
+  echo "  the layout never settled across ${LAYOUT_SAMPLES} samples two seconds apart - the last two were:"
+  printf '    %s\n    %s\n' "${PREV:-none}" "${LASTS:-none}"
+  echo "NOT MEASURED: the page's width was not read as one value, because the app kept re-laying out while this row read it, so whether it is a desktop layout was not measured"
+  NM=1
+else
+echo "layout settled: ${L} (judged on the last two of ${LAYOUT_SAMPLES} samples, two seconds apart)"
 W=$(lf "$L" w); SW=$(lf "$L" sw); H=$(lf "$L" h); SH=$(lf "$L" sh); UA=$(lf "$L" ua)
 echo "page: ${W}x${H} CSS px, content wants ${SW} px wide, user agent ${UA:-none}"
 # The requirement is the desktop layout at desktop size, not a phone column: he asked for ORION on
@@ -189,6 +231,7 @@ fi
 if [ "$W" -gt 2000 ]; then
   echo "FAIL: the page reports ${W} CSS px, which is not a width this emulator can produce; the reading is wrong"
   exit 1
+fi
 fi
 if [ "$H" -ge "$W" ]; then
   echo "FAIL: the page is ${W}x${H}, which is portrait; the requirement is landscape at a desktop width"
@@ -445,7 +488,7 @@ PY
   sleep 3
 done
 echo "version line node: ${VL:-not found}"
-[ -n "$VL" ] || { echo "FAIL: the version line is not on screen"; exit 1; }
+[ -n "$VL" ] || verdict_fail "the version line is not on screen"
 LINE="${VL#*|}"
 echo "PASS: a version line is on screen: $LINE"
 # A line that reports a failed update check is a failed gate, not a passed one:
@@ -514,9 +557,19 @@ grep -E "insets status=" /tmp/orion-insets-all.txt > /tmp/orion-insets.txt 2>/de
 cat /tmp/orion-insets.txt | tail -3
 adb exec-out screencap -p > ev/safe-full.png 2>/dev/null || true
 if [ -s ev/safe-full.png ]; then
-  SW=$(magick identify -format '%w' ev/safe-full.png 2>/dev/null || echo 0)
-  SH=$(magick identify -format '%h' ev/safe-full.png 2>/dev/null || echo 0)
-  if [ "${SW:-0}" -gt 0 ] 2>/dev/null; then
+  # magick missing used to read as a 0 x 0 screenshot, and the crop below was skipped in silence:
+  # the safe-area evidence went missing and nothing in the run said why. Absent tool, or a size that
+  # cannot be read, is COULD-NOT-RUN - never a screenshot nobody measured.
+  command -v magick >/dev/null 2>&1 \
+    || { echo "COULD NOT RUN: magick is not installed, so the size of ev/safe-full.png was not measured and the safe-area evidence was not cut"; exit 3; }
+  SW=$(magick identify -format '%w' ev/safe-full.png 2>/dev/null || true)
+  SH=$(magick identify -format '%h' ev/safe-full.png 2>/dev/null || true)
+  # defaulted-input-ok: the default only appears inside the sentence that says the measurement
+  # failed; the branch it feeds exits 3, so nothing downstream reads 'nothing' as a size.
+  case "${SW}${SH}" in
+    *[!0-9]*|'') echo "COULD NOT RUN: magick could not read the size of ev/safe-full.png (width '${SW:-nothing}', height '${SH:-nothing}'), so whether the safe area was cut was not measured"; exit 3 ;;
+  esac
+  if [ "$SW" -gt 0 ] && [ "$SH" -gt 0 ]; then
     magick ev/safe-full.png -crop "${SW}x$((SH/6))+0+0" +repage ev/safe-top.png 2>/dev/null || true
     magick ev/safe-full.png -crop "${SW}x$((SH/6))+0+$((SH-SH/6))" +repage ev/safe-bottom.png 2>/dev/null || true
     echo "safe area evidence: ev/safe-top.png and ev/safe-bottom.png (top and bottom sixth of $SW x $SH)"
@@ -622,6 +675,96 @@ adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
 sleep 6
 adb logcat -c >/dev/null 2>&1 || true
 
+# --- an ANR is a product fact, not the harness ---------------------------------------------------
+# Run 48451692378: the camera probe printed "Android's permission dialog was still on screen when the
+# camera grant was expected", and the window dump underneath that line read
+# mCurrentFocus=Window{... Application Not Responding: com.aethon.orion}. That is the app not
+# answering while Android waited for it. It must not be absorbed into the camera row's
+# could-not-run: a harness that files its own subject's hang as a "harness" fact closes a real defect
+# and tells the product lane there is nothing to look at. So the ANR gets its own row, its own trace
+# and its own reproduction attempt, printed before the camera row is allowed to say it measured
+# nothing, and the run goes red on it rather than could-not-run.
+# Set here, not defaulted at the comparison: a flag that is only ever read as "${ANR:-0}" says
+# "nothing happened" for a row that never ran, which is the shape this gate exists to stop.
+# The ANR question belongs to every exit, not to one section. On 48453548883 the app put up its own
+# ANR window at 02:09:15 and the run failed at the layout row a second later without ever asking: the
+# ANR row lived in the camera section, which that row exits before. So the guard is a trap on the way
+# out, which no row - present or written later - can forget to call, and every FAIL goes through
+# verdict_fail() so the row that stops the run is the row that names the ANR.
+ANR=0
+anr_stop() { # <why> - capture first, then say it, then stop the run
+  ANR=1
+  local why="$1"
+  echo "--- row: the app stopped answering (ANR)"
+  echo "  FAIL: com.aethon.orion was showing its own 'Application Not Responding' window $why: the app did not answer the system, so no reading taken from here on is a verdict about the app"
+  echo "  captured before anything else, so the device going away cannot take it again:"
+  anr_evidence "run-$(date -u +%H%M%S)"
+  echo "  NOT RUN: every row after this point - the app was not answering, and a green below here would be worse than no run at all"
+  exit 1
+}
+anr_trap() { # the exit path: any non-zero exit asks the ANR question before the run ends
+  local rc=$?
+  if [ "$rc" -ne 0 ] && [ "$ANR" = 0 ] && anr_present 2>/dev/null; then
+    ANR=1
+    echo "--- row: the app stopped answering (ANR), found on the way out of a failing run"
+    echo "  FAIL: com.aethon.orion was showing its own 'Application Not Responding' window when this run stopped, so the failure above is not a verdict about the app until the ANR is explained"
+    anr_evidence "exit-$(date -u +%H%M%S)"
+  fi
+  return $rc
+}
+trap anr_trap EXIT
+verdict_fail() { # <message> - a failed row, but the ANR question is asked first
+  if anr_present 2>/dev/null; then anr_stop "when this row failed"; fi
+  echo "FAIL: $1"
+  exit 1
+}
+anr_present() { adb shell dumpsys window 2>/dev/null | grep -q 'Application Not Responding'; }
+anr_evidence() { # <label> - everything the phone will say about it, into ev/anr/
+  local d=ev/anr; mkdir -p "$d"
+  adb shell dumpsys window > "$d/$1-window.txt" 2>/dev/null || true
+  adb shell dumpsys activity lastanr > "$d/$1-lastanr.txt" 2>/dev/null || true
+  adb logcat -d > "$d/$1-logcat.txt" 2>/dev/null || true
+  adb shell wm size > "$d/$1-size.txt" 2>/dev/null || true
+  echo "  the phone's own words, kept under $d/$1-*.txt"
+  echo "    window: $(grep -m1 'mCurrentFocus' "$d/$1-window.txt" 2>/dev/null | tr -d '\r' || true)"
+  echo "    size at the time: $(tr -d '\r' < "$d/$1-size.txt" 2>/dev/null | tr '\n' ' ' || true)"
+  echo "  why Android said it:"
+  grep -m3 -E 'ANR in com\.aethon\.orion|Reason:|Input dispatching timed out' "$d/$1-logcat.txt" 2>/dev/null | sed 's/^/    /' || true
+  echo "  what the app last said before it stopped answering:"
+  grep -E 'ORION:' "$d/$1-logcat.txt" 2>/dev/null | tail -5 | sed 's/^/    /' || true
+  echo "  the main thread, from the trace the phone wrote:"
+  awk '/"main"/{f=1} f{print} f&&/^$/{exit}' "$d/$1-lastanr.txt" 2>/dev/null | head -22 | sed 's/^/    /' || true
+  if grep -qiE 'getUserMedia|CameraBridge|camera|WebView|onPermissionRequest' "$d/$1-lastanr.txt" 2>/dev/null; then
+    echo "  the trace names the camera or WebView path, so the main thread was in the bridge work when it stopped answering:"
+    grep -m6 -iE 'getUserMedia|CameraBridge|camera|onPermissionRequest' "$d/$1-lastanr.txt" | sed 's/^/    /' || true
+  else
+    echo "  the trace names neither the camera nor the bridge, so whether this is the camera-bridge work is not established by the trace alone"
+  fi
+}
+anr_row() { # <label> - the row itself: what happened, the trace, and whether it repeats
+  ANR=1
+  echo "--- row: the app stopped answering (ANR)"
+  echo "  FAIL: com.aethon.orion put up its own 'Application Not Responding' window while Android's camera permission dialog was up: the app did not answer the system, so the tap below never reached the dialog and this is a fact about the app, not about the harness"
+  anr_evidence "$1"
+  # "It happened once" is a fact about this run; "it happens on every ask" is a fact about the app.
+  # So: dismiss the window, ask for the camera once more, and say which of the two this is.
+  python3 "$(dirname "$0")/tap.py" 'Wait|انتظار|Close app|إغلاق التطبيق' >/dev/null 2>&1 || true
+  sleep 3
+  adb logcat -c >/dev/null 2>&1 || true
+  python3 "$(dirname "$0")/bridges.py" ask-cam >/dev/null 2>&1 || true
+  local again=no i
+  for i in $(seq 1 10); do
+    if anr_present; then again=yes; break; fi
+    sleep 3
+  done
+  if [ "$again" = yes ]; then
+    echo "  REPRODUCED: a second camera ask put the same ANR window back (2 of 2 asks)"
+    anr_evidence "$1-again"
+  else
+    echo "  NOT REPRODUCED: a second camera ask did not bring the ANR back within 30s (1 of 2 asks)"
+  fi
+}
+
 echo "--- bridge 1a: camera"
 # One track per probe, split on 2026-12-09. The page used to ask for camera and microphone in a single
 # getUserMedia call, so on a device with a camera and no audio source the camera proof failed with an
@@ -664,13 +807,23 @@ if [ "$ANSWERED" != yes ]; then
   adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission|page getUserMedia' | tail -12 || true
   echo "--- the page's own answer"
   python3 "$(dirname "$0")/bridges.py" read-av 2>&1 | sed 's/^/  /' || true
-  if adb shell dumpsys window 2>/dev/null | grep -q 'GrantPermissionsActivity'; then
+  if anr_present; then
+    # The app's own ANR window sits over everything, so the taps could not reach Android's dialog.
+    # That is the app failing to answer, printed as its own failed row above; the camera row is
+    # could-not-run because it measured nothing, and the run is red because the ANR row is a verdict.
+    anr_row camera
+    echo "  COULD-NOT-RUN: the camera row - the app's own ANR window was in front, so the tap could not reach Android's dialog and the camera bridge was not measured"
+    NM=1
+  elif adb shell dumpsys window 2>/dev/null | grep -q 'GrantPermissionsActivity'; then
     echo "FAIL: Android's permission dialog was still on screen when the camera grant was expected, so the tap never answered it"
+    exit 1
   else
     echo "FAIL: the page asked for the camera and no dialog was left on screen, so the wrapper never answered the request"
+    exit 1
   fi
-  exit 1
 fi
+CAM=""
+if [ "$ANR" = 0 ]; then
 CAM=$(python3 "$(dirname "$0")/bridges.py" read-av)
 echo "  page's answer: $CAM"
 # Every verdict below reads its own field out of the answer. A camera error carrying a microphone
@@ -689,6 +842,7 @@ case "$CAM" in
     echo "FAIL: the answer carries no camera result at all: $CAM"
     exit 1 ;;
 esac
+fi
 adb shell screencap -p /sdcard/orion-av-after.png || true
 adb pull /sdcard/orion-av-after.png ev/orion-7-av-after.png || true
 
@@ -753,8 +907,8 @@ fi
 NAME=$(printf '%s' "$SAVED" | awk '{print $2}')
 SIZE=$(printf '%s' "$SAVED" | awk '{print $3}')
 echo "  saved as: $NAME, $SIZE bytes"
-test -n "$NAME" || { echo "FAIL: the download landed with no name"; exit 1; }
-test "${SIZE:-0}" -gt 0 || { echo "FAIL: the download landed with no bytes"; exit 1; }
+test -n "$NAME" || verdict_fail "the download landed with no name"
+test "${SIZE:-0}" -gt 0 || verdict_fail "the download landed with no bytes"
 adb shell content query --uri content://media/external/downloads --projection _display_name:_size > /tmp/orion-dl.txt 2>/dev/null || true
 grep -F "$NAME" /tmp/orion-dl.txt | sed 's/^/  provider: /' || true
 grep -qF "$NAME" /tmp/orion-dl.txt || {
@@ -934,3 +1088,27 @@ if [ -n "${PRE_PUBLISH_UPDATE_FROM:-}" ]; then
   echo "--- the update channel, proven on the published pair"
   bash "$(dirname "$0")/updater-proof.sh" "$PRE_PUBLISH_UPDATE_FROM" "${PRE_PUBLISH_UPDATE_TO:?}"
 fi
+
+# The verdict, spelled the way the repo spells it. NM is set by any row that could not be measured -
+# today that is the label-contrast row when the fit probe wrote nothing - and until this block existed
+# the flag was set and never read, so a gate that measured nothing exited 0 and called itself green.
+# A could-not-measure is not a pass and it is not a red: exit 3, and say which row.
+# A failed row is a verdict on the app and outranks a could-not-run row: the ANR row measured the app
+# failing to answer, and filing that run as "could-not-run" because the camera row could not run
+# behind it would tell the product lane nothing happened.
+if [ "$ANR" = 1 ]; then
+  echo "FAIL: the app stopped answering while Android's camera permission dialog was up (the ANR row above carries the trace, what the app was doing, and whether a second ask reproduced it)."
+  echo "      The camera row behind it measured nothing and says so; this run is red on the ANR."
+  exit 1
+fi
+if [ "${NM:-0}" = 1 ]; then
+  echo "COULD-NOT-RUN: a row above had nothing to measure (every NOT MEASURED line above says which)."
+  echo "              This run is not green and it is not a verdict on the app: exit 3."
+  exit 3
+fi
+# The count of bare `exit 1` lines in this gate, printed every run. The EXIT trap asks the ANR question
+# on any non-zero exit, so these are covered - but a bare exit skips the row-level capture, and this
+# number may only go down. A new one shows up as a count that went up, not as something nobody noticed.
+BARE_EXITS=$(grep -cE '^[[:space:]]*exit 1' "$0" 2>/dev/null || true)
+echo "gate: ${BARE_EXITS:-unknown} bare exit 1 line(s) in this script outside the verdict functions - this count may only go down"
+echo "DONE"

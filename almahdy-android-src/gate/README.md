@@ -230,6 +230,65 @@ A green gate on a build that reports nothing is the same false pass the whole fi
 so the run's verdict is now FAIL on the two surfaces and NOT MEASURED on the timing, and the
 build does not ship on it.
 
+## A branch that says "I could not measure" is a path, and it gets its own input
+
+The four above are rows that could not fail for the thing they named. This is the same fault one
+step out: a row whose *failure* branch was never run.
+
+fa973de2 read the page's opening declaration with
+
+    OPENING_DECLARED_DP=$(grep -o 'html\.inapp #spl \.splbox{[^}]*}' "$PAGE_COPY" | sed ... | head -1)
+
+`grep` exits 1 when it matches nothing, and under `set -e` with `pipefail` that ended the whole run
+at the assignment. The branch that exists to say "the page declared no width, so this row cannot be
+measured" could never run: a page with no such rule killed the gate instead of being reported. It
+was found by reading, not by a test, because the three paths that had been proven were the red on a
+real strip, the red on a planted frame and the green on a matching pair - and the fourth, the one
+that matters when the page says nothing, had never been given an input at all.
+
+The rule: **a branch that reports "I could not measure this" is a path like any other and gets its
+own planted input.** Prove it the way the other three are proved - a page with no rule, the same page
+after the fix printing `NO WIDTH FOUND IN THE RULE` and exiting 0, frames.py taking that empty
+declaration to exit 3 with the could-not-measure sentence, and run.sh mapping exit 3 to the row. Four
+paths, four inputs.
+
+Two habits that keep it honest: a read whose emptiness is meaningful is allowed to come back empty on
+purpose (`|| true` on the match, and parse with a command that cannot fail), and every could-not-measure
+line names which declaration was missing, so the next reader knows what to fetch rather than what to
+guess.
+
+## A wake that waits on something outside is a cadence, never a one-shot
+
+The same rule one step out again. A one-shot wake with a trigger does not fire late when its trigger
+is unmet - it does not fire at all. A wait set that way looks scheduled and waits on nothing.
+
+On the night this was found, the wake that was supposed to read a CI run and then deploy was a
+one-shot at 05:58 with the trigger "the run has finished". The run was still going at 05:58, so the
+wake was dropped, and the deploy would have waited on a wake that had already gone. It is a cadence
+on that condition now: the same trigger, every ten minutes, so an unmet cycle is skipped and the next
+one still comes.
+
+So: a wake that waits on something outside must be a cadence on that condition. A one-shot is for a
+clock time that matters in itself, and for that use it takes no trigger.
+
+## A read-back that runs after the ref moves is not a read-back
+
+A commit is a claim about a branch, and the only thing that makes the claim true is reading the branch
+back. That check has to run against the state the commit was built on, before the ref is patched - or
+the write must be conditional on the ref still being where the commit expects it.
+
+On the night this was found, two lanes were editing the same file. The head moved under a commit, the
+stash pop came back conflicted, and the commit went out carrying three merge-conflict markers in
+gate/README.md. The read-back did report the failure - after the ref had already moved, which is the
+wrong order for it to be worth anything: by then the damage is on the branch and the report is a
+notification, not a gate.
+
+So: read the branch's head and the blob you are about to write *before* the write, refuse the write
+if the head is not what the commit was built on, and read the branch back after it. Both, in that
+order. And the corollary that cost the most: if a stash pop comes back conflicted, the commit stops,
+whatever the time is. Do not commit a file another lane's commit has just landed in without reading
+its head first.
+
 ## A download link can serve the previous tag for ten minutes
 
 The site's `/dl/<os>` route answers 302 with a fixed location
@@ -328,3 +387,36 @@ is how long the app's main thread was blocked, and it does not depend on the cap
 
 `tests/coldstart-verdict-test.sh` feeds those cases to the verdict and checks the exit codes and the
 lines, so the change can be shown to fail for a real reason without a device.
+
+## Rule eight: a push, not a ref update
+
+A commit built through the API with a parent read a while ago, and then pointed at `main` by
+updating the ref, rewinds `main` to that parent: everything that landed in between is orphaned.
+Two commits of this lane went that way in one night, and one of them came back on its own, which is
+what a moving ref looks like rather than a lost commit.
+
+So: commit locally, `git push`, and if the push is rejected as non-fast-forward, read the head,
+rebase onto it and push again. Never force. Never point a ref at a commit built on a head read
+earlier.
+
+Record `main`'s sha immediately before the push and immediately after it, in the commit message or
+in the report. A drop then shows up in the same minute instead of at the next checkpoint.
+
+## Rule nine: a could-not-measure that repeats on every run is a fault in the instrument
+
+Run 48472058968 reported "status bar not read" on the mark's centring row. Every run since fix 1
+landed had said the same thing, and it read as honest caution. It was not: the gate grepped the app's
+log for `padTop=`, and the app's own insets line had never printed a `padTop` at all - only the
+cutout (0 on that device) and the bottom padding. The read could not match on any device, and the
+dumpsys fallback's pattern did not match that image either. The row had been measuring nothing since
+it was written, while looking like a row that knew better than to guess.
+
+So: a row that has been exit 3 on every run since it was written is either measuring something the
+product never produces, or reading a value that does not exist. Both are the instrument's fault. The
+instrument gets looked at, not the product, and a repeated could-not-measure is a bug report against
+the gate itself.
+
+The same insight one level down: a judgement that was made must not be swallowed by an unrelated
+refusal on the same row. The strip can be could-not-measure for one reading and still have measured
+another, so a judgement that was made prints its own marker (`GAP JUDGED: PASS ...`) and the run
+reports it, instead of the row collapsing into could-not-measure and losing what it knew.

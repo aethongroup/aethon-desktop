@@ -35,3 +35,10 @@ jobs:
         run: node tests/build-id-invariant.mjs --dir lucid-web
       - name: Every product that claims a content id has one
         run: node tests/build-id-fleet.mjs
+      - name: A tree that must carry its id actually carries the id it derives
+        # The two checks above test the id's PROPERTIES. Neither asks whether a tree's own stamp is that
+        # tree's own id, and on 10 Dec that gap cost a release: 3c630f5e changed 96 locale packs and left
+        # sw.js at the previous build, so main carried a stamp that lied for hours. The first thing to ask
+        # was deploy-prism.sh step 1, with a release waiting behind it. Now it is asked here, minutes after
+        # the push, and the failure names both numbers and the command that fixes it.
+        run: node tools/release/tree-carries-its-id.mjs

@@ -1,4 +1,6 @@
 #!/bin/sh
+bash "$(dirname "$0")/../../../tools/ci/require-binaries.sh" --no-install adb \
+  || { echo "FAIL: this gate cannot measure anything without adb"; exit 3; }
 # Puts the app and the site side by side on one emulator, so "the app is not like the web" is a pair
 # of pictures and a text comparison rather than an argument.
 #
@@ -25,7 +27,9 @@ echo "--- install and open"
 # A build that cannot reach a frame must never pass a gate. PRISM shipped four releases that crashed before
 # their first frame - WebViewAssetLoader rejects a handler path that does not end in "/" - and every gate
 # stayed green because none of them asserted that the app opens. This one does, for every wrapper that uses it.
-bash "$(dirname "$0")/first-frame.sh" "$APK" "$PKG" "$PKG/$ACT" 60 || { echo "FAIL: the app did not reach a drawn frame"; exit 1; }
+FF=0; bash "$(dirname "$0")/first-frame.sh" "$APK" "$PKG" "$PKG/$ACT" 60 || FF=$?
+if [ "$FF" = 3 ]; then echo "COULD-NOT-RUN: the device parity reading was not measured (first-frame.sh says why above)"; exit 3; fi
+[ "$FF" = 0 ] || { echo "FAIL: the app did not reach a drawn frame"; exit 1; }
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 sleep 12
 adb exec-out screencap -p > ev/app.png

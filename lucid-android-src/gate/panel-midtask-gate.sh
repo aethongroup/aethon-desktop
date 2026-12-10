@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install python3 \
+  || { echo "FAIL: this gate cannot measure anything without python3"; exit 3; }
 # The panel after a task, and an observation of it during one.
 #
 # What this proves, and nothing else:
@@ -30,16 +32,29 @@
 #
 # It also checks that the read happened while the task was still in flight, from the app's own log
 # ("step 1/4" started, no "task ended" yet). A read taken after the task finished is not a mid-task
-# read, so it is not counted, and a run that counts none exits 2 - never a pass, because a check that
-# never looked is not evidence.
+# read, so it is not counted, and a run that counts none exits 3 - never a pass, because a check that
+# never looked is not evidence. The codes are the repo's (tools/release/gate/README.md): 0 nothing failed,
+# 1 a row failed, 3 nothing failed but something could not be measured. This gate used to say 2 for that
+# last one; 3 is the single spelling now, so a reader never has to know which script produced the number.
 #
 # What it does NOT prove: any phone but this emulator, or any task other than the one it starts.
 set -u
 PKG=com.aethon.lucid
 SVC="$PKG/com.aethon.lucid.control.LucidControlService"
 PANEL="$PKG/.MainActivity"
+# The inputs this gate uses, and the one it will not choose for itself.
+#
+# OUT and ADB keep a default because a default output directory and a default adb binary do not change
+# what is measured. The device does: with two emulators attached, bare `adb` answers for whichever the
+# daemon picks, and a green would then be a statement about a phone nobody named. So the device is
+# resolved from the instrument's own list, named on the row, and refused rather than defaulted. Every
+# default this gate does use is printed on the row, so a green says what it measured with.
 OUT="${OUT:-/tmp/lucid-panel-midtask}"
 ADB="${ADB:-adb}"
+DEVICE="${DEVICE:-}"
+ADB_TIMEOUT="${ADB_TIMEOUT:-90}"
+TASK_WAIT="${TASK_WAIT:-90}"
+PANEL_SETTLE="${PANEL_SETTLE:-1}"
 FAILS=0
 OBSERVED=0
 AFTER=0
@@ -56,12 +71,53 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 if [ ! -f "$HERE/a11y-bound.sh" ]; then
   echo "HARNESS: FAIL - a11y-bound.sh is missing beside this gate, so it cannot tell a bound service from an unbound one."
   echo "NOT REACHED"
-  exit 2
+  exit 3
 fi
 . "$HERE/a11y-bound.sh"
 
-adb_t() { timeout "${ADB_TIMEOUT:-90}" "$ADB" "$@"; }
+adb_t() {
+  if [ -n "$DEVICE" ]; then timeout "$ADB_TIMEOUT" "$ADB" -s "$DEVICE" "$@"
+  else timeout "$ADB_TIMEOUT" "$ADB" "$@"; fi
+}
+# Which device this run measures. Takes the instrument's own list, so the rule can be proven without an
+# emulator: one device is named on the row, none or several is a gate that could not look.
+resolve_device() { # "adb devices" output
+  local out="$1" serials n
+  serials=$(printf '%s\n' "$out" | awk 'NR>1 && $2=="device" {print $1}')
+  n=$(printf '%s\n' "$serials" | grep -c .)
+  case "$n" in
+    1) printf '%s\n' "$serials" ;;
+    0) echo "COULD-NOT-RUN: no device is attached (adb devices lists none in state 'device'), so there is nothing to measure. Attach one, or set DEVICE=<serial> to name it."; return 1 ;;
+    *) echo "COULD-NOT-RUN: $n devices are attached ($(printf '%s' "$serials" | tr '\n' ' ' | sed 's/ $//')) and this gate will not pick one for you. Set DEVICE=<serial> to name the device this run is about."; return 1 ;;
+  esac
+}
 fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
+# A command whose refusal changes what this gate measured. Its output is kept, never thrown away: the
+# sentence a tool prints when it refuses is the only thing that separates "the app was never asked" from
+# "the app was asked and did nothing". The third leg reported "the app was never driven" for two runs while
+# its own start request went to /dev/null - the cause was on the line and the line had been deleted.
+must() { # what command...
+  local what="$1"; shift
+  local out rc
+  out=$("$@" 2>&1); rc=$?
+  out=$(printf '%s' "$out" | tr -d '\r' | tr '\n' ' ' | cut -c1-300)
+  if [ "$rc" -ne 0 ]; then
+    # defaulted-input-ok: this default only chooses the wording of a failure that has already happened -
+    # the row fails on the exit code above, and "no output" is the true description of a command that
+    # printed nothing. It decides no comparison and cannot make a failing row pass.
+    harness_fail "$what was refused (exit $rc): ${out:-no output}"
+    return 1
+  fi
+  [ -n "$out" ] && note "$what said: $out"
+  return 0
+}
+
+# The 360 leg is only 360 if the override took, and a set command exiting 0 is not that fact. Read it back.
+width_is() { # wanted actual "wm size" output
+  local want="$1" out="$2" got
+  got=$(printf '%s\n' "$out" | sed -n 's/^Override size: \([0-9]*x[0-9]*\).*/\1/p' | tail -1)
+  [ "$got" = "$want" ]
+}
 # The instrument, not the app: the screen could not be read, or the task never said it finished. Kept apart
 # from fail() so a red can say which it is - "the panel did not come back" is a defect, "the ending line never
 # came" is a gate that could not look.
@@ -75,9 +131,12 @@ state_now() { # label
   a=$(adb_t shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|ResumedActivity' | tr -d '\r')
   note "state when it gave up ($label): resumed activity: ${a:-none read}"
   if n=$(log_count "task ended"); then
-    note "state when it gave up ($label): the app's log holds $n ending line(s), base was $END_BASE; waited ${TASK_WAIT:-90}s"
+    note "state when it gave up ($label): the app's log holds $n ending line(s), base was $END_BASE; waited ${TASK_WAIT}s"
   else
-    note "state when it gave up ($label): the app's log could not be read at all; waited ${TASK_WAIT:-90}s"
+    note "state when it gave up ($label): the app's log could not be read at all; waited ${TASK_WAIT}s"
+  fi
+  if [ -n "${START_SAID:-}" ]; then
+    note "state when it gave up ($label): the start request said: $START_SAID"
   fi
   if dump_ui "$OUT/ui-gaveup.xml"; then
     note "state when it gave up ($label): last screen read: $(panel_text "$OUT/ui-gaveup.xml" | cut -c1-240)"
@@ -89,7 +148,18 @@ state_now() { # label
 harness_fail() { echo "HARNESS: $*"; HARNESS=$((HARNESS+1)); state_now "${STATE_LABEL:-before any section}"; }
 note() { echo "  $*"; }
 
-dump_ui() { adb_t shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb_t shell cat /sdcard/ui.xml > "$1" 2>/dev/null; [ -s "$1" ]; }
+# A dump that produced nothing says why, once, on the run's own page: uiautomator's refusal is the
+# difference between a screen that cannot be read and a dump that was never written.
+DUMP_SAID=""
+dump_ui() {
+  local out
+  out=$(adb_t shell uiautomator dump /sdcard/ui.xml 2>&1 | tr -d '\r' | tr '\n' ' ' | cut -c1-200)
+  adb_t shell cat /sdcard/ui.xml > "$1" 2>/dev/null
+  if [ -s "$1" ]; then return 0; fi
+  DUMP_SAID="$out"
+  [ -n "$out" ] && note "the screen dump said: $out"
+  return 1
+}
 # Which app the dump is a picture of. The root of a uiautomator dump carries package="...", and this is what
 # tells a read of the panel from a read of whatever else is in front: on 9 December the mid-task read came
 # back as com.android.settings, and the "no setup block" check passed on it because a Settings screen has no
@@ -115,7 +185,7 @@ wait_for_panel() { # label file [tries]
     [ "$LAST_PKG" = "$PKG" ] && return 0
     [ "$i" -lt "$tries" ] || break
     note "the window in front is $LAST_PKG, not the panel yet ($label); waiting for the app (read $i of $tries)"
-    sleep "${PANEL_SETTLE:-1}"
+    sleep "$PANEL_SETTLE"
   done
   return 1
 }
@@ -145,7 +215,7 @@ log_count() {
 }
 
 open_panel() {
-  adb_t shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
+  must "the panel start" adb_t shell am start -n "$PANEL" --ez aethon_control_panel true
   sleep "${1:-3}"
 }
 
@@ -155,9 +225,9 @@ open_panel() {
 # this function matched the package only, the image printed the label, and it reported its own success as
 # "the system did not bind the service" while printing the bound service as the proof.
 enable_phone_control() {
-  adb_t shell appops set "$PKG" ACCESS_RESTRICTED_SETTINGS allow >/dev/null 2>&1
-  adb_t shell settings put secure enabled_accessibility_services "$SVC" >/dev/null 2>&1
-  adb_t shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
+  must "the restricted-settings grant" adb_t shell appops set "$PKG" ACCESS_RESTRICTED_SETTINGS allow
+  must "enabling the service" adb_t shell settings put secure enabled_accessibility_services "$SVC"
+  must "the accessibility switch" adb_t shell settings put secure accessibility_enabled 1
   local i d
   for i in $(seq 1 20); do
     d=$(adb_t shell dumpsys accessibility 2>/dev/null)
@@ -180,6 +250,24 @@ enable_phone_control() {
 # "the panel does not offer Start" about a panel that offers it. control-gate.sh already scrolls for the
 # same button; this does the same, and taps as soon as it is on screen. A control below the fold is not a
 # control that is missing, and a gate that cannot tell the two apart is judging the viewport.
+# The app can leave the front on its own while this gate scrolls. On 48437032142 the launcher took the
+# screen at 360dp between two dumps and the leg reported "the panel never showed Start" about a screen
+# that was not the panel. Worse, the tap itself is blind: whatever is in front receives it. So the app is
+# put back, and no tap is sent unless the window in front is the app at that moment.
+bring_panel_back() { # label
+  local label="$1" i front
+  for i in 1 2 3; do
+    front=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+    case "$front" in
+      *"$PKG"*) return 0 ;;
+    esac
+    note "the window in front is not the app ($label): $(printf '%s' "$front" | cut -c1-160) - putting the app back"
+    must "the panel start (bringing it back)" adb_t shell am start -n "$PANEL" --ez aethon_control_panel true
+    sleep "$PANEL_SETTLE"
+  done
+  return 1
+}
+
 tap_start() { # label
   local label="$1" i w h xy="" size here
   # The dump's bounds and adb's input coordinates are the same space, and `wm size` names it: the Override
@@ -224,12 +312,20 @@ tap_start() { # label
     note "'Start the task' is not on screen yet ($label); scrolling and reading again (attempt $i of 4)"
     adb_t shell input swipe $((w/2)) $((h*9/10)) $((w/2)) $((h*2/5)) 250 >/dev/null 2>&1
     sleep 1
+    if ! bring_panel_back "$label"; then
+      harness_fail "the app could not be brought back to the front after scrolling for Start ($label), so Start was not tapped and nothing was measured"
+      return 1
+    fi
   done
   if [ -z "${xy:-}" ]; then
     case "$(panel_text "$OUT/ui-before-$label.xml")" in
       *"Start the task"*) fail "Start was in the dump but its rect could not be read ($label)" ;;
       *) fail "the panel never showed 'Start the task' in 4 reads with scrolling ($label), so no task could be put in flight (last read: $(panel_text "$OUT/ui-before-$label.xml" | cut -c1-200))" ;;
     esac
+    return 1
+  fi
+  if ! bring_panel_back "$label"; then
+    harness_fail "the window in front is not the app at the moment of the tap ($label), so Start was not tapped - a tap here would land on whatever took the screen"
     return 1
   fi
   adb_t shell input tap $xy
@@ -290,15 +386,19 @@ read_midtask() {
   # the accessibility service cannot see the Wi-Fi switch, so the task pulls Settings back over it ("no switch
   # yet; other windows were [...]; bringing Settings back and looking again" in ControlEngine). A gate on this
   # read would be gating on which window won a race. What is asserted is the panel after the task, below.
+  # Each of these four lines carries its own reason for not being a check. A row that records an observation
+  # and asserts nothing on it is decoration, and a count in the summary ("N recorded and not gated") tells a
+  # reader that something was recorded without telling them why it was not judged.
+  local why="recorded, not judged: which window is in front mid-task is a race the app closes on itself, and the assertion this row makes is the read after the task, below"
   case "$txt" in
     *"Turn it on"*|*"Allow restricted settings"*|*"two screens"*)
-      note "OBSERVATION ($label): the setup block was on the panel while a task ran - not gated, see above" ;;
-    *) note "OBSERVATION ($label): no setup block on the panel while a task ran" ;;
+      note "OBSERVATION ($label): the setup block was on the panel while a task ran - $why" ;;
+    *) note "OBSERVATION ($label): no setup block on the panel while a task ran - $why" ;;
   esac
   case "$txt" in
     *"The task:"*|*"step 1"*|*"Running"*)
-      note "OBSERVATION ($label): the panel carried the task while it ran" ;;
-    *) note "OBSERVATION ($label): the panel did not carry the task while it ran (read: $(echo "$txt" | cut -c1-160))" ;;
+      note "OBSERVATION ($label): the panel carried the task while it ran - $why" ;;
+    *) note "OBSERVATION ($label): the panel did not carry the task while it ran - $why (read: $(echo "$txt" | cut -c1-160))" ;;
   esac
   OBSERVED=$((OBSERVED+1))
   return 0
@@ -327,12 +427,12 @@ await_task_end_named() { # label base
   case "$started" in
     0)
       laststep=$(adb_t logcat -d 2>/dev/null | grep "LUCID-Control: step " | tail -1 | tr -d '\r')
-      fail "task_never_ended ($label): the app's own log shows a task in flight and no ending line within ${TASK_WAIT:-90}s. Last step it reached: ${laststep#*LUCID-Control: }"
+      fail "task_never_ended ($label): the app's own log shows a task in flight and no ending line within ${TASK_WAIT}s. Last step it reached: ${laststep#*LUCID-Control: }"
       state_now "$label"
       return 1
       ;;
     1)
-      harness_fail "no task started on this leg ($label): the app's log shows no step line within ${TASK_WAIT:-90}s, so the app was never driven and nothing about the panel could be measured"
+      harness_fail "no task started on this leg ($label): the app's log shows no step line within ${TASK_WAIT}s, so the app was never driven and nothing about the panel could be measured${START_SAID:+; the start request said: $START_SAID}"
       return 1
       ;;
     *)
@@ -345,16 +445,31 @@ await_task_end_named() { # label base
 await_task_end() { # label
   local label="$1" i now
   local blind=0
-  for i in $(seq 1 "${TASK_WAIT:-90}"); do
+  for i in $(seq 1 "$TASK_WAIT"); do
     if now=$(log_count "task ended"); then
-      if [ "$now" -gt "$END_BASE" ]; then note "the app's log says the task ended ($label) after ${i}s"; return 0; fi
+      if [ "$now" -gt "$END_BASE" ]; then
+        # How long the task ran is what says whether it was still running when its screen was taken away.
+        # The ending's own word cannot answer that: a task that ends "done" four seconds after Start was
+        # running when Home landed at one second, and reading "done" as "it was over before Home" is how
+        # 48461507111 declared a stall it had actually observed to be NOT MEASURED.
+        TASK_ENDED_AFTER=$i
+        note "the app's log says the task ended ($label) after ${i}s"
+        return 0
+      fi
     else
       blind=$((blind+1))
     fi
     sleep 1
   done
-  [ "$blind" -gt 0 ] && note "the app's log could not be read on ${blind} of ${TASK_WAIT:-90} attempt(s) while waiting ($label)"
+  [ "$blind" -gt 0 ] && note "the app's log could not be read on ${blind} of $TASK_WAIT attempt(s) while waiting ($label)"
   return 1
+}
+
+# Was the task still running when Home landed? Home lands one second after Start, so a task that ended at
+# one second or less was over before the screen was taken and nothing was observed; two seconds or more and
+# it was running with its screen gone. A rule of its own so it can be proven without an emulator.
+stall_observed() { # seconds the task ran
+  [ "${1:-0}" -ge 2 ]
 }
 
 # Does this screen carry a task? One function, so the answer can be tested without an emulator and a
@@ -373,6 +488,121 @@ panel_carries_task() {
 # A planted fault, runnable without an emulator: the assertion has to say yes to a screen that carries a
 # task and no to a screen that does not. Break the matcher and one of these two lines flips - which is the
 # only way to know the green means "measured" rather than "did not object".
+
+# The panel after the task. This is the assertion, and it is the moment the state can be true: after a task
+# the app is back on its panel, showing the task it just ran and how it ended. Three things have to hold, and
+# each is named so a red says which one broke:
+#   1. the window in front is the app's own package - read from the dump, not from a window title;
+#   2. the panel carries the task it just ran;
+#   3. the task that just ran reports success, quoted from the app's own log.
+# The decision itself, over the three facts it is made of: the app's own ending line, which window is in front,
+# and what the panel says. Kept apart from the device reads so a recorded screen can be judged by the same code
+# the gate runs - which is what gives this assertion a positive control that is not a LUCID release.
+# Prints the reason it decided; 0 pass, 1 fail.
+judge_panel_after() { # ending_line front_pkg xml
+  local ending="$1" front="$2" xml="$3" txt
+  case "$ending" in
+    *"task ended done:"*) ;;
+    "") echo "the app wrote no ending line, so nothing says the task finished"; return 1 ;;
+    *) echo "the task that just ran did not report success: ${ending#*LUCID-Control: }"; return 1 ;;
+  esac
+  if [ "$front" != "$PKG" ]; then
+    echo "after the task the window in front is $front, not the panel"
+    return 1
+  fi
+  txt=$(panel_text "$xml")
+  if panel_carries_task "$txt"; then
+    echo "the panel came back and carries the task it just ran"
+    return 0
+  fi
+  echo "the panel came back but does not carry the task it just ran: $(printf '%s' "$txt" | cut -c1-200)"
+  return 1
+}
+
+assert_panel_after_task() { # label
+  local label="$1" line focus txt rc
+  line=$(adb_t logcat -d 2>/dev/null | grep "LUCID-Control: task ended" | tail -1 | tr -d '\r')
+  # The ending line is judged once, in judge_panel_after, together with the screen. Judging it here as
+  # well made one fact count as two failures, which is a red leg that overstates what went wrong.
+  note "the app's own ending line ($label): ${line#*LUCID-Control: }"
+  # The app brings the panel back itself, about 2.7s after its ending line on this image, so the read
+  # waits for that state instead of sampling once at a moment the app has not reached yet.
+  wait_for_panel "$label" "$OUT/ui-after-$label.xml" 6
+  rc=$?
+  shot "panel-after-$label"
+  focus=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+  [ -n "$focus" ] || focus="no focus line"
+  case "$rc" in
+    0) ;;
+    2) harness_fail "could not read the screen after the task ($label), so its state was not measured"; return 1 ;;
+    *) fail "after the task the window in front is $LAST_PKG, not the panel ($label) - focus: $focus. The panel did not come back within the wait."; return 1 ;;
+  esac
+  note "after the task the window in front is the app's own package ($label): $LAST_PKG"
+  if reason=$(judge_panel_after "$line" "$LAST_PKG" "$OUT/ui-after-$label.xml"); then
+    note "$reason ($label)"
+  else
+    fail "$reason ($label) - focus: $focus"
+  fi
+  AFTER=$((AFTER+1))
+}
+
+# The other half of the same behaviour, and the half that keeps the fix from becoming a screen grab: a task
+# that was NOT started from the panel must leave the screen where the person left it. The service carries
+# that fact from the panel's Start, so a task started any other way passes nothing, and the panel must not
+# appear when it ends. Without this row, making the return unconditional would look like a pass.
+# The app decides whether to bring its panel back, and it says why in its own log: "returned to the panel: this
+# task was started from it", or "left the screen alone: ... and the window in front is X rather than the screen
+# it was working on (Y)". A verdict that infers the reason from the screen cannot tell a wrong decision from a
+# right one that read the screen wrongly, so the app's own line is printed beside the read.
+app_return_line() { # label
+  local label="$1" said
+  said=$(adb_t logcat -d 2>/dev/null | grep -E "LUCID-Control: (returned to the panel|left the screen alone)" | tail -2 | tr -d '\r')
+  if [ -n "$said" ]; then
+    printf '%s\n' "$said" | while IFS= read -r l; do note "the app's own line ($label): ${l#*LUCID-Control: }"; done
+  else
+    note "the app printed no return-or-leave line ($label), so whether it decided to come back is not in its log for this leg"
+  fi
+}
+
+# Home is a request, not a fact. Run 48465220182's stall leg pressed Home one second after Start and the task
+# still ended "done: Wi-Fi is on." four seconds later - it had its screen, so nothing was stalled and the panel
+# that came back was the product working, not a takeover. The premise of this leg is a fact about where the
+# screen is after Home, so it is read rather than assumed. Both directions are planted in the self-test.
+# Home is a request the launcher may ignore, decline, or satisfy after the read. So the screen is taken by
+# starting another package, and the leg requires that package to be the one in front before it judges anything -
+# a fact it read, not a hope it pressed. This is the same rule as screen_was_taken: the premise of an assertion
+# is read, and a premise that was not read makes the row not measured rather than red.
+home_reached() { # foreground_package wanted_package
+  local here="$1" want="$2"
+  [ -n "$here" ] || return 1
+  [ -n "$want" ] || return 1
+  [ "$here" = "$want" ]
+}
+
+screen_was_taken() { # foreground_package task_screen_package
+  local here="$1" task="$2"
+  [ -n "$here" ] || return 1
+  [ -n "$task" ] || return 1
+  [ "$here" = "$task" ] && return 1
+  return 0
+}
+
+assert_screen_left_alone() { # label
+  local label="$1" spkg
+  if ! dump_ui "$OUT/ui-after-$label.xml"; then
+    harness_fail "could not read the screen after the task ($label), so whether the panel took it was not measured"
+    return 1
+  fi
+  spkg=$(dump_package "$OUT/ui-after-$label.xml")
+  [ -n "$spkg" ] || spkg="unreadable"
+  if [ "$spkg" = "$PKG" ]; then
+    fail "the panel took the screen for a task it did not start ($label): the window in front is $spkg, and nothing asked for it"
+    return 1
+  fi
+  note "the screen was left alone ($label): the window in front is $spkg"
+  LONE=$((LONE+1))
+}
+
 if [ "${1:-}" = "--selftest" ]; then
   rc=0
   panel_carries_task "The task: turn the Wi-Fi on | 1.  Open Settings | Stop" \
@@ -385,6 +615,24 @@ if [ "${1:-}" = "--selftest" ]; then
   # finished it is a failure of the build, not a harness fault - runs 48428063751 and 48429872812 both
   # filed 103 seconds of app silence as a broken instrument, which is a product defect wearing the
   # instrument's name. Break the classifier and one of these three lines flips.
+  # The stall leg's premise, both ways: Home is a request and the screen is a fact. A leg that assumed the
+  # screen was taken judged run 48465220182's panel return as a takeover when the task had kept its screen and
+  # finished its work. Plant the fault - make this always answer "taken" - and the first line goes red.
+  screen_was_taken "com.android.settings" "com.android.settings" \
+    && { echo "SELFTEST FAIL: a screen still in front was read as taken away"; rc=1; }
+  screen_was_taken "" "com.android.settings" \
+    && { echo "SELFTEST FAIL: an unreadable screen was read as taken away"; rc=1; }
+  screen_was_taken "com.android.launcher3" "" \
+    && { echo "SELFTEST FAIL: a screen with no known task screen was read as taken away"; rc=1; }
+  screen_was_taken "com.android.launcher3" "com.android.settings" \
+    || { echo "SELFTEST FAIL: a screen that really was taken away was read as still there"; rc=1; }
+  # And the package the leg asked for has to be the one it got, or the taking was not observed either.
+  home_reached "com.android.launcher3" "com.android.launcher3" \
+    || { echo "SELFTEST FAIL: the package the leg started was not read as in front"; rc=1; }
+  home_reached "com.android.settings" "com.android.launcher3" \
+    && { echo "SELFTEST FAIL: a different package in front was read as the one the leg started"; rc=1; }
+  home_reached "" "com.android.launcher3" \
+    && { echo "SELFTEST FAIL: an unreadable screen was read as the package the leg started"; rc=1; }
   cls() { # want_build_failures want_harness_faults steps_in_log log_broken
     FAILS=0; HARNESS=0
     local want_f="$1" want_h="$2" steps="$3" broken="$4"
@@ -405,66 +653,99 @@ if [ "${1:-}" = "--selftest" ]; then
     *task_never_ended*) ;;
     *) echo "SELFTEST FAIL: the fail line does not name task_never_ended: $clsout"; rc=1 ;;
   esac
-  [ "$rc" -eq 0 ] && echo "SELFTEST PASS: yes to a task screen, no to a setup screen, and a task that never ended is the build's failure"
+  # The start request's own sentence has to reach the line, or the leg says "never driven" with no cause.
+  clsout=$( ( START_SAID="Error: not allowed to start service Intent"; log_count() { printf '0'; }; await_task_end() { return 1; }; adb_t() { printf ''; }; state_now() { :; }; await_task_end_named svc 0 ) 2>&1 )
+  case "$clsout" in
+    *"the start request said: Error: not allowed to start service Intent"*) ;;
+    *) echo "SELFTEST FAIL: the harness line does not carry what the start request said: $clsout"; rc=1 ;;
+  esac
+  # A command the gate depends on, refusing, is the instrument's fault and it is named with its sentence.
+  ref=$( ( FAILS=0; HARNESS=0; note() { :; }; must "the start request" false ) 2>&1 )
+  case "$ref" in
+    *"the start request was refused (exit 1)"*) ;;
+    *) echo "SELFTEST FAIL: a refused command was not named: $ref"; rc=1 ;;
+  esac
+  # The 360 leg is only 360 if the override took; a set command exiting 0 is not that fact.
+  width_is 360x800 "Physical size: 1080x2400
+Override size: 360x800" || { echo "SELFTEST FAIL: width_is rejected an applied 360x800 override"; rc=1; }
+  width_is 360x800 "Physical size: 1080x2400" && { echo "SELFTEST FAIL: width_is accepted no override at all"; rc=1; }
+  width_is 360x800 "Override size: 1080x2400" && { echo "SELFTEST FAIL: width_is accepted the wrong override"; rc=1; }
+  # The device is an input, not a default. One attached device is named; none or several is a refusal
+  # that names DEVICE, because a gate that picks a phone for you can go green on a phone nobody chose.
+  d1=$(resolve_device "List of devices attached
+emulator-5554	device
+")
+  [ "$d1" = "emulator-5554" ] || { echo "SELFTEST FAIL: resolve_device did not name the one attached device (got '$d1')"; rc=1; }
+  d0=$(resolve_device "List of devices attached
+
+" 2>&1)
+  case "$d0" in
+    "COULD-NOT-RUN: no device"*"DEVICE="*) ;;
+    *) echo "SELFTEST FAIL: no attached device was not refused naming DEVICE: $d0"; rc=1 ;;
+  esac
+  d2=$(resolve_device "List of devices attached
+emulator-5554	device
+emulator-5556	device
+" 2>&1)
+  case "$d2" in
+    "COULD-NOT-RUN: 2 devices are attached"*"DEVICE="*) ;;
+    *) echo "SELFTEST FAIL: two attached devices were not refused naming DEVICE: $d2"; rc=1 ;;
+  esac
+  # The stall rule, both ways: a task that ended at one second was over before Home landed, and one that
+  # ended at two or four seconds was running with its screen gone. A rule that only ever says yes is not a
+  # rule, and this is the one that decides whether the half is measured or declared unmeasurable.
+  for pair in "1 no" "2 yes" "4 yes"; do
+    set -- $pair
+    if stall_observed "$1"; then got=yes; else got=no; fi
+    [ "$got" = "$2" ] || { echo "SELFTEST FAIL: a task that ran ${1}s gave stall_observed=$got, wanted $2"; rc=1; }
+  done
+  # The assertion's own positive and negative controls, replayed from the screens run 48461507111 recorded.
+  # The positive is the part that matters: without a screen that passes, "this assertion can say yes" rests
+  # on a release - and a release is what the assertion is judging. A fixture is not a release.
+  FX="$(dirname "$0")/fixtures/panel-after"
+  if [ ! -f "$FX/cases.txt" ]; then
+    echo "SELFTEST FAIL: $FX/cases.txt is missing, so the panel-after assertion has no positive control"
+    rc=1
+  else
+    fx_n=0; fx_bad=0
+    while IFS='|' read -r fx_want fx_front fx_ending fx_file fx_why; do
+      case "$fx_want" in ''|'#'*) continue ;; esac
+      fx_n=$((fx_n+1))
+      case "$fx_why" in
+        start:*)
+          # The Start row: the same question tap_start asks - does this screen offer "Start the task".
+          if panel_text "$FX/$fx_file" | grep -q "Start the task"; then fx_got=pass; else fx_got=fail; fi
+          fx_reason="the Start row read $( [ "$fx_got" = pass ] && echo 'Start on the screen' || echo 'no Start on the screen' )" ;;
+        *)
+          if fx_reason=$(judge_panel_after "$fx_ending" "$fx_front" "$FX/$fx_file"); then fx_got=pass; else fx_got=fail; fi ;;
+      esac
+      if [ "$fx_got" = "$fx_want" ]; then
+        echo "  fixture $fx_got as recorded: $fx_file - $fx_why"
+      else
+        echo "SELFTEST FAIL: fixture $fx_file judged $fx_got, wanted $fx_want ($fx_reason)"
+        fx_bad=$((fx_bad+1)); rc=1
+      fi
+    done < "$FX/cases.txt"
+    [ "$fx_n" -ge 3 ] || { echo "SELFTEST FAIL: only $fx_n fixture(s) read from $FX/cases.txt, so the positive control may be missing"; rc=1; }
+    [ "$fx_bad" -eq 0 ] && echo "  $fx_n recorded screen(s) judged as recorded, including one that passes"
+  fi
+  [ "$rc" -eq 0 ] && echo "SELFTEST PASS: yes to a task screen, no to a setup screen, a task that never ended is the build's failure, a refused command and the start request's own sentence reach the line, the 360 override is read back, a device is named or refused rather than guessed, a task still running when Home landed is measured while one that ended first is not, and the recorded screens from run 48461507111 judge as they did on the device - including one that passes, so the positive control is not a release"
   exit "$rc"
 fi
 
-# The panel after the task. This is the assertion, and it is the moment the state can be true: after a task
-# the app is back on its panel, showing the task it just ran and how it ended. Three things have to hold, and
-# each is named so a red says which one broke:
-#   1. the window in front is the app's own package - read from the dump, not from a window title;
-#   2. the panel carries the task it just ran;
-#   3. the task that just ran reports success, quoted from the app's own log.
-assert_panel_after_task() { # label
-  local label="$1" line focus txt rc
-  line=$(adb_t logcat -d 2>/dev/null | grep "LUCID-Control: task ended" | tail -1 | tr -d '\r')
-  note "the app's own ending line ($label): ${line#*LUCID-Control: }"
-  case "$line" in
-    *"task ended done:"*) note "the task that just ran reports success ($label)" ;;
-    "") fail "the app wrote no ending line, so nothing says the task finished ($label)" ;;
-    *) fail "the task that just ran did not report success ($label): ${line#*LUCID-Control: }" ;;
-  esac
-  # The app brings the panel back itself, about 2.7s after its ending line on this image, so the read
-  # waits for that state instead of sampling once at a moment the app has not reached yet.
-  wait_for_panel "$label" "$OUT/ui-after-$label.xml" 6
-  rc=$?
-  shot "panel-after-$label"
-  focus=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
-  [ -n "$focus" ] || focus="no focus line"
-  case "$rc" in
-    0) ;;
-    2) harness_fail "could not read the screen after the task ($label), so its state was not measured"; return 1 ;;
-    *) fail "after the task the window in front is $LAST_PKG, not the panel ($label) - focus: $focus. The panel did not come back within the wait."; return 1 ;;
-  esac
-  note "after the task the window in front is the app's own package ($label): $LAST_PKG"
-  txt=$(panel_text "$OUT/ui-after-$label.xml")
-  if panel_carries_task "$txt"; then
-    note "the panel carries the task it just ran ($label)"
-  else
-    fail "the panel does not carry the task it just ran ($label): $(echo "$txt" | cut -c1-200)"
+# The inputs this run is using, printed once so a green names them, and the device resolved or refused
+# before any row is measured on it.
+if [ -n "$DEVICE" ]; then
+  note "inputs: device=$DEVICE (named by DEVICE), adb=$ADB, adb_timeout=${ADB_TIMEOUT}s, task_wait=${TASK_WAIT}s, panel_settle=${PANEL_SETTLE}s, out=$OUT"
+else
+  if ! resolved=$(resolve_device "$("$ADB" devices 2>&1)"); then
+    echo "$resolved"
+    echo "COULD-NOT-RUN: the gate never got the device it measures, so nothing was measured on anything."
+    exit 3
   fi
-  AFTER=$((AFTER+1))
-}
-
-# The other half of the same behaviour, and the half that keeps the fix from becoming a screen grab: a task
-# that was NOT started from the panel must leave the screen where the person left it. The service carries
-# that fact from the panel's Start, so a task started any other way passes nothing, and the panel must not
-# appear when it ends. Without this row, making the return unconditional would look like a pass.
-assert_screen_left_alone() { # label
-  local label="$1" spkg
-  if ! dump_ui "$OUT/ui-after-$label.xml"; then
-    harness_fail "could not read the screen after the task ($label), so whether the panel took it was not measured"
-    return 1
-  fi
-  spkg=$(dump_package "$OUT/ui-after-$label.xml")
-  [ -n "$spkg" ] || spkg="unreadable"
-  if [ "$spkg" = "$PKG" ]; then
-    fail "the panel took the screen for a task it did not start ($label): the window in front is $spkg, and nothing asked for it"
-    return 1
-  fi
-  note "the screen was left alone ($label): the window in front is $spkg, and this task was not started from the panel"
-  LONE=$((LONE+1))
-}
+  DEVICE="$resolved"
+  note "inputs: device=$DEVICE (the only one attached), adb=$ADB, adb_timeout=${ADB_TIMEOUT}s, task_wait=${TASK_WAIT}s, panel_settle=${PANEL_SETTLE}s, out=$OUT"
+fi
 
 echo "== the panel mid-task (observation only): 412dp"
 STATE_LABEL="412"
@@ -473,7 +754,7 @@ adb_t shell wm density reset >/dev/null 2>&1
 if ! enable_phone_control; then
   fail "phone control could not be turned on for this run, so no task could be put in flight"
   echo "NOT REACHED"
-  exit 2
+  exit 3
 fi
 open_panel 3
 STEP_BASE=$(log_count "step " 2>/dev/null) || STEP_BASE=0
@@ -485,6 +766,8 @@ echo "== the same at 360dp"
 STATE_LABEL="360"
 adb_t shell wm size 360x800 >/dev/null 2>&1
 adb_t shell wm density 160 >/dev/null 2>&1
+wm_now=$(adb_t shell wm size 2>/dev/null)
+width_is 360x800 "$wm_now" || harness_fail "the 360 leg is not 360: the override did not take (wm size says: $(printf '%s' "$wm_now" | tr '\n' ' ' | tr -d '\r'))"
 sleep 2
 open_panel 3
 STEP_BASE=$(log_count "step " 2>/dev/null) || STEP_BASE=0
@@ -494,25 +777,95 @@ if await_task_end_named 360 "$STEP_BASE"; then assert_panel_after_task 360 || tr
 adb_t shell wm size reset >/dev/null 2>&1
 adb_t shell wm density reset >/dev/null 2>&1
 
-echo "== a task started from the service, not the panel, leaves the screen alone"
-STATE_LABEL="service"
-# The panel comes back only for a task the panel started. This starts the same service with no flag - the
-# path any other entry point would take - and requires that the panel does NOT take the screen when it ends.
+echo "== a task that loses its screen ends with a sentence, not silence"
+STATE_LABEL="stall"
+# This leg used to start the service from adb, and 48437032142's own log says why that can never work:
+#   "Error: Requires permission not exported from uid 10174"
+# ControlTaskService is not exported, and it should not be: an exported control service is a hole in the
+# product so that a test can drive it. So the leg does what a person does - starts the task from the
+# panel - and then takes away the screen the task needs. What it measures is the watchdog: with its
+# source gone, the app must end the task with a sentence of its own rather than go silent.
 END_BASE=$(log_count "task ended" 2>/dev/null) || END_BASE=0
 case "$END_BASE" in ''|*[!0-9]*) END_BASE=0 ;; esac
 STEP_BASE=$(log_count "step " 2>/dev/null) || STEP_BASE=0
 case "$STEP_BASE" in ''|*[!0-9]*) STEP_BASE=0 ;; esac
-adb_t shell am start-foreground-service -n "$PKG/com.aethon.lucid.control.ControlTaskService" -a com.aethon.lucid.control.RUN >/dev/null 2>&1
-if await_task_end_named service "$STEP_BASE"; then
+# The stall leg needs a task that is still running when Home lands, and a task that is already satisfied is
+# over in about a second. Run 48457803021 measured the other way twice: the emulator's Wi-Fi was already on
+# from the leg before, "turn the Wi-Fi on" finished before Home arrived, and the half this gate exists for
+# came back NOT MEASURED both times. So the task is given the work it exists to do - the Wi-Fi is turned off
+# first and read back - and the leg says plainly when it could not do that.
+STALL_WHY="the task finished before Home landed"
+adb_t shell svc wifi disable >/dev/null 2>&1
+WIFI_OFF=no
+for i in $(seq 1 10); do
+  if [ "$(adb_t shell settings get global wifi_on 2>/dev/null | tr -d '\r')" = "0" ]; then WIFI_OFF=yes; break; fi
+  sleep 1
+done
+if [ "$WIFI_OFF" = yes ]; then
+  note "Wi-Fi is off before the stall leg starts, so the task has its work to do (read back: wifi_on=$(adb_t shell settings get global wifi_on 2>/dev/null | tr -d '\r'))"
+else
+  note "Wi-Fi did not read off within ten seconds, so the task may be satisfied before it starts and the stall half may come back NOT MEASURED"
+  STALL_WHY="the Wi-Fi could not be turned off first, so the task had nothing to do and finished before Home landed"
+fi
+if tap_start stall; then
+  # What the task put in front is the screen this leg takes away, and it is read before Home rather than
+  # named by the gate: the task decides it, and a leg that assumed it would compare against a guess.
+  if dump_ui "$OUT/ui-task-screen.xml"; then TASK_SCREEN=$(dump_package "$OUT/ui-task-screen.xml"); else TASK_SCREEN=""; fi
+  # Taken by starting another package rather than by pressing Home: Home is a request the launcher can ignore
+  # or satisfy after the read, and run 48465220182 showed a leg that pressed it, assumed, and convicted a build
+  # for returning to a person who was still on the task's screen.
+  HOME_OUT=$(adb_t shell am start -a android.intent.action.MAIN -c android.intent.category.HOME 2>&1 | tr -d '\r')
+  HOME_WANT=$(printf '%s\n' "$HOME_OUT" | sed -n 's/.*cmp=\([^/ ]*\).*/\1/p' | head -1)
   sleep 2
-  assert_screen_left_alone service || true
+  if dump_ui "$OUT/ui-after-home.xml"; then HOME_PKG=$(dump_package "$OUT/ui-after-home.xml"); else HOME_PKG=""; fi
+  if home_reached "$HOME_PKG" "$HOME_WANT" && screen_was_taken "$HOME_PKG" "$TASK_SCREEN"; then
+    STALL_PREMISE=yes
+    note "took the screen away a second after Start (started ${HOME_WANT:-unknown}): the window in front is now ${HOME_PKG}, and the task's screen was ${TASK_SCREEN:-unknown}"
+  else
+    STALL_PREMISE=no
+    STALL_WHY="the screen could not be taken away - the leg asked for ${HOME_WANT:-an unknown package} and the window in front is ${HOME_PKG:-unreadable}, with the task's own screen ${TASK_SCREEN:-unknown}, so nothing was stalled and the panel returning is not a takeover"
+    note "the screen-left-alone half is NOT MEASURED for this leg: ${STALL_WHY}"
+  fi
+  if await_task_end_named stall "$STEP_BASE"; then
+    sleep 1
+    line=$(adb_t logcat -d 2>/dev/null | grep "LUCID-Control: task ended" | tail -1 | tr -d '\r')
+    case "$line" in
+      *"done:"*)
+        # Whether the task was still running when Home landed is a question about time, not about the word
+        # its ending used. Home lands one second after Start, so a task that ended at one second or less
+        # was over before the screen was taken and nothing was observed; a task that ended later was
+        # running with its screen gone, which is exactly the moment this leg exists to judge - and it is
+        # judged, rather than declared unmeasurable because its ending happened to say "done".
+        if [ "$STALL_PREMISE" != yes ]; then
+          app_return_line stall
+        elif ! stall_observed "$TASK_ENDED_AFTER"; then
+          STALL_WHY="the task ended within ${TASK_ENDED_AFTER:-0}s of Start, before Home landed at 1s"
+          note "the screen-left-alone half is NOT MEASURED for this leg: the task finished before Home landed, so no stalled task was observed to leave the screen alone"
+        else
+          note "the task was still running when Home landed (it ended ${TASK_ENDED_AFTER}s after Start) and ended with its own sentence: ${line#*LUCID-Control: }"
+          app_return_line stall
+          assert_screen_left_alone stall || true
+        fi ;;
+      *)
+        note "the task ended with its own sentence rather than silence: ${line#*LUCID-Control: }"
+        app_return_line stall
+        if [ "$STALL_PREMISE" = yes ]; then assert_screen_left_alone stall || true; fi ;;
+    esac
+  fi
 fi
 
 echo
 # A defect outranks a gate that could not look: "the panel did not come back" is a real red even though it
 # also means nothing was counted, and reporting it as NOT REACHED would file a product defect as an instrument.
-if [ "$FAILS" -gt 0 ]; then echo "FAIL: $FAILS check(s) do not hold ($AFTER panel(s) read after a task; $OBSERVED mid-task observation(s) recorded and not gated)"; exit 1; fi
-if [ "$HARNESS" -gt 0 ]; then echo "NOT REACHED: the gate could not look - $HARNESS harness fault(s), so the panel after the task was not measured. This is the instrument, not the panel."; exit 2; fi
-if [ "$AFTER" -eq 0 ]; then echo "NOT REACHED: the panel was never read after a task, so nothing about it was asserted"; exit 2; fi
-echo "PASS: after the task the panel was in front, it was the app's own window, it carried the task it just ran, and that task reported success - at 412 and 360 ($AFTER reads; $OBSERVED mid-task observation(s) recorded, not gated); and a task started outside the panel left the screen alone ($LONE)"
+if [ "$FAILS" -gt 0 ]; then echo "FAIL: $FAILS check(s) do not hold ($AFTER panel(s) read after a task; $OBSERVED mid-task observation(s) recorded and not gated, each saying why in its own line above)"; exit 1; fi
+if [ "$HARNESS" -gt 0 ]; then echo "NOT REACHED: the gate could not look - $HARNESS harness fault(s), so the panel after the task was not measured. This is the instrument, not the panel."; exit 3; fi
+if [ "$AFTER" -eq 0 ]; then echo "NOT REACHED: the panel was never read after a task, so nothing about it was asserted"; exit 3; fi
+# The other half has its own sentence and its own code, because a run that measured the panel after the task
+# and never saw a stalled task has measured half of what this gate is for, and calling that a pass is how a
+# green starts meaning less than its name.
+if [ "$LONE" -eq 0 ]; then
+  echo "NOT MEASURED: the panel after the task was measured and holds ($AFTER read(s), nothing failed), but the stall leg never observed a stalled task - $STALL_WHY - so 'a task whose screen was taken away leaves the screen alone' was not measured this run. Exit 3."
+  exit 3
+fi
+echo "PASS: after the task the panel was in front, it was the app's own window, it carried the task it just ran, and that task reported success - at 412 and 360 ($AFTER reads; $OBSERVED mid-task observation(s) recorded, not gated, each saying why in its own line above); and a task whose screen was taken away ended with its own sentence and left the screen alone ($LONE)"
 exit 0

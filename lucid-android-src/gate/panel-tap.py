@@ -52,6 +52,12 @@ def main():
     if x2 <= x1 or y2 <= y1:
         print("FAIL: the control %r has an empty rect %s" % (label, bounds), file=sys.stderr)
         return 6
+    # Every tap says what it landed on, in the tap's own log line: a row that presses something and
+    # then reports a fact about the app has to show the rect it pressed, or a tap that hit a different
+    # control reads as a verdict on the product (run 48359239580 pressed 540 1665 - inside the Start
+    # button - while claiming to press Stop).
+    print("rect=%s label=%r clickable=%s" % (bounds, (best.get("text") or best.get("content-desc") or "").strip(), best.get("clickable")),
+          file=sys.stderr)
     print("%d %d" % ((x1 + x2) // 2, (y1 + y2) // 2))
     return 0
 

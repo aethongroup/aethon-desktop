@@ -15,14 +15,15 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: versionName the APK must carry
+        # No default on purpose. A required input that pre-fills 1.0.0 is a silent downgrade: the run
+        # builds 1.0.0/10000, the update check refuses it because it is older than what is published,
+        # and the emulator never runs - a guaranteed red for a reason that is not the build.
+        description: versionName the APK must carry (no default; it must be newer than the newest published nur-android-v* tag)
         required: true
-        default: '1.0.0'
         type: string
       version_code:
         description: versionCode the APK must carry (whole number, higher than the last published)
         required: true
-        default: '10000'
         type: string
       site:
         description: URL of the site to package
@@ -90,6 +91,30 @@ jobs:
           bash tools/release/nur-manifest-from-deploy.sh "$PACK" --sample 40
           echo "manifest from the deployment ($PACK/nur-files.json): $(jq -r '.build.stamp // "no build block"' "$M"), $(jq -r '.count // 0' "$M") files, $(jq -r '.bytes // 0' "$M") bytes, digest $(jq -r '.build.digest // "none"' "$M")"
 
+      - name: The version this run would carry is newer than the newest published one
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          # 10 Dec: a gate run dispatched with publish=false and no version inputs built 1.0.0/10000,
+          # which is older than the published 1.0.2, so the permission row refused the update and the
+          # emulator never ran. The dispatch was wrong and the run looked like the build was.
+          WANT="${{ inputs.version }}"
+          CODE="${{ inputs.version_code }}"
+          case "$CODE" in ''|*[!0-9]*) echo "FAIL: version_code must be a whole number, got '$CODE'"; exit 1 ;; esac
+          newest=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName \
+            --jq '[.[].tagName | select(startswith("nur-android-v")) | ltrimstr("nur-android-v") | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(split(".") | map(tonumber)) | last // ""')
+          echo "this run would carry $WANT ($CODE); the newest published tag is ${newest:-none}"
+          if [ -n "$newest" ]; then
+            higher=$(printf '%s\n%s\n' "$newest" "$WANT" | sort -V | tail -1)
+            if [ "$higher" != "$WANT" ] || [ "$WANT" = "$newest" ]; then
+              echo "FAIL: this run would carry $WANT and $newest is already published. A gate run that tests a downgrade cannot pass the update check, so it is red for a reason that is not the build. Pass the version this release is actually for."
+              exit 1
+            fi
+          fi
+          echo "PASS: $WANT is newer than ${newest:-nothing published}"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -101,6 +126,11 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick librsvg2-bin
       - name: Package the site into the APK
         shell: bash
+        # The step's own ceiling. Every fetch inside it is now bounded per request, and this bounds the
+        # step: on 10 Dec this step ran thirteen minutes against a 5m39s history with no new output, and
+        # the only thing that would have ended it was the job's 90-minute timeout. A stalled step now
+        # fails as this step, in twelve minutes, instead of holding the job and the night.
+        timeout-minutes: 12
         run: |
           set -e
           bash nur-android-src/gate/mirror.sh "${PACK_SITE:?the deployment address was never pinned}" nur-android-src/app/src/main/assets/www \
@@ -147,6 +177,24 @@ jobs:
             nur-android-src/branding/adaptive-background-1024.png \
             nur-android-src/app/src/main/res \
             nur-android-src/branding/icon-1024.png
+          # Every resource in this package that a generator writes is committed as a plain grey
+          # placeholder, so the tree compiles on its own and the wrapper compile check has something
+          # real to compile. That bargain only holds if the release proves it replaced them: each of
+          # these files must DIFFER from its committed copy once the two generators above have run.
+          # The two mipmap-anydpi-v26 xmls are not in this list on purpose - they are fixed text that
+          # adaptive.sh writes byte-identically, so there is nothing in them that can go stale and no
+          # placeholder that could ship.
+          : > /tmp/nur-regenerated.txt
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            for n in splash_mark splash_icon; do
+              echo "nur-android-src/app/src/main/res/drawable-$d/$n.png" >> /tmp/nur-regenerated.txt
+            done
+            for n in ic_launcher ic_launcher_round ic_launcher_foreground ic_launcher_background; do
+              echo "nur-android-src/app/src/main/res/mipmap-$d/$n.png" >> /tmp/nur-regenerated.txt
+            done
+          done
+          wc -l < /tmp/nur-regenerated.txt | xargs -I{} echo "checking {} generated resources against their committed placeholders"
+          bash tools/ci/assert-regenerated.sh $(cat /tmp/nur-regenerated.txt)
       - name: Write the bundle's own build stamp into the package
         shell: bash
         run: |
@@ -518,12 +566,31 @@ jobs:
           [ -n "${ALLOW// /}" ] && echo "this run declares these permissions dropped on purpose: $ALLOW"
           python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" --label "Nur $VERSION" --allow-removed $ALLOW
 
+      # The back row decides whether the app left from more than one read, because one read taken during
+      # a page load called a live app "left" on 10 Dec. That fix has two ways to be wrong - a flake read
+      # as a pass, or a real exit read as "still here" - so the planted cases run before the emulator and
+      # the gate itself puts the launcher in front as a control before its green is trusted.
+      - name: The back row can go green on a flake and red on a real exit
+        shell: bash
+        run: |
+          set -e
+          bash nur-android-src/gate/back-row-test.sh
       - name: Install, open and prove it on an emulator
         timeout-minutes: 40
         uses: ./.github/actions/android-emu
         with:
           script: bash nur-android-src/gate/gate.sh
           audio: 'true'
+          # No Play Services on the machine that measures Nur. On 10 Dec the gate's own logcat said why
+          # a launch died: "am_kill: [0,5366,com.aethon.nur,0,depends on provider
+          # com.google.android.gms/.fonts.provider.FontsProvider in dying proc
+          # com.google.android.gms.persistent (adj -10000)]". The app was taken down because Play
+          # Services' persistent process died and the app depends on its font provider - the same
+          # failure the action's own target input records from EON on 9 Dec, three runs in a row. A
+          # product that needs no Google services cannot be killed by them, so the instrument for the
+          # launch and audio rows is the image without them. One google_apis run stays on the list to
+          # prove the app also works there; it is not the machine a verdict is read from.
+          target: default
       - name: Save the evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -532,6 +599,37 @@ jobs:
           path: ev/
           if-no-files-found: warn
           retention-days: 14
+      # "Save the evidence" reported success on every run tonight and carried nothing, because
+      # upload-artifact with if-no-files-found: warn cannot tell an empty directory from a full one.
+      # A step that says it saved the frames and saved none is worse than no step: everyone reasons
+      # from pictures that are not there. So the artifact is read back from the API afterwards and
+      # the run fails if it is absent or empty.
+      - name: Prove the evidence was really saved
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          URL="repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts"
+          N=0; SZ=0
+          for attempt in 1 2 3 4 5 6; do
+            N=$(gh api "$URL" --jq '[.artifacts[] | select(.name=="nur-evidence")] | length' 2>/dev/null || echo 0)
+            SZ=$(gh api "$URL" --jq '[.artifacts[] | select(.name=="nur-evidence") | .size_in_bytes] | add // 0' 2>/dev/null || echo 0)
+            [ "${N:-0}" -ge 1 ] && [ "${SZ:-0}" -gt 0 ] && break
+            sleep 5
+          done
+          echo "nur-evidence: ${N:-0} artifact(s), ${SZ:-0} bytes"
+          if [ "${N:-0}" -lt 1 ]; then
+            echo "FAIL: the evidence step reported success and no nur-evidence artifact exists"
+            echo "      The gate writes ev/ under the workspace root and refuses to be green with none;"
+            echo "      if this fires with a gate that never ran, that is why."
+            exit 1
+          fi
+          if [ "${SZ:-0}" -le 0 ]; then
+            echo "FAIL: the nur-evidence artifact exists and carries 0 bytes"
+            exit 1
+          fi
+
       - name: Hand the APK to the publish job
         # Always, because a build that passed every gate and then failed its own emulator proof is
         # still a build worth keeping: on 10 Dec this step was skipped after "back left the app" and

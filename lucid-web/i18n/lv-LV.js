@@ -195,7 +195,7 @@ window.LUCIDTR["lv-LV"] = {
  "Sound is blocked. Tap the screen and try again": "Skaņa ir bloķēta. Pieskaries ekrānam un pamēģini vēlreiz",
  "Download app": "Lejupielādēt lietotni",
  "Install app": "Instalēt lietotni",
- "Code Canvas": "Koda audekls",
+ "Code Canvas": "Code Canvas",
  "Code": "Kods",
  "Split": "Sadalījums",
  "Run": "Palaist",

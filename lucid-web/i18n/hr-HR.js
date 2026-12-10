@@ -195,7 +195,7 @@ window.LUCIDTR["hr-HR"] = {
  "Sound is blocked. Tap the screen and try again": "Zvuk je blokiran. Dodirni zaslon i pokušaj ponovno",
  "Download app": "Preuzmi aplikaciju",
  "Install app": "Instaliraj aplikaciju",
- "Code Canvas": "Platno za kod",
+ "Code Canvas": "Code Canvas",
  "Code": "Kod",
  "Split": "Podjela",
  "Run": "Pokreni",

@@ -1,0 +1,37 @@
+name: Gate verdict convention
+# The gates speak one set of exit codes: 0 pass, 1 a measured failure, 3 could-not-run. On 10 Dec ORION's
+# gate returned 2 for a row it had not measured, its caller turned that into a red, and the same gate set
+# an NM flag it never read - so a gate that measured nothing could exit 0. Each gate picking its own
+# number is how that happens, so the number lives in one file and both readers take it from there.
+#
+# The four ROW STATES live in the same file, because they are one vocabulary: a gate that keeps its own
+# COULD-NOT-MEASURE and NOT-APPLICABLE inside a local verdict function loses them when it migrates. They
+# are not exit codes and there are still three of those - a cover that only applies below API 31 is
+# legitimately not-applicable on a newer device, and a non-zero exit for that would paint every run on a
+# newer device red for a true fact. What keeps not-applicable honest is that a run whose every row is
+# not-applicable has measured nothing and exits could-not-run, never pass.
+#
+# This job proves the things that make that real rather than tidy: a planted wrong number and a planted
+# wrong row state move both readers, a missing codes.json or a missing vocabulary stops both of them
+# non-zero instead of defaulting, and the four planted runs land on 3, 3, 0 and 1 as the rule says.
+on:
+  push:
+    paths:
+      - 'tools/gate/**'
+      - '.github/workflows/gate-verdict.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  convention:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: The convention is one source of bytes, and absence fails loudly
+        run: bash tools/gate/verdict-test.sh

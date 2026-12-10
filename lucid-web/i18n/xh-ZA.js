@@ -192,7 +192,7 @@ window.LUCIDTR["xh-ZA"] = {
  "Sound is blocked. Tap the screen and try again": "Isandi sivaliwe. Cofa isikrini kwaye uzame kwakhona",
  "Download app": "Khuphela usetyenziso",
  "Install app": "Faka usetyenziso",
- "Code Canvas": "Ikhowudi Canvas",
+ "Code Canvas": "Code Canvas",
  "Code": "Ikhowudi",
  "Split": "Umehlulelwano",
  "Run": "Baleka",

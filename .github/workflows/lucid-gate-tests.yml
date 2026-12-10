@@ -1,0 +1,37 @@
+name: LUCID gate tests
+
+# The phone-control gate's own tests: fake screens, fake logs, no emulator, no adb, no APK. They decide
+# whether the gate can tell a panel from a Settings screen, whether a tap can land on somebody else's
+# window, and whether a build that cannot be read is filed as a harness fault rather than as a defect.
+#
+# They were red on main and nothing ran them: lucid-panel-midtask-read.sh failed on a function it no
+# longer extracted, lucid-panel-start.sh died inside tap_start on an unset PKG, and the pair's decision
+# table still expected the panel assertion's old exit code. A test no workflow runs is a file, and a test
+# that fails on main is a file nobody reads - so both are fixed and this is what runs them.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'lucid-android-src/gate/**'
+      - 'tests/lucid-*.sh'
+      - '.github/workflows/lucid-gate-tests.yml'
+
+jobs:
+  gate-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: The pair's decision table, each row with its fault planted in the stub
+        run: bash tests/lucid-control-gate-pair.sh
+      - name: "The panel assertion: the mid-task read records and never gates"
+        run: bash tests/lucid-panel-midtask-read.sh
+      - name: Start is found below the fold, and never tapped for on the wrong screen
+        run: bash tests/lucid-panel-start.sh
+      - name: "The bound-service reader, both spellings"
+        run: bash tests/lucid-require-service.sh
+      - name: "A11y bound: the label and the package are told apart"
+        run: bash tests/lucid-a11y-bound.sh
+      - name: Every ending the Wi-Fi task can have is classified
+        run: bash tests/lucid-wifi-outcome.sh

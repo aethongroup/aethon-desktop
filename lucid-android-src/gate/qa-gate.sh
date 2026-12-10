@@ -19,6 +19,11 @@ adb_t() { timeout "${ADB_TIMEOUT:-90}" "$ADB" "$@"; }
 FAILS=0
 mkdir -p "$OUT"
 fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
+# A download that did not arrive says nothing about the product. Before this, a rate-limited read of the
+# release's own manifest was reported as "no manifest for $PAYLOAD" - a red about the release, caused by the
+# network, and the reader had no way to tell the two apart. A red means the product is wrong; a fetch that
+# failed means nobody knows yet, so it is its own ending with its own code and the fetch's own words.
+not_measured() { echo "COULD-NOT-MEASURE: $*"; echo "RESULT: nothing was measured - this is the instrument, not LUCID"; exit 3; }
 # A frame that came back empty is not a photograph of the app: absence of the gate's own input is a FAIL.
 shot() {
   local sz
@@ -36,13 +41,28 @@ git -C "$PWD" status --short lucid-android-src | sed 's/^/  source tree: /'
 [ -z "$(git -C "$PWD" status --porcelain lucid-android-src)" ] || fail "LUCID's own tree was modified by the gate; it must only ever be read"
 
 echo "=== 2. the same web tree the release carries"; elapsed
-curl -fsSL --retry 6 --retry-all-errors -o /tmp/manifest.json \
-  "https://github.com/$GITHUB_REPOSITORY/releases/download/$PAYLOAD/lucid-payload-manifest.json" || fail "no manifest for $PAYLOAD"
-WEB_NAME=$(jq -r '.assets.web.name' /tmp/manifest.json)
+MANIFEST_URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$PAYLOAD/lucid-payload-manifest.json"
+curl -fsSL --retry 6 --retry-all-errors -o /tmp/manifest.json "$MANIFEST_URL"
+CURL_RC=$?
+if [ "$CURL_RC" -ne 0 ]; then
+  not_measured "the payload manifest could not be downloaded (curl exit $CURL_RC) from $MANIFEST_URL, so what this release carries was never read - a rate limit or an outage, not a missing manifest"
+fi
+# jq is read for facts below, so its absence is COULD-NOT-MEASURE with its own reason rather than a
+# missing field: without this, a runner without jq reports "the manifest is not JSON", which is a true
+# statement about the wrong thing.
+command -v jq >/dev/null 2>&1 || not_measured "jq is not installed, so the manifest at $MANIFEST_URL was never read"
+# A page that is not JSON is also not a manifest: an error page saved with a 200 is the same absence.
+WEB_NAME=$(jq -r '.assets.web.name // empty' /tmp/manifest.json 2>/dev/null) \
+  || not_measured "the manifest at $MANIFEST_URL is not JSON, so what this release carries was never read"
+[ -n "$WEB_NAME" ] || not_measured "the manifest at $MANIFEST_URL has no assets.web.name, so there is no asset to fetch - the manifest was read and does not describe this payload"
 WEB_SHA=$(jq -r '.assets.web.sha256' /tmp/manifest.json)
 WEB_BUILD=$(jq -r '.web_build' /tmp/manifest.json)
-curl -fsSL --retry 6 --retry-all-errors -o /tmp/web.tar.gz \
-  "https://github.com/$GITHUB_REPOSITORY/releases/download/$PAYLOAD/$WEB_NAME" || fail "no web asset in $PAYLOAD"
+WEB_URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$PAYLOAD/$WEB_NAME"
+curl -fsSL --retry 6 --retry-all-errors -o /tmp/web.tar.gz "$WEB_URL"
+CURL_RC=$?
+if [ "$CURL_RC" -ne 0 ]; then
+  not_measured "the web asset $WEB_NAME could not be downloaded (curl exit $CURL_RC) from $WEB_URL, so the payload was never compared - a rate limit or an outage, not a missing asset"
+fi
 test "$(sha256sum /tmp/web.tar.gz | cut -d' ' -f1)" = "$WEB_SHA" || fail "the web payload is not the one the manifest names"
 rm -rf "$OUT/src/android/app/src/main/assets/public" /tmp/wp
 mkdir -p "$OUT/src/android/app/src/main/assets" /tmp/wp
@@ -55,6 +75,11 @@ cd "$OUT/src/android" || fail "no android project in the copy"
 chmod +x gradlew
 if ! ./gradlew --no-daemon -q assembleDebug > "$OUT/gradle.log" 2>&1; then
   echo "  gradle said:"; grep -E "error:|FAILURE|What went wrong" -A2 "$OUT/gradle.log" | head -20 | sed 's/^/  /'
+  # A build that failed while resolving a dependency never compiled anything: the network took it down, and
+  # calling that a product red blames the source for an outage. A compile error is still a red.
+  if grep -qE "Could not (resolve|GET|HEAD|download)|Connection (timed out|reset)|Read timed out|UnknownHostException|Could not install" "$OUT/gradle.log"; then
+    not_measured "gradle could not fetch what it needs to build ($(grep -oE 'Could not (resolve|GET|HEAD|download)[^\"]*|UnknownHostException[^\"]*' "$OUT/gradle.log" | head -1)), so nothing was compiled and nothing was measured - the network, not the source"
+  fi
   fail "the QA variant did not build"
   echo "RESULT: the QA variant could not be built, so nothing was measured"
   exit 1

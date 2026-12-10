@@ -246,6 +246,18 @@ public final class ControlEngine {
            the connection was about to return. A task that survives the gap is the difference between
            an app that works and one that dies whenever the system blinks. */
         if (!isRunning()) {
+            /* The connection dropping is not the same fact as the service being off, and the panel shows
+               this line as the app's status: run 48359239580's panel read "Phone control is off. Turn it
+               on in Settings first." at 17:20:50 with the "Turn phone control off" button on the same
+               screen, which only exists while control is on. A dropped connection is routine here (see
+               the note on isOn), so the sentence has to be earned: the system's own enabled-services
+               list is the durable truth, and the panel already asks it (enabledInSystem). Ask it before
+               telling anyone their phone control is off, and when it is still on, leave the last state
+               alone rather than replacing a finished task's outcome with a false alarm. */
+            if (LucidControlService.enabledInSystem(app)) {
+                Log.i(TAG, "the accessibility connection dropped while no task was running; the service is still enabled in the system, so the panel is not told it is off");
+                return;
+            }
             publish(new State(false, 0, TOTAL_STEPS,
                     "Phone control is off. Turn it on in Settings first.", null));
             return;
@@ -367,23 +379,39 @@ public final class ControlEngine {
         step(3, "Turning Wi-Fi on");
         if (halted()) return;
         boolean wasOn = checked(sw);
+        int presses = 0;
         if (!wasOn) {
-            AccessibilityNodeInfo target = pressable(sw);
-            boolean pressed = false;
-            if (target != null) {
-                try { pressed = target.performAction(AccessibilityNodeInfo.ACTION_CLICK); }
-                catch (Throwable t) { pressed = false; }
-            }
-            if (!pressed) {
+            if (!pressSwitch(sw)) {
                 finish("failed", "The Wi-Fi switch would not take a press.");
                 return;
             }
+            presses++;
+            if (!pause(1500)) return;
+            /* One look at a switch is not a reading of the state it is moving to: the system animates,
+               the settings provider lags, and a switch that is still travelling reads off. So the row
+               waits for it to settle, bounded, and presses again exactly once - never in a loop - if it
+               is still off. A second press retries the same intent; a third would be a task that never
+               ends on a screen that is not taking input. */
+            if (!settledOn(6000)) {
+                if (halted()) return;
+                AccessibilityNodeInfo again = awaitSwitch(6000);
+                if (again != null && pressSwitch(again)) {
+                    presses++;
+                    Log.i(TAG, "the switch was still off after the first press; pressed it once more (presses=" + presses + ")");
+                    if (!pause(1500)) return;
+                } else {
+                    Log.i(TAG, "the switch was still off after the first press and there was nothing to press again (presses=" + presses + ")");
+                }
+            }
         }
-        if (!pause(2500)) return;
 
         step(4, "Checking it stayed on");
-        boolean on = wifiOn() || switchReadsOn();
+        boolean on = settledOn(6000);
         if (halted()) return;
+        /* One line a gate can parse, because a sentence can be read two ways: the number of presses and
+           the state afterwards, so "pressed twice and it did not take" and "never pressed" are two
+           different rows and not two readings of the same sentence. */
+        Log.i(TAG, "wifi presses=" + presses + " state=" + (on ? "on" : "off"));
         if (!on) {
             finish("failed", "Wi-Fi is still off after the press.");
             return;
@@ -400,6 +428,10 @@ public final class ControlEngine {
                drops without an exception: on Android 14 a background activity start it refuses returns
                normally and simply never happens. What it was allowed or refused is written by the
                system; whether the screen arrived is what the next look at the windows says. */
+            try {
+                android.content.pm.ResolveInfo ri = app.getPackageManager().resolveActivity(i, 0);
+                if (ri != null && ri.activityInfo != null) taskScreenPackage = ri.activityInfo.packageName;
+            } catch (Throwable t) { }
             startsAsked++;
             Log.i(TAG, "asked the system to put the Wi-Fi screen in front (start " + startsAsked
                     + ", task service foreground=" + ControlTaskService.isRunning() + ")");
@@ -413,6 +445,35 @@ public final class ControlEngine {
     }
 
     /* ------------------------------------------------------------- helpers */
+
+    /* The package the task itself put in front, and what is in front right now. A task that ends while the
+       person is still looking at the screen it was working on can bring the panel back; one that ends while
+       they are somewhere else must not. Where they are is a fact about the moment, so it is read at the
+       moment, not inferred from how the task ended. */
+    private volatile String taskScreenPackage;
+
+    String taskScreenPackage() { return taskScreenPackage; }
+
+    /** The package in front now, or null when this service cannot see one. */
+    String foregroundPackageNow() {
+        try {
+            LucidControlService s = LucidControlService.get();
+            if (s == null) return null;
+            AccessibilityNodeInfo act = s.getRootInActiveWindow();
+            if (act != null) return String.valueOf(act.getPackageName());
+            java.util.List<AccessibilityWindowInfo> wins = s.getWindows();
+            for (int i = 0; i < wins.size(); i++) {
+                AccessibilityWindowInfo w = wins.get(i);
+                if (w != null && w.isActive()) {
+                    AccessibilityNodeInfo r = w.getRoot();
+                    if (r != null) return String.valueOf(r.getPackageName());
+                }
+            }
+        } catch (Throwable t) {
+            Log.i(TAG, "could not read which window is in front: " + t.getClass().getSimpleName());
+        }
+        return null;
+    }
 
     private void step(int n, String text) {
         Log.i(TAG, "step " + n + "/" + TOTAL_STEPS + ": " + text);
@@ -487,6 +548,27 @@ public final class ControlEngine {
         } catch (Throwable t) {
             return "a node that would not describe itself: " + t.getClass().getSimpleName();
         }
+    }
+
+    /* Presses the switch itself, or the clickable thing that holds it, and says whether the press was
+       accepted. Whether it took is a different question, answered by reading the state back. */
+    private boolean pressSwitch(AccessibilityNodeInfo sw) {
+        AccessibilityNodeInfo target = pressable(sw);
+        if (target == null) return false;
+        try { return target.performAction(AccessibilityNodeInfo.ACTION_CLICK); }
+        catch (Throwable t) { return false; }
+    }
+
+    /* Whether the Wi-Fi state reads on within the window. Polled, because a single read of a switch
+       that is still travelling says off, and the switch is animated. Bounded, so a screen that never
+       settles ends the task with a sentence instead of a worker that waits forever. */
+    private boolean settledOn(long ms) {
+        long end = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < end) {
+            if (wifiOn() || switchReadsOn()) return true;
+            try { Thread.sleep(400); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+        }
+        return wifiOn() || switchReadsOn();
     }
 
     private boolean switchReadsOn() {
@@ -857,7 +939,10 @@ public final class ControlEngine {
             else if (s.finished()) {
                 ControlNotify.finished(app, s);
                 /* The task is over, so the standing it needed goes with it: the service stops, its
-                   foreground notification comes down, and the finished line stays as an ordinary one. */
+                   foreground notification comes down, and the finished line stays as an ordinary one.
+                   How it ended goes with it, because the service decides whether to bring the panel back
+                   and where the task started is not the same fact as how it ended. */
+                ControlTaskService.setOutcome(s.outcome);
                 ControlTaskService.stop(app);
             }
         } catch (Throwable t) {

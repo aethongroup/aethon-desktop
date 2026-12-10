@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb python3 \
+  || { echo "FAIL: this gate cannot measure anything without adb python3"; exit 3; }
 # The proofs Nur ships on: it installs first attempt, the opening mark is the site's own, the
 # page loads from the app's own origin, the recitation really plays, back works, and both system
 # bars are visible. Every verdict is read from a line the app itself printed; nothing is inferred
@@ -8,12 +10,118 @@ PKG=com.aethon.nur
 ACT=$PKG/.MainActivity
 TAG=NUR
 LOG=/tmp/nur-gate.log
+# The evidence upload takes ev/ relative to the workspace root, so this gate has to write there
+# whichever directory the emulator runner starts it in. Every run so far reported "Save the evidence"
+# as a success and carried nothing, which is the same fault as a gate whose default state is pass:
+# a step that cannot tell an empty directory from a full one. The paths below the header are all
+# relative to the repository root, so standing there is also what makes them resolve.
+cd "${GITHUB_WORKSPACE:-$(pwd)}" || exit 1
 mkdir -p ev
-fail() { echo "FAIL: $1"; adb logcat -d -s ${TAG}:I 2>/dev/null | tail -40 || true; exit 1; }
+echo "--- evidence directory: $(pwd)/ev"
+# Whether the app left is decided in back-row.sh, from bounded reads rather than one read at the
+# worst moment, and it is proved against a planted instrument in back-row-test.sh.
+. "$(dirname "${BASH_SOURCE[0]}")/back-row.sh"
+# The emulator's own state during this run, on its way out, whatever the exit: a red gate taken on a
+# machine that was killing processes has to say so, or the red is read as the app.
+emu_end() { bash tools/release/gate/emulator-state.sh end || true; }
+fail() { echo "FAIL: $1"; adb logcat -d -s ${TAG}:I 2>/dev/null | tail -40 || true; emu_end; exit 1; }
 note() { echo "$*"; }
 dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
+# A dump taken immediately after another comes back as a stub - uiautomator hands over an empty
+# hierarchy - and 0 text nodes on a page that has 183 is not "there is no card here". So a stub is
+# re-taken rather than read as an answer.
+dump_page() { # <path> -> 0 a page with text, 1 nothing after four tries
+  local i=0 n=0
+  while [ "$i" -lt 4 ]; do
+    dump_ui "$1"
+    # defaulted-input-ok: an unreadable dump gives 0 text nodes, which fails the "is the page there" comparison and re-takes the dump rather than passing it - the only direction this default can be wrong in is the safe one.
+    n=$(sig "$1" | sed -n 's/^n=\([0-9]*\).*/\1/p'); n=${n:-0}
+    [ "$n" -ge 5 ] && return 0
+    sleep 2; i=$((i+1))
+  done
+  return 1
+}
+# What took the app away, from a logcat the caller cleared just before the action: a crash with a
+# stack, a renderer death with the app still alive, or the machine killing the process. Three
+# different fixes, so the row says which one it saw instead of only that the app was gone.
+why_left() { # <label>
+  local pid
+  adb logcat -d > "ev/$1.logcat.txt" 2>/dev/null || true
+  pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+  echo "    app process: ${pid:-gone}"
+  grep -m1 "FATAL EXCEPTION" "ev/$1.logcat.txt" 2>/dev/null | sed 's/^/    fatal: /' || true
+  grep -A3 "FATAL EXCEPTION" "ev/$1.logcat.txt" 2>/dev/null | grep -m1 -E "(Exception|Error)(:|$)" | sed 's/^/    exception: /' || true
+  grep -m1 "Process: $PKG" "ev/$1.logcat.txt" 2>/dev/null | sed 's/^/    crashed: /' || true
+  grep -m1 "SandboxedProcessService0" "ev/$1.logcat.txt" 2>/dev/null | sed 's/^/    renderer: /' || true
+  grep -m1 -E "am_kill.*$PKG|lowmemorykiller.*$PKG|Killing [0-9]+:$PKG" "ev/$1.logcat.txt" 2>/dev/null | sed 's/^/    machine: /' || true
+  grep -m1 "tile memory limits exceeded" "ev/$1.logcat.txt" 2>/dev/null | sed 's/^/    tile: /' || true
+  echo "    focused window: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
+}
 sig() { python3 nur-android-src/gate/screen.py --signature "$1" 2>/dev/null; }
-in_front() { adb shell dumpsys window 2>/dev/null | grep -q "$PKG/$PKG.MainActivity"; }
+# The home page is read until two readings two seconds apart agree, and every reading is printed. The
+# 10 Dec run compared against a home page captured mid-render - home.xml came out at n=33 while the same
+# page settled at n=100 after back - so the row called a page that HAD returned home a failure. One
+# sample is never the state, in either direction.
+# The page's own route, read from the app's log, which prints it on every load and every back. A whole-page
+# text signature is NOT a stable identity for this page: across three runs the same home page has come out
+# at n=33, n=100 and n=25 with different shas, so a row that requires the signature to match is asking
+# whether the page redrew identically, not whether back returned home. The route answers the question the
+# row is named for; the node count answers "did anything draw", which is the failure that signature was
+# there to catch (a blank page under a correct URL).
+route_now() { adb logcat -d 2>/dev/null | grep -oE 'history=[^ ]+ canBack=[a-z]+' | tail -1; }
+nodes_of() { printf '%s' "${1:-}" | sed -n 's/.*n=\([0-9]*\).*/\1/p'; }
+settled_sig() { # <name> <outfile>; sets SETTLED_SIG and SETTLED_N
+  local name=$1 out=$2 prev="" cur="" i
+  SETTLED_N=0
+  for i in 1 2 3 4; do
+    dump_ui "$out"
+    cur=$(sig "$out")
+    SETTLED_N=$i
+    echo "    $name read $i: ${cur:-nothing}"
+    if [ "$i" -gt 1 ] && [ -n "$cur" ] && [ "$cur" = "$prev" ]; then SETTLED_SIG=$cur; return 0; fi
+    prev=$cur
+    sleep 2
+  done
+  # Never settled: the last two readings are named and the caller decides, it does not inherit a number.
+  SETTLED_SIG=$cur
+  echo "    $name never settled across $SETTLED_N readings; the last two were ${prev:-nothing} and ${cur:-nothing}"
+  return 1
+}
+# A window list that could not be read is not "the app is not in front". The probe is the instrument,
+# so it records whether it managed to look at all, and the rows below say NOT MEASURED rather than FAIL
+# when it did not. FOCUS_READ is set on every call.
+FOCUS_READ=yes; FOCUS_WHY=""
+in_front() {
+  local dump
+  if ! dump=$(adb shell dumpsys window 2>&1) || [ -z "$dump" ]; then
+    # defaulted-input-ok: this string is the reason printed when the window list could not be read,
+    # and it feeds no comparison - FOCUS_READ=no is what decides the row.
+    FOCUS_READ=no; FOCUS_WHY="${dump:-no output from adb}"; return 1
+  fi
+  FOCUS_READ=yes
+  # Every dump this row reads is kept as an artifact, because the row that was wrong on 10 Dec printed its
+  # focus line and still decided the opposite, and the dump it decided on could not be replayed afterwards.
+  # A row whose evidence cannot be re-read is a row nobody can argue with.
+  # defaulted-input-ok: a dump counter that starts at nothing and only names the file it writes.
+  FOCUS_N=$(( ${FOCUS_N:-0} + 1 ))
+  printf '%s\n' "$dump" > "${EV:-/tmp}/window-dump-${FOCUS_N}.txt" 2>/dev/null || true
+  # Any window of this package in front counts, not one exact activity class. Run 48458918430 read
+  # "mCurrentFocus=Window{140e205 u0 com.aethon.nur/com.aethon.nur.MainActivity}" four times - the app,
+  # in front, in the row's own printed evidence - and the match on "$PKG/$PKG.MainActivity" still said
+  # "another window is in front", because the focused component is not spelled that way. A test that
+  # fails while its own evidence shows the opposite is worse than no test.
+  # The value the decision was made on, kept beside the decision. A row that prints a fresh reading next to
+  # a verdict taken from an earlier one can contradict itself on the page, and on 10 Dec it did: "another
+  # window is in front (mCurrentFocus=...MainActivity)" - the app, in front, in the message that said it had
+  # gone. FOCUS_LINE is read from THIS dump, and left_app prints FOCUS_EVAL, FOCUS_LINE and the branch.
+  FOCUS_LINE=$(printf '%s\n' "$dump" | grep -m1 mCurrentFocus | tr -d '\r')
+  if printf '%s\n' "$dump" | grep -qE "mCurrentFocus=.*[ /]$PKG/"; then FOCUS_EVAL=1; return 0; fi
+  FOCUS_EVAL=0; return 1
+}
+# 0 all pass, 1 a row failed, 3 a row could not be measured. A could-not-measure is not a pass and
+# not a red: the emulator ran out of memory for the page, or the app was never in a state to be
+# asked, and calling either of those a product verdict is how a gate stops being believed.
+NM=0
 
 APK=$(find "${GITHUB_WORKSPACE:-.}" -maxdepth 1 -name '*.apk' | head -1)
 [ -n "$APK" ] || fail "no APK to install in ${GITHUB_WORKSPACE:-.}"
@@ -124,13 +232,65 @@ echo "--- back: from a story, twice, and then at the root"
 # inside a story - it must return to the home page, the app must stay in front, and it must work
 # twice, because a history stack that works once is a defect a single round trip cannot see.
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$ACT" >/dev/null 2>&1 || true
-sleep 10
-dump_ui ev/home.xml
-HOME_SIG=$(sig ev/home.xml)
-echo "    home page: $HOME_SIG"
+# Wait for the page to have text in the tree, not for a clock: on 10 Dec a fixed ten-second sleep
+# dumped an empty page and the row reported NOT MEASURED for a wait that had simply expired.
+# The wait has to require the app AND text. The launcher's home screen is full of text, so a dump
+# taken while the launcher is in front passes any text count - which is exactly how the first
+# version of this row reported a pass on a relaunch that had not happened.
+PAGE_WAIT=0; PAGE_OK=0; N=0
+while [ "$PAGE_WAIT" -lt 40 ]; do
+  if in_front; then
+    dump_page ev/home.xml
+    N=$(sig ev/home.xml | sed -n 's/^n=\([0-9]*\).*/\1/p')
+    if [ "${N:-0}" -ge 5 ]; then
+      PAGE_OK=1; echo "    the home page drew: ${N} text node(s) after ${PAGE_WAIT}s"; break
+    fi
+  fi
+  sleep 2; PAGE_WAIT=$((PAGE_WAIT+2))
+done
+if [ "$PAGE_OK" = 0 ]; then
+  if in_front; then FRONT=yes; else FRONT=no; fi
+  echo "    NO PAGE after ${PAGE_WAIT}s: the app in front=$FRONT, last dump had ${N:-0} text node(s) - waited for the page, not for a clock"
+fi
+adb logcat -d > /tmp/nur-relaunch.log 2>/dev/null || true
+RELAUNCH_OK=1
+if [ "$FOCUS_READ" = no ]; then
+  RELAUNCH_OK=0; NM=1
+  echo "  NOT MEASURED: the window list could not be read after the relaunch (${FOCUS_WHY})"
+elif [ "$PAGE_OK" = 0 ]; then
+  # The relaunch itself did not come back. On 10 Dec the app's process went away about six seconds
+  # into a second launch, with chromium's "tile memory limits exceeded" in the log and its WebView
+  # sandbox process unbound straight after. That is the emulator running out of room for the page,
+  # not a back that failed, and it must not read as a pass or as a red.
+  RELAUNCH_OK=0; NM=1
+  echo "  NOT MEASURED: the relaunch did not stay in the app, so back from a story was never reached"
+  echo "    focused window: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
+  grep -m1 "tile memory limits exceeded" /tmp/nur-relaunch.log 2>/dev/null | sed 's/^/    renderer: /' || true
+  grep -m1 -E "unbinding service .*SandboxedProcessService0|Killing [0-9]+:.*sandboxed_process0" /tmp/nur-relaunch.log 2>/dev/null | sed 's/^/    sandbox: /' || true
+  echo "    a relaunch that cannot come back is not a verdict about back: this row exits could-not-measure"
+fi
+dump_page ev/home.xml
+if settled_sig "home page" ev/home.xml; then
+  HOME_SIG=$SETTLED_SIG
+  HOME_READINGS=$SETTLED_N
+  echo "    home page: $HOME_SIG (judged on the last two of $HOME_READINGS readings)"
+else
+  HOME_SIG=$SETTLED_SIG
+  HOME_READINGS=$SETTLED_N
+  echo "    home page: $HOME_SIG (never settled across $HOME_READINGS readings - compared as the last one read)"
+fi
+HOME_ROUTE=$(route_now)
+HOME_NODES=$(nodes_of "$HOME_SIG")
+echo "    home route: ${HOME_ROUTE:-not in the log}; home text nodes: ${HOME_NODES:-unread}"
 BACK_RC=0
+# A loop that breaks before its first round leaves BACK_RC at 0, and 0 is the pass code: the first
+# version of this row printed "PASS: two round trips" for a relaunch that never came back and zero
+# round trips taken. The state is set here, not left to the loop.
+[ "$RELAUNCH_OK" = 1 ] || BACK_RC=5
 for round in 1 2; do
+  [ "$RELAUNCH_OK" = 1 ] || break
   CARD=$(python3 nur-android-src/gate/screen.py --first-card ev/home.xml 2>/dev/null)
   if [ -z "$CARD" ]; then
     echo "  round $round: NOT MEASURED - no story card could be found in ev/home.xml"
@@ -138,37 +298,148 @@ for round in 1 2; do
   fi
   set -- $CARD; CX=$1; CY=$2; shift 2
   echo "  round $round: opening the card at $CX,$CY (\"$*\")"
+  # The tap gets its own logcat window, so whatever killed the app during it is in evidence.
+  adb logcat -c >/dev/null 2>&1 || true
   adb shell input tap "$CX" "$CY"; sleep 5
   dump_ui "ev/story-$round.xml"
-  if [ "$(sig "ev/story-$round.xml")" = "$HOME_SIG" ]; then
-    echo "  round $round: FAIL - the tap opened nothing; the screen is still the home page"
+  # The app can be gone at the tap itself, and then a row that says "back from a story left the app"
+  # is one moment too late and credits a press that never landed. 10 Dec: story-1.xml was the
+  # launcher, taken straight after the tap and before any back press, and the row blamed back.
+  # The read is retaken, because opening a story is a full page load in this app: the WebView
+  # re-creates, and the single dumpsys read taken at that instant came back without the focus line
+  # while the process was alive and the app was in front moments later. left_app prints every read.
+  left_app "story-$round" 4; LEFT=$?
+  case "$LEFT" in
+    0) : ;;
+    1) echo "  round $round: FAIL - opening a story left the app, before any back press"
+       why_left "story-$round"
+       BACK_RC=1; break ;;
+    *) echo "  round $round: NOT MEASURED - the window list could not be read across the reads above, so whether the story opened in the app was not measured"
+       BACK_RC=4; break ;;
+  esac
+  STORY_ROUTE=$(route_now)
+  if [ "${STORY_ROUTE:-}" = "${HOME_ROUTE:-}" ]; then
+    echo "  round $round: FAIL - the tap opened nothing; the app's route is still the home page ('${STORY_ROUTE:-none}')"
     BACK_RC=1; break
   fi
+  echo "    story route: ${STORY_ROUTE:-not in the log}"
   adb shell input keyevent KEYCODE_BACK; sleep 4
-  dump_ui "ev/back-$round.xml"
-  if ! in_front; then
-    echo "  round $round: FAIL - back from a story left the app"
-    BACK_RC=1; break
+  if settled_sig "back from the story" "ev/back-$round.xml"; then
+    BACK_SIG=$SETTLED_SIG
+  else
+    BACK_SIG=$SETTLED_SIG
+    echo "  round $round: NOTE - the page after back never settled; comparing the last reading taken"
   fi
-  if [ "$(sig "ev/back-$round.xml")" != "$HOME_SIG" ]; then
+  left_app "back-$round" 4; LEFT=$?
+  case "$LEFT" in
+    0) : ;;
+    1) echo "  round $round: FAIL - back from a story left the app"
+       why_left "back-$round"
+       BACK_RC=1; break ;;
+    *) echo "  round $round: NOT MEASURED - the window list could not be read across the reads above, so whether back left the app was not measured"
+       BACK_RC=4; break ;;
+  esac
+  BACK_ROUTE=$(route_now)
+  BACK_NODES=$(nodes_of "${BACK_SIG:-}")
+  echo "    back route: ${BACK_ROUTE:-not in the log}; back text nodes: ${BACK_NODES:-unread} (from ${SETTLED_N:-0} readings)"
+  # Pass on the route the app itself reported, plus proof the page drew. Fail on a story route, on a page
+  # that drew nothing, or on a route that could not be read - each named, so the next reader can tell them
+  # apart without re-running anything.
+  if [ -z "${BACK_ROUTE:-}" ] || [ -z "${HOME_ROUTE:-}" ]; then
+    echo "  round $round: NOT MEASURED - the app's own route was not in the log on one side (home '${HOME_ROUTE:-none}', back '${BACK_ROUTE:-none}'), so whether back returned to the home page was not measured"
+    BACK_RC=4; break
+  fi
+  if [ "$BACK_ROUTE" != "$HOME_ROUTE" ] || [ "${BACK_NODES:-0}" -lt 10 ]; then
     echo "  round $round: FAIL - back from a story did not return to the home page"
+    echo "    home was:  route '${HOME_ROUTE:-none}', $HOME_SIG (from $HOME_READINGS readings)"
+    echo "    back gave: route '${BACK_ROUTE:-none}', ${BACK_SIG:-nothing} (from ${SETTLED_N:-0} readings)"
+    # The app prints its own route on every back; naming it here means the next reader can tell a
+    # different page from the same page rendered differently without re-running anything.
+    echo "    route after back, from the app's own log: $(cat /tmp/nur-back.log /tmp/nur-relaunch.log 2>/dev/null | grep -m1 -oE 'history=[^ ]+ canBack=[a-z]+' || echo 'not in this log')"
     BACK_RC=1; break
   fi
   echo "  round $round: PASS - the card opened a story and back returned to the same home page"
 done
+# The control, on the real instrument. A decision that can only ever say "still here" is the same sin
+# pointed the other way, so before this row is allowed to go green it has to show it can still go red:
+# put the launcher in front and require left_app to call that the app leaving. If the control cannot
+# say left, a green above would mean nothing and the row reads NOT MEASURED instead.
+if [ "$RELAUNCH_OK" = 1 ] && [ "$BACK_RC" = 0 ]; then
+  # The launcher does not arrive the instant HOME is pressed, and the first version of this control read
+  # once two seconds later and got "still in front" - so the instrument was declared unable to go red on
+  # the strength of one read taken too early. Same rule as every other row here: retry, print every read,
+  # and only call it a failed control when repeated attempts across a few seconds all say the app is there.
+  CTRL=0
+  for attempt in 1 2 3; do
+    echo "  control: attempt $attempt - pressing HOME and reading the window list"
+    adb shell input keyevent KEYCODE_HOME; sleep 4
+    left_app "control-launcher-$attempt" 4; CTRL=$?
+    [ "$CTRL" = 1 ] && break
+    adb shell am start -n "$ACT" >/dev/null 2>&1 || true; sleep 3
+  done
+  if [ "$CTRL" = 1 ]; then
+    echo "  control: with the launcher in front, the reads say the app left - this row can still go red"
+  else
+    echo "  control: FAILED - across $attempt attempt(s) the reads never said the app left, so a green here would not mean anything"
+    BACK_RC=6
+  fi
+  adb shell am start -n "$ACT" >/dev/null 2>&1 || true; sleep 3
+fi
 case $BACK_RC in
-  0) echo "PASS: two round trips into a story and back, with the app in front both times" ;;
-  3) echo "NOT MEASURED: the drive found no story to open, so back from a story was not proven" ;;
+  0) echo "PASS: two round trips into a story and back, with the app in front both times, and the reads still call another app in front a leave" ;;
+  6) NM=1; echo "NOT MEASURED: the control that puts another app in front did not read as the app leaving, so the green above is not trusted" ;;
+  3) NM=1; echo "NOT MEASURED: the drive found no story to open, so back from a story was not proven" ;;
+  4) echo "NOT MEASURED: the window list could not be read, so whether back from a story left the app was not proven"; FOCUS_FAULT=1 ;;
+  5) NM=1; echo "NOT MEASURED: the relaunch did not come back, so back from a story was never reached" ;;
   *) fail "back from a story did not work" ;;
 esac
 
 echo "--- back at the root, recorded and not asserted"
+if [ "$RELAUNCH_OK" = 1 ]; then
 adb shell input keyevent KEYCODE_BACK; sleep 3
 if in_front; then
   echo "RECORDED: back at the root left the app in front"
+elif [ "$FOCUS_READ" = no ]; then
+  echo "RECORDED: nothing - the window list could not be read (${FOCUS_WHY}), so what back at the root did is not recorded"
 else
   echo "RECORDED: back at the root finished the activity - MainActivity:1074 calls"
   echo "          super.onBackPressed() when the WebView cannot go back, which is the app's design"
+fi
+else
+  echo "NOT RECORDED: there was no app in front to press back in"
+fi
+
+echo "--- cold relaunch: the first screen the user would actually get"
+# What a person hits is the phone killing the WebView under memory pressure and the app showing them
+# nothing. So: nothing stored, cache cold, launch, and ask whether the page painted from the app's own
+# origin or the shell's own background was left on screen. A background with no pagepaint is blank.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+COLD=""
+for i in $(seq 1 20); do
+  adb logcat -d -s ${TAG}:I > /tmp/nur-cold.log 2>/dev/null || true
+  if grep -q "pagepaint ms=" /tmp/nur-cold.log; then COLD=1; break; fi
+  sleep 2
+done
+grep -E "firstframe|first frame painted|pagepaint|page shown" /tmp/nur-cold.log 2>/dev/null | tail -4 || true
+if [ -n "$COLD" ]; then
+  echo "PASS: a cold relaunch with nothing stored painted the page from the app's own origin"
+  grep -m1 -o "pagepaint ms=[0-9]* url=[^ ]*" /tmp/nur-cold.log | sed 's/^/    /' || true
+else
+  adb logcat -d > /tmp/nur-cold-full.log 2>/dev/null || true
+  if grep -q "tile memory limits exceeded" /tmp/nur-cold-full.log; then
+    NM=1
+    echo "NOT MEASURED: the cold relaunch never painted, and the renderer reported tile memory limits,"
+    echo "              so this is the emulator running out of room and not a blank screen on a phone"
+    grep -m1 "tile memory limits exceeded" /tmp/nur-cold-full.log | sed 's/^/    renderer: /' || true
+  else
+    echo "FAIL: the cold relaunch left the shell's own background on screen and the page never painted"
+    echo "      firstframe is the app's background colour, pagepaint is the page: only one of them arrived"
+    grep -E "firstframe|pagepaint" /tmp/nur-cold.log 2>/dev/null | tail -3 || true
+    fail "the first screen after a cold relaunch was blank"
+  fi
 fi
 adb shell am start -n "$ACT" >/dev/null 2>&1 || true
 sleep 8
@@ -254,6 +525,13 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell am start -n "$ACT" >/dev/null 2>&1 || true
 sleep 8
 
+echo "--- evidence"
+EV_N=$(find ev -type f 2>/dev/null | wc -l | tr -d ' ')
+echo "    $EV_N file(s) in $(pwd)/ev"
+if [ "$EV_N" -eq 0 ]; then
+  fail "the gate wrote no evidence at all, so the upload after it would report success and carry nothing"
+fi
+
 echo "--- full screen and the insets it reserves"
 # The user's rule: nothing drawn under the status bar, nothing clipped by the navigation bar, the
 # gesture strip or a notch. safearea.py owns the judgement - it reads the app's own insets line and
@@ -314,6 +592,44 @@ else
   echo "PASS so far: the screens that were measured keep the page clear of the bars; NOT MEASURED for:$SAFE_UNMEASURED"
 fi
 
+# ---------- what the dropped permissions were gating ----------
+# 26830f09 removed CAMERA and RECORD_AUDIO from the manifest, reasoning that the page makes no
+# getUserMedia call and its photo button goes through a camera app that holds its own permission. A
+# reason is not a proof, so this measures the two things the argument is about, on the page THIS APK
+# carries rather than on the source tree: a file input, a capture= attribute, or a getUserMedia call.
+# And it measures the session for the app ever having been asked. If all of them are zero the drop
+# gates no feature that exists, which is stronger than the argument. If any is non-zero the drop is a
+# risk and this row says so with the counts, because then a path on the phone would fail.
+adb logcat -d -s ${TAG}:I > /tmp/nur-perm.log 2>/dev/null || true
+PAGE=/tmp/nur-page.html
+unzip -p "$APK" assets/www/index.html > "$PAGE" 2>/dev/null || true
+if [ ! -s "$PAGE" ]; then
+  echo "  NOT MEASURED: the page inside the APK could not be read, so whether it needs a camera or a microphone was not measured"
+  NM=1
+else
+  PFILES=$(grep -c 'type="file"' "$PAGE" 2>/dev/null || true)
+  PMEDIA=$(grep -c 'getUserMedia\|mediaDevices' "$PAGE" 2>/dev/null || true)
+  PCAP=$(grep -c 'capture=' "$PAGE" 2>/dev/null || true)
+  PASKED=$(grep -cE "filechooser capture=|page asked for " /tmp/nur-perm.log 2>/dev/null || true)
+  if [ "${PFILES:-0}" = 0 ] && [ "${PMEDIA:-0}" = 0 ] && [ "${PCAP:-0}" = 0 ]; then
+    echo "PASS: nothing in this build takes a photo or records, so the camera and microphone permissions it drops gate no feature - the page it carries ($(wc -c <"$PAGE" | tr -d ' ') bytes) has no file input, no capture= and no getUserMedia, and this session's log carries ${PASKED:-0} line(s) of the app being asked for either"
+  else
+    fail "the page this build carries has a photo or microphone path (file inputs ${PFILES:-0}, capture= ${PCAP:-0}, getUserMedia ${PMEDIA:-0}) and the build declares neither permission, so that path would fail on the phone"
+  fi
+fi
+
 adb shell screencap -p /sdcard/nur-final.png >/dev/null 2>&1 || true
 adb pull /sdcard/nur-final.png ev/nur-final.png >/dev/null 2>&1 || true
+# A row that could not be read is not a pass and not a failure: with nothing red, the run did not measure.
+emu_end
+if [ "${FOCUS_FAULT:-0}" = 1 ]; then
+  echo "COULD-NOT-RUN: a window-list read failed, so the back-navigation row was not measured; this run is not a verdict on the app."
+  exit 3
+fi
+if [ "$NM" = 1 ]; then
+  echo "COULD-NOT-RUN: a row above had nothing to measure (see every NOT MEASURED line). The emulator"
+  echo "              could not carry the page, or the app was not in a state to be asked. This run is"
+  echo "              not green and it is not a verdict on the app: exit 3."
+  exit 3
+fi
 echo "DONE"

@@ -195,7 +195,7 @@ window.LUCIDTR["ro-RO"] = {
  "Sound is blocked. Tap the screen and try again": "Sunetul este blocat. Atinge ecranul și încearcă din nou",
  "Download app": "Descarcă aplicația",
  "Install app": "Instalează aplicația",
- "Code Canvas": "Pânză de cod",
+ "Code Canvas": "Code Canvas",
  "Code": "Cod",
  "Split": "Împarte",
  "Run": "Rulează",

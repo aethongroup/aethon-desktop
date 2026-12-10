@@ -195,7 +195,7 @@ window.LUCIDTR["ga-IE"] = {
  "Sound is blocked. Tap the screen and try again": "Tá fuaim coiscthe. Tapáil an scáileán agus bain triail eile as",
  "Download app": "Íoslódáil an aip",
  "Install app": "Suiteáil an aip",
- "Code Canvas": "Canbhás cóid",
+ "Code Canvas": "Code Canvas",
  "Code": "Cód",
  "Split": "Scoilt",
  "Run": "Rith",

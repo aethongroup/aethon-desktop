@@ -6,6 +6,10 @@
 # not a check, and this defect is the reason the file exists.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
+# The verdict codes are read from tools/gate/codes.json, not typed here: this file proves the
+# checker, and a test that hard-codes the contract goes red when the contract moves while the
+# checker is right.
+. "$HERE/../../tools/gate/verdict.sh" || { echo "FAIL: tools/gate/codes.json could not be read, so this test does not know the verdict codes"; exit 1; }
 CHECK="$HERE/apk-perms.sh"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -63,18 +67,20 @@ t() { # name expected-rc dump [phrase the output must contain]
   fi
   printf 'ok   %-46s rc=%s\n' "$1" "$rc"
 }
-t "two permissions plus library merges pass" 0 two
-t "the six 1.12.8 shipped are refused"        1 six
-t "a permission EON needs cannot go missing"  1 lostnotif
-t "a permission in the app's own namespace passes" 0 namespace
-t "a foreign namespace permission is refused" 1 foreign
-t "an empty dump is not a pass"               2 empty "nothing was compared"
-t "an APK that declares nothing fails"        2 none "nothing was compared"
+t "two permissions plus library merges pass" "$GATE_PASS" two
+t "the six 1.12.8 shipped are refused" "$GATE_FAIL" six
+t "a permission EON needs cannot go missing" "$GATE_FAIL" lostnotif
+t "a permission in the app's own namespace passes" "$GATE_PASS" namespace
+t "a foreign namespace permission is refused" "$GATE_FAIL" foreign
+t "an empty dump is not a pass"               "$GATE_COULD_NOT_RUN" empty "nothing was compared"
+t "an APK that declares nothing fails"        "$GATE_COULD_NOT_RUN" none "nothing was compared"
 # Nothing expected is not a pass either: the same vacuity one level up.
 out=$(EXPECTED="" AAPT="$WORK/two.aapt" bash "$CHECK" "$WORK/fake.apk" 2>&1); rc=$?
 if [ "$rc" = 2 ] && printf '%s' "$out" | grep -q "no expected permissions"; then
   printf 'ok   %-46s rc=%s\n' "an empty expected list is refused" "$rc"
 else
+  # 2 is not a verdict: codes.json keeps it for the caller's bad input, and the checker must not
+  # decide a pass, a failure or a could-not-run for input it cannot use. That is why it stays a literal.
   printf 'FAIL %-46s rc=%s (want 2, with its own words)\n' "an empty expected list is refused" "$rc"; fail=1
 fi
 

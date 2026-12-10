@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""Fail when a gate row can be wrong in the two ways that cost us three rows in two days.
+
+Both come from the same night's failures, and both are about WHERE and HOW OFTEN a row looks:
+
+  1. A bare exit in a gate that has a verdict function. ORION's gate has verdict_fail() precisely so
+     every failure passes one place that asks the ANR question and captures the window first. 45 rows
+     still call `exit 1` directly, so a failure there skips the capture. The trap on EXIT is a backstop,
+     not a licence: a backstop cannot print the row's own name, and the count can only go down.
+
+  2. A row that reads once and calls it the state. The back row judged a stale process id, the landscape
+     row judged a 412 taken mid configuration-change, and the ANR guard was placed where a failing row
+     before it meant it never ran at all. So: a probe read once inside a function that can emit a verdict
+     is a finding, and so is a process/window check that sits after the first line that can end the run -
+     a check placed after the exit it was meant to catch is not a check.
+
+Usage:
+  python3 tools/ci/lint-gate-rows.py              # report, exit 1 on findings
+  python3 tools/ci/lint-gate-rows.py --count      # counts only, exit 0
+  python3 tools/ci/lint-gate-rows.py --self-test  # prove the check still catches planted cases
+"""
+import glob
+import os
+import re
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+
+FUNC = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{?')
+EXIT = re.compile(r'^\s*exit\s+([0-9]+)\s*$')
+VERDICT_FUNCS = ('verdict_fail', 'verdict_pass', 'verdict_could_not_run', 'verdict_nm')
+# A read of the device's or the screen's state - the things that change under a row's feet.
+PROBE = re.compile(r'\b(dumpsys|wm size|wm density|mCurrentFocus|lastanr|pidof|identify|screencap|'
+                   r'layout_line|getprop)\b')
+READ = re.compile(r'^\s*(?:local\s+|export\s+)?([A-Za-z_][A-Za-z0-9_]*)=\$\((.*)$')
+VERDICT_LINE = re.compile(r'\b(verdict_fail|fail|exit\s+1)\b')
+RUN_ENDER = re.compile(r'^\s*(exit\s+[1-9]|verdict_fail\b|\w*fail\w*\s+")')
+LATE_CHECK = re.compile(r'\b(lastanr|Application Not Responding|mCurrentFocus)\b')
+
+
+def targets(root=ROOT):
+    out = []
+    for pat in ('*-src/gate/*.sh', 'tools/release/gate/*.sh', 'tools/smoke/*.sh'):
+        out.extend(glob.glob(os.path.join(root, pat)))
+    return sorted(p for p in out if os.path.isfile(p))
+
+
+def late_checks(lines, funcs):
+    """Top-level calls to a function that inspects the process/window state, where an earlier top-level
+    call can end the run first. A check function that the verdict path itself calls is never late."""
+    bodies, order, top = {}, [], []
+    cur = None
+    for i, line in enumerate(lines, 1):
+        m = FUNC.match(line)
+        if m:
+            cur = m.group(1)
+            bodies.setdefault(cur, [])
+            inline = re.sub(r'^[A-Za-z_][A-Za-z0-9_]*\s*\(\)\s*\{?\s*', '', line)
+            inline = re.sub(r'\s*\}\s*$', '', inline).strip()
+            if inline:
+                bodies[cur].append(inline)
+            continue
+        if line.lstrip().startswith('#') or not line.strip():
+            continue
+        if not line[:1].isspace():
+            tok = re.match(r'^([A-Za-z_][A-Za-z0-9_]*)', line.strip())
+            if tok and tok.group(1) in funcs:
+                top.append((i, tok.group(1)))
+                cur = None
+            continue
+        if cur:
+            bodies[cur].append(line)
+    def ends(name, seen=None):
+        seen = seen or set()
+        if name in seen:
+            return False
+        seen.add(name)
+        for line in bodies.get(name, []):
+            if RUN_ENDER.match(line.strip().rstrip(';').strip()) or 'verdict_fail' in line:
+                return True
+            called = re.match(r'^\s*([A-Za-z_][A-Za-z0-9_]*)', line)
+            if called and called.group(1) in funcs and ends(called.group(1), seen):
+                return True
+        return False
+    called_from_verdict = set()
+    for name in funcs:
+        if name in VERDICT_FUNCS or name.startswith('verdict_'):
+            for line in bodies.get(name, []):
+                called = re.match(r'^\s*([A-Za-z_][A-Za-z0-9_]*)', line)
+                if called:
+                    called_from_verdict.add(called.group(1))
+    out, seen_ender = [], False
+    for i, fn in top:
+        if seen_ender and any(LATE_CHECK.search(l) for l in bodies.get(fn, [])) \
+                and fn not in called_from_verdict:
+            out.append((i, fn))
+        if ends(fn):
+            seen_ender = True
+    return out
+
+
+def findings(paths):
+    bad = []
+    for path in paths:
+        try:
+            lines = open(path, encoding='utf-8', errors='replace').read().splitlines()
+        except OSError:
+            continue
+        funcs = set()
+        for line in lines:
+            m = FUNC.match(line)
+            if m:
+                funcs.add(m.group(1))
+        has_verdict = any(f in funcs for f in VERDICT_FUNCS) or any(f.startswith('verdict_') for f in funcs)
+        cur = None
+        reads = {}          # (function, probe-word) -> [line numbers]
+        verdict_at = {}     # function -> first line that can end the run
+        late = []           # (line, enclosing function, text)
+        first_ender = None
+        for i, line in enumerate(lines, 1):
+            m = FUNC.match(line)
+            is_def = bool(m)
+            if m:
+                cur = m.group(1)
+            if line.lstrip().startswith('#'):
+                continue
+            # A one-line definition (`row_a() { exit 1; }`) is both a definition and a row: strip the
+            # definition prefix and the closing brace, keep the body, and judge the body.
+            body = re.sub(r'^[A-Za-z_][A-Za-z0-9_]*\s*\(\)\s*\{?\s*', '', line)
+            body = re.sub(r'\s*\}\s*$', '', body).strip().rstrip(';').strip()
+            in_verdict_fn = bool(cur) and (cur in VERDICT_FUNCS or cur.startswith('verdict_'))
+            if EXIT.match(body) and has_verdict and cur and not in_verdict_fn:
+                bad.append((path, i, 'bare-exit',
+                            'in %s(): `%s` skips the verdict function, so no row-level capture and no '
+                            'ANR question' % (cur, body)))
+            r = READ.match(line)
+            if r and PROBE.search(r.group(2)):
+                for w in ('dumpsys', 'wm size', 'lastanr', 'pidof', 'identify', 'screencap', 'layout_line'):
+                    if w in r.group(2):
+                        reads.setdefault((cur, w), []).append(i)
+            if VERDICT_LINE.search(line) and cur and cur not in verdict_at:
+                verdict_at[cur] = i
+            if not (is_def and in_verdict_fn) and first_ender is None and RUN_ENDER.match(body):
+                first_ender = i
+        verdict_lines = {}
+        cur = None
+        for i, line in enumerate(lines, 1):
+            m = FUNC.match(line)
+            if m:
+                cur = m.group(1)
+            if VERDICT_LINE.search(line) and cur:
+                verdict_lines.setdefault(cur, []).append(line)
+        for (fn, w), where in reads.items():
+            feeds = [v for v in verdict_lines.get(fn, []) if re.search(r'\b[A-Za-z_][A-Za-z0-9_]*\b', v)]
+            if fn in verdict_at and len(where) == 1 and feeds:
+                bad.append((path, where[0], 'one-sample',
+                            'in %s(): %s is read once (line %d) and the row can still emit a verdict - '
+                            'the agreement that counts is the last two readings, not the first'
+                            % (fn, w, where[0])))
+        # A process/window check is only a real "placed where it cannot fire" defect if the run reaches it
+        # late in the file's own call order. Textual order is not enough: a check defined at the bottom and
+        # called from the verdict function runs on every failure, which is exactly right - ORION's ANR
+        # capture is that shape. So the question is asked of the top-level call sequence.
+        for line_no, fn in late_checks(lines, funcs):
+            bad.append((path, line_no, 'late-check',
+                        '%s() checks the process/window state but is called after a row that can already '
+                        'end the run, so on that path it never runs - move it into the verdict path' % fn))
+    return bad
+
+
+def self_test():
+    cases = {
+        'bare exit in a verdict gate': ('''#!/bin/bash
+verdict_fail() { echo "FAIL: $*"; exit 1; }
+row_a() { exit 1; }
+''', 'bare-exit'),
+        'exit inside the verdict function itself': ('''#!/bin/bash
+verdict_fail() { echo "FAIL: $*"; exit 1; }
+row_a() { verdict_fail "x"; }
+''', None),
+        'one sample decides': ('''#!/bin/bash
+verdict_fail() { echo "FAIL: $*"; exit 1; }
+row_layout() {
+  W=$(adb shell dumpsys window | grep -o 'w=[0-9]*')
+  [ "$W" = "412" ] && verdict_fail "portrait"
+}
+''', 'one-sample'),
+        'two samples agree': ('''#!/bin/bash
+verdict_fail() { echo "FAIL: $*"; exit 1; }
+row_layout() {
+  A=$(adb shell dumpsys window | grep -o 'w=[0-9]*')
+  sleep 2
+  B=$(adb shell dumpsys window | grep -o 'w=[0-9]*')
+  [ "$A" = "$B" ] || verdict_fail "wobble"
+}
+''', None),
+        'a check after the exit it guards': ('''#!/bin/bash
+verdict_fail() { echo "FAIL: $*"; exit 1; }
+row_a() { verdict_fail "layout"; }
+row_b() { adb shell dumpsys activity lastanr; }
+row_a
+row_b
+''', 'late-check'),
+        'the check before the exit': ('''#!/bin/bash
+verdict_fail() { echo "FAIL: $*"; exit 1; }
+row_b() { adb shell dumpsys activity lastanr; }
+row_a() { verdict_fail "layout"; }
+row_b
+row_a
+''', None),
+    }
+    ok = 0
+    for name, (body, want) in cases.items():
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, 'gate.sh')
+            open(p, 'w').write(body)
+            got = {f[2] for f in findings([p])}
+        if want is None:
+            good = not got
+        else:
+            good = want in got
+        print(('  ok   ' if good else '  FAIL ') + name + ('' if good else ' (got %s)' % sorted(got)))
+        ok += good
+    print('%d of %d planted cases behave' % (ok, len(cases)))
+    return 0 if ok == len(cases) else 1
+
+
+FROZEN = os.path.join(HERE, 'gate-rows-frozen.json')
+
+
+def bad_text(path, kind, line_no, msg, bad):
+    return msg
+
+
+def key(path, kind, text):
+    # The identity of a wrong row is its file, its kind and what it does - not the line number, which
+    # moves whenever anything above it is edited. Digits are stripped for that reason: "read once (line
+    # 171)" and "(line 200)" are the same row in the same function.
+    return '%s|%s|%s' % (os.path.relpath(path, ROOT), kind, re.sub(r'\d+', 'N', text.strip()))
+
+
+def load_frozen():
+    import json
+    try:
+        return json.load(open(FROZEN))
+    except (OSError, ValueError):
+        return {'why': '', 'entries': []}
+
+
+def main(argv):
+    if '--self-test' in argv:
+        return self_test()
+    bad = findings(targets())
+    if '--freeze' in argv:
+        import json
+        entries = sorted({key(p, k, bad_text(p, k, i, t, bad)) for p, i, k, t in bad})
+        frozen = {'why': 'Frozen on 2026-12-10 when the check landed. The list may only shrink: a row that is '
+                         'fixed must come off it, and a new one fails the build. Every entry is a row that can '
+                         'still be wrong about the thing it checks - this file is the debt, not a clean bill.',
+                  'entries': entries}
+        open(FROZEN, 'w').write(json.dumps(frozen, indent=1) + '\n')
+        print('froze %d finding(s) into %s' % (len(entries), os.path.relpath(FROZEN, ROOT)))
+        return 0
+    if '--count' in argv:
+        print('gate-rows: %d finding(s) in %d file(s)' % (len(bad), len({b[0] for b in bad})))
+        return 0
+    frozen = set(load_frozen()['entries'])
+    now = {key(p, k, t) for p, i, k, t in bad}
+    new = now - frozen
+    stale = frozen - now
+    for path, i, kind, msg in bad:
+        k = key(path, kind, bad_text(path, kind, i, msg, bad))
+        mark = 'NEW ' if k in new else 'frozen '
+        print('  %s%s:%d  %s  %s' % (mark, os.path.relpath(path, ROOT), i, kind, msg))
+    for s_ in sorted(stale):
+        print('  stale frozen entry, no longer matches anything - delete it: %s' % s_)
+    if new or stale:
+        print('FAIL: %d new finding(s), %d stale frozen entr(ies). The frozen list may only shrink; a new row '
+              'that can be wrong about what it checks fails the build.' % (len(new), len(stale)))
+        return 1
+    print('PASS: %d finding(s) in %d file(s) are frozen and named as debt - %d bare exit(s) in a verdict gate, '
+          '%d single-sample reading(s), %d process check(s) placed after a row that can end the run. The list '
+          'may only shrink; a green here does NOT mean every row reads twice or that every exit passes the '
+          'verdict function.' % (
+              len(bad), len({b[0] for b in bad}),
+              sum(1 for b in bad if b[2] == 'bare-exit'),
+              sum(1 for b in bad if b[2] == 'one-sample'),
+              sum(1 for b in bad if b[2] == 'late-check')))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

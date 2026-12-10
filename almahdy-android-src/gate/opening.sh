@@ -125,8 +125,38 @@ run_strip() {
   [ -n "${D:-}" ] || D=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)
   DENSITY=$(awk -v d="${D:-420}" 'BEGIN{printf "%.4f", d/160}')
   echo "density: ${D:-420} dpi = $DENSITY px per dp"
+  # The launch window's insets, measured on this device and not assumed. The pre-12 job failed a mark
+  # that was exactly where its window put it (447.5 on a 960 px screen: 36 px of status bar, 100 px of
+  # navigation bar) because this leg passed no insets at all and the row compared it against the
+  # screen's middle. Measured here the same way run.sh measures them, and left empty when nothing
+  # measured them: frames.py then reports the centring as could-not-measure rather than inventing one.
+  # adb is the tool every reading in this block comes from, and each of those reads sends its own
+  # stderr to /dev/null: a machine without adb then arrives as an empty string, which is exactly the
+  # shape of "the device reported no inset". That is the fault fix 1 removed one level up, where an
+  # unmeasured inset became a zero, and it cannot come back in through the tool. Asserted once, before
+  # the first read, so the run says which tool it could not find instead of measuring nothing.
+  command -v adb >/dev/null 2>&1 \
+    || { echo "COULD NOT RUN: adb is not on this machine, so the launch window's density, its insets and the strip were not measured - each read below hides its own stderr, and a missing tool would have arrived as an empty measurement"; exit 3; }
+  INSET_BOTTOM=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padBottom=[0-9]*" | tail -1 | cut -d= -f2 || true)
+  INSET_TOP=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padTop=[0-9]*" | tail -1 | cut -d= -f2 || true)
+  if [ -z "${INSET_BOTTOM:-}" ] || [ -z "${INSET_TOP:-}" ]; then
+    # Two readings, and only an agreeing pair is used: a single dumpsys read is one sample, and an
+    # inset read once is the kind of value this gate has been burned by (run 48463610931's permission
+    # dump never settled across three readings). A pair that disagrees leaves the inset empty, and
+    # frames.py then says it could not measure the centring.
+    DUMPSYS_A=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' || true)
+    DUMPSYS_B=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' || true)
+    DUMPSYS_INSETS=""
+    [ "$DUMPSYS_A" = "$DUMPSYS_B" ] && DUMPSYS_INSETS=$DUMPSYS_A
+    echo "window manager insets: $([ -n "$DUMPSYS_INSETS" ] && echo 'two readings agreed' || echo 'the two readings disagreed or were empty, so the insets are not read')" 
+    [ -n "${INSET_BOTTOM:-}" ] || INSET_BOTTOM=$(printf '%s' "$DUMPSYS_INSETS" \
+      | sed -nE 's/.*[Ii]nsets[^0-9]*[0-9]+, *[0-9]+ *- *[0-9]+, *([0-9]+).*/\1/p' | head -1)
+    [ -n "${INSET_TOP:-}" ] || INSET_TOP=$(printf '%s' "$DUMPSYS_INSETS" \
+      | sed -nE 's/.*statusBar[^0-9]*([0-9]+).*/\1/p' | head -1)
+  fi
+  echo "launch window insets: status bar ${INSET_TOP:-not reported}, navigation bar ${INSET_BOTTOM:-not reported}"
   FRAME_RC=0
-  FIRSTFRAME_MS=${FIRSTFRAME_MS:-} PAGE_PAINT_MS=${PAGE_PAINT_MS:-} FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" || FRAME_RC=$?
+  FIRSTFRAME_MS=${FIRSTFRAME_MS:-} PAGE_PAINT_MS=${PAGE_PAINT_MS:-} FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_INSET_TOP=${INSET_TOP:-} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" || FRAME_RC=$?
 }
 
 # Poll for the app's own opening mark, instead of assuming a fixed time to it.
@@ -183,9 +213,19 @@ adb logcat -d > /tmp/gate-insets-all.txt 2>/dev/null || true
 grep -E "insets status=" /tmp/gate-insets-all.txt > "$INSETS_LOG" 2>/dev/null || true
 adb exec-out screencap -p > "$EV/safe-full.png" 2>/dev/null || true
 if [ -s "$EV/safe-full.png" ]; then
-  SW=$(magick identify -format '%w' "$EV/safe-full.png" 2>/dev/null || echo 0)
-  SH=$(magick identify -format '%h' "$EV/safe-full.png" 2>/dev/null || echo 0)
-  if [ "${SW:-0}" -gt 0 ] 2>/dev/null; then
+  # magick missing used to read as a 0 x 0 screenshot, and the crop below was skipped in silence:
+  # the safe-area evidence went missing and nothing in the run said why. Absent tool, or a size that
+  # cannot be read, is COULD-NOT-RUN - never a screenshot nobody measured.
+  command -v magick >/dev/null 2>&1 \
+    || { echo "COULD NOT RUN: magick is not installed, so the size of "$EV/safe-full.png" was not measured and the safe-area evidence was not cut"; exit 3; }
+  SW=$(magick identify -format '%w' "$EV/safe-full.png" 2>/dev/null || true)
+  SH=$(magick identify -format '%h' "$EV/safe-full.png" 2>/dev/null || true)
+  # defaulted-input-ok: the default only appears inside the sentence that says the measurement
+  # failed; the branch it feeds exits 3, so nothing downstream reads 'nothing' as a size.
+  case "${SW}${SH}" in
+    *[!0-9]*|'') echo "COULD NOT RUN: magick could not read the size of "$EV/safe-full.png" (width '${SW:-nothing}', height '${SH:-nothing}'), so whether the safe area was cut was not measured"; exit 3 ;;
+  esac
+  if [ "$SW" -gt 0 ] && [ "$SH" -gt 0 ]; then
     magick "$EV/safe-full.png" -crop "${SW}x$((SH/6))+0+0" +repage "$EV/safe-top.png" 2>/dev/null || true
     magick "$EV/safe-full.png" -crop "${SW}x$((SH/6))+0+$((SH-SH/6))" +repage "$EV/safe-bottom.png" 2>/dev/null || true
     echo "safe area evidence: $EV/safe-top.png and $EV/safe-bottom.png (top and bottom sixth of $SW x $SH)" | tee -a "$EV/verdict.txt"

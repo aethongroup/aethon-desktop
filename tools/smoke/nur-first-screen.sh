@@ -1,4 +1,6 @@
 #!/bin/bash
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb \
+  || { echo "FAIL: this gate cannot measure anything without adb"; exit 3; }
 # The first screen of Nur, and the log that goes with it.
 #
 # The APK he installed rendered "تعذّر تحميل المحتوى" because twelve of the thirteen scripts its page

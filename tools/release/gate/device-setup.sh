@@ -12,6 +12,22 @@ set -uo pipefail
 # A gate that wraps adb (lucid uses adb_t for retries) passes its own command as $1.
 ADB="${1:-${ADB:-adb}}"
 
+# And the tools a gate reads a recording with are asserted, not assumed. The shared action installs them
+# (require-binaries.sh ffmpeg); this is the same script run without --install, so a gate that reaches a
+# video row through some other path stops here saying which tool is missing instead of counting zero
+# frames and calling the app broken.
+bash "$(dirname "$0")/../../../tools/ci/require-binaries.sh" --no-install ffmpeg \
+  || { echo "FAIL: ffmpeg and ffprobe are not on this runner, so any row that reads a recording would measure an absence"; exit 1; }
+
+# The emulator's own state goes on the page before anything is measured on it: RAM, cores, and what
+# it has already killed. One call site here reaches every product's gate, because this script runs
+# from the shared emulator action.
+# A declared shape that the guest does not match is a failure of this setup, not a line to swallow:
+# every reading after it would be about a machine the caller did not mean. Unset expectations are not
+# a failure here - the action that calls this declares them, and a caller that declares nothing is
+# reported as claiming nothing.
+bash "$(dirname "$0")/emulator-state.sh" start || { echo "FAIL: the emulator is not the machine this gate declared, so nothing measured on it is a verdict about the app"; exit 1; }
+
 "$ADB" shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1
 V=$("$ADB" shell settings get secure immersive_mode_confirmations 2>/dev/null | tr -d '\r')
 echo "device setup: immersive_mode_confirmations=${V:-<unset>}"

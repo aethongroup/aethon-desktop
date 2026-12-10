@@ -5,7 +5,7 @@
   "description": "FORGE - describe it, get a website. A product of DATUM.",
   "author": {
     "name": "DATUM",
-    "email": "hello@aethongroup.pages.dev"
+    "email": "hello@datumhq.pages.dev"
   },
   "license": "UNLICENSED",
   "main": "main.js",
@@ -70,7 +70,7 @@
       ],
       "icon": "icon.png",
       "category": "Utility;",
-      "maintainer": "DATUM <hello@aethongroup.pages.dev>",
+      "maintainer": "DATUM <hello@datumhq.pages.dev>",
       "synopsis": "FORGE website builder",
       "artifactName": "FORGE-Linux-${arch}.${ext}"
     }

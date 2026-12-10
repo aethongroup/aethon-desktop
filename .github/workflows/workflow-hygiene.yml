@@ -45,6 +45,26 @@ jobs:
       - name: No probe can kill the step it reports on
         run: python3 tools/ci/lint-probe-guards.py
 
+  emulator-drift:
+    # The name is the claim, not a bare pass: what this job proves is that no NEW file configures an
+    # emulator without stating its machine. The files that already do are frozen and counted, and the
+    # run's own summary line carries the numbers - a green here is not "every workflow states its machine".
+    name: Inline emulators must state cores and RAM - existing ones are frozen, the list may only shrink
+    # Two ways an emulator run can lie about the app: the machine that measured it is not the machine
+    # the run says, and nothing in the log says what it was. The shared action declares cores 4 and the
+    # guest's RAM in one place and emulator-state.sh reads them back from the guest; a workflow that
+    # calls the emulator runner itself declares nothing, so the guest gets the image's default. Every
+    # such file is named on every run, and a new one has to state both. The 80 that do not today are
+    # listed in tools/ci/emulator-inline-files.json: named, counted, and not passes.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check still catches a planted case
+        run: python3 tools/ci/lint-emulator-drift.py --self-test
+      - name: No new inline emulator is configured without stating cores and RAM (frozen ones named above)
+        run: python3 tools/ci/lint-emulator-drift.py
+
   pagination:
     # The fifth costume of one defect, so it stops being written: a bounded listing reported as a
     # complete one. Three scripts here read a fixed number of pages of the release list - 3, 5 and 10 -
@@ -57,6 +77,21 @@ jobs:
         run: python3 tools/ci/lint-pagination.py --self-test
       - name: No listing is read for a fixed number of pages
         run: python3 tools/ci/lint-pagination.py
+
+  web-release-selftest:
+    # The pair guard in publish-web-release.mjs is what refuses a second tag for one (build, server)
+    # pair - the 9 December fault, where lucid-web-vfb7d905 and lucid-web-vfb7d905-s72227a6 recorded
+    # the same pair with different bytes. Its selftest carried the proof and nothing ran it, so the
+    # proof was a fact about one night rather than about the next publish.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The pair guard still refuses a second tag for one pair
+        run: node tools/release/publish-web-release.mjs --selftest
 
   empty-verdict:
     # Two classes this keeps out, both of them a gate that cannot see what it compares.
@@ -139,6 +174,30 @@ jobs:
         run: python3 tools/ci/lint-checkout.py --self-test
       - name: No job runs a repository file before checking the repository out
         run: python3 tools/ci/lint-checkout.py
+
+  forge-desk-source:
+    # FORGE desk has no deploy script, and every FORGE workflow is workflow_dispatch, so nothing about
+    # that tree runs unless somebody asks it to. Its language and privacy work landed as a patch read
+    # by hand: the retired pages domain was gone from the page, the product had one name, the picker
+    # was built from the manifest, follow-the-phone cleared its key, and the privacy text stopped
+    # claiming images are never sent. Each of those is one edit away from being false again, and the
+    # edit that makes it false is a one-line edit nobody would notice in a diff.
+    #
+    # This runs on every push because that is where the rot would enter, not at a build somebody
+    # remembers to dispatch. Its self-test plants each of the six defects in a copy first: a gate that
+    # cannot see a planted defect reports a clean tree as loudly as a real one, and one of these cases
+    # (the follow-the-phone branch) was passing until the check was narrowed to the branch that runs.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The check still catches the six defects it exists for
+        run: node tools/release/forge-desk-source-gate.mjs --self-test
+      - name: The FORGE desk source still holds what that work established
+        run: node tools/release/forge-desk-source-gate.mjs
 
   no-stray-packs:
     # forge-desk-src/app/i18n held 96 packs at 160 keys that nothing shipped: every FORGE packaging
@@ -290,3 +349,71 @@ jobs:
           node-version: 22
       - name: A lower version published later still trips the ordering check
         run: node tools/release/derive-downloads.mjs --self-test
+
+  pipefail-empty:
+    # From the Almahdy gate's own finding: REC_PNGS=$(ls /tmp/rec/f*.png 2>/dev/null | wc -l) under
+    # set -e -o pipefail. `ls` exits 2 when nothing matched, pipefail carries that through the pipe,
+    # and the assignment dies - so the block that exists to describe zero frames could never describe
+    # them, and the run stopped instead of reporting "0 frames". A count is the one place where an
+    # empty result is a fact to report rather than a reason to stop, which is why the rule is about
+    # counts and not about every pipe: AAPT2=$(ls ... | head -1) also starts with ls, and there an
+    # empty answer should stop the run.
+    #
+    # Narrow on purpose: it flags `VAR=$(cmd ... | wc -l)` where the first command exits non-zero on
+    # empty output (ls 2, grep 1, pgrep 1) and the script sets both -e and pipefail. `find`, `sort`,
+    # `du`, `awk` and `sed` all exit 0 on empty input, so a pipe starting with one of those is left
+    # alone, as is a substitution that already says `|| true`.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check still catches a planted case, and leaves a guarded count alone
+        run: python3 tools/ci/lint-pipefail-empty.py --self-test
+      - name: No count dies on the empty case it exists to describe
+        run: python3 tools/ci/lint-pipefail-empty.py
+
+  # A gate that reads a count out of a tool it never checked was there reports a measurement of nothing
+  # as a measurement of the app. Al-Mahdi's recorder did exactly that on 10 Dec: no ffprobe on the
+  # runner, `|| true` swallowed "command not found", and the gate printed "0 frames" about a healthy
+  # recording. This is the same shape in 29 other scripts, now asserted at the top of each.
+  tool-absence:
+    name: No gate reads a number out of a tool it never checked was there
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check still catches a planted case, and still leaves an asserted tool alone
+        run: python3 tools/ci/lint-tool-absence.py --self-test
+      - name: Every gate asserts the tools it measures with
+        run: python3 tools/ci/lint-tool-absence.py
+
+  # Two ways a gate row can be wrong about the thing it checks, both of which cost a row in two days: it
+  # read once and called that the state (the back row judged a stale process id, the landscape row judged
+  # a 412 taken mid configuration-change), or it was placed where a failing row before it meant it never
+  # ran at all (the ANR row). The existing findings are frozen and named as debt; the list may only shrink.
+  gate-rows:
+    name: A gate row that can be wrong about what it checks is named, not counted as green
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check still catches planted cases and still leaves correct rows alone
+        run: python3 tools/ci/lint-gate-rows.py --self-test
+      - name: No new row reads once and calls it the state, and none sits after the exit it guards
+        run: python3 tools/ci/lint-gate-rows.py
+
+  # A command handed the text of a cast instead of its value. Run 48472791922's uia-press notice printed
+  # `pressed=[string]@{...}.pressed`: in PowerShell a cast without its own parentheses is not a cast in
+  # argument position, so the function received the word [string] and the member name as literal text. The
+  # values were there and the reader saw an expression. The lane had fixed this shape once already, which is
+  # why the scan is repo-wide and not pointed at one file.
+  powershell-casts:
+    name: No command is handed the text of a cast instead of its value
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check still catches a planted cast, and leaves a real one alone
+        run: python3 tools/ci/lint-powershell-casts.py --self-test
+      - name: Every cast in a command argument carries its own parentheses
+        run: python3 tools/ci/lint-powershell-casts.py

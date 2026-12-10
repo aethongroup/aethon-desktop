@@ -64,9 +64,9 @@ function urlLang() {
 
 const DEFAULT = () => ({
   v: 1,
-  lang: deviceLang(), reply: 'auto', theme: 'dark', accent: '#7C5CFF', font: 100, anim: 'ball', ballAnim: 1,
+  lang: deviceLang(), langAuto: true, reply: 'auto', theme: 'dark', accent: '#7C5CFF', font: 100, anim: 'ball', ballAnim: 1,
   name: '', plan: 'lite',
-  chats: [], folders: [{ id: 'f1', name: 'Work' }, { id: 'f2', name: 'Study' }],
+  chats: [], folders: [{ id: 'f1', seed: 'Work' }, { id: 'f2', seed: 'Study' }],
   activeChat: null,
   keys: {}, models: {}, autoRoute: true,
   usage: { day: todayKey(), tokens: 0, msgs: 0 },
@@ -147,13 +147,44 @@ function loadSettings() {
      in Arabic: the value was real and the option was missing. It moves to the pack that replaced it.
      Any other code is left exactly as stored - the picker shows it rather than guessing at it. */
   if (s.lang === 'ar') s.lang = 'ar-EG';
+  /* A build before this one stored a language and no mode. That code was either the phone's language at
+     first run or a pick, and the old record cannot tell the two apart, so it is read as a choice: quietly
+     moving someone's interface back to the device language is worse than leaving it where they left it. */
+  if (s.lang && !('langAuto' in s)) s.langAuto = false;
   if (!s.design2) { s.accent = '#7C5CFF'; s.design2 = 1; }
   if (!s.ballAnim) { if (!s.anim || s.anim === 'bounce') s.anim = 'ball'; s.ballAnim = 1; }
-  const fresh = !Array.isArray(s.folders) || !s.folders.length;
+  /* A folder chip used to be born with its name already translated, so the two seed chips kept the
+     language of the day the app was first opened: switching to English left "All شغل دراسة" in the
+     sidebar, and nothing in the app could fix it. A seeded chip now stores the key and no name, and
+     the word is translated where it is painted. This converts the names that seeder already wrote,
+     once, and it adds the key without touching the stored name: if this read of the data is wrong the
+     old word is still in the record, so deleting the key puts the chip back exactly as it was, and the
+     count is logged so a wrong read is visible on the first install instead of months later.
+     The test is the id AND the word: f1/f2 are the only ids that seeder ever minted, and the word must
+     be one it could have written, which is the set in i18n/folder-seeds.js generated from the packs by
+     tools/i18n/gen-folder-seeds.mjs. A chip the person named carries a word that is not in that set, or
+     an id the seeder never made, and is left exactly as it is. */
+  if (!s.foldersSeedKeys && window.LUCID_FOLDER_SEEDS && window.LUCID_FOLDER_SEEDS.words) {
+    const words = window.LUCID_FOLDER_SEEDS.words;
+    let converted = 0;
+    if (Array.isArray(s.folders) && s.folders.length) {
+      s.folders = s.folders.map(f => {
+        if (!f || f.seed || (f.id !== 'f1' && f.id !== 'f2')) return f;
+        const key = words[f.name];
+        if (!key) return f;
+        converted++;
+        return Object.assign({}, f, { seed: key });
+      });
+    }
+    s.foldersSeedKeys = 1;
+    s.foldersSeedKeysConverted = converted;
+    /* Logged, not just stored: a wrong read of the data has to be visible on the first install
+       instead of being inferable from a mixed-script sidebar months later. */
+    if (converted) { try { console.info('[lucid] folder chips: ' + converted + ' seeded name(s) converted to keys, stored names kept'); } catch (e) {} }
+  }
   return Object.assign(DEFAULT(), s, {
     usage: Object.assign({ day: todayKey(), tokens: 0, msgs: 0 }, s.usage || {}),
-    folders: s.folders || DEFAULT().folders,
-    foldersFresh: fresh ? 1 : 0
+    folders: s.folders || DEFAULT().folders
   });
 }
 let S = loadSettings();
@@ -165,7 +196,10 @@ const fp = c => [c.updatedAt || 0, (c.messages || []).length, c.title || '', c.p
 let saveTimer = null, draftTimer = null;
 const drafts = new Map();
 
-function settingsOnly() { const o = Object.assign({}, S); delete o.chats; return o; }
+/* Following the phone is stored as an absence, not as a value: the language key is left out entirely, so
+   nothing in storage can pin the app to whatever the phone's language happened to be on the day it was
+   first opened. A stored code is a person's choice, and a choice outranks the device. */
+function settingsOnly() { const o = Object.assign({}, S); delete o.chats; if (o.langAuto) delete o.lang; return o; }
 function chatForStore(c) {
   const out = Object.assign({}, c);
   out.messages = (c.messages || []).map(m => { if (!m.image) return m; const x = Object.assign({}, m); delete x.image; return x; });
@@ -318,13 +352,36 @@ function entriesFor(code) {
   return packEntries.get(code);
 }
 function hasPack(code) { return Object.keys(packOf(code || S.lang)).length > 0; }
+/* Proper names are never substituted, whatever a pack says about them. A pack that translated one used
+   to rewrite the Latin name inside sentences that were already correct ("Begin een in Code Canvas"
+   became "Begin een in Kode-doek"), so the brand was safe only as long as nobody translated it. The
+   packs are fixed, and this is the net under them. */
+const PROPER_NAME = /^(LUCID|Lucid|DATUM|PRISM|FORGE|EON|STASH|SENTRIX|IDENT|NUR|CORTEX|Code Canvas)$/;
+const packSubs = new Map();
+function subsFor(code) {
+  if (packSubs.has(code)) return packSubs.get(code);
+  const p = packOf(code);
+  const keys = Object.keys(p).filter(k => k.length >= 5 && !PROPER_NAME.test(k));
+  let re = null;
+  if (keys.length) {
+    const esc = k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    /* Whole words only: a key that happens to sit inside a longer word is not that key, and replacing
+       it there is how a translated sentence gets a fragment of another key dropped into the middle.
+       The middle dot is a letter in Catalan (l·l), so "Cancel·lat" is one word and not "Cancel". */
+    re = new RegExp('(?<![\\p{L}\\p{N}\\u00B7])(' + keys.sort((a, b) => b.length - a.length).map(esc).join('|') + ')(?![\\p{L}\\p{N}\\u00B7])', 'gu');
+  }
+  const v = { re: re, map: p };
+  packSubs.set(code, v);
+  return v;
+}
 function packText(s) {
   if (s.length > 400) return s;
   const tr = s.trim(); if (!tr) return s;
   const p = packOf(S.lang);
   const ex = p[tr]; if (ex) return s.replace(tr, ex);
-  for (const [k, v] of entriesFor(S.lang)) { if (s.includes(k)) s = s.split(k).join(v); }
-  return s;
+  const sub = subsFor(S.lang);
+  if (!sub.re) return s;
+  return s.replace(sub.re, m => (sub.map[m] || m));
 }
 /* Bidi isolation: a Latin run (URL, protocol, version, file name, English word) inside a
    right-to-left sentence is reordered by the bidi algorithm unless it is isolated. The protocol
@@ -667,13 +724,17 @@ function relDay(n) {
     return s.charAt(0).toUpperCase() + s.slice(1);
   } catch (e) { return n === 0 ? trText(t('today')) : 'Yesterday'; }
 }
+/* What a folder chip says. A seeded chip carries only its key, so the word is translated here and
+   follows the interface language. A chip the person named carries their word and is painted as
+   written. The invariant that keeps the two apart: a rename writes name and deletes seed. */
+function folderLabel(f) { return (f && f.seed) ? t(f.seed) : ((f && f.name) || ''); }
 function renderChats() {
   const q = ($('#chatSearch').value || '').trim().toLowerCase();
   const list = $('#chatList'); list.innerHTML = '';
   const folders = $('#folders'); folders.innerHTML = '';
   folders.appendChild(Object.assign(el('button', 'folder-chip' + (filterFolder === null ? ' on' : ''), trText(t('all'))), { onclick: () => { filterFolder = null; renderChats(); } }));
   for (const f of S.folders) {
-    folders.appendChild(Object.assign(el('button', 'folder-chip' + (filterFolder === f.id ? ' on' : ''), esc(t(f.name))), { onclick: () => { filterFolder = filterFolder === f.id ? null : f.id; renderChats(); } }));
+    folders.appendChild(Object.assign(el('button', 'folder-chip' + (filterFolder === f.id ? ' on' : ''), esc(trText(folderLabel(f)))), { onclick: () => { filterFolder = filterFolder === f.id ? null : f.id; renderChats(); } }));
   }
 
   let chats = S.chats.slice();
@@ -1478,7 +1539,7 @@ function openChatMenu(id) {
   ];
   const sheet = el('div', 'sheet');
   sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2>${esc(c.title)}</h2><button class="icon-btn" data-x aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="model-list"></div>
-    <p class="hint">${trText(t('moveTo'))}: ${['<button class="folder-chip" data-f="">' + trText(t('noFolder')) + '</button>'].concat(S.folders.map(f => `<button class="folder-chip${c.folder === f.id ? ' on' : ''}" data-f="${f.id}">${esc(f.name)}</button>`)).join(' ')}</p></div>`;
+    <p class="hint">${trText(t('moveTo'))}: ${['<button class="folder-chip" data-f="">' + trText(t('noFolder')) + '</button>'].concat(S.folders.map(f => `<button class="folder-chip${c.folder === f.id ? ' on' : ''}" data-f="${f.id}">${esc(trText(folderLabel(f)))}</button>`)).join(' ')}</p></div>`;
   const list = sheet.querySelector('.model-list');
   items.forEach(([label, fn, danger]) => {
     const b = el('button', 'model-row', `<span class="m-t"><b style="${danger ? 'color:var(--danger)' : ''}">${esc(label)}</b></span>`);
@@ -1514,8 +1575,13 @@ function openSettings(tab) {
 function fillLangSelect() {
   const sl = $('#setLang');
   if (!sl) return;
-  if (!sl.dataset.full) {
-    sl.dataset.full = 1;
+  /* Built for a language, and rebuilt when that changes or when its pack lands: the group labels are
+     translated strings, and the first build happens on boot before the pack script has arrived, so a
+     list built once froze "Written by hand" and "Machine translation" in English inside an Arabic
+     panel. The key is the language plus whether its pack is in the page yet. */
+  const buildKey = S.lang + '|' + (hasPack(S.lang) ? 1 : 0);
+  if (sl.dataset.full !== buildKey) {
+    sl.dataset.full = buildKey;
     /* The picker must not promise what the app cannot deliver. It offered 98 languages while one
        pack existed, and picking French silently gave English. Two groups say which is which, and the
        option value is the code itself - mapping ar-EG to 'ar' here was how an Arabic choice lost its
@@ -1543,18 +1609,28 @@ function fillLangSelect() {
       const o = entry(S.lang);
       html = `<option value="${o.v}">${o.name}</option>` + html;
     }
-    sl.innerHTML = html;
+    /* The first row follows the phone, and it is inside the same build so a rebuild cannot lose it.
+       A stored choice is the person overriding the device and it wins until they say otherwise; this
+       row is how they say otherwise. */
+    sl.innerHTML = '<option value="auto">' + (/^ar/i.test(S.lang) ? 'اتبع لغة الهاتف' : 'Follow the phone') + '</option>' + html;
   }
-  sl.value = S.lang;
+  sl.value = S.langAuto ? 'auto' : S.lang;
 }
 
 function applyLang(code, done) {
-  S.lang = code || 'en';
+  /* 'auto' is not a language: it means follow the phone, so the language is whatever the device says
+     right now and the mode is what gets stored. Storing the resolved code instead would freeze the app
+     in today's phone language and leave no way back without erasing everything. This function also runs
+     on boot, to paint a language whose pack is not in the page yet, so it must not decide the mode in
+     the other direction either: the boot call would write "the person chose this" over a
+     phone-following install and the picker would stop offering the way back. Only 'auto' sets it. */
+  if (code === 'auto') { S.langAuto = true; S.lang = deviceLang(); }
+  else { S.lang = code || 'en'; }
   try { saveNow(); } catch (e) {}
   const rtl = /^(ar|fa|he|ur|ps|sd|ug|ku|yi)(-|$)/i.test(S.lang);
   document.documentElement.lang = S.lang;
   document.documentElement.dir = rtl ? 'rtl' : 'ltr';
-  packEntries.delete(S.lang);
+  packEntries.delete(S.lang); packSubs.delete(S.lang);
   /* Placeholders are set from data-i18n-ph, and a pack that arrives after the first paint left the
      composer reading "Message Lucid…" in an Arabic interface. Re-apply them with the pack in hand. */
   const finish = () => { try { renderAll(); $$('[data-i18n-ph]').forEach(n => { n.placeholder = phFit(n, trText(t(n.dataset.i18nPh))); }); syncSettings(); startTranslator(); } catch (e) {} if (done) done(); };
@@ -2286,7 +2362,18 @@ function wire() {
 
   $('#setLang').onchange = (e) => {
     const code = e.target.value;
-    if (code === S.lang) return;
+    if (code === 'auto') {
+      /* Follow the phone: store the mode, resolve the language now, and let the boot path repaint.
+         This is the only way back to the phone's language that does not clear the app's data. */
+      S.langAuto = true;
+      S.lang = deviceLang();
+      try { saveNow(); } catch (err) {}
+      try { sessionStorage.removeItem('lucidMachineNotice'); } catch (err) {}
+      location.reload();
+      return;
+    }
+    if (code === S.lang && !S.langAuto) return;
+    S.langAuto = false;
     /* One path for every pick, and it includes the way back to English. Measured on the live v833
        page: picking Hausa and then English left the static markup in Hausa ("Daga DATUM", "Sabuwar
        hira") while the picker said English, because the reload was wired only for the direction away
@@ -2704,16 +2791,6 @@ async function init() {
     }
   } catch (e) {}
   await loadChats();
-  /* Default folder names are words, not names. Seeding them in the interface language at creation
-     is what makes a German user's folders born Arbeit and Lernen; painting them at render time
-     cannot, because the same element carries folders the user renamed. Only a fresh settings
-     object is seeded - a stored name is never rewritten, since a rename to the default word is
-     indistinguishable from never having touched it. */
-  if (S.foldersFresh && !S.foldersSeeded) {
-    S.folders = (S.folders || []).map(f => (f.name === 'Work' || f.name === 'Study')
-      ? Object.assign({}, f, { name: packOf(S.lang)[f.name] || f.name }) : f);
-    S.foldersSeeded = 1; S.foldersFresh = 0; saveNow();
-  }
   applyTheme(); wire(); fillLangSelect(); renderAll(); startTranslator();
   if (!S.chats.length) { /* welcome */ }
   else if (!S.activeChat) S.activeChat = S.chats[0].id;

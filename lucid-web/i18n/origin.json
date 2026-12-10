@@ -1,0 +1,158 @@
+{
+ "note": "Where the machine-made LUCID packs came from. A value listed here was produced by the datum-tr worker and has not been checked by a reader. It states an origin and a count; it does not claim verification.",
+ "origin": "machine-made, unverified",
+ "recorded_at": "2026-12-10",
+ "worker": "https://datum-tr.aethongroup.workers.dev/translate",
+ "model": "@cf/meta/m2m100-1.2b",
+ "rule": "a candidate that keeps source-language words where it should have translated them is not shipped; that slot stays English",
+ "locales": {
+  "fy-NL": {
+   "name": "Frysk",
+   "strings_asked": 232,
+   "translated": 227,
+   "left_english": 5
+  },
+  "yi": {
+   "name": "ייִדיש",
+   "strings_asked": 232,
+   "translated": 179,
+   "left_english": 53
+  }
+ },
+ "cannot_produce": {
+  "haw-US": {
+   "strings_asked": 232,
+   "translated": 0,
+   "reason": "the worker returns model_error 8006 \"Invalid data for language\" for this language, so it cannot be produced by this route at all",
+   "routes_tried": {
+    "m2m100 (@cf/meta/m2m100-1.2b, POST /translate)": "model_error 8006, invalid data for language, on every string: that model has no such language",
+    "instruct by language name (POST /translate-instruct)": "the model accepts the name but the worker's own back-translation gate rejects most of it: 0 of 10 strings passed on a probe of 10, 8 of the 10 were rejected as phonetic transcription rather than Hawaiian text"
+   },
+   "reading": "Neither route yields a pack. A pass rate of 2 in 10 is not a language pack, and Hawaiian passes nothing. The NLLB-200 family is the usual candidate for these four codes, but this worker exposes no NLLB route (its /health lists m2m100 plus three instruct models) and the provider catalog page could not be read from here, so that remains unverified rather than established."
+  },
+  "ny-MW": {
+   "strings_asked": 232,
+   "translated": 0,
+   "reason": "the worker returns model_error 8006 \"Invalid data for language\" for this language, so it cannot be produced by this route at all",
+   "routes_tried": {
+    "m2m100 (@cf/meta/m2m100-1.2b, POST /translate)": "model_error 8006, invalid data for language, on every string: that model has no such language",
+    "instruct by language name (POST /translate-instruct)": "the model accepts the name but the worker's own back-translation gate rejects most of it: 2 of 10 strings passed on a probe of 10, 8 of the 10 were rejected because the back-translation drifted"
+   },
+   "reading": "Neither route yields a pack. A pass rate of 2 in 10 is not a language pack, and Hawaiian passes nothing. The NLLB-200 family is the usual candidate for these four codes, but this worker exposes no NLLB route (its /health lists m2m100 plus three instruct models) and the provider catalog page could not be read from here, so that remains unverified rather than established."
+  },
+  "sm-WS": {
+   "strings_asked": 232,
+   "translated": 0,
+   "reason": "the worker returns model_error 8006 \"Invalid data for language\" for this language, so it cannot be produced by this route at all",
+   "routes_tried": {
+    "m2m100 (@cf/meta/m2m100-1.2b, POST /translate)": "model_error 8006, invalid data for language, on every string: that model has no such language",
+    "instruct by language name (POST /translate-instruct)": "the model accepts the name but the worker's own back-translation gate rejects most of it: 2 of 10 strings passed on a probe of 10, 8 of the 10 were rejected because the back-translation drifted"
+   },
+   "reading": "Neither route yields a pack. A pass rate of 2 in 10 is not a language pack, and Hawaiian passes nothing. The NLLB-200 family is the usual candidate for these four codes, but this worker exposes no NLLB route (its /health lists m2m100 plus three instruct models) and the provider catalog page could not be read from here, so that remains unverified rather than established."
+  },
+  "sn-ZW": {
+   "strings_asked": 232,
+   "translated": 0,
+   "reason": "the worker returns model_error 8006 \"Invalid data for language\" for this language, so it cannot be produced by this route at all",
+   "routes_tried": {
+    "m2m100 (@cf/meta/m2m100-1.2b, POST /translate)": "model_error 8006, invalid data for language, on every string: that model has no such language",
+    "instruct by language name (POST /translate-instruct)": "the model accepts the name but the worker's own back-translation gate rejects most of it: 2 of 10 strings passed on a probe of 10, 8 of the 10 were rejected because the back-translation drifted"
+   },
+   "reading": "Neither route yields a pack. A pass rate of 2 in 10 is not a language pack, and Hawaiian passes nothing. The NLLB-200 family is the usual candidate for these four codes, but this worker exposes no NLLB route (its /health lists m2m100 plus three instruct models) and the provider catalog page could not be read from here, so that remains unverified rather than established."
+  }
+ },
+ "transplant": {
+  "note": "A slot exists exactly where a product's own pack left that string English, and the other products' packs left the same strings English too: the hard strings are hard everywhere. Measured across all five products, cross-product transplant closes 34 of the 1,748 English slots the gate counts, so this is a one-off correction, not a source of packs.",
+  "entries": [
+   {
+    "locale": "ug-CN",
+    "source": "OFF",
+    "value": "تاقاق",
+    "transplanted_from": "cortex",
+    "from_locale": "ug",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "yi",
+    "source": "Online",
+    "value": "אָנליין",
+    "transplanted_from": "prism",
+    "from_locale": "yi",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "yi",
+    "source": "Preview",
+    "value": "פֿאָרויסווייַז",
+    "transplanted_from": "forge",
+    "from_locale": "yi",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "yi",
+    "source": "Continue with email",
+    "value": "פאָרזעצן מיט בליצפּאָסט",
+    "transplanted_from": "prism",
+    "from_locale": "yi",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "yi",
+    "source": "You enter your password on the secure DATUM page, never inside this app.",
+    "value": "איר אַרייַן דיין פּאַראָל אויף די זיכער DATUM בלאַט, קיינמאָל אין דעם אַפּ.",
+    "transplanted_from": "prism",
+    "from_locale": "yi",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "yi",
+    "source": "Menu",
+    "value": "מעניו",
+    "transplanted_from": "forge",
+    "from_locale": "yi",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "yi",
+    "source": "Rename",
+    "value": "רענאַמע",
+    "transplanted_from": "cortex",
+    "from_locale": "yi",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   },
+   {
+    "locale": "yi",
+    "source": "Download app",
+    "value": "אראפנעמען די אפּ",
+    "transplanted_from": "prism",
+    "from_locale": "yi",
+    "date": "2026-12-10",
+    "method": "transplant",
+    "machine_made": true,
+    "unverified": true
+   }
+  ],
+  "total": 8
+ }
+}

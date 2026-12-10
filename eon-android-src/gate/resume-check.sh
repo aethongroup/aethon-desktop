@@ -24,6 +24,10 @@
 #
 # Exit: 0 pass, 1 the page did not answer on a live process, 2 the process changed (cold start).
 set -u
+# The verdict codes come from tools/gate/codes.json: a resume the emulator destroyed measured nothing,
+# and 2 was a number this check invented for it. 3 says "nothing was measured" and moves with the file.
+. "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../../tools/gate" 2>/dev/null && pwd)/verdict.sh" \
+  || { echo "FAIL: the gate exit-code convention (tools/gate/codes.json) could not be read, so this check does not know what to exit with"; exit 1; }
 PKG=${PKG:-com.aethon.eon}
   # defaulted-input-ok: derived from PKG two lines above, and names the activity inside that same package
 ACT=${ACT:-$PKG/.MainActivity}
@@ -108,11 +112,11 @@ grep -E "wrapper-after resume |js-after resume " "$RAW" 2>/dev/null | tail -3 ||
 case "$RC" in
   0)
     echo "PASS: the page reports itself visible after resume - first answer ${ANSWER_S}s after the activity came back (window ${WINDOW}s, polled every second)"
-    exit 0 ;;
+    exit "$GATE_PASS" ;;
   2)
     echo "FAIL: the emulator destroyed the app instead of resuming it (the pid changed across HOME), so this run measured the emulator and not the page - nothing here says the app is wrong"
-    exit 2 ;;
+    exit "$GATE_COULD_NOT_RUN" ;;
   *)
     echo "FAIL: no 'js-after resume ... vis=visible hidden=false' within ${WINDOW}s of the activity coming back on the same process, polled every second - the page never reported itself visible after a real resume"
-    exit 1 ;;
+    exit "$GATE_FAIL" ;;
 esac

@@ -8,7 +8,11 @@ OLD_TAG=$1
 NEW_VER=$2
 mkdir -p ev
 
-OLD_APK=$(ls /tmp/old/*.apk | head -1)
+# The same guard as the gate's: an empty listing is a fact about the fetch, and it has to be said rather
+# than die as an opaque exit. Nothing below this line can prove an update from a build that is not here.
+. "$(dirname "$0")/../../tools/gate/verdict.sh"
+OLD_APK=$(ls /tmp/old/*.apk 2>/dev/null | head -1 || true)
+[ -n "$OLD_APK" ] || gate_could_not_run "no older published APK was fetched into /tmp/old for $OLD_TAG, so the in-app update was not proven"
 echo "older published build under test: $OLD_TAG -> $OLD_APK"
 # The build under test is already installed at this point, and it carries a higher
 # versionCode than the older published build, so the install is refused as a

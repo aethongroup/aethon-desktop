@@ -63,13 +63,27 @@ final class Updater {
             @Override
             public void run() {
                 Release rel = null;
+                Throwable failure = null;
                 try {
                     rel = newestRelease();
                 } catch (Throwable t) {
-                    Log.i(TAG, "update check skipped: " + t);
+                    failure = t;
                 }
                 checking = false;
-                if (rel == null) return;
+                if (rel == null) {
+                    // Two different facts used to arrive here as the same silent return: the list was
+                    // read and carries no release of ours, or the list could not be reached at all. The
+                    // second one is not "there is no update", it is "whether there is one was not
+                    // measured", and a log that says neither leaves the next person guessing which.
+                    if (failure != null) {
+                        Log.i(TAG, "could not reach the release list, so whether there is an update was"
+                                + " not measured: " + failure);
+                    } else {
+                        Log.i(TAG, "the release list answered and carries no " + PREFIX
+                                + " entry, so there is no published build to update to");
+                    }
+                    return;
+                }
                 if (!isNewer(rel.version, BuildConfig.VERSION_NAME)) return;
                 Log.i(TAG, "update available " + rel.version + " (installed "
                         + BuildConfig.VERSION_NAME + ")");

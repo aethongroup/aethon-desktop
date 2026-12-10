@@ -194,7 +194,7 @@ window.LUCIDTR["az-AZ"] = {
  "Sound is blocked. Tap the screen and try again": "Səs bloklanıb. Ekrana toxunub yenidən cəhd edin",
  "Download app": "Tətbiqi yüklə",
  "Install app": "Tətbiqi quraşdır",
- "Code Canvas": "Kod Kətanı",
+ "Code Canvas": "Code Canvas",
  "Code": "Kod",
  "Split": "Böl",
  "Run": "İşə sal",

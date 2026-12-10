@@ -12,7 +12,15 @@ SITE=$1; DIR=$2; MODE=${3:-check}
 [ -n "$SITE" ] && [ -n "$DIR" ] || { echo "usage: web-parity.sh <site-url> <payload-dir> [--sync]"; exit 1; }
 [ -d "$DIR" ] || { echo "FAIL: no payload directory at $DIR"; exit 1; }
 TMP=$(mktemp -d)
-curl -fsS --max-time 90 "$SITE/" -o "$TMP/index.html" || { echo "FAIL: the site did not answer: $SITE"; exit 1; }
+# A timeout or a rate limit is not a parity verdict. Read the status and split it: no answer at all
+# (429, 5xx, a connection that never opened) is COULD-NOT-RUN, and a site that answers 404 is a real red,
+# because that is the site telling us the page is not there.
+code=$(curl -sS --retry 3 --retry-delay 5 --max-time 90 -o "$TMP/index.html" -w '%{http_code}' "$SITE/") || code=000
+case "$code" in
+  2*) ;;
+  429|5*|000) echo "COULD-NOT-RUN: could not read $SITE - it answered $code after three retries; that is the network, not a parity verdict"; exit 3 ;;
+  *) echo "FAIL: $SITE answered HTTP $code"; exit 1 ;;
+esac
 stamp() { tr -d '\n' < "$1" 2>/dev/null | grep -oE '<meta name="build" content="[^"]*"' | head -1 | sed 's/.*content="//;s/"$//'; }
 LIVE=$(stamp "$TMP/index.html")
 [ -n "$LIVE" ] || { echo "FAIL: $SITE serves no <meta name=\"build\"> stamp, so a bundled copy cannot be pinned to it"; exit 1; }
@@ -34,7 +42,12 @@ if [ "$MODE" = "--sync" ]; then
       *.png|*.webmanifest|*.js|*.css|*.json|*.svg|*.ico|*.webp|*.jpg) : ;;
       *) echo "  skip $p (not a payload file the app can open)"; continue ;;
     esac
-    curl -fsS --max-time 90 "$SITE$p" -o "$DIR/$name" || { echo "FAIL: the page references $p and the site did not serve it"; exit 1; }
+    pcode=$(curl -sS --retry 3 --retry-delay 5 --max-time 90 -o "$DIR/$name" -w '%{http_code}' "$SITE$p") || pcode=000
+    case "$pcode" in
+      2*) ;;
+      429|5*|000) rm -f "$DIR/$name"; echo "COULD-NOT-RUN: $p answered $pcode after three retries; that is the network, so this payload was not compared"; exit 3 ;;
+      *) rm -f "$DIR/$name"; echo "FAIL: the page references $p and the site answered HTTP $pcode for it"; exit 1 ;;
+    esac
     echo "  fetched $p -> $name ($(stat -c%s "$DIR/$name") bytes)"
   done
   # The site's page is one self-contained file. These were the old split payload; leaving them in the
