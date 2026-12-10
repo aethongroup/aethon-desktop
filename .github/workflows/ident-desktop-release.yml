@@ -256,8 +256,17 @@ jobs:
           # right-click.
           dotnet build -c Release -o out0 -p:Company=DATUM -p:Product="${{ matrix.p }}" -p:AssemblyTitle="${{ matrix.p }}" -p:AssemblyName="${{ matrix.p }}-Setup" -p:Version="${{ matrix.ver }}" 2>&1 | tail -15
           mkdir -p res
-          ICO=$( (ls ../work/build/icon.ico ../work/icon.ico 2>/dev/null || true) | head -1)
-          if [ -n "$ICO" ]; then cp "$ICO" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo "making app.ico from $PNG"; python -m pip install -q pillow && PNG="$PNG" python -c "import os;from PIL import Image; Image.open(os.environ['PNG']).save('res/app.ico', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"; fi
+          # A failed read must not become a value. The old line piped "ls || true" into head, so the
+          # pipeline's status was head's: a directory that would not list, or a tree without the icon,
+          # both arrived as an empty string and the build carried on with no icon at all. A plain -f test
+          # per candidate has no status to lose, and finding nothing now stops the job and says which
+          # paths it looked in rather than handing an empty path to Pillow.
+          ICO=""; for f in ../work/build/icon.ico ../work/icon.ico; do if [ -f "$f" ]; then ICO=$f; break; fi; done
+          if [ -n "$ICO" ]; then cp "$ICO" res/app.ico; else
+            PNG=""; for f in ../work/build/icon.png ../work/icon.png ../work/app/icon.png; do if [ -f "$f" ]; then PNG=$f; break; fi; done
+            if [ -z "$PNG" ]; then echo "no icon at ../work/build/icon.ico, ../work/icon.ico, ../work/build/icon.png, ../work/icon.png or ../work/app/icon.png - the tree this job checked out is not the one the build expects, and nothing was built"; exit 1; fi
+            echo "making app.ico from $PNG"; python -m pip install -q pillow && PNG="$PNG" python -c "import os;from PIL import Image; Image.open(os.environ['PNG']).save('res/app.ico', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+          fi
           ls -l res/app.ico
           cp out0/Microsoft.Web.WebView2.Core.dll out0/Microsoft.Web.WebView2.WinForms.dll res/
           L=$(ls ~/.nuget/packages/microsoft.web.webview2/*/runtimes/win-x64/native/WebView2Loader.dll | tail -1) || true
