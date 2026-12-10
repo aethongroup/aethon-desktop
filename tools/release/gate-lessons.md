@@ -502,3 +502,20 @@ site traces back to those two facts. The first pass at the sidecar rule, an hour
 list from memory that was missing the reader that was blocking a release; the second pass came from the
 data and was exhaustive by construction. A list of readers or comparisons is only as good as how it was
 built.
+
+## A concurrency group does not cover a ref that predates it
+
+10 December. `lucid-island-verify.yml` was given `concurrency: group: lucid-island-verify,
+cancel-in-progress: true` after two island verifications ran at once, both launching the app and driving
+the same pipe harness. A third run then appeared that the new rule did not touch: a push-triggered run on
+branch `lucid-android-v1.10.10` at a commit older than main, created after the block was pushed and still
+outside the group.
+
+GitHub reads the workflow file at the run's own ref to decide the run's concurrency group. A run whose ref
+was cut before the block existed has no group at all, so it is never cancelled by anything - not by a newer
+run on main, not by a newer run on its own branch. The rule covers `main` and every ref cut after the block
+landed. It does not reach work already in flight, and it does not reach an old branch or tag.
+
+So when a group is added to stop two runs competing: the refs that can still compete are the old ones, and
+the fix for those is to stop dispatching them, not to widen the group. Do not delete a release branch to
+tidy a workflow - an old ref running twice is a nuisance, and a release branch is a real thing.
