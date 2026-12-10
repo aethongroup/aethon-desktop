@@ -138,5 +138,26 @@
     },
     "site": "https://cortex-datum.pages.dev"
   },
-  "_note_build": "web.build.content_addressed says the product's id is derived from the bytes of its tree (build-id.py --from-tree), so a check may derive it rather than read the field the deploy wrote. LUCID has been since 1.9.97 and PRISM since 6be918f3. CORTEX's own build (cortex/site-src/build.mjs) derives its id too, but the flag is not set here, so tree-drift reads CORTEX's stamp instead of deriving it - correct today, where the two agree at va3e5016, and the same false-green risk the flag exists to remove. Flipping it is the migration: from then on the fleet check enforces it. Definition 2 of the derivation (build-id.py ID_DEF, 0e8a4b68) leaves out _-prefixed files, and ids written under definition 1 are not comparable with a fresh derivation - which is why tree-drift asks both and the stamp records id_def."
+  "_note_build": "web.build.content_addressed says the product's id is derived from the bytes of its tree (build-id.py --from-tree), so a check may derive it rather than read the field the deploy wrote. LUCID has been since 1.9.97 and PRISM since 6be918f3. CORTEX's own build (cortex/site-src/build.mjs) derives its id too, but the flag is not set here, so tree-drift reads CORTEX's stamp instead of deriving it - correct today, where the two agree at va3e5016, and the same false-green risk the flag exists to remove. Flipping it is the migration: from then on the fleet check enforces it. Definition 2 of the derivation (build-id.py ID_DEF, 0e8a4b68) leaves out _-prefixed files, and ids written under definition 1 are not comparable with a fresh derivation - which is why tree-drift asks both and the stamp records id_def.",
+  "almahdy": {
+    "_note": "The yard app (المهدي), the one product that updates itself in place on a phone someone uses for work. Three of its facts are not like the others and none of them is guessed at here. It has no payload manifest: build.py in the aethongroup/almahdy repository builds the web tree and wrangler deploys it straight to Pages, so no file names a payload's boundary - inventing one here would invent the boundary and the guard would then guard a file nobody builds. It has no desktop shell. And its web tree is not in this repository, so there is no dir to point at. assets is empty on purpose: tools/release/payload-provenance.sh then refuses with 'names no assets, so there are no payload bytes to digest', which is the difference between a gap that is named and a gap that is silent.",
+    "web": {
+      "required": [
+        "index.html",
+        "sw.js",
+        "_worker.js",
+        "_routes.json",
+        "manifest.webmanifest",
+        "version.json"
+      ],
+      "build": {
+        "file": "version.json",
+        "regex": "\"b\"\\s*:\\s*\"([^\"]+)\"",
+        "content_addressed": false,
+        "stamped_in_tree": true
+      },
+      "min_files": 20
+    },
+    "site": "https://almahdy-store.pages.dev"
+  }
 }
