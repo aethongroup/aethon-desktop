@@ -18,10 +18,12 @@
 ; it started, and five attempts 2s apart had already given up by then.
 ;
 ; The cleanup writes %TEMP%\<log> before it tries anything, logs every attempt with its errorlevel and
-; the listing it saw, and gives up after five attempts ~2s apart. A locked file, a missing path and a
-; permission denial are three different bugs, so the log names which one each attempt hit. The log is
-; never suppressed: a run that finds no log has found that the hook never ran, which is a different
-; finding from a hook that ran and failed.
+; the listing it saw, and gives up after 20 attempts about 2s apart (measured: attempt 1 removed the
+; folder in run 48528759603; the give-up line is "gave up after 20 attempts", so the window is the ~10s
+; wait plus 20 attempts, roughly a minute, and the log says which of the 20 it stopped at). A locked
+; file, a missing path and a permission denial are three different bugs, so the log names which one each
+; attempt hit. The log is never suppressed: a run that finds no log has found that the hook never ran,
+; which is a different finding from a hook that ran and failed.
 
 !macro datumUninstallCleanup LOGNAME
   Push $0
