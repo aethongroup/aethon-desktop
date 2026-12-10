@@ -26,7 +26,10 @@ extract() { # function-name file: from its definition to the line its braces clo
     $0 ~ "^"n"\\(\\) \\{" {p=1}
     p {print; d += gsub(/\{/,"{"); d -= gsub(/\}/,"}"); if (d <= 0) exit}
   ' "$2"; }
-for f in read_midtask assert_panel_after_task assert_screen_left_alone await_task_end panel_text dump_package log_count wait_for_panel tap_start panel_carries_task bring_panel_back; do
+# judge_panel_after is where the after-task verdict is actually made. It was missing from this list, so the
+# assertion called an undefined function, got an empty reason and reported a red with no message - a test
+# that had stopped measuring the thing it names.
+for f in read_midtask assert_panel_after_task assert_screen_left_alone await_task_end panel_text dump_package log_count wait_for_panel tap_start panel_carries_task bring_panel_back judge_panel_after; do
   extract "$f" "$PG" > "$TMP/$f.sh"
   [ -s "$TMP/$f.sh" ] || { echo "FAIL: could not extract $f from the gate"; exit 1; }
 done
@@ -81,6 +84,7 @@ extract log_count "$PG" | sed 's/^log_count()/gate_log_count()/' > "$TMP/gate_lo
 . "$TMP/read_midtask.sh"
 . "$TMP/panel_carries_task.sh"
 . "$TMP/bring_panel_back.sh"
+. "$TMP/judge_panel_after.sh"
 . "$TMP/assert_panel_after_task.sh"
 . "$TMP/assert_screen_left_alone.sh"
 . "$TMP/await_task_end.sh"

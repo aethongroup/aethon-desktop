@@ -522,12 +522,9 @@ judge_panel_after() { # ending_line front_pkg xml
 assert_panel_after_task() { # label
   local label="$1" line focus txt rc
   line=$(adb_t logcat -d 2>/dev/null | grep "LUCID-Control: task ended" | tail -1 | tr -d '\r')
+  # The ending line is judged once, in judge_panel_after, together with the screen. Judging it here as
+  # well made one fact count as two failures, which is a red leg that overstates what went wrong.
   note "the app's own ending line ($label): ${line#*LUCID-Control: }"
-  case "$line" in
-    *"task ended done:"*) note "the task that just ran reports success ($label)" ;;
-    "") fail "the app wrote no ending line, so nothing says the task finished ($label)" ;;
-    *) fail "the task that just ran did not report success ($label): ${line#*LUCID-Control: }" ;;
-  esac
   # The app brings the panel back itself, about 2.7s after its ending line on this image, so the read
   # waits for that state instead of sampling once at a moment the app has not reached yet.
   wait_for_panel "$label" "$OUT/ui-after-$label.xml" 6
