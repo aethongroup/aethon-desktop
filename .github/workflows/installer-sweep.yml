@@ -1,0 +1,59 @@
+name: Installer sweep - every published Windows installer, daily
+# A published installer can be replaced, or a download route can change, without any build happening.
+# LUCID's 1.9.97 installer failed its NSIS integrity check on a user's machine while every hash we
+# published agreed with it, because the hash came from the same broken build. So this is a watch, not a
+# one-off: it runs every day, and it shouts only when the summary changes. The committed state file's
+# own history is then the record of when each product went broken and when it was fixed, which is worth
+# more than the alert.
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+concurrency:
+  group: installer-sweep
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: The archive tool this sweep needs
+        shell: bash
+        run: |
+          set -e
+          command -v 7z >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq p7zip-full; }
+          command -v 7z >/dev/null 2>&1 || { echo "COULD NOT MEASURE: no 7z on this runner, so no installer can be tested and this run says nothing"; exit 3; }
+      - name: Sweep every published Windows installer
+        id: sweep
+        shell: bash
+        run: |
+          # The sweep's own ending is kept, not swallowed: 1 means a published installer is broken, 3
+          # means something could not be looked at. Neither stops the state from being compared, and
+          # the state file is written by the sweep itself, which fails if it cannot write it.
+          set +e
+          bash tools/release/installer-sweep.sh --state /tmp/sweep.state.txt
+          echo "sweep_exit=$?" >> "$GITHUB_OUTPUT"
+          cat /tmp/sweep.state.txt
+      - name: Shout only when the summary changed
+        shell: bash
+        run: |
+          set -e
+          STATE=tools/release/installer-sweep.state.txt
+          test -s /tmp/sweep.state.txt || { echo "FAIL: the sweep wrote no summary, so whether anything changed is unknown"; exit 1; }
+          if diff -q "$STATE" /tmp/sweep.state.txt >/dev/null 2>&1; then
+            echo "PASS: the summary is unchanged since the last run, so this run stays quiet (sweep exit ${{ steps.sweep.outputs.sweep_exit }})"
+            exit 0
+          fi
+          echo "The summary changed since the last run:"
+          diff -u "$STATE" /tmp/sweep.state.txt || true
+          cp /tmp/sweep.state.txt "$STATE"
+          git config user.name "installer-sweep"
+          git config user.email "installer-sweep@aethongroup.local"
+          git add "$STATE"
+          git commit -m "installer sweep: the published installers changed state (see the diff in this run)"
+          git push || { echo "FAIL: the new summary could not be pushed back, so the watch cannot record what it saw and the next run would compare against a stale file"; exit 1; }
+          echo "FAIL: the summary changed, so this run is red on purpose - the change is committed above and the next run compares against it"
+          exit 1

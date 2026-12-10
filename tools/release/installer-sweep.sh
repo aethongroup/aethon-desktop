@@ -4,6 +4,7 @@
 #
 #   bash tools/release/installer-sweep.sh
 #   bash tools/release/installer-sweep.sh --json
+#   bash tools/release/installer-sweep.sh --state FILE   (the daily watch compares this file)
 #
 # Why this exists: LUCID's 1.9.97 installer failed its NSIS integrity check on a user's machine
 # ("Installer integrity check has failed") while its size and sha256 matched the published sidecar
@@ -28,7 +29,15 @@ set -uo pipefail
 
 FEED=https://aethon-dl.aethongroup.workers.dev/version
 JSON=0
-[ "${1:-}" = "--json" ] && JSON=1
+STATE=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --json) JSON=1; shift ;;
+    --state) STATE=${2:-}; shift 2 ;;
+    *) echo "unknown argument: $1"; exit 2 ;;
+  esac
+done
+[ -z "$STATE" ] || [ -n "$STATE" ] || { echo "FAIL: --state needs a path"; exit 2; }
 
 # The list is explicit, not discovered: a sweep that only visits products that happen to answer would
 # have said nothing at all about the four that have no Windows route.
@@ -86,6 +95,17 @@ for p in $PRODUCTS; do
   fi
   rm -f "$out"
 done
+
+# The daily watch compares this file against the one in the repo. It is written before the verdict is
+# decided, and a state file that cannot be written is a failure: a watch that silently stops watching
+# is worse than no watch, and comparing against a stale file would report "no change" for ever.
+if [ -n "$STATE" ]; then
+  if ! printf '%s' "$rows" > "$STATE" 2>/dev/null; then
+    echo "FAIL: the state file $STATE could not be written, so this run cannot say whether anything changed"
+    exit 1
+  fi
+  [ -s "$STATE" ] || { echo "FAIL: the state file $STATE was written empty, so nothing could be compared"; exit 1; }
+fi
 
 if [ "$JSON" = 1 ]; then
   printf '%s' "$rows" | jq -R -s 'split("\n") | map(select(length > 0)) | map({verdict: .[0:6] | sub(" +$"; ""), product: .[7:17] | sub(" +$"; ""), detail: .[18:]}) | {rows: ., clean: ('"$clean"'), broken: ('"$broken"'), no_feed: ('"$nofeed"'), could_not_test: ('"$unmeasured"')}'
