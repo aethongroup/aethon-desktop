@@ -28,6 +28,21 @@ done
 
 TAG="${PRODUCT}-android-v${VERSION}"
 
+# Which platforms carry a build at this version. Three separate facts, printed on every run whether the
+# verdict is pass or refuse: a version with a payload and no APK is a real state, and the 9 December
+# failure was a state nobody could see rather than a state nobody had.
+#
+# 10 December, main's ruling: a payload at the version IS a published build at that version - it is
+# installable on desktop, web and android from the same bytes - so it satisfies "the site must not
+# advertise a version nobody can install". The Android release is no longer required, but its absence is
+# named out loud on every run, and the line changes by itself when the APK lands.
+payload_version() { # repo tag -> prints the version its manifest names, or nothing
+  local repo="$1" tag="$2" mfst
+  mfst=$(gh api "repos/$repo/releases/tags/$tag" --jq '[.assets[]|select(.name|endswith("-payload-manifest.json"))|.url][0] // empty' 2>/dev/null)
+  [ -n "$mfst" ] || return 0
+  gh api -H 'Accept: application/octet-stream' "$mfst" 2>/dev/null | jq -r '.version // empty' 2>/dev/null
+}
+
 judge() { # version tag repo product
   local version="$1" tag="$2" repo="$3" product="$4" list
   if [ -z "$version" ]; then
@@ -44,20 +59,44 @@ judge() { # version tag repo product
     echo "COULD NOT LOOK: the release list did not come back as JSON, so whether $tag is published was not measured"
     return 3
   fi
-  local published latest
+  local published draft latest
   published=$(printf '%s' "$list" | jq -r --arg t "$tag" '[.[]|select(.tag_name==$t)|select(.draft==false)|select([.assets[].name]|map(select(endswith(".apk")))|length>0)]|length')
+  draft=$(printf '%s' "$list" | jq -r --arg t "$tag" '[.[]|select(.tag_name==$t)]|length')
+  # Scoped to this product, and version-sorted: 1.10.2 is newer than 1.9.97 and a plain sort says otherwise.
+  latest=$(printf '%s' "$list" | jq -r --arg p "^${product}-android-v[0-9]" '[.[]|select(.draft==false)|select(.tag_name|test($p))|.tag_name]|.[]' | sort -V | tail -1); latest=${latest:-none}
+
+  # Windows: the desktop release for this version, if one is published.
+  local win
+  win=$(printf '%s' "$list" | jq -r --arg t "${product}-desktop-v${version}" '[.[]|select(.tag_name==$t)|select(.draft==false)]|length')
+
+  # Payload: walk the newest published payload releases and read each manifest's version. Bounded, so a
+  # repository with a hundred payloads does not cost a hundred downloads to answer one question.
+  local pl_tags pl_ver="" t
+  pl_tags=$(printf '%s' "$list" | jq -r --arg p "^${product}-payload-v[0-9]" '[.[]|select(.draft==false)|select(.tag_name|test($p))|.tag_name]|.[]' | sort -V | tail -5)
+  for t in $(printf '%s\n' "$pl_tags" | tac); do
+    pl_ver=$(payload_version "$repo" "$t")
+    if [ "$pl_ver" = "$version" ]; then break; fi
+    pl_ver=""
+  done
+
+  local pl_word and_word win_word
+  pl_word=$([ -n "$pl_ver" ] && echo yes || echo no)
+  and_word=$([ "$published" -gt 0 ] && echo yes || echo no)
+  win_word=$([ "${win:-0}" -gt 0 ] && echo yes || echo no)
+  echo "version $version: payload $pl_word, android $and_word, windows $win_word"
+
   if [ "$published" -gt 0 ]; then
     echo "PASS: $tag is published with an APK, so the version $version has a build behind it"
     return 0
   fi
-  local draft
-  draft=$(printf '%s' "$list" | jq -r --arg t "$tag" '[.[]|select(.tag_name==$t)]|length')
-  # Scoped to this product, and version-sorted: 1.10.2 is newer than 1.9.97 and a plain sort says otherwise.
-  latest=$(printf '%s' "$list" | jq -r --arg p "^${product}-android-v[0-9]" '[.[]|select(.draft==false)|select(.tag_name|test($p))|.tag_name]|.[]' | sort -V | tail -1); latest=${latest:-none}
+  if [ -n "$pl_ver" ]; then
+    echo "PASS: a payload is published carrying version $version, so the version has a build behind it on the platforms that payload serves; the Android release for it does not exist yet, and the line above says so"
+    return 0
+  fi
   if [ "$draft" -gt 0 ]; then
     echo "FAIL: $tag exists only as a draft, so $version is advertised with nothing installable behind it. The newest published Android release is $latest. Publish a build at $version, or move the label back to a version that has one."
   else
-    echo "FAIL: there is no $tag at all, so $version is advertised with nothing installable behind it. The newest published Android release is $latest. Publish a build at $version, or move the label back to a version that has one."
+    echo "FAIL: there is no $tag and no published payload carries version $version, so $version is advertised with nothing installable behind it. The newest published Android release is $latest. Publish a build at $version, or move the label back to a version that has one."
   fi
   return 1
 }
@@ -65,30 +104,50 @@ judge() { # version tag repo product
 if [ "${SELFTEST:-no}" = yes ]; then
   failed=0
   STUB=$(mktemp -d)
-  mkstub() { cat > "$STUB/gh" <<EOF
+  # The stub answers three different questions, and the check now asks all three: the release list, the
+  # assets of one release, and the bytes of a manifest. A stub that answered one JSON to everything would
+  # have made the payload path look empty and passed for the wrong reason.
+  mkstub() { # list-json manifest-json assets-json
+    printf '%s' "$1" > "$STUB/list.json"
+    printf '%s' "$2" > "$STUB/manifest.json"
+    printf '%s' "$3" > "$STUB/assets.json"
+    cat > "$STUB/gh" <<EOF
 #!/usr/bin/env bash
-cat <<'JSON'
-$1
-JSON
+case "\$*" in
+  *releases/tags/*) cat "$STUB/assets.json" ;;
+  *octet-stream*) cat "$STUB/manifest.json" ;;
+  *) cat "$STUB/list.json" ;;
+esac
 EOF
   chmod +x "$STUB/gh"; }
   run() { PATH="$STUB:$PATH" judge "$1" "$2" "$3" lucid >/tmp/vhr.out 2>&1; echo $?; }
 
-  mkstub '[{"tag_name":"lucid-android-v1.9.97","draft":false,"assets":[{"name":"LUCID-1.9.97-release.apk"}]},{"tag_name":"lucid-android-v1.9.99","draft":true,"assets":[{"name":"LUCID-1.9.99-release.apk"}]}]'
+  mkstub '[{"tag_name":"lucid-android-v1.9.97","draft":false,"assets":[{"name":"LUCID-1.9.97-release.apk"}]},{"tag_name":"lucid-android-v1.9.99","draft":true,"assets":[{"name":"LUCID-1.9.99-release.apk"}]}]' '' ''
   rc=$(run 1.9.97 lucid-android-v1.9.97 x/y); [ "$rc" = 0 ] || { echo "FAIL a published release with an APK is a pass -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
   rc=$(run 1.9.99 lucid-android-v1.9.99 x/y); [ "$rc" = 1 ] || { echo "FAIL a draft-only release is not a pass -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
   grep -q 'newest published Android release is lucid-android-v1.9.97' /tmp/vhr.out || { echo "FAIL the refusal names the newest published release"; failed=$((failed+1)); }
   rc=$(run 1.8.1 lucid-android-v1.8.1 x/y); [ "$rc" = 1 ] || { echo "FAIL a version with no release at all is a refusal -> $rc"; failed=$((failed+1)); }
-  mkstub '[{"tag_name":"lucid-android-v1.9.97","draft":false,"assets":[{"name":"LUCID-1.9.97-release.apk"}]},{"tag_name":"lucid-android-v1.10.2","draft":false,"assets":[{"name":"LUCID-1.10.2-release.apk"}]},{"tag_name":"stash-android-v9.9.9","draft":false,"assets":[{"name":"stash.apk"}]}]'
+  mkstub '[{"tag_name":"lucid-android-v1.9.97","draft":false,"assets":[{"name":"LUCID-1.9.97-release.apk"}]},{"tag_name":"lucid-android-v1.10.2","draft":false,"assets":[{"name":"LUCID-1.10.2-release.apk"}]},{"tag_name":"stash-android-v9.9.9","draft":false,"assets":[{"name":"stash.apk"}]}]' '' ''
   rc=$(run 1.9.99 lucid-android-v1.9.99 x/y); [ "$rc" = 1 ] || { echo "FAIL the draft-only case still refuses with more releases present -> $rc"; failed=$((failed+1)); }
   grep -q 'newest published Android release is lucid-android-v1.10.2\.' /tmp/vhr.out || { echo "FAIL the newest published release is scoped to lucid and version-sorted (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
-  mkstub '[{"tag_name":"lucid-android-v1.9.97","draft":false,"assets":[{"name":"LUCID-1.9.97-release.apk.sha256"}]}]'
+  mkstub '[{"tag_name":"lucid-android-v1.9.97","draft":false,"assets":[{"name":"LUCID-1.9.97-release.apk.sha256"}]}]' '' ''
   rc=$(run 1.9.97 lucid-android-v1.9.97 x/y); [ "$rc" = 1 ] || { echo "FAIL a published release with no APK asset is a refusal -> $rc"; failed=$((failed+1)); }
   printf '#!/usr/bin/env bash\necho "gh: not authenticated" >&2\nexit 4\n' > "$STUB/gh"; chmod +x "$STUB/gh"
   rc=$(run 1.9.97 lucid-android-v1.9.97 x/y); [ "$rc" = 3 ] || { echo "FAIL an unreadable release list is COULD-NOT-LOOK -> $rc"; failed=$((failed+1)); }
+  # 10 December: a payload at the version is a published build at that version (main's ruling), and the
+  # per-platform line is printed either way so the missing APK is a stated fact rather than silence.
+  mkstub '[{"tag_name":"lucid-payload-v883","draft":false,"assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"},{"name":"lucide-payload-v883-desktop.tar.gz"}]},{"tag_name":"lucid-android-v1.10.7","draft":false,"assets":[{"name":"LUCID-1.10.7-release.apk"}]}]' '{"version":"1.10.10","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
+  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 0 ] || { echo "FAIL a payload carrying the version is a pass -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  grep -q 'version 1.10.10: payload yes, android no, windows no' /tmp/vhr.out || { echo "FAIL the pass names which platforms have a build and which do not (got: $(grep '^version' /tmp/vhr.out))"; failed=$((failed+1)); }
+  mkstub '[{"tag_name":"lucid-payload-v882","draft":false,"assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]}]' '{"version":"1.10.9","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
+  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 1 ] || { echo "FAIL a payload at a different version is not a pass -> $rc"; failed=$((failed+1)); }
+  grep -q 'version 1.10.10: payload no, android no, windows no' /tmp/vhr.out || { echo "FAIL the refusal names all three platforms as absent (got: $(grep '^version' /tmp/vhr.out))"; failed=$((failed+1)); }
+  mkstub '[{"tag_name":"lucid-desktop-v1.10.10","draft":false,"assets":[{"name":"LUCID-Setup-1.10.10.exe"}]}]' '' ''
+  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 1 ] || { echo "FAIL a windows release alone is not a pass -> $rc"; failed=$((failed+1)); }
+  grep -q 'version 1.10.10: payload no, android no, windows yes' /tmp/vhr.out || { echo "FAIL the line reports windows separately (got: $(grep '^version' /tmp/vhr.out))"; failed=$((failed+1)); }
   rm -rf "$STUB"
   if [ $failed -gt 0 ]; then echo "selftest FAILED: $failed case(s)"; exit 1; fi
-  echo "selftest passed: published passes, draft-only and absent refuse and name the newest published release, an unreadable list is COULD-NOT-LOOK"
+  echo "selftest passed: published passes, a payload at the version passes and names the missing platforms, draft-only and absent refuse and name the newest published release, an unreadable list is COULD-NOT-LOOK"
   exit 0
 fi
 
