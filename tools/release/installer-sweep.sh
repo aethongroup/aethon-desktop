@@ -12,9 +12,11 @@
 # place, on the same day.
 #
 # Every product gets a line, and the line says which of three things is true:
-#   CLEAN           fetched, tested, the archive says "Everything is Ok"
-#   BROKEN          fetched, tested, the archive reports data errors - this file will fail on a user's machine
-#   NO FEED TO TEST this product publishes no /version/<product>/windows feed, so nothing was tested
+#   CLEAN            fetched, tested, the archive says "Everything is Ok"
+#   BROKEN           fetched, tested, the archive reports data errors - this file will fail on a user's machine
+#   NO FEED TO TEST  the route answered 404: this product publishes no /version/<product>/windows feed
+#   COULD NOT FETCH  the feed or the file could not be read at all. Kept apart from BROKEN, because a
+#                    network failure is not a product failure and must not read as a pass either
 # A product with nothing to test is named rather than left out: a blank reads like a pass, and four of
 # these have no Windows route at all.
 #
@@ -44,29 +46,43 @@ broken=0; unmeasured=0; clean=0; nofeed=0
 rows=""
 
 for p in $PRODUCTS; do
-  f=$(curl -sS -m 20 "$FEED/$p/windows" 2>/dev/null || true)
-  url=$(printf '%s' "$f" | jq -r '.url // empty' 2>/dev/null || true)
-  tag=$(printf '%s' "$f" | jq -r '.tag // empty' 2>/dev/null || true)
+  # The feed fetch itself can fail, and that is not the same fact as "this product has no Windows
+  # route". A 404 is the product's answer; anything else - a timeout, a 5xx, a TLS failure - means the
+  # sweep could not look, and it must never be counted as NO_FEED or as CLEAN.
+  code=$(curl -sS -m 20 -o "$T/feed-$p.json" -w '%{http_code}' "$FEED/$p/windows" 2>"$T/feed-$p.err")
+  rc=$?
+  if [ $rc -ne 0 ]; then
+    unmeasured=$((unmeasured+1))
+    rows="$rows$(printf '%-15s %-10s %s' "COULD_NOT_FETCH" "$p" "the feed could not be read (curl exit $rc: $(tail -1 "$T/feed-$p.err" 2>/dev/null)), so nothing was tested")"$'\n'
+    continue
+  fi
+  url=$(jq -r '.url // empty' "$T/feed-$p.json" 2>/dev/null || true)
+  tag=$(jq -r '.tag // empty' "$T/feed-$p.json" 2>/dev/null || true)
   if [ -z "$url" ]; then
-    nofeed=$((nofeed+1))
-    rows="$rows$(printf '%-6s %-10s %s' NO_FEED "$p" "this product publishes no /version/$p/windows feed, so nothing was tested")"$'\n'
+    if [ "$code" = "404" ]; then
+      nofeed=$((nofeed+1))
+      rows="$rows$(printf '%-15s %-10s %s' "NO_FEED" "$p" "this product publishes no /version/$p/windows feed (404), so nothing was tested")"$'\n'
+    else
+      unmeasured=$((unmeasured+1))
+      rows="$rows$(printf '%-15s %-10s %s' "COULD_NOT_FETCH" "$p" "the feed answered $code with no file in it, so nothing was tested")"$'\n'
+    fi
     continue
   fi
   out="$T/$p.exe"
   if ! curl -sSL -m 120 -o "$out" "$url" 2>"$T/$p.err"; then
     unmeasured=$((unmeasured+1))
-    rows="$rows$(printf '%-6s %-10s %s' COULD_NOT "$p" "the feed names $url and it could not be downloaded: $(tail -1 "$T/$p.err" 2>/dev/null)")"$'\n'
+    rows="$rows$(printf '%-15s %-10s %s' "COULD_NOT_FETCH" "$p" "the feed names $url and it could not be downloaded: $(tail -1 "$T/$p.err" 2>/dev/null)")"$'\n'
     continue
   fi
   bytes=$(stat -c %s "$out" 2>/dev/null || echo 0)
   t=$("$SEVEN" t "$out" 2>&1 || true)
   if printf '%s' "$t" | grep -q 'Everything is Ok'; then
     clean=$((clean+1))
-    rows="$rows$(printf '%-6s %-10s %s' CLEAN "$p" "$tag | $bytes bytes | the archive says Everything is Ok")"$'\n'
+    rows="$rows$(printf '%-15s %-10s %s' "CLEAN" "$p" "$tag | $bytes bytes | the archive says Everything is Ok")"$'\n'
   else
     broken=$((broken+1))
     errs=$(printf '%s' "$t" | grep -E 'Data Error|ERROR' | head -3 | tr '\n' ';' | sed 's/;  */; /g')
-    rows="$rows$(printf '%-6s %-10s %s' BROKEN "$p" "$tag | $bytes bytes | $errs")"$'\n'
+    rows="$rows$(printf '%-15s %-10s %s' "BROKEN" "$p" "$tag | $bytes bytes | $errs")"$'\n'
   fi
   rm -f "$out"
 done
@@ -76,7 +92,10 @@ if [ "$JSON" = 1 ]; then
 else
   printf '%s' "$rows"
   echo
-  echo "summary: $clean clean, $broken broken, $nofeed with no Windows feed to test, $unmeasured could not be fetched"
+  echo "summary: $clean clean, $broken broken, $nofeed with no Windows feed to test, $unmeasured could not be fetched or tested"
+  # Zero here can only mean nothing failed to be looked at: every product above is one of the four
+  # named states, and none of them was skipped.
+  echo "looked at: $((clean+broken+nofeed+unmeasured)) of $(echo $PRODUCTS | wc -w) products"
 fi
 
 [ "$broken" -gt 0 ] && exit 1
