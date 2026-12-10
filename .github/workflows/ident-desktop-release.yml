@@ -132,6 +132,17 @@ jobs:
         run: |
           echo "::error::this run asks for NSIS ${{ inputs.nsis_binary }} and publish=true. The release path keeps electron-builder's pinned 3.0.4.1 until the experiment has been read; re-dispatch with publish=false."
           exit 1
+      - name: The update host the app will ask answers
+        shell: bash
+        run: |
+          set -e
+          # The in-app test below runs on a Windows runner and reads what the app's own check returned. This
+          # asks the same host directly, for every OS the app can run on, before anything is built: a 404 for
+          # one OS is red too, because the app on that OS would never see a release. The host is read out of
+          # the source that ships (sentrix-desk-src/updater.js), not repeated here, so a moved host cannot
+          # leave a stale copy behind.
+          node tools/release/updater-host-check.mjs --source sentrix-desk-src/updater.js --product sentrix --os windows,linux,linux-deb,mac,mac-intel
+
       - name: Build the real installer (payload)
         shell: bash
         run: |
@@ -1483,7 +1494,15 @@ jobs:
             fs.writeFileSync('evidence/ota/report.json',JSON.stringify({api:api,check:chk,card:card,afterLater:hidden,page:bars},null,1));
             let bad=[];
             if(api!=='object')bad.push('aethonUpdater bridge missing');
-            if(chk.available)bad.push('check says a newer version exists than the installed one');
+            // Reachability and availability are asserted apart. A host that does not answer makes check()
+            // return available:false, the same shape as "nothing newer", so this test used to pass with an
+            // updater that could never see a release (measured 2026-12-10). The judgement goes through the
+            // same predicate the release workflow uses, in tools/release/updater-host-check.mjs --state:
+            // 'current' is the only state that is green, and offline/error/noRelease/available are all red
+            // with a sentence naming what happened.
+            const {execFileSync}=require('child_process');
+            try{console.log('state='+execFileSync('node',['tools/release/updater-host-check.mjs','--state',JSON.stringify(chk)],{encoding:'utf8'}).trim());}
+            catch(e){bad.push('update host not reached: '+String((e.stdout||'')+(e.stderr||'')).trim());}
             if(String(chk.current)!=='${{ matrix.ver }}')bad.push('installed version is not ${{ matrix.ver }}: '+JSON.stringify(chk));
             if(card.display!=='block'||card.text.indexOf('9.9.9')<0)bad.push('update card did not show the new version');
             if(hidden!=='none')bad.push('Later did not dismiss the update card');
