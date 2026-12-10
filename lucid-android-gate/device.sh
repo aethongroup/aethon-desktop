@@ -33,6 +33,7 @@ declare -a SUMMARY
 
 pass() { echo "PASS row $1: $2"; SUMMARY+=("PASS  $1  $2"); }
 fail() { echo "FAIL row $1: $2"; SUMMARY+=("FAIL  $1  $2"); RC=1; }
+rec()  { echo "RECORDED row $1: $2"; SUMMARY+=("REC   $1  $2"); }
 cnr()  { echo "COULD-NOT-RUN row $1: $2"; SUMMARY+=("CNR   $1  $2"); }
 info() { echo "  $*"; }
 
@@ -397,10 +398,10 @@ sleep 3
 shot 4s-settings
 policy_flags "row4s-settings"
 if [ "$POLICY_HIDDEN" = yes ]; then
-  pass 4s "over Settings the system hides the overlay (mPolicyVisibility=false) and the pill stays hidden there, as Android's overlay protection intends; nothing bypasses it"
+  rec 4s "over Settings the system hides the overlay (mPolicyVisibility=false) and the pill stays hidden there, as Android's overlay protection intends; nothing bypasses it"
 elif [ "$POLICY_HIDDEN" = no ]; then
   info "over Settings this image did NOT hide the pill by policy; recorded, not a failure"
-  pass 4s "recorded: this image's Settings did not hide the pill by policy"
+  rec 4s "recorded: this image's Settings did not hide the pill by policy"
 else
   cnr 4s "policy flags unreadable over Settings, so nothing was recorded; not a pass, not a failure"
 fi
@@ -635,5 +636,5 @@ fi
 echo; echo "=== summary"
 for row in "${SUMMARY[@]}"; do echo "  $row"; done
 echo "=== screenshots in $EV: $(ls "$EV"/*.png 2>/dev/null | wc -l)"
-echo "=== rows that failed: $(printf '%s\n' "${SUMMARY[@]}" | grep -c '^FAIL' || true); rows that could not run: $(printf '%s\n' "${SUMMARY[@]}" | grep -c '^CNR' || true)"
+echo "=== rows that failed: $(printf '%s\n' "${SUMMARY[@]}" | grep -c '^FAIL' || true); rows that could not run: $(printf '%s\n' "${SUMMARY[@]}" | grep -c '^CNR' || true); rows recorded only (not a pass, not protection confirmed): $(printf '%s\n' "${SUMMARY[@]}" | grep -c '^REC' || true)"
 exit $RC

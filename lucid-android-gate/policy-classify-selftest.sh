@@ -9,6 +9,12 @@ w 'mPolicyVisibility=true isOnScreen=true' > $T/no
 w 'mViewVisibility=0x0' > $T/notoken
 printf 'Window #1 Window{a u0 dev.lucid.island}:\n  mAttrs={ty=BASE_APPLICATION}\n  mPolicyVisibility=false\n' > $T/activity-only
 : > $T/empty
+printf 'Window #1 Window{a u0 devXlucidXisland}:\n  mAttrs={ty=APPLICATION_OVERLAY}\n  mPolicyVisibility=false\n' > $T/lookalike
+printf 'Window #1 Window{a u0 dev.lucid.island.other}:\n  mAttrs={ty=APPLICATION_OVERLAY}\n  mPolicyVisibility=false\n' > $T/prefix
+printf 'Window #1 Window{a u0 other.dev.lucid.island}:\n  mAttrs={ty=APPLICATION_OVERLAY}\n  mPolicyVisibility=false\n' > $T/suffix
+chk $T/lookalike unreadable "planted foreign overlay devXlucidXisland (regex dots matched it)"
+chk $T/prefix unreadable "foreign package that extends ours (dev.lucid.island.other)"
+chk $T/suffix unreadable "foreign package that ends with ours (other.dev.lucid.island)"
 chk $T/yes yes "overlay hidden by policy"
 chk $T/no no "overlay not hidden"
 chk $T/notoken unreadable "overlay window with no policy token"
