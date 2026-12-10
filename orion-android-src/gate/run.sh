@@ -185,30 +185,36 @@ adb logcat -d -s ORION:I | tail -40
 # layout a phone column. So the row reads until the app has been quiet: the same layout line twice, two
 # seconds apart. If it never settles, the row says it could not measure the width and names the
 # readings, because a wobbling page is not a verdict about the app either way.
-settled_layout() {  # the layout line once two readings two seconds apart agree
-  local a b i
-  a=$(layout_line)
-  for i in $(seq 1 12); do
+settled_layout() {  # five samples two seconds apart; the LAST two decide, never the first two
+  local i cur prev="" n=0
+  : > /tmp/orion-layout-samples.txt
+  for i in $(seq 1 5); do
+    cur=$(layout_line)
+    n=$((n+1))
+    printf '%s\n' "${cur:-none}" >> /tmp/orion-layout-samples.txt
+    prev=$cur
     sleep 2
-    b=$(layout_line)
-    if [ -n "$a" ] && [ "$a" = "$b" ]; then printf '%s' "$b"; return 0; fi
-    printf '%s\n' "${a:-none}" "${b:-none}" > /tmp/orion-layout-wobble.txt
-    a=$b
   done
-  return 1
+  LAYOUT_SAMPLES=$n
+  printf '%s' "$cur"
 }
 L=$(wait_layout)
 echo "layout: ${L:-not measured}"
 [ -n "$L" ] || verdict_fail "the app never reported its layout"
+LAYOUT_SAMPLES=0
 SETTLED=yes
-L=$(settled_layout) || SETTLED=no
+LAST=$(settled_layout)
+PREV=$(tail -2 /tmp/orion-layout-samples.txt 2>/dev/null | head -1 || true)
+LASTS=$(sed -n '$p' /tmp/orion-layout-samples.txt 2>/dev/null || true)
+if [ -z "$LASTS" ] || [ "$LASTS" = none ] || [ "$PREV" != "$LASTS" ]; then SETTLED=no; fi
+L=$LAST
 if [ "$SETTLED" = no ]; then
-  echo "  the layout never settled - the last two readings were:"
-  sed 's/^/    /' /tmp/orion-layout-wobble.txt 2>/dev/null || true
+  echo "  the layout never settled across ${LAYOUT_SAMPLES} samples two seconds apart - the last two were:"
+  printf '    %s\n    %s\n' "${PREV:-none}" "${LASTS:-none}"
   echo "NOT MEASURED: the page's width was not read as one value, because the app kept re-laying out while this row read it, so whether it is a desktop layout was not measured"
   NM=1
 else
-echo "layout settled: ${L}"
+echo "layout settled: ${L} (judged on the last two of ${LAYOUT_SAMPLES} samples, two seconds apart)"
 W=$(lf "$L" w); SW=$(lf "$L" sw); H=$(lf "$L" h); SH=$(lf "$L" sh); UA=$(lf "$L" ua)
 echo "page: ${W}x${H} CSS px, content wants ${SW} px wide, user agent ${UA:-none}"
 # The requirement is the desktop layout at desktop size, not a phone column: he asked for ORION on
@@ -1088,4 +1094,9 @@ if [ "${NM:-0}" = 1 ]; then
   echo "              This run is not green and it is not a verdict on the app: exit 3."
   exit 3
 fi
+# The count of bare `exit 1` lines in this gate, printed every run. The EXIT trap asks the ANR question
+# on any non-zero exit, so these are covered - but a bare exit skips the row-level capture, and this
+# number may only go down. A new one shows up as a count that went up, not as something nobody noticed.
+BARE_EXITS=$(grep -cE '^[[:space:]]*exit 1' "$0" 2>/dev/null || true)
+echo "gate: ${BARE_EXITS:-unknown} bare exit 1 line(s) in this script outside the verdict functions - this count may only go down"
 echo "DONE"
