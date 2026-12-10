@@ -19,6 +19,87 @@
 # replaced freely - that is what drafts are for.
 set -euo pipefail
 
+# --self-test: both states, on purpose, with a stub gh. The fault this file was fixed for is one that
+# only shows up when a draft's binary and its sidecar change together, so the draft case is here in its
+# own right and the published case is here to prove it did not move.
+if [ "${1:-}" = "--self-test" ]; then
+  st=$(mktemp -d) || { echo "SELF-TEST: no temp dir, so neither state was exercised"; exit 3; }
+  trap 'rm -rf "$st"' EXIT
+  mkdir -p "$st/bin"
+  cat > "$st/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+set -u
+if [ "${1:-}" = "api" ]; then cat "${RELJSON:?}"; exit 0; fi
+if [ "${1:-}" = "release" ] && [ "${2:-}" = "view" ]; then printf '4242\n'; exit 0; fi
+if [ "${1:-}" = "release" ] && [ "${2:-}" = "upload" ]; then shift 2; for a in "$@"; do case "$a" in --*) ;; *) printf '%s\n' "$a" >> "${UPLOADS:?}";; esac; done; exit 0; fi
+echo "stub gh: unhandled: $*" >&2; exit 1
+STUB
+  chmod +x "$st/bin/gh"
+  export PATH="$st/bin:$PATH"
+  bad=0; n=0
+  # The release carries the OLD pair: the binary it was first published with, and the sidecar that
+  # described it. A rebuild changes both, which is exactly the case that could not land.
+  oldbin=$(printf 'A' | sha256sum | cut -d' ' -f1)
+  newbin=$(printf 'B' | sha256sum | cut -d' ' -f1)
+  release_json() { # <draft true|false> <extra sidecar hash or empty> <sidecar states this hash for app.bin>
+    printf '{"draft":%s,"assets":[{"name":"app.bin","digest":"sha256:%s"}%s]}\n' \
+      "$1" "$oldbin" \
+      "$( [ -n "$2" ] && printf ',{"name":"app.bin.sha256","digest":"sha256:%s"}' "$2" )"
+  }
+  case_run() { # <name> <rel.json> <expect rc> <expect text> <files...>
+    local name=$1 rel=$2 want_rc=$3 want_text=$4; shift 4
+    local d="$st/$name"; mkdir -p "$d"
+    cp "$rel" "$d/rel.json"; : > "$d/uploads"
+    local out rc
+    out=$(RELJSON="$d/rel.json" UPLOADS="$d/uploads" bash "$0" v9 "$@" 2>&1) && rc=0 || rc=$?
+    n=$((n+1))
+    if [ "$rc" != "$want_rc" ]; then
+      bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif ! printf '%s' "$out" | grep -qF "$want_text"; then
+      bad=$((bad+1)); echo "SELF-TEST FAIL $name: the output does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
+    else
+      echo "PASS self-test: $name -> exit $rc, and it said why"
+    fi
+  }
+  # the sidecar files each case uploads, built where the case can name them
+  mk() { mkdir -p "$st/$1"; printf '%s' "$2" > "$st/$1/app.bin"; printf '%s  app.bin\n' "$3" > "$st/$1/app.bin.sha256"; }
+
+  release_json true  "$oldbin" > "$st/rel-draft-sidecar.json"     # the draft already carries the old pair
+  release_json true  ""        > "$st/rel-draft-binary.json"      # a draft that carries only the binary
+  release_json false "$oldbin" > "$st/rel-pub-sidecar.json"       # a published release with the old pair
+  release_json false ""        > "$st/rel-pub-binary.json"
+
+  # 1. a rebuild on a draft: the binary changes and its sidecar changes with it - the pair goes up
+  mk draft-rebuild B "$newbin"
+  case_run draft-rebuild "$st/rel-draft-sidecar.json" 0 "the pair goes up together (draft release" \
+    "$st/draft-rebuild/app.bin" "$st/draft-rebuild/app.bin.sha256"
+  # 2. a draft whose sidecar still states the old hash: refused, and the message names the side it read
+  mk draft-stale B "$oldbin"
+  case_run draft-stale-sidecar "$st/rel-draft-sidecar.json" 1 "must agree before either goes up" \
+    "$st/draft-stale/app.bin" "$st/draft-stale/app.bin.sha256"
+  # 3. a published release: a changed binary is refused, exactly as it was before this change
+  mk pub-binary B "$newbin"
+  case_run published-binary "$st/rel-pub-binary.json" 1 "A published release's assets are immutable" \
+    "$st/pub-binary/app.bin"
+  # 4. a published release: a sidecar that disagrees with the published bytes is refused
+  mk pub-stale A "$newbin"
+  case_run published-stale-sidecar "$st/rel-pub-sidecar.json" 1 "is not a repair" \
+    "$st/pub-stale/app.bin.sha256"
+  # 5. a published release: the same sidecar corrected to describe the published bytes is allowed
+  mk pub-repair A "$oldbin"
+  case_run published-repair "$st/rel-pub-sidecar.json" 0 "(published release: the sidecar describes the bytes the release holds)" \
+    "$st/pub-repair/app.bin.sha256"
+  # 6. a sidecar naming a file that is neither in this upload nor on the release checksums nothing
+  mk names-nothing B "$newbin"
+  printf '%s  other.bin\n' "$newbin" > "$st/names-nothing/app.bin.sha256"
+  case_run sidecar-names-nothing "$st/rel-draft-binary.json" 1 "neither in this upload nor on" \
+    "$st/names-nothing/app.bin.sha256"
+
+  if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; fi
+  echo "SELF-TEST PASS: $n cases - a draft's rebuilt pair lands, a draft's stale sidecar does not, a sidecar naming nothing is refused, and a published release still refuses a changed binary and a lying sidecar while allowing a repair"
+  exit 0
+fi
+
 # Assert the tools this script cannot work without, once, for every caller. Without this a runner that
 # has no gh fails with whatever gh's absence happens to print ("command not found" inside a pipeline,
 # or an empty release that reads as "no release tagged X"), and the caller has to work out which of the
@@ -48,13 +129,22 @@ for f in "$@"; do
   name=$(basename "$f")
   mine=$(sha256sum "$f" | cut -d' ' -f1)
   there=$(printf '%s' "$release" | jq -r --arg n "$name" '.assets[] | select(.name == $n) | (.digest // "")' | head -1)
-  if [ -z "$there" ]; then
+  is_sidecar=no
+  case "$name" in
+    *.sha256|SHA256SUMS|SHA256SUMS.txt) is_sidecar=yes ;;
+  esac
+  # A sidecar that is not on the release yet is still checked: it is a claim about files, and a claim
+  # that names nothing that exists is wrong whether or not the release has seen a sidecar before. Every
+  # caller in this repo uploads a sidecar in the same invocation as the files it names.
+  if [ -z "$there" ] && [ "$is_sidecar" = no ]; then
     continue   # not on the release yet: an ordinary first upload
   fi
-  there=${there#sha256:}
-  if [ "$there" = "$mine" ]; then
-    echo "publish-asset: $name is already on $tag with these exact bytes ($mine), so this is a retry and nothing is replaced"
-    continue
+  if [ -n "$there" ]; then
+    there=${there#sha256:}
+    if [ "$there" = "$mine" ]; then
+      echo "publish-asset: $name is already on $tag with these exact bytes ($mine), so this is a retry and nothing is replaced"
+      continue
+    fi
   fi
   # A checksum file is derived, not built: its truth is checkable against the asset it names. lucid-build-win
   # exists to repair a sidecar that is missing or wrong, and refusing that would leave a published release
@@ -67,17 +157,44 @@ for f in "$@"; do
       while read -r h n; do
         [ -n "${h:-}" ] || continue
         [ -n "${n:-}" ] || continue
-        want=$(printf '%s' "$release" | jq -r --arg n "${n#\*}" '.assets[] | select(.name == $n) | (.digest // "")' | head -1)
+        n=${n#\*}
+        # What the sidecar must agree with depends on the state of the release, and the two states
+        # ask different questions:
+        #   a draft    - the pair goes up together, so the truth is the file in this same upload if it
+        #                is here. Reading the draft's old digest instead made a rebuild impossible to
+        #                land: the new sidecar stated the new hash, the check compared it against the
+        #                old one, and it exited 1 before anything uploaded - so a draft, the one place
+        #                a binary is meant to be allowed to change, was the one place it could never be.
+        #   published  - unchanged. The sidecar may only be corrected to describe the bytes the release
+        #                already holds; a published asset must not silently become a different file.
+        if [ "$draft" != "false" ] && [ -f "$(dirname "$f")/$(basename "$n")" ]; then
+          want=$(sha256sum "$(dirname "$f")/$(basename "$n")" | cut -d' ' -f1)
+          source="this upload"
+        else
+          want=$(printf '%s' "$release" | jq -r --arg n "$n" '.assets[] | select(.name == $n) | (.digest // "")' | head -1)
+          want=${want#sha256:}
+          source="$tag"
+        fi
         if [ -z "$want" ]; then
-          echo "FAIL [publish-asset]: $name names $n, which is not on $tag, so this checksum describes nothing on the release"
+          echo "FAIL [publish-asset]: $name names $n, which is neither in this upload nor on $tag, so this checksum describes nothing"
           exit 1
         fi
-        if [ "${want#sha256:}" != "$h" ]; then
-          echo "FAIL [publish-asset]: $name states $h for $n, but $tag holds ${want#sha256:} for it - a checksum that disagrees with the published bytes is not a repair"
+        if [ "$want" != "$h" ]; then
+          if [ "$draft" = "false" ]; then
+            echo "FAIL [publish-asset]: $name states $h for $n, but $tag holds $want for it - a checksum that disagrees with the published bytes is not a repair"
+          else
+            echo "FAIL [publish-asset]: $name states $h for $n, but $source holds $want for it - a sidecar and the file it names must agree before either goes up"
+          fi
           exit 1
         fi
       done < "$f"
-      echo "publish-asset: $name is a checksum of assets already on $tag and agrees with every one of them, so it may be corrected"
+      if [ -z "$there" ]; then
+        echo "publish-asset: $name is new on $tag and agrees with every file it names in this upload, so it goes up with them"
+      elif [ "$draft" = "false" ]; then
+        echo "publish-asset: $name is a checksum of assets already on $tag and agrees with every one of them, so it may be corrected (published release: the sidecar describes the bytes the release holds)"
+      else
+        echo "publish-asset: $name agrees with every file it names in this upload and on the draft $tag, so the pair goes up together (draft release: the sidecar describes the bytes being uploaded with it)"
+      fi
       continue
       ;;
   esac
