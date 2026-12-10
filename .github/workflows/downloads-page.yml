@@ -73,7 +73,15 @@ permissions:
 # no _redirects, and every download route answered 200 with the page). Serialising is enough; none of
 # them needs to cancel another, because each one deploys what the releases say at its own start.
 concurrency:
-  group: datum-dl-feed
+  # Per run, on purpose: a shared group does not serialise this workflow, it loses runs. GitHub keeps one
+  # in-progress and one pending run per group, and an arrival cancels the pending one - measured on
+  # 2026-12-10, four runs completed `cancelled` with no job ever assigned, and two back-to-back dispatches
+  # ten seconds apart lost one of the two (48563874460 cancelled, 48563904839 success) with
+  # cancel-in-progress already false. A run must never be recorded as cancelled when nothing cancelled it,
+  # so the queue no longer has the power to stop anything. The ordering that serialising was supposed to
+  # give is stated in the deploy step instead: the newest generation deploys, an older one says so and
+  # exits cleanly.
+  group: datum-dl-feed-${{ github.run_id }}
   cancel-in-progress: false
 
 env:
@@ -325,8 +333,28 @@ jobs:
         if: ${{ inputs.skip_deploy != 'true' }}
         run: node tools/release/check-deploy.mjs downloads
 
-      - name: Deploy to the datum-dl Pages project
+      # The one place that decides whether this generation is the one that lands. Everything above this
+      # line builds; only the newest generation deploys, so two rebuilds can never race into the same
+      # Pages project and an older one cannot overwrite a newer one. A run that is superseded says so in
+      # its own log and exits green: it was not cancelled, it was overtaken.
+      - name: Is a newer generation already on its way?
+        id: newer
         if: ${{ inputs.skip_deploy != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          n=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=30" \
+            --jq "[.workflow_runs[] | select(.id > ${GITHUB_RUN_ID}) | select((.status == \"queued\" or .status == \"in_progress\" or .status == \"waiting\" or .status == \"pending\" or .status == \"requested\") or .conclusion == \"success\")] | length")
+          echo "newer=$n" >> "$GITHUB_OUTPUT"
+          if [ "$n" -gt 0 ]; then
+            echo "a newer generation exists, not deploying: $n run(s) newer than ${GITHUB_RUN_ID} are queued, running, or already deployed this feed"
+          else
+            echo "this is the newest generation: deploying"
+          fi
+
+      - name: Deploy to the datum-dl Pages project
+        if: ${{ inputs.skip_deploy != 'true' && steps.newer.outputs.newer == '0' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
