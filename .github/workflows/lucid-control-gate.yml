@@ -36,6 +36,11 @@ on:
         required: false
         default: '33'
         type: string
+      target:
+        description: 'The emulator target: google_apis (default), default, google_apis_playstore, aosp_atd, google_atd. An input because the panel-after row needs an image on which the control build passes it, and two images on the same API level are different instruments.'
+        required: false
+        default: 'google_apis'
+        type: string
       publish:
         description: 'Publish the release when the gate passes. Leave false for an experimental run: an image nobody has validated must not be what makes a package public.'
         required: false
@@ -87,6 +92,7 @@ jobs:
           OUT: ${{ github.workspace }}/control-evidence
         with:
           api-level: ${{ inputs.api_level }}
+          target: ${{ inputs.target }}
           # The pair script owns the whole decision, including the three states: 0 PASS, 1 FAIL, 3
           # COULD-NOT-RUN. Nothing here reinterprets its exit code, because a wrapper that turns 3 into 1
           # is how a gate stops being able to say "I could not look".

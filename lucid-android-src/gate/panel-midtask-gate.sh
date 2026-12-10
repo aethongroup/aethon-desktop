@@ -223,6 +223,16 @@ log_count() {
   printf '%s' "$n"
 }
 
+# How many return-or-leave lines the app has printed so far, so a leg can print only its own decision and
+# not the one the leg before it made. Same shape as log_count: a failed adb is not a log with no matches.
+decision_count() {
+  local log n
+  log=$(adb_t logcat -d 2>/dev/null) || return 1
+  n=$(printf '%s\n' "$log" | grep -cE "LUCID-Control: (returned to the panel|left the screen alone)")
+  case "$n" in ''|*[!0-9]*) return 1 ;; esac
+  printf '%s' "$n"
+}
+
 open_panel() {
   must "the panel start" adb_t shell am start -n "$PANEL" --ez aethon_control_panel true
   sleep "${1:-3}"
@@ -578,6 +588,11 @@ assert_panel_after_task() { # label
   # The ending line is judged once, in judge_panel_after, together with the screen. Judging it here as
   # well made one fact count as two failures, which is a red leg that overstates what went wrong.
   note "the app's own ending line ($label): ${line#*LUCID-Control: }"
+  # A panel that did not come back is either a decision the app made or a decision it never made, and those
+  # are different findings: the first is a product defect, the second is a task that never reached its own
+  # ending. This row printed neither until run 48504788833, where the panel stayed on Settings in both legs
+  # of both builds and its own log could not say which of the two it was.
+  app_return_line "$label" "${DEC_BASE:-}"
   # The app brings the panel back itself, about 2.7s after its ending line on this image, so the read
   # waits for that state instead of sampling once at a moment the app has not reached yet.
   wait_for_panel "$label" "$OUT/ui-after-$label.xml" 6
@@ -607,9 +622,16 @@ assert_panel_after_task() { # label
 # task was started from it", or "left the screen alone: ... and the window in front is X rather than the screen
 # it was working on (Y)". A verdict that infers the reason from the screen cannot tell a wrong decision from a
 # right one that read the screen wrongly, so the app's own line is printed beside the read.
-app_return_line() { # label
-  local label="$1" said
-  said=$(adb_t logcat -d 2>/dev/null | grep -E "LUCID-Control: (returned to the panel|left the screen alone)" | tail -2 | tr -d '\r')
+app_return_line() { # label [base]
+  local label="$1" base="${2:-}" said log
+  case "$base" in ''|*[!0-9]*) base="" ;; esac
+  log=$(adb_t logcat -d 2>/dev/null) || { note "the app's log could not be read ($label), so whether it decided to come back is not known for this leg"; return 0; }
+  if [ -n "$base" ]; then
+    # Only this leg's decisions: a line from the leg before it is not this leg's answer.
+    said=$(printf '%s\n' "$log" | grep -E "LUCID-Control: (returned to the panel|left the screen alone)" | tail -n +"$((base + 1))" | tr -d '\r')
+  else
+    said=$(printf '%s\n' "$log" | grep -E "LUCID-Control: (returned to the panel|left the screen alone)" | tail -2 | tr -d '\r')
+  fi
   if [ -n "$said" ]; then
     printf '%s\n' "$said" | while IFS= read -r l; do note "the app's own line ($label): ${l#*LUCID-Control: }"; done
   else
@@ -700,6 +722,14 @@ if [ "${1:-}" = "--selftest" ]; then
     || { echo "SELFTEST FAIL: a panel in front with no return line was not named as taking a screen nothing asked for"; rc=1; }
   [ "$(return_fault "left the screen alone: this task was not started from the panel")" = unasked ] \
     || { echo "SELFTEST FAIL: a leave line was read as a return"; rc=1; }
+  # The after-task row now prints the app's own decision, and it must print this leg's, not the last leg's.
+  # Plant both: a log with two decisions and a base of 1 prints the second and never the first.
+  arl=$( ( note() { printf 'NOTE %s\n' "$*"; }; adb_t() { printf '12-10 08:00:00 I LUCID-Control: returned to the panel: this task was started from it\n12-10 08:05:00 I LUCID-Control: left the screen alone: this task was not started from the panel\n'; }; app_return_line leg 1 ) 2>&1 )
+  case "$arl" in
+    *"08:00:00"*) echo "SELFTEST FAIL: a decision from before this leg was printed as this leg's own"; rc=1 ;;
+    *"not started from the panel"*) ;;
+    *) echo "SELFTEST FAIL: this leg's own decision did not reach the row: $arl"; rc=1 ;;
+  esac
   panel_carries_task "The task: turn the Wi-Fi on | 1.  Open Settings | Stop" \
     || { echo "SELFTEST FAIL: a screen that carries a task was read as carrying none"; rc=1; }
   panel_carries_task "Phone control is on. | Turn it on - two screens | 1. Settings > Apps > LUCID > the three dots" \
@@ -854,6 +884,7 @@ fi
 open_panel 3
 STEP_BASE=$(log_count "step " 2>/dev/null) || STEP_BASE=0
 case "$STEP_BASE" in ''|*[!0-9]*) STEP_BASE=0 ;; esac
+DEC_BASE=$(decision_count) || DEC_BASE=""
 read_midtask 412 || true
 if await_task_end_named 412 "$STEP_BASE"; then assert_panel_after_task 412 || true; fi
 
@@ -867,6 +898,7 @@ sleep 2
 open_panel 3
 STEP_BASE=$(log_count "step " 2>/dev/null) || STEP_BASE=0
 case "$STEP_BASE" in ''|*[!0-9]*) STEP_BASE=0 ;; esac
+DEC_BASE=$(decision_count) || DEC_BASE=""
 read_midtask 360 || true
 if await_task_end_named 360 "$STEP_BASE"; then assert_panel_after_task 360 || true; fi
 adb_t shell wm size reset >/dev/null 2>&1
