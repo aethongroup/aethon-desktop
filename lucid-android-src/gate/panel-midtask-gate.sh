@@ -867,12 +867,27 @@ fi
 if tap_start stall; then
   # What the task put in front is the screen this leg takes away, and it is read before Home rather than
   # named by the gate: the task decides it, and a leg that assumed it would compare against a guess.
-  if dump_ui "$OUT/ui-task-screen.xml"; then TASK_SCREEN=$(dump_package "$OUT/ui-task-screen.xml"); else TASK_SCREEN=""; fi
+  # The read waits for the screen: right after Start the panel is still in front for a moment, and run
+  # 48492928952 read the panel here, then compared the launcher against the app's own package and called
+  # the premise unmeasurable. The first dump that is not the app's own window is the task's screen.
+  TASK_SCREEN=""
+  for i in $(seq 1 6); do
+    if dump_ui "$OUT/ui-task-screen.xml"; then
+      TASK_SCREEN=$(dump_package "$OUT/ui-task-screen.xml")
+      [ -n "$TASK_SCREEN" ] && [ "$TASK_SCREEN" != "$PKG" ] && break
+    fi
+    TASK_SCREEN=""
+    sleep 1
+  done
   # Taken by starting another package rather than by pressing Home: Home is a request the launcher can ignore
   # or satisfy after the read, and run 48465220182 showed a leg that pressed it, assumed, and convicted a build
   # for returning to a person who was still on the task's screen.
   HOME_OUT=$(adb_t shell am start -a android.intent.action.MAIN -c android.intent.category.HOME 2>&1 | tr -d '\r')
   HOME_WANT=$(printf '%s\n' "$HOME_OUT" | sed -n 's/.*cmp=\([^/ ]*\).*/\1/p' | head -1)
+  # `am start -a MAIN -c HOME` sometimes prints no cmp= at all (run 48492928952: "the leg asked for an
+  # unknown package"), so the home package is resolved instead of parsed out of an output line that may
+  # not carry it. Asking the system is the same question the leg is really asking: which package is Home.
+  [ -n "${HOME_WANT:-}" ] || HOME_WANT=$(adb_t shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tr -d '\r' | tail -1 | sed -n 's#^\([^/]*\)/.*#\1#p')
   sleep 2
   if dump_ui "$OUT/ui-after-home.xml"; then HOME_PKG=$(dump_package "$OUT/ui-after-home.xml"); else HOME_PKG=""; fi
   if home_reached "$HOME_PKG" "$HOME_WANT" && screen_was_taken "$HOME_PKG" "$TASK_SCREEN"; then
