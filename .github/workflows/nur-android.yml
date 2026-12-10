@@ -15,14 +15,15 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: versionName the APK must carry
+        # No default on purpose. A required input that pre-fills 1.0.0 is a silent downgrade: the run
+        # builds 1.0.0/10000, the update check refuses it because it is older than what is published,
+        # and the emulator never runs - a guaranteed red for a reason that is not the build.
+        description: versionName the APK must carry (no default; it must be newer than the newest published nur-android-v* tag)
         required: true
-        default: '1.0.0'
         type: string
       version_code:
         description: versionCode the APK must carry (whole number, higher than the last published)
         required: true
-        default: '10000'
         type: string
       site:
         description: URL of the site to package
@@ -89,6 +90,30 @@ jobs:
           fi
           bash tools/release/nur-manifest-from-deploy.sh "$PACK" --sample 40
           echo "manifest from the deployment ($PACK/nur-files.json): $(jq -r '.build.stamp // "no build block"' "$M"), $(jq -r '.count // 0' "$M") files, $(jq -r '.bytes // 0' "$M") bytes, digest $(jq -r '.build.digest // "none"' "$M")"
+
+      - name: The version this run would carry is newer than the newest published one
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          # 10 Dec: a gate run dispatched with publish=false and no version inputs built 1.0.0/10000,
+          # which is older than the published 1.0.2, so the permission row refused the update and the
+          # emulator never ran. The dispatch was wrong and the run looked like the build was.
+          WANT="${{ inputs.version }}"
+          CODE="${{ inputs.version_code }}"
+          case "$CODE" in ''|*[!0-9]*) echo "FAIL: version_code must be a whole number, got '$CODE'"; exit 1 ;; esac
+          newest=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName \
+            --jq '[.[].tagName | select(startswith("nur-android-v")) | ltrimstr("nur-android-v") | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(split(".") | map(tonumber)) | last // ""')
+          echo "this run would carry $WANT ($CODE); the newest published tag is ${newest:-none}"
+          if [ -n "$newest" ]; then
+            higher=$(printf '%s\n%s\n' "$newest" "$WANT" | sort -V | tail -1)
+            if [ "$higher" != "$WANT" ] || [ "$WANT" = "$newest" ]; then
+              echo "FAIL: this run would carry $WANT and $newest is already published. A gate run that tests a downgrade cannot pass the update check, so it is red for a reason that is not the build. Pass the version this release is actually for."
+              exit 1
+            fi
+          fi
+          echo "PASS: $WANT is newer than ${newest:-nothing published}"
 
       - uses: actions/setup-java@v4
         with:
