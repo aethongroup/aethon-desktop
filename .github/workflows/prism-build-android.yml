@@ -40,6 +40,10 @@ on:
         description: versionCode the APK must carry (a whole number, higher than the last published)
         required: true
         type: string
+      repackage:
+        description: "true only when re-cutting the same payload. A repackage keeps the same version and is the only case where the version may repeat."
+        required: true
+        type: string
       publish:
         description: "Attach the built installers to the release. true publishes, false keeps them as artifacts only."
         required: true
@@ -139,6 +143,50 @@ jobs:
           [ -n "${SHA:-}" ] || { echo "FAIL: nothing was compared: SHA is empty, so /tmp/payload.tar.gz had nothing to be compared against"; exit 1; }
           test "$_got_tmp_payload_tar_gz" = "$SHA" || { echo "FAIL: the payload bytes on disk are not the ones the manifest names"; exit 1; }
 
+      - name: A release must carry something that changed, and a repackage keeps its version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          V="${{ inputs.version }}"
+          PAYLOAD="${{ inputs.payload_tag }}"
+          REPACK="${{ inputs.repackage }}"
+          MANIFEST_VERSION=$(jq -r '.version // empty' /tmp/manifest.json)
+          test -n "$MANIFEST_VERSION" || { echo "FAIL: the payload manifest states no version, so nothing can be compared"; exit 1; }
+          PREV=$(gh release list --repo ${{ github.repository }} --limit 500 --json tagName,createdAt,isDraft \
+                 --jq '[.[] | select(.tagName|test("^prism-android-v")) | select(.isDraft==false)] | sort_by(.createdAt) | last | .tagName // ""')
+          if [ -z "$PREV" ]; then echo "no previous published PRISM Android release; nothing to compare"; exit 0; fi
+          rm -rf /tmp/prev && mkdir -p /tmp/prev
+          gh release download "$PREV" --repo ${{ github.repository }} --pattern '*.apk' --dir /tmp/prev --clobber
+          PREV_APK=$(ls /tmp/prev/*.apk | head -1)
+          unzip -p "$PREV_APK" assets/build-identity.json > /tmp/prev-ident.json
+          PREV_PAYLOAD=$(jq -r '.payload // empty' /tmp/prev-ident.json)
+          PREV_VERSION=$(jq -r '.versionName // empty' /tmp/prev-ident.json)
+          test -n "$PREV_PAYLOAD" -a -n "$PREV_VERSION" || { echo "FAIL: $PREV carries no readable build-identity.json, so this run cannot tell whether anything changed"; exit 1; }
+          echo "previous published: $PREV payload $PREV_PAYLOAD version $PREV_VERSION"
+          echo "this run:           $PAYLOAD version $V (the payload's manifest says $MANIFEST_VERSION)"
+          if [ "$MANIFEST_VERSION" != "$V" ] && [ "$REPACK" != "true" ]; then
+            echo "FAIL: the payload is version $MANIFEST_VERSION and this run would stamp $V. A number that moves without a payload is a repackage; declare repackage=true, or cut a payload that carries $V."
+            exit 1
+          fi
+          if [ "$PAYLOAD" = "$PREV_PAYLOAD" ]; then
+            if [ "$REPACK" != "true" ]; then
+              echo "FAIL: this run would publish payload $PAYLOAD again, byte-identical to $PREV. Nothing changed, so the version must not move. Land a payload, or declare repackage=true."
+              exit 1
+            fi
+            if [ "$V" != "$PREV_VERSION" ]; then
+              echo "FAIL: a repackage is the same product, so it keeps version $PREV_VERSION; this run would stamp $V."
+              exit 1
+            fi
+            echo "declared repackage of $PAYLOAD at $PREV_VERSION - allowed, and the version does not move"
+          else
+            if [ "$REPACK" = "true" ]; then
+              echo "FAIL: repackage=true was declared but the payload changed ($PREV_PAYLOAD -> $PAYLOAD). A new payload is a release, not a repackage."
+              exit 1
+            fi
+            echo "payload changed: $PREV_PAYLOAD -> $PAYLOAD"
+          fi
       - name: Put the payload's app/ into the wrapper and check what landed
         shell: bash
         run: |
