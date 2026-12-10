@@ -51,6 +51,23 @@ wait_layout() {  # the first layout line after a (re)start, or nothing
   printf '%s' "$L"
 }
 
+# One evidence file, one reading: the probe's JSON and nothing else.
+# bridges.py prints how long the app took to appear before the reading it was asked for, and the
+# two consumers of these files disagree about that chatter: fit.py scans lines and finds the object,
+# contrast.py json.load()s the whole file and refuses it. Run 48512556354 ended COULD-NOT-RUN on
+# "ev/fit-844x390-dark.json did not parse" for exactly that, after the fit row had already passed on
+# the same file. So the chatter stays on the console, only the object is written, and a probe that
+# answers without one stops the row naming what arrived instead of leaving a file behind.
+evidence() {  # evidence <path> <captured output> <what was asked>
+  local json
+  json=$(printf '%s\n' "$2" | grep -m1 '^{.*}$' || true)
+  if [ -z "$json" ]; then
+    echo "COULD-NOT-RUN: $3 returned no JSON reading, so nothing was measured; what arrived was: $(printf '%s' "$2" | head -3 | tr '\n' '|')"
+    exit 3
+  fi
+  printf '%s' "$json" > "$1"
+}
+
 check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme, labels readable
   G="$(dirname "$0")"
   if ! python3 "$G/bridges.py" "theme-$2" >/dev/null 2>&1; then
@@ -60,7 +77,7 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   sleep 1
   FIT=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
   echo "  fit at $1/$2: ${FIT:-no answer}"
-  printf '%s' "$FIT" > "ev/fit-$1-$2.json"
+  evidence "ev/fit-$1-$2.json" "$FIT" "the fit probe at $1 in the $2 theme"
   printf '%s' "$FIT" | python3 "$G/fit.py" | sed 's/^/  /'
   if ! printf '%s' "$FIT" | python3 "$G/fit.py" >/dev/null 2>&1; then
     echo "FAIL: at $1 in the $2 theme the phone layout or its wallpaper is wrong: ${FIT:-the page did not answer}"
@@ -290,7 +307,7 @@ for WIDE in 1280x800 1440x900; do
     case "$READ" in *'"gridFound":true'*) break ;; esac
     sleep 2
   done
-  printf '%s' "$READ" > "ev/fit-wide-$WIDE.json"
+  evidence "ev/fit-wide-$WIDE.json" "$READ" "the fit probe at the wide size"
   # The page's own viewport and inset lines at this size, beside the probe's reading of them. The
   # 1280x740 disagreement was 216 px of content with the same UA and the same nominal size, so what
   # has to be on the record is what the page was told its viewport is, not only what was asked for.
@@ -332,7 +349,7 @@ echo "  back at the native screen ($NATIVE_SIZE at $NATIVE_DENSITY dpi): ${L:-no
 # computed style, the viewport the page was given, and the build string it reports. Printed before
 # the judge so a red verdict carries its own explanation.
 NAT=$(python3 "$(dirname "$0")/bridges.py" fit 2>/dev/null || true)
-printf '%s' "$NAT" > ev/fit-native-probe.json
+evidence ev/fit-native-probe.json "$NAT" "the fit probe on the native screen"
 python3 - "$NAT" <<'PYNAT'
 import json, sys
 raw = sys.argv[1]
@@ -396,7 +413,7 @@ for i in $(seq 1 10); do
   case "$CTRL" in *'"gridFound":true'*) break ;; esac
   sleep 2
 done
-printf '%s' "$CTRL" > ev/fit-ctrl-chevron.json
+evidence ev/fit-ctrl-chevron.json "$CTRL" "the fit probe on the chevron control"
 case "$CTRL" in
   *'"scrollable":true'*) : ;;
   *)
