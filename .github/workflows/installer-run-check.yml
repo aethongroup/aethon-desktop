@@ -133,8 +133,14 @@ jobs:
             exit 1
           }
           $wantVersion = '${{ inputs.expect_version }}'
-          if ($wantVersion -and ($exe.VersionInfo.ProductVersion -ne $wantVersion)) {
-            Write-Host "WRONG VERSION: the program inside reports '$($exe.VersionInfo.ProductVersion)', expected $wantVersion"
+          # The version resource carries four components (1.9.97.0) while the product version we
+          # publish carries three (1.9.97). Comparing the spellings made a correct installer fail its
+          # own row, which is the same defect as a check that cannot pass: it has to compare what the
+          # two forms mean, so the first three components are what gets compared.
+          $gotVersion = [string]$exe.VersionInfo.ProductVersion
+          $gotTriple = ($gotVersion -split '\.')[0..2] -join '.'
+          if ($wantVersion -and $gotTriple -ne $wantVersion) {
+            Write-Host "WRONG VERSION: the program inside reports '$gotVersion', expected $wantVersion"
             exit 1
           }
           Write-Host "INSTALL OK: $($exe.Name) $($exe.VersionInfo.ProductVersion) launched from $($exe.DirectoryName)"
