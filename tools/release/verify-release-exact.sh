@@ -33,29 +33,6 @@ fail() { echo "FAIL: $*"; FAILED=1; }
 
 IDENTITY_JSON=${IDENTITY_JSON:-$(dirname "${BASH_SOURCE[0]:-$0}")/products.json}
 
-identity_declared_for() {  # identity_declared_for <tag> -> yes when products.json names this family
-  local fam
-  fam=$(printf '%s' "$1" | sed -n 's/^\(.*\)-v[0-9][0-9.]*$/\1/p')
-  [ -n "$fam" ] || return 0
-  [ -r "$IDENTITY_JSON" ] || return 0
-  if [ "$(jq -r --arg f "$fam" '.identity[$f] // ""' "$IDENTITY_JSON" 2>/dev/null)" != "" ]; then
-    echo yes
-  fi
-}
-
-identity_path_for() {  # identity_path_for <tag> -> the file the identity lives in, for this tag
-  local fam path
-  fam=$(printf '%s' "$1" | sed -n 's/^\(.*\)-v[0-9][0-9.]*$/\1/p')
-  path=""
-  if [ -n "$fam" ] && [ -r "$IDENTITY_JSON" ]; then
-    path=$(jq -r --arg f "$fam" '.identity[$f] // ""' "$IDENTITY_JSON" 2>/dev/null || true)
-  fi
-  if [ -z "$path" ] && [ -r "$IDENTITY_JSON" ]; then
-    path=$(jq -r '.identity.default // ""' "$IDENTITY_JSON" 2>/dev/null || true)
-  fi
-  printf '%s' "${path:-assets/build-identity.json}"
-}
-
 verify() { # tag repo asset dir sidecar
   local tag="$1" repo="$2" asset="$3" dir="$4" sidecar="${5:-}"
   FAILED=0
@@ -132,8 +109,26 @@ verify() { # tag repo asset dir sidecar
   # identity somewhere else declares it once instead of this script growing a list. A family that
   # DECLARES a path and then publishes an asset without it fails: a declared identity that is absent is
   # a product that stopped writing what it promised, not an instrument that could not look.
-  local ident commit version ipath ideclared
-  ipath=$(identity_path_for "$tag"); ideclared=$(identity_declared_for "$tag")
+  # products.json is the declaration, and jq is how it is read. Neither is assumed here: a comparison
+  # against a value that was never read is the defect this whole file exists to catch, so jq's presence
+  # and the read's exit status are both checked, and an unreadable declaration is COULD-NOT-LOOK rather
+  # than "this product declares nothing" - which would quietly turn a product that promises an identity
+  # into one that never promised any.
+  local ident commit version ipath ideclared fam jrc
+  command -v jq >/dev/null 2>&1 || couldnot "jq is not installed, so products.json's identity declaration was not read"
+  [ -r "$IDENTITY_JSON" ] || couldnot "products.json is not readable at $IDENTITY_JSON, so the identity declaration was not read"
+  fam=$(printf '%s' "$tag" | sed -n 's/^\(.*\)-v[0-9][0-9.]*$/\1/p')
+  ipath=""; ideclared=""
+  if [ -n "$fam" ]; then
+    ipath=$(jq -r --arg f "$fam" '.identity[$f] // ""' "$IDENTITY_JSON"); jrc=$?
+    [ "$jrc" = 0 ] || couldnot "jq could not read the identity declaration for $fam in $IDENTITY_JSON (exit $jrc), so nothing was compared"
+    [ -z "$ipath" ] || ideclared=yes
+  fi
+  if [ -z "$ipath" ]; then
+    ipath=$(jq -r '.identity.default // ""' "$IDENTITY_JSON"); jrc=$?
+    [ "$jrc" = 0 ] || couldnot "jq could not read the default identity path in $IDENTITY_JSON (exit $jrc), so nothing was compared"
+  fi
+  ipath=${ipath:-assets/build-identity.json}
   ident=$(unzip -p "$dir/$asset" "$ipath" 2>/dev/null) || ident=""
   if [ -z "$ident" ]; then
     if [ "$ideclared" = yes ]; then
