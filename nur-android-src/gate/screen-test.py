@@ -51,6 +51,20 @@ ANR_CLOSE = ('<node class="android.widget.Button" text="Close app" clickable="tr
              'bounds="[70,871][1010,997]" />')
 ANR_WAIT = ('<node class="android.widget.Button" text="Wait" clickable="true" '
             'bounds="[70,997][1010,1123]" />')
+# Run 48579307522: the audio row's card chooser took a nav label - "القرآن" at 542,1233 - for a story
+# card, opened it, and then reported about audio on a screen that was never a story. A label is not a
+# card however high it sits, so the story-card rule has no text fallback at all.
+NAV_LABEL = ('<node class="android.widget.TextView" text="\u0627\u0644\u0642\u0631\u0622\u0646" '
+             'clickable="false" bounds="[40,300][1040,400]" />')
+STORY_REGION = ('<node class="android.widget.Button" text="\u0642\u0635\u0629 \u0622\u062f\u0645" '
+                'clickable="true" resource-id="app/story-card-1" bounds="[40,300][1040,900]" />')
+# The same run's other miss: with no play control named on the screen, the fallback pressed "English"
+# at 381,171 - the language toggle. On the audio row an unnamed control is not pressed at all.
+GENERIC_UPPER = ('<node class="android.view.View" text="" clickable="true" '
+                 'bounds="[200,300][800,500]" />')
+PLAY_ALL = ('<node class="android.widget.Button" text="\u0627\u0633\u062a\u0645\u0639 '
+            '\u0644\u0644\u0642\u0635\u0629 \u00b7 04:12" clickable="true" '
+            'resource-id="app/playAll" bounds="[400,900][700,1000]" />')
 
 CASES = [
     # name, nodes, mode, expected substring ("" means the chooser must print nothing)
@@ -69,6 +83,12 @@ CASES = [
     ("a not-responding dialog with no Wait control", ANR_TITLE + ANR_CLOSE, "--anr", "0 0 none"),
     ("a dialog with no Wait control is not a page", ANR_TITLE + ANR_CLOSE, "--first-card", ""),
     ("a real page is not a not-responding dialog", CARD, "--anr", ""),
+    # The audio row's two misses on 48579307522, planted so the rule that fixes them has to hold.
+    ("a nav label where a story card should be", NAV_LABEL, "--story-card", ""),
+    ("a story card region", STORY_REGION, "--story-card",
+     "540 600 \u0642\u0635\u0629 \u0622\u062f\u0645 story-card"),
+    ("a story screen that names no play control", GENERIC_UPPER, "--play-strict", ""),
+    ("a story screen naming playAll", PLAY_ALL, "--play-strict", "550 950"),
 ]
 
 

@@ -246,7 +246,10 @@ if [ -z "$AUDIO" ]; then
       dump_page ev/audio-home.xml || true
       N=$(sig ev/audio-home.xml | sed -n 's/^n=\([0-9]*\).*/\1/p'); N=${N:-0}
     fi
-    CARD=$(python3 nur-android-src/gate/screen.py --first-card ev/audio-home.xml 2>/dev/null)
+    # --story-card, not --first-card: on run 48579307522 the nearest labelled node was "القرآن" at
+    # 542,1233 - a nav label - and the row opened it and then reported about audio on a screen
+    # that was never a story. A card is a large clickable region, and nothing else is one.
+    CARD=$(python3 nur-android-src/gate/screen.py --story-card ev/audio-home.xml 2>/dev/null)
     if [ -n "$CARD" ]; then echo "    look $look: a card is on the page ($N text node(s))"; break; fi
     echo "    look $look: no card yet ($N text node(s) on the screen); waiting for the page to draw"
     sleep 4
@@ -261,7 +264,10 @@ if [ -z "$AUDIO" ]; then
       echo "    opening the card at $1,$2 (\"${3:-no label}\")"; adb shell input tap "$1" "$2"; sleep 5
     fi
     dump_ui ev/audio-story.xml
-    PLAY=$(python3 nur-android-src/gate/screen.py --play ev/audio-story.xml 2>/dev/null)
+    # --play-strict: the fallback rule pressed "English" at 381,171 - the language toggle - on that
+    # same run. This row presses only a control the page itself names as play, and when there
+    # is none it presses nothing and says so.
+    PLAY=$(python3 nur-android-src/gate/screen.py --play-strict ev/audio-story.xml 2>/dev/null)
     if [ -n "$PLAY" ]; then
       set -- $PLAY
       # A coordinate of zero is not a tap. Run 48513232697 tapped 0,0 on a zero-area node, printed
@@ -270,14 +276,14 @@ if [ -z "$AUDIO" ]; then
       if [ "${1:-0}" = "0" ] || [ "${2:-0}" = "0" ]; then
         echo "    no play control: the chooser returned ${1},${2} (\"${3:-no label}\"), which is the corner of the screen and not a control - nothing was tapped"
       else
-        [ "${4:-}" = "fallback" ] && echo "    NOTE: no control named play was on the story screen, so the first tappable control in the top half is used"
+        # --play-strict never answers "fallback", so this row cannot press an unnamed control.
         echo "    pressing play at $1,$2 (\"${3:-no label}\", ${4:-unnamed})"; adb shell input tap "$1" "$2"
       fi
     else
-      echo "    no play control was found in ev/audio-story.xml"
+      echo "    NOT MEASURED: the story screen names no play control (playAll or playBtn), so nothing was pressed"
     fi
   else
-    echo "    no story card was found in ev/audio-home.xml"
+    echo "    NOT MEASURED: no story card - a large clickable region - was on the page, so nothing was opened"
   fi
   for i in $(seq 1 10); do
     adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true

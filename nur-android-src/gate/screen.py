@@ -7,8 +7,14 @@ Three questions, three modes, one parser:
                        page" is a comparison rather than a guess. Prints `n=<texts> sha=<8 hex>`.
   --first-card <dump>  the topmost thing worth tapping in the body of the page, as `x y text`.
                        The header and the bottom bar are excluded by geometry, not by name.
+  --story-card <dump>  a story card and nothing else: a large clickable region in the body, with one
+                       whose class or id names a story card winning over any other. No text fallback -
+                       a nav label is not a card, and a row that opened one measured nothing.
   --play <dump>        a play control if the page names one, otherwise the first tappable control in
                        the upper third, as `x y text`.
+  --play-strict <dump> a control the page itself names as play, and nothing else. No fallback: on a
+                       story page the controls are #playAll ("استمع للقصة · mm:ss") and #playBtn
+                       (aria-label "تشغيل" or "إيقاف"), and if neither is there nothing is pressed.
 
 Nothing here decides a verdict. It reports what is on screen so the gate can assert on it, and it
 prints nothing (and exits 0) when it cannot answer, so the caller says NOT MEASURED rather than
@@ -45,6 +51,7 @@ def parse(path):
         nodes.append(
             {
                 "text": text,
+                "id": (n.get("resource-id") or "").split("/")[-1],
                 "class": n.get("class") or "",
                 "clickable": (n.get("clickable") or "") == "true",
                 "box": box,
@@ -139,6 +146,47 @@ def first_card(nodes, height):
     return labelled[0]
 
 
+STORY_CARD_NAMES = ("story-card", "storycard", "story_card", "storycarditem")
+STOP_WORDS = ("إيقاف", "ايقاف", "pause", "stop")
+
+
+def story_card(nodes, height):
+    """The story card itself, or nothing.
+
+    On run 48579307522 the audio row opened "القرآن" at 542,1233 - a nav or label node, not a card -
+    then went on to press something and report about audio on a screen that was never a story. The
+    nearest word is not a card, so this mode has one rule and no text fallback: a card is a large
+    clickable region in the body of the page, and one whose class or id names a story card wins over
+    any other region on the screen. When there is none it prints nothing and the row says so.
+    """
+    if not nodes:
+        return None
+    if any(any(w in (n["text"] or "").lower() for w in ANR_WORDS) for n in nodes):
+        return None
+    width = max(n["box"][2] for n in nodes) or 1
+    screen = float(max(width, 1) * max(height, 1))
+    big = [
+        n
+        for n in nodes
+        if n["clickable"]
+        and in_body(n, height)
+        and not n["class"].endswith("EditText")
+        and not says_dismiss(n["text"])
+        and area_of(n) >= screen * 0.03
+    ]
+    if not big:
+        return None
+    named = [
+        n
+        for n in big
+        if any(w in (n["class"] or "").lower() or w in (n.get("id") or "").lower()
+               for w in STORY_CARD_NAMES)
+    ]
+    pool = named or big
+    pool.sort(key=lambda n: (-area_of(n), n["box"][1]))
+    return pool[0]
+
+
 def says_dismiss(text):
     """A label that is a way out of what is over the page, not a way into the page.
 
@@ -170,7 +218,7 @@ def dismiss_control(nodes, height):
     return None
 
 
-def play_control(nodes, height):
+def play_control(nodes, height, strict=False):
     """A control that starts the recitation, and which rule found it.
 
     Run 48513232697 tapped `تخطّى` at 0,0 and reported "pressing play": a node with a zero-area box is
@@ -187,7 +235,16 @@ def play_control(nodes, height):
         and area_of(n) >= MIN_TAP_AREA
     ]
     if named:
+        # A player bar whose button already reads "إيقاف" is one that is playing: pressing it would
+        # pause the recitation the row is trying to start. It is still the control the page named, so
+        # it is returned, but a label that starts playback wins over one that stops it.
+        named.sort(key=lambda n: (1 if any(w in (n["text"] or "").lower() for w in STOP_WORDS) else 0,
+                                  n["box"][1]))
         return named[0], "named"
+    if strict:
+        # On the audio row the fallback is how "English" at 381,171 - the language toggle - got
+        # pressed and reported as play. A control this row cannot name is not a control it presses.
+        return None, "none"
     upper = [
         n
         for n in nodes
@@ -231,6 +288,11 @@ def main():
     if mode == "--first-card":
         found = first_card(nodes, height)
         why = "card"
+    elif mode == "--story-card":
+        found = story_card(nodes, height)
+        why = "story-card"
+    elif mode == "--play-strict":
+        found, why = play_control(nodes, height, strict=True)
     else:
         found, why = play_control(nodes, height)
     if not found:
