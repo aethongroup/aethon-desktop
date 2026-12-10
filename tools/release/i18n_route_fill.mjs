@@ -92,8 +92,11 @@ for (const code of (list.length ? list : codes)) {
   /* The English pack is the list of strings the product actually asks for, so a slot the gate counted and
      this pack lacks can be written, and a stale slot the English pack does not carry cannot. */
   const enPack = load(`${dir}/en.${kind}`) || {};
+  /* EON keeps no en pack: English lives in the code, and the gate's slot list is derived from it. So when
+     there is no en pack to check against, the slot list itself is the authority on which keys exist. */
+  const enHas = Object.keys(enPack).length ? (k) => k in enPack : () => true;
   const keys = allow
-    ? [...allow].filter((k) => !skip.has(k) && (!onlyKey || k === onlyKey) && (typeof pack[k] === 'string' || k in enPack))
+    ? [...allow].filter((k) => !skip.has(k) && (!onlyKey || k === onlyKey) && (typeof pack[k] === 'string' || enHas(k)) && !(prov && prov[code] && prov[code][k]))
     : Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v === k && !skip.has(k) && (!onlyKey || k === onlyKey)).map(([k]) => k);
   if (!keys.length) continue;
   let text = fs.readFileSync(p, 'utf8');
@@ -120,7 +123,10 @@ for (const code of (list.length ? list : codes)) {
        to do here". It is a route gap and it says so. */
     if (!(j.results || []).length) { console.error(`${code}: route returned no results for target "${target}"${j.error ? ' - ' + j.error : ''}; nothing was written for this batch`); }
     for (const x of j.results || []) {
-      if (!x.out) { if (x.rejected && x.rejected !== 'model_error') kept.push(x.in); continue; }
+      /* Every refusal is kept English and recorded, model_error included. Dropping model_error silently made
+         a locale report "filled 3, kept 0" out of thirteen targets, which reads as if ten strings had never
+         been asked for. They were asked for and the route failed them. */
+      if (!x.out) { kept.push(x.in); log.refused = log.refused || {}; (log.refused[code] = log.refused[code] || []).push([x.in, x.rejected || 'no output']); continue; }
       // The worker's guard cannot see an instruction appended to a Latin-script value - "Color" ->
       // "Color \nshould be \nColores" passed it twice - so the pack-side lint runs here, before the
       // write, and a value it refuses is kept English rather than written and reverted later.
