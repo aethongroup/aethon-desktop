@@ -28,9 +28,20 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
+      # The app source comes from the same branch the shipping Windows build uses, and the release
+      # tools come from main, exactly as lucid-build-win.yml does it. Checking out main for the app
+      # source failed the first diagnostic run on "visible uppercase AETHON in the packaged web":
+      # lucid-desk-src on main is ahead of the payload, so its checker is stricter than the tree the
+      # payload was cut from. That was the workflow's fault, not the payload's.
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: gate-lucid-v58-desktop
+      - name: Take the release tools from main
+        shell: bash
+        run: |
+          git fetch --depth=1 origin main
+          git checkout origin/main -- tools
+          ls -l tools/release/ | head -5
       - uses: actions/setup-node@v4
         with:
           node-version: 22
