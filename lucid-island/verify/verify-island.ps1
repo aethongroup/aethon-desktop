@@ -397,7 +397,11 @@ function Invoke-Pipe($conn, $reader, $obj, $timeoutMs = 5000, $writeTimeoutMs = 
       $script:inCauseProbe = $true
       try { $cause = [string](& $script:silenceProbe) } catch { $cause = "the cause could not be read: $($_.Exception.Message)" } finally { $script:inCauseProbe = $false }
     }
-    if (-not $cause) { $cause = 'no cause probe is set for this pipe, so this layer names no cause' }
+    if (-not $cause) {
+      # Two different situations, and they read differently: no probe was ever set for this pipe,
+      # or this is the probe's own write and probing it again would recurse.
+      $cause = if ($script:inCauseProbe) { 'this is the cause probe''s own write, so it was not probed again' } else { 'no cause probe is set for this pipe, so this layer names no cause' }
+    }
     Write-Host ("[pipe] {0}: the write did not return within {1}ms - the app stopped reading its pipe: {2}" -f $obj.id, $writeTimeoutMs, $cause)
     return @{ __writeBlocked = $true; id = $obj.id; cause = $cause }
   }
