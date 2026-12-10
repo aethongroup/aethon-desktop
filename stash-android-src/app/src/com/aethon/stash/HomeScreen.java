@@ -10,6 +10,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -62,6 +63,22 @@ public class HomeScreen {
         in.setPadding(0, UI.dp(4), 0, UI.dp(8));
         if (a.pendingLink != null && a.pendingLink.length() > 0) in.setText(a.pendingLink);
         a.pendingLink = null;
+        // A field that takes focus by itself blinks a cursor about twice a second for as long as it
+        // holds it, and a window that never stops drawing is a window accessibility services cannot
+        // read: on 10 Dec the gate measured the frame counter holding still at every screen except
+        // the ones taken after text was typed, where it never settled in 6 s. So the field does not
+        // ask for focus on its own; a tap gives it focus, and a tap is when the cursor is wanted.
+        in.setFocusable(false);
+        in.setFocusableInTouchMode(false);
+        in.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                in.setFocusable(true);
+                in.setFocusableInTouchMode(true);
+                in.requestFocus();
+                InputMethodManager imm = (InputMethodManager) a.getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm != null) imm.showSoftInput(in, InputMethodManager.SHOW_IMPLICIT);
+            }
+        });
         card.addView(in);
         LinearLayout btns = UI.row(a);
         TextView paste = UI.button(a, L10n.t("home.paste"), false);
