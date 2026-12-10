@@ -31,9 +31,7 @@
       refuse: 'I cannot do that yet. The only thing I can do on the phone right now is turn the Wi-Fi on.',
       phoneOnly: 'That works in the LUCID Android app only.',
       noBridge: 'This build of the app has no phone-control bridge, so nothing was started.',
-      rowTitle: 'Phone control',
-      rowHint: 'Turn the Wi-Fi on from here. LUCID opens Settings, presses the switch and checks it stayed on.',
-      rowBtn: 'Open'
+      rowTitle: 'Phone control'
     },
     ar: {
       turning: 'أشغّل الواي فاي الآن: أفتح الإعدادات، أضغط مفتاح الواي فاي، وأتحقق أنه بقي شغّالًا. الإيقاف من الإشعار.',
@@ -41,9 +39,7 @@
       refuse: 'لا أستطيع فعل هذا بعد. الشيء الوحيد الذي أستطيع فعله على الهاتف الآن هو تشغيل الواي فاي.',
       phoneOnly: 'هذا يعمل في تطبيق LUCID على أندرويد فقط.',
       noBridge: 'هذه النسخة من التطبيق لا تحمل جسر التحكم في الهاتف، فلم يبدأ شيء.',
-      rowTitle: 'التحكم في الهاتف',
-      rowHint: 'شغّل الواي فاي من هنا. LUCID يفتح الإعدادات، يضغط المفتاح، ويتحقق أنه بقي شغّالًا.',
-      rowBtn: 'افتح'
+      rowTitle: 'التحكم في الهاتف'
     }
   };
 
@@ -221,31 +217,62 @@
      Android app's, so a row on the web or the desktop build would be a door onto nothing. The row is
      injected rather than written into index.html because a static row carries data-i18n and would
      need a key in every pack, which is the languages lane's file and not this one's. */
+  /* One string, and one key: the row says "Phone control" and carries an arrow. A hint line and a
+     button label would be two more strings in no pack, and every extra English string in an Arabic app
+     is the unfinished detail he notices. The key "Phone control" is routed to the languages lane; until
+     it lands the label follows the app's language for Arabic and English and falls back to English,
+     never to nothing. */
+  function rowLabel() { return s('rowTitle'); }
+
+  function relabel() {
+    try {
+      var el = document.getElementById('phoneControlLabel');
+      if (el) el.textContent = rowLabel();
+      var arrow = document.getElementById('phoneControlArrow');
+      if (arrow) {
+        var rtl = false;
+        try { rtl = (document.documentElement.getAttribute('dir') || '').toLowerCase() === 'rtl'; } catch (e) {}
+        arrow.style.transform = rtl ? 'scaleX(-1)' : '';
+      }
+    } catch (e) {}
+  }
+
   function injectRow() {
     try {
       if (!available()) return false;
       var body = document.querySelector('#settings .tab-body[data-panel="general"]');
       if (!body) return false;
-      if (document.getElementById('phoneControlRow')) return true;
-      var row = document.createElement('div');
+      if (document.getElementById('phoneControlRow')) { relabel(); return true; }
+      var row = document.createElement('button');
+      row.type = 'button';
       row.className = 'row';
       row.id = 'phoneControlRow';
+      row.setAttribute('style', 'display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:0;padding:10px 0;color:inherit;font:inherit;text-align:inherit;cursor:pointer');
       var label = document.createElement('span');
-      label.textContent = s('rowTitle');
-      var btn = document.createElement('button');
-      btn.className = 'ghost-btn';
-      btn.type = 'button';
-      btn.id = 'phoneControlOpen';
-      btn.textContent = s('rowBtn');
-      btn.onclick = function () { openPanel(); };
+      label.id = 'phoneControlLabel';
+      label.textContent = rowLabel();
+      var arrow = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      arrow.id = 'phoneControlArrow';
+      arrow.setAttribute('viewBox', '0 0 24 24');
+      arrow.setAttribute('width', '16');
+      arrow.setAttribute('height', '16');
+      arrow.setAttribute('fill', 'none');
+      arrow.setAttribute('stroke', 'currentColor');
+      arrow.setAttribute('stroke-width', '2');
+      arrow.setAttribute('stroke-linecap', 'round');
+      arrow.setAttribute('stroke-linejoin', 'round');
+      arrow.setAttribute('aria-hidden', 'true');
+      arrow.innerHTML = '<path d="M9 6l6 6-6 6"/>';
       row.appendChild(label);
-      row.appendChild(btn);
+      row.appendChild(arrow);
+      row.onclick = function () { openPanel(); };
       body.appendChild(row);
-      var hint = document.createElement('div');
-      hint.className = 'row-hint';
-      hint.id = 'phoneControlHint';
-      hint.textContent = s('rowHint');
-      body.appendChild(hint);
+      /* The language can land after this row is built: the boot path repaints the page's own strings
+         once the pack is in, and a label read before that would stay English in an Arabic app. */
+      try {
+        new MutationObserver(relabel).observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'dir'] });
+      } catch (e) {}
+      relabel();
       return true;
     } catch (e) { return false; }
   }

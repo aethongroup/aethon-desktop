@@ -127,6 +127,15 @@ function runSuite(src, opts = {}) {
   const outNoBridge = noBridge.api.run('شغل الواي فاي');
   if (!outNoBridge || outNoBridge.kind !== 'refuse') failures.push('no bridge: a task was not refused');
   if (noBridge.calls.length !== 0) failures.push('no bridge: the task was started anyway');
+  /* The door's one string follows the app's language, and a language it has no words for falls back to
+     English rather than to nothing. The label is the only string the door carries, so this is the whole
+     of its translation surface until the languages lane lands the key. */
+  for (const [lang, want] of [['ar', '\u0627\u0644\u062a\u062d\u0643\u0645 \u0641\u064a \u0627\u0644\u0647\u0627\u062a\u0641'], ['ar-EG', '\u0627\u0644\u062a\u062d\u0643\u0645 \u0641\u064a \u0627\u0644\u0647\u0627\u062a\u0641'], ['en', 'Phone control'], ['fr', 'Phone control'], ['', 'Phone control']]) {
+    const l = load(src);
+    l.sandbox.document.documentElement.lang = lang;
+    const got = l.api.strings('rowTitle');
+    if (got !== want) failures.push(`rowTitle in ${JSON.stringify(lang)}: ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`);
+  }
   return failures;
 }
 
