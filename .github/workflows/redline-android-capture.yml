@@ -212,6 +212,8 @@ jobs:
             redline/out/problems.txt
             redline/out/fullscreen.txt
             redline/out/overlay-drag.txt
+            redline/out/permission-result.txt
+            redline/out/perms-screen-check.txt
             redline/out/focus-failure.txt
             redline/out/focus-failure-window.txt
             redline/out/focus-failure-crash.txt
