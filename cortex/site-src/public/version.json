@@ -1,8 +1,8 @@
 {
   "product": "cortex",
-  "build": "vc32ef03",
+  "build": "v96f969a",
   "version": "5.161.0",
-  "source_commit": "2224ef7764db1e1a45c3e39952038fdb0f53671f",
+  "source_commit": "6064792891d04f06090f095549ed30037a598c7b",
   "server": "v4dd7cb4",
   "id_def": 2
 }
