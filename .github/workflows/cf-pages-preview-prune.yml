@@ -47,12 +47,23 @@ jobs:
           # not have, so the projects this token can see are printed first: a wrong name then reads as a
           # list of the right ones instead of as a refusal.
           echo "--- projects this token can see:"
+          # Cloudflare refuses a per_page it does not like with a 400 that names the parameter, so this asks
+          # for the default page size and pages through instead of guessing a maximum.
           curl -sS -H "Authorization: Bearer $CF" \
-            "https://api.cloudflare.com/client/v4/accounts/$ACCT/pages/projects?per_page=100" > /tmp/projects.json || true
+            "https://api.cloudflare.com/client/v4/accounts/$ACCT/pages/projects" > /tmp/projects.json || true
           jq -r 'if .success then (.result[] | "  \(.name)  \(.subdomain // "")") else "  the project list came back: \(.errors // .)" end' /tmp/projects.json 2>/dev/null || head -c 300 /tmp/projects.json
-          curl -sS -H "Authorization: Bearer $CF" \
-            "https://api.cloudflare.com/client/v4/accounts/$ACCT/pages/projects/$PROJECT/deployments?per_page=100" > /tmp/deps.json
-          if [ "$(jq -r '.success // false' /tmp/deps.json)" != "true" ]; then
+          : > /tmp/deps-all.jsonl
+          for PAGE in 1 2 3 4 5 6 7 8 9 10; do
+            curl -sS -H "Authorization: Bearer $CF" \
+              "https://api.cloudflare.com/client/v4/accounts/$ACCT/pages/projects/$PROJECT/deployments?page=$PAGE" > /tmp/deps.json
+            if [ "$(jq -r '.success // false' /tmp/deps.json)" != "true" ]; then break; fi
+            N=$(jq -r '.result | length' /tmp/deps.json)
+            jq -c '.result[]' /tmp/deps.json >> /tmp/deps-all.jsonl
+            [ "$N" -lt 25 ] && break
+          done
+          jq -s '{result: .}' /tmp/deps-all.jsonl > /tmp/deps-merged.json 2>/dev/null || echo '{"result":[]}' > /tmp/deps-merged.json
+          cp /tmp/deps-merged.json /tmp/deps.json
+          if [ "$(jq -r '(.result | length) > 0' /tmp/deps.json)" != "true" ]; then
             echo "FAIL: the deployments of project '$PROJECT' could not be read: $(jq -c '.errors // .' /tmp/deps.json 2>/dev/null | head -c 400)"
             echo "      the project list above is what this token can actually see"
             exit 1
