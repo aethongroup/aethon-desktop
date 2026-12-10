@@ -97,12 +97,23 @@ jobs:
               else { $launch = 'running after 15s'; try { $proc2.CloseMainWindow() | Out-Null } catch {}; Start-Sleep -Seconds 3; try { if (-not $proc2.HasExited) { $proc2.Kill() } } catch {} }
             } catch { $launch = "launch failed: $($_.Exception.Message)" }
           } else { $launch = 'no exe to launch' }
-          $want = '${{ matrix.version }}'
-          $verdict = 'NOT COMPARED'
-          if ($want -ne '') {
-            if ($pkgver -eq $want) { $verdict = 'PASS' } else { $verdict = "FAIL: package.json says '$pkgver', the run expected '$want'" }
+          # An install is not proved by a version string. The setup must exit 0 and leave an
+          # uninstaller behind; LUCID's published installer dies during setup with 0xC0000005 in
+          # System.dll and leaves no uninstaller, and a probe that only reads a version out of an exe
+          # that a partial extract left on disk would call that a pass.
+          $uninst = ''
+          if ($exePath) {
+            $u = Get-ChildItem $exePath.DirectoryName -Filter 'Uninstall*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($u) { $uninst = $u.Name }
           }
-          $vline = "VERSION app=$app product=$product package_json=$pkgver expected=$want launch=$launch verdict=$verdict"
+          $exitOk = ($finished -and $exitCode -eq '0x00000000')
+          $want = '${{ matrix.version }}'
+          $verdict = 'PASS'
+          if (-not $exitOk) { $verdict = "FAIL: the installer did not complete (finished=$finished exit=$exitCode)" }
+          elseif (-not $exePath) { $verdict = 'FAIL: the install left no app exe behind' }
+          elseif ($uninst -eq '') { $verdict = 'FAIL: the install left no uninstaller, so it did not complete' }
+          elseif ($want -ne '' -and $pkgver -ne $want) { $verdict = "FAIL: package.json says '$pkgver', the run expected '$want'" }
+          $vline = "VERSION app=$app product=$product package_json=$pkgver expected=$want uninstaller=$uninst launch=$launch verdict=$verdict"
           Write-Host $vline
           $line = $line + "`n" + $vline
           $line | Set-Content "install-$app.txt"
