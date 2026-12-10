@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # The permissions as a person meets them: one dialog, for notifications, and nothing else.
 #
+
+# The gate exit codes come from one file, so this gate cannot invent its own number: 1 is a measured
+# failure, 3 is could-not-run. 2 is the argument-error convention and stays for a bad input.
+. "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../../tools/gate" 2>/dev/null && pwd)/verdict.sh" \
+  || { echo "FAIL: the gate exit-code convention (tools/gate/codes.json) could not be read, so this gate does not know what to exit with"; exit 1; }
 # The manifest says what the app may ask for; this says what it DOES ask for, on a fresh install, on
 # the image the gate runs. 1.12.8 asked for camera, microphone and location on first open and shipped
 # that way, and no check noticed because every check read the build log instead of the screen.
@@ -66,9 +71,7 @@ case "$seen" in
     echo "      dialog the person cannot act on is the thing this check exists to stop."
     exit 1 ;;
   unreadable:*)
-    echo "FAIL: a permission dialog was on screen but its words could not be read (${seen#unreadable:}),"
-    echo "      so nothing was compared - that is not a pass"
-    exit 2 ;;
+    gate_could_not_run "a permission dialog was on screen but its words could not be read (${seen#unreadable:}), so nothing was compared - that is not a pass" ;;
   *)
     echo "FAIL: the first dialog is not the notification one: $seen"
     exit 1 ;;
@@ -115,8 +118,7 @@ echo "asked once: no dialog on the next open"
 # And the manifest the app installed with, in its own words.
 req=$($ADB shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n '/requested permissions:/,/install permissions:/p' | grep -o "android\.permission\.[A-Z_]*" | sort -u)
 if [ -z "$req" ]; then
-  echo "FAIL: the installed app's requested permissions could not be read, so nothing was compared"
-  exit 2
+  gate_could_not_run "the installed app's requested permissions could not be read, so nothing was compared"
 fi
 echo "--- requested by the installed app:"
 printf '%s\n' "$req" | sed 's/^/    /'

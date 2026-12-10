@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # The APK's own manifest, against the permissions EON is allowed to declare.
 #
+
+# The gate exit codes come from one file, so this gate cannot invent its own number: 1 is a measured
+# failure, 3 is could-not-run. 2 is the argument-error convention and stays for a bad input.
+. "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../../tools/gate" 2>/dev/null && pwd)/verdict.sh" \
+  || { echo "FAIL: the gate exit-code convention (tools/gate/codes.json) could not be read, so this gate does not know what to exit with"; exit 1; }
 # This exists because two copies of the same app were allowed to exist: the source of record dropped
 # camera, microphone and location on 8 Dec (f29532a, "two permissions, not six"), and the tree the APK
 # actually builds from never received it, so 1.12.8 shipped asking for all six. A rule that lives in one
@@ -54,9 +59,8 @@ if [ -z "$ACTUAL" ]; then
   ACTUAL=$(printf '%s\n' "$RAW" | sed -n 's/.*uses-permission: *\(android\.permission\.[A-Z_]*\).*/\1/p' | sort -u)
 fi
 if [ -z "$ACTUAL" ]; then
-  echo "FAIL: the permission dump was empty, so nothing was compared - that is not a pass"
   printf '%s\n' "$RAW" | head -5
-  exit 2
+  gate_could_not_run "the permission dump was empty, so nothing was compared - that is not a pass"
 fi
 
 ALLOWED=$(printf '%s\n%s\n' $EXPECTED $MERGED | sed '/^$/d' | sort -u)
