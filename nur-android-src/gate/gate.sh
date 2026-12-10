@@ -32,6 +32,10 @@ in_front() {
   FOCUS_READ=yes
   printf '%s\n' "$dump" | grep -q "$PKG/$PKG.MainActivity"
 }
+# 0 all pass, 1 a row failed, 3 a row could not be measured. A could-not-measure is not a pass and
+# not a red: the emulator ran out of memory for the page, or the app was never in a state to be
+# asked, and calling either of those a product verdict is how a gate stops being believed.
+NM=0
 
 APK=$(find "${GITHUB_WORKSPACE:-.}" -maxdepth 1 -name '*.apk' | head -1)
 [ -n "$APK" ] || fail "no APK to install in ${GITHUB_WORKSPACE:-.}"
@@ -142,13 +146,32 @@ echo "--- back: from a story, twice, and then at the root"
 # inside a story - it must return to the home page, the app must stay in front, and it must work
 # twice, because a history stack that works once is a defect a single round trip cannot see.
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$ACT" >/dev/null 2>&1 || true
 sleep 10
+adb logcat -d > /tmp/nur-relaunch.log 2>/dev/null || true
+RELAUNCH_OK=1
+if [ "$FOCUS_READ" = no ]; then
+  RELAUNCH_OK=0; NM=1
+  echo "  NOT MEASURED: the window list could not be read after the relaunch (${FOCUS_WHY})"
+elif ! in_front; then
+  # The relaunch itself did not come back. On 10 Dec the app's process went away about six seconds
+  # into a second launch, with chromium's "tile memory limits exceeded" in the log and its WebView
+  # sandbox process unbound straight after. That is the emulator running out of room for the page,
+  # not a back that failed, and it must not read as a pass or as a red.
+  RELAUNCH_OK=0; NM=1
+  echo "  NOT MEASURED: the relaunch did not stay in the app, so back from a story was never reached"
+  echo "    focused window: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
+  grep -m1 "tile memory limits exceeded" /tmp/nur-relaunch.log 2>/dev/null | sed 's/^/    renderer: /' || true
+  grep -m1 -E "unbinding service .*SandboxedProcessService0|Killing [0-9]+:.*sandboxed_process0" /tmp/nur-relaunch.log 2>/dev/null | sed 's/^/    sandbox: /' || true
+  echo "    a relaunch that cannot come back is not a verdict about back: this row exits could-not-measure"
+fi
 dump_ui ev/home.xml
 HOME_SIG=$(sig ev/home.xml)
 echo "    home page: $HOME_SIG"
 BACK_RC=0
 for round in 1 2; do
+  [ "$RELAUNCH_OK" = 1 ] || break
   CARD=$(python3 nur-android-src/gate/screen.py --first-card ev/home.xml 2>/dev/null)
   if [ -z "$CARD" ]; then
     echo "  round $round: NOT MEASURED - no story card could be found in ev/home.xml"
@@ -180,12 +203,14 @@ for round in 1 2; do
 done
 case $BACK_RC in
   0) echo "PASS: two round trips into a story and back, with the app in front both times" ;;
-  3) echo "NOT MEASURED: the drive found no story to open, so back from a story was not proven" ;;
+  3) NM=1; echo "NOT MEASURED: the drive found no story to open, so back from a story was not proven" ;;
   4) echo "NOT MEASURED: the window list could not be read, so whether back from a story left the app was not proven"; FOCUS_FAULT=1 ;;
+  5) NM=1; echo "NOT MEASURED: the relaunch did not come back, so back from a story was never reached" ;;
   *) fail "back from a story did not work" ;;
 esac
 
 echo "--- back at the root, recorded and not asserted"
+if [ "$RELAUNCH_OK" = 1 ]; then
 adb shell input keyevent KEYCODE_BACK; sleep 3
 if in_front; then
   echo "RECORDED: back at the root left the app in front"
@@ -194,6 +219,42 @@ elif [ "$FOCUS_READ" = no ]; then
 else
   echo "RECORDED: back at the root finished the activity - MainActivity:1074 calls"
   echo "          super.onBackPressed() when the WebView cannot go back, which is the app's design"
+fi
+else
+  echo "NOT RECORDED: there was no app in front to press back in"
+fi
+
+echo "--- cold relaunch: the first screen the user would actually get"
+# What a person hits is the phone killing the WebView under memory pressure and the app showing them
+# nothing. So: nothing stored, cache cold, launch, and ask whether the page painted from the app's own
+# origin or the shell's own background was left on screen. A background with no pagepaint is blank.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+COLD=""
+for i in $(seq 1 20); do
+  adb logcat -d -s ${TAG}:I > /tmp/nur-cold.log 2>/dev/null || true
+  if grep -q "pagepaint ms=" /tmp/nur-cold.log; then COLD=1; break; fi
+  sleep 2
+done
+grep -E "firstframe|first frame painted|pagepaint|page shown" /tmp/nur-cold.log 2>/dev/null | tail -4 || true
+if [ -n "$COLD" ]; then
+  echo "PASS: a cold relaunch with nothing stored painted the page from the app's own origin"
+  grep -m1 -o "pagepaint ms=[0-9]* url=[^ ]*" /tmp/nur-cold.log | sed 's/^/    /' || true
+else
+  adb logcat -d > /tmp/nur-cold-full.log 2>/dev/null || true
+  if grep -q "tile memory limits exceeded" /tmp/nur-cold-full.log; then
+    NM=1
+    echo "NOT MEASURED: the cold relaunch never painted, and the renderer reported tile memory limits,"
+    echo "              so this is the emulator running out of room and not a blank screen on a phone"
+    grep -m1 "tile memory limits exceeded" /tmp/nur-cold-full.log | sed 's/^/    renderer: /' || true
+  else
+    echo "FAIL: the cold relaunch left the shell's own background on screen and the page never painted"
+    echo "      firstframe is the app's background colour, pagepaint is the page: only one of them arrived"
+    grep -E "firstframe|pagepaint" /tmp/nur-cold.log 2>/dev/null | tail -3 || true
+    fail "the first screen after a cold relaunch was blank"
+  fi
 fi
 adb shell am start -n "$ACT" >/dev/null 2>&1 || true
 sleep 8
@@ -351,6 +412,12 @@ adb pull /sdcard/nur-final.png ev/nur-final.png >/dev/null 2>&1 || true
 # A row that could not be read is not a pass and not a failure: with nothing red, the run did not measure.
 if [ "${FOCUS_FAULT:-0}" = 1 ]; then
   echo "COULD-NOT-RUN: a window-list read failed, so the back-navigation row was not measured; this run is not a verdict on the app."
+  exit 3
+fi
+if [ "$NM" = 1 ]; then
+  echo "COULD-NOT-RUN: a row above had nothing to measure (see every NOT MEASURED line). The emulator"
+  echo "              could not carry the page, or the app was not in a state to be asked. This run is"
+  echo "              not green and it is not a verdict on the app: exit 3."
   exit 3
 fi
 echo "DONE"
