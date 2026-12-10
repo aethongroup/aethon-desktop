@@ -76,7 +76,9 @@ rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p
 # trusts the manifest then packages a shell that dies at require. So every file the manifest names must
 # be in the tarball, checked here rather than discovered by a blank window.
 _missing=""
-for _f in $(jq -r '.desktop_files | keys[]' /tmp/manifest.json); do
+# jq on Windows writes CRLF, and a path with a trailing carriage return is not a path: every key
+# read that way looked missing while the extraction held every one of them (run 48573182999).
+for _f in $(jq -r '.desktop_files | keys[]' /tmp/manifest.json | tr -d '\r'); do
   [ -e "/tmp/p/$_f" ] || _missing="$_missing $_f"
 done
 test -z "$_missing" || { echo "FAIL: the payload manifest names files the desktop tarball does not carry:$_missing";
@@ -110,7 +112,7 @@ cp /tmp/p/main.js work/main.js && cp /tmp/p/preload.js work/preload.js
 # the "no app window" both Windows runs stalled on (48567417819, 48568482325) and 48569826387 named.
 cp /tmp/p/agent-client.js work/agent-client.js || { echo "FAIL: the payload carries no agent-client.js, so the shell would require a file that is not there"; exit 1; }
 _got_work_agent_client_js="$(sha256sum work/agent-client.js | cut -d' ' -f1 || true)"
-_want_work_agent_client_js="$(jq -r '.desktop_files["agent-client.js"] // empty' /tmp/manifest.json)"
+_want_work_agent_client_js="$(jq -r '.desktop_files["agent-client.js"] // empty' /tmp/manifest.json | tr -d '\r')"
 [ -n "$_got_work_agent_client_js" ] || { echo "FAIL: nothing was compared: work/agent-client.js gave no hash"; exit 1; }
 [ -n "$_want_work_agent_client_js" ] || { echo "FAIL: the manifest carries no hash for agent-client.js"; exit 1; }
 test "$_got_work_agent_client_js" = "$_want_work_agent_client_js" || { echo "FAIL: work/agent-client.js is not the payload's agent-client.js"; exit 1; }
