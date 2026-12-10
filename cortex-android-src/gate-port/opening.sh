@@ -9,6 +9,10 @@
 # API 30 and photographs the cold start, so "the starting window is the
 # drawable" is a picture rather than a claim.
 set -u
+# No instrument, no verdict: this gate reads the launch off a device, so without adb it has measured
+# nothing. It used to go straight to `adb shell` and fail as whatever the shell said.
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb \
+  || { echo "COULD-NOT-RUN: no adb here, so the cold start was not recorded and the opening screen was not measured"; exit 3; }
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
 # The ported gate kept the Al-Mahdi package here, so anything that used this default measured the wrong app.
