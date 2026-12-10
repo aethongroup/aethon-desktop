@@ -88,7 +88,14 @@ verify() { # tag repo asset dir sidecar
   local sc="${sidecar:-$asset.sha256}"
   gh release download "$tag" --repo "$repo" --pattern "$sc" --dir "$dir" --clobber >/dev/null 2>&1 \
     || couldnot "the release carries no $sc, so the asset has nothing to be checked against"
-  want=$(cut -d' ' -f1 "$dir/$sc" | head -1)
+  # The first line of a sidecar is not always a hash: desktop-release.yml opens the Windows sidecar with
+  # "# built on <image>/<build> at commit <sha>", and on 10 Dec a reader that took the first line's first
+  # field read "#" and refused a release whose bytes were right. A sidecar is a list of hashes; the first
+  # one in it is the hash. Blank lines and lines starting with # are not entries.
+  want=$(awk '$1 ~ /^[0-9a-fA-F]{64}$/ {print $1; exit}' "$dir/$sc")
+  if [ -z "$want" ]; then
+    couldnot "$sc carries no hash line, so the asset has nothing to be checked against"
+  fi
   if [ "$got" != "$want" ]; then
     fail "the asset's bytes are $got and the release's own checksum says $want"
   else
@@ -176,6 +183,15 @@ STUBEOF
   printf '%s' "{\"object\":{\"type\":\"commit\",\"sha\":\"$C\"}}" > "$FIX/annotated.json"
   rc=$(run lucid-android-v1.10.2); [ "$rc" = 0 ] || { echo "FAIL an annotated tag must peel to its commit and pass -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
 
+  # The Windows sidecar opens with a comment line. The same release must still pass, and a sidecar with
+  # a header and no hash line must be COULD-NOT-LOOK rather than a mismatch.
+  setup "$C" 1.10.2 "{\"object\":{\"type\":\"commit\",\"sha\":\"$C\"}}"
+  { echo "# built on win22/20261207.389.1 at commit $C"; cat "$FIX/LUCID-1.10.2-release.apk.sha256"; } > "$FIX/h.sha256"
+  mv "$FIX/h.sha256" "$FIX/LUCID-1.10.2-release.apk.sha256"
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 0 ] || { echo "FAIL a sidecar with a '# built on' header must still pass -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  printf '# built on win22/20261207.389.1 at commit %s\n' "$C" > "$FIX/LUCID-1.10.2-release.apk.sha256"
+  rc=$(run lucid-android-v1.10.2); [ "$rc" = 3 ] || { echo "FAIL a sidecar with no hash line must be COULD-NOT-LOOK, not a mismatch -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+
   setup "$C" 1.9.99 "{\"object\":{\"type\":\"commit\",\"sha\":\"$C\"}}"
   rc=$(run lucid-android-v1.10.2); [ "$rc" = 1 ] || { echo "FAIL a tag whose version differs from the APK must refuse -> $rc"; failed=$((failed+1)); }
   grep -q 'carries version 1.10.2 and the APK inside it says 1.9.99' /tmp/vre.out || { echo "FAIL the version refusal names both"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
@@ -198,7 +214,7 @@ STUBEOF
 
   rm -rf "$STUB" "$FIX"
   if [ "$failed" -gt 0 ]; then echo "selftest FAILED: $failed case(s)"; exit 1; fi
-  echo "selftest passed: agreeing release passes (plain and annotated tag); another commit, another version and wrong bytes refuse and name both values; no checksum and an unreadable release are COULD-NOT-LOOK"
+  echo "selftest passed: agreeing release passes (plain and annotated tag); a sidecar opening with a \"# built on\" header still passes and one with no hash line is COULD-NOT-LOOK; another commit, another version and wrong bytes refuse and name both values; no checksum and an unreadable release are COULD-NOT-LOOK"
   exit 0
 fi
 

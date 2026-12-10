@@ -92,8 +92,16 @@ jobs:
           set -euo pipefail
           NAME="${{ inputs.source_artifact }}"
           if [ -z "$NAME" ]; then
+            # Take the artifact that holds an APK, not the first artifact on the run. Run 48579307522
+            # carries two - nur-evidence and nur-android-1.0.6-release - and picking .[0] took the
+            # evidence, so the gate failed before installing anything ("the artifact holds no .apk")
+            # and said nothing about the build. A run's artifact list is not a shape to assume.
             NAME=$(gh api "repos/${{ github.repository }}/actions/runs/${{ inputs.source_run_id }}/artifacts" \
-              --jq '[.artifacts[] | select(.expired|not)] | .[0].name')
+              --jq '[.artifacts[] | select(.expired|not) | select(.name | test("apk|android|release"; "i"))] | .[0].name')
+            if [ -z "$NAME" ]; then
+              NAME=$(gh api "repos/${{ github.repository }}/actions/runs/${{ inputs.source_run_id }}/artifacts" \
+                --jq '[.artifacts[] | select(.expired|not)] | .[0].name')
+            fi
           fi
           echo "artifact from run ${{ inputs.source_run_id }}: $NAME"
           gh run download "${{ inputs.source_run_id }}" -R "${{ github.repository }}" -n "$NAME" -D /tmp/from-run
