@@ -1,0 +1,40 @@
+name: LUCID uninstall footprint
+# Measures what uninstalling leaves behind on a clean windows-2025 runner: files, shortcuts, services,
+# scheduled tasks, autostart entries, uninstall registry entries, running processes. Installs an artifact
+# of a build run (nothing is published), launches it for 15 s, runs the uninstaller and diffs the machine.
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: 'Run id of a lucid-build-win run whose artifact holds the installer'
+        required: true
+        type: string
+      artifact_name:
+        description: 'Artifact name'
+        required: false
+        default: 'lucid-198-win'
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  footprint:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the installer from the run's artifact
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path installer | Out-Null
+          gh run download ${{ inputs.artifact_run_id }} --repo "$env:GITHUB_REPOSITORY" --name "${{ inputs.artifact_name }}" --dir installer
+          $f = Get-ChildItem installer -Recurse -Filter *.exe | Where-Object { $_.Name -notmatch '^Uninstall' -and $_.Name -match 'Setup' } | Select-Object -First 1
+          if (-not $f) { Write-Host "COULD NOT MEASURE: no setup exe in the artifact"; exit 3 }
+          Write-Host "installer: $($f.Name) $($f.Length) bytes sha256 $((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())"
+          "INSTALLER_PATH=$($f.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Install, launch, uninstall, diff
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/release/uninstall-footprint.ps1 -Installer $env:INSTALLER_PATH
