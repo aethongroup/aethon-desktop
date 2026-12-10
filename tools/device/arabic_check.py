@@ -287,6 +287,31 @@ def surface_settled(ws, tries=8, wait=2.0):
     return last
 
 
+def launch_in_lang(lang):
+    """Start the app, put its saved choice in `lang` with the app's own setter, then cold-start it.
+
+    The switch test leaves the app's saved choice on fr. Clearing the key from the socket did not move it,
+    and setting it back only if the app happened to be running failed twice: launch 2 came back unsettled,
+    nothing was running for launch 3, and the second starting state came up fr with saved='fr' again. This
+    starts the app first, so there is always a page to set the language on, and the cold start after it is
+    the state that gets measured.
+    """
+    sh('adb shell am start -n %s' % ACT)
+    time.sleep(3)
+    p = pid_of()
+    if not p:
+        print('launch in %s: the app did not come up, so its saved language was not set' % lang)
+        return None, None
+    ws = connect(p)
+    if not ws:
+        print('launch in %s: no devtools socket answered, so its saved language was not set' % lang)
+        return launch()
+    print('launch in %s: the app was set to %s -> %s' % (lang, lang, ev(ws, SET_LANG_JS % lang)))
+    time.sleep(1.5)
+    ws.close()
+    return launch()
+
+
 def launch(clear_saved=False):
     """Cold start, then read the page once it has settled."""
     if clear_saved:
@@ -513,23 +538,7 @@ def main():
     # with the app's own data behind it. Two runs of this gate already disagreed on the surface, 104 lines
     # against 97, and the larger one was the defect. A verdict is only worth something if it is the same
     # verdict, on the same surface, from both states - so both counts print and a disagreement is a red.
-    # The switch test leaves the app's own saved choice on fr, and clearing the key from the socket did
-    # not move it: two runs came up fr on launch 3 with saved='fr' after the removal reported nothing. So
-    # the app's own setter puts it back - the same setLang(x, true) the switch test used, which provably
-    # persists, since launch 2 read saved='fr' back off it.
-    p3 = pid_of()
-    if p3:
-        wsc = connect(p3)
-        if wsc:
-            print('launch 3: setting the app back to %s before the cold start -> %s'
-                  % (EXPECT_LANG, ev(wsc, SET_LANG_JS % EXPECT_LANG)))
-            time.sleep(1.5)
-            wsc.close()
-        else:
-            print('launch 3: no devtools socket answered, so the app was not set back to %s' % EXPECT_LANG)
-    else:
-        print('launch 3: nothing was running, so the app was not set back to %s' % EXPECT_LANG)
-    st3, ws3 = launch()
+    st3, ws3 = launch_in_lang(EXPECT_LANG)
     surf3, lines3 = {}, []
     if ws3:
         try:
