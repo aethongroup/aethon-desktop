@@ -389,6 +389,14 @@ try {
   $deadline = (Get-Date).AddSeconds(45)
   while ((Get-Date) -lt $deadline -and -not (Get-Process -Id $app.Id -ErrorAction SilentlyContinue)) { Start-Sleep -Milliseconds 500 }
 
+  # Which pipe, and which process on each end. An app that opens one pipe while the harness connects to
+  # another - same name in a different session, or a second instance left running from the previous run -
+  # looks exactly like an app that does not read, so that possibility is named here rather than assumed
+  # away: on 2026-12-10 every write blocked and this is the cheapest way to exclude the wrong-pipe case.
+  $others = @(Get-Process -Name 'LUCID Island' -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $app.Id })
+  $otherIds = if ($others.Count -gt 0) { ($others | ForEach-Object { $_.Id }) -join ',' } else { 'none' }
+  Write-Host ("[pipe] harness pid {0} connecting to \\.\pipe\{1}; app pid {2}; other 'LUCID Island' processes running: {3}" -f $PID, $pipeName, $app.Id, $otherIds)
+
   $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut)
   $client.Connect(20000)
   $reader = New-Object LinePump($client)
@@ -408,7 +416,8 @@ try {
   }
   $handshakeMs = [int]((Get-Date) - $t0).TotalMilliseconds
   if ($hello -and $hello.app -eq 'lucid-island' -and $hello.v -eq 1 -and $hello.caps -contains 'media') {
-    Add-Check 'pipe.handshake' 'pass' ("app={0} version={1} caps={2} in {3}ms" -f $hello.app, $hello.version, ($hello.caps -join ','), $handshakeMs) ''
+    $appSays = if ($hello.pid) { " the app reports pid $($hello.pid)" } else { '' }
+    Add-Check 'pipe.handshake' 'pass' ("app={0} version={1} caps={2} in {3}ms; harness pid {4}, app pid {5}, others {6}.{7}" -f $hello.app, $hello.version, ($hello.caps -join ','), $handshakeMs, $PID, $app.Id, $otherIds, $appSays) ''
   } else {
     Add-Check 'pipe.handshake' 'fail' "no handshake object on \\\\.\\pipe\\$pipeName within 5s" ''
   }
