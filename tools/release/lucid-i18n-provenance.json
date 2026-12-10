@@ -258,6 +258,60 @@
    "model": "llama",
    "at": "2026-12-10",
    "added": true
+  },
+  "Bouncing dots": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
+   "at": "2026-12-10"
+  },
+  "Attach file": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
+   "at": "2026-12-10"
+  },
+  "Your key from perplexity.ai. Answers with sources.": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
+   "at": "2026-12-10"
+  },
+  "Free + Gemini/Groq": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
+   "at": "2026-12-10"
+  },
+  "Voice + calls": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
+   "at": "2026-12-10"
+  },
+  "Needs a key from Settings": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
+   "at": "2026-12-10"
+  },
+  "Paste key here": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
+   "at": "2026-12-10"
+  },
+  "Building your site…": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
+   "at": "2026-12-10"
+  },
+  "Restore backup": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
+   "at": "2026-12-10"
   }
  },
  "ug-CN": {
@@ -374,6 +428,18 @@
    "route": "instruct",
    "model": "llama",
    "at": "2026-12-10"
+  },
+  "UNAVAILABLE": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: model_error",
+   "failure": "model_error",
+   "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: model_error",
+   "failure": "model_error",
+   "at": "2026-12-10"
   }
  },
  "he-IL": {
@@ -387,6 +453,12 @@
    "source": "machine",
    "route": "m2m",
    "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
    "at": "2026-12-10"
   }
  },
@@ -417,6 +489,12 @@
    "source": "machine",
    "route": "instruct",
    "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
    "at": "2026-12-10"
   }
  },
@@ -452,6 +530,12 @@
    "route": "instruct",
    "model": "llama",
    "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
+   "at": "2026-12-10"
   }
  },
  "ml-IN": {
@@ -465,6 +549,12 @@
    "source": "machine",
    "route": "instruct",
    "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
    "at": "2026-12-10"
   }
  },
@@ -504,6 +594,18 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "Code Canvas": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
+   "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
+   "at": "2026-12-10"
   }
  },
  "lo-LA": {
@@ -518,6 +620,12 @@
    "route": "instruct",
    "model": "llama",
    "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
+   "at": "2026-12-10"
   }
  },
  "mn-MN": {
@@ -531,6 +639,12 @@
    "source": "machine",
    "route": "m2m",
    "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
    "at": "2026-12-10"
   }
  },
@@ -566,6 +680,12 @@
    "route": "instruct",
    "model": "llama",
    "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
+   "at": "2026-12-10"
   }
  },
  "sr-RS": {
@@ -580,6 +700,12 @@
    "route": "m2m",
    "model": "m2m100",
    "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
+   "at": "2026-12-10"
   }
  },
  "mk-MK": {
@@ -593,6 +719,12 @@
    "source": "machine",
    "route": "m2m",
    "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
    "at": "2026-12-10"
   }
  },
@@ -619,6 +751,30 @@
    "source": "machine",
    "route": "instruct",
    "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Model": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: model_error",
+   "failure": "model_error",
+   "at": "2026-12-10"
+  },
+  "Code Canvas": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: model_error",
+   "failure": "model_error",
+   "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: model_error",
+   "failure": "model_error",
+   "at": "2026-12-10"
+  },
+  "Mini games": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: model_error",
+   "failure": "model_error",
    "at": "2026-12-10"
   }
  },
@@ -776,6 +932,12 @@
    "route": "instruct",
    "model": "llama",
    "at": "2026-12-10"
+  },
+  "Code Canvas": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
+   "at": "2026-12-10"
   }
  },
  "uk-UA": {
@@ -791,6 +953,12 @@
    "source": "machine",
    "route": "instruct",
    "model": "llama",
+   "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
    "at": "2026-12-10"
   }
  },
@@ -838,6 +1006,12 @@
    "route": "instruct",
    "model": "llama",
    "at": "2026-12-10"
+  },
+  "Smart XO": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: model_error",
+   "failure": "model_error",
+   "at": "2026-12-10"
   }
  },
  "ar": {
@@ -845,6 +1019,14 @@
    "source": "machine",
    "route": "instruct",
    "model": "llama",
+   "at": "2026-12-10"
+  }
+ },
+ "ta-IN": {
+  "Code Canvas": {
+   "source": "fallback",
+   "reason": "the translation route refused this string on both routes: untranslated_fragment",
+   "failure": "untranslated_fragment",
    "at": "2026-12-10"
   }
  }
