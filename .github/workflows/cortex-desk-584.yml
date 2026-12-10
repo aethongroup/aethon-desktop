@@ -64,7 +64,12 @@ jobs:
           # name, because the desktop shell loads it and the web does not). The service-worker stamp
           # rides along with sw.js, so it can never be a hardcoded date again.
           set -o pipefail
-          node tools/release/mirror-live.mjs --base https://cortex-datum.pages.dev --into cortex/desk-src/app 2>&1 | tee mirror.log
+          # i18n-origin.json is allowed by name: it is the provenance file the i18n tooling reads at this
+          # path (tools/release/i18n_coverage.mjs, i18n_product_gate.mjs, i18n_split_report.mjs), so it
+          # ships in the package while the site does not serve it. Measured 2026-12-10: the mirror failed
+          # on it as "a file the site does not serve", which was true and was not a defect in the site.
+          node tools/release/mirror-live.mjs --base https://cortex-datum.pages.dev --into cortex/desk-src/app \
+            --allow-extra aethon-auth.js,i18n-origin.json 2>&1 | tee mirror.log
           cat web-taken.txt
           # The stamp the package actually took. Published with the release so the packaged build and
           # the live build can be compared by anyone, without reading a log that expires.
