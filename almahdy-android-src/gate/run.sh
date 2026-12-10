@@ -50,6 +50,36 @@ in_front() {
   grep -q "$PKG/$PKG.MainActivity" /tmp/almahdy-window.txt
 }
 
+# One read of the device is a sample, not the state. The same dump read twice a moment apart can
+# describe two different windows, and a row that judges the first one is describing something that has
+# already gone - which is how the back row once judged a stale pid. So a device read here goes through
+# settled_read: it reads until two readings in a row agree, prints every reading with its number and
+# says which pair it judged, and when nothing agrees it prints that and returns 1 rather than handing
+# back the last sample as though it were the state.
+settled_read() {  # settled_read <tries> <command...> - the first reading that agrees with the one before it
+  local tries=$1
+  shift
+  local prev="" cur="" i=0
+  while [ "$i" -lt "$tries" ]; do
+    i=$((i + 1))
+    cur=$("$@" 2>/dev/null | tr -d '\r' || true)
+    echo "settled read $i of $tries: ${cur:-<empty>}" >&2
+    if [ "$i" -gt 1 ] && [ "$cur" = "$prev" ]; then
+      echo "settled read: readings $((i - 1)) and $i agree, and the pair is what was judged" >&2
+      printf '%s\n' "$cur"
+      return 0
+    fi
+    prev=$cur
+    sleep 1
+  done
+  echo "settled read: no two of $tries readings agreed, so nothing here is the state" >&2
+  printf '%s\n' "$cur"
+  return 1
+}
+settled_grants() { settled_read 3 adb shell dumpsys package "$PKG"; }
+settled_pid() { settled_read 3 adb shell pidof "$PKG"; }
+settled_screen() { settled_read 3 adb shell wm size; }
+
 # The capture loop is a load, not the app. An ANR raised while the strip's 40 screencaps were
 # saturating this emulator is named and printed, but it does not fail the run: run 48289152022 raised
 # one at 11:17:57 with firstframe 881 ms and a 1000 ms task that took 7972 ms, and the very next
@@ -692,7 +722,8 @@ for i in $(seq 1 30); do
     python3 almahdy-android-src/gate/tap.py 'While using the app|Allow|السماح|أثناء استخدام التطبيق' || true
   fi
   sleep 2
-  GRANTS=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -E 'android\.permission\.(CAMERA|RECORD_AUDIO): granted=true' || true)
+  GRANT_DUMP=$(settled_grants || true)
+  GRANTS=$(printf '%s\n' "$GRANT_DUMP" | grep -E 'android\.permission\.(CAMERA|RECORD_AUDIO): granted=true' || true)
   if echo "$GRANTS" | grep -q 'CAMERA: granted=true' && echo "$GRANTS" | grep -q 'RECORD_AUDIO: granted=true'; then
     GRANTED=yes
     break
@@ -1121,7 +1152,7 @@ esac
 # What the burst found when it looked at SurfaceFlinger's layer list, and how long after the app asked
 # for its reveal it looked. That is a bound on the system's own transition, and on this machine it is
 # the only thing that can be said about it.
-BURST_COST=$(sed -n 's/^burst: screencap costs \(.*\) here, so .*/\1/p' /tmp/fadeburst.txt 2>/dev/null | tail -1 || true)
+BURST_COST=$(sed -n 's/^burst: [a-z]* costs \([^ ]*\) here, so .*/\1/p' /tmp/fadeburst.txt 2>/dev/null | tail -1 || true)
 SF_CHECK_MS=$(sed -n 's/^fadeburst: the splash check ran \([0-9][0-9]*\) ms after.*/\1/p' /tmp/fadeburst.txt 2>/dev/null | tail -1 || true)
 SF_LAYER=$(sed -n 's/^fadeburst: splash layer at [0-9][0-9]* ms: \(.*\)$/\1/p' /tmp/fadeburst.txt 2>/dev/null | tail -1 || true)
 echo "--- the splash layer, as SurfaceFlinger saw it"
@@ -1402,7 +1433,8 @@ echo "--- back button proof"
 # inset lines out of it, and clearing it made that check fail on a correct app.
 # Staleness is handled by pinning both waits to the pid that is running now.
 adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true
-PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+PID_DUMP=$(settled_pid || true)
+PID=$(printf '%s\n' "$PID_DUMP" | awk '{print $1}')
 echo "the app's pid for the back proof: ${PID:-unknown}"
 for i in $(seq 1 15); do
   adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log.txt 2>/dev/null || true
@@ -1737,7 +1769,8 @@ fi
 echo "--- safe area proof"
 # `wm size` prints the physical line and, once an override is set above, a
 # second line. Take the last size on screen, or the arithmetic below breaks.
-SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1 || true)
+SIZE_DUMP=$(settled_screen || true)
+SIZE=$(printf '%s\n' "$SIZE_DUMP" | grep -oE '[0-9]+x[0-9]+' | tail -1 || true)
 W=${SIZE%x*}; H=${SIZE#*x}
 echo "screen: ${W}x${H}"
 # The list prints "[x] package.name". The name is the second field, and the
