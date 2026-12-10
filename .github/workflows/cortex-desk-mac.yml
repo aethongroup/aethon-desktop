@@ -51,7 +51,6 @@ jobs:
       ORDERED_PAYLOAD: ${{ inputs.payload }}
       PUBLISH: ${{ inputs.publish }}
       REPLACE_PUBLISHED: ${{ inputs.replace_published }}
-      SITE: https://cortex-datum.pages.dev
       # Unsigned on purpose: no certificates yet, so electron-builder must not go looking for one.
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
@@ -87,6 +86,8 @@ jobs:
           gh release download "$PT" --repo "$GITHUB_REPOSITORY" --pattern "$MANIFEST" -D /tmp/pl --clobber
           PV=$(jq -r .version "/tmp/pl/$MANIFEST")
           PB=$(jq -r .web_build "/tmp/pl/$MANIFEST")
+          SITE=$(node -p "require('./tools/release/products.json').cortex.site")
+          test -n "$SITE" || { echo "FAIL: products.json declares no site for cortex, so there is nothing to compare the payload with"; exit 1; }
           LIVE=$(curl -sS "$SITE/version.json" | jq -r .build 2>/dev/null || echo '')
           echo "payload $PT: version $PV, web build $PB | $SITE serves ${LIVE:-nothing}"
           test -n "$PB" -a "$PB" != "null" || { echo "FAIL: $PT carries no web build id, so there is nothing to compare with the site"; exit 1; }
