@@ -158,20 +158,24 @@ Inert unless the launch intent carries them. They exist so the migration can be 
 
 Proven, by reading the code against the gate: the three log strings the gate greps are emitted by this wrapper, and the extras it launches with are implemented. Nothing in the wrapper's strings can make the gate fail.
 
-Not proven: a device run. The origin-migration gate has run three times and failed every time (8 Dec 08:54Z, 8 Dec 09:40Z, 9 Dec 14:40Z), the last at its step "Install, migrate, read back", with the published-APK update step skipped. Its logs need admin rights to read, so which assertion failed is unmeasured.
+Measured on a device, 10 December, from the gate's own artifact: the migration runs and carries the storage. `storage migrated keys=16937` is line 12246 of `mig-migrate.txt`, logged at 14:42:35.875 on the first launch: 16,937 keys written into the https origin.
 
-Not shipped: no ORION Android APK has been built since 0.5.1 (build 2026-12-08T01:19Z, published 01:27Z). This code landed at 08:33Z the same day. Every ORION Android build since has failed at "Install, open and prove the landscape desktop layout on an emulator", so this change has never been in a user's hands.
+The gate still reported NOT MEASURED, and the reason is a wait, not the migration. The line it wants next, `storage readback ... appassets`, lands at 14:44:26.250 on the second launch; the gate stopped listening at 14:44:14, twelve seconds earlier. The first launch is slow because the splash releases at 2.5 s with the migration still running, so the readback arrives on the next launch, well after the default per-line wait has given up. The readback exists and is in the artifact. Widening that wait is the APK lane's change.
 
-**Open hypothesis.** `onPageCommitVisible` can fire before the document's JavaScript context exists, and an `evaluateJavascript` dropped at that moment would leave no `storage migrated keys=` line at all, which is exactly how the gate reports a failure. If that is the cause, the fix is to wait for the document's context rather than for the page's visibility: a change to when the callback runs, not a redesign of the migration.
+The update path (section B of the gate) has not been measured at all, because no published APK was given to that run.
+
+Not shipped: no ORION Android APK has been built since 0.5.1 (build 2026-12-08T01:19Z, published 01:27Z). This code landed at 08:33Z the same day. The ORION Android builds since have failed at the emulator step, which the APK lane has since traced to harness geometry rather than to this wrapper, so this change has still never been in a user's hands.
+
+An earlier version of this document carried a hypothesis that `onPageCommitVisible` was firing before the document's JavaScript context existed and dropping the write. The artifact above disproves it: the write ran. Nothing about when the callback fires needs to change.
 
 ## How to verify on a device
 
-1. Install the new APK over a build that has been used, then launch. Expect, in order: `old origin read, moving the shell to https://appassets.androidplatform.net`, then `storage migrated keys=N` with N > 0, then a `storage readback` on the https origin.
+1. Install the new APK over a build that has been used, then launch. Expect `old origin read, moving the shell to https://appassets.androidplatform.net`, then `storage migrated keys=N` with N > 0. On the emulator this took until 14:42:35 on the first launch and the readback did not appear until the second launch at 14:44:26, so anything watching for the readback needs a wait longer than the 90 s default.
 2. The language, the theme and every saved setting are still there. That is the whole point: an update that empties someone's settings is worse than the bug it fixes.
 3. Second launch: no migration lines at all, only the readback. That is `httpsMigrated` working.
 4. Trigger a capture in the shell. A permission sheet must appear. Before this change, none did.
 5. `adb shell am start -n com.aethon.orion/.MainActivity --ez aethon_console_probe true` and confirm `console-gate probe: this line came from the page` reaches logcat.
-6. The gate, once an APK exists: dispatch `android-migration-gate.yml` against that build's artifact with `old_release_tag=orion-android-v0.5.1`, so its section B measures a real update rather than a fresh install.
+6. The gate, once an APK exists: dispatch `android-migration-gate.yml` against that build's artifact with `old_release_tag=orion-android-v0.5.1`, so its section B measures a real update rather than a fresh install. Give the readback wait more than the default 90 s, or the run will report NOT MEASURED on a migration that worked.
 
 ---
 
