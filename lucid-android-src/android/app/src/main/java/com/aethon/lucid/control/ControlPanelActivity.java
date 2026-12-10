@@ -56,6 +56,46 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         ControlEngine.get(this).setListener(this);
         render(ControlEngine.get(this).state());
         refreshPermissionUi();
+        handleRequest(savedInstanceState);
+    }
+
+    /* A request from the page, which is the chat's recognised sentence. Read only on a fresh create: a
+       rotation is not a new request. An unknown task starts nothing and says so on the screen, because
+       the page must not be able to name an action this build does not have. */
+    private void handleRequest(Bundle savedInstanceState) {
+        if (savedInstanceState != null) return;
+        Intent in = getIntent();
+        if (in == null) return;
+        String task = in.getStringExtra("control_task");
+        if (task == null) return;
+        boolean auto = in.getBooleanExtra("control_autostart", false);
+        if (task.length() == 0) {
+            Log.i(TAG, "control panel opened from the door, nothing armed");
+            return;
+        }
+        if (!"wifi-on".equals(task)) {
+            status.setText("LUCID has no task for that request, so nothing was started.");
+            Log.i(TAG, "control request refused task=" + task);
+            return;
+        }
+        boolean on = LucidControlService.isOn() || LucidControlService.enabledInSystem(this);
+        Log.i(TAG, "control request task=" + task + " autostart=" + auto + " service_on=" + on);
+        if (!auto) {
+            status.setText("The Wi-Fi task is ready. Press Start.");
+            return;
+        }
+        if (!on) {
+            /* The setup block is already on the screen with the one line and the exact Settings page,
+               so nothing is hidden: the task waits for him to turn phone control on. */
+            status.setText("The Wi-Fi task is ready, but phone control is off. Turn it on below, then press Start.");
+            return;
+        }
+        if (ControlEngine.get(this).isRunning()) {
+            status.setText("A task is already running. Stop it before starting another.");
+            return;
+        }
+        /* Posted, not called here: finish() from inside onCreate leaves the window half-built. */
+        ui.post(new Runnable() { @Override public void run() { startTaskAndLeave(); } });
     }
 
     @Override

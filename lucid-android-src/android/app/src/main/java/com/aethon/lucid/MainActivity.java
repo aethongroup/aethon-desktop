@@ -396,6 +396,27 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception e) { Log.w(TAG, "export failed " + e); }
         }
 
+        /* The chat's recognised device request opens the phone-control panel with the task armed. The
+           page names a task and whether it may start by itself; the panel decides whether that task
+           exists, so a name this build does not have starts nothing and says so. Nothing here starts a
+           task directly: every task still goes through the panel's own Start path, which is the path
+           the gate has driven. */
+        @android.webkit.JavascriptInterface
+        public void openControlPanel(final String task, final boolean autostart) {
+            runOnUiThread(() -> {
+                try {
+                    android.content.Intent i = new android.content.Intent(MainActivity.this,
+                            com.aethon.lucid.control.ControlPanelActivity.class);
+                    i.putExtra("control_task", task == null ? "" : task);
+                    i.putExtra("control_autostart", autostart);
+                    startActivity(i);
+                    Log.i(TAG, "control panel opened from the page task=" + task + " autostart=" + autostart);
+                } catch (Throwable t) {
+                    Log.w(TAG, "control panel did not open from the page: " + t);
+                }
+            });
+        }
+
         /* Printing, which the page does by opening a blank window and calling print() - something a
            WebView never does, so the chat print button was dead in the app. The finished HTML is
            loaded into an off-screen WebView and handed to Android's print framework, which is the

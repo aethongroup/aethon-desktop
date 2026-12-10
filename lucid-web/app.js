@@ -1347,6 +1347,12 @@ async function sendMessage(text, attachments) {
   text = (text || '').trim();
   if (!text && (!attachments || !attachments.length)) return;
 
+  /* A sentence that asks the phone to do something is answered by the phone, not by the model. The
+     reader gives three answers and only one of them acts: the one task there is, a refusal in words,
+     or "not a device request", which goes on to the model as usual. The model never sees a device
+     order, so it can never answer one with something that sounds like it happened. */
+  const devAsk = (!(attachments && attachments.length) && window.LucidControl) ? window.LucidControl.classify(text) : null;
+
   const wantWeb = S.web || /^\/(search|web)\s/i.test(text) || WEB_NL.test(text);
   const userMsg = { id: uid(), role: 'user', content: text, time: nowTime(), ts: Date.now(), attachments: attachments || [] };
   c.messages.push(userMsg);
@@ -1354,6 +1360,14 @@ async function sendMessage(text, attachments) {
   c.draft = ''; saveDraft(c.id, ''); c.updatedAt = Date.now();
   $('#input').value = ''; $('#composer').classList.remove('has-text'); attachments = []; renderAttachments();
   autosize(); updateTokenEst(); save(); renderAll();
+
+  if (devAsk && devAsk.kind !== 'chat') {
+    const dev = window.LucidControl.run(text) || { kind: 'refuse', text: window.LucidControl.strings('refuse') };
+    const devMsg = { id: uid(), role: 'assistant', content: dev.text, time: nowTime(), ts: Date.now(), device: dev.kind };
+    c.messages.push(devMsg);
+    c.updatedAt = Date.now(); saveNow(); renderAll(); scrollBottom(true);
+    return;
+  }
 
   const aiMsg = { id: uid(), role: 'assistant', content: '', time: nowTime(), ts: Date.now() };
   c.messages.push(aiMsg);
