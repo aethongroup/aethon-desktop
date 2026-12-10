@@ -14,10 +14,10 @@
     ".github/workflows/sentrix-android-226-gate.yml": 1,
     ".github/workflows/sentrix-android-227-gate.yml": 1,
     ".github/workflows/sentrix-android-228-gate.yml": 1,
-    ".github/workflows/sentrix-android-229-gate.yml": 1,
-    ".github/workflows/sentrix-android-src-gate.yml": 2
+    ".github/workflows/sentrix-android-229-gate.yml": 1
   },
   "retired": {
-    ".github/workflows/apk-smoke-test.yml": "the emulator step's script: block, which carried set -u as its first line; its work is tools/device/apk_smoke_run.sh now, which runs under set -euo pipefail of its own and exits 3 when an input is missing"
+    ".github/workflows/apk-smoke-test.yml": "the emulator step's script: block, which carried set -u as its first line; its work is tools/device/apk_smoke_run.sh now, which runs under set -euo pipefail of its own and exits 3 when an input is missing",
+    ".github/workflows/sentrix-android-src-gate.yml": "the emulator step's script: block, which carried two set -e lines 87 apart; its work is tools/device/sentrix_src_gate_run.sh now, under set -euo pipefail of its own, with VN, VC and the two keystore secrets read from the step env"
   }
 }
