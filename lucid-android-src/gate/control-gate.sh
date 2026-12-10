@@ -740,16 +740,20 @@ IDENT="sdk=${SDK:-unknown} fingerprint=${FP:-unknown} apk_sha256=${APKSHA:-unkno
 # never got its input. COULD-NOT-RUN is its own exit so no caller can read it as a verdict, and so the pair
 # run can tell "this image could not see" from "this build could not".
 UNREADABLE=$(adb_t logcat -d 2>/dev/null | grep -c "LUCID-Control: task ended unreadable" || true)
-if [ "${UNREADABLE:-0}" -gt 0 ]; then
-  echo "RESULT: verdict=COULD-NOT-RUN checks_failed=$FAILS $IDENT"
-  echo "COULD-NOT-RUN: the accessibility service was bound and the app's own log says it could not read a screen (${UNREADABLE} time(s), 'task ended unreadable'). Nothing about this build was measured - this is the instrument, not a verdict. Exit 3."
-  exit 3
-fi
+# The unreadable-screen verdict follows the same order as a read fault: it may only speak when nothing
+# actually failed. A real failure in the same run outranks it, otherwise a genuine defect hides behind the
+# instrument - and leaving one instrument verdict above the failure line while the others sit below it
+# would look fixed without being fixed.
 # Order of the three endings, and it matters: a row that actually failed outranks a row that could not
 # be read. A dead probe must not turn a real defect into "could not run", which would let the defect hide
 # behind an unrelated read fault - the same lie this change exists to remove, one level up.
 #   any failed row -> FAIL (exit 1); else any read fault -> COULD-NOT-RUN (exit 3); else PASS (exit 0).
 if [ "$FAILS" -eq 0 ]; then
+  if [ "${UNREADABLE:-0}" -gt 0 ]; then
+    echo "RESULT: verdict=COULD-NOT-RUN checks_failed=0 read_faults=$READ_FAULTS $IDENT $(elapsed)"
+    echo "COULD-NOT-RUN: the accessibility service was bound and the app's own log says it could not read a screen (${UNREADABLE} time(s), 'task ended unreadable'). Nothing about this build was measured - this is the instrument, not a verdict. Exit 3."
+    exit 3
+  fi
   # A row whose instrument failed is not a row, and with nothing else red this run is not a verdict on
   # the app at all: its own exit so no caller can read it as either verdict.
   if [ "$READ_FAULTS" -gt 0 ]; then
@@ -765,5 +769,8 @@ echo "RESULT: verdict=FAIL checks_failed=$FAILS read_faults=$READ_FAULTS $IDENT 
 echo "GATE: FAIL - $FAILS check(s) failed - $(elapsed)"
 if [ "$READ_FAULTS" -gt 0 ]; then
   echo "NOT MEASURED: a further $READ_FAULTS check(s) could not be read at all and are counted in neither direction; the failures above stand on their own and this run is red regardless."
+fi
+if [ "${UNREADABLE:-0}" -gt 0 ]; then
+  echo "NOT MEASURED: the app's own log also says it could not read a screen (${UNREADABLE} time(s), 'task ended unreadable'); that is an instrument fault counted in neither direction, and the failures above stand on their own. This run is red regardless."
 fi
 exit 1
