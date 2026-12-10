@@ -97,6 +97,8 @@ jobs:
             # gate is skipped for the commit. Ask whether the commit touches a path one of them watches;
             # if it does, stop here rather than land a change no gate will ever look at. Passes on the
             # version bump this chain actually writes - the guard is proved both ways in its own header.
+            # Not yet proved inside Actions (2026-12-10, no token to dispatch with): the first real run of
+            # this workflow closes it, and the pass line below names the 27 gates it read.
             python3 tools/release/push-gate-paths.py --diff origin/main
             if git push origin HEAD:main; then echo "pushed the version bump: $(git log --oneline -1)"; break; fi
             echo "push rejected by a concurrent push, retrying"; sleep 3

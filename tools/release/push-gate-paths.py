@@ -21,6 +21,19 @@ are named); 2 the question could not be answered (unparsable workflow, no base, 
 paths). 2 is never 0: a check that cannot tell "not watched" from "could not read
 the filters" is the defect it exists to catch.
 
+The pass line names the gates it read, because a silent pass and a step that never
+ran look the same in a log. A green here should read "27 push-triggered gates read,
+none watches any of them", never as an empty line.
+
+Gap, recorded 2026-12-10 so the first person to see either workflow run can close it:
+the guard was proved in a clone of the pushed tree in all four directions - a real
+bot-shaped commit passing, a planted watched path failing by name with its dispatch
+lines, and both cannot-answer cases stopping the job - but not yet inside Actions,
+because dispatching either workflow needs a token this sandbox does not have. The
+first real run of ident-console-deploy.yml or release-payload.yml closes it: look for
+"push-triggered gates read" in that step's log. If the line is absent, the step did
+not run and the wiring is wrong, which is a different thing from a pass.
+
 Usage:
   push-gate-paths.py --list
   push-gate-paths.py --diff origin/main
@@ -238,7 +251,8 @@ def main():
 
     if hits:
         print("FAIL: this commit touches a path that a push-triggered gate watches, and a push made "
-              "with GITHUB_TOKEN starts no workflow run, so these gates will not see it:")
+              "with GITHUB_TOKEN starts no workflow run, so these gates will not see it "
+              "(%d push-triggered gates read):" % len(gates))
         for name in sorted(hits):
             print("  %-38s %s" % (name, ", ".join(sorted(set(hits[name])))))
         print("")
@@ -252,8 +266,10 @@ def main():
         return 1
 
     if not a.quiet:
-        print("pass: %d changed path(s), none watched by a path-filtered push gate (%d gates read)"
-              % (len(paths), len(gates)))
+        named = sorted(g.name for g in gates if not g.unfiltered)
+        print("pass: %d changed path(s); %d push-triggered gates read, none of the %d with path filters "
+              "watches any of them:" % (len(paths), len(gates), len(named)))
+        print("  " + ", ".join(named))
         if unfiltered:
             print("  note: %s fire on every push to main and this commit bypassed them too; "
                   "neither has a path filter, so no path could have warned about it"
