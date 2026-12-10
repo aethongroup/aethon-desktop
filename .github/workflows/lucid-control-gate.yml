@@ -102,7 +102,7 @@ jobs:
                   *)   echo "The permission, the task and the 360 layout held. The gate did not report whether Stop was exercised." ;;
                 esac ;;
 
-              2) echo "HARNESS: FAULT (exit 2) - the gate could not measure the app: the accessibility service was not bound for at least one check, so this run is not a verdict on LUCID either way." ;;
+              2) echo "ARGUMENT ERROR (exit 2) - the gate was called with inputs it could not use, so nothing was measured. Per tools/gate/codes.json 2 belongs to the caller, not to a verdict on LUCID: a gate that could not measure now exits 3 and lands in the arm below." ;;
               3) echo "COULD-NOT-RUN (exit 3) - the build under test was never reached: the control build or the image could not measure phone control, or the panel assertion was never taken. This is not a verdict on LUCID, and nothing may be published on the strength of this run." ;;
               *) echo "GATE: FAILED (exit ${GATE_EXIT:-missing}) - a check did not pass, or the gate never ran." ;;
             esac

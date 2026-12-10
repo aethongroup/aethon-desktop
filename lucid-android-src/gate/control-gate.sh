@@ -22,6 +22,10 @@
 #     ended, this run says so and presses nothing, and panel-tap.py only takes a substring match from a
 #     node the panel marks clickable.
 set -u
+# The exit codes live in one place - tools/gate/codes.json, read by tools/gate/verdict.sh - so this gate does
+# not carry its own number for "I could not measure". Sourcing it fails loudly if the codes cannot be read
+# rather than defaulting, because a default is how a gate ends up green on a number nothing set.
+. "$(dirname "$0")/../../tools/gate/verdict.sh" || { echo "FAIL: the gate exit codes could not be read, so this gate does not know what to exit with"; exit 1; }
 PKG=com.aethon.lucid
 SVC="$PKG/com.aethon.lucid.control.LucidControlService"
 PANEL="$PKG/.MainActivity"
@@ -39,8 +43,8 @@ mkdir -p "$OUT"
 # Missing beside this gate is a harness fault, so this refuses to run rather than blame the app for it.
 HERE="$(cd "$(dirname "$0")" && pwd)"
 if [ ! -f "$HERE/a11y-bound.sh" ]; then
-  echo "HARNESS: FAIL - a11y-bound.sh is missing beside this gate, so it cannot tell a bound service from an unbound one. Refusing to run."
-  exit 2
+  echo "COULD-NOT-RUN - a11y-bound.sh is missing beside this gate, so it cannot tell a bound service from an unbound one. Refusing to run: nothing was measured, and this is the instrument, not the app."
+  exit "$GATE_COULD_NOT_RUN"
 fi
 . "$HERE/a11y-bound.sh"
 
@@ -310,9 +314,9 @@ adb_t shell pm list packages | grep -q "$PKG" || fail "the package did not insta
     # The system cling ("Viewing full screen") is turned off by the shared setup, which fails if the
     # setting did not take. Inline `|| true` never did: a cling holding focus swallows the taps.
     # adb_t is a shell function here, so it cannot cross into the setup script: hand it the real adb.
-    bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { echo "FAIL: the device setup did not settle the system cling"; exit 1; }
+    bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { echo "COULD-NOT-RUN - the device setup did not settle the system cling, so no tap below could be measured. That is the device, not the app."; exit "$GATE_COULD_NOT_RUN"; }
     source "$(dirname "$0")/../../tools/release/gate/device-lib.sh"
-    device_assert_no_cling || exit 1
+    device_assert_no_cling || { echo "COULD-NOT-RUN - the system cling is holding focus, so no tap below could be measured. That is the device, not the app."; exit "$GATE_COULD_NOT_RUN"; }
 # The stop control lives in the notification. Granting the permission here is what the user's tap on
 # the panel's own button does; without it the dialog would cover every step below.
 adb_t shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
@@ -735,9 +739,9 @@ echo
 echo "checks measured with the service verified bound: ${#MEASURED[@]}"
 for m in "${MEASURED[@]}"; do echo "  bound: $m"; done
 if [ "$HARNESS_FAILS" -gt 0 ]; then
-  echo "HARNESS: FAIL - $HARNESS_FAILS check(s) could not be measured because the accessibility service was not bound ($(elapsed))."
+  echo "COULD-NOT-RUN - $HARNESS_FAILS check(s) could not be measured because the accessibility service was not bound ($(elapsed))."
   echo "This run says nothing about the app: the checks that depend on a screen were measured with no service to read it. Fix the harness, then run it again."
-  exit 2
+  exit "$GATE_COULD_NOT_RUN"
 fi
 # Whether Stop was pressed is a fact the summary needs: a green run where the task finished before the
 # gate could press it has not tested stopping, and must not be summarised as if it had.
