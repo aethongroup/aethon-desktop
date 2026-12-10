@@ -150,6 +150,11 @@ in_front() {
 # not a red: the emulator ran out of memory for the page, or the app was never in a state to be
 # asked, and calling either of those a product verdict is how a gate stops being believed.
 NM=0
+# The split rows are measured early and judged at the end: a packaging disagreement is a real red, but
+# it must not stop the device rows from measuring while the emulator is warm.
+SPLIT_FAIL=0
+SPLIT_JUDGED=0
+SPLIT_PAGE_JUDGED=0
 
 APK=$(find "${GITHUB_WORKSPACE:-.}" -maxdepth 1 -name '*.apk' | head -1)
 [ -n "$APK" ] || fail "no APK to install in ${GITHUB_WORKSPACE:-.}"
@@ -168,6 +173,20 @@ if [ -n "$AAPT" ]; then
 else
   echo "NOT MEASURED: no aapt2 on this runner, so the opening mark could not be read out of the APK"
 fi
+
+echo "--- the split, inside the package: which recitations it carries and which it says it streams"
+# 578 of the 925 recitations the stories use are inside the APK and 347 stream, and the page loads its own
+# list of which is which (assets/www/data/audio-bundled.js). A key with no file is a play button that
+# produces silence; a file with no key is a recitation the page tells the person it cannot play. Both are
+# statements to a person, so both are read from the package rather than from the lane's intentions.
+SPLIT_ART_RC=0
+python3 nur-android-src/gate/split_check.py artifact "$APK" > /tmp/nur-split-art.txt 2>&1 || SPLIT_ART_RC=$?
+sed 's/^/  /' /tmp/nur-split-art.txt
+case $SPLIT_ART_RC in
+  0) SPLIT_JUDGED=$((SPLIT_JUDGED + 1)) ;;
+  1) SPLIT_FAIL=1 ;;
+  *) NM=1; echo "  NOT MEASURED: the package could not be opened, so the split inside it was not read" ;;
+esac
 
 echo "--- launch, page, sound"
 adb logcat -c >/dev/null 2>&1 || true
@@ -829,6 +848,34 @@ CORE_STORY=""; CORE_AUDIO=""
 core_pass story no;  CORE_STORY=$CORE_RESULT
 core_pass audio yes; CORE_AUDIO=$CORE_RESULT
 echo "  core loop: left on a story -> $CORE_STORY; left mid-audio -> $CORE_AUDIO"
+echo "--- the split on the glass: does a story screen say which of its verses streams"
+# The package knows which verses it carries; the screen has to say it. Each stream tag is paired with the
+# verse reference above it in the dump, and the story is identified from the package's own story data, so a
+# tag on a verse the package carries and a verse it does not carry without a tag are both red.
+SPLIT_PAGE_NM=0
+for d in ev/core-story-story.xml ev/core-audio-story.xml; do
+  if [ ! -s "$d" ]; then
+    echo "  $(basename "$d"): NOT MEASURED - the core loop never wrote this dump, so no story screen was read"
+    SPLIT_PAGE_NM=$((SPLIT_PAGE_NM + 1))
+    continue
+  fi
+  RC=0
+  python3 nur-android-src/gate/split_check.py page "$APK" "$d" > /tmp/nur-split-page.txt 2>&1 || RC=$?
+  echo "  $(basename "$d"):"
+  sed 's/^/    /' /tmp/nur-split-page.txt
+  case $RC in
+    0) SPLIT_PAGE_JUDGED=$((SPLIT_PAGE_JUDGED + 1)) ;;
+    1) SPLIT_FAIL=1; SPLIT_PAGE_JUDGED=$((SPLIT_PAGE_JUDGED + 1)) ;;
+    *) SPLIT_PAGE_NM=$((SPLIT_PAGE_NM + 1)) ;;
+  esac
+done
+# The package half and the screen half are different claims. The package half is judged above; the screen
+# half is its own row, and a story screen that was never read leaves "the split is on the glass" unmeasured,
+# which is not a pass.
+if [ "$SPLIT_PAGE_JUDGED" = 0 ]; then
+  NM=1
+  echo "  NOT MEASURED: no story screen was read, so whether the screen tells a person which verses it streams was not measured"
+fi
 if [ "$CORE_STORY" = fail ] || [ "$CORE_AUDIO" = fail ]; then
   fail "the app did not survive being closed from recents and reopened"
 fi
@@ -1210,6 +1257,8 @@ else
     fail "the page this build carries has a photo or microphone path (file inputs ${PFILES:-0}, capture= ${PCAP:-0}, getUserMedia ${PMEDIA:-0}) and the build declares neither permission, so that path would fail on the phone"
   fi
 fi
+
+[ "$SPLIT_FAIL" = 0 ] || fail "the page and the package disagree about which recitations play without a connection, or a story screen marks the wrong verses - the split rows above name every verse and key"
 
 adb shell screencap -p /sdcard/nur-final.png >/dev/null 2>&1 || true
 adb pull /sdcard/nur-final.png ev/nur-final.png >/dev/null 2>&1 || true
