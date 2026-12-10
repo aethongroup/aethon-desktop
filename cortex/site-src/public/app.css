@@ -821,6 +821,17 @@ body[data-dock="top"] .pg-wrap { margin-bottom: 8px; margin-top: 90px; }
 /* v2.9: keep the last lines clear of the fixed dock */
 #screen { scroll-padding-bottom: 140px; }
 body[data-ui="phone"] .home.os:not(.pg-mode) { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+/* Six rows have to clear the floating dock at rest. On 2026-12-10 the launcher's last row of names sat
+   behind it on every phone size he named - at 412x915 the label bottoms were 14px under the dock and at
+   360x800 the whole row was - because the grid stretched to the bottom of the home (flex 1 1 auto) and
+   the icons' 96px floor kept the rows taller than the space above it. Reachable by scrolling is not the
+   same as visible: a row behind the dock reads as a clipped row. So on phone the grid keeps its natural
+   height, the row gap and tile compress with viewport height, and the pitch is derived from the space
+   that is actually there. Measured with the dock at rest, English and Arabic: 360x800 27/12px clear,
+   390x844 40/19px, 412x915 55/31px, and no label below the dock at any of them. */
+body[data-ui="phone"] .home.os > .os-grid { flex: 0 1 auto; row-gap: clamp(4px, .75vh, 14px); }
+body[data-ui="phone"] .home.os .os-grid .app-icon { min-height: clamp(74px, 10.4vh, 96px); padding: clamp(4px,.8vh,8px) 5px; gap: clamp(3px,.6vh,6px); }
+body[data-ui="phone"] .home.os .os-grid .itile { width: clamp(36px, calc(36px + (100vh - 800px) * .11), 60px); height: clamp(36px, calc(36px + (100vh - 800px) * .11), 60px); }
 body[data-ui="phone"][data-dock="top"] .home.os:not(.pg-mode) { padding-bottom: 40px; }
 body[data-ui="phone"] .home-foot { margin-bottom: 8px; }
 .pg-in { height: 100%; will-change: transform, opacity; }
