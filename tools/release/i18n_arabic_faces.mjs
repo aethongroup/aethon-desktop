@@ -116,6 +116,16 @@ for (const p of PRODUCTS) {
   const rawSheet = /\.html?$/.test(p.sheet)
     ? cssSource(p.sheet, fs.readFileSync(sheetPath, 'utf8'))
     : fs.readFileSync(sheetPath, 'utf8');
+  /* A product that builds its stylesheet in JavaScript has no CSS in the file to render. Rendering it anyway
+     measures the browser's defaults and reports them as the product's - which is how PRISM first produced a table
+     row at all. Those rows are COULD-NOT-MEASURE, never a pass and never a fail. */
+  if (!rawSheet.trim()) {
+    for (const [key] of p.stacks) {
+      rows.push({ product: p.name, stack: key, verdict: 'COULD-NOT-MEASURE: the stylesheet is built in JavaScript, so there is nothing in the file to render', unmeasured: true });
+      if (!JSON_OUT) console.log(`${p.name.padEnd(12)} ${key.padEnd(14)} COULD-NOT-MEASURE  its stylesheet is built in JavaScript: nothing in the file to render, so no face was measured`);
+    }
+    continue;
+  }
   const css = path.join(base, '.faces-sheet-' + Math.random().toString(36).slice(2) + '.css');
   fs.writeFileSync(css, rawSheet.replace(/url\(\s*(['"]?)\//g, 'url($1'));
   const cssHref = path.basename(css);
@@ -183,7 +193,10 @@ document.fonts.ready.then(async()=>{
   try { fs.unlinkSync(css); } catch (e) {}
   const near = (a, b) => a.every((w, i) => Math.abs(w - b[i]) < 0.6);
   for (const [key, v] of Object.entries(res.stacks)) {
-    const usable = families.filter((f) => v.loaded && v.loaded[f] && v.faces[f]);
+    /* A face that measures exactly like the generic fallback is not being used, whatever document.fonts.check says:
+       that is how a declared-but-inert @font-face, or a subset with no glyph for the word, reads as a pass. */
+    const sameAsFallback = (w) => near(w, v.generic.sans) || near(w, v.generic.serif);
+    const usable = families.filter((f) => v.loaded && v.loaded[f] && v.faces[f] && !sameAsFallback(v.faces[f]));
     if (!usable.length) {
       rows.push({ product: p.name, stack: key, family: v.family, widths: v.w, verdict: 'COULD-NOT-MEASURE: no bundled Arabic face reported as loaded', ok: false, unmeasured: true });
       if (!JSON_OUT) console.log(`${p.name.padEnd(12)} ${key.padEnd(14)} ${v.size.padEnd(6)} ${v.family.padEnd(18)} ${v.w.map((w) => w.toFixed(2)).join(' / ').padEnd(18)} COULD-NOT-MEASURE  no bundled Arabic face reported as loaded`);
