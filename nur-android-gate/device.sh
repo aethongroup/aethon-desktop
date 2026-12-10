@@ -68,6 +68,13 @@ APK=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name '*.apk' | head -1)
 note "apk: $(basename "$APK"), $(stat -c%s "$APK") bytes, sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
 adb wait-for-device
 adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
+# The theme is an input, not an assumption: a light-mode image is what the emulator boots, and the
+# question "does the launch surface follow a dark phone" cannot be answered on a light one.
+if [ -n "${NIGHT:-}" ]; then
+  adb shell cmd uimode night "$NIGHT" >/dev/null 2>&1 || true
+  sleep 2
+  echo "=== night mode asked for: $NIGHT, device now says: $(adb shell cmd uimode night 2>/dev/null | tr -d '\r')"
+fi
 
 # ---- 1. cold install on a wiped image, then open -------------------------------------------
 echo "=== 1. install and open on a fresh image"
