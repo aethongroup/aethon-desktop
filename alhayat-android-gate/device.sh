@@ -322,7 +322,7 @@ for m in Connected Run Explain; do printf '%s' "$ROOM2" | grep -qF "$m" && MARK2
     fail "the reopened app shows different room markers: was $MARK1, now $MARK2"
   fi
 fi
-unmeasured "a second physical device was not part of this run; the reload above is the only re-entry measured, and the prompt at the join was therefore not observed - $(verdict_join '' '' | sed 's/^COULD-NOT-RUN: //')"
+unmeasured "a second physical device was not part of this run, so no join was attempted and the prompt at the join was not observed; the reload above is the only re-entry measured, and this row is COULD-NOT-RUN for lack of a second device, not because a screen could not be read"
 
 # ---- 6. the credit line on the screen, in the app's own language, and DATUM nowhere --------
 echo "=== 6. credit line visible, DATUM's name absent - two sources, reported separately"
