@@ -1,0 +1,92 @@
+name: IDENT opens with no network (the offline frame, then the online frame)
+# The question this answers: with the radio off, does IDENT show the console it carries inside the
+# APK, or an error page, a blank shell, or a spinner that never resolves?
+#
+# Measured by opening it on a wiped emulator image, from the published release, downloaded the way
+# anybody's phone downloads it. The radio is off BEFORE the first launch, so the first frame is what
+# a person sees on a plane. Then the radio comes back on, without relaunching, and the second frame
+# is the same app a few seconds later. Nothing here reads the DEX: it reads the screen.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag holding the APK
+        required: true
+        default: ident-android-v2.2.25
+        type: string
+      asset:
+        description: Asset name on that release
+        required: true
+        default: IDENT-Android-2.2.25.apk
+        type: string
+      want_sha256:
+        description: sha256 the APK must have (a prefix is enough). Empty measures whatever the release serves.
+        required: false
+        default: ef71a1562654ed61cce4b3fa81e7bd806286391e8c7719e122f3451ad22b841f
+        type: string
+      pkg:
+        description: Application id
+        required: true
+        default: app.sentrix
+        type: string
+      activity:
+        description: Launcher component
+        required: true
+        default: app.sentrix/.MainActivity
+        type: string
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the APK from its release, the way a phone would
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag }}/${{ inputs.asset }}"
+          CODE=$(curl -sSL -o "${{ inputs.asset }}" -w '%{http_code}' "$URL" || true)
+          echo "download: HTTP $CODE from $URL"
+          [ "$CODE" = "200" ] || { echo "FAIL: the release URL answered $CODE, so there is nothing to install"; exit 1; }
+          GOT=$(sha256sum "${{ inputs.asset }}" | cut -d' ' -f1)
+          echo "apk: $(stat -c%s "${{ inputs.asset }}") bytes sha256 $GOT"
+          WANT="${{ inputs.want_sha256 }}"
+          if [ -n "$WANT" ]; then
+            case "$GOT" in
+              "$WANT"*) echo "PASS: the APK is the build asked for ($WANT)" ;;
+              *) echo "FAIL: the APK is $GOT, not $WANT"; exit 1 ;;
+            esac
+          else
+            echo "NOT MEASURED: no expected sha256 was given, so the download was not held to one"
+          fi
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Open it with the network off, then with it on
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PKG: ${{ inputs.pkg }}
+          ACT: ${{ inputs.activity }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          script: bash .github/ident-offline/open.sh
+
+      - name: Keep the frames and the dumps
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ident-offline-frames
+          path: ev/
+          if-no-files-found: warn
+          retention-days: 7
