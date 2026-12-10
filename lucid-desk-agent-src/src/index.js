@@ -174,8 +174,24 @@ function startServer(config) {
       // caller cannot tell its reply from an event, and a late duplicate can be read
       // as the answer to the next request.
       const id = msg && msg.id;
+      // A COMMAND NOTHING DID MUST NOT REPORT SUCCESS. handle() answers an op it does not know with
+      // {accepted:false, error:'unknown_op'} and a refused task with ok:false, and both used to be wrapped
+      // in ok:true with the refusal hidden inside result. The Windows gate read exactly that on 10 Dec:
+      // an unknown op came back as ok:true, and it refused the build - correctly, because a shell cannot
+      // tell a refusal from a command that ran.
       Promise.resolve(agent.handle(msg)).then(
-        (result) => { if (id !== undefined && id !== null) reply({ id, ok: true, result: result === undefined ? {} : result }); },
+        (result) => {
+          if (id === undefined || id === null) return;
+          const body = result === undefined ? {} : result;
+          const refused = Boolean(body && (body.accepted === false || body.ok === false));
+          if (refused) {
+            // The refusal keeps its own shape inside result, so a caller that wants the detail still has
+            // it; what changes is that the envelope no longer says success.
+            reply({ id, ok: false, error: String(body.error || body.code || 'refused'), result: body });
+          } else {
+            reply({ id, ok: true, result: body });
+          }
+        },
         (e) => { if (id !== undefined && id !== null) reply({ id, ok: false, error: String((e && e.message) || e) }); }
       );
     }

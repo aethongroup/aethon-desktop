@@ -105,3 +105,46 @@ test('a reply over the pipe carries the id it was asked with', async () => {
   assert.strictEqual(reply.ok, true);
   assert.strictEqual(reply.result.accepted, true);
 });
+
+// The envelope rule, proved over the pipe rather than inside handle(): an op the agent does not know is a
+// FAILURE at the top level. On 10 Dec the Windows gate refused a whole build because this came back as
+// ok:true with accepted:false hidden inside result - "a command nothing did must not report success". The
+// planted fault is the old wrapper: put `ok: true` back in index.js and this test goes red on the first
+// assertion, which is how it is known to be able to see.
+test('an op the agent does not know is not a success at the top level', async () => {
+  const { startServer } = require('../src/index');
+  const pipePath = process.platform === 'win32'
+    ? '\\\\.\\pipe\\lucid-agent-unknown-op-' + process.pid
+    : path.join(os.tmpdir(), 'lucid-agent-unknown-op-' + process.pid + '.sock');
+  const started = await startServer({ pipePath, hotkeys: false, mediaMock: true });
+  const replies = [];
+  const sock = net.connect(pipePath);
+  const done = new Promise((resolve) => {
+    sock.setEncoding('utf8');
+    let buf = '';
+    sock.on('data', (d) => {
+      buf += d;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line) continue;
+        let msg;
+        try { msg = JSON.parse(line); } catch { continue; }
+        if (msg.id) replies.push(msg);
+        if (msg.id === 'unknown-1') resolve();
+      }
+    });
+  });
+  await new Promise((r) => sock.once('connect', r));
+  sock.write(JSON.stringify({ v: 1, id: 'unknown-1', op: 'lucid_op_that_does_not_exist' }) + '\n');
+  await Promise.race([done, new Promise((r) => setTimeout(r, 3000))]);
+  sock.destroy();
+  await started.bridge.close();
+  const reply = replies.find((m) => m.id === 'unknown-1');
+  assert.ok(reply, 'an unknown op still answers instead of going quiet');
+  assert.strictEqual(reply.ok, false, 'an unknown op is not a success');
+  assert.strictEqual(reply.error, 'unknown_op', 'the refusal names itself at the top level');
+  assert.strictEqual(reply.result.accepted, false, 'and the detail is still inside result');
+  assert.strictEqual(reply.result.op, 'lucid_op_that_does_not_exist', 'the refusal names the op it did not know');
+});
