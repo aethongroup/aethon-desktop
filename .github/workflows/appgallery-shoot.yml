@@ -1,0 +1,67 @@
+name: AppGallery screenshots - four apps, one emulator session
+# The only AppGallery asset that cannot come from a desktop browser. Four listing builds, installed in
+# one session, each checked against the sha256 the listing's table gives before anything is installed and
+# again off the device after install.
+#
+# Two modes. "discover" installs all four and writes down what each app actually shows, in English and
+# with the device in Arabic - the evidence a walk file is written from, and nothing is claimed from it.
+# "capture" walks each app by nur-android-gate/walks/<app>.walk and keeps a picture only when the marker
+# its file name claims is in the window dump beside it.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: discover (write down what each app shows) or capture (walk it and keep the set)
+        required: true
+        default: discover
+        type: choice
+        options: [discover, capture]
+permissions:
+  contents: read
+jobs:
+  shoot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The four builds the listings ship, each from its own release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p apk
+          grep -v '^#' nur-android-gate/store-manifest.txt | while IFS='|' read -r app pkg tag asset sha; do
+            [ -n "${app:-}" ] || continue
+            echo "--- $app: $tag / $asset"
+            gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$asset" -D apk -O "apk/$asset" || {
+              echo "FAIL: $tag does not serve $asset to this token (a draft is only reachable with one)"; exit 1; }
+            GOT=$(sha256sum "apk/$asset" | cut -d' ' -f1)
+            echo "    $(stat -c%s "apk/$asset") bytes sha256 $GOT"
+            [ "$GOT" = "$sha" ] || { echo "FAIL: $app is $GOT and the table says $sha"; exit 1; }
+          done
+          ls -la apk
+
+      - name: Install, open and record (or walk and capture)
+        uses: ./.github/actions/android-emu
+        env:
+          MODE: ${{ inputs.mode }}
+          APKDIR: ${{ github.workspace }}/apk
+          OUTDIR: ${{ github.workspace }}/screens
+        with:
+          script: bash nur-android-gate/shoot-all.sh
+          api-level: '33'
+          target: 'google_apis'
+          audio: 'false'
+
+      - name: The frames, the window dumps and any set
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appgallery-${{ inputs.mode }}
+          path: |
+            screens
+            ev
+          compression-level: 0
+          retention-days: 7
