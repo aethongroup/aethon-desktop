@@ -4,6 +4,17 @@ name: PRISM web release (the file behind prism/web)
 # to publish unless the zip's index.html is byte-identical to the live page, then reads the route back cold
 # and fails unless it hands back the bytes just published. Run by tools/release/deploy-prism.sh at the end
 # of every deploy, and runnable by hand for any build.
+#
+# How long the route takes to flip, measured 2026-12-10 and written down here because a window nobody
+# wrote down gets rediscovered as a bug every time a release lands. The /latest and /dl routes on
+# datum-dl.pages.dev are static files generated from the releases API by tools/release/derive-downloads.mjs.
+# Nothing regenerates them on `release: published` - every release in this repo is cut with GITHUB_TOKEN and
+# GitHub does not start runs for events a GITHUB_TOKEN caused - so this job dispatches feed-freshness.yml
+# and then waits. Two things make the wait: the dispatched run queues behind the `datum-dl-feed` concurrency
+# group (a cron run in flight is not cancelled, by design), and the generator reads 100 releases per page
+# and HEADs every row before it deploys.
+#   prism-web-v1685484 published 04:55Z, still stale at 465s, pointing at it by 05:05Z: about 10 minutes.
+# So the ceiling below is 20 minutes and a red line means "the route never flipped", not "it flipped late".
 on:
   workflow_dispatch:
     inputs:
@@ -22,7 +33,8 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Above the 20-minute wait in the last step, with room for the build and the publish before it.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -142,8 +154,11 @@ jobs:
           # backstop. So the release asks the feed itself, then reads the route the public download uses.
           gh workflow run feed-freshness.yml --repo ${{ github.repository }} \
             || echo "note: the feed workflow refused the dispatch; the cron in feed-freshness.yml is the backstop"
+          # 20 minutes, not the 8 it used to be: the measured window is about ten (see the note at the top of
+          # this file), and a job that gives up before the route can flip turns a healthy publish into a red
+          # release. A failure below means the route never pointed here.
           WAITED=0; LOC=""
-          while [ "$WAITED" -lt 480 ]; do
+          while [ "$WAITED" -lt 1200 ]; do
             LOC=$(curl -s -o /dev/null -w '%{redirect_url}' "https://aethon-dl.aethongroup.workers.dev/latest/prism/web?refresh=1&cb=$WAITED" || true)
             case "$LOC" in *"/$TAG/"*) echo "PASS: /latest/prism/web points at $TAG after waiting ${WAITED}s ($LOC)"; exit 0;; esac
             echo "  ${WAITED}s: /latest/prism/web still points at ${LOC:-nothing}, waiting for $TAG"
