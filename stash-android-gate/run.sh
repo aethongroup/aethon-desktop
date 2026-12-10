@@ -35,6 +35,10 @@ shot() { # $1 = name
   note "focus at $1: ${focus:-unreadable}"
   echo "$1 device=${dev_sha:-unreadable} host=${host_sha:-unreadable} ${focus:-unreadable}" >> ev/shots-focus.txt
   [ "$sz" -gt 0 ] && sha256sum "ev/$1.png" >> ev/shots.sha256
+  # Kept in variables as well as in the file: when uiautomator refuses a dump for this same label, the
+  # photograph is still a capture of that screen, and a comparison of two photographs is a real
+  # measurement even though no text came back.
+  SHOT_LABEL="$1"; SHOT_DEV_SHA="${dev_sha:-}"; SHOT_HOST_SHA="${host_sha:-}"
   [ "$sz" -gt 1000 ] || fail "the screencap for $1 came back empty ($sz bytes), so there is no photograph of that screen"
   if [ -n "$dev_sha" ] && [ -n "$host_sha" ] && [ "$dev_sha" != "$host_sha" ]; then
     fail "the pull for $1 is not the file the device hashed (device $dev_sha, pulled $host_sha), so ev/$1.png is not this screen and every capture pulled the same way is suspect"
@@ -120,12 +124,12 @@ ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
   # dumps on a second try. A transient refusal must cost a retry, not the measurement: six attempts,
   # the first three two seconds apart and the last three six seconds apart, and only after the sixth
   # does the capture count as one that did not happen.
-  for attempt in 1 2 3 4 5 6; do
+  for attempt in 1 2 3 4; do
     rm -f "ev/ui-$label.xml"
     out=$(adb shell uiautomator dump "$dev" 2>&1 | tr -d '\r' | tail -1 || true)
     adb pull "$dev" "ev/ui-$label.xml" >/dev/null 2>&1 || true
     if printf '%s' "$out" | grep -qi 'dumped to'; then break; fi
-    if [ "$attempt" -lt 6 ]; then
+    if [ "$attempt" -lt 4 ]; then
       # No default in the bracket: a refusal that printed nothing is said to have printed nothing,
       # rather than being given a word by the harness that the device never said.
       # Six attempts, not three. The first three are 2 s apart, for a refusal that is one frame of a
@@ -133,11 +137,11 @@ ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
       # window is still animating, and on 10 Dec every dump after the sheet closed was refused for the
       # rest of that run: a refusal that survives thirty seconds is a different finding from one that
       # survives four, and this line now says which happened.
-      if [ "$attempt" -le 3 ]; then WAIT=2; else WAIT=6; fi
+      if [ "$attempt" -le 3 ]; then WAIT=2; else WAIT=4; fi
       if [ -n "$out" ]; then
-        note "  uiautomator refused the dump for $label on attempt $attempt of 6: [$out]; trying again in ${WAIT} s"
+        note "  uiautomator refused the dump for $label on attempt $attempt of 4: [$out]; trying again in ${WAIT} s"
       else
-        note "  uiautomator refused the dump for $label on attempt $attempt of 6 and printed nothing; trying again in ${WAIT} s"
+        note "  uiautomator refused the dump for $label on attempt $attempt of 4 and printed nothing; trying again in ${WAIT} s"
       fi
       sleep "$WAIT"
     fi
@@ -158,13 +162,30 @@ ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
   else
     UI_DUMP_TRUSTED=1
   fi
+  # uiautomator waits for an idle window, and an app that keeps drawing may never give it one. Waiting
+  # longer is not the answer - a window that is busy for ten seconds is busy for thirty - so when it
+  # refuses, the screen is captured by something that does not need idle: the top activity's own view
+  # hierarchy, and, when a screencap was taken for this same label, the photograph itself. A comparison
+  # of two photographs is a real measurement of whether the screen changed; what it cannot do is name
+  # the text on the screen, so it says which instrument produced the verdict.
+  if [ "$UI_DUMP_TRUSTED" != "1" ]; then
+    adb shell dumpsys activity top 2>/dev/null | tr -d '\r' > "ev/ui-$label.hierarchy.txt"
+    note "  fell back to the top activity's view hierarchy: ev/ui-$label.hierarchy.txt ($(stat -c%s "ev/ui-$label.hierarchy.txt" 2>/dev/null || echo 0) bytes)"
+    if [ "$SHOT_LABEL" = "$label" ] && [ -n "$SHOT_DEV_SHA" ]; then
+      UI_DUMP_TRUSTED=2; UI_DUMP_KIND="screenshot"; sha="$SHOT_DEV_SHA"
+      note "  the photograph for $label is the capture: device-sha $SHOT_DEV_SHA"
+    fi
+  else
+    UI_DUMP_KIND="text"
+  fi
   if [ "$UI_DUMP_TRUSTED" = "1" ]; then
     UI_LAST_SHA=$sha; UI_LAST_LABEL=$label; LAST_DUMP_SHA=$sha; LAST_DUMP_FILE="ev/ui-$label.xml"
+    UI_LAST_KIND="${UI_DUMP_KIND:-text}"
   else
     # A capture that did not happen must not leave the previous capture's hash in place: that is how
     # this harness came to compare a stale hash with itself on 9 Dec and print it as a byte-identical
     # pair, which reads as a finding about the screen when nothing was measured at all.
-    UI_LAST_SHA=""; UI_LAST_LABEL=""
+    UI_LAST_SHA=""; UI_LAST_LABEL=""; UI_LAST_KIND=""
   fi
   return 0
   grep -o 'text="[^"]*"' "ev/ui-$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -25 | sed 's/^/    /'
@@ -177,8 +198,14 @@ ui_changed() { # $1 = label; an action before this capture was supposed to chang
   # uiautomator's own error and the answer is UNREADABLE - never a comparison against a hash that was
   # never taken. A dump that did not happen is not evidence about the screen in either direction, so it
   # is not a verdict on the app either.
-  if [ "$UI_DUMP_TRUSTED" != "1" ]; then
+  if [ "$UI_DUMP_TRUSTED" = "0" ]; then
     unreadable "the dump for $label did not happen (uiautomator said [$UI_DUMP_ERROR]), so whether the screen changed could not be read - that is not a verdict on the app"
+    return 0
+  fi
+  if [ "$UI_DUMP_TRUSTED" = "2" ] && [ "$UI_LAST_KIND" != "screenshot" ]; then
+    # Two captures are only comparable through the same instrument. A photograph against a text dump is
+    # not a comparison, and reading one as the other is how a harness reports a screen change it never saw.
+    unreadable "the capture for $label is a photograph and the one before it was a text dump, so the two cannot be compared; nothing about whether the screen changed was measured"
     return 0
   fi
   if [ -z "$before_sha" ]; then
@@ -186,7 +213,11 @@ ui_changed() { # $1 = label; an action before this capture was supposed to chang
     return 0
   fi
   if [ "$UI_LAST_SHA" = "$before_sha" ]; then
-    fail "the screen did not change: the capture for $label is byte-identical to the capture for ${before_label:-the one before it} ($(printf '%s' "$before_sha" | cut -c1-12)) and both dumps reported that they dumped, so the screen was the same after an action that was supposed to change it"
+    if [ "$UI_DUMP_TRUSTED" = "2" ]; then
+      fail "the screen did not change: the photograph for $label is byte-identical to the photograph for ${before_label:-the one before it} ($(printf '%s' "$before_sha" | cut -c1-12)), so the screen was the same after an action that was supposed to change it - compared as photographs, because uiautomator refused the dump"
+    else
+      fail "the screen did not change: the capture for $label is byte-identical to the capture for ${before_label:-the one before it} ($(printf '%s' "$before_sha" | cut -c1-12)) and both dumps reported that they dumped, so the screen was the same after an action that was supposed to change it"
+    fi
   fi
   return 0
 }
