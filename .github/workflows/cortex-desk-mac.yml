@@ -9,12 +9,20 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: The payload's own version. The build fails when this and work/package.json disagree.
-        required: true
-        default: '5.85.0'
+        description: Leave empty to take the payload's own version from work/package.json. A value given here is checked against it and the build fails when they disagree.
+        required: false
+        default: ''
         type: string
+      tag:
+        description: Leave empty for cortex-desktop-v<version>, the tag the download service reads. A rebuild is a new run on the same tag, not a new tag.
+        required: false
+        default: ''
+        type: string
+# contents: write, because this job publishes the dmgs onto the version's release. Without it the token
+# cannot create or upload a release at all, which is why every dmg this workflow built stayed in a run
+# artifact while the release page kept showing 5.85.0.
 permissions:
-  contents: read
+  contents: write
 jobs:
   mac:
     # Intel host on purpose: it can produce and run both architectures' dmgs, and the rule for this
@@ -22,7 +30,9 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 45
     env:
-      VERSION: ${{ inputs.version }}
+      # What the operator ordered, not what the build is: the payload decides its own version below.
+      ORDERED_VERSION: ${{ inputs.version }}
+      ORDERED_TAG: ${{ inputs.tag }}
       # Unsigned on purpose: no certificates yet, so electron-builder must not go looking for one.
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
@@ -38,8 +48,17 @@ jobs:
           cp -r cortex/desk-src work
           (cd work && npm install)
           PV=$(node -p "require('./work/package.json').version")
-          echo "payload version: $PV | this build was ordered as: $VERSION"
-          test "$PV" = "$VERSION" || { echo "FAIL: the payload is $PV and this build was ordered as $VERSION; a dmg may not be labelled with a version the code inside it does not carry"; exit 1; }
+          echo "payload version: $PV | this build was ordered as: ${ORDERED_VERSION:-<none>}"
+          # The default was the literal 5.85.0, so a dispatch that forgot to type a number built 5.87.0
+          # code and then refused it, or worse, was edited to pass. The payload is the version; an
+          # operator may confirm it, not overrule it.
+          if [ -n "${ORDERED_VERSION:-}" ] && [ "$ORDERED_VERSION" != "$PV" ]; then
+            echo "FAIL: the payload is $PV and this build was ordered as $ORDERED_VERSION; a dmg may not be labelled with a version the code inside it does not carry"
+            exit 1
+          fi
+          echo "VERSION=$PV" >> "$GITHUB_ENV"
+          echo "TAG=${ORDERED_TAG:-cortex-desktop-v$PV}" >> "$GITHUB_ENV"
+          echo "the dmg will be $PV and will publish to ${ORDERED_TAG:-cortex-desktop-v$PV}"
 
       - name: Package both architectures
         shell: bash
@@ -89,6 +108,44 @@ jobs:
           cd work
           shasum -a 256 dist/*.dmg | tee mac.sha256
           cat mac.sha256
+
+      - name: Publish the dmgs onto the version's release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd work
+          cp mac.sha256 "CORTEX-$VERSION-mac.sha256"
+          cat "CORTEX-$VERSION-mac.sha256"
+          # One tag per version carrying every platform: the Linux and Windows legs publish to
+          # cortex-desktop-v<version>, so the dmg goes there too. A separate -rNN tag is a rebuild
+          # suffix, and a download that lives on one is a download the page cannot find.
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "CORTEX Desktop $VERSION"
+          gh release upload "$TAG" dist/*.dmg "CORTEX-$VERSION-mac.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
+
+      - name: Publish the release only when every platform is on it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets,isDraft --jq '.assets[].name' > assets.txt
+          cat assets.txt
+          miss=""
+          for pat in '\.exe$' '\.AppImage$' '\.deb$' '\.dmg$' '-linux\.sha256$' '-windows\.sha256$' '-mac\.sha256$'; do
+            grep -qE -- "$pat" assets.txt || miss="$miss $pat"
+          done
+          n=$(grep -cE -- '\.dmg$' assets.txt || true)
+          [ "$n" -ge 2 ] || miss="$miss (only $n dmg)"
+          if [ -n "$miss" ]; then
+            echo "NOT PUBLISHING: $TAG is missing$miss. The dmgs are uploaded and safe; the release stays a draft until every platform is on it, because a release a platform is missing from is a download that fails for whoever picks that platform."
+            exit 0
+          fi
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          echo "$TAG carries every platform and is public"
 
       - uses: actions/upload-artifact@v4
         with:

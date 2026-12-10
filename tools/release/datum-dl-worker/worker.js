@@ -40,7 +40,10 @@ var PRODUCTS = {
   // update would hand out a download that can never install.
   ident: { desk: ["ident-v", "sentrix-v"], mac: ["ident-mac-v", "sentrix-mac-v", "ident-v", "sentrix-v"], android: ["ident-android-v", "sentrix-android-v"], web: ["ident-web-v", "sentrix-web-v"] },
   prism: { desk: ["prism-v", "prism-desktop-v"], mac: ["prism-mac-v"], android: ["prism-android-v"], web: ["prism-web-v"] },
-  cortex: { desk: ["cortex-desktop-v", "omniverse-v"], mac: null, android: ["cortex-android-v"], web: null },
+  // CORTEX's dmg publishes onto the same cortex-desktop-v<version> tag as the Linux and Windows
+  // packages, so the desk prefix answers the mac route too. It read null until the mac job could
+  // publish at all, which meant a dmg on a release would still have answered "no build published".
+  cortex: { desk: ["cortex-desktop-v", "omniverse-v"], mac: ["cortex-desktop-v", "omniverse-v"], android: ["cortex-android-v"], web: null },
   redline: { repo: "aethongroup/redline-downloads", desk: ["v"], mac: ["v"], android: ["v"], web: null },
   almahdy: { desk: null, mac: null, android: ["almahdy-android-v"], web: null },
   // STASH is Android only, and its 1.0.0 and 1.0.1 assets were deleted from their tags while 1.0.2
