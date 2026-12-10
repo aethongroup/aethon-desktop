@@ -254,3 +254,30 @@ and `RELEASE_TOKEN` is for the cases a repository token cannot cover at all.
 `tools/release/BUILD-IDENTITY.md`. A committed tree carries a placeholder, `products.json` says
 `stamped_in_tree: false` in the same commit, the id is derived from the bytes being built, and the
 deploy refuses a source tree that carries a real id. Read it before changing a stamp.
+
+## "The guard is in the path" means at the commit the run actually built
+
+On 2026-12-10 the CORTEX lane re-uploaded `cortex-desktop-v5.87.0`'s two dmgs at 14:07:39Z, replacing
+published bytes. The publisher that refuses exactly that had been wired into `cortex-desk-mac.yml`
+minutes earlier (6a1fef27) - but the run that did the damage built `15e1bf04`, a ref that did not
+contain that commit, and its publish step ran a bare `gh release upload --clobber`. The guard was not
+skipped and not bypassed; it was absent from the code that ran. A workflow run is a claim about a ref,
+and the ref is part of the fact: when you say a guard covers a release path, say which commit it was
+in.
+
+## A publish step that fails on a network blip should retry
+
+Run 48565978668 (EON desktop 1.12.15) lost its mac and linux publish steps at 14:20:24Z to
+"error connecting to api.github.com" - weather, not logic - and the whole cut had to be re-dispatched,
+which rebuilds three platforms. Publishing an asset is idempotent (identical bytes are a retry), so a
+publish step should retry a transient API failure in place rather than hand the release back to a
+person. The windows job in the same run failed for a real reason (the image pin, fixed in f4e80fa6);
+the other two were noise, and the run could not tell them apart.
+
+## A draft release has no tag on GitHub's side
+
+`GET /releases/tags/<tag>` answers 404 for a draft, even to a token with write access. A publisher
+that resolves its release that way cannot publish onto a draft, and the desktop path publishes onto a
+draft first. `tools/release/gate-lessons.md` recorded this on 2026-12-10 and `publish-release-asset.sh`
+was written ignoring it, which cost EON desktop 1.12.15 a whole run on all three platforms
+(48566933243). Resolve with `gh release view --json databaseId`, then read the release by id.
