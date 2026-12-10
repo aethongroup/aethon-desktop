@@ -15,5 +15,13 @@ contextBridge.exposeInMainWorld('aethonDesktop', {
     download: () => ipcRenderer.invoke('lucid:update:download'),
     onState: (cb) => { ipcRenderer.on('lucid:update:state', (_e, s) => { try { cb(s); } catch (e) {} }); }
   },
+  /* The desk agent: the part of LUCID that operates the machine. state() says whether it is running,
+     start() brings it up, request() sends one op and returns the agent's own answer - including a
+     refusal. Nothing here reports success on the agent's behalf. */
+  agent: {
+    state: () => ipcRenderer.invoke('lucid:agent:state'),
+    start: () => ipcRenderer.invoke('lucid:agent:start'),
+    request: (op, payload, timeoutMs) => ipcRenderer.invoke('lucid:agent:request', { op, payload, timeoutMs })
+  },
   platform: process.platform
 });

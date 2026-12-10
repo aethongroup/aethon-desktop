@@ -2,6 +2,12 @@
    Chat history, settings and the offline outbox live in the renderer's localStorage (userData). */
 const { app, BrowserWindow, Menu, Tray, shell, ipcMain, nativeImage, net, session, systemPreferences } = require('electron');
 const path = require('path');
+/* The desk agent: the part that actually operates the machine. It is spawned as its own process and
+   spoken to over a named pipe; the shell never imports its internals. Before this existed the agent
+   was a program in the tree that nothing started, so a person installing LUCID could not reach any
+   of it. Windows only for now - its win/ layer is UI Automation and PowerShell. */
+const { createAgentClient } = require('./agent-client');
+let agentClient = null;
 const BASE = 'https://aethongroup.pages.dev';
 /* The auth API is not on the sign-in page's host. aethongroup answers /api/auth/* with a 301 to
    datumhq, and a 301 turns the handoff POST into a GET, so the exchange has to be made against
@@ -233,16 +239,38 @@ ipcMain.handle('lucid:update:state', () => Object.assign({}, upd));
 ipcMain.handle('lucid:update:check', () => updCheck());
 ipcMain.handle('lucid:update:download', () => updDownload());
 
+ipcMain.handle('lucid:agent:state', () => (agentClient ? agentClient.state() : { connected: false, started: false, reason: 'not_created' }));
+ipcMain.handle('lucid:agent:start', async () => {
+  if (process.platform !== 'win32') return { ok: false, reason: 'unsupported_platform', platform: process.platform };
+  if (!agentClient) agentClient = createAgentClient();
+  return agentClient.start();
+});
+/* One command, one answer. The renderer asks for an op and gets whatever the agent replies, including
+   a refusal - this handler does not invent a success and does not retry a dead pipe. */
+ipcMain.handle('lucid:agent:request', async (_e, { op, payload, timeoutMs } = {}) => {
+  if (!agentClient) return { ok: false, reason: 'agent_not_running' };
+  if (typeof op !== 'string' || !op) return { ok: false, reason: 'no_op' };
+  return agentClient.request(op, payload, timeoutMs);
+});
+
 app.whenReady().then(() => {
   const ours = (wc) => { try { return wc.getURL().startsWith('file://'); } catch (e) { return false; } };
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => cb(ours(wc) && ['media', 'clipboard-sanitized-write'].includes(perm) && (perm !== 'media' || !details || !details.mediaTypes || details.mediaTypes.every((t) => t === 'audio'))));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => ours(wc) && ['media', 'clipboard-sanitized-write'].includes(perm));
   buildMenu(); createWindow(); buildTray();
+  /* The agent starts with the shell, not on the first command: a pipe that is only opened when the
+     person asks for something makes the first request the slow and fragile one. A failure here is
+     reported through lucid:agent:state rather than swallowed - 'not running' is an answer. */
+  if (process.platform === 'win32') {
+    agentClient = createAgentClient();
+    agentClient.start().then((r) => { if (!r.ok) console.error('[lucid] agent did not start: ' + (r.reason || '') + ' ' + (r.detail || '')); })
+      .catch((e) => console.error('[lucid] agent start threw: ' + e.message));
+  }
   /* one check shortly after start, then every six hours; a failure is silent here and
      visible in the card's state, never a modal on launch */
   setTimeout(() => { updCheck().catch(() => {}); }, 2500);
   setInterval(() => { updCheck().catch(() => {}); }, 6 * 60 * 60 * 1000);
   app.on('activate', () => { if (!win || win.isDestroyed()) createWindow(); else win.show(); });
 });
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', () => { quitting = true; try { if (agentClient) agentClient.stop(); } catch {} });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

@@ -23,7 +23,8 @@
       "main.js",
       "preload.js",
       "www/**/*",
-      "package.json"
+      "package.json",
+      "agent-client.js"
     ],
     "directories": {
       "buildResources": "build",
@@ -75,7 +76,18 @@
         "AppImage"
       ],
       "category": "Utility"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "agent",
+        "to": "agent",
+        "filter": [
+          "**/*",
+          "!test/**",
+          "!**/*.md"
+        ]
+      }
+    ]
   },
   "homepage": "https://lucid-aethon.pages.dev",
   "repository": {

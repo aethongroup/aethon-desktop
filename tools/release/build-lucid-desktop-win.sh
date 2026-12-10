@@ -20,6 +20,14 @@ if [ "$PREVIEW_PAYLOAD" = "1" ]; then
   test -n "${LUCID_EXPECT_SITE:-}" || { echo "FAIL: preview payload mode with no expected site, so there is nothing to check the payload's site against"; exit 1; }
 fi
 cp -r lucid-desk-src work
+# The desk agent is what actually operates the machine, and the shell spawns it from resources/agent.
+# Copied in here rather than referenced from outside the app dir: electron-builder resolves
+# extraResources against the project dir, and a path that reaches outside it is a build that works
+# in the repo and fails in the packaging step. Missing agent is a failed build, not a shell that
+# ships without its hands.
+cp -r lucid-desk-agent-src work/agent || { echo "FAIL: the desk agent tree is not here, so the shell would ship without the part that operates the machine"; exit 1; }
+rm -rf work/agent/test work/agent/.github
+test -f work/agent/src/index.js || { echo "FAIL: work/agent/src/index.js is missing after the copy"; exit 1; }
 # Take the verified v73 payload from its own release and prove the bytes before packaging.
 MANIFEST="$PAYLOAD_TAG"
 if [ "$PREVIEW_PAYLOAD" = "1" ]; then
