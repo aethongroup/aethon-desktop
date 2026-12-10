@@ -152,6 +152,8 @@ if [ -s "$EV/safe-full.png" ]; then
     || { echo "COULD NOT RUN: magick is not installed, so the size of "$EV/safe-full.png" was not measured and the safe-area evidence was not cut"; exit 3; }
   SW=$(magick identify -format '%w' "$EV/safe-full.png" 2>/dev/null || true)
   SH=$(magick identify -format '%h' "$EV/safe-full.png" 2>/dev/null || true)
+  # defaulted-input-ok: the default only appears inside the sentence that says the measurement
+  # failed; the branch it feeds exits 3, so nothing downstream reads 'nothing' as a size.
   case "${SW}${SH}" in
     *[!0-9]*|'') echo "COULD NOT RUN: magick could not read the size of "$EV/safe-full.png" (width '${SW:-nothing}', height '${SH:-nothing}'), so whether the safe area was cut was not measured"; exit 3 ;;
   esac
