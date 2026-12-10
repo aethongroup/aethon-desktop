@@ -9,6 +9,15 @@ name: LUCID diagnostic - EON's app in LUCID's installer script, never published
 # It cannot become a release: contents:read, no tag, no release, no upload, and the build happens in a
 # scratch directory that the last step deletes. A throwaway wearing another product's installer is
 # exactly the file that later gets mistaken for a release.
+#
+# RESULT, 2026-12-10, same image (win25-vs2026 20261129.326.1), eight runs per cell:
+#   EON app in EON script (control, run 48547299100, script_shape=eon):  8 of 8 installed
+#   LUCID app in EON script shape (run 48530671701, lucid-diag-oneclick): 0 of 8
+#   EON app in LUCID script shape (run 48540014783):                     0 of 8
+#   LUCID app in LUCID script (the shipping installer):                  0 of 8
+# Both mixed cells fail and the control passes, so the fault is not carried by one half: each
+# LUCID-derived half can produce the failure on its own. Read this before rerunning the cross - it does
+# not need rerunning to be read, it needs the two generated installer scripts diffed.
 on:
   workflow_dispatch:
     inputs:
