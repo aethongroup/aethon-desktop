@@ -1320,7 +1320,13 @@ if [ ! -s "$PAGE_COPY" ]; then
   curl -sS --max-time 20 "${SITE_URL:-}/" -o "$PAGE_COPY" 2>/dev/null || PAGE_COPY=""
 fi
 if [ -n "${PAGE_COPY:-}" ] && [ -s "${PAGE_COPY:-}" ]; then
-  OPENING_DECLARED_DP=$(grep -o 'html\.inapp #spl \.splbox{[^}]*}' "$PAGE_COPY" 2>/dev/null | sed -n 's/.*width:\([0-9][0-9.]*\)px.*/\1/p' | head -1)
+  # The read is allowed to come back empty. grep exits 1 when it matches nothing, and under set -e
+  # with pipefail that ended the whole run here - so the one branch that exists to say "I could not
+  # measure this" was the branch that could never run. Proven on a page with no such rule: before,
+  # exit 1 and no line; after, the line below and exit 0, and frames.py then reports the missing
+  # declaration as could-not-measure (exit 3) instead of the run dying on it.
+  DECL_RULE=$(grep -o 'html\.inapp #spl \.splbox{[^}]*}' "$PAGE_COPY" 2>/dev/null || true)
+  OPENING_DECLARED_DP=$(printf '%s' "$DECL_RULE" | sed -n 's/.*width:\([0-9][0-9.]*\)px.*/\1/p' | head -1 || true)
   echo "opening mark declaration: $(grep -o "BUILD='[^']*'" "$PAGE_COPY" 2>/dev/null | head -1) declares html.inapp #spl .splbox at ${OPENING_DECLARED_DP:-NO WIDTH FOUND IN THE RULE} px, read from $PAGE_COPY"
 else
   echo "opening mark declaration: NOT READ - neither the run's own copy of the page nor a fetch of it was available, so the app mark's row has only its frame and will say so"
