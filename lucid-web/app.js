@@ -64,7 +64,7 @@ function urlLang() {
 
 const DEFAULT = () => ({
   v: 1,
-  lang: deviceLang(), reply: 'auto', theme: 'dark', accent: '#7C5CFF', font: 100, anim: 'ball', ballAnim: 1,
+  lang: deviceLang(), langAuto: true, reply: 'auto', theme: 'dark', accent: '#7C5CFF', font: 100, anim: 'ball', ballAnim: 1,
   name: '', plan: 'lite',
   chats: [], folders: [{ id: 'f1', name: 'Work' }, { id: 'f2', name: 'Study' }],
   activeChat: null,
@@ -147,6 +147,10 @@ function loadSettings() {
      in Arabic: the value was real and the option was missing. It moves to the pack that replaced it.
      Any other code is left exactly as stored - the picker shows it rather than guessing at it. */
   if (s.lang === 'ar') s.lang = 'ar-EG';
+  /* A build before this one stored a language and no mode. That code was either the phone's language at
+     first run or a pick, and the old record cannot tell the two apart, so it is read as a choice: quietly
+     moving someone's interface back to the device language is worse than leaving it where they left it. */
+  if (s.lang && !('langAuto' in s)) s.langAuto = false;
   if (!s.design2) { s.accent = '#7C5CFF'; s.design2 = 1; }
   if (!s.ballAnim) { if (!s.anim || s.anim === 'bounce') s.anim = 'ball'; s.ballAnim = 1; }
   const fresh = !Array.isArray(s.folders) || !s.folders.length;
@@ -165,7 +169,10 @@ const fp = c => [c.updatedAt || 0, (c.messages || []).length, c.title || '', c.p
 let saveTimer = null, draftTimer = null;
 const drafts = new Map();
 
-function settingsOnly() { const o = Object.assign({}, S); delete o.chats; return o; }
+/* Following the phone is stored as an absence, not as a value: the language key is left out entirely, so
+   nothing in storage can pin the app to whatever the phone's language happened to be on the day it was
+   first opened. A stored code is a person's choice, and a choice outranks the device. */
+function settingsOnly() { const o = Object.assign({}, S); delete o.chats; if (o.langAuto) delete o.lang; return o; }
 function chatForStore(c) {
   const out = Object.assign({}, c);
   out.messages = (c.messages || []).map(m => { if (!m.image) return m; const x = Object.assign({}, m); delete x.image; return x; });
@@ -1514,8 +1521,13 @@ function openSettings(tab) {
 function fillLangSelect() {
   const sl = $('#setLang');
   if (!sl) return;
-  if (!sl.dataset.full) {
-    sl.dataset.full = 1;
+  /* Built for a language, and rebuilt when that changes or when its pack lands: the group labels are
+     translated strings, and the first build happens on boot before the pack script has arrived, so a
+     list built once froze "Written by hand" and "Machine translation" in English inside an Arabic
+     panel. The key is the language plus whether its pack is in the page yet. */
+  const buildKey = S.lang + '|' + (hasPack(S.lang) ? 1 : 0);
+  if (sl.dataset.full !== buildKey) {
+    sl.dataset.full = buildKey;
     /* The picker must not promise what the app cannot deliver. It offered 98 languages while one
        pack existed, and picking French silently gave English. Two groups say which is which, and the
        option value is the code itself - mapping ar-EG to 'ar' here was how an Arabic choice lost its
@@ -1543,13 +1555,23 @@ function fillLangSelect() {
       const o = entry(S.lang);
       html = `<option value="${o.v}">${o.name}</option>` + html;
     }
-    sl.innerHTML = html;
+    /* The first row follows the phone, and it is inside the same build so a rebuild cannot lose it.
+       A stored choice is the person overriding the device and it wins until they say otherwise; this
+       row is how they say otherwise. */
+    sl.innerHTML = '<option value="auto">' + (/^ar/i.test(S.lang) ? 'اتبع لغة الهاتف' : 'Follow the phone') + '</option>' + html;
   }
-  sl.value = S.lang;
+  sl.value = S.langAuto ? 'auto' : S.lang;
 }
 
 function applyLang(code, done) {
-  S.lang = code || 'en';
+  /* 'auto' is not a language: it means follow the phone, so the language is whatever the device says
+     right now and the mode is what gets stored. Storing the resolved code instead would freeze the app
+     in today's phone language and leave no way back without erasing everything. This function also runs
+     on boot, to paint a language whose pack is not in the page yet, so it must not decide the mode in
+     the other direction either: the boot call would write "the person chose this" over a
+     phone-following install and the picker would stop offering the way back. Only 'auto' sets it. */
+  if (code === 'auto') { S.langAuto = true; S.lang = deviceLang(); }
+  else { S.lang = code || 'en'; }
   try { saveNow(); } catch (e) {}
   const rtl = /^(ar|fa|he|ur|ps|sd|ug|ku|yi)(-|$)/i.test(S.lang);
   document.documentElement.lang = S.lang;
@@ -2286,7 +2308,18 @@ function wire() {
 
   $('#setLang').onchange = (e) => {
     const code = e.target.value;
-    if (code === S.lang) return;
+    if (code === 'auto') {
+      /* Follow the phone: store the mode, resolve the language now, and let the boot path repaint.
+         This is the only way back to the phone's language that does not clear the app's data. */
+      S.langAuto = true;
+      S.lang = deviceLang();
+      try { saveNow(); } catch (err) {}
+      try { sessionStorage.removeItem('lucidMachineNotice'); } catch (err) {}
+      location.reload();
+      return;
+    }
+    if (code === S.lang && !S.langAuto) return;
+    S.langAuto = false;
     /* One path for every pick, and it includes the way back to English. Measured on the live v833
        page: picking Hausa and then English left the static markup in Hausa ("Daga DATUM", "Sabuwar
        hira") while the picker said English, because the reload was wired only for the direction away
