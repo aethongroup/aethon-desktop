@@ -7,8 +7,19 @@ on:
   workflow_dispatch:
     inputs:
       apk_url:
-        description: 'URL of the APK to install (a release asset; unpublished bytes are fine)'
-        required: true
+        description: 'URL of the APK to install (a release asset; unpublished bytes are fine). Leave empty when artifact_run_id is given.'
+        required: false
+        default: ''
+        type: string
+      artifact_run_id:
+        description: 'Or: the id of an island-apk.yml run in THIS repo whose lucid-island-apk artifact is the build to measure. Used instead of apk_url, so an unpublished build can be measured without publishing it. The sha256 pin still applies, and it is still the only thing that says these are the right bytes.'
+        required: false
+        default: ''
+        type: string
+      artifact_name:
+        description: 'Artifact name to pull when artifact_run_id is set.'
+        required: false
+        default: 'lucid-island-apk'
         type: string
       want_sha256:
         description: 'sha256 the downloaded APK must have'
@@ -34,11 +45,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Take the APK from the build's own artifact, when a run id is given
+        if: inputs.artifact_run_id != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Same pin as the URL path, checked here so both routes end in one assertion: the bytes installed
+          # are the bytes the dispatch named.
+          gh run download "${{ inputs.artifact_run_id }}" --repo "$GITHUB_REPOSITORY" \
+            --name "${{ inputs.artifact_name }}" --dir apk
+          APK=$(ls apk/*.apk | head -1)
+          cp "$APK" .
+          NAME=$(basename "$APK")
+          GOT=$(sha256sum "$NAME" | cut -d' ' -f1)
+          echo "apk: $NAME $(stat -c%s "$NAME") bytes sha256 $GOT from run ${{ inputs.artifact_run_id }}"
+          WANT="${{ inputs.want_sha256 }}"
+          [ "$GOT" = "$WANT" ] || { echo "FAIL: the artifact is $GOT and the dispatch pinned $WANT, so this run would measure different bytes"; exit 1; }
+          echo "PASS: the APK is the one the dispatch pinned ($WANT)"
+
       - name: Download the APK the way a phone would, and prove its bytes
+        if: inputs.artifact_run_id == ''
         shell: bash
         run: |
           set -euo pipefail
           URL="${{ inputs.apk_url }}"
+          [ -n "$URL" ] || { echo "FAIL: neither apk_url nor artifact_run_id was given, so there is nothing to install"; exit 1; }
           NAME=$(basename "${URL%%\?*}")
           CODE=$(curl -sSL -o "$NAME" -w '%{http_code}' "$URL" || true)
           echo "download: HTTP $CODE from $URL"
