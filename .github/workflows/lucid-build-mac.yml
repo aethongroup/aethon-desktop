@@ -146,7 +146,22 @@ jobs:
           cp dist/*.dmg ../
           ("dist/mac/LUCID.app/Contents/MacOS/LUCID" --remote-debugging-port=9333 --no-sandbox --disable-gpu > ../../app.log 2>&1 &)
           for i in $(seq 1 40); do curl -s http://127.0.0.1:9333/json > ../../targets.json && grep -q 'index.html' ../../targets.json && break; sleep 2; done
-          grep -q 'index.html' ../../targets.json && echo "MAC LAUNCH PASS" || { echo "MAC LAUNCH FAIL"; echo "=== DIAG summary: app.log=$([ -s ../../app.log ] && echo "has $(wc -c < ../../app.log) bytes" || echo EMPTY-or-missing); processes=$(ps aux | grep -i LUCID | grep -vc grep) running; crash_reports=$(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -ci lucid)"; echo "=== DIAG app.log:"; tail -60 ../../app.log; echo "=== DIAG processes:"; ps aux | grep -i LUCID | grep -v grep | cut -c1-200 | head; echo "=== DIAG targets.json:"; head -c 600 ../../targets.json; echo; echo "=== DIAG crash reports:"; ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5; exit 1; }
+          # The DIAG has to answer "it launched and wrote nothing" as well as "it crashed": stderr is already
+          # merged into app.log, so an empty app.log with a live process is a different fact from a dead one.
+          # Print the process state, the quarantine attribute, the signature verdict and the crash report body,
+          # because EMPTY-or-missing has two readings (a hang, or a log written somewhere this DIAG does not look).
+          mac_diag() {
+            echo "=== DIAG summary: app.log=$([ -s ../../app.log ] && echo "has $(wc -c < ../../app.log) bytes" || echo EMPTY-or-missing); processes=$(ps aux | grep -i LUCID | grep -vc grep) running; crash_reports=$(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -ci lucid)"
+            echo "=== DIAG app.log (stdout+stderr merged):"; tail -60 ../../app.log 2>/dev/null; echo "(end app.log)"
+            echo "=== DIAG process state (pid,stat,etime,command):"; ps -Ao pid,stat,etime,command | grep -i 'LUCID' | grep -v grep | cut -c1-220 | head
+            echo "=== DIAG bundle exists: $(ls -d dist/mac/LUCID.app 2>/dev/null || echo MISSING)"
+            echo "=== DIAG quarantine:"; xattr -l dist/mac/LUCID.app 2>&1 | head -5; xattr -p com.apple.quarantine dist/mac/LUCID.app 2>&1 | head -2
+            echo "=== DIAG signature verdict:"; spctl -a -vvv dist/mac/LUCID.app 2>&1 | head -4; codesign -dv dist/mac/LUCID.app 2>&1 | head -3
+            echo "=== DIAG targets.json: $(ls -l ../../targets.json 2>/dev/null || echo MISSING)"; head -c 600 ../../targets.json 2>/dev/null; echo
+            echo "=== DIAG crash reports (newest, first 40 lines):"; r=$(ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i lucid | head -1); if [ -n "$r" ]; then echo "$r"; head -40 ~/Library/Logs/DiagnosticReports/"$r"; else echo "none naming LUCID"; fi
+            echo "=== DIAG all recent reports:"; ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5
+          }
+          grep -q 'index.html' ../../targets.json && echo "MAC LAUNCH PASS" || { echo "MAC LAUNCH FAIL"; mac_diag; exit 1; }
           npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
           export EXPECT_WEB=$WEB
           node - <<'JSEOF'
