@@ -46,6 +46,10 @@ jobs:
         run: python3 tools/ci/lint-probe-guards.py
 
   emulator-drift:
+    # The name is the claim, not a bare pass: what this job proves is that no NEW file configures an
+    # emulator without stating its machine. The files that already do are frozen and counted, and the
+    # run's own summary line carries the numbers - a green here is not "every workflow states its machine".
+    name: Inline emulators must state cores and RAM - existing ones are frozen, the list may only shrink
     # Two ways an emulator run can lie about the app: the machine that measured it is not the machine
     # the run says, and nothing in the log says what it was. The shared action declares cores 4 and the
     # guest's RAM in one place and emulator-state.sh reads them back from the guest; a workflow that
@@ -58,7 +62,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: The check still catches a planted case
         run: python3 tools/ci/lint-emulator-drift.py --self-test
-      - name: No new inline emulator is configured without saying what machine it asked for
+      - name: No new inline emulator is configured without stating cores and RAM (frozen ones named above)
         run: python3 tools/ci/lint-emulator-drift.py
 
   pagination:

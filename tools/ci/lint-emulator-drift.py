@@ -279,8 +279,10 @@ def main(argv):
         for rel, why in bad:
             print(f'  {rel}: {why}')
         return 1
-    print(f'PASS: no new inline emulator is configured without saying what machine it asked for, and the '
-          f'{len(ratchet)} frozen file(s) above are named, not passed')
+    print(f'PASS: no new inline emulator is configured without saying what machine it asked for. This is '
+          f'not "no drift": {neither} of the {inline} files that configure an emulator inline state neither '
+          f'cores nor RAM, they are frozen in tools/ci/emulator-inline-files.json, and that list may only '
+          f'shrink. A green here does not mean every workflow states its machine.')
     return 0
 
 
