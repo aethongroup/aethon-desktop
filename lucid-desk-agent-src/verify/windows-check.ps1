@@ -344,6 +344,27 @@ Check 'pipe-and-task' {
 try { Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch { }
 try { Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue } catch { }
 
+# One annotation per row, under the same VERDICT prefix the step-level notices
+# use, so the reader in the last step lists them and the five slugs it counts are
+# untouched. Annotations are the only part of a run a reader without a login can
+# see: the summary body does not come back, the artifact needs auth, and the logs
+# need admin. Without this, a row's own answer is readable only by someone inside
+# the org, which is how two lanes ended up with opposite readings of the same run.
+# The status word leads the message, so a row's answer can be read from the title
+# and its reason from the body.
+foreach ($r in $results) {
+  $why = ''
+  $extra = ''
+  if ($r.detail -is [hashtable]) {
+    if ($r.detail.ContainsKey('reason')) { $why = [string]$r.detail.reason }
+    if ($r.detail.ContainsKey('available')) { $extra += ' available=' + (@($r.detail.available) -join ',') }
+    if ($r.detail.ContainsKey('requested')) { $extra += ' requested=' + [string]$r.detail.requested }
+    if ($r.detail.ContainsKey('error')) { $extra += ' error=' + ([string]$r.detail.error -replace "[`r`n]+", ' ') }
+    if ($r.detail.ContainsKey('entry_point')) { $extra += ' entry_point=' + [string]$r.detail.entry_point }
+  }
+  Write-Output ('::notice title=VERDICT:row-' + $r.check + '::' + $r.status + ' | ms=' + $r.ms + ' reason=' + $why + $extra)
+}
+
 $passed = @($results | Where-Object { $_.status -eq 'pass' }).Count
 $failed = @($results | Where-Object { $_.status -eq 'fail' }).Count
 $skipped = @($results | Where-Object { $_.status -eq 'could_not_run' }).Count

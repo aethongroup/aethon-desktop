@@ -14,7 +14,45 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Install only. No rows run here: this job answers one question, whether the Arabic
+  # OCR packs can be installed on a fresh runner at all, and it answers it with a
+  # colour instead of a laundered one, because it has no continue-on-error and no
+  # rows to bury the answer.
+  #
+  # It calls verify/ocr-provision.ps1, which makes the same two Add-WindowsCapability
+  # calls the measuring step makes, unconditionally. The measuring step installs the
+  # basic pack only when no call shape worked, so this job is a superset of it: a red
+  # provision job is a fact about the image, not a difference in code. The two
+  # together separate "cannot install" from "installs and the engine still refuses",
+  # which are different problems with different fixes.
+  #
+  # The measuring job installs again because a job on a GitHub-hosted runner is a new
+  # virtual machine, not a later session on the one that provisioned. Nothing this
+  # job installs reaches it.
+  provision-ocr:
+    name: Provision Arabic OCR (install only, no rows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: lucid-desk-agent-src
+    steps:
+      - uses: actions/checkout@v4
+
+      # Red when the capability is not Installed at the end, because that is the one
+      # thing this job is for. The measuring job runs either way.
+      - name: Install the Arabic OCR capability
+        shell: pwsh
+        run: |
+          $inv = & ./verify/ocr-provision.ps1
+          if (-not $inv -or -not $inv.Installed) {
+            Write-Output ('::error title=OCR provisioning::the capability is not Installed at the end | before: ' + $inv.InventoryBefore + ' | after: ' + $inv.InventoryAfter + ' | attempted: ' + ($inv.Tried -join '; '))
+            exit 1
+          }
+
   verify:
+    needs: [provision-ocr]
+    if: always()
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -110,6 +148,26 @@ jobs:
             Write-Output ('::error title=OCR step failed::' + $_.Exception.Message + ' || inventory so far: ' + $inventory + ' || engine: ' + ($langs -join ', ') + ' || create_ar: ' + $createAr)
             exit 1
           }
+          # The baseline, measured before anything is installed. The row's name is the
+          # claim, so a pass means what the name says: an unprovisioned windows-latest
+          # cannot OCR Arabic. If this image turns out to ship Arabic OCR already, this
+          # row fails, and the name is what tells the next reader what failing meant.
+          # The engine is asked through the same entry point, with the same arguments,
+          # in the same host the product uses.
+          $baseState = 'not measured'
+          $baseDetail = ''
+          try {
+            $raw0 = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./ps/ocr.ps1 -Languages | ConvertFrom-Json
+            if ($raw0.ok) {
+              $baseCreate = [bool]$raw0.create_ar
+              $baseState = 'passed'
+              if ($baseCreate) { $baseState = 'failed' }
+              $baseDetail = 'create_ar=' + $baseCreate + ' | engine=' + (@($raw0.available) -join ',') + ' | host=' + [string]$raw0.host
+            } else {
+              $baseDetail = 'the engine call refused: ' + [string]$raw0.reason
+            }
+          } catch { $baseDetail = 'the engine call threw: ' + $_.Exception.Message }
+          Write-Output ('::notice title=VERDICT:unprovisioned-windows-cannot-ocr-arabic::' + $baseState + ' | before any install | ' + $baseDetail)
           # What the image offers, not what we assume it offers. The capability name
           # carries a version and Add only accepts the exact name, so the name is
           # read from the image and printed either way.
@@ -437,11 +495,35 @@ jobs:
         run: |
           set -uo pipefail
           EXPECTED="ocr primitives-ocr capabilities-office excel contacts"
+          # Rows whose name is the claim, read the other way round: 'failed' means the machine
+          # contradicted the claim, and that is a red rather than a note. The unprovisioned
+          # baseline says "an unprovisioned windows-latest cannot OCR Arabic"; if the image ever
+          # ships Arabic OCR that row reads failed and this job fails with it, which is the only
+          # thing that makes the row more than decoration.
+          INVERTED="unprovisioned-windows-cannot-ocr-arabic"
           if ! JOBS=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs" 2>&1); then
             echo "NOT MEASURED: the job list for this run could not be read ($JOBS), so whether a best-effort row failed is NOT MEASURED. Exit 3."
             exit 3
           fi
           JOB=$(printf '%s' "$JOBS" | jq -r '.jobs[] | select(.name=="verify") | .id' | head -1)
+          # A notice that is missing because its step never ran is not the same fact as one that
+          # is missing after the step ran, so the step's own state is read before a silence is
+          # called a failure.
+          JOBSTEPS=$(printf '%s' "$JOBS" | jq -r '.jobs[] | select(.name=="verify") | .steps[]? | .name + "=" + (.conclusion // "unknown")')
+          step_for() {
+            case "$1" in
+              ocr|unprovisioned-windows-cannot-ocr-arabic) echo "Windows OCR, Arabic (best effort)" ;;
+              primitives-ocr) echo "Windows primitives that need OCR or a converter (rows only)" ;;
+              capabilities-office) echo "Capabilities that need Office (rows only)" ;;
+              excel) echo "Excel paths (rows only)" ;;
+              contacts) echo "Windows contacts store (read-only)" ;;
+              *) echo "" ;;
+            esac
+          }
+          step_state() {
+            if [ -z "${1:-}" ]; then echo ""; return; fi
+            printf '%s\n' "$JOBSTEPS" | grep -F "$1=" | head -1 | sed 's/.*=//'
+          }
           if [ -z "${JOB:-}" ]; then
             echo "NOT MEASURED: this run has no job named verify, so its annotations cannot be found. Exit 3."
             exit 3
@@ -452,12 +534,18 @@ jobs:
           fi
           echo "verdict notices on job $JOB:"
           printf '%s' "$ANN" | jq -r '.[] | select(.title | startswith("VERDICT:")) | "  " + .title + " " + .message'
-          FAILED=0; MISSING=0; NOTMEASURED=0
+          FAILED=0; MISSING=0; NOTMEASURED=0; INVERTED_FAIL=0
           for SLUG in $EXPECTED; do
             LINE=$(printf '%s' "$ANN" | jq -r --arg t "VERDICT:$SLUG" '.[] | select(.title==$t) | .message' | head -1)
             if [ -z "$LINE" ]; then
-              echo "  MISSING: $SLUG left no verdict notice"
-              MISSING=$((MISSING+1))
+              ST=$(step_state "$(step_for "$SLUG")")
+              if [ "$ST" = "skipped" ]; then
+                echo "  NOT RUN: $SLUG left no verdict notice because its step never ran ($(step_for "$SLUG"))"
+                NOTMEASURED=$((NOTMEASURED+1))
+              else
+                echo "  MISSING: $SLUG left no verdict notice, and its step ($(step_for "$SLUG")) concluded: ${ST:-unknown}"
+                MISSING=$((MISSING+1))
+              fi
             else
               case "$LINE" in
                 failed*) FAILED=$((FAILED+1)) ;;
@@ -465,13 +553,38 @@ jobs:
               esac
             fi
           done
+          # The inverted rows: the name is the claim, so 'failed' here is the machine saying the
+          # claim is false, and this job has to go red on it. Listed by the echo above already.
+          for SLUG in $INVERTED; do
+            LINE=$(printf '%s' "$ANN" | jq -r --arg t "VERDICT:$SLUG" '.[] | select(.title==$t) | .message' | head -1)
+            if [ -z "$LINE" ]; then
+              ST=$(step_state "$(step_for "$SLUG")")
+              if [ "$ST" = "skipped" ]; then
+                echo "  NOT RUN: $SLUG left no verdict notice because its step never ran ($(step_for "$SLUG"))"
+                NOTMEASURED=$((NOTMEASURED+1))
+              else
+                echo "  MISSING: $SLUG left no verdict notice, and its step ($(step_for "$SLUG")) concluded: ${ST:-unknown}"
+                MISSING=$((MISSING+1))
+              fi
+            else
+              case "$LINE" in
+                failed*) echo "  CLAIM FALSE: $SLUG reported failed - this machine contradicts the claim in the row's name"; INVERTED_FAIL=$((INVERTED_FAIL+1)) ;;
+                "not measured"*) NOTMEASURED=$((NOTMEASURED+1)) ;;
+              esac
+            fi
+          done
           echo
+          if [ "$INVERTED_FAIL" -gt 0 ]; then
+            echo "FAIL: $INVERTED_FAIL row(s) whose name is the claim reported the claim is false on this machine. That row exists to notice exactly this, so the job goes red with it. Exit 1."
+            exit 1
+          fi
           if [ "$FAILED" -gt 0 ]; then
             echo "FAIL: $FAILED best-effort row(s) reported failed. A step that cannot colour the job still has to be read, and this is the row that reads it. Exit 1."
             exit 1
           fi
           if [ "$MISSING" -gt 0 ]; then
             echo "FAIL: $MISSING best-effort row(s) ran and left no verdict notice, so their state is unknown - which is not the same as passed. Exit 1."
+            echo "  A step can publish only as many notices as the annotation cap allows, and anything past the cap is dropped without a word, so a missing verdict can also mean the cap was hit. The notices echoed above are the ones that survived."
             exit 1
           fi
           if [ "$NOTMEASURED" -gt 0 ]; then
