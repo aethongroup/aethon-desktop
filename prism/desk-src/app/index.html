@@ -8079,6 +8079,41 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
   new MutationObserver(upd).observe(tb,{childList:true,subtree:true});
   upd();
 })();
+
+/* ---------- Arabic tracking reset ----------
+   Implements aethongroup/datumhq tools/arabic-tracking.md at 2daafb2a. Arabic letters join, so a tracked
+   word paints as separated letters and a negatively tracked one pulls them into each other. The stylesheet's
+   tracking is right for Latin and is not edited: the reset is written inline on the element, so it beats the
+   stylesheet and a later CSS edit cannot bring the defect back.
+   Detection is the Unicode block on the element's rendered text, not lang and not dir - lang=ar misses an
+   Arabic name inside an English document, and dir=rtl includes Hebrew, which is RTL but does not join.
+   Both signs are reset: parseFloat(ls) !== 0, never > 0.
+   The pass re-runs on load, on click (capture), on hashchange and on DOM mutations debounced at 90ms, because
+   this UI rewrites text after a language switch and builds panels after a fetch. It is idempotent - a second
+   run finds the value already normal - which is also what stops the observer feeding itself. */
+(function () {
+  var AR = /[\u0600-\u06FF]/;
+  var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, OPTION: 1, BDI: 1 };
+  function untrack() {
+    var els = document.querySelectorAll('*');
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i];
+      if (SKIP[e.tagName]) continue;
+      if (!AR.test(e.textContent || '')) continue;
+      var ls = getComputedStyle(e).letterSpacing;
+      if (ls && ls !== 'normal' && parseFloat(ls) !== 0) e.style.letterSpacing = 'normal';
+    }
+  }
+  var timer = null;
+  function soon() { if (timer) clearTimeout(timer); timer = setTimeout(function () { timer = null; untrack(); }, 90); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', untrack); else untrack();
+  document.addEventListener('click', soon, true);
+  document.addEventListener('hashchange', soon);
+  addEventListener('load', soon);
+  new MutationObserver(soon).observe(document.documentElement, {
+    subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['lang', 'dir']
+  });
+})();
 </script>
 </body>
 </html>
