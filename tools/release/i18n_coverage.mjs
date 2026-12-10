@@ -4,6 +4,12 @@
 //   unreachable - the translation route has no vocabulary for the language at all
 // The route vocabulary is checked in (translation-route-languages.json) with its provenance, because it
 // comes from the provider, not from us. Anything not in it is reported, never assumed to work.
+//
+// READ THE "unreachable" COLUMN FOR WHAT IT IS: it means the route has no code for the language. It
+// does not mean the pack is empty or English. EON's fourteen unreachable locales held 88 English
+// values between them, not 590, because the Android packs already carry them. The honest measure of
+// the gap is English-identical values per locale, which is a separate count; reading this column as
+// "590 strings missing" is a mistake this comment exists to prevent.
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';

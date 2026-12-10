@@ -216,7 +216,7 @@ window.LUCIDTR["eo"] = {
  "Print / PDF": "Presi / PDF",
  "Save code": "Konservi kodon",
  "Audio": "Sono",
- "Reflex": "Reagaĵo",
+ "Reflex": "Reflex",
  "Smart XO": "Smaarta XO",
  "Memory": "Memoro",
  "New project name": "Nomo de la nova projekto",

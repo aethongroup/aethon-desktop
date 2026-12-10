@@ -380,6 +380,71 @@
    "tg": []
   },
   "short_label_rule": "back-translation drift is accepted only when the source is two words or fewer and the answer three words or fewer; each such value is listed with its back-translation so a bad one can be caught",
-  "state": "machine-made, unverified by a native reader"
+  "state": "machine-made, unverified by a native reader",
+  "short_label_reverts": {
+   "haw": {
+    "reverted": 2,
+    "of_short_label": 2,
+    "bad": 2,
+    "whole_locale": true
+   },
+   "ku": {
+    "reverted": 4,
+    "of_short_label": 4,
+    "bad": 4,
+    "whole_locale": true
+   },
+   "la": {
+    "reverted": 4,
+    "of_short_label": 4,
+    "bad": 4,
+    "whole_locale": true
+   },
+   "mt": {
+    "reverted": 3,
+    "of_short_label": 3,
+    "bad": 3,
+    "whole_locale": true
+   },
+   "rw": {
+    "reverted": 1,
+    "of_short_label": 1,
+    "bad": 1,
+    "whole_locale": true
+   },
+   "sn": {
+    "reverted": 14,
+    "of_short_label": 14,
+    "bad": 13,
+    "whole_locale": true
+   }
+  },
+  "unreliable_on_this_route": {
+   "haw": {
+    "failed": 2,
+    "of": 2
+   },
+   "ku": {
+    "failed": 4,
+    "of": 4
+   },
+   "la": {
+    "failed": 4,
+    "of": 4
+   },
+   "mt": {
+    "failed": 3,
+    "of": 3
+   },
+   "rw": {
+    "failed": 1,
+    "of": 1
+   },
+   "sn": {
+    "failed": 13,
+    "of": 14
+   }
+  },
+  "revert_rule": "a short-label result whose back-translation shares no sense with the source is reverted to the whole English sentence; if more than a third of a locale's short-label results fail, every one of them is reverted and the locale is recorded as unreliable on this route"
  }
 }
