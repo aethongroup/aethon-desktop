@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# HISTORICAL ONE-OFF, NOT A GATE. This script was written to drive one run by hand and is kept for the record.
+# It greps the whole logcat buffer for "FATAL EXCEPTION" and exits 1 on a match, which attributes another
+# process's crash to the app: the rule for anything that still runs is in tools/release/gate/
+# logcat-attribution.sh (the app's own pid, or a line that names the package). Do not copy this pattern.
 # The pre-Android-12 launch path, on an API 30 device.
 #
 # Why this exists: on Android 12+ the system draws its own splash from the theme's windowSplashScreen*

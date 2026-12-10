@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# HISTORICAL ONE-OFF, NOT A GATE. This script was written to drive one run by hand and is kept for the record.
+# It greps the whole logcat buffer for "FATAL EXCEPTION" and exits 1 on a match, which attributes another
+# process's crash to the app: the rule for anything that still runs is in tools/release/gate/
+# logcat-attribution.sh (the app's own pid, or a line that names the package). Do not copy this pattern.
 # The retired eon-android-124 gate's device run, as a script rather than as a reactivecircus script: block.
 # Retired or not, it is dispatchable, and the block ran one sh -c per line: the `set -e` at its top set
 # errexit in a process that exited immediately, so an install that failed was followed by the launch and
