@@ -251,8 +251,26 @@ for i in $(seq 1 24); do
 done
 [ -n "$ID" ] || { echo "FAIL: no new prism-web-release run appeared after the dispatch, so nothing proved the route"; exit 1; }
 echo "   run $ID"
-gh run watch "$ID" --repo "$REPO" --exit-status >/dev/null || {
-  echo "FAIL: the web release run $ID failed - prism/web may not be serving $B"; gh run view "$ID" --repo "$REPO" --log-failed | tail -30; exit 1; }
+# gh run watch calls a run that GitHub has not registered yet a failure: it prints
+# "failed to get run: HTTP 404" and exits non-zero, so a healthy dispatch reads as a failed
+# release. Poll instead, and keep "not registered yet" apart from "finished badly": a 404 is
+# not-yet, a conclusion other than success is the failure, and the message names both.
+CONC=""
+for i in $(seq 1 120); do
+  R=$(gh run view "$ID" --repo "$REPO" --json status,conclusion 2>/dev/null || true)
+  if [ -n "$R" ]; then
+    ST=$(printf '%s' "$R" | jq -r '.status // empty')
+    if [ "$ST" = "completed" ]; then CONC=$(printf '%s' "$R" | jq -r '.conclusion // "unknown"'); break; fi
+  fi
+  sleep 5
+done
+[ -n "$CONC" ] || { echo "FAIL: the web release run $ID reported no conclusion in ten minutes, so the route was not proved"; exit 1; }
+if [ "$CONC" != "success" ]; then
+  echo "FAIL: the web release run $ID finished '$CONC', so prism/web may not be serving $B"
+  gh run view "$ID" --repo "$REPO" --log-failed 2>/dev/null | tail -30
+  exit 1
+fi
+echo "   run $ID concluded success"
 
 echo "== 6/6 route"
 NUM=${B#v}
