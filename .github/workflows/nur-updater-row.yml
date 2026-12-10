@@ -1,0 +1,71 @@
+name: Nur updater row - does an installed Nur move itself to the next version?
+
+# The one path by which an installed Nur ever gets a newer payload. The wrapper answers everything from
+# assets/www and sw.js on disk never changes, so the page's service worker can never see a web cut and
+# the update banner is dead code inside the app (checked in MainActivity, 10 Dec). What is left is
+# Updater.java polling the family feed at datum-dl.pages.dev/versions.json.
+#
+# This row measures the words on the glass, not the code path: install the older release, read the
+# dialog, accept it, read the version afterwards, and reopen to prove the app stops asking.
+#
+# Nothing here publishes. Run it after the newer version is on the feed.
+on:
+  workflow_dispatch:
+    inputs:
+      old_tag:
+        description: The release whose APK gets installed first (e.g. nur-android-v1.0.4)
+        required: true
+        type: string
+      old_asset:
+        description: Asset name on that release
+        required: true
+        default: 'Nour.apk'
+        type: string
+      expect_new:
+        description: The version the feed must be offering (e.g. 1.0.5). The row refuses if the feed carries anything else.
+        required: true
+        type: string
+      feed:
+        description: The version feed the app itself polls
+        required: true
+        default: 'https://datum-dl.pages.dev/versions.json'
+        type: string
+permissions:
+  contents: read
+jobs:
+  updater:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: The older release, downloaded the way any phone would
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p old
+          gh release download "${{ inputs.old_tag }}" -R "$GITHUB_REPOSITORY" \
+            -p "${{ inputs.old_asset }}" -D old
+          FOUND=$(find old -name '*.apk' | head -1)
+          [ -n "$FOUND" ] || { echo "FAIL: ${{ inputs.old_tag }} holds no .apk"; exit 1; }
+          echo "installing first: $FOUND ($(stat -c%s "$FOUND") bytes, sha256 $(sha256sum "$FOUND" | cut -d' ' -f1))"
+      - name: Install the older release, then read what the app offers
+        uses: ./.github/actions/android-emu
+        env:
+          OLD_APK: ${{ github.workspace }}/old/${{ inputs.old_asset }}
+          EXPECT_NEW: ${{ inputs.expect_new }}
+          FEED_URL: ${{ inputs.feed }}
+        with:
+          script: bash nur-android-gate/updater-row.sh
+          api-level: '34'
+          target: google_apis_playstore
+          audio: 'false'
+      - name: Save the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-updater-row-evidence
+          path: ev
+          compression-level: 0
+          retention-days: 14
