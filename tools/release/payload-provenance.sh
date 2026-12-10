@@ -109,7 +109,9 @@ judge_guard() {  # judge_guard <current> <previous-or-empty>; 0 allowed, 1 refus
     # sees nothing newer, and never installs it. So it is refused by default, and the only way through is
     # a rollback declared with the release - in the payload manifest, which is the release's own asset and
     # the thing a person reading the feed can see. Not a flag on this command line.
-    if [ "$(printf '%s\n%s\n' "$pv" "$cv" | sort -V | head -1)" = "$cv" ]; then
+    lower=$(printf '%s\n%s\n' "$pv" "$cv" | sort -V | head -1)
+    [ -n "$lower" ] || { echo "COULD-NOT-RUN: could not order $pv against $cv, so which one is newer was not measured"; return 3; }
+    if [ "$lower" = "$cv" ]; then
       rb=$(jq -r '.rollback // empty' "$cur" 2>/dev/null)
       if [ -n "$rb" ]; then
         echo "PASS: the version moves backwards $pv -> $cv and the release declares a rollback ($rb). Allowed because it is declared with the release, and the stamp carries ROLLBACK so the feed reads as a rollback rather than as drift."
