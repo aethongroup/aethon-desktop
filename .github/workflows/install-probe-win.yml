@@ -242,7 +242,18 @@ jobs:
           Start-Sleep -Seconds 5
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs","$env:ProgramFiles","${env:ProgramFiles(x86)}" -Filter $exeName -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
           $t0 = (Get-Date).AddMinutes(-5)
-          Write-Host ("RESULT app=$app label=${{ matrix.label }} repeat=${{ matrix.repeat }} exited=$exited exit_code=$code exe_found=" + [bool]$exe)
+          # The label is a name a person chose; the build is the image the runner actually gave us. They
+          # can move under each other - on 2026-12-10 a row read 0xC0000005 and was attributed to a
+          # product because the only identity in the line was the label - so the identity comes from the
+          # registry and the label travels beside it. Read from HKLM, not from $env or a label; where the
+          # runner does not say, the line says "unstated" rather than leaving the field out.
+          $osKey = $null
+          try { $osKey = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop } catch { }
+          $osBuild = if ($osKey -and $osKey.CurrentBuildNumber) {
+            if ($null -ne $osKey.UBR) { "$($osKey.CurrentBuildNumber).$($osKey.UBR)" } else { "$($osKey.CurrentBuildNumber)" }
+          } else { 'unstated' }
+          $imageVersion = if ($osKey -and $osKey.DisplayVersion) { [string]$osKey.DisplayVersion } else { 'unstated' }
+          Write-Host ("RESULT app=$app label=${{ matrix.label }} os=$osBuild image_version=$imageVersion repeat=${{ matrix.repeat }} exited=$exited exit_code=$code exe_found=" + [bool]$exe)
           Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$t0} -ErrorAction SilentlyContinue |
             Where-Object { $_.LevelDisplayName -eq 'Error' } | Select-Object -First 4 |
             ForEach-Object { Write-Host ("  ERR " + $_.ProviderName + ": " + ($_.Message -replace "`r?`n", ' | ')) }
