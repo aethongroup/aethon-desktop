@@ -598,12 +598,19 @@ jobs:
             -f candidate_artifact="orion-android-$VERSION-release"
           # One read every fifteen seconds, twenty times, then stop. The feed is a static deploy: it either
           # lands inside five minutes or something is wrong that waiting will not fix.
-          for i in $(seq 1 20); do
+          PIN_ROUNDS=20
+          i=0
+          while [ "$i" -lt "$PIN_ROUNDS" ]; do
+            i=$((i + 1))
             GOT=$(curl -fsS "https://datum-dl.pages.dev/version/orion/android.json?cb=$RANDOM" \
               | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('version','?'),'pin' if (d.get('advertised') or {}).get('pin') else 'nopin')" 2>/dev/null || echo "? error")
             if [ "$GOT" = "$VERSION pin" ]; then echo "the feed advertises $VERSION as a pin (attempt $i)"; exit 0; fi
-            echo "waiting for the feed to advertise $VERSION as a pin ($i/20): $GOT"; sleep 15
+            echo "waiting for the feed to advertise $VERSION as a pin ($i/$PIN_ROUNDS): $GOT"; sleep 15
           done
+          if [ "$i" -ne "$PIN_ROUNDS" ]; then
+            echo "FAIL: the pin wait ran $i of $PIN_ROUNDS round(s), so it did not wait the five minutes it says."
+            exit 1
+          fi
           echo "FAIL: the feed never advertised $VERSION as a pin, so the updater proof would measure a feed that never offered this build"
           exit 1
 
@@ -732,7 +739,16 @@ jobs:
           esac
           stop_if_no_publish "${PSC#*:}"
           got=0
-          for attempt in $(seq 1 80); do
+          # A counter the loop itself sets, not a list some command printed. `for attempt in $(seq 1 80)`
+          # makes the arithmetic below decidable by an empty read: if seq printed nothing the body never
+          # ran, the arithmetic never happened, and the row fell through to its verdict as though it had
+          # waited the full twenty minutes. That is the same fault as a gate whose default state is pass.
+          # Run 48515490640's empty-verdict rule named this shape on this line; it is fixed here by
+          # removing the read, not by guarding it.
+          ATTEMPTS=80
+          attempt=0
+          while [ "$attempt" -lt "$ATTEMPTS" ]; do
+            attempt=$((attempt + 1))
             if [ $((attempt % 4)) -eq 0 ]; then PSC=$(publish_state); stop_if_no_publish "${PSC#*:}"; fi
             JSON=$(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
                      "https://api.github.com/repos/${{ github.repository }}/releases/tags/orion-android-v$VERSION" || true)
@@ -765,6 +781,12 @@ jobs:
             fi
             sleep 15
           done
+          # The rounds are asserted in their own statement with their own message, so "waited twenty minutes
+          # and saw nothing" can never be printed by a loop that never ran.
+          if [ "$attempt" -ne "$ATTEMPTS" ] && [ "$got" -ne 1 ]; then
+            echo "FAIL: the wait ran $attempt of $ATTEMPTS round(s), so it did not wait the twenty minutes it says it did."
+            exit 1
+          fi
           if [ "$got" -ne 1 ]; then
             echo "FAIL: in 20 minutes orion-android-v$VERSION never appeared as a non-draft release with a"
             echo "      non-zero APK and the sha256 written beside it (last seen: draft=${DRAFT:-missing}, apk=${ANAME:-none})."
@@ -777,7 +799,10 @@ jobs:
           # longer than the refresh interval: a ten-minute wait against a fifteen-minute cron fails a
           # proof of a working updater whenever a publish and a feed run line up badly. Twenty minutes
           # is one cron interval plus slack.
-          for i in $(seq 1 120); do
+          FEED_ROUNDS=120
+          i=0
+          while [ "$i" -lt "$FEED_ROUNDS" ]; do
+            i=$((i + 1))
             curl -fsS "https://datum-dl.pages.dev/versions.json" -o /tmp/versions.json
             SEEN=$(python3 -c "import json;d=json.load(open('/tmp/versions.json'));o=(d.get('products') or {}).get('orion') or {};print(((o.get('platforms') or {}).get('android') or {}).get('version','') or o.get('version',''))" 2>/dev/null || echo "")
             echo "attempt $i: the version list says orion android ${SEEN:-nothing} (want $VERSION)"
@@ -787,6 +812,10 @@ jobs:
             fi
             sleep 10
           done
+          if [ "$i" -ne "$FEED_ROUNDS" ]; then
+            echo "FAIL: the feed wait ran $i of $FEED_ROUNDS round(s), so it did not wait as long as it says."
+            exit 1
+          fi
           echo "FAIL: the version list never offered $VERSION; the updater proof would be measuring a stale list"
           exit 1
 
@@ -923,12 +952,19 @@ jobs:
             echo "NOT PROMOTED: the updater proof was $UPDATER, so $TAG stays a draft and no installed app is offered it"
           fi
           gh workflow run downloads-page.yml --repo ${{ github.repository }} --ref main
-          for i in $(seq 1 40); do
+          CLEAR_ROUNDS=40
+          i=0
+          while [ "$i" -lt "$CLEAR_ROUNDS" ]; do
+            i=$((i + 1))
             if ! curl -fsS "https://datum-dl.pages.dev/versions.json?cb=$RANDOM" | grep -q '"advertised"'; then
               echo "the feed carries no pin any more (attempt $i)"; exit 0
             fi
-            echo "waiting for the pin to leave the feed ($i/40)"; sleep 15
+            echo "waiting for the pin to leave the feed ($i/$CLEAR_ROUNDS)"; sleep 15
           done
+          if [ "$i" -ne "$CLEAR_ROUNDS" ]; then
+            echo "FAIL: the pin-clearing wait ran $i of $CLEAR_ROUNDS round(s), so it did not wait the ten minutes it says."
+            exit 1
+          fi
           echo "FAIL: the feed still advertises a pin ten minutes after this run asked for it to be removed"
           exit 1
 
