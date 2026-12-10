@@ -1869,3 +1869,14 @@ html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^=
   letter-spacing: normal !important;
   word-spacing: normal !important;
 }
+
+/* Row actions: a bottom sheet from long-press (touch) or the overflow (pointer). */
+.f-more { flex: 0 0 auto; }
+.f-sheet-wrap { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-end; justify-content: center;
+  padding: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); background: rgba(2, 9, 7, .55); }
+.f-sheet { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 8px;
+  padding: 14px; border-radius: 18px; border: 1px solid var(--line, rgba(255,255,255,.12));
+  background: var(--panel, #0c1a15); box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+.f-sheet-name { margin: 0 0 4px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.f-sheet button { width: 100%; min-height: 44px; justify-content: center; text-align: center; }
+.f-sheet .danger { color: #ff8fa3; border-color: rgba(255,91,122,.45); }

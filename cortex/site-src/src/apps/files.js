@@ -11,7 +11,7 @@ let mode = 'omni';
 let dcwd = ''; // device path, '' = storage root
 
 const E = (x) => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-let ask = null, fq = '', sel = null, pendingFile = null;
+let ask = null, fq = '', sel = null, pendingFile = null, sheet = null;
 function list() { return store.get('files', [{ id: 'root', name: '/', folder: true, parent: null }]); }
 function save(x) { store.set('files', x); }
 function children(files, path) { return files.filter(f => f.parent === path); }
@@ -73,6 +73,16 @@ export function renderFiles(body, params = {}) {
     const files = list();
     const here = children(files, cwd).filter(f => !fq || f.name.toLowerCase().includes(fq.toLowerCase())).sort((a, b) => (b.folder ? 1 : 0) - (a.folder ? 1 : 0) || a.name.localeCompare(b.name));
     const crumbs = cwd === '/' ? ['/'] : ['/', ...cwd.split('/').filter(Boolean)];
+    const sheetHTML = () => {
+      const f = sheet && files.find(x => x.id === sheet.id); if (!f) return '';
+      const confirm = sheet.step === 'confirm';
+      return `<div class="f-sheet-wrap" id="f-sheet-wrap"><div class="f-sheet" role="dialog" aria-modal="true" aria-label="${E(f.name)}">
+        <p class="f-sheet-name" dir="auto"><bdi dir="auto">${E(f.name)}</bdi></p>
+        ${confirm
+          ? `<p class="muted small">${t('Sure?')}</p><button class="ghost small danger" id="f-sh-del">${t('Delete')}</button><button class="ghost small" id="f-sh-back">${t('Cancel')}</button>`
+          : `<button class="ghost small" id="f-sh-ren">${t('Rename')}</button><button class="ghost small" id="f-sh-rm">${t('Delete')}</button><button class="ghost small" id="f-sh-x">${t('Cancel')}</button>`}
+      </div></div>`;
+    };
     body.innerHTML = `
     <div class="files">
       ${tabs()}
@@ -93,10 +103,13 @@ export function renderFiles(body, params = {}) {
         ${here.map(f => `<div class="f-line"><button class="f-row" data-id="${f.id}">
           <span class="f-ico">${mark(f.folder ? 'folder' : f.bin ? 'clip' : 'file')}</span><span class="f-meta" dir="auto"><b><bdi dir="auto">${E(f.name)}</bdi></b>
           <span class="muted small">${f.folder ? '' : f.bin ? E(f.mime || '') : E((f.content || '').slice(0, 40))}</span></span>
-        </button><button class="ghost small" data-ren="${f.id}" title="${t('Rename')}">${mark('edit')}</button><button class="ghost small" data-rm="${f.id}" title="${t('Delete')}">${mark('trash')}</button></div>`).join('') || `<p class="muted pad">${t('Empty folder.')}</p>`}
+        </button><button class="ghost small f-more" data-more="${f.id}" title="${t('More')}" aria-label="${t('More')}"><span aria-hidden="true">⋯</span></button></div>`).join('') || `<p class="muted pad">${t('Empty folder.')}</p>`}
       </div>
       <p class="muted small pad">${t('Stored in this browser on this device. Clearing this site\'s data erases these files; use Download to keep a copy.')}</p>
+      ${sheetHTML()}
     </div>`;
+
+
 
     body.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; draw(); });
     body.querySelectorAll('.crumb').forEach(b => b.onclick = () => {
@@ -134,14 +147,28 @@ export function renderFiles(body, params = {}) {
     }
     const fqi = body.querySelector('#f-q');
     if (fqi) fqi.oninput = () => { fq = fqi.value; const pos = fqi.selectionStart; draw(); const n = body.querySelector('#f-q'); n.focus(); n.setSelectionRange(pos, pos); };
-    body.querySelectorAll('[data-ren]').forEach(b => b.onclick = () => { const f = files.find(x => x.id === b.dataset.ren); ask = { kind: 'rename', id: f.id, value: f.name }; draw(); });
-    body.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
-      const f = files.find(x => x.id === b.dataset.rm); if (!f) return;
-      if (sel !== f.id) { sel = f.id; b.textContent = t('Sure?'); b.classList.add('danger'); return; }
-      sel = null;
-      const p = cwd === '/' ? '/' + f.name : cwd + '/' + f.name;
-      save(files.filter(x => x.id !== f.id && (!f.folder || (x.parent !== p && !(x.parent || '').startsWith(p + '/'))))); draw();
-    });
+    const openSheet = (id) => { sheet = { id, step: 'menu', t: Date.now() }; draw(); };
+    body.querySelectorAll('[data-more]').forEach(b => b.onclick = (e) => { e.stopPropagation(); openSheet(b.dataset.more); });
+    if (sheet) {
+      const f = files.find(x => x.id === sheet.id);
+      const close = () => { sheet = null; draw(); };
+      if (!f) { sheet = null; } else {
+        const wrap = body.querySelector('#f-sheet-wrap');
+        // The touch that opened the sheet ends as a click on this backdrop; ignore it, or the sheet closes itself.
+        if (wrap) wrap.onclick = (e) => { if (e.target === wrap && Date.now() - (sheet.t || 0) > 400) close(); };
+        const ren = body.querySelector('#f-sh-ren');
+        if (ren) ren.onclick = () => { sheet = null; ask = { kind: 'rename', id: f.id, value: f.name }; draw(); };
+        const rm = body.querySelector('#f-sh-rm');
+        if (rm) rm.onclick = () => { sheet = { id: f.id, step: 'confirm' }; draw(); };
+        const del = body.querySelector('#f-sh-del');
+        if (del) del.onclick = () => {
+          const p = cwd === '/' ? '/' + f.name : cwd + '/' + f.name;
+          sheet = null; sel = null;
+          save(files.filter(x => x.id !== f.id && (!f.folder || (x.parent !== p && !(x.parent || '').startsWith(p + '/'))))); draw();
+        };
+        body.querySelectorAll('#f-sh-x,#f-sh-back').forEach(b => b.onclick = close);
+      }
+    }
     body.querySelector('#f-import').onchange = (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -161,10 +188,26 @@ export function renderFiles(body, params = {}) {
       };
       if (isText) rd.readAsText(file); else rd.readAsDataURL(file);
     };
-    body.querySelectorAll('.f-row[data-id]').forEach(b => b.onclick = () => {
-      const f = files.find(x => x.id === b.dataset.id);
-      if (f.folder) { cwd = cwd === '/' ? '/' + f.name : cwd + '/' + f.name; draw(); }
-      else openNote(f, files, draw, body);
+    body.querySelectorAll('.f-row[data-id]').forEach(b => {
+      const id = b.dataset.id;
+      let t0 = null, sx = 0, sy = 0, fired = false;
+      const stop = () => { if (t0) { clearTimeout(t0); t0 = null; } };
+      b.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse') return;
+        fired = false; sx = e.clientX; sy = e.clientY;
+        t0 = setTimeout(() => { fired = true; t0 = null; openSheet(id); }, 500);
+      });
+      b.addEventListener('pointerup', stop);
+      b.addEventListener('pointercancel', stop);
+      b.addEventListener('pointerleave', stop);
+      b.addEventListener('pointermove', (e) => { if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) stop(); });
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
+      b.onclick = () => {
+        if (fired) { fired = false; return; }
+        const f = files.find(x => x.id === id);
+        if (f.folder) { cwd = cwd === '/' ? '/' + f.name : cwd + '/' + f.name; draw(); }
+        else openNote(f, files, draw, body);
+      };
     });
     // Opened from a search result: show that file straight away.
     if (pendingFile) { const f = files.find(x => x.id === pendingFile); pendingFile = null; if (f) { openNote(f, files, draw, body); return; } }
