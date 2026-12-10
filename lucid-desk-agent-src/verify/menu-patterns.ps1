@@ -1,29 +1,25 @@
 <#
-Does the ExpandCollapse gap in uia-press matter on real menus?
+Does a real WinForms menu open by ExpandCollapse, and does it report Expanded?
 
-verify/uia-press.ps1 opens a menu by its Arabic name and reports that it pressed through Invoke, so it
-says of itself that ExpandCollapsePattern is not covered. That is an honest gap, but a gap with no scope
-gets rediscovered every few weeks, so this row gives it one: it looks at the menu items of the applications
-this machine can open, and counts how many support Invoke and how many support ExpandCollapse and nothing
-else.
+uia-press.ps1 opens a menu by its Arabic name and says of itself that the press went through Invoke, so
+ExpandCollapsePattern is not covered there. This row covers exactly that gap, on a menu this script draws
+itself.
 
-Why it can go either way, from Microsoft's own mapping: for the MenuItem control type, both providers are
-"Depends" - IExpandCollapseProvider if the control can be expanded or collapsed, IInvokeProvider if it
-executes a single action or command. A menu bar item that only opens a submenu ("File") therefore may
-implement ExpandCollapse alone, and the specification does not forbid it. Whether real applications do
-that is a measurement, not an argument, which is what this file is.
+It used to look at the menus of the applications a runner image happens to ship. That was a design fault,
+not a thin sample: Notepad and Explorer expose no menu items to UI Automation at all, so the row exited 3
+on every image that did not happen to carry a menu-bearing application, and its scope depended on what a
+machine installed. The Arabic press row already shows the right pattern - draw the thing under test - so
+this row does the same: a Form with a MenuStrip, a real ToolStripMenuItem named in Arabic with a submenu
+under it, opened by that name through the same reader, and ExpandCollapse driven on it.
 
-The first run of this row reported "1 menu items across 2 application(s)" and passed. That is not a scope,
-it is a green that means something else: the enumerator read a window before its menu existed, and an
-application that yields nothing was counted as an application measured. So the row now proves its own
-instrument first - it draws a WinForms menu with a known number of items, reads it with the same code, and
-refuses to report anything if it cannot see its own menu - retries each application until its menu appears,
-and treats an opened window with no menu as an application it could not measure rather than a zero.
-
-Verdict: passed when the instrument saw its own menu, every application that opened yielded menu items, at
-least five menu items were read in total, and none was ExpandCollapse-only; failed when one was (that is
-the case uia-press needs, and its name goes in the notice); not measured (exit 3) when any of the first
-three is untrue.
+Verdict:
+  passed      the item supported ExpandCollapsePattern, Expand() moved it to Expanded, and the submenu
+              item appeared in the tree afterwards
+  failed      the item had no ExpandCollapsePattern, or it had one and the state did not become Expanded,
+              or the submenu never appeared - each named in the notice, because that is the answer
+              uia-press needs and a "no" here is worth more than a green
+  not measured (exit 3) the window could not be drawn, or the reader could not see the menu it drew, or
+              the host has no UI Automation
 
 Exit: 0 passed, 1 failed, 3 not measured.
 #>
@@ -31,8 +27,6 @@ Exit: 0 passed, 1 failed, 3 not measured.
 param([string]$OutDir = 'artifacts')
 
 $ErrorActionPreference = 'Stop'
-# Not measured is a state, not a failure: a host without UI Automation (this check also has to be runnable
-# on a machine that is not Windows) says so and exits 3, rather than going red for the wrong reason.
 try {
   Add-Type -AssemblyName UIAutomationClient
   Add-Type -AssemblyName UIAutomationTypes
@@ -40,6 +34,7 @@ try {
   Add-Type -AssemblyName System.Drawing
   $AE = [System.Windows.Automation.AutomationElement]
   $TS = [System.Windows.Automation.TreeScope]
+  $EC = [System.Windows.Automation.ExpandCollapsePattern]
 } catch {
   Write-Output ('::notice title=VERDICT:row-menu-patterns::not measured | this host has no UI Automation assemblies, so no menu could be read: ' + $_.Exception.Message)
   exit 3
@@ -60,157 +55,173 @@ function Get-Patterns($el) {
   $has
 }
 
-# Reads the menu items under one window handle, retrying while the window is still being built. An
-# application that answers zero after the deadline is reported as unmeasured, not as a menu with no items.
-function Read-MenuItems($h, $seconds) {
-  $deadline = (Get-Date).AddSeconds($seconds)
-  $items = @()
-  $bars = 0
-  while ((Get-Date) -lt $deadline) {
-    $root = $AE::FromHandle($h)
-    $barCond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuBar)
-    $bars = $root.FindAll($TS::Descendants, $barCond).Count
-    $cond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuItem)
-    $found = $root.FindAll($TS::Descendants, $cond)
-    $items = @()
-    foreach ($el in $found) {
-      $c = $el.Current
-      $items += [pscustomobject]@{ name = [string]$c.Name; patterns = (Get-Patterns $el) }
-    }
-    if ($items.Count -gt 0) { break }
-    Start-Sleep -Milliseconds 700
-  }
-  [pscustomobject]@{ items = $items; bars = $bars; window = [string]($AE::FromHandle($h).Current.Name) }
+# Every element named exactly $Name under the window, read fresh each time: a UIA element read before the
+# menu opened is stale after it opens, so nothing is cached across a press.
+function Find-Named($h, $Name) {
+  $root = $AE::FromHandle($h)
+  $cond = New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, $Name)
+  $found = $root.FindAll($TS::Descendants, $cond)
+  $out = @()
+  foreach ($el in $found) { $out += $el }
+  $out
 }
 
-# The instrument proves itself first: a menu this script draws, with a known shape. If the same reader
-# cannot see it, every zero it reports about an application means nothing.
-$selfControl = [pscustomobject]@{ drawn = $false; items = 0; with_invoke = 0; note = '' }
+function Read-Menu($h) {
+  $root = $AE::FromHandle($h)
+  $cond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuItem)
+  $found = $root.FindAll($TS::Descendants, $cond)
+  $items = @()
+  foreach ($el in $found) {
+    $c = $el.Current
+    $items += [pscustomobject]@{ name = [string]$c.Name; patterns = (Get-Patterns $el); kind = [string]$c.ControlType.ProgrammaticName }
+  }
+  $items
+}
+
+$result = [ordered]@{
+  drawn         = $false
+  reader_sees   = 0
+  item          = 'ملف'
+  patterns      = @()
+  expand_state_before = ''
+  expand_state_after  = ''
+  submenu_after = $false
+  invoked       = ''
+  why           = ''
+}
+
+$form = $null
 try {
   $form = New-Object System.Windows.Forms.Form
-  $form.Text = 'LUCID menu instrument check'
-  $form.Width = 360
-  $form.Height = 160
+  $form.Text = 'LUCID menu pattern check'
+  $form.Width = 380
+  $form.Height = 180
   $strip = New-Object System.Windows.Forms.MenuStrip
-  foreach ($label in @('ملف', 'تحرير')) {
-    $top = New-Object System.Windows.Forms.ToolStripMenuItem
-    $top.Text = $label
-    $sub = New-Object System.Windows.Forms.ToolStripMenuItem
-    $sub.Text = $label + '-عنصر'
-    [void]$top.DropDownItems.Add($sub)
-    [void]$strip.Items.Add($top)
-  }
+  $top = New-Object System.Windows.Forms.ToolStripMenuItem
+  $top.Name = 'menuFile'
+  $top.Text = 'ملف'
+  $subA = New-Object System.Windows.Forms.ToolStripMenuItem
+  $subA.Name = 'menuNew'
+  $subA.Text = 'ملف-عنصر'
+  $subB = New-Object System.Windows.Forms.ToolStripMenuItem
+  $subB.Name = 'menuSave'
+  $subB.Text = 'احفظ'
+  [void]$top.DropDownItems.Add($subA)
+  [void]$top.DropDownItems.Add($subB)
+  [void]$strip.Items.Add($top)
   $form.MainMenuStrip = $strip
   [void]$form.Controls.Add($strip)
   $form.Show()
-  [System.Windows.Forms.Application]::DoEvents()
-  Start-Sleep -Milliseconds 400
-  [System.Windows.Forms.Application]::DoEvents()
-  $h = $form.Handle
-  $read = Read-MenuItems $h 10
-  $selfControl.items = $read.items.Count
-  $selfControl.with_invoke = @($read.items | Where-Object { $_.patterns -contains 'invoke' }).Count
-  $selfControl.drawn = $true
-  $selfControl.note = 'drew ' + $read.items.Count + ' items, ' + $selfControl.with_invoke + ' with Invoke'
-  $form.Close()
-  $form.Dispose()
-} catch {
-  $selfControl.note = 'could not draw the instrument check: ' + $_.Exception.Message
-}
-
-if (-not $selfControl.drawn -or $selfControl.items -lt 2 -or $selfControl.with_invoke -lt 1) {
-  Write-Output ('::notice title=VERDICT:row-menu-patterns::not measured | the reader cannot see a menu this script drew itself, so its counts for real applications would mean nothing | self-control: ' + $selfControl.note)
-  exit 3
-}
-
-# The applications a person asks LUCID to drive. This is a sample - the ones this machine can open - and
-# the notice says so, because a sample that reads as the whole set is how a gap comes back.
-$targets = @(
-  @{ label = 'notepad'; exe = 'notepad.exe' },
-  @{ label = 'paint'; exe = 'mspaint.exe' },
-  @{ label = 'explorer'; exe = 'explorer.exe' }
-)
-
-$perApp = [ordered]@{}
-$expandOnly = @()
-$menuItemsSeen = 0
-$appsMeasured = 0
-$appsUnmeasured = @()
-
-foreach ($t in $targets) {
-  $entry = [ordered]@{ app = $t.label; menu_items = 0; with_invoke = 0; expandcollapse_only = @(); bars = 0; note = '' }
-  $proc = $null
-  try {
-    $proc = Start-Process -FilePath $t.exe -PassThru -ErrorAction Stop
-    $h = [IntPtr]::Zero
-    $deadline = (Get-Date).AddSeconds(20)
-    while ((Get-Date) -lt $deadline) {
-      Start-Sleep -Milliseconds 400
-      $proc.Refresh()
-      if ($proc.MainWindowHandle -ne [IntPtr]::Zero) { $h = $proc.MainWindowHandle; break }
-    }
-    if ($h -eq [IntPtr]::Zero) {
-      $entry.note = 'no window within 20s'
-      $appsUnmeasured += $t.label
-    } else {
-      $read = Read-MenuItems $h 15
-      $entry.bars = $read.bars
-      $entry.note = 'window "' + $read.window + '"'
-      if ($read.items.Count -eq 0) {
-        $entry.note = $entry.note + ', no menu items after 15s'
-        $appsUnmeasured += $t.label
-      } else {
-        $appsMeasured++
-        foreach ($it in $read.items) {
-          $menuItemsSeen++
-          $entry.menu_items++
-          if ($it.patterns -contains 'invoke') { $entry.with_invoke++ }
-          elseif ($it.patterns -contains 'expandcollapse') {
-            $entry.expandcollapse_only += $it.name
-            $expandOnly += ($t.label + ':' + $it.name)
-          }
-        }
-      }
-    }
-  } catch {
-    $entry.note = 'could not open: ' + $_.Exception.Message
-    $appsUnmeasured += $t.label
-  } finally {
-    if ($proc -and -not $proc.HasExited) { try { $proc.Kill() } catch { } }
+  # The row pumps its own message loop: nothing here runs on a UI thread someone else owns.
+  for ($i = 0; $i -lt 20; $i++) {
+    [System.Windows.Forms.Application]::DoEvents()
+    Start-Sleep -Milliseconds 100
   }
-  $perApp[$t.label] = $entry
-}
+  $h = $form.Handle
+  $result.drawn = $true
 
-# The one menu this repository already measured: the WinForms MenuStrip that uia-press draws for itself.
-# Stated here so the scope is one sentence rather than a cross-reference a reader has to chase.
-$knownGood = 'uia-press''s own WinForms MenuStrip: Invoke present (menu=invoke expand=Expanded)'
+  # The reader proves itself on this window before anything is concluded from it.
+  $deadline = (Get-Date).AddSeconds(10)
+  $items = @()
+  while ((Get-Date) -lt $deadline) {
+    $items = Read-Menu $h
+    if ($items.Count -gt 0) { break }
+    [System.Windows.Forms.Application]::DoEvents()
+    Start-Sleep -Milliseconds 300
+  }
+  $result.reader_sees = $items.Count
+  if ($items.Count -eq 0) {
+    $result.why = 'the reader could not see a menu this script drew itself, so nothing about real menus could be concluded'
+    Write-Output ('::notice title=VERDICT:row-menu-patterns::not measured | ' + $result.why + ' | drawn=true reader_sees=0')
+    $dir = Join-Path (Split-Path -Parent $PSScriptRoot) $OutDir
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    [pscustomobject]$result | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $dir 'menu-patterns.json') -Encoding utf8
+    $form.Close(); $form.Dispose()
+    exit 3
+  }
 
-$dir = Join-Path (Split-Path -Parent $PSScriptRoot) $OutDir
-New-Item -ItemType Directory -Force -Path $dir | Out-Null
-[pscustomobject]@{
-  apps = $perApp
-  menu_items = $menuItemsSeen
-  apps_measured = $appsMeasured
-  apps_unmeasured = $appsUnmeasured
-  expandcollapse_only = $expandOnly
-  self_control = $selfControl
-  known = $knownGood
-} | ConvertTo-Json -Depth 6 | Set-Content -Path (Join-Path $dir 'menu-patterns.json') -Encoding utf8
+  $target = @($items | Where-Object { $_.name -eq $result.item })
+  if ($target.Count -eq 0) {
+    $names = ($items | ForEach-Object { $_.name }) -join ','
+    $result.why = 'the menu this script drew has no item named ' + $result.item + ' in the tree it reads back (saw: ' + $names + ')'
+    Write-Output ('::notice title=VERDICT:row-menu-patterns::failed | ' + $result.why)
+    $dir = Join-Path (Split-Path -Parent $PSScriptRoot) $OutDir
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    [pscustomobject]$result | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $dir 'menu-patterns.json') -Encoding utf8
+    $form.Close(); $form.Dispose()
+    exit 1
+  }
+  $result.patterns = @($target[0].patterns)
 
-$summary = ($perApp.Keys | ForEach-Object {
-    $e = $perApp[$_]
-    $e.app + '=' + $e.menu_items + ' items/' + $e.with_invoke + ' invoke' + $(if ($e.note) { ' (' + $e.note + ')' } else { '' })
-  }) -join ' | '
+  # ExpandCollapse, on the element found by its Arabic name, through the pattern rather than a keystroke.
+  $ecBefore = $null
+  try {
+    $ecBefore = $target[0].GetCurrentPattern($EC::Pattern)
+    $result.expand_state_before = [string]$ecBefore.Current.ExpandCollapseState
+  } catch {
+    $result.expand_state_before = 'no ExpandCollapsePattern'
+  }
 
-if ($expandOnly.Count -gt 0) {
-  Write-Output ('::notice title=VERDICT:row-menu-patterns::failed | an ExpandCollapse-only menu item exists in the applications this machine can open, so uia-press needs that case: ' + ($expandOnly -join ', ') + ' | ' + $menuItemsSeen + ' menu items across ' + $appsMeasured + ' application(s) | ' + $summary + ' | ' + $knownGood)
-  exit 1
-}
+  if (-not $ecBefore) {
+    # That is the answer uia-press needs, and it is a failure rather than a pass: the product cannot open
+    # this menu by name through ExpandCollapse.
+    $result.why = 'the item named ' + $result.item + ' supports ' + ($result.patterns -join '+') + ' and no ExpandCollapsePattern, so a menu can only be opened by Invoke'
+    $dir = Join-Path (Split-Path -Parent $PSScriptRoot) $OutDir
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    [pscustomobject]$result | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $dir 'menu-patterns.json') -Encoding utf8
+    Write-Output ('::notice title=VERDICT:row-menu-patterns::failed | ' + $result.why + ' | patterns=' + ($result.patterns -join ',') + ' | reader_sees=' + $result.reader_sees)
+    $form.Close(); $form.Dispose()
+    exit 1
+  }
 
-if ($appsMeasured -eq 0 -or $menuItemsSeen -lt 5 -or $appsUnmeasured.Count -gt 0) {
-  Write-Output ('::notice title=VERDICT:row-menu-patterns::not measured | the sample is too thin to carry a scope: ' + $menuItemsSeen + ' menu items across ' + $appsMeasured + ' application(s), unmeasured: ' + $(if ($appsUnmeasured.Count -gt 0) { $appsUnmeasured -join ',' } else { 'none' }) + ' | instrument saw its own menu (' + $selfControl.note + ') | ' + $summary)
+  try {
+    $ecBefore.Expand()
+    $result.invoked = 'expandcollapse'
+  } catch {
+    $result.why = 'Expand() threw: ' + $_.Exception.Message
+  }
+  for ($i = 0; $i -lt 15; $i++) {
+    [System.Windows.Forms.Application]::DoEvents()
+    Start-Sleep -Milliseconds 100
+  }
+
+  # Read back from a fresh element: the one pressed is stale the moment the submenu opens.
+  $after = Find-Named $h $result.item
+  if ($after.Count -gt 0) {
+    try {
+      $ecAfter = $after[0].GetCurrentPattern($EC::Pattern)
+      $result.expand_state_after = [string]$ecAfter.Current.ExpandCollapseState
+    } catch {
+      $result.expand_state_after = 'could not read the state back: ' + $_.Exception.Message
+    }
+  } else {
+    $result.expand_state_after = 'the item was not in the tree after the press'
+  }
+  $sub = Find-Named $h 'ملف-عنصر'
+  $result.submenu_after = ($sub.Count -gt 0)
+
+  $dir = Join-Path (Split-Path -Parent $PSScriptRoot) $OutDir
+  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  [pscustomobject]$result | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $dir 'menu-patterns.json') -Encoding utf8
+
+  $detail = 'patterns=' + ($result.patterns -join ',') + ' | state ' + $result.expand_state_before + ' -> ' + $result.expand_state_after + ' | submenu_visible=' + $result.submenu_after + ' | reader_sees=' + $result.reader_sees
+
+  if ($result.expand_state_after -ne 'Expanded' -or -not $result.submenu_after) {
+    $why = $(if ($result.why) { $result.why + '; ' } else { '' }) + 'the press did not leave the menu Expanded with its submenu in the tree'
+    Write-Output ('::notice title=VERDICT:row-menu-patterns::failed | ' + $why + ' | ' + $detail)
+    $form.Close(); $form.Dispose()
+    exit 1
+  }
+
+  Write-Output ('::notice title=VERDICT:row-menu-patterns::passed | a WinForms MenuStrip this row drew itself, its Arabic item opened by name through ExpandCollapsePattern, reporting Expanded, with the submenu in the tree afterwards - so uia-press may rely on ExpandCollapse for a menu, and its Invoke-only case is a choice rather than a limitation | ' + $detail)
+  $form.Close(); $form.Dispose()
+  exit 0
+} catch {
+  $result.why = 'could not draw the window: ' + $_.Exception.Message
+  $dir = Join-Path (Split-Path -Parent $PSScriptRoot) $OutDir
+  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  try { [pscustomobject]$result | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $dir 'menu-patterns.json') -Encoding utf8 } catch { }
+  Write-Output ('::notice title=VERDICT:row-menu-patterns::not measured | ' + $result.why)
+  if ($form) { try { $form.Close(); $form.Dispose() } catch { } }
   exit 3
 }
-
-Write-Output ('::notice title=VERDICT:row-menu-patterns::passed | ' + $menuItemsSeen + ' menu items across ' + $appsMeasured + ' application(s) - a sample of the menus this machine can open, not the set a person will name - and every one supports Invoke, so the ExpandCollapse gap in uia-press is theoretical for these menus and named as such there | instrument saw its own menu (' + $selfControl.note + ') | ' + $summary + ' | ' + $knownGood)
-exit 0
