@@ -587,7 +587,10 @@ jobs:
               --title "ORION Android $VERSION" --notes-file "$NOTES"
           fi
           if [ "${SKIP_UPLOAD:-0}" != "1" ]; then
-            gh release upload "$TAG" "$APK" "$APK.sha256" --repo ${{ github.repository }}
+            # Through the publisher, not a bare upload: it holds the one copy of the rule that a
+            # published release's bytes are immutable, and it anchors its own path so a step that has
+            # cd'd somewhere else cannot turn this into "file not found".
+            bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "$APK" "$APK.sha256"
           fi
 
       - name: Verify the published bytes
