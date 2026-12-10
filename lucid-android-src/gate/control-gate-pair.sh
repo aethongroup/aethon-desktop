@@ -309,6 +309,11 @@ else
       REASONS_DIFFER=1
       PANEL_STATE=excluded
       PANEL_WHY="both builds fail the panel assertion and not on the same failure (control exit $MIDCTL_EXIT, build exit $MID_EXIT) - with no known-good this leg is excluded, and the build does not publish on two failure modes nobody has called acceptable"
+      # Said here, where the verdict is read, because run 48464589952 put the same build in both slots and the
+      # two slots still failed on different rows: 1.9.97 has more than one defect and the 360 leg stops at
+      # whichever one it reaches first. Read in a month, "the two slots failed differently" would look like a
+      # finding about a build.
+      note "a build with more than one defect can fail differently in two slots, so 'the two slots failed differently' is not evidence about either build - only a named row failing in a named slot is"
     fi
   fi
 fi

@@ -553,6 +553,20 @@ assert_panel_after_task() { # label
 # that was NOT started from the panel must leave the screen where the person left it. The service carries
 # that fact from the panel's Start, so a task started any other way passes nothing, and the panel must not
 # appear when it ends. Without this row, making the return unconditional would look like a pass.
+# The app decides whether to bring its panel back, and it says why in its own log: "returned to the panel: this
+# task was started from it", or "left the screen alone: ... and the window in front is X rather than the screen
+# it was working on (Y)". A verdict that infers the reason from the screen cannot tell a wrong decision from a
+# right one that read the screen wrongly, so the app's own line is printed beside the read.
+app_return_line() { # label
+  local label="$1" said
+  said=$(adb_t logcat -d 2>/dev/null | grep -E "LUCID-Control: (returned to the panel|left the screen alone)" | tail -2 | tr -d '\r')
+  if [ -n "$said" ]; then
+    printf '%s\n' "$said" | while IFS= read -r l; do note "the app's own line ($label): ${l#*LUCID-Control: }"; done
+  else
+    note "the app printed no return-or-leave line ($label), so whether it decided to come back is not in its log for this leg"
+  fi
+}
+
 assert_screen_left_alone() { # label
   local label="$1" spkg
   if ! dump_ui "$OUT/ui-after-$label.xml"; then
@@ -774,6 +788,7 @@ if tap_start stall; then
           note "the screen-left-alone half is NOT MEASURED for this leg: the task finished before Home landed, so no stalled task was observed to leave the screen alone"
         else
           note "the task was still running when Home landed (it ended ${TASK_ENDED_AFTER}s after Start) and ended with its own sentence: ${line#*LUCID-Control: }"
+          app_return_line stall
           assert_screen_left_alone stall || true
         fi ;;
       *)
