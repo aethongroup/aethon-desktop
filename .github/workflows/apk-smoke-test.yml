@@ -227,6 +227,12 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           DRIVE: ${{ inputs.drive }}
+          # The machine this run declares, handed to the script instead of being written into it: the four
+          # are read there, and a missing one is exit 3 rather than a reading about a machine nobody named.
+          EXPECT_CORES: ${{ inputs.cores }}
+          EXPECT_RAM: ${{ inputs.memory }}
+          EXPECT_AUDIO: ${{ inputs.audio == 'true' && 'present' || 'silent' }}
+          WAIT_SECONDS: ${{ inputs.seconds }}
         with:
           api-level: 34
           target: google_apis
@@ -238,72 +244,13 @@ jobs:
           # 2-core, profile-RAM, silent machine while the gate measured on 4 cores, 3072 MB and an
           # audio device, and a reading taken here was read as a reading about the gate's machine.
           emulator-options: -no-window -no-snapshot ${{ inputs.audio != 'true' && '-noaudio' || '' }} -memory ${{ inputs.memory }} -no-boot-anim -no-metrics -camera-back none -camera-front none
+          # One line, and the work is in a script that runs under its own errexit and nounset: a script:
+          # block gives every line its own shell, so a `set -u` written in it protects nothing and a line
+          # that fails is followed by the next one as if it had not. The script takes the four inputs from
+          # the env above and the APK, package and activity from GITHUB_ENV, and it exits 3 when it cannot
+          # measure rather than printing a red or a green.
           script: |
-            set -u
-            mkdir -p ev
-            adb shell svc power stayon true >/dev/null 2>&1 || true
-            adb shell settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1 || true
-            adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
-            adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-            adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
-            echo "--- device: $(adb shell getprop ro.product.cpu.abi | tr -d '\r'), $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
-            # The emulator's own state, before anything is measured on it. The drive's window row below
-            # pairs with this one; together they say whether a reading was taken on a clean machine.
-            EXPECT_CORES='${{ inputs.cores }}' EXPECT_RAM='${{ inputs.memory }}' EXPECT_AUDIO='${{ inputs.audio == 'true' && 'present' || 'silent' }}' bash tools/release/gate/emulator-state.sh start || { echo "FAIL: the emulator is not the machine this run declared, so nothing measured below is a verdict about the app"; exit 1; }
-            adb shell df -h /data | tail -1
-
-            pwd
-            # The runner gives each line its own shell: the path is found and written in one
-            # line, and every line that needs it reads it back from the file.
-            APK="${APK_PATH:-}"; [ -n "$APK" ] && [ -f "$APK" ] || APK=$(ls "$GITHUB_WORKSPACE"/*.apk 2>/dev/null | head -1 || true); printf '%s' "$APK" > ev/apk.path
-            [ -n "$(cat ev/apk.path 2>/dev/null)" ] || { echo "FAIL: no APK at $GITHUB_WORKSPACE - the file this run downloaded and verified is not here"; ls -l "$GITHUB_WORKSPACE" | head -20; exit 1; }
-            echo "--- installing $(basename "$(cat ev/apk.path)") ($(stat -c%s "$(cat ev/apk.path)") bytes) from $(cat ev/apk.path)"
-            adb install -r "$(cat ev/apk.path)" > ev/install.txt 2>&1 || adb install "$(cat ev/apk.path)" >> ev/install.txt 2>&1
-            tail -3 ev/install.txt
-            grep -q "Success" ev/install.txt || { echo "FAIL: the APK did not install; see ev/install.txt"; exit 1; }
-
-            adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode|firstInstallTime" | head -3
-            adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-            sleep 2
-            adb logcat -c >/dev/null 2>&1 || true
-            adb shell am start -W -n "$ACT" 2>&1 | tr -d '\r' | tr '\n' ' ' > ev/start.txt
-            echo "--- launch: $(cat ev/start.txt)"
-            case "$(cat ev/start.txt)" in *"Status: ok"*) : ;; *) echo "FAIL: the app did not start; the launch line is above"; adb logcat -d > ev/logcat.txt 2>/dev/null || true; exit 1;; esac
-
-            PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r'); echo "--- pid: ${PID:-none}"
-            sleep "${{ inputs.seconds }}"
-
-            adb logcat -d > ev/logcat.txt 2>/dev/null || true
-            adb logcat -d -b crash > ev/crash.txt 2>/dev/null || true
-            echo "--- logcat lines: $(wc -l < ev/logcat.txt)"
-            echo "--- first error-level line after the launch:"
-            grep -m1 -E "^[0-9]{2}-[0-9]{2} [0-9:.]+ +[0-9]+ +[0-9]+ E " ev/logcat.txt || echo "(none)"
-            echo "--- crash buffer:"
-            grep -m5 -E "FATAL|Exception" ev/crash.txt || echo "(empty)"
-
-            PID2=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r'); printf '%s' "$PID2" > ev/pid2.txt; echo "--- pid after ${{ inputs.seconds }}s: ${PID2:-none (the app is gone)}"
-            if adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | grep -q "$PKG"; then echo "PASS: the app is the focused window at the capture"; else echo "NOTE: the app is not the focused window at the capture:"; adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | head -2; fi
-
-            adb exec-out screencap -p > ev/screen.png 2>/dev/null || true
-            adb shell wm size | tr -d '\r' | sed 's/^/--- screen: /'
-
-            # The caller's own steps, in a script: the emulator runner gives every line of
-            # this script its own shell, so a block written here is a syntax error in its last
-            # line - which is how run 48426633220 went red after the app had already been
-            # installed, started and captured.
-            # The window row runs on the drive's way out, red or green, and the drive's own exit code is
-            # what the step fails on: rc is captured, the row is written, and only then does the line
-            # return non-zero.
-            rc=0; bash tools/smoke/run-drive.sh || rc=$?; bash tools/release/gate/emulator-state.sh end || true; [ "$rc" -eq 0 ]
-
-            echo "--- what it wrote (its own data dir, if it is debuggable)"
-            adb shell run-as "$PKG" ls -R /data/data/"$PKG" > ev/data-dir.txt 2>&1 || echo "(not readable: not debuggable)" | tee ev/data-dir.txt
-            head -40 ev/data-dir.txt
-            echo "--- what it wrote (shared storage)"
-            { adb shell ls -l /sdcard/Android/data/"$PKG"/files 2>&1; adb shell ls -l /sdcard/Download 2>&1; } | tee ev/shared.txt | head -30
-
-            echo "--- app's own log lines (tag or pid), last 40:"
-            { [ -n "$(cat ev/pid2.txt 2>/dev/null)" ] && adb logcat -d --pid="$(cat ev/pid2.txt)" | tail -40; } || echo "(no pid)"
+            bash tools/device/apk_smoke_run.sh
 
       - name: Keep the evidence
         if: always()
