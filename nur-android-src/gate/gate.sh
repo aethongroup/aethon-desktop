@@ -16,6 +16,9 @@ LOG=/tmp/nur-gate.log
 cd "${GITHUB_WORKSPACE:-$(pwd)}" || exit 1
 mkdir -p ev
 echo "--- evidence directory: $(pwd)/ev"
+# Whether the app left is decided in back-row.sh, from bounded reads rather than one read at the
+# worst moment, and it is proved against a planted instrument in back-row-test.sh.
+. "$(dirname "${BASH_SOURCE[0]}")/back-row.sh"
 # The emulator's own state during this run, on its way out, whatever the exit: a red gate taken on a
 # machine that was killing processes has to say so, or the red is read as the app.
 emu_end() { bash tools/release/gate/emulator-state.sh end || true; }
@@ -244,34 +247,57 @@ for round in 1 2; do
   # The app can be gone at the tap itself, and then a row that says "back from a story left the app"
   # is one moment too late and credits a press that never landed. 10 Dec: story-1.xml was the
   # launcher, taken straight after the tap and before any back press, and the row blamed back.
-  if ! in_front; then
-    echo "  round $round: FAIL - opening a story left the app, before any back press"
-    why_left "story-$round"
-    BACK_RC=1; break
-  fi
+  # The read is retaken, because opening a story is a full page load in this app: the WebView
+  # re-creates, and the single dumpsys read taken at that instant came back without the focus line
+  # while the process was alive and the app was in front moments later. left_app prints every read.
+  left_app "story-$round" 4; LEFT=$?
+  case "$LEFT" in
+    0) : ;;
+    1) echo "  round $round: FAIL - opening a story left the app, before any back press"
+       why_left "story-$round"
+       BACK_RC=1; break ;;
+    *) echo "  round $round: NOT MEASURED - the window list could not be read across the reads above, so whether the story opened in the app was not measured"
+       BACK_RC=4; break ;;
+  esac
   if [ "$(sig "ev/story-$round.xml")" = "$HOME_SIG" ]; then
     echo "  round $round: FAIL - the tap opened nothing; the screen is still the home page"
     BACK_RC=1; break
   fi
   adb shell input keyevent KEYCODE_BACK; sleep 4
   dump_ui "ev/back-$round.xml"
-  if ! in_front; then
-    if [ "$FOCUS_READ" = no ]; then
-      echo "  round $round: NOT MEASURED - the window list could not be read (${FOCUS_WHY}), so whether back left the app was not measured"
-      BACK_RC=4; break
-    fi
-    echo "  round $round: FAIL - back from a story left the app"
-    why_left "back-$round"
-    BACK_RC=1; break
-  fi
+  left_app "back-$round" 4; LEFT=$?
+  case "$LEFT" in
+    0) : ;;
+    1) echo "  round $round: FAIL - back from a story left the app"
+       why_left "back-$round"
+       BACK_RC=1; break ;;
+    *) echo "  round $round: NOT MEASURED - the window list could not be read across the reads above, so whether back left the app was not measured"
+       BACK_RC=4; break ;;
+  esac
   if [ "$(sig "ev/back-$round.xml")" != "$HOME_SIG" ]; then
     echo "  round $round: FAIL - back from a story did not return to the home page"
     BACK_RC=1; break
   fi
   echo "  round $round: PASS - the card opened a story and back returned to the same home page"
 done
+# The control, on the real instrument. A decision that can only ever say "still here" is the same sin
+# pointed the other way, so before this row is allowed to go green it has to show it can still go red:
+# put the launcher in front and require left_app to call that the app leaving. If the control cannot
+# say left, a green above would mean nothing and the row reads NOT MEASURED instead.
+if [ "$RELAUNCH_OK" = 1 ] && [ "$BACK_RC" = 0 ]; then
+  adb shell input keyevent KEYCODE_HOME; sleep 2
+  left_app "control-launcher" 2; CTRL=$?
+  if [ "$CTRL" = 1 ]; then
+    echo "  control: with the launcher in front, the reads say the app left - this row can still go red"
+  else
+    echo "  control: FAILED - with the launcher in front the reads gave verdict $CTRL, not left, so a green here would not mean anything"
+    BACK_RC=6
+  fi
+  adb shell am start -n "$ACT" >/dev/null 2>&1 || true; sleep 3
+fi
 case $BACK_RC in
-  0) echo "PASS: two round trips into a story and back, with the app in front both times" ;;
+  0) echo "PASS: two round trips into a story and back, with the app in front both times, and the reads still call another app in front a leave" ;;
+  6) NM=1; echo "NOT MEASURED: the control that puts another app in front did not read as the app leaving, so the green above is not trusted" ;;
   3) NM=1; echo "NOT MEASURED: the drive found no story to open, so back from a story was not proven" ;;
   4) echo "NOT MEASURED: the window list could not be read, so whether back from a story left the app was not proven"; FOCUS_FAULT=1 ;;
   5) NM=1; echo "NOT MEASURED: the relaunch did not come back, so back from a story was never reached" ;;

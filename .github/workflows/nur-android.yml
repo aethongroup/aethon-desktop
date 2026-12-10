@@ -561,6 +561,15 @@ jobs:
           [ -n "${ALLOW// /}" ] && echo "this run declares these permissions dropped on purpose: $ALLOW"
           python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" --label "Nur $VERSION" --allow-removed $ALLOW
 
+      # The back row decides whether the app left from more than one read, because one read taken during
+      # a page load called a live app "left" on 10 Dec. That fix has two ways to be wrong - a flake read
+      # as a pass, or a real exit read as "still here" - so the planted cases run before the emulator and
+      # the gate itself puts the launcher in front as a control before its green is trusted.
+      - name: The back row can go green on a flake and red on a real exit
+        shell: bash
+        run: |
+          set -e
+          bash nur-android-src/gate/back-row-test.sh
       - name: Install, open and prove it on an emulator
         timeout-minutes: 40
         uses: ./.github/actions/android-emu
