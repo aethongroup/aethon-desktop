@@ -140,5 +140,33 @@
    "Word overlap understates real accuracy, and it rewards keeping English tokens, which is the Kannada confound.",
    "A fallback is a visible change to what a reader sees in their own language, so these numbers feed a product decision, not a quality score."
   ]
+ },
+ "limits": {
+  "_note": "What the checks in this repository cannot see. A clean sweep is not a clean pack: every entry here is a defect class that a deterministic check passes over silently, so a green run must never be read as the packs being right.",
+  "whole_value_nonsense": {
+   "what": "A value that is a fluent sentence in the target language and has nothing to do with its English source. Nothing deterministic catches it: the target is unique so it collides with no other source, and the locale's own form of the label does not appear in it, so both the collision check and the core-label check pass.",
+   "named_example": "kk \"Account / Sign in\" is \"Қаланың тұрақты тұрғындарының саны\", the number of permanent residents of a city. kk \"ALLOWED\" is \"Өнімдер\", products.",
+   "needs": "a person who reads the language. Until then this is a known hole with named examples, not a covered case.",
+   "instrument_that_failed": "Intra-pack consistency for one English source cannot work here at all: the packs are keyed by the English string itself, so one source has exactly one target per pack by construction.",
+   "instrument_that_is_too_noisy": "Core-label containment (a longer source containing a label must contain the locale's own form of that label) misses 1212 of 3810 checks, 31.8%, and the misses are mostly correct language because the rule needs morphology. It also inherits the pack's own errors: kk renders \"Image\" as \"Image\"."
+  },
+  "wordmark_check": {
+   "what": "A source that names DATUM must come back carrying the literal DATUM. 672 such values across 96 packs, 19 were failing, all restored in 2ca1bfb0.",
+   "cannot_see": "a value that invents the company name where the English source has none, and a value that carries DATUM but uses it wrongly."
+  },
+  "sr_cyrillic_claim_corrected": {
+   "what": "The sr fix was reported as \"no sr value is without Cyrillic (561 translated values, 0)\". That is true of prose only. Eight sr values carry no Cyrillic.",
+   "the_eight": "Seven are declared English fallbacks, value identical to the source: \"A PRODUCT OF DATUM TECHNOLOGY GROUP\", \"DATUM PRESENTS\", \"{n} beat markers added\", \"{n} clips duplicated\", \"Google Drive\", \"Sample failed: \", \"Follow the phone\". The eighth is \"العربية\", the Arabic endonym in a language picker, which is Arabic script by design.",
+   "corrected_sentence": "Of the 561 sr values that are not English fallbacks, none lacks Cyrillic; the eight without Cyrillic are seven declared fallbacks and one endonym that belongs in another script."
+  }
+ },
+ "rejected_paths": {
+  "_note": "Ways of improving these values that were measured and rejected on evidence, so nobody spends the same hours twice.",
+  "mass_regeneration": {
+   "kannada": "Same 60 pairs, both arms, 180 worker calls. Meaning test alone: stored 11/60 (18%), regenerated 28/60 (47%). Under the kept-source-words rule as well: stored 11/60 (18%), regenerated 5/60 (8%). Regeneration is worse than what is stored, and the earlier 49-vs-44 figure was the meaning test paying for kept English: 26 of the 28 passing regenerations were half English.",
+   "the_129_kept_english_values": "25 passed both tests, 31 stayed, 73 unjudgeable (57%, the worker refuses the strings it already failed). Reading the 25: 6 are \"Chroma key\" with Chroma turned into the Chrome browser, 4 mistranslate the one word that matters while clearing a 50% word-overlap bar on a two-word string, about 7 are usable. The tests cannot tell those 7 from the other 18.",
+   "the_787_narrow_slice": "One- and two-word sources in a target collision, candidate accepted only if it passes the meaning test and collides with nothing: 28 of 787 groups fixed, 589 stayed, 170 unjudgeable, 1046 worker calls. Reading the 28: about 6-8 are improvements (it \"Filled\"->riempito, tl \"Image\"->Imahe, hu \"Audio\"->Audió), the rest are worse (\"Fit\"->Fitxa in ca, \"Retry\"->Tilbagetræk in da, \"Fit\"->\"fit ist\" in de, \"Chill\"->چیلنج \"challenge\" in ur, \"Saving…\"->การประหยัด \"saving money\" in th). A non-colliding candidate is not a correct one, so the collision test bounds the damage it can do to the pack's consistency, not its correctness.",
+   "conclusion": "No model pass improves these packs on any measurement taken so far. What worked was deterministic: the DATUM wordmark restore, the sr transliteration, and the kept-source-words rule as a gate rather than a fix."
+  }
  }
 }
