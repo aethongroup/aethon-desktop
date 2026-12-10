@@ -523,6 +523,25 @@ jobs:
           }
           exit $rc
 
+      # The press row opens a menu through Invoke and says so, which leaves ExpandCollapsePattern
+      # uncovered and the gap unscoped. This row scopes it: it reads the menu items of the applications
+      # a person asks LUCID to drive and counts how many support Invoke and how many support
+      # ExpandCollapse alone. If one does, the press row needs that case and this row names the control;
+      # if none does, the gap is theoretical for these menus and the notice says which ones were read.
+      - name: Do the menus LUCID drives ever support only ExpandCollapse
+        if: always()
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/menu-patterns.ps1 -OutDir artifacts
+          $rc = $LASTEXITCODE
+          if ($rc -eq 1) { exit 1 }
+          if ($rc -eq 3) {
+            Write-Output '::notice title=VERDICT:row-menu-patterns::not measured | no application menu could be read on this machine (exit 3). That is not a pass and not a failure, and the verdict reader names it.'
+            exit 0
+          }
+          exit $rc
+
       - name: Windows primitives this machine can measure
         if: always()
         shell: pwsh
