@@ -258,7 +258,18 @@ jobs:
           # construction rather than by anybody remembering to update both.
           curl -fsS --max-time 60 -o /tmp/eon-icon-512.png https://aethon-eon.pages.dev/icon-512.png
           bash tools/splash/splash-mark.sh /tmp/eon-icon-512.png \
-            eon-android-src/android/app/src/main/res 106.5 288
+            eon-android-src/android/app/src/main/res 107 288
+          # The cover is not the canvas. The platform scales the 288 dp splash canvas down when it
+          # draws it, so the same on-screen mark is 0.871 of the canvas's dp in the SDK<31 cover: 107
+          # dp of canvas ink is 93.2 dp of cover ink, the same 0.871 that makes Mahdy's 83 dp read
+          # 72.3 there. Cut at the canvas size the cover pops 32 px wider than the splash it replaces,
+          # which is what run 48512126525 failed on - the art was right, the cover was cut to the
+          # wrong number.
+          bash tools/splash/splash-mark.sh /tmp/eon-icon-512.png /tmp/eon-cover 93.2 288
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            cp "/tmp/eon-cover/drawable-$d/splash_mark.png" \
+               "eon-android-src/android/app/src/main/res/drawable-$d/splash_mark.png"
+          done
 
       - name: Cache the Gradle dependencies
         uses: actions/cache@v4
@@ -336,7 +347,7 @@ jobs:
           # A gate that fails a good build is worse than no gate. This one proves itself first: it
           # cuts a strip from the site's own icon and requires its own verdict to PASS that, then
           # builds a plated control and requires its own verdict to FAIL it.
-          bash tools/splash/splash-check.sh --selftest /tmp/eon-icon-512.png 106.5 288
+          bash tools/splash/splash-check.sh --selftest /tmp/eon-icon-512.png 93.2 288
 
       - name: The opening mark in the APK is the site's own, nothing behind it
         shell: bash
@@ -350,7 +361,7 @@ jobs:
           # 324 px asset that was never the opening mark.
           # The cut's own files are the reference, at the same size as the asset being judged: a
           # correct EON mark scored 0.883 at 213 px against a 512 px icon and 0.996 at 320 px.
-          SPLASH_RES=eon-android-src/android/app/src/main/res bash tools/splash/splash-check.sh "$APK" /tmp/eon-icon-512.png 106.5 288
+          SPLASH_RES=eon-android-src/android/app/src/main/res bash tools/splash/splash-check.sh "$APK" /tmp/eon-icon-512.png 93.2 288
 
       - name: The APK declares only the permissions EON uses
         shell: bash
@@ -459,9 +470,11 @@ jobs:
           # resources.arsc itself, not aapt2's dump: the dump prints a resource
           # line and can print nothing under it, which is how a check reports
           # "no configurations" for a drawable that is right there.
-          # EON's mark is 107 dp of ink: 0.296 of a 360 dp short side, the same
-          # fraction the opening screen draws and frames.py measures on the device.
-          SPLASH_DP=107 python3 almahdy-android-src/gate/splashsize.py eon-android-src/android/app/src/main/res
+          # EON's mark is 107 dp of ink in the 288 dp canvas: 0.296 of a 360 dp short side, the same
+          # fraction the opening screen draws and frames.py measures on the device. The cover is
+          # 93.2 dp - the canvas's ink at the 0.871 the platform's own scaling works out to - and the
+          # cut above writes both, so the two numbers are the app's and not a gate's.
+          SPLASH_DP=107 SPLASH_COVER_DP=93.2 python3 almahdy-android-src/gate/splashsize.py eon-android-src/android/app/src/main/res
           python3 almahdy-android-src/gate/restable.py "$APK" splash_mark splash_icon
           "$AAPT" dump resources "$APK" > /tmp/resources.txt
           # The starting window is the static layer-list named launch_background.
