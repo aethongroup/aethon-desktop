@@ -81,7 +81,11 @@ function Read-Menu($h) {
   $items = @()
   foreach ($el in $found) {
     $c = $el.Current
-    $items += [pscustomobject]@{ name = [string]$c.Name; patterns = (Get-Patterns $el); kind = [string]$c.ControlType.ProgrammaticName }
+    # The element itself is kept: Read-Menu used to hand back only a summary object, and the caller then
+    # called GetCurrentPattern on that summary - "PSCustomObject does not contain a method named
+    # GetCurrentPattern" - which the old single try/catch reported as "no ExpandCollapsePattern". The
+    # pattern was never missing; the reader was asking a record to behave like an element.
+    $items += [pscustomobject]@{ name = [string]$c.Name; patterns = (Get-Patterns $el); kind = [string]$c.ControlType.ProgrammaticName; el = $el }
   }
   $items
 }
@@ -171,7 +175,7 @@ try {
   # Two reads, recorded separately: the pattern, then its state.
   $ecBefore = $null
   try {
-    $ecBefore = $target[0].GetCurrentPattern($EC::Pattern)
+    $ecBefore = $target[0].el.GetCurrentPattern($EC::Pattern)
     $result.expand_pattern = 'obtained'
   } catch {
     $result.expand_pattern = 'GetCurrentPattern threw: ' + $_.Exception.Message
