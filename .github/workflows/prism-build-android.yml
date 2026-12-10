@@ -356,6 +356,7 @@ jobs:
           rm -rf /tmp/apkpacks && mkdir -p /tmp/apkpacks
           unzip -q -o "$APK" 'assets/*' -d /tmp/apkpacks
           node tools/release/prism-packs-gate.mjs /tmp/apkpacks/assets
+          node tools/i18n/gen-lang-names.mjs --check
 
       # A build that cannot open must not reach a release. 1.0.97 through 1.0.100 did exactly that:
       # every gate read the APK's bytes and none of them ever started it, so a crash in onCreate rode

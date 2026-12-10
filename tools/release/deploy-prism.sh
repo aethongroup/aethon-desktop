@@ -28,6 +28,10 @@ if [ -n "$B" ] && [ "$B" != "$DERIVED" ]; then
 fi
 B="$DERIVED"
 APP=prism/desk-src/app
+# Every language in the picker is named in its own script from tools/i18n/lang-names.json, which is
+# generated from CLDR. A code a picker offers with no name in that table would draw as a raw code, so
+# the table is checked against every picker before anything is published.
+node tools/i18n/gen-lang-names.mjs --check
 OUT="/tmp/deploy-${B}"
 PROJECT=prism
 ACCOUNT="${CLOUDFLARE_ACCOUNT_ID:-958e5017e0e74e6858938ea978382ae9}"

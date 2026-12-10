@@ -163,6 +163,7 @@ jobs:
           # staged into the app, and this is the artifact-level question: is every language the page offers
           # actually in what will be packed? en and ar are inline in index.html, the other 96 are packs.
           node tools/release/prism-packs-gate.mjs prism/desk-src/app
+          node tools/i18n/gen-lang-names.mjs --check
 
       - name: The update check must read a real version from the live host
         shell: bash
