@@ -61,6 +61,8 @@ jobs:
         run: node tests/dl-subrequest-budget.mjs
       - name: The aggregate route never answers 200 with a hole
         run: node tests/dl-aggregate.mjs
+      - name: The /latest-against-/version table can say SAME before it is allowed to say DIFFER
+        run: python3 tools/release/dl-latest-parity.py --self-test
 
   deploy:
     needs: tests
@@ -172,6 +174,18 @@ jobs:
             fail "FAIL /latest/orion/windows did not hand back an executable; first bytes were '${first:-nothing}'"
           fi
           exit $bad
+
+      - name: Every /latest row in the feed hands back the build /version names
+        # The check above samples one product. On 2026-12-10 that was the whole of the readback, and
+        # nine other /latest rows were answering builds older than /version while it stayed green: the
+        # router's static rules answer /latest before the Worker runs, so a rule cut from an older feed
+        # wins over a correct Worker. This asks every product and platform the feed carries, in one
+        # table, and a single disagreeing row fails the deploy. The feed's own tag is printed beside it:
+        # a feed that lags /version is a separate fact and reads as a note, not as a router regression.
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 tools/release/dl-latest-parity.py --attempts 3 --wait 10 2>&1 | tee -a "$GITHUB_WORKSPACE/readback-failures.txt"
 
       - name: Put back the version that was serving, if the readback failed
         if: failure()

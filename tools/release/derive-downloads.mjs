@@ -21,7 +21,7 @@
 // Usage: node tools/release/derive-downloads.mjs --out downloads [--token PATH] [--check-links]
 //   [--allow-dropped-fields]  write a feed that carries fewer fields than the live one (a probe, never deployed)
 
-import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { duplicateNames, summaryLine, writeFeedPair } from './duplicate-names.mjs';
 import { dirname, join, resolve } from 'node:path';
@@ -203,6 +203,15 @@ const directUrl = (u) => {
   const [owner, repo, ...rest] = parts;
   return `${DIRECT_BASE}${owner}/${repo}/releases/download/${rest.join('/')}`;
 };
+// What the Worker answers /latest with, built the way the Worker builds it: GitHub's own release
+// download path, from the tag and file the resolver chose. The static rule used to name our own /gh
+// path while the Worker answered github.com, so the layer that answers first (a static rule runs
+// before the Worker) certified a different behaviour than the router had: six /latest/orion/* routes
+// went red on 2026-12-10 and the deploy was rolled back at 16:28:16Z (48591973363) over a difference
+// no person could see. Same tag, same file, same destination on both layers now.
+const githubTarget = (repo, tag, file) =>
+  `${DIRECT_BASE}${repo}/releases/download/${encodeURIComponent(tag)}/${String(file).split('/').map(encodeURIComponent).join('/')}`;
+
 const PRODUCTS = R.PRODUCTS;
 const PLATFORMS = R.PLATFORMS;
 const ALIASES = R.ALIASES;        // historical product keys, the worker's own table (sentrix -> ident)
@@ -1212,6 +1221,28 @@ for (const product of Object.keys(PRODUCTS)) {
   }
 }
 
+// A /latest rule names the asset on github.com, so it is only written for a repo a person can reach
+// without our token. One unauthenticated read per repo answers that; a repo that does not answer
+// anonymously is treated as private, gets no /latest rule on either host, and its /latest requests
+// fall through to the Worker, which carries a token and answers. The answer is printed, so the run
+// says which repos it treated as public instead of leaving it to be inferred from the rule count.
+const repoPublic = {};
+for (const repo of repos) {
+  let pub = false;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${repo}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'datum-downloads-page' } });
+    pub = res.ok && (await res.json()).private === false;
+    if (!res.ok) console.log(`visibility: ${repo} answered ${res.status} without a token, so its assets are treated as not public`);
+  } catch (e) {
+    console.log(`visibility: ${repo} could not be read without a token (${String((e && e.message) || e).slice(0, 80)}), so its assets are treated as not public`);
+  }
+  repoPublic[repo] = pub;
+}
+const publicRepos = Object.keys(repoPublic).filter((r) => repoPublic[r]);
+console.log(`visibility: public ${publicRepos.join(', ') || '(none)'}${publicRepos.length === Object.keys(repoPublic).length ? '' : '; no /latest rule for ' + Object.keys(repoPublic).filter((r) => !repoPublic[r]).join(', ')}`);
+// The destination of a /latest rule, or null when this repo must not be named directly.
+const latestRuleTarget = (repo, r) => (repoPublic[repo] ? githubTarget(repo, r.tag, r.file) : null);
+
 // Redirects: /dl/<product>/<os> and /latest/<product>/<os> keep the shape an installed app already
 // calls, answered by a static rule that points at the release URL itself. A rule is only written
 // for a platform that resolves; a platform with no build gets no rule, so a caller gets the 404
@@ -1225,7 +1256,8 @@ for (const product of Object.keys(PRODUCTS)) {
     const r = resolved[product][os];
     if (!r || !r.ok) continue;
     lines.push(`/dl/${product}/${os} ${r.url} 302`);
-    lines.push(`/latest/${product}/${os} ${r.url} 302`);
+    const lt = latestRuleTarget(PRODUCTS[product].repo || REPO_DEFAULT, r);
+    if (lt) lines.push(`/latest/${product}/${os} ${lt} 302`);
     lines.push(`/version/${product}/${os} /version/${product}/${os}.json 200`);
     if (r.sha256) lines.push(`/sha256/${product}/${os} /sha256/${product}/${os}.txt 200`);
   }
@@ -1253,7 +1285,8 @@ for (const [alias, target] of RENAMED) {
     const r = resolved[target] && resolved[target][os];
     if (!r || !r.ok) continue;
     lines.push(`/dl/${alias}/${os} ${r.url} 302`);
-    lines.push(`/latest/${alias}/${os} ${r.url} 302`);
+    const lt = latestRuleTarget(PRODUCTS[target].repo || REPO_DEFAULT, r);
+    if (lt) lines.push(`/latest/${alias}/${os} ${lt} 302`);
     lines.push(`/version/${alias}/${os} /version/${target}/${os}.json 200`);
     if (r.sha256) lines.push(`/sha256/${alias}/${os} /sha256/${target}/${os}.txt 200`);
   }
@@ -1269,7 +1302,8 @@ for (const product of allKeys()) {
     const r = resolved[target] && resolved[target][os];
     if (!r || !r.ok) continue;
     lines.push(`/dl/${product}/${oldOs} ${r.url} 302`);
-    lines.push(`/latest/${product}/${oldOs} ${r.url} 302`);
+    const lt = latestRuleTarget(PRODUCTS[target].repo || REPO_DEFAULT, r);
+    if (lt) lines.push(`/latest/${product}/${oldOs} ${lt} 302`);
     lines.push(`/version/${product}/${oldOs} /version/${target}/${os}.json 200`);
     if (r.sha256) lines.push(`/sha256/${product}/${oldOs} /sha256/${target}/${os}.txt 200`);
   }
@@ -1310,6 +1344,39 @@ if (ASSETS_OUT) {
   mkdirSync(ASSETS_OUT, { recursive: true });
   writeFileSync(join(ASSETS_OUT, '_redirects'), assetLines.join('\n') + '\n');
   console.log(`static /latest rules: ${assetLines.length - 3}`);
+
+  // Read the rules back off the file that will be deployed, and compare each one with the /version
+  // sidecar for the same product and platform. Both are written from one resolver in this run, so a
+  // disagreement is a mapping bug between them, not a release moving: 0342661e built a 404 URL for
+  // every row in the feed while the feed itself was fine, and the rule was the thing nobody read.
+  const rules = readFileSync(join(ASSETS_OUT, '_redirects'), 'utf8').split('\n').filter((l) => l.startsWith('/latest/'));
+  let agree = 0;
+  const bad = [];
+  for (const l of rules) {
+    const m = /^\/latest\/([^/]+)\/([^ ]+) +(\S+) 302$/.exec(l);
+    if (!m) { bad.push(`a /latest rule is not in the shape this check reads: ${l}`); continue; }
+    const [, key, shapeOs, dest] = m;
+    const product = canonical(key);
+    const os = PLATFORM_ALIASES[shapeOs] || shapeOs;
+    const side = join(versionDir, product, `${os}.json`);
+    if (!existsSync(side)) { bad.push(`/latest/${key}/${shapeOs} has a rule but ${product}/${os} has no /version sidecar`); continue; }
+    const v = JSON.parse(readFileSync(side, 'utf8'));
+    const dm = /\/releases\/download\/([^/]+)\/(.+)$/.exec(dest);
+    if (!dm) { bad.push(`/latest/${key}/${shapeOs} does not name a release asset on github.com: ${dest}`); continue; }
+    const tag = decodeURIComponent(dm[1]);
+    const file = dm[2].split('/').map(decodeURIComponent).join('/');
+    if (tag !== v.tag || file !== v.file) {
+      bad.push(`/latest/${key}/${shapeOs} names ${tag}/${file} but /version/${product}/${os} names ${v.tag}/${v.file}`);
+      continue;
+    }
+    agree++;
+  }
+  if (bad.length) {
+    console.error(`FAIL: ${bad.length} static rule(s) disagree with the /version sidecar written in this same run, so the static layer would answer a different build than the route it stands for:`);
+    for (const b of bad) console.error('  ' + b);
+    process.exit(1);
+  }
+  console.log(`static rules read back: ${agree} rule(s) name the same tag and file as their /version sidecar`);
 }
 
 // A row in any of the three tables with no rule is a build failure, not a page nobody notices.

@@ -402,7 +402,7 @@ function cachedJson(key, refresh, produce) {
 // same prefix instead of ending the search. Without this, publishing one platform at a time silently
 // took every other platform's download down: the newest tag answered no_asset and the older release
 // that still carried the file was never looked at.
-function fillChain(env, repo, prefixes, want, list, known, budget, refresh) {
+function fillChain(env, repo, prefixes, want, list, known, budget, refresh, unpublished) {
   if (!want || !want.length) return Promise.resolve();
   var used = 0;
   var have = function (pre) {
@@ -426,7 +426,9 @@ function fillChain(env, repo, prefixes, want, list, known, budget, refresh) {
             if (known[tag]) return null;
             used++;
             return releaseByTag(env, repo, tag, refresh).then(function (g) {
-              if (g && g.ok && !known[g.rel.tag]) { known[g.rel.tag] = true; list.push(g.rel); }
+              if (g && g.ok && g.rel.unpublished) {
+                if (unpublished) unpublished.push({ tag: g.rel.tag, kind: g.rel.unpublished });
+              } else if (g && g.ok && !known[g.rel.tag]) { known[g.rel.tag] = true; list.push(g.rel); }
               return null;
             });
           });
@@ -472,7 +474,13 @@ function releaseByTag(env, repo, tag, refresh) {
         (r.assets || []).forEach(function (a) {
           if (a && a.name && a.digest && /^sha256:/i.test(a.digest)) digs[a.name] = String(a.digest).split(":")[1].toLowerCase();
         });
-        return { ok: true, rel: { tag: r.tag_name, url: r.html_url, assets: (r.assets || []).map(function (a) { return a.name; }), digests: digs, at: Date.parse(r.published_at || r.created_at) || 0 } };
+        // A tag lookup answers with the release the tag points at, whatever state that release is in.
+        // The list path filters drafts and prereleases out, and the feed publishes neither; this path
+        // did not look at all, so a product whose only release was a prerelease was served here while
+        // the feed carried no row for it at all (orion-sim 0.3.4, 10 Dec). The state travels with the
+        // row and every caller skips it, so the route and the feed agree about what was published.
+        var state = r.draft ? "draft" : (r.prerelease ? "prerelease" : null);
+        return { ok: true, rel: { tag: r.tag_name, url: r.html_url, assets: (r.assets || []).map(function (a) { return a.name; }), digests: digs, at: Date.parse(r.published_at || r.created_at) || 0, unpublished: state } };
       })
       .catch(function (e) { return { ok: false, message: String((e && e.message) || e) }; });
   });
@@ -509,7 +517,7 @@ function candidateList(env, repo, prefixes, refresh, memo, want) {
     return Promise.all(needRefs.map(function (pre) {
       return tagsFor(env, repo, pre, refresh).then(function (r) { return { prefix: pre, r: r }; });
     })).then(function (refs) {
-      var failures = [], tagCount = 0, need = [];
+      var failures = [], unpublished = [], tagCount = 0, need = [];
       refs.forEach(function (x) {
         if (!x.r || !x.r.ok) { failures.push({ prefix: x.prefix, message: (x.r && x.r.message) || "lookup failed" }); return; }
         counts[x.prefix] = x.r.tags.length;
@@ -521,12 +529,15 @@ function candidateList(env, repo, prefixes, refresh, memo, want) {
       });
       return Promise.all(need.map(function (t) { return releaseByTag(env, repo, t, refresh); })).then(function (got) {
         got.forEach(function (g) {
-          if (g && g.ok && !known[g.rel.tag]) { known[g.rel.tag] = true; list.push(g.rel); }
+          if (g && g.ok && g.rel.unpublished) {
+            if (!unpublished.some(function (u) { return u.tag === g.rel.tag; })) unpublished.push({ tag: g.rel.tag, kind: g.rel.unpublished });
+          }
+          else if (g && g.ok && !known[g.rel.tag]) { known[g.rel.tag] = true; list.push(g.rel); }
           else if (g && !g.ok) failures.push({ tag: "", message: g.message });
         });
         list.sort(function (a, b) { return b.at - a.at; });
-        return fillChain(env, repo, uniq, want, list, known, BUDGET - need.length, refresh).then(function () {
-          return { list: list, feedError: feed.ok ? null : feed.message, failures: failures, tagCount: tagCount, counts: counts, prefixes: uniq };
+        return fillChain(env, repo, uniq, want, list, known, BUDGET - need.length, refresh, unpublished).then(function () {
+          return { list: list, feedError: feed.ok ? null : feed.message, failures: failures, unpublished: unpublished, tagCount: tagCount, counts: counts, prefixes: uniq };
         });
       });
     });
@@ -673,6 +684,20 @@ function missingOut(product, os, repo, prefixes, c, r) {
   if (c.failures.length && !c.list.length) {
     return jsonOut({ error: "lookup_failed", product: product, os: os, repo: repo, prefixes: prefixes, failures: c.failures }, 502);
   }
+  // A tag exists and carries this platform, and the only reason it is not served is that it was never
+  // published. That is a fact about the product, not a failed lookup: 404 with the tag and its state.
+  // The list is every published release in the repo, so "no row for this product" is a fact about the
+  // prefixes, not about list.length: 13 other products' releases sit in the same list.
+  var listed = function () {
+    return prefixes.some(function (pre) {
+      return c.list.some(function (r) { return familyMatch(r.tag, pre); });
+    });
+  };
+  if (c.unpublished && c.unpublished.length && !listed()) {
+    var u = c.unpublished[0];
+    return jsonOut({ error: "not_available", product: product, os: os, repo: repo, prefixes: prefixes, unpublished: c.unpublished,
+      message: product + " has no published " + os + " build: its newest tag " + u.tag + " is a " + u.kind + ", and this route publishes neither drafts nor prereleases" }, 404);
+  }
   var anyTags = (c.tagCount > 0) || prefixes.some(function (pre) { return (c.counts && c.counts[pre]) > 0; });
   if (!c.failures.length && !anyTags) {
     return jsonOut({ error: "no_release", product: product, os: os, repo: repo, prefixes: prefixes, message: "no tag with these prefixes exists in " + repo }, 404);
@@ -689,7 +714,15 @@ function rowFor(origin, repo, prod, pl, c) {
   var prefixes = prefixesFor(PRODUCTS[prod], pl);
   if (!prefixes) return null;
   if (c.failures.length && !c.list.length) return { error: "lookup_failed" };
-  var haveTag = prefixes.some(function (pre) { return (c.counts && c.counts[pre]) > 0; });
+  // counts[pre] counts every tag the prefix has, published or not, so it cannot answer "is there a
+  // published row for this product". The published list can.
+  var haveTag = prefixes.some(function (pre) {
+    return c.list.some(function (r) { return familyMatch(r.tag, pre); });
+  });
+  if (!haveTag && c.unpublished && c.unpublished.length) {
+    return { error: "not_available", unpublished: c.unpublished,
+      message: prod + " has no published " + pl + " build: its newest tag " + c.unpublished[0].tag + " is a " + c.unpublished[0].kind };
+  }
   if (!haveTag) return { error: "no_release" };
   var r = resolve(c.list, prefixes, pl);
   if (!r.rel) return { error: "no_asset", tag: r.sawTag ? r.sawTag.rel.tag : null };

@@ -31,6 +31,13 @@ const RELEASES = [
   rel('lucid-android-v1.9.78', ['LUCID-1.9.78-release.apk'], '2026-12-08T12:00:00Z'),
   rel('forge-desktop-v1.0.17', ['FORGE-Setup.exe'], '2026-12-08T09:00:00Z'),
   rel('cortex-desktop-v5.85.0', ['CORTEX-Linux-amd64.deb', 'CORTEX-5.85.0-arm64.dmg', 'CORTEX-5.85.0-x64.dmg'], '2026-12-08T13:40:00Z'),
+  // A prerelease is invisible to the list path already. These two are for the tag fallback, which used
+  // to build a row straight out of /releases/tags/<tag> without looking at the state: stash's only tag
+  // is a prerelease, so the route must say so instead of serving it; alhayat has a prerelease newer
+  // than its published build, so the route must walk past it and serve the published one.
+  { ...rel('stash-android-v9.9.9', ['STASH-9.9.9-release.apk'], '2026-12-08T15:00:00Z'), prerelease: true },
+  rel('alhayat-android-v2.5.0', ['AlHayat-Android-2.5.0-release.apk'], '2026-12-08T15:10:00Z'),
+  { ...rel('alhayat-android-v2.6.0', ['AlHayat-Android-2.6.0-release.apk'], '2026-12-08T15:20:00Z'), prerelease: true },
   // A draft and a prerelease must be invisible to every route.
   { ...rel('lucid-android-v9.9.9', ['LUCID-9.9.9-release.apk'], '2026-12-08T13:00:00Z'), draft: true },
   { ...rel('orion-android-v9.9.9', ['ORION-Android-9.9.9-release.apk'], '2026-12-08T13:30:00Z'), prerelease: true },
@@ -141,6 +148,19 @@ ok(lucidWeb.status === 200 && lucidWeb.json && lucidWeb.json.tag === 'lucid-web-
 ok(/lucid-vf1764be-web\.zip$/.test((lucidWeb.json && lucidWeb.json.file) || ''), '/version/lucid/web names the zip that tag carries', (lucidWeb.json && lucidWeb.json.file) || '');
 const lucidWebLatest = await ask('/latest/lucid/web');
 ok(lucidWebLatest.status === 302 && /lucid-web-vf1764be-s72227a6/.test(lucidWebLatest.location), '/latest/lucid/web redirects into the suffixed tag', lucidWebLatest.status + ' ' + lucidWebLatest.location);
+
+// The tag fallback must not serve what the feed refuses to publish.
+const stashOnlyPre = await ask('/version/stash/android');
+ok(stashOnlyPre.status === 404, 'a family whose only tag is a prerelease answers 404, not 200 and not 502', stashOnlyPre.status + ' ' + stashOnlyPre.body.slice(0, 200));
+ok(!!(stashOnlyPre.json && stashOnlyPre.json.error === 'not_available'), 'that 404 is not_available, not lookup_failed', JSON.stringify(stashOnlyPre.json && stashOnlyPre.json.error));
+ok(/stash-android-v9\.9\.9/.test(stashOnlyPre.body) && /prerelease/.test(stashOnlyPre.body), 'the answer names the tag and says it is a prerelease', stashOnlyPre.body.slice(0, 240));
+ok(!/STASH-9\.9\.9-release\.apk/.test(stashOnlyPre.body), 'the answer offers no file from the prerelease', stashOnlyPre.body.slice(0, 240));
+const stashOnlyLatest = await ask('/latest/stash/android');
+ok(stashOnlyLatest.status === 404, '/latest/stash/android refuses the prerelease too', stashOnlyLatest.status + ' ' + stashOnlyLatest.location);
+
+const alhayatPre = await ask('/version/alhayat/android');
+ok(alhayatPre.status === 200 && alhayatPre.json && alhayatPre.json.version === '2.5.0', 'a prerelease newer than a published build is walked past, and the published build is served', alhayatPre.status + ' ' + JSON.stringify(alhayatPre.json && alhayatPre.json.version));
+ok(!/2\.6\.0/.test(alhayatPre.body), 'the prerelease is not offered on any field', alhayatPre.body.slice(0, 200));
 
 // The table an in-app updater reads all at once.
 const versions = await ask('/dl/versions');

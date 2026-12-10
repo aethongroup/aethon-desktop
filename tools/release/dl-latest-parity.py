@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Follow /latest for every product and platform in the feed and compare it with /version.
+
+A download route is two answers that have to be one: /version/<product>/<os> says which build is
+newest, and /latest/<product>/<os> is the link a browser or an app's updater follows. The router's
+static layer answers /latest before the Worker runs, so the static rules and the Worker can disagree
+while every sampled check stays green. On 2026-12-10 the sampled checks looked at ORION's six routes
+and nothing else, and other products' /latest rows were answering builds older than /version.
+
+This asks every row, in one table, and fails when a row's /latest disagrees with /version. The rows
+come from the feed, because a route that is not in the feed has no row to check; the comparison is
+against /version, which is the resolver's own live answer. The feed's own tag and file are printed
+beside it: a feed that lags /version is a separate fact (the feed rebuilds on its own schedule) and
+is reported as a note, never as a router regression.
+
+Exit 0 when every row agrees, 1 when a row disagrees, 3 when a row could not be measured. A transport
+failure is not a product defect and must not read as one.
+"""
+import argparse
+import json
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+UA = {'User-Agent': 'curl/8.5.0', 'Accept': 'application/json'}
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def fetch_json(url, timeout=30):
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode())
+
+
+def fetch_location(url, timeout=30):
+    """The status and Location of a URL, without following it."""
+    opener = urllib.request.build_opener(NoRedirect)
+    req = urllib.request.Request(url, headers=UA)
+    try:
+        with opener.open(req, timeout=timeout) as r:
+            return r.status, r.headers.get('Location'), None
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers.get('Location'), None
+    except Exception as e:
+        return None, None, str(e)[:120]
+
+
+def split_location(loc):
+    """(tag, file, shape) out of a Location, or (None, None, why)."""
+    if not loc:
+        return None, None, 'no location'
+    marker = '/releases/download/'
+    if marker in loc:
+        parts = loc.split(marker, 1)[1].split('/')
+        if len(parts) >= 2:
+            return urllib.parse.unquote(parts[0]), '/'.join(urllib.parse.unquote(p) for p in parts[1:]), 'github.com'
+        return None, None, 'a release path with no file: ' + loc
+    if '/gh/' in loc:
+        parts = loc.split('/gh/', 1)[1].split('/')
+        # /gh/<owner>/<repo>/<tag>/<file>
+        if len(parts) >= 4:
+            return urllib.parse.unquote(parts[2]), '/'.join(urllib.parse.unquote(p) for p in parts[3:]), 'our /gh path'
+        return None, None, 'a /gh path with no tag and file: ' + loc
+    return None, None, 'not a release asset: ' + loc
+
+
+def judge(latest, reference):
+    """One row's verdict: does /latest hand back the build /version names? Pure, so the self-test can
+    hold it to both answers."""
+    bad = []
+    if latest['status'] != 302:
+        bad.append('/latest answered %s, not a 302' % (latest['status'],))
+    elif latest['tag'] is None:
+        bad.append('/latest Location could not be read as a release asset (%s)' % (latest['why'],))
+    elif latest['tag'] != reference['tag'] or latest['file'] != reference['file']:
+        bad.append('/latest answers %s/%s' % (latest['tag'], latest['file']))
+    return (not bad), '; '.join(bad)
+
+
+def measure(feed_url, worker, pages, attempts, wait, out=sys.stdout):
+    feed = fetch_json(feed_url)
+    products = feed.get('products') or {}
+    rows = []
+    for product in sorted(products):
+        for os_name in sorted(((products[product] or {}).get('platforms') or {})):
+            v = (products[product]['platforms'][os_name]) or {}
+            rows.append({'product': product, 'os': os_name, 'tag': v.get('tag'), 'file': v.get('file')})
+    if not rows:
+        print('NOT MEASURED: the feed at %s carries no product/platform rows, so no route could be compared' % feed_url, file=out)
+        return 3
+
+    unreadable, failures, notes = [], [], []
+    compared = 0
+    print('%-20s %-44s %-44s %-9s %s' % ('route', '/version says', '/latest answers', 'shape', 'verdict'), file=out)
+    print('-' * 140, file=out)
+    for row in rows:
+        route = '%s/%s' % (row['product'], row['os'])
+        latest = None
+        for _ in range(max(1, attempts)):
+            st, loc, err = fetch_location('%s/latest/%s' % (worker, route))
+            if err is None:
+                tag, fil, shape = split_location(loc)
+                latest = {'status': st, 'tag': tag, 'file': fil, 'shape': shape, 'why': shape if tag is None else None}
+                break
+            latest = {'status': None, 'tag': None, 'file': None, 'shape': 'unread', 'why': err}
+            time.sleep(wait)
+
+        reference = None
+        source = None
+        try:
+            w = fetch_json('%s/version/%s/%s' % (worker, row['product'], row['os']))
+            if w.get('tag') and w.get('file'):
+                reference, source = {'tag': w.get('tag'), 'file': w.get('file')}, 'the Worker /version'
+        except Exception as e:
+            unreadable.append('%s: the Worker /version could not be read (%s)' % (route, str(e)[:90]))
+        if reference is None:
+            try:
+                p = fetch_json('%s/version/%s.json' % (pages, row['product']))
+                pv = ((p.get('platforms') or {}).get(row['os'])) or {}
+                if pv.get('tag') and pv.get('file'):
+                    reference, source = {'tag': pv['tag'], 'file': pv['file']}, 'the Pages sidecar (the Worker /version was unreadable)'
+            except Exception as e:
+                unreadable.append('%s: the Pages sidecar could not be read either (%s)' % (route, str(e)[:90]))
+
+        if latest['status'] is None:
+            unreadable.append('%s: /latest could not be read (%s)' % (route, latest['why']))
+            print('%-20s %-44s %-44s %-9s %s' % (route, '-', '(could not read)', '', 'NOT MEASURED'), file=out)
+            continue
+        if reference is None:
+            print('%-20s %-44s %-44s %-9s %s' % (route, '(no /version answer)', '%s/%s' % (latest['tag'] or latest['why'], latest['file'] or ''), latest['shape'] or '', 'NOT MEASURED'), file=out)
+            continue
+
+        ok, note = judge(latest, reference)
+        compared += 1
+        print('%-20s %-44s %-44s %-9s %s' % (
+            route,
+            '%s/%s' % (reference['tag'], reference['file']),
+            '%s/%s' % (latest['tag'] or latest['why'], latest['file'] or ''),
+            latest['shape'] or '',
+            'SAME' if ok else 'DIFFER'), file=out)
+        if not ok:
+            failures.append('%s: /version (%s) names %s/%s, %s' % (route, source, reference['tag'], reference['file'], note))
+        if row['tag'] != reference['tag'] or row['file'] != reference['file']:
+            notes.append('%s: the feed says %s/%s while /version names %s/%s - the feed rebuilds on its own schedule, so this is a feed lag, not a router regression' % (
+                route, row['tag'], row['file'], reference['tag'], reference['file']))
+
+    print('', file=out)
+    for n in notes:
+        print('NOTE: ' + n, file=out)
+    for u in unreadable:
+        print('NOT MEASURED: ' + u, file=out)
+    for f in failures:
+        print('FAIL: ' + f, file=out)
+    print('%d row(s) compared: %d agree, %d disagree, %d could not be measured, %d feed note(s)' % (
+        compared, compared - len(failures), len(failures), len(unreadable), len(notes)), file=out)
+    if failures:
+        return 1
+    if unreadable:
+        return 3
+    return 0
+
+
+def self_test():
+    """Prove the check can say SAME before it is allowed to say DIFFER."""
+    same = {'status': 302, 'tag': 'eon-android-v1.12.16', 'file': 'EON-Android-1.12.16.apk', 'shape': 'github.com', 'why': None}
+    older = {'status': 302, 'tag': 'eon-android-v1.12.15', 'file': 'EON-Android-1.12.15.apk', 'shape': 'our /gh path', 'why': None}
+    ref = {'tag': 'eon-android-v1.12.16', 'file': 'EON-Android-1.12.16.apk'}
+    problems = []
+    if not judge(same, ref)[0]:
+        problems.append('a row where /latest and /version agree was not called SAME: ' + judge(same, ref)[1])
+    ok, note = judge(older, ref)
+    if ok:
+        problems.append('a /latest that answers the older build was called SAME')
+    elif 'eon-android-v1.12.15' not in note:
+        problems.append('the disagreement did not name the older build it found: ' + note)
+    other_shape = {'status': 302, 'tag': ref['tag'], 'file': ref['file'], 'shape': 'our /gh path', 'why': None}
+    if not judge(other_shape, ref)[0]:
+        problems.append('the same tag and file behind a different shape was called a disagreement, which it is not')
+    missing = {'status': 404, 'tag': None, 'file': None, 'shape': None, 'why': 'no location'}
+    if judge(missing, ref)[0]:
+        problems.append('a /latest that answered 404 was called SAME')
+    if split_location('https://github.com/aethongroup/aethon-desktop/releases/download/eon-android-v1.12.16/EON-Android-1.12.16.apk')[:2] != ('eon-android-v1.12.16', 'EON-Android-1.12.16.apk'):
+        problems.append('a github.com release URL was not split into tag and file')
+    if split_location('https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/eon-android-v1.12.16/EON-Android-1.12.16.apk')[:2] != ('eon-android-v1.12.16', 'EON-Android-1.12.16.apk'):
+        problems.append('a /gh URL was not split into tag and file')
+    if split_location('https://datum-dl.pages.dev/downloads')[0] is not None:
+        problems.append('a URL that is not a release asset was read as one')
+    if problems:
+        for p in problems:
+            print('self-test FAIL: ' + p)
+        return 1
+    print('self-test: SAME when /latest and /version agree; DIFFER naming the older build; the same tag and file behind a different shape is not a disagreement; a 404 is a disagreement; both URL shapes split into tag and file; a non-asset URL is refused')
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--feed', default='https://datum-dl.pages.dev/versions.json')
+    ap.add_argument('--worker', default='https://aethon-dl.aethongroup.workers.dev')
+    ap.add_argument('--pages', default='https://datum-dl.pages.dev')
+    ap.add_argument('--attempts', type=int, default=3)
+    ap.add_argument('--wait', type=float, default=10)
+    ap.add_argument('--self-test', action='store_true')
+    a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    return measure(a.feed, a.worker, a.pages, a.attempts, a.wait)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -263,3 +263,15 @@ jobs:
               time.sleep(20)
           print('FAIL: ' + '; '.join(bad)); sys.exit(1)
           PY
+
+      - name: Every /latest row in the feed hands back the build /version names
+        # The router's static rules answer /latest before the Worker runs, so a rule cut from an older
+        # feed wins over a correct Worker and every sampled check still passes. On 2026-12-10 nine rows
+        # were doing exactly that (alhayat/linux, alhayat/windows, cortex/windows, eon/android,
+        # eon/linux, eon/linux-deb, eon/windows, lucid/web, stash/android). This asks every product and
+        # platform in the feed and fails the deploy on one disagreeing row.
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/release/dl-latest-parity.py --self-test
+          python3 tools/release/dl-latest-parity.py --attempts 3 --wait 10
