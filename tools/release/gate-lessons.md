@@ -201,3 +201,51 @@ published `lucid-android-v1.9.97` cannot be checked this way at all: its APK car
 `assets/build-identity.json`, so the identity that would prove its commit did not exist yet when it was
 built. That is why the sweep above had to be done by hand, and it is the reason the identity lives
 inside the APK from 1.10.x onward.
+
+## This rule makes lucid-web-deploy fail on purpose
+
+`tools/release/version-has-release.sh` refuses a deploy whose `version.json` names a version with no
+published build behind it. On 10 December the label was moved back to 1.9.97 for exactly this reason,
+and until an Android build at a later version passes its own provenance and device checks, every
+`lucid-web-deploy` run will stop at that step.
+
+A red there is a refusal, not an outage. The step prints either
+
+    FAIL: there is no lucid-android-v<version> at all, so <version> is advertised with nothing installable behind it.
+    The newest published Android release is <tag>. Publish a build at <version>, or move the label back to a version that has one.
+
+or the same with "exists only as a draft". There are two ways out, and no third:
+
+- publish a real build at that version, after `verify-release-exact.sh` passes on the **published**
+  release - not on the draft, because the draft is the state the release is in before anything has
+  agreed to it; then move the label forward in the same commit that moves the desk package;
+- or move the label back to the version whose build is already published, in its own commit, with the
+  desk package - which is what 1.9.97 was.
+
+Do not fix it by publishing an untested APK to satisfy the gate. The gate exists to stop a version
+claim outrunning what a phone can install, and an untested APK is the claim without the evidence.
+
+## A field that is absent must fail, not pass quietly
+
+The same family as the Al-Mahdi gate's `padTop` grep, which looked for a line the app had never
+printed and passed because nothing was found, and as the Windows dump row's empty `sample=`, which
+read as a sample of zero. A check that reads a field, gets nothing, and moves on is a check that cannot
+go red for the thing it names.
+
+`verify-release-exact.sh` had this in its first version: it read `.version` from the APK's build
+identity, the field is `.versionName`, and the version comparison was skipped on an empty string. The
+read said "version none" and passed. An absent field is now a refusal, and a missing version is
+reported as a refusal in its own words.
+
+The general form: after reading a value you intend to judge, assert it is there before judging with it.
+An empty read is a COULD-NOT-MEASURE, never a zero and never a pass.
+
+## Older releases cannot be proven this way
+
+`lucid-android-v1.9.97`'s APK carries no `assets/build-identity.json`. The identity that would prove
+which commit a build came from did not exist when it was built, so no read can establish its commit
+from the artifact. The historical mismatches in the table above (1.9.95, 1.9.97, 1.9.98) are therefore
+**explained and closed, not fixed**: they cannot be re-proven, and rewriting their tags to make them
+true would be worse than a tag that says it is wrong. From 1.10.x onward the identity travels inside
+the APK and the read is possible; that is the line between the releases that can be checked and the
+ones that can only be described.
