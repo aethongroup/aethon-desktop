@@ -25,6 +25,9 @@ set -uo pipefail
 # else entirely, and a defaulted input is a value nothing measured.
 PKG=""
 LOG=/tmp/alhayat-device.log
+HERE=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=prompt-check.sh
+. "$HERE/prompt-check.sh"
 mkdir -p ev
 FAILS=0; UNMEASURED=0
 CREDIT='مرخص من وزارة العمل'
@@ -278,6 +281,11 @@ if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
     if grep -qE 'Connected|main\.py|Run' "ev/03d-after-dialog.txt" 2>/dev/null; then MOVED=1; cp ev/03d-after-dialog.png ev/03-room.png; cp ev/03d-after-dialog.txt ev/03-room.txt; break; fi
   done
   if [ "$MOVED" = "1" ]; then
+    # The prompt that used to appear here belongs at the join. Its absence at creation is the fix,
+    # so it is asserted rather than assumed, and the check goes red if a build asks again.
+    LINE=$(verdict_creation "$(front_activity)" "$(adb shell dumpsys window windows 2>/dev/null | tr -d '\r')")
+    note "$LINE"
+    case "$LINE" in FAIL:*) FAILS=$((FAILS+1)) ;; COULD-NOT-RUN:*) UNMEASURED=$((UNMEASURED+1)) ;; esac
     ROOM1=$(readtext 03-room)
     note "the room is open; read from the screenshot ($(printf '%s\n' "$ROOM1" | grep -c .) line(s)):"
     printf '%s\n' "$ROOM1" | head -20 | sed 's/^/    /'
@@ -314,7 +322,7 @@ for m in Connected Run Explain; do printf '%s' "$ROOM2" | grep -qF "$m" && MARK2
     fail "the reopened app shows different room markers: was $MARK1, now $MARK2"
   fi
 fi
-unmeasured "a second physical device was not part of this run; the reload above is the only re-entry measured"
+unmeasured "a second physical device was not part of this run; the reload above is the only re-entry measured, and the prompt at the join was therefore not observed - $(verdict_join '' '' | sed 's/^COULD-NOT-RUN: //')"
 
 # ---- 6. the credit line on the screen, in the app's own language, and DATUM nowhere --------
 echo "=== 6. credit line visible, DATUM's name absent - two sources, reported separately"
