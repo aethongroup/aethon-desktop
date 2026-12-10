@@ -68,6 +68,11 @@ $script:ev = [ordered]@{
   menu = '(the case did not run)'
 }
 $script:evBroken = $false
+# Which fields broke and how. One boolean is enough to red the row, but not enough to say why: run
+# 48477175844's row failed with element and automationId empty and its summary sentence said "passed
+# unparenthesised", which is a different cause. A red that names the wrong reason is the same family as a
+# row named for a path it did not take, so the reason is collected where it happens.
+$script:evBrokenWhy = @()
 function Set-Ev($key, $value) {
   $s = [string]$value
   # A cast written without its own parentheses is not a cast in argument position: "Set-Ev 'x' [string]$o.p"
@@ -76,6 +81,7 @@ function Set-Ev($key, $value) {
   # reads like a value but is the shape of an expression is worse than a missing one.
   if ($s -match '^\[[A-Za-z]+\]' -or $s -match '@\{') {
     $script:evBroken = $true
+    $script:evBrokenWhy += ($key + ': passed unparenthesised, so it is the text of an expression')
     $s = '(BUG: this field was passed unparenthesised, so it is not a value)'
   }
   # An empty value is not a value either. The case ran and produced nothing, which means the thing this field
@@ -83,6 +89,7 @@ function Set-Ev($key, $value) {
   # finding.
   if ([string]::IsNullOrEmpty($s)) {
     $script:evBroken = $true
+    $script:evBrokenWhy += ($key + ': the case ran and produced nothing, so the field it reports on did not happen')
     $s = '(BUG: the case ran and produced nothing for this field)'
   }
   $script:ev[$key] = $s
@@ -275,7 +282,7 @@ if ($drawn) {
 $failed = @($cases.Keys | Where-Object { -not $cases[$_].ok })
 if ($script:evBroken) {
   $state = 'failed'
-  $why = 'a notice field was passed unparenthesised, so the notice would have shown an expression instead of a value; the cases themselves are ' + $(if ($failed.Count -eq 0) { 'all green, which is why this has to fail loudly' } else { 'not all green either' })
+  $why = 'a notice field is not a value - ' + ($script:evBrokenWhy -join '; ') + '; the cases themselves are ' + $(if ($failed.Count -eq 0) { 'all green, which is why this has to fail loudly' } else { 'not all green either' })
 } elseif ($drawn -and $failed.Count -eq 0 -and $cases.Count -eq 6) {
   $state = 'passed'
   $why = 'six cases: the tree has names, the Arabic name was pressed and did what it does, and the three ways to be wrong - a missing name, an index past the end, a stale index pointing at another control - each refused without pressing. A menu opens by its Arabic name too; that case presses through Invoke, so ExpandCollapsePattern is not covered by this row'
