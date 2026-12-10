@@ -28,7 +28,16 @@ DP = float(os.environ.get('SPLASH_DP', '83'))
 # cover than in the canvas. Measured on the API 33 gate: a 249 px canvas ink came out 217 px on the
 # screen (0.871), which is 72.3 dp of the 83 dp the canvas declares. One number for both is the
 # defect: a cover cut at the canvas size pops 32 px wider than the splash it replaces.
-COVER_DP = float(os.environ.get('SPLASH_COVER_DP', '72.3'))
+# The ratio is the rule; 72.3 is only what it gives for 83 dp of ink. It used to be the default
+# outright, so any product that forgot to pass a cover was judged against Mahdy's number - EON's
+# 107 dp of ink read as a 35 dp fault in run 48512126525 and failed a build whose art was right. A
+# caller may still name its own cover (Mahdy and EON both do); a caller that does not now gets the
+# rule rather than one app's measurement.
+COVER_RATIO = 0.871
+# defaulted-input-ok: the fallback is the rule itself (the canvas ink at the platform's own 0.871),
+# not one app's number: a caller that names no cover gets the ratio, and a caller that names one
+# (Mahdy 72.3, EON 93.2) overrides it. There is no silent constant here any more.
+COVER_DP = float(os.environ.get('SPLASH_COVER_DP') or round(DP * COVER_RATIO, 1))
 CANVAS_DP = 288.0
 SCALE = {'mdpi': 1.0, 'hdpi': 1.5, 'xhdpi': 2.0, 'xxhdpi': 3.0, 'xxxhdpi': 4.0}
 TOL = 0.6
