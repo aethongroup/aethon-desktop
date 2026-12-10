@@ -56,6 +56,32 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # The suites that can be compiled without a phone or the Android SDK, run on every build. Neither
+      # was run by any workflow before this step: ReleaseLookupTest proves the four facts the update
+      # check must not confuse with each other, and DriveAuthCoreTest proves the Drive consent exchange.
+      # A harness no workflow runs is proof that somebody ran it by hand once, and by tomorrow nobody
+      # knows whether it still passes - the same fault as a check that cannot go red.
+      #
+      # The Android classes, Updater.java among them, are compiled by the Gradle build below, which
+      # fails this run on a compile error. This step is the part that compiles and runs here, so a
+      # compile error in the pure classes is caught in seconds instead of after the payload fetch.
+      - name: The suites that run without a phone pass, and fail the run when they do not
+        shell: bash
+        run: |
+          set -e
+          OUT=$(mktemp -d)
+          SRC=prism-android-src
+          PKG=dev/aethongroup/prism
+          javac -Xlint:all -d "$OUT" \
+            "$SRC/app/src/main/java/$PKG/ReleaseLookup.java" \
+            "$SRC/app/src/main/java/$PKG/DriveAuthCore.java" \
+            "$SRC/jvm-test/$PKG/ReleaseLookupTest.java" \
+            "$SRC/jvm-test/$PKG/DriveAuthCoreTest.java"
+          echo "--- the update check's four facts"
+          java -cp "$OUT" dev.aethongroup.prism.ReleaseLookupTest
+          echo "--- the Drive consent exchange"
+          java -cp "$OUT" dev.aethongroup.prism.DriveAuthCoreTest
+
       - name: The payload must be the newest one for this product
         shell: bash
         env:
