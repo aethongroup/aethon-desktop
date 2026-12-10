@@ -28,7 +28,11 @@ on:
       build_artifact:
         description: Artifact name the CI build uploaded
         required: false
-        default: 'stash-test-apk'
+        # stash-build.yml uploads one artifact and it is called stash-apk. This default said
+        # stash-test-apk, which no run has ever carried, so the probe's first dispatch (48534484025)
+        # died at "no artifact matches any of the names or patterns provided" before it measured
+        # anything. A default that names a thing that does not exist is worse than no default.
+        default: 'stash-apk'
         type: string
       want_sha256:
         description: sha256 the APK must have (a prefix is enough). Empty probes whatever the asset is, and says so.
