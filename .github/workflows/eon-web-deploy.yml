@@ -106,20 +106,41 @@ jobs:
           set -euo pipefail
           test -n "${URL:-}" || { echo "FAIL: no deployment URL to read back"; exit 1; }
           BAD=0
+          COMPARED=0
           while read -r f; do
+            REL=${f#"$DIR"/}
+            # -L, because Pages answers /index.html and auth/index.html with a 308 to the directory
+            # URL, and a 308 carries no body. curl -fsS calls that success and pipes nothing, and
+            # sha256 of nothing is e3b0c442, so an empty read would have been compared as if it were
+            # content. That is the empty-read-decides-a-verdict shape this repo refuses elsewhere,
+            # and it was in this file first: the run of 2026-12-10 08:38 failed on exactly those two
+            # paths for exactly that reason, on a deployment that was correct.
+            if ! curl -fsSL "$URL/$REL" -o /tmp/served.bin; then
+              echo "MISSING $f: the host did not serve it"
+              BAD=$((BAD + 1)); continue
+            fi
+            if [ ! -s /tmp/served.bin ] && [ -s "$f" ]; then
+              echo "EMPTY $f: the commit has $( wc -c < "$f" ) bytes and the host served none"
+              BAD=$((BAD + 1)); continue
+            fi
+            COMPARED=$((COMPARED + 1))
             WANT=$( sha256sum "$f" | cut -d' ' -f1 )
-            GOT=$( curl -fsS "$URL/${f#"$DIR"/}" | sha256sum | cut -d' ' -f1 ) \
-              || { echo "MISSING $f"; BAD=$((BAD + 1)); continue; }
+            GOT=$( sha256sum /tmp/served.bin | cut -d' ' -f1 )
             if [ "$WANT" != "$GOT" ]; then
               echo "MISMATCH $f commit=$WANT served=$GOT"
               BAD=$((BAD + 1))
             fi
           done < /tmp/tracked.txt
+          TOTAL=$( wc -l < /tmp/tracked.txt )
           if [ "$BAD" -ne 0 ]; then
-            echo "FAIL: $BAD of $( wc -l < /tmp/tracked.txt ) published files are not the committed bytes"
+            echo "FAIL: $BAD of $TOTAL published files are not the committed bytes"
             exit 1
           fi
-          echo "all $( wc -l < /tmp/tracked.txt ) files served at $URL are the committed bytes"
+          if [ "$COMPARED" -ne "$TOTAL" ]; then
+            echo "FAIL: compared $COMPARED of $TOTAL files, so this is not a full readback"
+            exit 1
+          fi
+          echo "all $TOTAL files served at $URL are the committed bytes"
 
       - name: The host records this commit, and the tree it published was clean
         env:
