@@ -1,0 +1,139 @@
+name: EON web deploy
+# aethon-eon had been published 25 times and every deployment was ad_hoc with no relationship to a
+# commit that anyone had checked. The project is a Direct Upload target, so the trigger type cannot
+# tell this workflow from somebody's laptop: both arrive as ad_hoc. What separates them is whether
+# the directory that was uploaded was the committed tree, and that is the one thing this workflow
+# refuses to guess.
+#
+# Measured 2026-12-10 with the Pages API over the last 25 deployments of each project: all 250 are
+# ad_hoc, and commit_dirty is true on 25 of 25 for nur, datumhq, datum-dl, cortex-datum, alhayat and
+# almahdy-store, 24 of 25 for prism, 21 of 25 for eon. Publishing from a directory that is not the
+# commit is the normal case here, which is how a file lived on the host with no commit behind it.
+#
+# So this workflow asserts three things and stops rather than publish when any is false: the working
+# tree for the published directory is clean, the files on disk are exactly the files the commit
+# carries, and, after publishing, the host's own deployment record names this commit and says the
+# tree was clean. It also reads every published file back and compares it to the file in the commit.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'eon-web/**'
+      - '.github/workflows/eon-web-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eon-web-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PROJECT: aethon-eon
+  DIR: eon-web
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: The directory about to be published is the committed tree
+        run: |
+          set -eu
+          # Each way the upload could differ from the commit is named, so a failure says which one
+          # happened instead of "dirty tree".
+          if [ -n "$(git status --porcelain -- "$DIR")" ]; then
+            echo "FAIL: $DIR has changes no commit carries. Publishing from a directory that is not"
+            echo "the commit is how aethon-eon served a file with no commit behind it. This is the diff:"
+            git status --porcelain -- "$DIR"
+            git --no-pager diff -- "$DIR" | head -60
+            exit 1
+          fi
+
+          git ls-files "$DIR" | sort > /tmp/tracked.txt
+          ( cd "$DIR" && find . -type f | sed 's|^\./||' ) | sed "s|^|$DIR/|" | sort > /tmp/ondisk.txt
+          if ! diff -q /tmp/tracked.txt /tmp/ondisk.txt >/dev/null; then
+            echo "FAIL: $DIR holds files the commit does not, or is missing files the commit has:"
+            diff /tmp/tracked.txt /tmp/ondisk.txt | sed 's/^/  /'
+            exit 1
+          fi
+
+          MANIFEST=$( while read -r f; do sha256sum "$f"; done < /tmp/tracked.txt | sha256sum | cut -d' ' -f1 )
+          echo "manifest $MANIFEST over $( wc -l < /tmp/tracked.txt ) files at $GITHUB_SHA"
+          echo "MANIFEST=$MANIFEST" >> "$GITHUB_ENV"
+
+      - name: Publish the committed tree
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ env.ACCOUNT }}
+        run: |
+          set -eu
+          # A count or a verdict read out of a tool nobody asserted: wrangler is asserted here, and
+          # the token is checked before it is handed to anything.
+          command -v npx >/dev/null 2>&1 || { echo "FAIL: npx is not on this runner"; exit 1; }
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "FAIL: CF_API_TOKEN is not set for this repository"; exit 1; }
+
+          # No --commit-dirty: wrangler refuses to publish a dirty tree on its own, which is a second
+          # guard behind the step above rather than a substitute for it.
+          npx --yes wrangler@4 pages deploy "$DIR" \
+            --project-name "$PROJECT" \
+            --branch main \
+            --commit-hash "$GITHUB_SHA" \
+            --commit-message "ci: eon-web at $GITHUB_SHA" 2>&1 | tee /tmp/deploy.txt
+          grep -qE 'Deployment complete|Success' /tmp/deploy.txt \
+            || { echo "FAIL: wrangler did not report a completed deployment"; exit 1; }
+
+          URL=$( grep -oE "https://[a-z0-9]+\.${PROJECT}\.pages\.dev" /tmp/deploy.txt | head -1 )
+          test -n "$URL" || { echo "FAIL: wrangler printed no deployment URL"; exit 1; }
+          echo "URL=$URL" >> "$GITHUB_ENV"
+          echo "published to $URL"
+
+      - name: What is served is what the commit holds
+        run: |
+          # pipefail so a curl that fails cannot pass as "the bytes are fine": without it the exit
+          # status of the pipe is sha256sum's, which is always 0, and an empty body would be hashed
+          # and compared as if it were content.
+          set -euo pipefail
+          test -n "${URL:-}" || { echo "FAIL: no deployment URL to read back"; exit 1; }
+          BAD=0
+          while read -r f; do
+            WANT=$( sha256sum "$f" | cut -d' ' -f1 )
+            GOT=$( curl -fsS "$URL/${f#"$DIR"/}" | sha256sum | cut -d' ' -f1 ) \
+              || { echo "MISSING $f"; BAD=$((BAD + 1)); continue; }
+            if [ "$WANT" != "$GOT" ]; then
+              echo "MISMATCH $f commit=$WANT served=$GOT"
+              BAD=$((BAD + 1))
+            fi
+          done < /tmp/tracked.txt
+          if [ "$BAD" -ne 0 ]; then
+            echo "FAIL: $BAD of $( wc -l < /tmp/tracked.txt ) published files are not the committed bytes"
+            exit 1
+          fi
+          echo "all $( wc -l < /tmp/tracked.txt ) files served at $URL are the committed bytes"
+
+      - name: The host records this commit, and the tree it published was clean
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -eu
+          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT/deployments?per_page=1" \
+            > /tmp/latest.json
+          jq -r '.result[0] | "deployment \(.short_id) environment=\(.environment) commit=\(.deployment_trigger.metadata.commit_hash) dirty=\(.deployment_trigger.metadata.commit_dirty)"' /tmp/latest.json
+          CH=$( jq -r '.result[0].deployment_trigger.metadata.commit_hash' /tmp/latest.json )
+          DIRTY=$( jq -r '.result[0].deployment_trigger.metadata.commit_dirty' /tmp/latest.json )
+          test "$CH" = "$GITHUB_SHA" \
+            || { echo "FAIL: the newest deployment on $PROJECT records $CH, not $GITHUB_SHA"; exit 1; }
+          test "$DIRTY" = "false" \
+            || { echo "FAIL: the host says the tree this deployment published was dirty"; exit 1; }
+          echo "the host records commit $GITHUB_SHA from a clean tree"
