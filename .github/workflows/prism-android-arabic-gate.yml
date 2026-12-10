@@ -113,6 +113,22 @@ jobs:
         if: always()
         run: |
           set -e
+          # Nothing in this workflow writes painted-<lang>.json: the device script writes arabic.txt and
+          # legalrow.txt, and the read above reports its own verdict in those. So this step was reading a
+          # file no run produces, and died on its absence - which reads as a language finding when it is a
+          # missing measurement. Name which one it is, and exit 3 so a reader can tell it apart from a
+          # difference between two counts.
+          if [ ! -f "painted-$EXPECT_LANG.json" ]; then
+            echo "NOT MEASURED: no painted-$EXPECT_LANG.json in this run, so the keys the phone painted were never asked of the pack."
+            echo "  this is not a language finding: nothing was compared, and it must not be read as a difference between 97 and 94."
+            if [ -f arabic.txt ]; then
+              echo "  the device read did run; its verdict lines:"
+              grep -m2 -E 'VERDICT|RESULT:' arabic.txt | sed 's/^/    /' || true
+            else
+              echo "  the device read wrote no arabic.txt either, so the emulator step never measured the page."
+            fi
+            exit 3
+          fi
           APK=$(find apk -name '*.apk' | head -1)
           test -n "$APK" || { echo "FAIL: no APK to read packs from"; exit 1; }
           rm -rf /tmp/painted-assets && mkdir -p /tmp/painted-assets
