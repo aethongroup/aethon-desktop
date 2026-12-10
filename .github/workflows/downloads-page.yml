@@ -130,11 +130,19 @@ jobs:
           }
           want=$(strip downloads/versions.json)
           got=$(curl -sS --max-time 20 "$SITE/versions.json" -o /tmp/live-versions.json && strip /tmp/live-versions.json || echo '{}')
-          if [ "$want" = "$got" ]; then
-            echo "the live feed already names every published build"
+          # A live feed whose rows are missing checkedAt is behind this workflow even when every version,
+          # tag, url, size and sha256 matches, because this generation is the one that would put them
+          # there. On 10 Dec the fields were live on 63 of 63 rows at 11:22:58Z and on 0 of 63 at 11:31Z:
+          # feed-freshness.yml, a */15 cron, generated the feed without --check-links and deployed it over
+          # the checked one. This comparison could not see that, because its own generation is unchecked
+          # too - so the field's absence is what it has to look for, and it costs no request at all.
+          missing=$(jq -r '[.products // {} | to_entries[] | .value.platforms // {} | to_entries[]
+                            | select(.value.sha256 != null and .value.checkedAt == null)] | length' /tmp/live-versions.json 2>/dev/null || echo 0)
+          if [ "$want" = "$got" ] && [ "${missing:-0}" = "0" ]; then
+            echo "the live feed already names every published build, and every row that has a sha256 carries the check that read it"
             run=false
           else
-            echo "the live feed does not match the release feed"
+            echo "the live feed does not match the release feed, or its rows are missing the link check ($missing row(s) with a sha256 and no checkedAt)"
             run=true
           fi
           # Three runs have work to do even when nothing moved: the daily clock (its job is to notice a
