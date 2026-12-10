@@ -60,6 +60,12 @@ jobs:
           LUCID_ISLAND_DEBUG: '1'
         run: |
           $sha = (git rev-parse --short HEAD)
+          New-Item -ItemType Directory -Force -Path "verify-out/$sha" | Out-Null
+          # The app writes its own pipe diagnostics here instead of to %LOCALAPPDATA%\Datum\Lucid\
+          # pipe-diag.log, so the artifact carries the app's side of the conversation without a copy
+          # step after the run. Relative to this step's directory, which is lucid-island.
+          $env:LUCID_ISLAND_DIAG = "verify-out/$sha/pipe-diag.log"
+          Write-Host "LUCID_ISLAND_DIAG=$env:LUCID_ISLAND_DIAG"
           pwsh -NoProfile -File verify/verify-island.ps1 -OutDir "verify-out/$sha" -AppPath "dist/LUCID Island-win32-x64/LUCID Island.exe"
 
       - name: Show results
@@ -77,6 +83,7 @@ jobs:
           name: lucid-island-verify-${{ github.sha }}
           path: |
             lucid-island/verify-out/
+            lucid-island/verify-out/*/pipe-diag.log
             lucid-island/dist/*.zip
           if-no-files-found: error
           retention-days: 30
