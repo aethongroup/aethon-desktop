@@ -18,8 +18,13 @@ on:
         description: product label for the report
         required: true
       url:
-        description: exact installer URL to test
-        required: true
+        description: exact installer URL to test. Leave empty when artifact_run_id is set.
+        required: false
+        default: ''
+      artifact_run_id:
+        description: run id whose windows build artifact should be tested instead of a published URL. This is how a build is tested before it is published.
+        required: false
+        default: ''
       expect_product:
         description: the product name the installed executable must carry (for example LUCID). Empty to skip.
         required: false
@@ -30,15 +35,18 @@ on:
         default: 
 permissions:
   contents: read
+  actions: read
 jobs:
   run:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - name: Download the published installer
+        if: inputs.artifact_run_id == ''
         shell: pwsh
         run: |
           $u = '${{ inputs.url }}'
+          if (-not $u) { Write-Host "NOTHING TO TEST: give url or artifact_run_id"; exit 3 }
           $out = "$env:RUNNER_TEMP\setup.exe"
           try {
             Invoke-WebRequest -Uri $u -OutFile $out -UseBasicParsing -TimeoutSec 600
@@ -48,6 +56,28 @@ jobs:
           }
           $f = Get-Item $out
           Write-Host "downloaded $($f.Length) bytes"
+          Write-Host "sha256 $((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())"
+      - name: Download the installer from a build artifact
+        if: inputs.artifact_run_id != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A build that has not been published yet still has to be installed before anyone is told it
+          # works: the archive test reads the file, this runs it. Nothing here publishes anything.
+          $rid = '${{ inputs.artifact_run_id }}'
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $arts = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/actions/runs/$rid/artifacts" -Headers $h
+          $a = $arts.artifacts | Where-Object { $_.name -match 'win' } | Select-Object -First 1
+          if (-not $a) { Write-Host "NO ARTIFACT: run $rid has no windows artifact, so nothing was tested"; exit 3 }
+          Write-Host "artifact: $($a.name) $($a.size_in_bytes) bytes from run $rid"
+          Invoke-WebRequest -Uri $a.archive_download_url -Headers $h -OutFile "$env:RUNNER_TEMP\art.zip"
+          Expand-Archive "$env:RUNNER_TEMP\art.zip" -DestinationPath "$env:RUNNER_TEMP\art" -Force
+          $exe = Get-ChildItem "$env:RUNNER_TEMP\art" -Recurse -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { Write-Host "NO INSTALLER IN ARTIFACT: run $rid produced no .exe, so nothing was tested"; exit 3 }
+          Copy-Item $exe.FullName "$env:RUNNER_TEMP\setup.exe" -Force
+          $f = Get-Item "$env:RUNNER_TEMP\setup.exe"
+          Write-Host "testing $($exe.Name) from the artifact, $($f.Length) bytes"
           Write-Host "sha256 $((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())"
       - name: What the archive says about itself
         shell: pwsh
