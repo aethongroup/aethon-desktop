@@ -97,29 +97,11 @@ jobs:
         timeout-minutes: 25
         uses: ./.github/actions/android-emu
         with:
+          # The body is a script so errexit is real: this runner gives every line of a
+          # script: block its own sh -c, which made the set -e that used to open this block
+          # inert. See tools/release/gate/README.md section 3.
           script: |
-            set -e
-            mkdir -p ev
-            adb install -r PRISM-Android.apk
-            # A probe reports; it does not judge. || true keeps a missing version line from killing
-            # the step at the assignment, before this line can say what it found and what it expected.
-            V=$(adb shell dumpsys package dev.aethongroup.prism | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r' || true); [ -n "$V" ] || { echo "FAIL: nothing was compared: the installed package reports no versionName"; exit 1; }
-            V=$(adb shell dumpsys package dev.aethongroup.prism | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r' || true); echo "installed versionName: '${V}' (expected '1.0.60')"; test "$V" = "1.0.60" || { echo "FAIL: the installed versionName is '${V}', expected '1.0.60'"; exit 1; }
-            adb logcat -c
-            adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
-            sleep 30
-            adb exec-out screencap -p > ev/1-launch.png
-            adb logcat -d > ev/logcat-launch.txt || true
-            adb shell pidof dev.aethongroup.prism || { echo "FAIL: the app process is not running after launch"; exit 1; }
-            python3 cdp.py
-            adb shell svc wifi disable; adb shell svc data disable; adb shell cmd connectivity airplane-mode enable
-            sleep 5
-            adb shell am force-stop dev.aethongroup.prism
-            adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
-            sleep 25
-            adb exec-out screencap -p > ev/2-offline.png
-            adb shell pidof dev.aethongroup.prism || { echo "FAIL: the app does not start with the network off"; exit 1; }
-            echo "ANDROID FLOW PASS: installed, PRISM shell and controls rendered, launched online and offline"
+            bash tools/device/prism_1060_gate_run.sh
       - name: Publish, now that the bytes and the app are checked
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

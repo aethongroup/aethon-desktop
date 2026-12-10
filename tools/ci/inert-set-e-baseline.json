@@ -5,7 +5,6 @@
     ".github/workflows/lucid-v50-runtime.yml": 1,
     ".github/workflows/prism-android-1051-gate.yml": 1,
     ".github/workflows/prism-android-1052-gate.yml": 1,
-    ".github/workflows/prism-android-1060-gate.yml": 1,
     ".github/workflows/prism-android-locale-frames.yml": 2,
     ".github/workflows/retired-eon-android-1123b-gate.yml": 1,
     ".github/workflows/retired-eon-android-1127-gate.yml": 1,
