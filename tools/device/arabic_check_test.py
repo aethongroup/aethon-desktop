@@ -135,9 +135,12 @@ class NotUiWeTranslate(unittest.TestCase):
         self.assertEqual(len(got), 1)
         self.assertEqual(got[0][0], 'div:nth-of-type(4)#toast')
 
-    def test_a_template_name_is_not_counted(self):
+    def test_a_built_in_template_name_is_counted(self):
+        # prism/desk-src/app/index.html: the TP array at line 5222 is the app's own ten text templates and
+        # tpLabel (5237) resolves each through T(key), so these are UI and an Arabic name on a French page
+        # is a defect. The two entries with no key keep a literal Arabic name - that is the defect.
         sel = 'div:nth-of-type(6)#tplm>div:nth-of-type(1)>div:nth-of-type(1)#tpl>button:nth-of-type(9)'
-        self.assertEqual(len(ac.data_elements(self.one(u'\u0639\u0646\u0648\u0627\u0646', sel, 'button'))), 1)
+        self.assertEqual(ac.data_elements(self.one(u'\u0639\u0646\u0648\u0627\u0646', sel, 'button')), [])
 
     def test_a_language_named_by_the_picker_is_not_counted(self):
         sel = 'div:nth-of-type(8)#morePop>select:nth-of-type(1)#lsel>option:nth-of-type(3)'
@@ -183,6 +186,21 @@ class PairRowExplainsItself(unittest.TestCase):
     def test_the_fresh_install_being_the_unreadable_one_is_named(self):
         rows = ac.pair_difference([], self.prov('a'), 97, 94)
         self.assertIn('fresh install', rows[0])
+
+
+class NodeCountIsNotALineCount(unittest.TestCase):
+    """A node count is printed only when the nodes were read.
+
+    chrome falls back to innerText lines when the provenance is empty, so printing len(chrome) as "nodes"
+    reports a line count under the wrong name - run 48492842822 did exactly that with nodes=92.
+    """
+
+    def test_unread_provenance_is_not_measured(self):
+        self.assertEqual(ac.nodes_field([], ['a', 'b', 'c']), 'NOT MEASURED')
+
+    def test_a_read_provenance_is_its_length(self):
+        prov = [{'t': 'a', 'sel': '#x'}, {'t': 'b', 'sel': '#y'}]
+        self.assertEqual(ac.nodes_field(prov, ['a', 'b', 'c']), '2')
 
 
 if __name__ == '__main__':

@@ -294,19 +294,22 @@ def data_elements(prov):
 
       - a toast still on screen: the app telling the person what just happened, in the language it was
         set to when it fired, so it is not evidence about the page's current language
-      - a template button inside #tpl: the names of the templates stored in this project
       - a language picker option that names a language in its own script (#lsel options 3-7): every
         picker does this and a person expects to see it. Option 1 is the picker's own label ("follow the
         phone's language") and is NOT excluded - that one is UI, and untranslated UI is a defect.
+
+    A template button inside #tpl is NOT excluded, and that was decided by reading the app rather than by
+    how the names look: the ten text templates are built in at prism/desk-src/app/index.html, the TP array
+    at line 5222, and each label is resolved through tpLabel (line 5237) - T(key) for the eight that carry
+    a key, and the literal name for the two that do not (the comment above the array says so). They are
+    the app's own gallery, so they are UI: in Arabic they must be Arabic, and the two with no key are
+    Arabic whatever the page's language is, which is a defect for the row to report, not to exclude.
     """
     out = []
     for x in prov:
         sel = x['sel']
         if sel.endswith('#toast'):
             out.append((sel, x['t'], 'a toast still on screen, written when it fired'))
-            continue
-        if '#tpl>' in sel and x.get('tag') in INTERACTIVE:
-            out.append((sel, x['t'], 'a template name stored in this project'))
             continue
         m = PICKER_SELS.search(sel)
         if m and 3 <= int(m.group(1)) <= 7:
@@ -347,6 +350,17 @@ def only_in(a, b):
         for _ in range(n - cb.get(t, 0)):
             out.append((t, first[t], n))
     return out
+
+
+def nodes_field(prov, chrome):
+    """The node count a row prints, or NOT MEASURED when the provenance could not be read.
+
+    chrome falls back to the innerText lines when the provenance is empty, so len(chrome) is not a node
+    count in that case. Run 48492842822 printed "nodes=92" for a page whose text nodes had not been read
+    at all: 92 was its line count wearing the word nodes, which is the same lie as an unreadable read
+    reported as a number.
+    """
+    return str(len(prov)) if prov else 'NOT MEASURED'
 
 
 def pair_difference(prov1, prov3, n_lines, n_lines3):
@@ -673,9 +687,15 @@ def main():
     # them up: 97 innerText lines is the page's shape, and the script rows count visible text nodes, of
     # which a page carries about twice as many. Run 48489790962 read "97 visible lines, 107 in arabic
     # script, 62 still English", which cannot be added up because it never was one surface.
-    print('launch 1: %d visible lines (innerText) | over their %d visible text node(s): %d in %s script, '
-          '%d still English, %d mixed (%s and English on the same line)'
-          % (len(lines), len(chrome), len(in_script), script_name, len(eng), len(mixed), script_name))
+    surface1 = ('%d visible text node(s)' % len(chrome) if prov1 else
+                'NOT MEASURED (the text nodes could not be read, so these count innerText lines)')
+    print('launch 1: %d visible lines (innerText) | over their %s: %d in %s script, %d still English, %d mixed '
+          '(%s and English on the same line)'
+          % (len(lines), surface1, len(in_script), script_name, len(eng), len(mixed), script_name))
+    # The three counts are not a partition and a reader will try to make them one: a mixed line is in both
+    # of the first two, and a node that is neither the script nor an English word is in none of them.
+    print('launch 1: a mixed line is counted in both of the first two and a line that is neither is in '
+          'neither, so the three do not add up to the surface')
     print('launch 1: the floors for a verdict are %d visible lines and %d %s-script text node(s)'
           % (VISIBLE_MIN, SCRIPT_MIN, script_name))
     report_list('launch 1 still painted in English', eng)
@@ -766,9 +786,9 @@ def main():
               % (st3.get('lang'), st3.get('dir'), st3.get('saved'), surf3.get('media'), surf3.get('clips'),
                  len(lines3), len(in_script_lines(chrome3, EXPECT_LANG)) if script_name != 'latin' else 0,
                  script_name, len(english_lines(chrome3))))
-        print('SURFACE STATES: fresh media=%s lines=%d nodes=%d | after the language switch media=%s lines=%d '
-              'nodes=%d' % (surface.get('media'), len(lines), len(chrome), surf3.get('media'), len(lines3),
-                            len(chrome3)))
+        print('SURFACE STATES: fresh media=%s lines=%d nodes=%s | after the language switch media=%s lines=%d '
+              'nodes=%s' % (surface.get('media'), len(lines), nodes_field(prov1, chrome), surf3.get('media'),
+                            len(lines3), nodes_field(prov3, chrome3)))
         if st3.get('lang') != EXPECT_LANG:
             fails.append('the second starting state came up in lang=%s, not %s, so it measured a different '
                          'page than the fresh install and its count is not comparable' % (st3.get('lang'), EXPECT_LANG))
