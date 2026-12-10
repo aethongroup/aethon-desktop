@@ -202,6 +202,18 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.artifact.outputs.name }}
-          path: redline/out/*.png
+          # The frames, and a fixed list of the small result files the capture writes (verdict lines, the focus record of
+          # each frame, the failure record). Named, not a glob: no logcat, no UI dumps, no window dumps, nothing a script
+          # happens to leave in the directory. Emulator test data only; retention stays at one day.
+          path: |
+            redline/out/*.png
+            redline/out/frames.txt
+            redline/out/overlay.txt
+            redline/out/problems.txt
+            redline/out/fullscreen.txt
+            redline/out/overlay-drag.txt
+            redline/out/focus-failure.txt
+            redline/out/focus-failure-window.txt
+            redline/out/focus-failure-crash.txt
           if-no-files-found: error
           retention-days: 1
