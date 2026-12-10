@@ -650,6 +650,15 @@ jobs:
         run: |
           set -e
           bash nur-android-src/gate/back-row-test.sh
+      # The chooser that picks what to open has now been wrong twice: it picked a Close control as the
+      # first story card, and the obvious fix for that - accept an unlabelled clickable node - would pick
+      # the same control again behind any overlay. The planted dumps below include the case that broke it,
+      # a Close control and a card on one screen, and it has to answer with the card.
+      - name: The chooser opens a card and never a way out of the page
+        shell: bash
+        run: |
+          set -e
+          python3 nur-android-src/gate/screen-test.py
       - name: Install, open and prove it on an emulator
         timeout-minutes: 40
         uses: ./.github/actions/android-emu

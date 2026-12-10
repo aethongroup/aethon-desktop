@@ -200,6 +200,14 @@ if [ -z "$AUDIO" ]; then
   # page to play, so the drive opens the first story and presses play before deciding anything.
   echo "--- nothing is playing yet: opening a story and pressing play"
   dump_ui ev/audio-home.xml
+  # What is over the page is not the page. Run 48508444522 dumped a home screen whose only text node was
+  # a "Close" control, so the chooser found no card and the audio row read NOT MEASURED on a page that was
+  # fine. A person closes that panel and looks again; so does the drive, and it says what it closed.
+  OVER=$(python3 nur-android-src/gate/screen.py --dismiss ev/audio-home.xml 2>/dev/null)
+  if [ -n "$OVER" ]; then
+    set -- $OVER; echo "    closing what is over the page at $1,$2 (\"${3:-no label}\")"; adb shell input tap "$1" "$2"; sleep 3
+    dump_ui ev/audio-home.xml
+  fi
   CARD=$(python3 nur-android-src/gate/screen.py --first-card ev/audio-home.xml 2>/dev/null)
   if [ -n "$CARD" ]; then
     set -- $CARD; echo "    opening the card at $1,$2 (\"${3:-no label}\")"; adb shell input tap "$1" "$2"; sleep 5

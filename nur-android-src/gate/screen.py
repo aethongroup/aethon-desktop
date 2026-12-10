@@ -74,18 +74,59 @@ def in_body(node, height):
     return top >= height * 0.12 and bottom <= height * 0.88
 
 
+def area_of(n):
+    l, t, r, b = n["box"]
+    return max(0, r - l) * max(0, b - t)
+
+
 def first_card(nodes, height):
-    candidates = [
+    """The thing worth opening, chosen by a signal a dialog's Close control cannot satisfy.
+
+    "Unlabelled and clickable" alone is not a signal: on 10 Dec the chooser picked a node labelled
+    "Close" as the first story card, and the one-line fix for that - accept an unlabelled clickable
+    node - would pick the same control again the first time an overlay is up, this time without even
+    a label to give it away. So a card has to clear a floor on its own area as well: a story card
+    takes a real part of the screen, a dialog's corner button never does.
+    """
+    if not nodes:
+        return None
+    width = max(n["box"][2] for n in nodes) or 1
+    screen = float(max(width, 1) * max(height, 1))
+    big = [
         n
         for n in nodes
-        if n["text"] and in_body(n, height) and not n["class"].endswith("EditText")
+        if n["clickable"]
+        and in_body(n, height)
+        and not n["class"].endswith("EditText")
+        and n["text"].strip().lower() not in DISMISS_WORDS
+        and area_of(n) >= screen * 0.03
+    ]
+    if big:
+        # Largest first, then highest on the page: the card is the region, not the word inside it.
+        big.sort(key=lambda n: (-area_of(n), n["box"][1]))
+        return big[0]
+    # Nothing large and clickable - a page that draws its cards as plain text still has to answer, so
+    # the old rule stands as the fallback, with the dismissive labels still excluded.
+    labelled = [
+        n
+        for n in nodes
+        if n["text"]
+        and in_body(n, height)
+        and not n["class"].endswith("EditText")
         and n["text"].strip().lower() not in DISMISS_WORDS
     ]
-    if not candidates:
+    if not labelled:
         return None
-    # A tappable node wins over a label; among equals, the highest one on the page.
-    candidates.sort(key=lambda n: (0 if n["clickable"] else 1, n["box"][1]))
-    return candidates[0]
+    labelled.sort(key=lambda n: (0 if n["clickable"] else 1, n["box"][1]))
+    return labelled[0]
+
+
+def dismiss_control(nodes, height):
+    """A control that closes what is over the page, if one is on it. The drive taps this first."""
+    for n in nodes:
+        if n["text"].strip().lower() in DISMISS_WORDS:
+            return n
+    return None
 
 
 def play_control(nodes, height):
@@ -107,6 +148,12 @@ def main():
         return
     if mode == "--signature":
         print(signature(nodes))
+        return
+    if mode == "--dismiss":
+        d = dismiss_control(nodes, height)
+        if d:
+            x, y = centre(d["box"])
+            print(f"{x} {y} {d['text']}")
         return
     found = first_card(nodes, height) if mode == "--first-card" else play_control(nodes, height)
     if not found:
