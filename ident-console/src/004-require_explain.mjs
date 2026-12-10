@@ -306,7 +306,13 @@ header{display:flex;gap:12px;align-items:center;justify-content:space-between;fl
 main{display:grid;grid-template-columns:280px 1fr;gap:14px;padding:14px 18px}@media(max-width:800px){main{grid-template-columns:1fr}}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;backdrop-filter:blur(14px) saturate(165%)}h2,h3{margin:0 0 8px;font-size:15px}
 button{border:0;border-radius:99px;padding:7px 14px;font-weight:700;cursor:pointer;color:#070a14;background:linear-gradient(110deg,var(--c1),var(--c2))}button.g{background:var(--card);border:1px solid var(--bd);color:var(--fg)}
-input,textarea{width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg2);color:var(--fg);font:12px ui-monospace,Menlo,monospace}textarea{min-height:150px;resize:vertical}
+input,textarea{width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg2);color:var(--fg);font:12px ui-monospace,Menlo,monospace}
+/* A monospace face gives every glyph its own cell, so Arabic loses its cursive joins and a word
+   renders as a row of detached letters: the login placeholders read as "\u0627\u0644\u0628\u0627 \u0633\u0648\u0631 \u062f" instead of one word. Measured, not assumed: the same word
+   in ui-monospace measures exactly the sum of its isolated letters (ratio 1.000, unshaped), in
+   system-ui 0.715 (shaped). tools/arabic-join-check.sh fails on that difference. Monospace stays for
+   Latin, where it is the console's look and where it costs nothing. */
+html[lang="ar"] input,html[lang="ar"] textarea{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}textarea{min-height:150px;resize:vertical}
 .wf{padding:9px 10px;border-radius:10px;border:1px solid var(--bd);margin-bottom:6px;cursor:pointer}.wf.sel{border-color:var(--c1);background:rgba(156,196,255,.1)}
 .pill{font-size:11px;padding:1px 8px;border-radius:99px;border:1px solid var(--bd)}.succeeded,.ok{color:var(--ok)}.failed,.interrupted{color:var(--bad)}.running,.queued{color:var(--warn)}.skipped{color:var(--mut)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mut{color:var(--mut)}pre{margin:4px 0;padding:8px;background:var(--bg2);border-radius:8px;overflow:auto;max-height:200px;font-size:11px;white-space:pre-wrap;word-break:break-word}
