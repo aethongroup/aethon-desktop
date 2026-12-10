@@ -26,14 +26,13 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: versionName the APK must carry
-        required: true
-        default: '1.0.11'
+        description: versionName this dispatch expects. Optional - the build uses the version in
+          forge-android-src/AndroidManifest.xml, and a value that disagrees stops the run.
+        required: false
         type: string
       version_code:
-        description: versionCode the APK must carry (higher than the published 10)
-        required: true
-        default: '11'
+        description: versionCode this dispatch expects. Optional - same rule, the tree is the source.
+        required: false
         type: string
       publish:
         description: Publish the signed APK to its release
@@ -57,12 +56,41 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      VERSION: ${{ inputs.version || '1.0.9' }}
-      VCODE: ${{ inputs.version_code || '10' }}
       PUBLISH: ${{ inputs.publish || 'false' }}
       RUN_GATE: ${{ inputs.gate || '1' }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: The version comes from the tree, and a dispatch cannot disagree with it
+        shell: bash
+        run: |
+          # A dispatch input that the workflow then asserts against itself proves nothing: on 9 Dec a
+          # re-run with no inputs built 1.0.9 / code 10 and passed every check, because the checks read
+          # the same inputs the build used. The version now comes from the product's own manifest, and
+          # an input is only a second opinion that must agree.
+          set -e
+          MAN=forge-android-src/AndroidManifest.xml
+          VN=$(sed -n -E 's/.*android:versionName="([^"]+)".*/\1/p' "$MAN" | head -1)
+          VC=$(sed -n -E 's/.*android:versionCode="([0-9]+)".*/\1/p' "$MAN" | head -1)
+          if [ -z "$VN" ] || [ -z "$VC" ]; then
+            echo "FAIL: $MAN does not carry both android:versionName and android:versionCode."
+            exit 1
+          fi
+          echo "tree says: versionName=$VN versionCode=$VC (read from $MAN)"
+          WANT_VN='${{ inputs.version }}'
+          WANT_VC='${{ inputs.version_code }}'
+          if [ -n "$WANT_VN" ] && [ "$WANT_VN" != "$VN" ]; then
+            echo "FAIL: this dispatch asks for versionName $WANT_VN but the tree says $VN."
+            echo "      The tree is the source. Set $MAN to the version you mean, then dispatch again."
+            exit 1
+          fi
+          if [ -n "$WANT_VC" ] && [ "$WANT_VC" != "$VC" ]; then
+            echo "FAIL: this dispatch asks for versionCode $WANT_VC but the tree says $VC."
+            echo "      The tree is the source. Set $MAN to the version you mean, then dispatch again."
+            exit 1
+          fi
+          echo "VERSION=$VN" >> "$GITHUB_ENV"
+          echo "VCODE=$VC" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
         with:
@@ -120,12 +148,12 @@ jobs:
           # than the 1.0.11 the lane had just built - and spent ten minutes doing it. The publish step
           # would have refused the tag, but only after the whole build. Say it in the first minute.
           set -e
-          echo "dispatch inputs: versionName=$VERSION versionCode=$VCODE publish=$PUBLISH gate=$RUN_GATE"
+          echo "tree version: versionName=$VERSION versionCode=$VCODE publish=$PUBLISH gate=$RUN_GATE"
           TAG="forge-android-v$VERSION"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "FAIL: $TAG is already published, so this run would build a version nobody can ship."
-            echo "      The dispatch inputs are $VERSION / $VCODE. Pass the version you mean; the defaults"
-            echo "      in this workflow's on.workflow_dispatch.inputs are only a starting point."
+            echo "      The tree says $VERSION / $VCODE, which is what this run would build. Bump"
+            echo "      forge-android-src/AndroidManifest.xml to the next version and dispatch again."
             exit 1
           fi
           echo "PASS: $TAG does not exist yet, so this run is building something it can publish"
@@ -242,8 +270,10 @@ jobs:
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           "$AAPT" dump badging "$APK" > /tmp/badging.txt
           grep -q "package: name='dev.aethongroup.forge'" /tmp/badging.txt || { echo "FAIL: wrong package id"; exit 1; }
-          grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: wrong versionName"; exit 1; }
-          grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: wrong versionCode"; exit 1; }
+          # $VERSION / $VCODE were read from forge-android-src/AndroidManifest.xml, not from a dispatch
+          # input, so this compares the built artifact against the tree.
+          grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: the APK's versionName is not $VERSION, the version the tree declares"; exit 1; }
+          grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: the APK's versionCode is not $VCODE, the code the tree declares"; exit 1; }
           echo "-- permissions in the built APK:"
           "$AAPT" dump permissions "$APK" | sed -n '1,20p'
           python3 tools/release/perm-audit.py "$APK" | tee /tmp/perms.txt
