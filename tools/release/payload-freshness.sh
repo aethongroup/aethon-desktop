@@ -24,7 +24,7 @@
 # there but the bytes match, the record is stale and says so.
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
-. "$HERE/../gate/verdict.sh" || { echo "FAIL: the gate exit codes could not be read, so this gate does not know what to exit with"; exit 1; }
+. "$HERE/../gate/verdict.sh" || { echo "COULD-NOT-RUN: the gate exit codes could not be read, so this gate does not know what to exit with"; exit 3; }
 # How Pages serves a tree lives in one place, shared with the deploy workflow: two checks of the same
 # deployment disagreed on 10 Dec because each carried its own copy of these facts.
 . "$HERE/pages-routes.sh" || { echo "FAIL: the route map could not be read, so this gate would compare the wrong URLs"; exit 1; }

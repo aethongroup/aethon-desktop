@@ -13,7 +13,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 # The verdict codes are read from tools/gate/codes.json, not typed here: this file proves the
 # checker, and a test that hard-codes the contract goes red when the contract moves while the
 # checker is right.
-. "$HERE/../../tools/gate/verdict.sh" || { echo "FAIL: tools/gate/codes.json could not be read, so this test does not know the verdict codes"; exit 1; }
+. "$HERE/../../tools/gate/verdict.sh" || { echo "COULD-NOT-RUN: tools/gate/codes.json could not be read, so this test does not know the verdict codes"; exit 3; }
 CHECK="$HERE/resume-check.sh"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT

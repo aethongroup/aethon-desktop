@@ -25,7 +25,7 @@ set -u
 # The exit codes live in one place - tools/gate/codes.json, read by tools/gate/verdict.sh - so this gate does
 # not carry its own number for "I could not measure". Sourcing it fails loudly if the codes cannot be read
 # rather than defaulting, because a default is how a gate ends up green on a number nothing set.
-. "$(dirname "$0")/../../tools/gate/verdict.sh" || { echo "FAIL: the gate exit codes could not be read, so this gate does not know what to exit with"; exit 1; }
+. "$(dirname "$0")/../../tools/gate/verdict.sh" || { echo "COULD-NOT-RUN: the gate exit codes could not be read, so this gate does not know what to exit with"; exit 3; }
 PKG=com.aethon.lucid
 SVC="$PKG/com.aethon.lucid.control.LucidControlService"
 PANEL="$PKG/.MainActivity"

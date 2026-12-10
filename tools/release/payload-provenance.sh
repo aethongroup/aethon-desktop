@@ -30,7 +30,7 @@
 #     a previous payload.json that cannot be read is not
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
-. "$HERE/../gate/verdict.sh" || { echo "FAIL: the gate exit codes could not be read, so this gate does not know what to exit with"; exit 1; }
+. "$HERE/../gate/verdict.sh" || { echo "COULD-NOT-RUN: the gate exit codes could not be read, so this gate does not know what to exit with"; exit 3; }
 
 # Asserted before anything reads a value out of them, self-test included: a count read from a tool that was
 # never looked for is a count whose failure is a silent zero.

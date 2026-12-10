@@ -99,7 +99,7 @@ def missing_tool_exits(root, files):
                 continue
             if 'require-binaries.sh' in s and 'require-binaries.sh [' not in s:
                 pass
-            elif not re.search(r'command -v [^|]*', s):
+            elif not re.search(r'command -v [^|]*', s) and not re.match(r'(?:\.|source)\s+\S', s):
                 continue
             if not re.search(r'no\s+\w|not (found|installed)|missing|cannot measure|could not', s, re.I):
                 continue
@@ -160,6 +160,8 @@ def self_test():
             'exit-1-on-missing': '#!/bin/sh\ncommand -v magick >/dev/null || { echo "FAIL: no ImageMagick"; exit 1; }\n',
             'helper-branch': '#!/bin/sh\nbash tools/ci/require-binaries.sh --no-install adb || stop "this gate cannot measure without adb"\n',
             'require-exit-1': '#!/bin/sh\nbash tools/ci/require-binaries.sh --no-install adb || { echo "FAIL: no adb"; exit 1; }\n',
+            'source-exit-1': '#!/bin/sh\n. tools/ci/gate-codes.sh || { echo "FAIL: no gate-codes.sh, so this gate cannot report a verdict"; exit 1; }\n',
+            'source-exit-3': '#!/bin/sh\n. tools/ci/gate-codes.sh || { echo "COULD-NOT-RUN: no gate-codes.sh"; exit 3; }\n',
             'copy': '#!/bin/sh\necho "GATE: copy"\n',
         }
         failures = []
@@ -183,6 +185,8 @@ def self_test():
         run('exit 1 on missing', cases['exit-1-on-missing'], 'a-lane/gate/mark.sh', ['absent-tool-exit-1'])
         run('could-not-run helper', cases['helper-branch'], 'a-lane/gate/helper.sh', [])
         run('require-binaries 1', cases['require-exit-1'], 'a-lane/gate/req.sh', ['absent-tool-exit-1'])
+        run('source exits 1', cases['source-exit-1'], 'a-lane/gate/src1.sh', ['absent-tool-exit-1'])
+        run('source exits 3', cases['source-exit-3'], 'a-lane/gate/src3.sh', [])
         run('copy of shared', cases['copy'], 'a-lane/gate/opening.sh', ['copy'])
 
         # the baseline may hold what is already there, and may not silently lose it

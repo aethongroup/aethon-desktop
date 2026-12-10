@@ -16,7 +16,7 @@
 # and a re-run would compare the build against its own earlier attempt.
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
-. "$HERE/../gate/verdict.sh" || { echo "FAIL: the gate exit codes could not be read, so this gate does not know what to exit with"; exit 1; }
+. "$HERE/../gate/verdict.sh" || { echo "COULD-NOT-RUN: the gate exit codes could not be read, so this gate does not know what to exit with"; exit 3; }
 
 decide() {  # decide <wanted> <floor> : 0 above, 1 not above
   local want=$1 floor=$2

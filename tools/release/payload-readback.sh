@@ -21,7 +21,7 @@
 # tools/gate/codes.json, never written here.
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
-. "$HERE/../gate/verdict.sh" || { echo "FAIL: the gate exit codes could not be read, so this gate does not know what to exit with"; exit 1; }
+. "$HERE/../gate/verdict.sh" || { echo "COULD-NOT-RUN: the gate exit codes could not be read, so this gate does not know what to exit with"; exit 3; }
 
 readback() {  # readback <dir> <manifest-path> - prints one line per asset, returns 0 all match, 1 any not
   local dir=$1 mf=$2 key name want got ok=1 n=0
