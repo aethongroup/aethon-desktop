@@ -347,3 +347,28 @@ names); every other `.html` is held to the one thing that is true of all of them
 and its size is printed so a truncated companion file is still visible in the log. `--self-test` proves
 all four directions: a 15-byte entry page refused, a 2,215-byte one accepted, an empty 404 refused, a
 798-byte 404 accepted.
+
+## A guard is only a guard if it is on every path that can write
+
+10 December. The feed learned to carry `checkedAt` and `checkedSha256` - what the link check actually read
+at each row's URL, and when - and the deploy that publishes it was proved end to end: run 48534605930
+green, the live URL read back, 63 of 63 rows carrying both fields, and on every row the stated sha256
+equal to the hash the fetch produced. Twenty-two minutes later the same URL read 0 of 63.
+
+Nothing was wrong with the proof. It was on the path I had built. Five minutes after it landed, a LUCID
+Android release published, and `feed-freshness.yml` - a `*/15` cron whose whole job is to notice that the
+live feed is behind - generated the feed with `derive-downloads.mjs` and no `--check-links`, found the live
+feed behind (correctly: a release had landed), and deployed its own generation over mine. Every row lost
+the two fields, and the run was green.
+
+The rule: before calling a guard done, list every writer of the thing it guards, not the writers you were
+thinking about. Here the writers were `downloads-page.yml`, `feed-freshness.yml`, `dl-worker-deploy.yml`
+and `feed-on-release.yml`; I had only ever looked at the first. The cheap way to be sure is to put the
+guard where the writing happens rather than where the caller remembers to ask: the generator should refuse
+to write a feed that drops a field the live feed carries unless the caller says so explicitly, and then no
+future publisher - a cron, a lane's script, a workflow written next month - can silently delete a
+confirmation the live feed already had.
+
+A second corollary, from the same hour: the freshness cron must not publish at all. It should dispatch the
+one workflow that generates with the check and deploys, because "one publisher, one path" is the only shape
+in which a guard on that path is a guard on the artifact. The cron stays cheap by asking, not by writing.
