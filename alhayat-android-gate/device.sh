@@ -252,32 +252,10 @@ else
   unmeasured "the app requested $BOUNDS on a ${W}x${H} display with fillxfill attribute count $FILLS; whether a bar is painted over the content is read from the screenshot, not from geometry"
 fi
 shot 02-full-screen
-# The language state is read here, on the screen the toggle was measured on, before anything else
-# is tapped. It is then put back, so the room is entered in the state the app chose for itself.
-echo "=== the language toggle, read on the first screen"
-AR_HIT=0
-tap_frac 0.918 0.348 "the language toggle" 01-first-screen 05-arabic || true
-MD5_AR=$(md5of 05-arabic)
-if [ "$MD5_AR" = "$MD5_FIRST" ]; then
-  unmeasured "the language toggle changed nothing on screen, so the Arabic footer was not read"
-else
-  ocr 05-arabic
-  AR_TEXT=$(readtext 05-arabic)
-  note "the screen changed after the language toggle; text read from the screenshot ($(printf '%s\n' "$AR_TEXT" | grep -c .) line(s)):"
-  printf '%s\n' "$AR_TEXT" | head -20 | sed 's/^/    /'
-  if printf '%s' "$AR_TEXT" | grep -qF "$CREDIT"; then
-    AR_HIT=1
-    note "the footer reads '$CREDIT' in the app's Arabic state"
-  else
-    note "the Arabic credit line was not read in the switched state"
-  fi
-fi
-
 # ---- 5. the room loads, and coming back lands in the same room -----------------------------
 echo "=== 5. the room loads, and a reload lands in the same room"
 clear_permission_dialog
-tap_frac 0.918 0.348 "the language toggle, to return to the app's own opening language" 05-arabic 02b-english || tap_frac 0.08 0.348 "the language toggle, at the left where an RTL layout puts it" 05-arabic 02b-english || note "the toggle did not move the screen back"
-tap_frac 0.5 0.49 "Start a new room" 02b-english 03-room || unmeasured "the tap on 'Start a new room' moved nothing, so no room was entered and there is nothing to come back to"
+tap_frac 0.5 0.49 "Start a new room" 01-first-screen 03-room || unmeasured "the tap on 'Start a new room' moved nothing, so no room was entered and there is nothing to come back to"
 ocr 03-room
 ROOM1=$(readtext 03-room)
 note "after the tap, read from the screenshot ($(printf '%s\n' "$ROOM1" | grep -c .) line(s)):"
@@ -308,11 +286,12 @@ if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
   fi
 fi
 ID1=$(room_identity "$ROOM1")
-MARK1=$(printf '%s\n' "$ROOM1" | grep -oE 'Connected|main\.py|Run|Explain' | sort -u | paste -sd, -)
+MARK1=''
+for m in Connected Run main.py; do printf '%s' "$ROOM1" | grep -qF "$m" && MARK1="${MARK1}${MARK1:+,}$m"; done
 if [ -z "$ROOM1" ]; then
   unmeasured "OCR read nothing from the room screen, so the room's identity cannot be compared (screenshot attached)"
-elif [ -z "$MARK1" ]; then
-  unmeasured "the room screen carries neither a room name nor the room's own markers (Connected, Run, main.py), so 'the same room' is not established by it (screenshots attached)"
+elif [ "$MARK1" != "Connected,Run,main.py" ]; then
+  unmeasured "the room screen carries only [$MARK1] of the three markers Connected, Run and main.py, so it is not established that a room was reached (screenshots attached)"
 else
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
@@ -321,13 +300,14 @@ else
   ocr 04-reopened
   ROOM2=$(readtext 04-reopened)
   ID2=$(room_identity "$ROOM2")
-  MARK2=$(printf '%s\n' "$ROOM2" | grep -oE 'Connected|main\.py|Run|Explain' | sort -u | paste -sd, -)
+  MARK2=''
+for m in Connected Run main.py; do printf '%s' "$ROOM2" | grep -qF "$m" && MARK2="${MARK2}${MARK2:+,}$m"; done
   if [ -z "$ROOM2" ]; then
     unmeasured "the reopened app read as nothing, so whether it came back to the same room is not established (screenshot 04 attached)"
   elif printf '%s' "$ROOM2" | grep -qiE 'Start a new room|اعمل غرفة جديدة'; then
     fail "the reopened app is back on the start screen, not in the room it was in"
-  elif [ -z "$MARK2" ]; then
-    unmeasured "the reopened screen carries none of the room's markers, so 'the same room' is not established by it (screenshot 04 attached)"
+  elif [ "$MARK2" != "Connected,Run,main.py" ]; then
+    unmeasured "the reopened screen carries only [$MARK2] of the three room markers, so 'the same room' is not established by it (screenshot 04 attached)"
   elif [ "$MARK1" = "$MARK2" ]; then
     note "PASS: the reopened app is in a room again, with the same markers as before the reload ($MARK1)${ID1:+ and the same room name}"
   else
@@ -338,6 +318,28 @@ unmeasured "a second physical device was not part of this run; the reload above 
 
 # ---- 6. the credit line on the screen, in the app's own language, and DATUM nowhere --------
 echo "=== 6. credit line visible, DATUM's name absent - two sources, reported separately"
+# The language state is read once, at the end. It used to be read first and toggled back so the room
+# could be entered in the app's own language, and that toggle-back is the step that has now taken the
+# app off the glass twice. The room flow runs first instead, from the screen the app opens on.
+echo "=== the language state, read once, after the room"
+AR_HIT=0
+tap_frac 0.918 0.348 "the language toggle" 01-first-screen 05-arabic || true
+MD5_AR=$(md5of 05-arabic)
+if [ "$MD5_AR" = "$MD5_FIRST" ]; then
+  unmeasured "the language toggle changed nothing on screen, so the Arabic footer was not read"
+else
+  ocr 05-arabic
+  AR_TEXT=$(readtext 05-arabic)
+  note "the screen changed after the language toggle; text read from the screenshot ($(printf '%s\n' "$AR_TEXT" | grep -c .) line(s)):"
+  printf '%s\n' "$AR_TEXT" | head -20 | sed 's/^/    /'
+  if printf '%s' "$AR_TEXT" | grep -qF "$CREDIT"; then
+    AR_HIT=1
+    note "the footer reads '$CREDIT' in the app's Arabic state"
+  else
+    note "the Arabic credit line was not read in the switched state"
+  fi
+fi
+
 STRINGS_HIT=0; STRINGS_DATUM=0
 if unzip -p "$APK" assets/app.html > /tmp/shipped.html 2>/dev/null && [ -s /tmp/shipped.html ]; then
   STRINGS_HIT=$(grep -cF "$CREDIT" /tmp/shipped.html || true)
