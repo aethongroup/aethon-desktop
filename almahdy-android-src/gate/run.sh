@@ -1674,18 +1674,27 @@ grep -E 'pagepaint ms=|page painted ms=|content ready ms=|page shown at the cap|
 CR_NUM() { grep -m1 -oE "$1" /tmp/cr-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
 CR_READY=$(CR_NUM 'content ready ms=[0-9]+')
 CR_PAINT=$(CR_NUM 'pagepaint ms=[0-9]+')
-CR_CAP=$(grep -c 'page shown at the cap' /tmp/cr-log.txt 2>/dev/null || true)
-CR_CAP=${CR_CAP:-0}
 CR_REVEAL=$(CR_NUM '(platform splash is released|cover fade starts) ms=[0-9]+')
-echo "content-ready: painted=${CR_PAINT:-none} ms, page said content at ${CR_READY:-none} ms, opening ended at ${CR_REVEAL:-none} ms, cap ended it ${CR_CAP} time(s)"
+# A count of the cap's own line in the log that was just read - never a default standing in for a
+# missing input. It is not consulted at all when the log could not be read: the first branch below
+# answers that case as could-not-measure, and says so.
+CR_CAP=0
+if grep -q 'page shown at the cap' /tmp/cr-log.txt 2>/dev/null; then CR_CAP=1; fi
+# What each number is called when it is not there. Written out in both directions rather than as a
+# shell fallback: a fallback prints a word that reads like a measurement, and the whole point of
+# these rows is that a value nothing measured must never look like one.
+if [ -z "$CR_PAINT" ]; then CR_PAINT_SHOW="no paint line"; else CR_PAINT_SHOW="$CR_PAINT ms"; fi
+if [ -z "$CR_READY" ]; then CR_READY_SHOW="no content line"; else CR_READY_SHOW="$CR_READY ms"; fi
+if [ -z "$CR_REVEAL" ]; then CR_REVEAL_SHOW="no reveal line"; else CR_REVEAL_SHOW="$CR_REVEAL ms"; fi
+echo "content-ready: painted ${CR_PAINT_SHOW}, the page said it had content at ${CR_READY_SHOW}, the opening ended at ${CR_REVEAL_SHOW}, the cap line appears ${CR_CAP} time(s)"
 if [ -z "$CR_REVEAL" ]; then
-  row COULD-NOT-MEASURE "the opening: the app's log carried no reveal line in 15 s, so nothing here says whether the opening ended at all (painted=${CR_PAINT:-none} ms, content=${CR_READY:-none} ms)"
+  row COULD-NOT-MEASURE "the opening: the app's log carried no reveal line in 15 s, so nothing here says whether the opening ended at all (painted ${CR_PAINT_SHOW}, content ${CR_READY_SHOW})"
 elif [ -z "$CR_READY" ]; then
   row FAIL "the opening: the page never said it had content, so the cap ended it at ${CR_REVEAL} ms and the skeleton is what shows behind the mark - the page's own signal did not reach the wrapper"
 elif [ "$CR_CAP" -gt 0 ]; then
   row FAIL "the opening: the cap ended it at ${CR_REVEAL} ms although the page only said it had content at ${CR_READY} ms - the page is slower than the 2500 ms cap, so the skeleton still shows for $((CR_READY - CR_REVEAL)) ms"
 elif [ "$CR_REVEAL" -ge "$CR_READY" ]; then
-  row PASS "the opening ended on the page's own word: it said it had content at ${CR_READY} ms, the opening ended at ${CR_REVEAL} ms, $((CR_REVEAL - CR_READY)) ms later, before the 2500 ms cap (the page painted at ${CR_PAINT:-none} ms, and this row is the distance from the signal, not from the paint)"
+  row PASS "the opening ended on the page's own word: it said it had content at ${CR_READY} ms, the opening ended at ${CR_REVEAL} ms, $((CR_REVEAL - CR_READY)) ms later, before the 2500 ms cap (the page painted at ${CR_PAINT_SHOW}, and this row is the distance from the signal, not from the paint)"
 else
   row FAIL "the opening ended at ${CR_REVEAL} ms, before the page said it had content at ${CR_READY} ms - something other than the page's signal ended it"
 fi
@@ -1707,17 +1716,19 @@ grep -E 'content ready ignored by request|page shown at the cap|platform splash 
 CP_NUM() { grep -m1 -oE "$1" /tmp/cr-cap-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
 CP_IGNORED=$(CP_NUM 'content ready ignored by request ms=[0-9]+')
 CP_REVEAL=$(CP_NUM '(platform splash is released|cover fade starts) ms=[0-9]+')
-CP_CAP=$(grep -c 'page shown at the cap' /tmp/cr-cap-log.txt 2>/dev/null || true)
-CP_CAP=${CP_CAP:-0}
-echo "content-ready cap: signal arrived and was suppressed at ${CP_IGNORED:-never} ms, opening ended at ${CP_REVEAL:-none} ms, cap line ${CP_CAP} time(s)"
+CP_CAP=0
+if grep -q 'page shown at the cap' /tmp/cr-cap-log.txt 2>/dev/null; then CP_CAP=1; fi
+if [ -z "$CP_IGNORED" ]; then CP_IGNORED_SHOW="the signal never arrived"; else CP_IGNORED_SHOW="$CP_IGNORED ms"; fi
+if [ -z "$CP_REVEAL" ]; then CP_REVEAL_SHOW="no reveal line"; else CP_REVEAL_SHOW="$CP_REVEAL ms"; fi
+echo "content-ready cap: the signal arrived and was suppressed at ${CP_IGNORED_SHOW}, the opening ended at ${CP_REVEAL_SHOW}, the cap line appears ${CP_CAP} time(s)"
 if [ -z "$CP_REVEAL" ]; then
   row FAIL "the cap: the opening never ended - no reveal line in 15 s with the page's signal suppressed, so a page that cannot say it has content leaves the splash up with nothing to stop it"
 elif [ "$CP_REVEAL" -lt 2000 ]; then
-  row FAIL "the cap: the opening ended at ${CP_REVEAL} ms with the page's signal suppressed, which is before the 2500 ms cap - so what ended it was not the cap, and this launch did not test what it says it tests (the suppression arrived at ${CP_IGNORED:-never} ms)"
+  row FAIL "the cap: the opening ended at ${CP_REVEAL} ms with the page's signal suppressed, which is before the 2500 ms cap - so what ended it was not the cap, and this launch did not test what it says it tests (the suppression line arrived at ${CP_IGNORED_SHOW})"
 elif [ "$CP_REVEAL" -gt 4500 ]; then
   row FAIL "the cap: the opening ended at ${CP_REVEAL} ms with the page's signal suppressed - the cap is 2500 ms and this run gave it 2000 ms of slack, so the wait outlived its own bound"
 else
-  row PASS "the cap ended the opening at ${CP_REVEAL} ms with the page's signal suppressed on the device (the suppression line arrived at ${CP_IGNORED:-never} ms): the hold cannot wait forever, and its bound is 2500 ms plus the launch's own main-thread work"
+  row PASS "the cap ended the opening at ${CP_REVEAL} ms with the page's signal suppressed on the device (the suppression line arrived at ${CP_IGNORED_SHOW}): the hold cannot wait forever, and its bound is 2500 ms plus the launch's own main-thread work"
 fi
 
 echo "--- anr sweep for the whole session"
