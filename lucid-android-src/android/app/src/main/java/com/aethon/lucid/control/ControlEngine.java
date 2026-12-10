@@ -372,7 +372,7 @@ public final class ControlEngine {
             boolean elsewhere = taskScreenPackage != null && !taskScreenPackage.isEmpty()
                     && front != null && !front.isEmpty()
                     && !front.equals(taskScreenPackage)
-                    && !front.equals(getPackageName());
+                    && !front.equals(app.getPackageName());
             if (elsewhere) {
                 screenRecovered = true;
                 Log.i(TAG, "the window in front was " + front + ", not the screen this task was working on ("
