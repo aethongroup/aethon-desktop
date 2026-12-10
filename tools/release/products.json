@@ -2,6 +2,8 @@
   "_note_assets": "Every asset a payload release carries is named after the payload's own tag ({tag}-web.zip, {tag}-desktop.tar.gz, {tag}-android.tar.gz), not after the build. Two payloads can pack the same build, and the web deploy publishes <product>-v<build>-web.zip for the route, so a build-named payload file is a second different file under one asset name: that made 'which file is the build' unanswerable from the release page, and the duplicate-name watch climbed by one every payload. A payload's files are read from its manifest, which names them, so the shape is never guessed.",
   "_note": "Per-product facts for tools/release/make-payload.mjs. Adding a product is a new entry here, not a new script: the script has no product name in it. A product entry says how the build names itself, which desktop shell carries it, how its android tree is shaped, and what the published files are called. web.required names only the files the page does not name itself (index.html, the worker, the headers, the manifest): every script and style the page loads is derived from its own tags on each pack, because a hand-kept list of those went stale and blocked every LUCID payload.",
   "lucid": {
+    "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
+    "owner": "aethongroup/lucid",
     "manifest": "lucid-payload-manifest.json",
     "web": {
       "required": [
@@ -78,6 +80,8 @@
     "site": "https://lucid-aethon.pages.dev"
   },
   "prism": {
+    "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
+    "owner": "aethongroup/prism",
     "manifest": "prism-payload-manifest.json",
     "web": {
       "required": [
@@ -151,6 +155,8 @@
     "site": "https://prism-axd.pages.dev"
   },
   "cortex": {
+    "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
+    "owner": "aethongroup/cortex",
     "manifest": "cortex-payload-manifest.json",
     "web": {
       "required": [
@@ -218,6 +224,8 @@
   },
   "_note_build": "web.build.content_addressed says the product's id is derived from the bytes of its tree (build-id.py --from-tree), so a check may derive it rather than read the field the deploy wrote. LUCID has been since 1.9.97 and PRISM since 6be918f3. CORTEX's own build (cortex/site-src/build.mjs) derives its id too, but the flag is not set here, so tree-drift reads CORTEX's stamp instead of deriving it - correct today, where the two agree at va3e5016, and the same false-green risk the flag exists to remove. Flipping it is the migration: from then on the fleet check enforces it. Definition 2 of the derivation (build-id.py ID_DEF, 0e8a4b68) leaves out _-prefixed files, and ids written under definition 1 are not comparable with a fresh derivation - which is why tree-drift asks both and the stamp records id_def. CORTEX's content_addressed was flipped to true on 10 Dec when its tree was restamped and then flipped back the same hour: tree-carries-its-id passes for it (v0a4f637, carried by its own sw.js, agrees with a fresh derivation) and stamp-twice passes, but the shared stamp tool cannot stamp a CORTEX tree - tools/release/stamp-build.mjs writes PRISM's `CACHE=\"prism-static-...\"` and refuses with 'sw.js carries no CACHE=\"prism-static-\" line', so the fleet invariant (tests/build-id-fleet.mjs) fails on the claim. The flag stays false until the tool covers this product's field; the id being derivable is not the same as the fleet being able to re-derive it.",
   "almahdy": {
+    "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
+    "owner": "aethongroup/almahdy",
     "_note": "The yard app (المهدي), the one product that updates itself in place on a phone someone uses for work. It has no desktop shell and its web tree is not in this repository (it is built by build.py in aethongroup/almahdy), so there is no dir here to point at, and the tree checks skip it by design. What it has is a payload boundary: mkmanifest.py writes almahdy-payload-manifest.json beside a deterministic almahdy-<tag>-web.tar.gz before every deploy, naming all 25 deployed files with their sha256, and payload-provenance.sh record reads it (proved 2026-12-10: payload digest d5b0808c..., one byte changed moved it to d2e86cad...). Its build id is no longer the tag: buildstamp.py derives it at build time from the built tree with build-id.py pinned at d688c8f1e03d4755af7d2368854fcb4046d0cf67 and verified by its sha256 a922363a..., writes it into version.json, and re-derives to prove the id does not hash itself (proved 2026-12-10: vcef9835, unchanged when written into version.json, v43d5e50 after one byte moved in index.html). So content_addressed is true; stamped_in_tree is false because the id is written into the built tree, never into this repository, and the id is the label's replacement only for identity - payload_tag and version stay the tag build.py was given.",
     "web": {
       "required": [
@@ -243,6 +251,8 @@
     }
   },
   "forge": {
+    "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
+    "owner": "aethongroup/forge",
     "manifest": "forge-payload-manifest.json",
     "_note_packs_release": "The language-pack release this product builds with. Packs are versioned on their own - a translation lands without an app release - so this number moves independently of the app version and is deliberately not derived from it. It lives here, once, because it used to be a literal in three workflows: a pack bump was three edits, and a wrong pin was a 404 in the middle of a build instead of a sentence saying which release does not exist.",
     "packs_release": "packs-forge-1.0.17",
