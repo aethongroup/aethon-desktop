@@ -162,13 +162,20 @@ if tap_text "حدّث الآن"; then
   tap_text "Install" >/dev/null 2>&1 || tap_text "تثبيت" >/dev/null 2>&1 || tap_text "Update" >/dev/null 2>&1 || tap_text "تحديث" >/dev/null 2>&1 || true
   sleep 30
   AFTER=$(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionName | sed 's/.*versionName=//' | tr -d '\r')
-  echo "  versionName after accepting: ${AFTER:-unread} (was ${INSTALLED})"
+  echo "  versionName after accepting: $AFTER (was ${INSTALLED})"
   shot_m 04c-after-install "Nour" "نور" "تحديث" "Install"
   row
+  # An unread versionName is not a failed update. This row used to fall into the else branch and report the
+  # install as bad, which is a verdict about the app decided by a read that returned nothing - and the
+  # screens it points at cannot say which of the two happened. It stops the run with 3 instead.
+  if [ -z "$AFTER" ]; then
+    echo "NOT MEASURED: the package manager reported no versionName after the install was accepted, so what the phone is running was not read and row 4 was not measured. Exit 3."
+    exit 3
+  fi
   if [ "$AFTER" = "$NEW_VER" ]; then
     verdict "row 4: accepting installs the newer version" ok "$INSTALLED -> $AFTER"
   else
-    verdict "row 4: accepting installs the newer version" bad "the installed version is '${AFTER:-unread}', not $NEW_VER; the screens are in ev/04*"
+    verdict "row 4: accepting installs the newer version" bad "the installed version is '$AFTER', not $NEW_VER; the screens are in ev/04*"
   fi
 else
   echo "  the dialog's accept button was not found, so row 4 was never reached"
