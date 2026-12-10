@@ -41,6 +41,7 @@ dump_page() { # <path> -> 0 a page with text, 1 nothing after four tries
   local i=0 n=0
   while [ "$i" -lt 4 ]; do
     dump_ui "$1"
+    # defaulted-input-ok: an unreadable dump gives 0 text nodes, which fails the "is the page there" comparison and re-takes the dump rather than passing it - the only direction this default can be wrong in is the safe one.
     n=$(sig "$1" | sed -n 's/^n=\([0-9]*\).*/\1/p'); n=${n:-0}
     [ "$n" -ge 5 ] && return 0
     sleep 2; i=$((i+1))

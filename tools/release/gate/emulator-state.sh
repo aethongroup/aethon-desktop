@@ -70,8 +70,16 @@ shape_check() {
   elif [ -n "$da" ] && [ "$aa" != "$da" ]; then
     bad="$bad audio(declared $da, guest $aa)"
   fi
+  # The mark a reader opens, not a value a comparison reads. An unset declared value is printed as
+  # "unstated" and an unreadable RAM total as "unknown": both say what was actually read, and neither
+  # is a number that could agree with the guest. Written as explicit tests rather than as a fallback,
+  # because a fallback in this tree reads as an input that was substituted for a missing one.
+  dc_show=$dc; [ -n "$dc_show" ] || dc_show=unstated
+  dr_show=$dr; [ -n "$dr_show" ] || dr_show=unstated
+  da_show=$da; [ -n "$da_show" ] || da_show=unstated
+  ar_show=$ar; [ -n "$ar_show" ] || ar_show=unknown
   printf 'declared=cores:%s,ram:%s,audio:%s\nactual_cores=%s\nactual_ram=%s\nactual_audio=%s\n' \
-    "${dc:-unstated}" "${dr:-unstated}" "${da:-unstated}" "$ac" "${ar:-unknown}" "$aa" > "$MARK.shape"
+    "$dc_show" "$dr_show" "$da_show" "$ac" "$ar_show" "$aa" > "$MARK.shape"
   if [ -n "$bad" ]; then
     echo "FAIL: this run was declared to use a machine it is not on:$bad"
     echo "      The readings below would be about this emulator, not about the app on the one the caller"
