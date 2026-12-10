@@ -200,7 +200,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          # aethon-dl, not datum-dl: datum-dl is not a deployed worker and answers 404 error code 1042.
+          # aethon-dl is the name tools/release/datum-dl-worker/wrangler.toml deploys for the router. datum-dl
+          # also answers: it is the same script deployed under the old name so that IDENT 2.2.15 installs can
+          # update themselves (dl-worker-deploy.yml does that deploy). Measured 2026-12-10: both hosts answer
+          # 200 on /version/* and 302 on /latest/*. The "datum-dl is dead, 404 error 1042" line in several
+          # older workflows was true before that alias was deployed and is not true now.
           H=https://aethon-dl.aethongroup.workers.dev
           # datum-dl caches its release list for 600s, so a fresh release is not on the route the
           # second it is published. Poll rather than call the first 404 a failure - and rather than

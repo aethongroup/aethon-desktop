@@ -143,7 +143,12 @@ jobs:
           UB=$(sed -n "s/.*const UPDATE_BASE = '\([^']*\)'.*/\1/p" "$SRC/main.js" | head -1)
           test -n "$UB" || { echo "FAIL: main.js has no UPDATE_BASE, so the app could not update itself"; exit 1; }
           echo "main.js UPDATE_BASE: $UB"
-          if grep -q "datum-dl.aethongroup.workers.dev" "$SRC/main.js"; then echo "FAIL: main.js names datum-dl.aethongroup.workers.dev, which answers 404 for every product, so the app would read no release for any OS"; exit 1; fi
+          # The assertion stays, the reason it gives is corrected: datum-dl.aethongroup.workers.dev answers
+          # 200 today (measured 2026-12-10) - it is the same script deployed under the old name for IDENT
+          # 2.2.15 installs. What is wrong with it is that it is a temporary alias that goes away once no
+          # 2.2.15 install can exist, and two routers can disagree about the newest build in the meantime.
+          # PRISM reads datum-dl.pages.dev, the static feed the router deploy regenerates.
+          if grep -q "datum-dl.aethongroup.workers.dev" "$SRC/main.js"; then echo "FAIL: main.js names datum-dl.aethongroup.workers.dev, the temporary alias for IDENT 2.2.15 installs, not the feed host datum-dl.pages.dev"; exit 1; fi
           node -e '
             const p = JSON.parse(require("fs").readFileSync("prism/desk-src/package.json", "utf8"));
             p.version = process.argv[1];
