@@ -537,11 +537,40 @@ jobs:
             process.exit(hit?0:1);
           })();
           '@
-          $newApp = Start-Process -FilePath "$dir\IDENT.exe" -ArgumentList '--remote-debugging-port=9338' -PassThru
+          $newApp = Start-Process -FilePath "$dir\IDENT.exe" -ArgumentList '--remote-debugging-port=9338' -PassThru -RedirectStandardOutput "$env:TEMP\ident-new.out" -RedirectStandardError "$env:TEMP\ident-new.err"
           $n = node newprobe.js
           Write-Host $n
           Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
           "new: $n" | Add-Content evidence\update\rename-migration.txt
+          # The probe above says what the app answers. These say where the answer comes from: the files
+          # the copy left in the new folder, the engine's own log line, and the rows actually in the
+          # database. Without them a failure here can only be described, not located.
+          Write-Host "--- data folders after the rename"
+          foreach ($d in @("$env:APPDATA\IDENT\data","$env:APPDATA\Sentrix.old\data","$env:APPDATA\Sentrix\data")) {
+            Write-Host "$d"
+            if (Test-Path $d) { Get-ChildItem $d -Force | ForEach-Object { Write-Host ("   {0} {1}" -f $_.Name,$_.Length) } } else { Write-Host "   (missing)" }
+          }
+          Write-Host "--- app stdout tail"
+          if (Test-Path "$env:TEMP\ident-new.out") { Get-Content "$env:TEMP\ident-new.out" -Tail 25 | Write-Host } else { Write-Host "(no stdout file)" }
+          Write-Host "--- app stderr tail"
+          if (Test-Path "$env:TEMP\ident-new.err") { Get-Content "$env:TEMP\ident-new.err" -Tail 15 | Write-Host } else { Write-Host "(no stderr file)" }
+          Write-Host "--- database and legacy json"
+          Set-Content -Path dbdump.js -Encoding utf8 -Value @'
+          const fs=require('fs');const dir=process.env.APPDATA+'\\IDENT\\data\\';
+          for(const f of ['sentrix.json','sentrix.json.imported']){const p=dir+f;console.log(f,fs.existsSync(p)?('exists '+fs.statSync(p).size+' bytes'):'missing');}
+          for(const f of ['sentrix.json','sentrix.json.imported']){const p=dir+f;if(fs.existsSync(p)){try{const j=JSON.parse(fs.readFileSync(p,'utf8'));console.log(f,'workflows in it:',Object.keys(j.workflows||{}).length);}catch(e){console.log(f,'unreadable:',e.message);}}}
+          try{const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(dir+'sentrix.db',{readOnly:true});
+            console.log('workspaces:',JSON.stringify(db.prepare('select id,name from workspaces').all()));
+            try{console.log('workflows by workspace:',JSON.stringify(db.prepare('select workspace_id,count(*) c from workflows group by 1').all()));}catch(e){console.log('workflows query failed:',e.message);}
+            try{console.log('workflow ids:',JSON.stringify(db.prepare('select id,workspace_id from workflows').all()));}catch(e){}
+          }catch(e){console.log('db open failed:',e.message);}
+          '@
+          $dump = (node dbdump.js 2>&1 | Out-String)
+          # node:sqlite is behind a flag on some 22.x builds and unflagged on others; try both rather
+          # than let the version of node decide whether the diagnosis happens.
+          if ($dump -match "Cannot find module 'node:sqlite'|ERR_UNKNOWN_BUILTIN_MODULE|experimental-sqlite") { $dump = (node --experimental-sqlite dbdump.js 2>&1 | Out-String) }
+          Write-Host $dump
+          Copy-Item dbdump.js evidence\update\dbdump.js -Force -ErrorAction SilentlyContinue
           # $n is a command's whole output, and a probe that prints a second line makes it an array.
           # -notmatch on an array is a filter, not a test: it returns the lines that do NOT match, so
           # any second line made this throw. Run 48343591091 went red on exactly that while printing
