@@ -133,6 +133,17 @@ public class MainActivity extends Activity {
             toast(L10n.t("err_link"));
             return;
         }
+        // Whatever field had focus keeps it behind the sheet, and a focused text field blinks a cursor
+        // about twice a second: the gate measured the window still drawing 45 s after the sheet closed,
+        // on a screen nobody was typing on. So the keyboard is put away and focus is handed back to the
+        // window before the sheet opens, rather than left on a field that is now covered.
+        try {
+            View focused = getCurrentFocus();
+            if (focused != null) focused.clearFocus();
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(root.getWindowToken(), 0);
+        } catch (Throwable t) { }
         FormatSheet.show(this, url, new FormatSheet.Done() {
             public void onQueued(Store.Task t) {
                 show(1);
