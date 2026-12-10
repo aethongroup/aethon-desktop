@@ -171,6 +171,7 @@ if os.path.exists(_u0path):
         u0ms = int(open(_u0path).read().strip())
     except ValueError:
         u0ms = None
+shutters = {}
 tspath = os.path.join(sys.argv[1], 'ts.txt')
 if os.path.exists(tspath):
     for line in open(tspath):
@@ -181,10 +182,14 @@ if os.path.exists(tspath):
         # A fourth field onwards is the window that held focus when the pixels were read.
         if len(bits) >= 3 and bits[0].isdigit():
             ts[int(bits[0])] = int(bits[1])
+            if len(bits) >= 3 and bits[2].isdigit():
+                shutters[int(bits[0])] = int(bits[2]) - int(bits[1])
             if len(bits) > 3:
                 focus[int(bits[0])] = ' '.join(bits[3:])
         elif len(bits) == 2 and bits[0].isdigit():
             ts[int(bits[0])] = int(bits[1])
+            if len(bits) >= 3 and bits[2].isdigit():
+                shutters[int(bits[0])] = int(bits[2]) - int(bits[1])
 
 
 def cadence_ms(tsmap):
@@ -276,6 +281,48 @@ for k, path, kind, colours, dom, box in rows:
     if kind == 'fill' and dom not in FILLS:
         bad.append('DISTINCT COLOURED FRAME: %s is #%02x%02x%02x, not the fill'
                    % (os.path.basename(path), dom[0], dom[1], dom[2]))
+
+# 2a. Can this strip see a launch at all? The pre-12 job (run 48467613655) judged a launch from four
+# frames whose own ts.txt reads "1 68920 73140 / 2 73510 74120 / 3 74490 75200 / 4 75850 84420": the
+# first frame 68.9 s after the clock started, one frame's shutter 4.2 s and another 8.6 s, the whole
+# strip 15.3 s wide. It reported the mark 32.5 px off centre and the page painting at 2603 ms from
+# that, and neither is a statement about the app: a strip whose frames are seconds apart cannot see a
+# launch that lasts a few hundred milliseconds. So the strip measures its own cadence first and
+# refuses, naming the machine, instead of grading what it never photographed.
+STRIP_MAX_SPAN_MS = float(os.environ.get('STRIP_MAX_SPAN_MS', '8000'))
+STRIP_MAX_GAP_MS = float(os.environ.get('STRIP_MAX_GAP_MS', '2000'))
+STRIP_MAX_FIRST_OFFSET_MS = float(os.environ.get('STRIP_MAX_FIRST_OFFSET_MS', '5000'))
+STRIP_MAX_SHUTTER_MS = float(os.environ.get('STRIP_MAX_SHUTTER_MS', '2000'))
+_stamps = sorted(v for v in ts.values() if v is not None)
+if len(_stamps) >= 2:
+    _span = _stamps[-1] - _stamps[0]
+    _gaps = [b - a for a, b in zip(_stamps, _stamps[1:])]
+    _gap = sorted(_gaps)[len(_gaps) // 2]
+    # Three ways a strip can miss the launch, and the pre-12 strip failed the first two outright:
+    # its first frame was 68920 ms after the clock started, so the strip was not ready when the launch
+    # happened, and one frame's own shutter was 4200 ms and another 8600 ms, so the pixels of a frame
+    # are an average over a window far longer than the thing being measured.
+    _first = _stamps[0]
+    _shut = max(shutters.values()) if shutters else 0
+    _why = []
+    if _first > STRIP_MAX_FIRST_OFFSET_MS:
+        _why.append('the first frame is %.0f ms after the strip\'s clock started (allowed %.0f), so the '
+                    'strip was not ready when the launch happened' % (_first, STRIP_MAX_FIRST_OFFSET_MS))
+    if _gap > STRIP_MAX_GAP_MS:
+        _why.append('its frames are %.0f ms apart (allowed %.0f)' % (_gap, STRIP_MAX_GAP_MS))
+    if _shut > STRIP_MAX_SHUTTER_MS:
+        _why.append('one frame\'s own shutter was %.0f ms (allowed %.0f)' % (_shut, STRIP_MAX_SHUTTER_MS))
+    if _why:
+        print('STRIP CADENCE: %d stamped frames, first at +%.0f ms from the strip\'s clock start, '
+              'last at +%.0f ms, so the strip is %.0f ms wide with a median gap of %.0f ms between '
+              'frames (allowed %.0f ms wide, %.0f ms per gap)'
+              % (len(_stamps), _stamps[0], _stamps[-1], _span, _gap, STRIP_MAX_SPAN_MS, STRIP_MAX_GAP_MS))
+        print('COULD-NOT-MEASURE: this strip cannot see a launch: %s. A launch surface lasts a few '
+              'hundred milliseconds and nothing below this line is judged, because nothing below it was '
+              'photographed - this is the machine, not the app' % '; '.join(_why))
+        sys.exit(3)
+    print('STRIP CADENCE: %d stamped frames over %.0f ms, median gap %.0f ms - fast enough to see a '
+          'launch' % (len(_stamps), _span, _gap))
 
 marks = [(k, path, box, ts.get(k)) for k, path, kind, colours, dom, box in rows
          if kind == 'mark']
