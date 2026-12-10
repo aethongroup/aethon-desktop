@@ -130,7 +130,7 @@ async function main() {
   }
   if (!settled) {
     out('events the card would have shown: ' + events.map((e) => e.event || '?').join(', '));
-    out('FAIL: the approve was acked and then no step, result or idle state arrived within 90 s, so the approved plan never reached the runner');
+    out('FAIL: no step arrived within 90 s after approve - the approve was acked and then no step, result or idle state came back, so the packaged shell did not carry the command out and back');
     return 1;
   }
   out('step settled as: ' + JSON.stringify({ event: settled.event, status: settled.status, state: settled.state, code: settled.code, summary_ar: settled.summary_ar }));
