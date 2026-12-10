@@ -53,6 +53,7 @@ function judge(product) {
   const missing = product.offered.filter((o) => !product.packs.has(o.code) && !/^en(-|$)/.test(o.code));
   if (missing.length) problems.push(`${missing.length} of ${product.offered.length} offered locales have no pack (${missing.slice(0, 6).map((m) => m.code).join(' ')}${missing.length > 6 ? ' ...' : ''})`);
   let english = 0;
+  const declaredCodes = new Set((product.declared || []).map((d) => d.code));
   const tokens = new Set();
   const perLocale = [];
   for (const o of product.offered) {
@@ -71,6 +72,8 @@ function judge(product) {
       if (!showsEnglish || !keptSourceWords(base, src).length) continue;
       /* An exact source on the checked-in token list stays English on purpose: not a defect, not a backlog item. */
       if (TOKEN_SOURCES.has(src.trim())) { tokens.add(src.trim()); continue; }
+      /* a declared English fallback is a decision, not a backlog item: it is named in a note, never counted here */
+      if (declaredCodes.has(o.code)) continue;
       kept++;
     }
     english += kept;
@@ -188,7 +191,9 @@ function cortexDesk() {
 
 /* Where each product declares locales it ships in English on purpose. */
 const DECLARED_FILES = {
+  PRISM: 'tools/release/prism-i18n-origin.json',
   LUCID: 'lucid-web/i18n/origin.json',
+  'CORTEX desk': 'cortex/desk-src/app/i18n-origin.json',
 };
 
 /* Exact source strings that are invariant across languages. A list, not a pattern: see the file's own note. */

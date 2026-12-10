@@ -147,5 +147,27 @@
    }
   ],
   "total": 13
+ },
+ "declared_english_fallback": {
+  "date": "2026-12-10",
+  "method": "declared after measurement",
+  "locales": [
+   {
+    "code": "co",
+    "language": "Corsican",
+    "reason": "0 of 10 real sentences kept, pool 117; every refusal model_error 8006"
+   },
+   {
+    "code": "ug",
+    "language": "Uyghur",
+    "reason": "0 of 10 real sentences kept, pool 88; every refusal model_error 8006"
+   },
+   {
+    "code": "ky",
+    "language": "Kyrgyz",
+    "reason": "same route gap as PRISM ky (0 of 10 real sentences, pool 23, model_error 8006); spot check here refused 8006 on every string tried"
+   }
+  ],
+  "note": "Declared, not backlog. Each of these was sampled on real sentences only - the invariant token allowlist and any source with no translatable word excluded - and the worker refused every string with model_error 8006 invalid data for input, the same error the model gives for a language it has no code for. An earlier probe of these locales reported 0 of 10 by sampling brand tokens (API, APK, B&W); that zero was partly an artefact, so the record states the real-sentence pool each figure came from."
  }
 }
