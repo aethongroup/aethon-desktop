@@ -282,6 +282,14 @@ fi
 # (almahdy-stall-probe.yml) because a measurement taken inside the gate changed the gate's verdicts.
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 echo "first launch: package data cleared, nothing carried over from the install steps"
+# The app's two gate instruments are armed by files in its own external directory, and nothing armed
+# the fade marker before this: the burst watched a file that was never written, timed out, and every
+# run reported the fade's visibility as not measured. pm clear wipes this directory, so it is armed
+# here, after the clear and before the launch that is judged.
+adb shell mkdir -p "/sdcard/Android/data/$PKG/files" >/dev/null 2>&1 || true
+adb shell "echo 1 > /sdcard/Android/data/$PKG/files/fade-enabled" >/dev/null 2>&1 || true
+adb shell "echo 1 > /sdcard/Android/data/$PKG/files/stall-enabled" >/dev/null 2>&1 || true
+echo "instruments: fade-enabled and stall-enabled written into the app's external files directory"
 echo "--- cold start, with the back-button probe armed"
 adb logcat -c >/dev/null 2>&1 || true
 # Cold start, frame by frame. Android puts a window up before the app draws;
@@ -673,6 +681,13 @@ if [ -s /tmp/start.mp4 ]; then
   esac
 else
   row COULD-NOT-RUN "no recording came back from the device, so the launch surface and the fade were not measured at the device's own frame rate"
+fi
+echo "--- what held the main thread at launch"
+if grep -q 'stall: the main thread' /tmp/almahdy-rec-log.txt 2>/dev/null; then
+  grep -A16 -m3 'stall: the main thread' /tmp/almahdy-rec-log.txt | sed 's/^[0-9T:.-]* *[0-9]* *[0-9]* I ALMAHDY : /  /'
+  row PASS "the app named what held its main thread at launch, above: $(grep -c 'stall: the main thread' /tmp/almahdy-rec-log.txt) stall(s) of 300 ms or more"
+else
+  row COULD-NOT-RUN "the app logged no main-thread stall on this launch, so what holds the thread - and with it the fade - was not named on this run"
 fi
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb push "$(dirname "$0")/fadeburst.sh" /sdcard/fadeburst.sh >/dev/null 2>&1 || true

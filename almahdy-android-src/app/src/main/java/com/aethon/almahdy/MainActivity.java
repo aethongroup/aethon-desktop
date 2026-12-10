@@ -114,6 +114,7 @@ public class MainActivity extends Activity {
     private boolean coverRemoved;
     private boolean fadeMarkerChecked;
     private boolean fadeMarkerArmed;
+    private boolean stallArmed;
     private boolean firstRunAsked;
 
     /** Gate hook: reports back from the page's own JavaScript, for the emulator proof. */
@@ -131,6 +132,7 @@ public class MainActivity extends Activity {
         pageBg = String.format("#%06x", 0xFFFFFF
                 & androidx.core.content.ContextCompat.getColor(this, R.color.splash_bg));
         Log.i(TAG, "oncreate start, cold=" + (savedInstanceState == null));
+        armStallWatchIfAsked();
 
         // Edge to edge for real: the window is laid out over the system bars,
         // and the store's own background runs under the status bar, the
@@ -993,6 +995,88 @@ public class MainActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    /**
+     * Name what holds the main thread, for the gate's camera, and nothing on a phone in the yard.
+     *
+     * The cover's fade is a property animation, and a property animation is driven by the main
+     * thread: at launch this thread is busy with the page, so the animation cannot advance, the cover
+     * sits at full opacity and then vanishes in one frame - a cut, 1056 ms after the page had painted
+     * (run 48436861578 logged a 180 ms fade and removed the cover 1236 ms after it began). The fade
+     * is the symptom; the block is the defect. A dump of the main thread at the moment it goes quiet
+     * names the call that holds it, which is the only way to fix it without guessing.
+     *
+     * Off unless the harness has put a file called stall-enabled in the app's own external files
+     * directory. It posts a beat to the main thread every 50 ms and, when a beat goes unanswered for
+     * 300 ms, logs how long and where the main thread was, once per stall. The line carries stack
+     * frames and a duration: no data, no paths, nothing a reader of the store's own logs would learn.
+     */
+    private void armStallWatchIfAsked() {
+        if (stallArmed) {
+            return;
+        }
+        stallArmed = true;
+        try {
+            java.io.File dir = getExternalFilesDir(null);
+            if (dir == null || !new java.io.File(dir, "stall-enabled").exists()) {
+                return;
+            }
+            final android.os.Handler main = new android.os.Handler(getMainLooper());
+            final long mainId = getMainLooper().getThread().getId();
+            final long[] beat = {SystemClock.uptimeMillis()};
+            final int[] dumps = {0};
+            final boolean[] inStall = {false};
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    while (true) {
+                        main.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                beat[0] = SystemClock.uptimeMillis();
+                            }
+                        });
+                        try {
+                            Thread.sleep(50);
+                        } catch (InterruptedException e) {
+                            return;
+                        }
+                        final long waited = SystemClock.uptimeMillis() - beat[0];
+                        if (waited < 300) {
+                            inStall[0] = false;
+                            continue;
+                        }
+                        if (inStall[0] || dumps[0] >= 8) {
+                            continue;
+                        }
+                        inStall[0] = true;
+                        dumps[0]++;
+                        StringBuilder sb = new StringBuilder();
+                        int frames = 0;
+                        try {
+                            for (java.util.Map.Entry<Thread, StackTraceElement[]> e
+                                    : Thread.getAllStackTraces().entrySet()) {
+                                if (e.getKey().getId() != mainId) {
+                                    continue;
+                                }
+                                for (StackTraceElement el : e.getValue()) {
+                                    if (frames++ >= 16) {
+                                        break;
+                                    }
+                                    sb.append("\n    at ").append(el.toString());
+                                }
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                        Log.i(TAG, "stall: the main thread did not run for " + waited
+                                + " ms at " + (SystemClock.uptimeMillis() - createdMs)
+                                + " ms of this launch:" + sb);
+                    }
+                }
+            }).start();
+        } catch (Throwable ignored) {
+        }
     }
 
     /** Take the cover off once, whoever asks first, and say when it went. */
