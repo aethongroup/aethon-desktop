@@ -20,7 +20,7 @@ jobs:
           TAG=alhayat-desktop-v2.6.2
           OLD='Linux was installed from the deb and its payload verified byte for byte.'
           NEW='The Linux .deb was unpacked and its embedded page verified byte for byte; the app was not launched.'
-          gh release view "$TAG" --json body -q .body > /tmp/body.txt
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body -q .body > /tmp/body.txt
           n=$(grep -cF "$OLD" /tmp/body.txt || true)
           [ "$n" = "1" ] || { echo "FAIL: the old sentence appears $n times, expected 1; nothing changed"; exit 1; }
           python3 - "$OLD" "$NEW" <<'PY'
@@ -28,8 +28,8 @@ jobs:
           b = open('/tmp/body.txt', encoding='utf-8').read()
           open('/tmp/new.txt', 'w', encoding='utf-8').write(b.replace(sys.argv[1], sys.argv[2], 1))
           PY
-          gh release edit "$TAG" --notes-file /tmp/new.txt
-          gh release view "$TAG" --json body -q .body > /tmp/after.txt
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file /tmp/new.txt
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body -q .body > /tmp/after.txt
           grep -qF "$NEW" /tmp/after.txt || { echo "FAIL: readback does not carry the new sentence"; exit 1; }
           ! grep -qF "$OLD" /tmp/after.txt || { echo "FAIL: old sentence still present"; exit 1; }
           echo "=== FINAL BODY ==="; cat /tmp/after.txt
