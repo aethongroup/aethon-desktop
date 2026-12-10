@@ -136,3 +136,23 @@ warn about, so they stay as they are until each has a committed source.
 The build-side half of this is `tools/release/asset-refs.mjs`, called from `make-payload.mjs`: a payload
 is refused if any reference in the web tree resolves to nothing, or to an HTML document where a script,
 stylesheet, image, font or media file was asked for.
+
+**CORTEX's source is in the tree, and its deploy path has no build step.** The site source is
+`cortex/site-src/public` (157 files: the 154 served ones plus `_headers` and `_routes.json`), with
+`cortex/site-src/functions` beside it and `tools/gen-routes.mjs` deciding routes. `tools/release/deploy-cortex.sh`
+checks the tree, generates and checks `_routes.json`, uploads `public/` with wrangler, then reads the bytes
+back off the host and compares them to what it uploaded. It does not build: the served bytes are
+reproducible from the tree **by upload with a read-back proof**, not by build. Do not assume a build exists
+for this host, and do not add one to satisfy a checklist.
+
+**Two commits on this file's history are no-ops that say otherwise.** `8f306a05` and `17d086b2` claim to
+reconstruct the CORTEX source from deployed bytes. They did not: `cortex/site-src/public` already held the
+served tree byte for byte, and the net diff of those two commits is empty. The claim was made from a
+directory listing of the tree root that found only CHANGELOG docs. Reverting the pair produces no change at
+all, so the correction is this note rather than a revert. Read `git log` for them and know that their message
+is wrong.
+
+**A sync prints what would change before it changes anything.** Both directions, with counts, produced by
+comparing the two trees rather than by reasoning about which side is newer. On 2026-12-10 the desk copy of
+CORTEX carried 383 translations the source did not; a sync that pulled the source down over the desk tree
+would have deleted all 383 and reported a clean sync. The comparison found it; care would not have.
