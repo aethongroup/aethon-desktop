@@ -346,6 +346,20 @@ jobs:
           grep -q "https://datumhq.pages.dev/datum-account.js" /tmp/rb/assets/index.html || { echo "FAIL: the APK's index.html does not load the shared account script"; exit 1; }
           if [ -f /tmp/rb/assets/aethon-auth.js ]; then echo "FAIL: the APK still ships the old local auth client"; exit 1; fi
           echo "auth ok in the built APK: index.html loads the shared account script from datumhq"
+          # The page inside the built APK, against the page the site is serving right now. The step above
+          # compares the tree that feeds the build, which is what we meant to ship; this compares the
+          # artifact, which is what ships. Both are needed: a build can assemble the wrong file, and the
+          # site can move between the check and the upload.
+          SITE=$(jq -r '.prism.site' tools/release/products.json)
+          test -n "$SITE" -a "$SITE" != "null" || { echo "FAIL: products.json names no site for prism, so the page in this APK cannot be compared with anything"; exit 1; }
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 4 -o /tmp/live-page.html "$SITE/" \
+            || { echo "FAIL: could not read $SITE to compare the page inside the APK"; exit 1; }
+          APK_PAGE=$(sha256sum /tmp/rb/assets/index.html | cut -d' ' -f1)
+          LIVE_PAGE=$(sha256sum /tmp/live-page.html | cut -d' ' -f1)
+          echo "page sha256: in the APK $APK_PAGE, live $LIVE_PAGE"
+          test "$APK_PAGE" = "$LIVE_PAGE" \
+            || { echo "FAIL: the page inside the APK is $APK_PAGE and $SITE serves $LIVE_PAGE, so the app ships a page the site does not serve"; exit 1; }
+          echo "page parity ok in the built APK: $APK_PAGE, the same file $SITE serves"
           # The hash a person checks must be runnable where they sit: sha256sum writes the path it was
           # given, and a runner path in the file makes "sha256sum -c" fail on their machine for a reason
           # that has nothing to do with the download.
