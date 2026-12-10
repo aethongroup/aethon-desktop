@@ -28,6 +28,11 @@ on:
         required: false
         default: ''
         type: string
+      page_sha256:
+        description: 'sha256 of the page the candidate must carry inside assets/app.html (a prefix is enough). Empty measures the payload and says so, it does not pass it.'
+        required: false
+        default: ''
+        type: string
       baseline_url:
         description: 'URL of the build a phone already has, installed first'
         required: false
@@ -93,6 +98,36 @@ jobs:
           echo "baseline: HTTP $BC from ${{ inputs.baseline_url }}"
           [ "$BC" = "200" ] || { echo "FAIL: the baseline URL answered $BC, so 'install over the existing build' has no existing build"; exit 1; }
           echo "baseline: $(stat -c%s AlHayat-baseline.apk) bytes sha256 $(sha256sum AlHayat-baseline.apk | cut -d' ' -f1)"
+
+      - name: The payload inside the candidate can cancel a link
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A device pass proves the app opens and a room works. It does not prove the page inside the
+          # APK carries the feature the build exists for. The 2.5 APK on the download pointer was
+          # signed, installed and opened and its payload still had no per-room link at all, and on
+          # 10 Dec it turned out to have no cancel control either: revocation that lives only in the
+          # browser is not revocation for the phone a teacher holds. So the payload is read out of the
+          # bytes here, before anything is installed, and the gate refuses a build that cannot cancel.
+          unzip -p candidate.apk assets/app.html > payload.html
+          echo "the candidate carries a payload of $(stat -c%s payload.html) bytes sha256 $(sha256sum payload.html | cut -d' ' -f1)"
+          WANT="${{ inputs.page_sha256 }}"
+          if [ -n "$WANT" ]; then
+            GOT=$(sha256sum payload.html | cut -d' ' -f1)
+            case "$GOT" in "$WANT"*) echo "PASS: the payload is the page this run expected ($WANT)" ;;
+              *) echo "FAIL: the candidate carries payload $GOT, not the page $WANT"; exit 1 ;; esac
+          else
+            echo "COULD-NOT-RUN: no page_sha256 was passed, so the payload's bytes are reported and not held to anything"
+          fi
+          for needle in '#k=' 'm-cancel-link' '/revoked'; do
+            if grep -aqF -- "$needle" payload.html; then
+              echo "PASS: the payload carries $needle"
+            else
+              echo "FAIL: the payload does not carry $needle, so this build cannot cancel a link"
+              exit 1
+            fi
+          done
+          if grep -aqF 'مرخص من وزارة العمل' payload.html; then echo "PASS: the credit line is in the payload"; else echo "FAIL: the credit line is missing from the payload"; exit 1; fi
 
       - name: Install over the existing build, open cold, one room, full screen, same room, credit line
         uses: ./.github/actions/android-emu
