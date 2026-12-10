@@ -180,5 +180,29 @@
    }
   ],
   "note": "These four stay in the picker with their values in English, by decision: a locale that renders readable English is better than one that renders IPA or nothing, and dropping a language is a product decision the owner has not made. NLLB was the candidate route and could not be verified on this provider, so it stays unverified rather than decided."
+ },
+ "locale_attempts_2026_12_10": {
+  "date": "2026-12-10",
+  "note": "Filled the two worst locales by slot count. Neither could be produced: the route either refuses the string or returns a half-English sentence, which the kept-English rule rejects per value. Nothing was written, so the slots stand.",
+  "yi": {
+   "slots": 46,
+   "calls": 46,
+   "kept": 0,
+   "refused": 4,
+   "failed_rule": 42,
+   "evidence": [
+    "\"Offline: you can read your chats, but replies need internet.\" -> \"Offline: איר קענען לייענען דיין צ אטס, but answers need internet.\" (5 English words kept)",
+    "\"Build me a landing page\" -> \"באַקומען אַ Landing Page\" (Landing, Page kept)",
+    "\"Add provider keys (optional)\" -> \"אַוועקלייגן אַוועקלייגן (optional)\" (degenerate repeat, optional kept)"
+   ]
+  },
+  "ug-CN": {
+   "slots": 25,
+   "calls": 25,
+   "kept": 0,
+   "refused": 25,
+   "failed_rule": 0,
+   "note": "every string refused by the worker"
+  }
  }
 }
