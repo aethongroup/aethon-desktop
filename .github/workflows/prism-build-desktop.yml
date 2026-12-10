@@ -466,8 +466,13 @@ jobs:
           test -n "$MANIFEST_NAME" -a "$MANIFEST_NAME" != "null" || { echo "FAIL: products.json names no manifest for prism"; exit 1; }
           curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload-manifest.json \
             "https://github.com/${{ github.repository }}/releases/download/${{ inputs.payload_tag }}/$MANIFEST_NAME"
-          test "$(jq -r .payload_tag /tmp/payload-manifest.json)" = "${{ inputs.payload_tag }}" \
-            || { echo "FAIL: the manifest read from ${{ inputs.payload_tag }} does not belong to it"; exit 1; }
+          # The manifest's own name for the payload, read once and asserted before anything is compared. A
+          # comparison of two empty reads is true, so the old line could pass with no manifest on disk at
+          # all - and this value decides whether the release is packing the payload it was asked for.
+          MANIFEST_TAG=$(jq -r '.payload_tag // empty' /tmp/payload-manifest.json 2>/dev/null || true)
+          test -n "$MANIFEST_TAG" || { echo "NOT MEASURED: the manifest downloaded from ${{ inputs.payload_tag }} carries no payload_tag, so which payload it belongs to was not read"; head -c 400 /tmp/payload-manifest.json; echo; exit 3; }
+          test "$MANIFEST_TAG" = "${{ inputs.payload_tag }}" \
+            || { echo "FAIL: the manifest read from ${{ inputs.payload_tag }} says payload_tag '$MANIFEST_TAG', so it does not belong to it"; exit 1; }
           WEB_NAME=$(jq -r '.assets.web.name' /tmp/payload-manifest.json)
           WEB_SHA=$(jq -r '.assets.web.sha256' /tmp/payload-manifest.json)
           test -n "$WEB_NAME" -a "$WEB_NAME" != "null" -a -n "$WEB_SHA" -a "$WEB_SHA" != "null" \
