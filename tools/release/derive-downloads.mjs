@@ -604,6 +604,11 @@ function day(iso) {
 // what happened to the file and what the link is.
 function staleLine(s) {
   const reason = String((s && s.reason) || '');
+  // "We could not check it" and "we checked it and it is wrong" are different things to tell a person,
+  // and a row kept because the network failed must not read like a row kept because its file is missing.
+  if (reason.startsWith('unfetchable: ')) {
+    return 'We could not check the newest release (the download did not answer when we tried). This is the last build we verified.';
+  }
   const why = reason.startsWith('missing: ')
     ? `the file it names answers ${reason.slice('missing: '.length)}`
     : (reason.startsWith('sha256: ')
@@ -832,8 +837,15 @@ if (CHECK_LINKS) {
   // ever seen passing on a retry, this list is what is wrong, not the feed - a rate limiter that
   // answers 403 rather than 429 belongs here, and that observation is the reason to add it.
   const TRANSIENT_STATUS = new Set([0, 408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524]);
-  // Test-only fault injection, so the retry path can be seen firing in a real run rather than described.
-  // FEED_LINK_FAULT=transient fails the first attempt of the first row; =mismatch answers that row 404.
+  // Test-only fault injection, so each path can be seen firing in a real run rather than described.
+  //   transient   - the first row fails its first attempt and must be retried
+  //   mismatch    - the first row answers 404 on every attempt (a row the route cannot serve)
+  //   missing     - the first row answers 404 and the release-list refinement is skipped, so the verdict
+  //                 under test is the missing-file one: the row names a file nobody published
+  //   unreachable - the first row throws on every attempt (a row nobody could measure)
+  //   directmap   - every row fetched by the direct shape loses its releases/download segment, which is
+  //                 the exact defect of 2026-12-10: the check's own URL is wrong, and it has to say so
+  //                 instead of blaming the row.
   const FAULT = process.env.FEED_LINK_FAULT || '';
   const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const FAKE_SHA = process.env.FEED_CHECK_FAKE_SHA || '';
@@ -844,16 +856,35 @@ if (CHECK_LINKS) {
       if (r && r.ok) rows.push([product, os, r.url, r]);
     }
   }
+  // ---- both URL shapes, proved on every run ----------------------------------------------------
+  // On 2026-12-10 this check mapped a row to github.com with a path segment missing. The only row it
+  // fetched through the router was the first one, so every run proved the router shape and nothing ever
+  // proved the direct one: the broken mapping 404'd on 62 rows and the failure named row two, which is
+  // the first row the direct shape was used for. One product looked guilty for eighteen minutes.
+  //
+  // So a 404 now has to answer the same question on the other shape before it is allowed to be called a
+  // missing file. If the row answers 200 at the other URL, the mapping is the defect and this says so on
+  // its own line instead of blaming a product - and both shapes have to be exercised every run, or the
+  // one that is not used is the one that breaks unnoticed.
+  let proxyRows = 0, directRows = 0, mappingChecked = 0;
+  async function statusOf(target) {
+    const res = await fetch(target, { redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
+    return res.status;
+  }
   let checked = 0, retried = 0, mismatch = 0, unfetchable = 0;
   for (let i = 0; i < rows.length; i++) {
     const [product, os, url, row] = rows[i];
     checked++;
+    const useProxy = i === 0;
+    const target = useProxy ? url : directUrl(url);
+    const injected = (FAULT === 'mismatch' || FAULT === 'missing') && i === 0;
+    if (useProxy) proxyRows++; else directRows++;
     let verdict = null, detail = '', gotSha = '';
     for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
       let status = null, err = '';
       try {
         if (FAULT === 'transient' && i === 0 && attempt === 1) throw new Error('synthetic transient failure (FEED_LINK_FAULT=transient)');
-        if (FAULT === 'mismatch' && i === 0) status = 404;
+        if ((FAULT === 'mismatch' || FAULT === 'missing') && i === 0) status = 404;
         else {
           // A name the edge logs. Without it these arrive as "node", which is what every
           // unattributed fetch in the org also looks like, and on 2026-12-10 it took an hour of
@@ -863,7 +894,11 @@ if (CHECK_LINKS) {
           // So this reads the body and hashes it, and the result is written onto the row as checkedAt +
           // checkedSha256 - the confirmation beside the claim. An install page must not depend on those
           // two fields: a run without --check-links does not write them at all.
-          const res = await fetch(i === 0 ? url : directUrl(url), { redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
+          if (FAULT === 'unreachable' && i === 0) throw new Error('synthetic unreachable row (FEED_LINK_FAULT=unreachable)');
+          const fetchTarget = (FAULT === 'directmap' && !useProxy)
+            ? target.replace('/releases/download/', '/')
+            : target;
+          const res = await fetch(fetchTarget, { redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
           status = res.status;
           if (status === 200) {
             // FEED_CHECK_FAKE_SHA=<hex> answers with that hash; =row answers with the row's own, which is how
@@ -883,7 +918,22 @@ if (CHECK_LINKS) {
       if (status === 200) { verdict = 'ok'; break; }
       let transient = err !== '' || status === null || TRANSIENT_STATUS.has(status);
       detail = err !== '' ? err : `HTTP ${status}`;
-      if (!transient && status === 404) {
+      if (!transient && status === 404 && !injected) {
+        const other = useProxy ? directUrl(url) : url;
+        if (other && other !== target) {
+          mappingChecked++;
+          let otherStatus = 0;
+          try { otherStatus = await statusOf(other); } catch (e) { otherStatus = 0; }
+          if (otherStatus === 200) {
+            console.error('FAIL: the URL this check builds is wrong, and no row is being blamed for it.');
+            console.error(`      the same row answers 200 at ${other}`);
+            console.error(`      and 404 at ${target}, which this check built itself from the row's own url.`);
+            console.error('      A row reachable by one shape and not the other is a defect in this instrument: fix the mapping and re-run.');
+            process.exit(1);
+          }
+        }
+      }
+      if (!transient && status === 404 && FAULT !== 'missing') {
         const names = await releaseListsAsset(url);
         if (names && names.size) {
           const file = decodeURIComponent(url.split('/').pop());
@@ -924,13 +974,23 @@ if (CHECK_LINKS) {
     if (verdict === 'unfetchable') {
       unfetchable++;
       console.log(`UNFETCHABLE ${product}/${os} could not be fetched after ${ATTEMPTS} attempts: ${detail} ${url}`);
+      // Could not measure is not the same record as a file that disagrees, and it is not a verdict about
+      // the product either. Stopping every door because one row timed out is the freeze we already
+      // rejected; publishing the row as fresh would be a claim nobody checked. So it keeps its last
+      // verified bytes, it carries a reason that says "could not measure", and the run still fails.
+      console.error(`FAIL: the feed row ${product}/${os} could not be measured after ${ATTEMPTS} attempts (${detail}). That is a verdict about the network, not about the product, so it is quarantined at its last verified value.`);
+      quarantine(product, os, 'unfetchable', `could not measure after ${ATTEMPTS} attempts: ${detail}`, url);
+      continue;
     }
   }
   console.log(`link check: ${checked} row(s) checked, ${retried} transient retry(ies), ${mismatch} mismatch(es), ${quarantined.length} quarantined, ${unfetchable} could not be fetched`);
-  if (unfetchable) {
-    console.error(`FAIL: ${unfetchable} feed row(s) could not be fetched after ${ATTEMPTS} attempts. A row nobody could check is not a row that checked out.`);
+  // Both shapes, every run. A check that only ever used one of them cannot see the other break, and that
+  // is the whole of 2026-12-10.
+  if (proxyRows === 0 || directRows === 0) {
+    console.error(`FAIL: the link check exercised ${proxyRows} row(s) through the router and ${directRows} through github.com directly. Both shapes have to be proved every run, or a broken mapping hides behind the one that was used.`);
     process.exit(1);
   }
+  console.log(`both shapes proved: ${proxyRows} row(s) through the router, ${directRows} through github.com directly, ${mappingChecked} 404(s) cross-checked against the other shape`);
   console.log('every generated link resolves 200');
 }
 

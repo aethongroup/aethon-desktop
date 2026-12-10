@@ -61,7 +61,7 @@ on:
         # Test-only, so the retry path can be seen firing in a real run rather than described. The
         # generated-link check treats a failed fetch and a row that names a missing file as different
         # things; this switch makes each of them happen on purpose, once, on the first row.
-        description: 'Fault-inject the generated-link check: none, transient (first row fails its first attempt, must be retried and pass) or mismatch (first row answers 404, must fail immediately)'
+        description: 'Fault-inject the generated-link check: none, transient (first row fails its first attempt, must be retried and pass), mismatch (first row answers 404, must be quarantined and the run fail), unreachable (first row cannot be measured, must be quarantined), directmap (the direct URL loses a segment, must fail naming the mapping and not the row)'
         required: false
         default: 'none'
         type: string
