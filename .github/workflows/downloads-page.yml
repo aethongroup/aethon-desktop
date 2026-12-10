@@ -282,20 +282,26 @@ jobs:
           test "$RAW" -eq 0 || { echo "FAIL: $RAW download link(s) still name github.com"; exit 1; }
 
       - name: Every download link on the page and in the rules is ours
-        # This step used to assert the opposite: that no download link needed the worker, because on
-        # 8 Dec the worker's free allowance ran out and every download died with it. The links are
-        # ours by decision on 2026-12-09, so the assertion flips: no download link may name github.com,
-        # and the /gh route carries the bytes. The cost is that a worker outage is a download outage
-        # until the bytes move to R2. That is the trade, recorded here instead of hidden.
+        # Two shapes of link and two different answers, decided on 2026-12-11:
+        #   * a link a person is handed - the page's own anchors and the /dl/<product>/<os> rules -
+        #     must go through our Worker's /gh/ route;
+        #   * a /latest/<product>/<os> rule names the GitHub release asset directly, because the
+        #     Worker's own /latest route already answers with a 302 to that same asset. That is not a
+        #     loosening: it is the static rule agreeing with the Worker instead of contradicting it.
+        # The second is allowed only where it is proved, one rule at a time, by asking the Worker what
+        # its /latest route answers right now and comparing. A rule that drifts from the Worker fails.
+        #
+        # This step used to forbid any github.com link at all, from the 9 Dec decision that the bytes
+        # go through the Worker. On 10 Dec 16:46Z the generator was changed (69c5bb1a) so the /latest
+        # rules name GitHub, and this gate was not, so the publisher refused seven runs in a row and
+        # the static feed stopped regenerating at 16:37Z - five hours in which no installed app could
+        # be offered an update. The gate was the stale half. It is a script now so it can be tested:
+        # tools/release/check-download-links.py, proved on a drifted rule, a github.com /dl rule and a
+        # github.com anchor in the page before it was wired in here.
         run: |
           set -euo pipefail
-          if grep -qE 'https://github\.com/[^"]*releases/(download|latest/download)/' downloads/index.html downloads/_redirects; then
-            echo "FAIL: a download link still names github.com"
-            grep -nE 'https://github\.com/[^"]*releases/(download|latest/download)/' downloads/index.html downloads/_redirects | head
-            exit 1
-          fi
           grep -q 'aethon-dl\.aethongroup\.workers\.dev/gh/' downloads/index.html || { echo "FAIL: the page names no download host of ours"; exit 1; }
-          echo "no github.com download link in the page or the redirects, and the page names ours"
+          python3 tools/release/check-download-links.py downloads
 
       - name: The feeds are JSON and name a real asset
         run: |
