@@ -176,6 +176,7 @@ public class MainActivity extends Activity {
         }
         if (hex == null || hex.equals(pageBgHex)) return;
         pageBgHex = hex;
+        final String shown = hex;
         final int colour;
         try {
             colour = Color.parseColor(hex);
@@ -188,7 +189,7 @@ public class MainActivity extends Activity {
             public void run() {
                 if (root != null) root.setBackgroundColor(colour);
                 if (web != null) web.setBackgroundColor(colour);
-                Log.i(TAG, "surface followed the page: " + hex);
+                Log.i(TAG, "surface followed the page: " + shown);
             }
         });
     }
