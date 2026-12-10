@@ -933,7 +933,11 @@ while [ "$CR_MW" -lt $((CR_MARK_WAIT * 4)) ]; do
   adb logcat -d -s "$CR_TAG" >/tmp/cr-log.txt 2>/dev/null || true
 done
 echo "content-ready: waited ${CR_WAITS} x 250 ms for the reveal line, then ${CR_MW} x 250 ms for the page's own markers (bound ${CR_MARK_WAIT} s)"
-grep -E 'pagepaint ms=|page painted ms=|shell ready ms=|data ready ms=|page shown at the cap|platform splash is released|cover fade starts|splash held until|probe=page build|probe=shellReady|probe=shell signal|probe=drawShell' /tmp/cr-log.txt | sed 's/^/content-ready: /' || true
+# `load url=` and the valve's own line are in the list because run 48489731712 showed both were
+# missing from this dump: the wrapper logged neither into any row, so the URL the app opened and
+# whether the valve fired were invisible in the log the verdict is read from. 'page shown at the cap'
+# is dropped - the cap no longer lifts the cover, so that line cannot exist any more.
+grep -E 'pagepaint ms=|page painted ms=|shell ready ms=|data ready ms=|the page never spoke|platform splash is released|cover fade starts|splash held until|load url=|probe=page build|probe=shellReady|probe=shell signal|probe=drawShell' /tmp/cr-log.txt | sed 's/^/content-ready: /' || true
 CR_NUM() { grep -m1 -oE "$1" /tmp/cr-log.txt 2>/dev/null | grep -oE '[0-9]+' | head -1 || true; }
 # The cap the build actually runs, read from the build's own line rather than assumed by the gate.
 CR_CAPVAL=$(CR_NUM 'cap posted ms=[0-9]+ due ms=[0-9]+ cap=[0-9]+')
