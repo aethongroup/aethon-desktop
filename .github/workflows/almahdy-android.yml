@@ -406,30 +406,6 @@ jobs:
             sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
           ffprobe -version | head -1
 
-      # 2546 ms a frame is not a slow box, it is an unaccelerated one, and this says which kind.
-      # Run 48497479948 sampled at 2546 ms/frame and the run before it at 2525: the same number twice
-      # is a missing feature, not bad luck. The emulator's own log in that run says "Your GPU drivers
-      # may have a bug. Switching to software rendering" and names SwiftShader, so the GPU is the
-      # first suspect and KVM the second. Both are printed here, before the emulator starts, so a
-      # starved strip can be read as a fact about the machine rather than a guess about it.
-      - name: Prove how the emulator will be accelerated before it starts
-        shell: bash
-        run: |
-          set +e
-          echo "=== /dev/kvm"
-          ls -l /dev/kvm 2>&1 || echo "no /dev/kvm"
-          echo "=== who and what groups"
-          id
-          echo "=== cpu virtualisation flags (count of vmx or svm)"
-          grep -c -E '\b(vmx|svm)\b' /proc/cpuinfo 2>/dev/null || echo "none"
-          echo "=== emulator -accel-check"
-          EMU=$(ls "$ANDROID_HOME"/emulator/emulator 2>/dev/null | head -1)
-          if [ -n "$EMU" ]; then "$EMU" -version 2>&1 | head -2; "$EMU" -accel-check 2>&1 | head -5; else echo "no emulator binary under $ANDROID_HOME"; fi
-          echo "=== gpu drivers"
-          (command -v nvidia-smi >/dev/null && nvidia-smi -L) 2>&1 | head -3 || true
-          ls /dev/dri 2>&1 | head -5 || echo "no /dev/dri"
-          echo "=== end of the acceleration report"
-
       - name: Install, open and check it lands on the store on an emulator
         timeout-minutes: 30
         uses: ./.github/actions/android-emu

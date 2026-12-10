@@ -242,6 +242,16 @@ runs:
           echo "=== guest egl: $(adb shell getprop ro.hardware.egl | tr -d '\r')"
           echo "=== guest vulkan: $(adb shell getprop ro.hardware.vulkan | tr -d '\r')"
           echo "=== guest gles: $(adb shell getprop ro.opengles.version | tr -d '\r')"
+          # Whether the box can accelerate at all, read AFTER the Enable KVM step above and after
+          # boot, which is the only moment the answer means anything: the same check placed before
+          # that step on 10 Dec (run 48500550330) printed /dev/kvm as crw-rw---- root:kvm with the
+          # runner not in the kvm group, because the udev rule had not been applied yet, and it could
+          # not answer the question it was asked. A device node that exists is not a device node this
+          # user may open, and the second is what the emulator needs.
+          SDK_E="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "=== host kvm: $(ls -l /dev/kvm 2>&1 | head -1) | runner groups: $(id -nG) | vmx-or-svm lines in /proc/cpuinfo: $(grep -c -E '\b(vmx|svm)\b' /proc/cpuinfo 2>/dev/null || echo 0)"
+          echo "=== host accel-check: $("$SDK_E/emulator/emulator" -accel-check 2>&1 | head -3 | tr '\n' ' ')"
+          echo "=== host gpu nodes: $(ls /dev/dri 2>&1 | tr '\n' ' ')"
           # API 34 cannot hand a newly added window to an accessibility service (see the api-level input).
           # A gate that reads the screen through the service then reports the app as broken for a window
           # the image never gave it, which is what cost LUCID a morning on 9 December. This line puts that
