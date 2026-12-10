@@ -150,6 +150,28 @@ class NotUiWeTranslate(unittest.TestCase):
         sel = 'div:nth-of-type(8)#morePop>select:nth-of-type(1)#lsel>option:nth-of-type(1)'
         self.assertEqual(ac.data_elements(self.one(u'\u0627\u062a\u0628\u0639 \u0644\u063a\u0629', sel, 'option')), [])
 
+    def test_a_language_named_by_the_picker_in_latin_script_is_not_counted(self):
+        # Run 48495216100 counted 34 of the picker's own Latin-script names (Francais, Deutsch, Espanol)
+        # as untranslated UI while excluding the Arabic-script ones: the same element, two answers,
+        # decided by which script the language happens to be written in. Planted here so the rule cannot
+        # drift back to a script test.
+        sel = 'div:nth-of-type(8)#morePop>select:nth-of-type(1)#lsel>option:nth-of-type(8)'
+        got = ac.data_elements(self.one(u'Fran\u00e7ais', sel, 'option'))
+        self.assertEqual(len(got), 1)
+        self.assertIn('not by script', got[0][2])
+
+    def test_a_key_cap_is_not_counted(self):
+        # prism/desk-src/app/index.html:909 is the shortcuts panel; every key in it is a <kbd>. Space, Del,
+        # Ctrl and Alt are the same word on every keyboard in every language.
+        got = ac.data_elements(self.one(u'Ctrl', 'div:nth-of-type(9)#ab>table>tr:nth-of-type(4)>td:nth-of-type(1)>kbd:nth-of-type(1)', 'kbd'))
+        self.assertEqual(len(got), 1)
+        self.assertIn('key cap', got[0][2])
+
+    def test_the_label_next_to_a_key_cap_is_counted(self):
+        # The <kbd> is excluded by element; the description beside it is UI and must still be judged.
+        sel = 'div:nth-of-type(9)#ab>table>tr:nth-of-type(1)>td:nth-of-type(2)>span:nth-of-type(1)'
+        self.assertEqual(ac.data_elements(self.one(u'Play / Pause', sel, 'span')), [])
+
     def test_the_same_words_outside_those_elements_are_counted(self):
         self.assertEqual(ac.data_elements(self.one(u'\u0627\u0644\u0639\u0631\u0628\u064a\u0629',
                                                    'div:nth-of-type(2)#panel>button:nth-of-type(1)', 'button')), [])

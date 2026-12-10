@@ -294,9 +294,17 @@ def data_elements(prov):
 
       - a toast still on screen: the app telling the person what just happened, in the language it was
         set to when it fired, so it is not evidence about the page's current language
-      - a language picker option that names a language in its own script (#lsel options 3-7): every
-        picker does this and a person expects to see it. Option 1 is the picker's own label ("follow the
-        phone's language") and is NOT excluded - that one is UI, and untranslated UI is a defect.
+      - a language picker option (#lsel option 2 onwards, every one of them): a picker names each
+        language in its own script - Francais, Deutsch, Olelo Hawai'i - and that is the correct UI, not an
+        untranslated string. Excluded by element, never by script: excluding the Arabic-script ones while
+        counting the Latin-script ones is the same element treated two ways because of which script it
+        happens to be written in, and run 48495216100 counted 34 of the picker's Latin-script names as
+        untranslated UI that way. Option 1 is the picker's own label ("follow the phone's language") and is
+        NOT excluded - that one is UI, and untranslated UI is a defect.
+      - a key cap (any <kbd>): Space, Del, Ctrl, Alt are physical key labels, the same word on every
+        keyboard in every language, so they are not UI we translate. Excluded with the reason written down
+        rather than silently, and by element: the label next to a key cap ("Play / Pause") is UI and is
+        still counted.
 
     A template button inside #tpl is NOT excluded, and that was decided by reading the app rather than by
     how the names look: the ten text templates are built in at prism/desk-src/app/index.html, the TP array
@@ -312,8 +320,11 @@ def data_elements(prov):
             out.append((sel, x['t'], 'a toast still on screen, written when it fired'))
             continue
         m = PICKER_SELS.search(sel)
-        if m and 3 <= int(m.group(1)) <= 7:
-            out.append((sel, x['t'], 'a language named in its own script by the picker'))
+        if m and int(m.group(1)) >= 2:
+            out.append((sel, x['t'], 'a language named by the picker, by element and not by script'))
+            continue
+        if x.get('tag') == 'kbd':
+            out.append((sel, x['t'], 'a key cap: a physical key label, the same word on every keyboard'))
     return out
 
 
@@ -565,10 +576,26 @@ def write_painted(st, lines):
 
 def report_list(title, items, limit=40):
     print('%s: %d line(s)' % (title, len(items)))
-    for s in items[:limit]:
+    for s in (items if limit is None else items[:limit]):
         print('    %s' % s)
-    if len(items) > limit:
+    if limit is not None and len(items) > limit:
         print('    ... and %d more' % (len(items) - limit))
+
+
+def report_lines_by_element(title, items, prov):
+    """Every line, with the element that carries it.
+
+    A list that stops at forty and says "and 22 more" is a count with an unread tail: run 48495216100
+    printed 40 of 62 and the 22 nobody read were exactly the ones that would have said what the number was
+    made of.
+    """
+    where = {}
+    for x in prov or []:
+        where.setdefault(x['t'], x['sel'])
+    print('%s: %d line(s)' % (title, len(items)))
+    for s in items:
+        sel = where.get(s)
+        print('    %s' % s if sel is None else '    %s  <- %s' % (s, sel))
 
 
 def main():
@@ -704,8 +731,8 @@ def main():
           'neither, so the three do not add up to the surface')
     print('launch 1: the floors for a verdict are %d visible lines and %d %s-script text node(s)'
           % (VISIBLE_MIN, SCRIPT_MIN, script_name))
-    report_list('launch 1 still painted in English', eng)
-    report_list('launch 1 mixed, %s and English on the same line (reported, not failed)' % script_name, mixed)
+    report_lines_by_element('launch 1 still painted in English', eng, prov1)
+    report_lines_by_element('launch 1 mixed, %s and English on the same line (reported, not failed)' % script_name, mixed, prov1)
     if st.get('lang') != EXPECT_LANG or st.get('dir') != expected_dir(EXPECT_LANG):
         fails.append('the device language was not taken: expected lang=%s dir=%s, got lang=%s dir=%s navLangs=%s'
                      % (EXPECT_LANG, expected_dir(EXPECT_LANG), st.get('lang'), st.get('dir'), st.get('navLangs')))
