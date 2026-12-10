@@ -69,11 +69,19 @@ PY
   echo "  $1: $n labelled node(s), $ar Arabic character(s) in them"
 }
 
-wait_drawn(){ # wait_drawn <tag> [looks]
-  local tag=$1 looks=${2:-6} i=1 n=0
+wait_drawn(){ # wait_drawn <tag> <pkg> [looks]
+  local tag=$1 pkg=$2 looks=${3:-6} i=1 n=0
   while [ "$i" -le "$looks" ]; do
     dump "$tag"
     n=$(grep -c . "$OUT/$tag.txt" 2>/dev/null || echo 0)
+    # A dump is only about this app if the focused window belongs to it. On 10 Dec the English LUCID dump
+    # came back holding PRISM's labels while the frame beside it was LUCID's own screen: uiautomator answered
+    # for the window that still had focus, and a walk that proved a shot against that dump would keep a
+    # picture of one app under another app's name.
+    if ! head -1 "$OUT/$tag.txt" | grep -q "$pkg"; then
+      echo "    look $i of $looks: the focused window is not $pkg - $(head -1 "$OUT/$tag.txt" | sed 's/^ *//' | cut -c1-120)"
+      sleep 3; i=$((i+1)); continue
+    fi
     [ "$n" -ge 4 ] && return 0
     sleep 3; i=$((i+1))
   done
@@ -144,7 +152,7 @@ while IFS='|' read -r app pkg tag asset sha <&3; do
   adb shell pm list packages "$pkg" 2>/dev/null | grep -q "$pkg" || { echo "--- $app: not installed, skipped"; continue; }
   echo "--- $app"
   launch "$pkg"
-  if wait_drawn "en-$app-launch"; then echo "  drew"; else echo "  the page never drew in 6 looks over 18 s"; fi
+  if wait_drawn "en-$app-launch" "$pkg"; then echo "  drew"; else echo "  the page never drew in 6 looks over 18 s"; fi
   shot "en-$app-launch"
   echo "  focus: $(head -1 "$OUT/en-$app-launch.txt" | sed 's/^ *//')"
   echo "  labels: $(tail -n +2 "$OUT/en-$app-launch.txt" | tr '\n' '|' | cut -c1-500)"
@@ -157,7 +165,7 @@ while IFS='|' read -r app pkg tag asset sha <&3; do
   adb shell pm list packages "$pkg" 2>/dev/null | grep -q "$pkg" || continue
   echo "--- $app"
   launch "$pkg"
-  wait_drawn "ar-$app-launch" || echo "  the page never drew in 6 looks over 18 s"
+  wait_drawn "ar-$app-launch" "$pkg" || echo "  the page never drew in 6 looks over 18 s"
   shot "ar-$app-launch"
   echo "  labels: $(tail -n +2 "$OUT/ar-$app-launch.txt" | tr '\n' '|' | cut -c1-500)"
 done 3< "$MANIFEST"
