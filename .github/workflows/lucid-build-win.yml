@@ -1,4 +1,7 @@
 name: LUCID desktop build and publish - windows
+# The shell ships inside the payload. This workflow checks out main and then asserts every shell file it
+# packages against the payload manifest, so a change to lucid-desk-src that is on main and not in the
+# payload is not in the app - cut a payload first, then build from it.
 # PARAMETERISED: this file carries no payload numbers. The payload tag is an input, and every
 # hash it checks comes from lucid-payload-manifest.json inside that payload release at run time, so
 # a new payload needs no new workflow and a wrong-payload build fails instead of shipping.

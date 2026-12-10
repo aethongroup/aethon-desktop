@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# A CHANGE TO lucid-desk-src IS NOT LIVE UNTIL A PAYLOAD IS CUT. This build checks out main, and it
+# still asserts every shell file it packages against the payload manifest - so a fix that is on main
+# and not in the payload is not in the app. It failed that way three times on 10 December: the row was
+# right, the app it measured was old. Cut a payload, then build. The assertion is deliberate; do not
+# relax it, read it.
 set -e
 # Every value read out of a JSON file on a Windows runner ends its line with CRLF, and a path, a tag or a
 # hash with a trailing carriage return is not that path, tag or hash: a check that compared one read that
