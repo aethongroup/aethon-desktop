@@ -446,7 +446,16 @@ jobs:
           # also quarantined a timing row. Without it the streak is unknown and the row goes red.
           GH_TOKEN: ${{ github.token }}
         with:
-          script: ALMAHDY_FAST=${{ inputs.fast }} ALMAHDY_ANIM_SCALES=${{ inputs.anim_scales }} GATE_ONLY=${{ inputs.gate_only }} bash almahdy-android-src/gate/run.sh
+          # Software rasterization is the whole cost on these runners: lavapipe, llvmpipe and SwiftShader
+          # draw every frame on the CPU because there is no GPU device, and that cost scales with pixels.
+          # So the strip is captured at 720x1480 at 320 dpi instead of the session's 1080x2220 at 480:
+          # 1.07M pixels instead of 2.40M, and 360x740 dp either way, so the page lays out exactly as it
+          # does on the phone. This is capture.sh's own CAPTURE_SIZE input, already used by the Android 11
+          # leg at 540x960, and it restores the session size when it exits and records the density the
+          # frames were taken at, so the strip's dp maths reads the density it was given. Every row that
+          # tests behaviour (insets, keyboard, back button, camera, the icon) runs at the session's own
+          # size and is untouched. Run 48497479948 sampled at 2546 ms/frame at 1080x2220.
+          script: ALMAHDY_FAST=${{ inputs.fast }} ALMAHDY_ANIM_SCALES=${{ inputs.anim_scales }} GATE_ONLY=${{ inputs.gate_only }} CAPTURE_SIZE=720x1480 CAPTURE_DENSITY=320 bash almahdy-android-src/gate/run.sh
           audio: ${{ inputs.emu_audio }}
           gpu: ${{ inputs.emu_gpu }}
           # RAM goes through the action's own memory input, never through the extras. The action
