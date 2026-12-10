@@ -22,8 +22,12 @@ CAPTURE_SIZE=${CAPTURE_SIZE:-540x960}
 CAPTURE_DENSITY=${CAPTURE_DENSITY:-240}
 HERE=$(cd "$(dirname "$0")" && pwd)
 FAILS=0
+UNMEAS=0
 fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
-unmeasured() { echo "NOT MEASURED: $1"; FAILS=$((FAILS+1)); }
+# A check that could not be measured is not a failure of the app, so it is counted apart and leaves as 3.
+# While both shared one counter, this gate ended every unmeasured run with "RESULT: N check(s) failed",
+# exit 1 - the same sentence for "the opening is wrong" and "nothing was measured".
+unmeasured() { echo "NOT MEASURED: $1"; UNMEAS=$((UNMEAS+1)); }
 note() { echo "  $*"; }
 mkdir -p ev
 
@@ -218,6 +222,7 @@ else
 fi
 
 echo "=== summary"
-echo "  failures: $FAILS, frames: $(ls ev/f*.png 2>/dev/null | wc -l | tr -d ' ')"
-if [ "$FAILS" -gt 0 ]; then echo "RESULT: $FAILS check(s) failed or could not be measured"; exit 1; fi
+echo "  failures: $FAILS, not measured: $UNMEAS, frames: $(ls ev/f*.png 2>/dev/null | wc -l | tr -d ' ')"
+if [ "$FAILS" -gt 0 ]; then echo "RESULT: $FAILS check(s) failed"; exit 1; fi
+if [ "$UNMEAS" -gt 0 ]; then echo "RESULT: COULD-NOT-RUN - $UNMEAS check(s) could not be measured, so nothing is claimed about the opening"; exit 3; fi
 echo "RESULT: the opening is one screen"
