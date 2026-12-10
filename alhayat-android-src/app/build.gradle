@@ -1,0 +1,70 @@
+plugins {
+    id 'com.android.application'
+}
+
+/* Firebase is wired but not switched on: google-services.json is not in the repo yet, and a
+   build that needs a file nobody has is a build that goes red for everyone else. The moment the
+   real file lands next to this one, the plugin applies, the push classes are compiled in and the
+   dependency resolves. Nothing else has to change. */
+def firebaseConfig = file('google-services.json')
+def hasFirebase = firebaseConfig.exists()
+if (hasFirebase) { apply plugin: 'com.google.gms.google-services' }
+
+android {
+    namespace 'com.datum.alhayat'
+    compileSdk 33
+
+    defaultConfig {
+        applicationId 'com.datum.alhayat'
+        minSdk 21
+        targetSdk 33
+        // Stamped by the publish run, with the values the last published build carried as the
+        // fallback so a local build still produces something a phone will take. The run refuses
+        // to publish unless the APK's own identity names the same version it asked for.
+        versionCode (System.getenv('AH_VERSION_CODE') ?: '16').toInteger()
+        versionName (System.getenv('AH_VERSION_NAME') ?: '2.5')
+    }
+
+    // The signing identity is for life: Android only installs an update over itself with the same
+    // key. It comes from the environment, never from this file - the password used to sit here in
+    // plain text, which is a credential in a public repository. AH_KEYSTORE_PATH is decoded from
+    // AH_KEYSTORE_B64 by the publish run; a local build points it at its own copy.
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('AH_KEYSTORE_PATH') ?: '../keystore/ah.keystore')
+            storePassword (System.getenv('AH_KEYSTORE_PASSWORD') ?: '')
+            keyAlias (System.getenv('AH_KEY_ALIAS') ?: 'alhayat')
+            keyPassword (System.getenv('AH_KEY_PASSWORD') ?: System.getenv('AH_KEYSTORE_PASSWORD') ?: '')
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    /* the page is one file and the icons are cut by ../../icons/wire_center.py; both are copied
+       into assets and res by build-apk.sh before Gradle runs, so nothing here is generated */
+    androidResources {
+        noCompress 'html'
+    }
+
+    sourceSets {
+        main {
+            if (hasFirebase) java.srcDirs += 'src/firebase/java'
+        }
+    }
+}
+
+dependencies {
+    if (hasFirebase) {
+        implementation 'com.google.firebase:firebase-messaging:24.1.2'
+    }
+}
