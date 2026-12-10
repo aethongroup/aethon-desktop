@@ -617,8 +617,9 @@ jobs:
               --title "EON Android $VERSION" --notes "EON for Android, carrying the bundled web app $(cat /tmp/webver.txt | sed -E "s/VER=.//;s/.$//")."
           fi
           if [ "${SKIP_UPLOAD:-0}" != "1" ]; then
-            gh release upload "$TAG" EON-Android-$VERSION.apk EON-Android-$VERSION.sha256 \
-              --repo ${{ github.repository }}
+            # Through the publisher, so the identical-bytes/different-bytes rule is one copy of the
+            # rule rather than a local check above and a bare upload here.
+            bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" EON-Android-$VERSION.apk EON-Android-$VERSION.sha256
           fi
           # What the release actually carries, read back out of the published asset.
           # A build that reports green while installing as another version is the
