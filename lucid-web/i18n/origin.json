@@ -23,22 +23,42 @@
   "haw-US": {
    "strings_asked": 232,
    "translated": 0,
-   "reason": "the worker returns model_error 8006 \"Invalid data for language\" for this language, so it cannot be produced by this route at all"
+   "reason": "the worker returns model_error 8006 \"Invalid data for language\" for this language, so it cannot be produced by this route at all",
+   "routes_tried": {
+    "m2m100 (@cf/meta/m2m100-1.2b, POST /translate)": "model_error 8006, invalid data for language, on every string: that model has no such language",
+    "instruct by language name (POST /translate-instruct)": "the model accepts the name but the worker's own back-translation gate rejects most of it: 0 of 10 strings passed on a probe of 10, 8 of the 10 were rejected as phonetic transcription rather than Hawaiian text"
+   },
+   "reading": "Neither route yields a pack. A pass rate of 2 in 10 is not a language pack, and Hawaiian passes nothing. The NLLB-200 family is the usual candidate for these four codes, but this worker exposes no NLLB route (its /health lists m2m100 plus three instruct models) and the provider catalog page could not be read from here, so that remains unverified rather than established."
   },
   "ny-MW": {
    "strings_asked": 232,
    "translated": 0,
-   "reason": "the worker returns model_error 8006 \"Invalid data for language\" for this language, so it cannot be produced by this route at all"
+   "reason": "the worker returns model_error 8006 \"Invalid data for language\" for this language, so it cannot be produced by this route at all",
+   "routes_tried": {
+    "m2m100 (@cf/meta/m2m100-1.2b, POST /translate)": "model_error 8006, invalid data for language, on every string: that model has no such language",
+    "instruct by language name (POST /translate-instruct)": "the model accepts the name but the worker's own back-translation gate rejects most of it: 2 of 10 strings passed on a probe of 10, 8 of the 10 were rejected because the back-translation drifted"
+   },
+   "reading": "Neither route yields a pack. A pass rate of 2 in 10 is not a language pack, and Hawaiian passes nothing. The NLLB-200 family is the usual candidate for these four codes, but this worker exposes no NLLB route (its /health lists m2m100 plus three instruct models) and the provider catalog page could not be read from here, so that remains unverified rather than established."
   },
   "sm-WS": {
    "strings_asked": 232,
    "translated": 0,
-   "reason": "the worker returns model_error 8006 \"Invalid data for language\" for this language, so it cannot be produced by this route at all"
+   "reason": "the worker returns model_error 8006 \"Invalid data for language\" for this language, so it cannot be produced by this route at all",
+   "routes_tried": {
+    "m2m100 (@cf/meta/m2m100-1.2b, POST /translate)": "model_error 8006, invalid data for language, on every string: that model has no such language",
+    "instruct by language name (POST /translate-instruct)": "the model accepts the name but the worker's own back-translation gate rejects most of it: 2 of 10 strings passed on a probe of 10, 8 of the 10 were rejected because the back-translation drifted"
+   },
+   "reading": "Neither route yields a pack. A pass rate of 2 in 10 is not a language pack, and Hawaiian passes nothing. The NLLB-200 family is the usual candidate for these four codes, but this worker exposes no NLLB route (its /health lists m2m100 plus three instruct models) and the provider catalog page could not be read from here, so that remains unverified rather than established."
   },
   "sn-ZW": {
    "strings_asked": 232,
    "translated": 0,
-   "reason": "the worker returns model_error 8006 \"Invalid data for language\" for this language, so it cannot be produced by this route at all"
+   "reason": "the worker returns model_error 8006 \"Invalid data for language\" for this language, so it cannot be produced by this route at all",
+   "routes_tried": {
+    "m2m100 (@cf/meta/m2m100-1.2b, POST /translate)": "model_error 8006, invalid data for language, on every string: that model has no such language",
+    "instruct by language name (POST /translate-instruct)": "the model accepts the name but the worker's own back-translation gate rejects most of it: 2 of 10 strings passed on a probe of 10, 8 of the 10 were rejected because the back-translation drifted"
+   },
+   "reading": "Neither route yields a pack. A pass rate of 2 in 10 is not a language pack, and Hawaiian passes nothing. The NLLB-200 family is the usual candidate for these four codes, but this worker exposes no NLLB route (its /health lists m2m100 plus three instruct models) and the provider catalog page could not be read from here, so that remains unverified rather than established."
   }
  }
 }
