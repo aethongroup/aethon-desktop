@@ -93,7 +93,7 @@ it, the path is an input on both sides and gets the same proof as any other inpu
 An allowlist, a skip or an exemption is the wrong answer by default. A rule that flags a correct gate is
 fixed by fixing the rule or the gate, not by teaching the rule to ignore it.
 
-## 6. An assertion names the read that establishes its premise
+## 7. An assertion names the read that establishes its premise
 
 Every assertion rests on a fact about the world: the task had finished, the screen was taken away, the
 window in front was the app's. If the row did not read that fact, it is guessing, and a guess that goes
@@ -123,3 +123,23 @@ Two corollaries, both learned the hard way:
 - **The app's own words beat the gate's inference.** When the product decides something and logs why, the
   row prints that line beside its own read. A wrong decision and a right decision that read the screen
   wrongly are different fixes, and the gate cannot tell them apart from the screen alone.
+
+## 8. Match the row's value, not the label
+
+A check that greps the screen for the sentence denying a thing fires on the apology printed beside it. The
+phrase that means "no permission dialog is showing" is also the phrase in the log line that says one was
+dismissed, and in the help text of the panel that offers it. Match a label's first occurrence anywhere in a
+dump and the gate is reading the app's vocabulary instead of its state.
+
+So the assertion reads the row it means: the label and the value together, on one line, with the bounds the
+row reports - "battery 87%, 4.2V, 12C", not the word "battery" somewhere on the screen. A row that prints
+its value and its bounds can be judged; a label found loose in a tree cannot.
+
+## 9. A note goes inside the branch that passed
+
+A note printed after an assertion, outside the branch that decided it, runs whatever the assertion found.
+The failing branch prints its red, nothing exits, and one line later the gate prints "no ANR" or "screen
+clear" beside its own contradiction. A reader sees the reassurance last and believes it.
+
+So the passing note lives inside the branch that passed, and the failing branch ends the row. Where a row
+must continue after a failure, it continues without printing anything a reader could take as a pass.
