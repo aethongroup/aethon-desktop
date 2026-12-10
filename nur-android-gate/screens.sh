@@ -118,6 +118,11 @@ for n in root.iter('node'):
         m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds') or '')
         if not m: continue
         x1, y1, x2, y2 = map(int, m.groups())
+        # A node with no area is not a control a person can hit, and its centre is a corner of the screen.
+        # The Nur gate learned this on 10 Dec by tapping one at 0,0 and reporting a press that never
+        # happened; the same floor belongs here, where a tap is the only way the walk moves.
+        if (x2 - x1) * (y2 - y1) < 24 * 24:
+            continue
         cand = ((x1 + x2) // 2, (y1 + y2) // 2)
         if best is None or cand[1] < best[1]:
             best = cand

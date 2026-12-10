@@ -212,7 +212,12 @@ if [ -z "$AUDIO" ]; then
     # fine. A person closes that panel and looks again; so does the drive, and it says what it closed.
     OVER=$(python3 nur-android-src/gate/screen.py --dismiss ev/audio-home.xml 2>/dev/null)
     if [ -n "$OVER" ]; then
-      set -- $OVER; echo "    closing what is over the page at $1,$2 (\"${3:-no label}\")"; adb shell input tap "$1" "$2"; sleep 3
+      set -- $OVER
+      if [ "${1:-0}" = "0" ] || [ "${2:-0}" = "0" ]; then
+        echo "    no dismiss control: the chooser returned ${1},${2} (\"${3:-no label}\"); the corner of the screen is not a tap, so nothing was tapped"
+      else
+        echo "    closing what is over the page at $1,$2 (\"${3:-no label}\")"; adb shell input tap "$1" "$2"; sleep 3
+      fi
       dump_page ev/audio-home.xml || true
       N=$(sig ev/audio-home.xml | sed -n 's/^n=\([0-9]*\).*/\1/p'); N=${N:-0}
     fi
@@ -222,7 +227,12 @@ if [ -z "$AUDIO" ]; then
     sleep 4
   done
   if [ -n "$CARD" ]; then
-    set -- $CARD; echo "    opening the card at $1,$2 (\"${3:-no label}\")"; adb shell input tap "$1" "$2"; sleep 5
+    set -- $CARD
+    if [ "${1:-0}" = "0" ] || [ "${2:-0}" = "0" ]; then
+      echo "    no card tap: the chooser returned ${1},${2} (\"${3:-no label}\"); the corner of the screen is not a tap, so nothing was tapped"
+    else
+      echo "    opening the card at $1,$2 (\"${3:-no label}\")"; adb shell input tap "$1" "$2"; sleep 5
+    fi
     dump_ui ev/audio-story.xml
     PLAY=$(python3 nur-android-src/gate/screen.py --play ev/audio-story.xml 2>/dev/null)
     if [ -n "$PLAY" ]; then
