@@ -152,6 +152,13 @@ jobs:
         run: |
           set -euo pipefail
           U=https://aethon-dl.aethongroup.workers.dev
+          # The one product with no published build: its prerelease must stay unreachable from /latest,
+          # including through the last-known-good cache (10 Dec, x-dl-stale: 1 served orion-sim 0.3.4).
+          sim=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$U/latest/orion-sim/windows" || echo "000 ")
+          case "$sim" in
+            302*orion-sim-v*) echo "FAIL /latest/orion-sim/windows still serves the prerelease: $sim"; exit 1 ;;
+            *) echo "ok   /latest/orion-sim/windows refuses the prerelease ($sim)" ;;
+          esac
           echo "== the route an existing install asks (the in-app updater's own URL)"
           curl -sS "$U/version/sentrix/android?refresh=1" -o /tmp/v-sentrix.json
           cat /tmp/v-sentrix.json; echo

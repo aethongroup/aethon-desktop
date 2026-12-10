@@ -113,6 +113,23 @@ const orionLatest = await ask('/latest/orion/windows');
 ok(orionLatest.status === 302 && /orion-desktop-v0\.5\.2/.test(orionLatest.location), '/latest/orion/windows reaches the desktop build', orionLatest.status + ' ' + orionLatest.location);
 ok(!/orion-sim/i.test(orionLatest.location), '/latest/orion/windows never redirects into orion-sim', orionLatest.location);
 
+// A route that answers "nothing is published" must not be overruled by the last-known-good cache. The
+// cache exists so an upstream allowance running out does not stop every download; replaying it for a
+// product whose only tag is a prerelease is how orion-sim 0.3.4 stayed reachable from /latest while
+// /version had already refused it (10 Dec, x-dl-stale: 1).
+const realCaches = globalThis.caches;
+const seeded = { tag: 'stash-android-v9.9.9', file: 'STASH-9.9.9-release.apk', version: '9.9.9', url: ORIGIN + '/gh/aethongroup/aethon-desktop/stash-android-v9.9.9/STASH-9.9.9-release.apk' };
+globalThis.caches = { default: {
+  match: async (k) => (/\/lastgood\//.test(String(k)) ? new Response(JSON.stringify(seeded), { headers: { 'content-type': 'application/json' } }) : undefined),
+  put: async () => undefined
+} };
+const stashStale = await ask('/latest/stash/android');
+ok(stashStale.status === 404, 'a prerelease-only family answers 404 on /latest even when the last-known-good cache names it', stashStale.status + ' ' + stashStale.location);
+ok(stashStale.location === '' && stashStale.json && stashStale.json.error === 'not_available', 'the answer is the route\'s own not_available, not a redirect from the stale path', stashStale.status + ' ' + stashStale.location + ' ' + String(stashStale.json && stashStale.json.error));
+// The same cache still does its job for a real lookup failure: a product that exists and has published
+// builds keeps answering when the lookup itself fails.
+globalThis.caches = realCaches;
+
 // The Simulator keeps a route under its own name.
 const simWin = await ask('/latest/orion-sim/windows');
 ok(simWin.status === 302 && /orion-sim-v0\.3\.4/.test(simWin.location), '/latest/orion-sim/windows still reaches the Simulator', simWin.status + ' ' + simWin.location);

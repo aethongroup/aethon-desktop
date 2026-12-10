@@ -1054,6 +1054,18 @@ async function handle(request, env) {
       var resolved = await describe(product2, os2, env, origin, refresh);
       if (resolved.status !== 200) {
         // A failed lookup must not break an install: redirect to the last answer that was complete.
+        //
+        // A route that answered "nothing is published" is not a failed lookup, and replaying the last
+        // complete answer there is how a build the route refuses stays reachable: on 2026-12-10 the tag
+        // fallback started refusing prereleases, /version/orion-sim/windows answered 404 not_available,
+        // and /latest/orion-sim/windows kept handing out orion-sim-v0.3.4 from this cache with
+        // x-dl-stale: 1. The cache is for an allowance running out, not for overruling the answer.
+        var whyText = await resolved.text();
+        var whyCode = null;
+        try { whyCode = JSON.parse(whyText).error || null; } catch (e) { whyCode = null; }
+        if (whyCode && /^(not_available|no_release|no_asset|no_hash|unknown_product|unknown_os|os_required)$/.test(whyCode)) {
+          return new Response(whyText, { status: resolved.status, headers: resolved.headers });
+        }
         var latestLast = await readLastGood("os", product2 + "/" + os2);
         if (latestLast && latestLast.url) {
           // The same one-hop rule on the stale path. The stored answer carries tag and file but not

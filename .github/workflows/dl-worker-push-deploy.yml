@@ -190,6 +190,13 @@ jobs:
           sys.exit(1 if bad else 0)
           PY
 
+          # The one product with no published build: its prerelease must stay unreachable from /latest,
+          # including through the last-known-good cache (10 Dec, x-dl-stale: 1 served orion-sim 0.3.4).
+          sim=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$U/latest/orion-sim/windows" || echo "000 ")
+          case "$sim" in
+            302*orion-sim-v*) fail "FAIL /latest/orion-sim/windows still serves the prerelease: $sim" ;;
+            *) echo "ok   /latest/orion-sim/windows refuses the prerelease ($sim)" ;;
+          esac
           v=$(curl -sS --max-time 25 "$U/version/sentrix/android?refresh=1" || echo '')
           if printf '%s' "$v" | grep -q '"version"'; then
             echo "ok   /version/sentrix/android answers $(printf '%s' "$v" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("version"), d.get("file"))')"
