@@ -70,14 +70,18 @@ jobs:
           npm install --no-audit --no-fund
           npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never \
             -c.nsis.oneClick=false -c.nsis.allowToChangeInstallationDirectory=true \
-            -c.directories.output=/tmp/cross/dist 2>&1 | tail -30
-          ls -l /tmp/cross/dist/*.exe
+            -c.directories.output="$RUNNER_TEMP/cross/dist" 2>&1 | tail -30
+          ls -l "$RUNNER_TEMP/cross/dist"/*.exe
 
       - name: Install, launch and remove it N times, and count
         shell: pwsh
         run: |
           $n = [int]'${{ inputs.repeat }}'
-          $exe = Get-ChildItem /tmp/cross/dist -Filter *.exe | Select-Object -First 1
+          # The build runs in bash and the count runs in pwsh, and they do not agree on what /tmp means:
+          # the first attempt built into bash's /tmp and then looked for D:\tmp\cross\dist. RUNNER_TEMP
+          # is one real directory both shells resolve the same way.
+          $dist = Join-Path $env:RUNNER_TEMP 'cross\dist'
+          $exe = Get-ChildItem $dist -Filter *.exe | Select-Object -First 1
           if (-not $exe) { Write-Host "NO INSTALLER: the cross build produced no exe"; exit 1 }
           Write-Host "installer: $($exe.FullName) $($exe.Length) bytes (EON app, LUCID script shape)"
           Write-Host "sha256 $((Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower())"
