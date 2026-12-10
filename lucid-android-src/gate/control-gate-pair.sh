@@ -252,7 +252,11 @@ LEGS="gate=${GATE_STATE}(known-good: the control passed it) panel=${PANEL_STATE}
 if [ "$PANEL_KNOWN_GOOD" = no ]; then
   LEGS="$LEGS(no known-good in this run: the control failed it, so it is excluded from the comparison)"
 fi
-IDENT="sdk=$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') control_exit=$CONTROL_EXIT build_exit=$BUILD_EXIT panel_control_exit=$MIDCTL_EXIT panel_build_exit=$MID_EXIT"
+# Which gate judged this build, not only which build: the gate changes too, and a verdict that names the
+# build's commit but not its own cannot be compared with a later run. Read from the checkout this run is on;
+# a tree without git says unknown rather than a plausible-looking sha.
+GATE_COMMIT=$(git -C "$(dirname "$0")" rev-parse --short HEAD 2>/dev/null || echo unknown)
+IDENT="gate_commit=${GATE_COMMIT} sdk=$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') control_exit=$CONTROL_EXIT build_exit=$BUILD_EXIT panel_control_exit=$MIDCTL_EXIT panel_build_exit=$MID_EXIT"
 
 echo
 if [ "$GATE_STATE" = could_not_run ]; then
