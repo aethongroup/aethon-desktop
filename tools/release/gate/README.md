@@ -245,3 +245,42 @@ alternative is a reader who finds the arithmetic impossible and stops trusting e
 The test is one a reader can run without the source: take the numbers on the row, add and subtract them,
 and see whether the result could be true. If it could not, the row is wrong even when every individual
 number is right.
+
+## 13. A gate that overstates is not the safe gate
+
+Every rule above is about a gate that says nothing, or says a thing it did not measure. The other failure
+costs the same and is harder to notice, because it looks like diligence: a gate that reports a defect that
+is not there. Run 48495216100 of the PRISM Arabic gate reported "62 visible line(s) are still painted in
+English while the page is in ar" on a page that had none. Run 48496616184, same APK, same release tag, same
+device locale, reported 0. The only thing that changed between them was how the gate decided what not to
+count.
+
+The 62 were made of two kinds of text, and both were the correct UI:
+
+  - the shortcuts panel's key caps - Space, S, Del, Ctrl, Z, Y, Alt, the arrows, brackets, M, L, ?
+    (`prism/desk-src/app/index.html:909`, every key a `<kbd>`). A key label is the same word on every
+    keyboard in every language; it is not a string we translate.
+  - the language picker's own names - English, Afrikaans, Francais, Deutsch, Espanol, ʻŌlelo Hawaiʻi and
+    the rest of `#lsel`. A picker names each language in that language. That is what a picker is for.
+
+The picker was half-excluded, which is the actual defect: its Arabic-script options (`العربية`, `اردو`,
+`پښتو`, `سنڌي`, `فارسی`) were left out and its Latin-script names were counted. The same element got two
+answers because of which script the language happened to be written in, and that one asymmetry inflated the
+row by 34 lines on its own.
+
+So: an exclusion is decided by the element that carries the text, never by the words and never by the
+script they are written in. `#lsel>option` is a picker name whether it reads `Deutsch` or `العربية`; a
+`<kbd>` is a key cap whether it reads `Alt` or `⌥`. Everything that is left out prints its element and its
+reason in the run, so a reader can disagree with the exclusion instead of taking the number on trust. And a
+list the verdict rests on prints every member: 40 lines and "... and 22 more" is a count with an unread
+tail, and the tail is exactly where the answer to "what is this number made of" lives.
+
+Why this is not the safe direction to err in. A silent gate gets caught: the release goes out broken and
+someone traces it back. An overstating gate is caught too, but only after it has spent people's time, and
+every time it is believed it teaches the person reading it to discount the row - which is the same end
+state as the silent gate, arrived at more slowly. 62 lines of untranslated UI that did not exist were
+carried in a report, repeated, and acted on before anyone counted the list.
+
+The self-test for an exclusion is the planted one: put the wrong rule back and watch the test go red. The
+picker rule is held by a test that feeds it a Latin-script name and expects it left out; with the old
+3-7 rule in place that test fails with 0 != 1, which is how the asymmetry was found.
