@@ -115,6 +115,8 @@ jobs:
           mkdir -p ev && cp -r evidence/* ev/ 2>/dev/null || true
           git add ev
           git commit -m "installer evidence" || exit 0
+          # Shared on purpose: installer-evidenceN is one installer sequence written by six gates,
+          # read as a whole. Slot 3 is this gate's; the branch is not this gate's alone.
           git push -f origin installer-evidence3-${{ matrix.p }}
   linux:
     strategy:
