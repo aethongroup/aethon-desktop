@@ -85,6 +85,13 @@ Two cases, both green gates that proved nothing, both found by converting them o
   install line that failed had its status taken by `| tee`, so a failed update matched the old build's own
   row and the step went green. Match the row the step wrote, in the file the step wrote it to.
 
+The argument for the whole conversion, in one pair, from lucid-v50-runtime on 2026-12-10. With a stub adb
+that fails the install, the script built out of that block exits 1 after a single adb call. The block
+itself, run the way the runner runs it - one `sh -c` per line - ran all eleven of its adb calls: cleared
+logcat, launched with monkey, took two screenshots, pulled a uiautomator dump, and finished by printing
+"no fatal exception". A gate that never installed the app does not produce a weak result; it produces a
+confident false one, and that is worse than a red.
+
 ## 4. Every dump is bounded, and says so
 
 `uiautomator dump` waits for the window to go idle before it writes. A screen that updates itself - a
