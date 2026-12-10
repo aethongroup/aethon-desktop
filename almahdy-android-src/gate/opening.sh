@@ -8,6 +8,9 @@
 # the system before onCreate - is never exercised there. This gate runs on
 # API 30 and photographs the cold start, so "the starting window is the
 # drawable" is a picture rather than a claim.
+# The exit codes come from one file, not from bare numbers written here.
+. "$(dirname "$0")/../../tools/ci/gate-codes.sh" || { echo "FAIL: no gate-codes.sh, so this gate cannot report a verdict"; exit 1; }
+gate_codes_loaded || exit 1
 set -u
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
@@ -261,18 +264,24 @@ if [ "$SAFE_RC" = "1" ]; then
   SAFE_BAD=1
 fi
 if [ "$SAFE_RC" = "3" ]; then
-  if [ "${SAFEAREA_REQUIRED:-0}" = "1" ]; then
-    echo "NOT MEASURED: this gate requires a safe-area measurement and the app reported nothing to measure" | tee -a "$EV/verdict.txt"
-    SAFE_NM=1
+  # A run that did not measure the safe area has not established that the layout is clean under a
+  # notch, so it cannot report a pass. The old branch printed "it is not a pass" and then fell through
+  # to exit 0, which is the same lie in quieter words. It is COULD-NOT-MEASURE now. A caller that
+  # genuinely does not need the safe area in its claim opts out explicitly with SAFEAREA_NOT_REQUIRED=1
+  # and owns that sentence; nothing is silent by default. SAFEAREA_REQUIRED=1 is still honoured for the
+  # callers that already set it.
+  if [ "${SAFEAREA_NOT_REQUIRED:-0}" = "1" ]; then
+    echo "NOT CLAIMED BY CHOICE: the caller set SAFEAREA_NOT_REQUIRED=1, so this gate's pass covers the opening only" | tee -a "$EV/verdict.txt"
   else
-    echo "NOTE: the safe area could not be measured on this run; it is not a pass" | tee -a "$EV/verdict.txt"
+    echo "COULD-NOT-RUN: the safe area was not measured, so this run cannot say the layout is clean under a notch" | tee -a "$EV/verdict.txt"
+    SAFE_NM=1
   fi
 fi
 
-[ "$PAINT_BAD" = "0" ] || exit 1
-[ "$FRAME_RC" != "1" ] || exit 1
-[ "$SAFE_BAD" = "0" ] || exit 1
-[ "$PAINT_NM" = "0" ] || exit 3
-[ "$FRAME_RC" != "3" ] || exit 3
-[ "$SAFE_NM" = "0" ] || exit 3
-exit 0
+[ "$PAINT_BAD" = "0" ] || exit "$GATE_FAIL"
+[ "$FRAME_RC" != "1" ] || exit "$GATE_FAIL"
+[ "$SAFE_BAD" = "0" ] || exit "$GATE_FAIL"
+[ "$PAINT_NM" = "0" ] || exit "$GATE_COULD_NOT_MEASURE"
+[ "$FRAME_RC" != "3" ] || exit "$GATE_COULD_NOT_MEASURE"
+[ "$SAFE_NM" = "0" ] || exit "$GATE_COULD_NOT_MEASURE"
+exit "$GATE_PASS"
