@@ -13,7 +13,7 @@ const startDatumSignIn = () => {
   const go = () => { if (window.DATUM_OAUTH) window.DATUM_OAUTH.start(location.pathname + location.search + location.hash); };
   if (window.DATUM_OAUTH) return go();
   const s = document.createElement('script');
-  s.src = 'https://datumhq.pages.dev/datum-oauth.v1.js?v=3160eb25';
+  s.src = 'https://datumhq.pages.dev/datum-oauth.v1.js?v=b627e044';
   s.onload = go;
   document.head.appendChild(s);
 };
