@@ -27,26 +27,28 @@ shot() { adb exec-out screencap -p > "ev/$1.png" 2>/dev/null; note "shot ev/$1.p
 # for a frame that is not the splash and that holds still, and says how long that took.
 # The test is a byte comparison against the frame taken at the commit, not a judgement about what
 # the screen looks like: two consecutive identical frames that differ from the splash frame.
-settle_shot() { # $1 name, $2 timeout seconds
-  local name="$1" limit="${2:-60}" base="" prev="" cur="" waited=0 stable=0
+settle_shot() { # $1 name, $2 timeout seconds -> writes elapsed ms since the call to /tmp/$name.ms
+  local name="$1" limit="${2:-60}" base="" prev="" cur="" t0 t1 waited=0 stable=0
   adb exec-out screencap -p > /tmp/splash-frame.png 2>/dev/null || true
   base=$(sha256sum /tmp/splash-frame.png 2>/dev/null | cut -d' ' -f1)
   note "frame at the commit: $(stat -c%s /tmp/splash-frame.png 2>/dev/null || echo 0) bytes, sha256 ${base:0:12}"
-  while [ "$waited" -lt "$limit" ]; do
-    sleep 2; waited=$((waited+2))
+  t0=$(date +%s%3N)
+  while [ "$waited" -lt $(( limit * 1000 )) ]; do
+    sleep 0.5; waited=$((waited+500))
     adb exec-out screencap -p > /tmp/frame.png 2>/dev/null || true
     cur=$(sha256sum /tmp/frame.png 2>/dev/null | cut -d' ' -f1)
     if [ "$cur" != "$base" ] && [ -n "$prev" ] && [ "$cur" = "$prev" ]; then stable=1; break; fi
     prev="$cur"
   done
+  t1=$(date +%s%3N)
   if [ "$stable" -eq 1 ]; then
     cp /tmp/frame.png "ev/$name.png" 2>/dev/null || true
-    note "PASS: the screen left the splash and held still after ${waited}s (sha256 ${cur:0:12}, $(stat -c%s "ev/$name.png" 2>/dev/null || echo 0) bytes)"
-    echo "$waited" > "/tmp/$name.seconds"
+    echo $(( t1 - t0 )) > "/tmp/$name.ms"
+    note "PASS: the screen left the splash and held still $(( t1 - t0 ))ms after the commit (sha256 ${cur:0:12}, $(stat -c%s "ev/$name.png" 2>/dev/null || echo 0) bytes)"
   else
     cp /tmp/frame.png "ev/$name.png" 2>/dev/null || true
-    fail "the screen was still the splash frame after ${limit}s (last sha256 ${cur:0:12}), so the app's first screen never appeared"
-    echo "none" > "/tmp/$name.seconds"
+    echo "none" > "/tmp/$name.ms"
+    fail "the screen was still the splash frame ${limit}s after the commit (last sha256 ${cur:0:12}), so the app's first screen never appeared"
   fi
 }
 
@@ -76,13 +78,15 @@ case "$OUT" in
   *) fail "the APK did not install: $(printf '%s' "$OUT" | tr '\n' ' ')" ;;
 esac
 adb logcat -c >/dev/null 2>&1 || true
+TAP=$(date +%s%3N)
 adb shell am start -n "$ACT" --ez aethon_console_probe true --ez nur_audio_probe true >/dev/null 2>&1 || true
 SHOWN=''
-for i in $(seq 1 40); do
+for i in $(seq 1 80); do
   adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true
   if grep -q 'page shown' "$LOG"; then SHOWN=1; break; fi
-  sleep 2
+  sleep 0.5
 done
+COMMIT=$(date +%s%3N)
 grep -E 'loaded=|page shown|pagepaint' "$LOG" | tail -3 | sed 's/^/  /' || true
 if [ -n "$SHOWN" ]; then
   note "PASS: the app opened and its page reported itself shown"
@@ -125,6 +129,13 @@ else
 fi
 shot 01-at-commit
 settle_shot 01b-home-settled 60
+SETTLE=$(cat /tmp/01b-home-settled.ms 2>/dev/null || echo none)
+PAINT=$(grep -oE 'pagepaint ms=[0-9]+' "$LOG" | tail -1 | sed 's/.*ms=//')
+if [ -n "$SETTLE" ] && [ "$SETTLE" != "none" ]; then
+  note "PASS: tap to the page's first frame $(( COMMIT - TAP ))ms (the app's own count from activity create: ${PAINT:-unread}ms), that frame is the page's splash, then $(( SETTLE ))ms more to the home screen, so the tap to a usable home screen was $(( COMMIT - TAP + SETTLE ))ms"
+else
+  note "tap to the page's first frame $(( COMMIT - TAP ))ms (the app's own count: ${PAINT:-unread}ms); the home screen time is the failure above"
+fi
 
 # ---- 1b. no error or fatal line from our own process, from start to first screen -----------
 echo "=== 1b. logcat from process start to the first screen, read for red"
@@ -268,30 +279,51 @@ else
   adb shell input keyevent KEYCODE_APP_SWITCH >/dev/null 2>&1 || true
   sleep 3
   shot 04-recents
-  adb shell input swipe "$CX" "$FROM" "$CX" "$TO" 250 >/dev/null 2>&1 || true
-  sleep 3
-  # The task being gone is the precondition for this row meaning anything. If it is still listed,
-  # the app was never closed from recents and the reopen below would only be a focus change.
+  # The task id is the identity of the thing being dismissed; counting lines that mention the
+  # package counts four or five per task and says nothing about whether the task went.
+  TASKID=$(adb shell dumpsys activity recents 2>/dev/null | grep -m1 -oE 'Recent #0: ActivityRecord\{[^ ]+ [^ ]+ [^ ]+ [^ ]+ ([^ ]+)' | awk '{print $NF}' | tr -d '}')
+  note "the task in recents: ${TASKID:-the device did not name one}"
   GONE=''
-  for _i in 1 2 3; do
-    RECENT=$(adb shell dumpsys activity recents 2>/dev/null | grep -c "$PKG" || true)
-    if [ "${RECENT:-unread}" = "0" ]; then GONE=1; break; fi
+  for _try in 1 2 3 4; do
     adb shell input swipe "$CX" "$FROM" "$CX" "$TO" 250 >/dev/null 2>&1 || true
     sleep 2
+    if [ -n "$TASKID" ]; then
+      STILL=$(adb shell dumpsys activity recents 2>/dev/null | grep -c "$TASKID" || true)
+    else
+      STILL=$(adb shell dumpsys activity recents 2>/dev/null | grep -c "$PKG" || true)
+    fi
+    note "after swipe $_try: ${STILL:-unread} line(s) naming ${TASKID:-$PKG} in recents"
+    if [ "${STILL:-unread}" = "0" ]; then GONE=1; break; fi
+    FROM=$(( FROM - 120 )); TO=$(( TO - 60 ))
   done
+  if [ -z "$GONE" ]; then
+    # The swipe could not be proved, so the faithful test is not available. Killing the process is
+    # the weaker thing and it is labelled as such rather than passed off as closing from recents.
+    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    sleep 2
+    STILL=$(adb shell dumpsys activity recents 2>/dev/null | grep -c "${TASKID:-$PKG}" || true)
+    note "the recents swipe did not remove the task; the process was force-stopped instead, and the task line(s) after that: ${STILL:-unread}"
+    WEAKER=1
+  fi
   if [ -z "$GONE" ]; then
     unmeasured "the recents list still names $PKG after the swipe (count ${RECENT:-unread}), so the app was not closed from recents and the reopen was not measured"
   else
-    note "PASS: the task is gone from recents, so what follows is a reopen and not a focus change"
+    if [ -n "${WEAKER:-}" ]; then
+      note "NOT MEASURED as a recents close: the process was killed with force-stop because the swipe could not be proved, so this row is a reopen after process death and not the thing he did"
+    else
+      note "PASS: the task is gone from recents, so what follows is a reopen and not a focus change"
+    fi
     adb logcat -c >/dev/null 2>&1 || true
+    TAP4=$(date +%s%3N)
     # The launcher's own intent, the way a tap on the icon arrives, rather than am start -n.
     adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
     SHOWN4=''
-    for i in $(seq 1 40); do
+    for i in $(seq 1 80); do
       adb logcat -d -s ${TAG}:I > /tmp/nur-reopen.log 2>/dev/null || true
       if grep -q 'page shown' /tmp/nur-reopen.log; then SHOWN4=1; break; fi
-      sleep 2
+      sleep 0.5
     done
+    COMMIT4=$(date +%s%3N)
     grep -E 'loaded=|page shown|pagepaint|build stamp' /tmp/nur-reopen.log | tail -4 | sed 's/^/  /' || true
     if [ -n "$SHOWN4" ]; then
       note "PASS: after being closed from recents, the app opened again and its page reported itself shown"
@@ -312,7 +344,12 @@ else
     fi
     shot 05-at-commit
     settle_shot 05b-reopened 60
-    note "first screen took $(cat /tmp/01b-home-settled.seconds 2>/dev/null || echo unknown)s after the commit, the reopen took $(cat /tmp/05b-reopened.seconds 2>/dev/null || echo unknown)s"
+    SETTLE4=$(cat /tmp/05b-reopened.ms 2>/dev/null || echo none)
+    if [ -n "$SETTLE4" ] && [ "$SETTLE4" != "none" ]; then
+      note "PASS: reopen tap to the page's first frame $(( COMMIT4 - TAP4 ))ms, then $(( SETTLE4 ))ms more to the home screen, so the tap to a usable home screen was $(( COMMIT4 - TAP4 + SETTLE4 ))ms"
+    else
+      note "reopen tap to the page's first frame $(( COMMIT4 - TAP4 ))ms; the home screen time is the failure above"
+    fi
   fi
 fi
 
