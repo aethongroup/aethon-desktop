@@ -28,9 +28,10 @@ cnr=$(get could_not_run)
 cnm=$(get could_not_measure)
 na=$(get not_applicable)
 donly=$(get declared)
+qrow=$(get quarantined)
 rate=$(get strip_rate)
 
-echo "verdict=$verdict passed=$passed failed=$failed could_not_run=$cnr could_not_measure=$cnm not_applicable=$na declared=${donly:-0} strip_rate=$rate"
+echo "verdict=$verdict passed=$passed failed=$failed could_not_run=$cnr could_not_measure=$cnm not_applicable=$na declared=${donly:-0} quarantined=${qrow:-0} strip_rate=$rate"
 
 # A count that is not a number is not a zero. The gate that wrote this file has already been wrong
 # once in the other direction (14 refused strips read as "the mark never appeared"), so an unreadable
@@ -55,6 +56,12 @@ echo "PERMITTED: $passed row(s) passed and none failed."
 echo "declared gaps, rows this harness cannot measure and which are not counted:"
 if grep -q '^declared_row=' "$V"; then
   grep '^declared_row=' "$V" | sed 's/^declared_row=/  /' | cut -c1-240
+else
+  echo "  (none)"
+fi
+echo "quarantined rows, neither a pass nor a failure - a quiet run or a clean re-run decides them:"
+if grep -q '^quarantined_row=' "$V"; then
+  grep '^quarantined_row=' "$V" | sed 's/^quarantined_row=/  /' | cut -c1-240
 else
   echo "  (none)"
 fi

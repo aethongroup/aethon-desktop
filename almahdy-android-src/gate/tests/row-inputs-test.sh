@@ -54,11 +54,11 @@ grep -q '\[launch log: read, shell marker: refused\]' "$TMP/out3b.txt" \
   || { echo "FAIL: a comma between the pairs was read as part of the state"; cat "$TMP/out3b.txt"; fail=1; }
 
 # 4. every call site in run.sh passes a bracket
-TOTAL=$(grep -cE '(^|[[:space:]])row (PASS|FAIL|COULD-NOT-MEASURE|COULD-NOT-RUN|NOT-APPLICABLE|DECLARED) ' "$SRC" || true)
-WITH=$(grep -cE '(^|[[:space:]])row (PASS|FAIL|COULD-NOT-MEASURE|COULD-NOT-RUN|NOT-APPLICABLE|DECLARED) "\$\(inp ' "$SRC" || true)
+TOTAL=$(grep -cE '(^|[[:space:]])row (PASS|FAIL|COULD-NOT-MEASURE|COULD-NOT-RUN|NOT-APPLICABLE|DECLARED|QUARANTINED) ' "$SRC" || true)
+WITH=$(grep -cE '(^|[[:space:]])row (PASS|FAIL|COULD-NOT-MEASURE|COULD-NOT-RUN|NOT-APPLICABLE|DECLARED|QUARANTINED) "\$\(inp ' "$SRC" || true)
 [ -n "$TOTAL" ] && [ "$TOTAL" -gt 0 ] || { echo "FAIL: no row calls were found in $SRC at all, so this test measured nothing"; exit 1; }
 [ "$TOTAL" = "$WITH" ] \
-  || { echo "FAIL: $TOTAL row calls in $SRC and only $WITH of them name their inputs"; grep -nE '(^|[[:space:]])row (PASS|FAIL|COULD-NOT-MEASURE|COULD-NOT-RUN|NOT-APPLICABLE|DECLARED) ' "$SRC" | grep -v 'inp ' | head -5; fail=1; }
+  || { echo "FAIL: $TOTAL row calls in $SRC and only $WITH of them name their inputs"; grep -nE '(^|[[:space:]])row (PASS|FAIL|COULD-NOT-MEASURE|COULD-NOT-RUN|NOT-APPLICABLE|DECLARED|QUARANTINED) ' "$SRC" | grep -v 'inp ' | head -5; fail=1; }
 echo "row calls: $TOTAL, of them naming their inputs: $WITH"
 
 [ "$fail" = "0" ] && echo "PASS: every row names the evidence it read, and a row without one is refused"

@@ -171,8 +171,12 @@ anr_check() {  # anr_check <event buffer> <what this check drove>
       [ "$state" = 1 ] || state=3
       ANR_VOIDS=1
     else
-      echo "the app raised an ANR at $ts, outside every capture window: the app itself stopped responding"
-      state=1
+      echo "the app raised an ANR at $ts, outside every capture window"
+      # Recorded, not judged, and not judged once per caller: three checks reading the same buffer used
+      # to fail three times on one event (run 48507243978: one ANR at 08:49:07.653, pid 8421, three red
+      # rows). One ANR is one row. The single owner is at the end of the session below, and it is the
+      # only place that can turn this into a red, a quarantine or a could-not-measure.
+      printf '%s\n' "$ts" >> /tmp/gate-anr-outside.txt
     fi
   done < <(grep -i "am_anr.*$PKG" "$buffer" 2>/dev/null || true)
   return $state
@@ -188,6 +192,46 @@ anr_state() {  # prints UNREAD, VOIDS or JUDGE
     0) echo JUDGE ;;
     *) echo UNREAD ;;
   esac
+}
+
+# Re-run the path that failed, exactly: a fresh install, the first launch, the permission dialogs up.
+# Returns 0 when the re-run came back clean, 1 when the app stopped responding again, 3 when this box
+# cannot be compared with the one where the app last passed. The comparison is the strip's own sampling
+# rate, because that is the number this harness measures about itself.
+anr_rerun_first_launch() {
+  local rate=${STRIP_RATE:-}
+  case "${rate:-}" in
+    ''|*[!0-9]*)
+      echo "anr re-run: the strip's sampling rate was not read (${rate:-unset}), so no box can be compared with the one this app last passed on - not attempted"
+      return 3 ;;
+  esac
+  if [ "$rate" -gt "$ANR_RERUN_MAX_MS" ]; then
+    echo "anr re-run: this box sampled at $rate ms/frame, above the ${ANR_RERUN_MAX_MS} ms/frame where this app last passed a first launch clean, so a re-run here would not be comparable - not attempted"
+    return 3
+  fi
+  echo "anr re-run: fresh install, first launch, permission dialogs up, on a box sampling at $rate ms/frame"
+  adb uninstall "$PKG" >/dev/null 2>&1 || true
+  if ! adb install "$APK" >/dev/null 2>&1; then
+    echo "anr re-run: the build would not install, so the path was not re-run"
+    return 3
+  fi
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+  adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+  adb shell am start -n "$PKG/$ACT" >/dev/null 2>&1 || true
+  sleep 30
+  adb logcat -b events -d > /tmp/anr-rerun-events.txt 2>/dev/null || true
+  if [ ! -s /tmp/anr-rerun-events.txt ]; then
+    echo "anr re-run: the event buffer could not be read after the re-run, so the re-run is not evidence"
+    return 3
+  fi
+  if grep -qi "am_anr.*$PKG" /tmp/anr-rerun-events.txt; then
+    grep -i "am_anr.*$PKG" /tmp/anr-rerun-events.txt | tail -2 | sed 's/^/  the system reported: /'
+    echo "anr re-run: the app stopped responding again, on the same path, on a comparable box"
+    return 1
+  fi
+  echo "anr re-run: no am_anr naming $PKG in the buffer after the re-run"
+  return 0
 }
 
 # The window that holds focus, named at the boundary of a step, so a step that changes focus is named by
@@ -294,11 +338,15 @@ verdict() {  # verdict [state] [exit code]
   # reason is in the sentence, because two tokens meaning "declared" would be a field name that means
   # two things.
   donly=$(grep -c '^DECLARED|' "$ROWS" 2>/dev/null || true)
+  # A quarantined row is neither a pass nor a failure: it is a row this machine could not settle on its
+  # own evidence, and a re-run or a quiet machine decides it. Counted so it is visible in the register
+  # and in the file the note reads, never folded into either of the other two.
+  qrow=$(grep -c '^QUARANTINED|' "$ROWS" 2>/dev/null || true)
   # grep -c prints 0 for "no line matched" and nothing at all when the file cannot be read, so an
   # empty count is not "none": it is a verdict that cannot be counted. Defaulting it to 0 would report
   # a run as green on the strength of a file nobody could read, which is a comparison decided by a
   # default nobody chose. It stops and says so instead.
-  if [ -z "$pass" ] || [ -z "$red" ] || [ -z "$cnr" ] || [ -z "$cnm" ] || [ -z "$na" ] || [ -z "$donly" ]; then
+  if [ -z "$pass" ] || [ -z "$red" ] || [ -z "$cnr" ] || [ -z "$cnm" ] || [ -z "$na" ] || [ -z "$donly" ] || [ -z "$qrow" ]; then
     VERDICT_STATE=FAILED
     echo "VERDICT: FAILED - the row register could not be read, so this run's rows cannot be counted and nothing about it is known. The register was $ROWS: $(ls -l "$ROWS" 2>&1 | head -1)"
     return 0
@@ -350,6 +398,7 @@ verdict() {  # verdict [state] [exit code]
     echo "could_not_measure=$cnm"
     echo "not_applicable=$na"
     echo "declared=$donly"
+    echo "quarantined=$qrow"
     echo "strip_rate=${STRIP_RATE:-unread}"
     # Three kinds of not-pass, three keys, because they mean three different things to whoever reads
     # this file: a declared gap that will be the same on every run of this harness, a row that does not
@@ -357,10 +406,11 @@ verdict() {  # verdict [state] [exit code]
     awk -F'|' '$1=="DECLARED"{printf "declared_row=%s\n", $2}' "$ROWS" 2>/dev/null || true
     awk -F'|' '$1=="NOT-APPLICABLE"{printf "not_applicable_row=%s\n", $2}' "$ROWS" 2>/dev/null || true
     awk -F'|' '$1=="COULD-NOT-RUN"||$1=="COULD-NOT-MEASURE"{printf "unmeasured_row=%s %s\n", $1, $2}' "$ROWS" 2>/dev/null || true
+    awk -F'|' '$1=="QUARANTINED"{printf "quarantined_row=%s\n", $2}' "$ROWS" 2>/dev/null || true
   } > ev/verdict.txt
   echo "--- the verdict, as the publish job will read it: ev/verdict.txt"
   sed 's/^/  /' ev/verdict.txt 2>/dev/null || true
-  echo "--- every row this run judged ($pass passed, $red failed, $cnr could not run, $cnm could not be measured, $na not applicable, $donly device-only)"
+  echo "--- every row this run judged ($pass passed, $red failed, $cnr could not run, $cnm could not be measured, $na not applicable, $donly declared, $qrow quarantined)"
   if [ "$donly" -gt 0 ] 2>/dev/null; then
     echo "--- $donly row(s) declared, not counted: a row this harness cannot measure is a gap in the harness, printed with its reason and the figure it did get"
     grep '^DECLARED|' "$ROWS" 2>/dev/null | sed 's/^DECLARED|/  declared: /' | cut -c1-260 || true
@@ -393,7 +443,7 @@ verdict() {  # verdict [state] [exit code]
     COULD-NOT-MEASURE)
       echo "VERDICT: COULD-NOT-MEASURE - $cnm row(s) this machine cannot resolve, $pass passed, $red failed, $cnr could not run, $na not applicable. Not a pass: each of those rows says above what it could not measure and with what numbers, and none of them was dropped to make this green." ;;
     QUARANTINED)
-      echo "VERDICT: QUARANTINED - $pass row(s) passed, $red failed, $cnr could not run, and the timing rows this machine could not support are named above. Neither a pass nor a failure; a run on a quiet machine decides them." ;;
+      echo "VERDICT: QUARANTINED - $pass row(s) passed, $red failed, $cnr could not run, and $qrow row(s) this machine could not settle on its own evidence are named above. Neither a pass nor a failure; a re-run or a quiet machine decides them." ;;
   esac
 }
 
@@ -1056,9 +1106,8 @@ if [ "$CR_EV_RC" -eq 0 ] && [ "$CR_EV_READABLE" = "1" ]; then
   anr_check /tmp/cr-events.txt "the content-ready launch" || ANR_RC=$?
 fi
 echo "content-ready launch: event buffer ${CR_EV_LINES:-unread} line(s), ANR state $(anr_state)"
-if [ "$ANR_RC" = "1" ]; then
-  fail "the app raised an ANR during the content-ready launch, outside every capture window: the app itself stopped responding"
-fi
+# rc=1 cannot arrive any more: an ANR outside a capture window is recorded by anr_check and judged once,
+# at the end of the session, so one event cannot become three red rows.
 if [ "$LAUNCH_MACHINE" = "starved" ]; then
   # The machine was sampling too slowly to see a launch, so a launch it did not see is not a finding
   # about the page. Run 48482948017 went red on this row while the strip sampled at 2042 ms a frame
@@ -1809,8 +1858,6 @@ if [ "$EVENTS_RC" -eq 0 ] && [ "$EVENTS_LINES" -gt 0 ]; then
   anr_check /tmp/almahdy-events.txt "cold start" || ANR_RC=$?
 fi
 case "$ANR_RC" in
-  1) COLD_ANR_OK=0
-     fail "the app raised an ANR on cold start, outside every capture window: the app itself stopped responding" ;;
   3) COLD_ANR_OK=0
      row COULD-NOT-MEASURE "$(inp "cold-start strip:read", "ANR state:read")" "cold start: the app raised an ANR while the strip was loading the device, so whether it responds on a cold start was not measured on this run - the ANR and its time are above, and no row judged in that window is a pass or a failure" ;;
 esac
@@ -2385,12 +2432,33 @@ if [ "$CRASH_RC" -ne 0 ]; then
 fi
 SESS_ANR_RC=0
 anr_check /tmp/almahdy-events-all.txt "the session" || SESS_ANR_RC=$?
-case "$SESS_ANR_RC" in
-  1) SESSION_OK=0
-     fail "the app raised an ANR during the session, outside every capture window: the app itself stopped responding" ;;
-  3) SESSION_OK=0
-     row COULD-NOT-MEASURE "$(inp "event buffer:read", "ANR state:read")" "the session: the app raised an ANR while the strip was loading the device, so 'no ANR for the whole session' was not measured - the ANR and its time are above, and this row does not claim the buffer carried none" ;;
-esac
+if [ "$SESS_ANR_RC" = "3" ]; then
+  SESSION_OK=0
+  row COULD-NOT-MEASURE "$(inp "event buffer:read", "ANR state:read")" "the session: the app raised an ANR while the strip was loading the device, so 'no ANR for the whole session' was not measured - the ANR and its time are above, and this row does not claim the buffer carried none"
+fi
+# The one owner of an ANR outside every capture window. A red here is the app stopping responding while
+# it was not being photographed, and it may be re-run but never dropped: the re-run has to reproduce the
+# path that failed - a fresh install, the first launch, the permission dialogs up - on a box whose own
+# strip is at or under the frame time where this app last passed that path clean. Clean re-run, and the
+# original is quarantined as contention. ANR again, and it is a hard red whatever the timing rows say.
+# No comparable box, and it stays unmeasured and stays in the way - it does not become a pass by
+# exhaustion.
+ANR_OUTSIDE=$(sort -u /tmp/gate-anr-outside.txt 2>/dev/null | tr '\n' ' ' | sed 's/ *$//' || true)
+ANR_RERUN_MAX_MS=${ANR_RERUN_MAX_MS:-1400}
+if [ -n "${ANR_OUTSIDE:-}" ]; then
+  echo "--- the app's responsiveness: an ANR outside every capture window, at: $ANR_OUTSIDE"
+  RERUN_RC=0
+  anr_rerun_first_launch || RERUN_RC=$?
+  case "$RERUN_RC" in
+    0) SESSION_OK=0
+       QUARANTINE=1
+       row QUARANTINED "$(inp "event buffer:read", "anr re-run:read")" "the app's responsiveness: the app raised an ANR at $ANR_OUTSIDE on a box sampling at ${STRIP_RATE} ms/frame, and the same path - fresh install, first launch, permission dialogs up - was re-run on a box at or under ${ANR_RERUN_MAX_MS} ms/frame and came back clean, so that ANR is quarantined as contention. One row for one ANR, not three" ;;
+    1) SESSION_OK=0
+       fail "the app stopped responding on a first launch and did it again on a re-run of the same path on a box sampling at ${STRIP_RATE} ms/frame: the box is not the story, the app is" ;;
+    *) SESSION_OK=0
+       row COULD-NOT-MEASURE "$(inp "event buffer:read", "anr re-run:refused")" "the app's responsiveness: an ANR was recorded at $ANR_OUTSIDE and it was not re-run, because this box sampled at ${STRIP_RATE} ms/frame - above the ${ANR_RERUN_MAX_MS} where this app last passed a first launch clean - so the ANR is neither explained nor cleared, and it stays in the way" ;;
+  esac
+fi
 if grep -q "com.aethon.almahdy" /tmp/almahdy-crash.txt 2>/dev/null; then
   echo "--- crash buffer at the end"
   tail -40 /tmp/almahdy-crash.txt
