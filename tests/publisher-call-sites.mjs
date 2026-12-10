@@ -30,7 +30,10 @@ const DIR = '.github/workflows';
 const EXC = 'tests/publisher-call-sites-exceptions.json';
 const NAME = 'publish-release-asset.sh';
 
-const ANCHORED = /(?:^|[\s"'=])(?:"\$GITHUB_WORKSPACE|\$\{?GITHUB_WORKSPACE\}?)\/tools\/release\/publish-release-asset\.sh/;
+// $GITHUB_WORKSPACE, ${GITHUB_WORKSPACE}, and the fallback form ${GITHUB_WORKSPACE:-$(git rev-parse
+// --show-toplevel)} are all anchored: the first two are the checkout root, and the fallback resolves to the
+// same directory when the variable is unset. A bare relative path is the only thing this refuses.
+const ANCHORED = /\$(?:\{GITHUB_WORKSPACE(?::-?[^}]*)?\}|GITHUB_WORKSPACE)\/tools\/release\/publish-release-asset\.sh/;
 const TMPGUARD = /\/tmp\/guard\/publish-release-asset\.sh/;
 const FETCH = /contents\/tools\/release\/publish-release-asset\.sh\?ref=main/;
 
@@ -96,6 +99,7 @@ if (selfTest) {
     ['tmpguard.yml', 'run: |\n  bash /tmp/guard/publish-release-asset.sh "$TAG" *.dmg\n', 1, '/tmp/guard with no fetch'],
     ['tmpguard2.yml', 'run: |\n  gh api "repos/o/r/contents/tools/release/publish-release-asset.sh?ref=main" > /tmp/guard/publish-release-asset.sh\n  bash /tmp/guard/publish-release-asset.sh "$TAG" *.dmg\n', 0, '/tmp/guard after a fetch from main'],
     ['frozen.yml', 'run: |\n  bash tools/release/publish-release-asset.sh x\n', 0, 'a frozen pre-existing call site'],
+    ['fallback.yml', 'run: |\n  bash "${GITHUB_WORKSPACE:-$(git rev-parse --show-toplevel)}/tools/release/publish-release-asset.sh" "$TAG" *.dmg\n', 0, 'the GITHUB_WORKSPACE fallback form'],
     ['comment.yml', 'run: |\n  # never call tools/release/publish-release-asset.sh this way\n  bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" a\n', 0, 'a comment naming the file'],
   ];
   let bad = 0;
@@ -107,7 +111,7 @@ if (selfTest) {
     if (!ok) bad++;
     console.log(`${ok ? 'PASS' : 'FAIL'} self-test: ${why} -> ${got} problem(s), expected ${want}`);
   }
-  console.log(bad === 0 ? 'self-test: 6 cases, every planted case failed where it had to' : `self-test: ${bad} case(s) wrong`);
+  console.log(bad === 0 ? 'self-test: 7 cases, every planted case failed where it had to' : `self-test: ${bad} case(s) wrong`);
   process.exit(bad === 0 ? 0 : 1);
 }
 
