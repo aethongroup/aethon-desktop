@@ -500,7 +500,14 @@ jobs:
           if site:
               try:
                   import urllib.request
-                  with urllib.request.urlopen(site + '/build.json', timeout=30) as r:
+                  # A plain urllib request is refused with 403 by the site's edge, and on 10 Dec that
+                  # refusal was reported as "the APK is not the package this build meant to ship" - an
+                  # instrument that could not look, written up as a verdict on the product. The request
+                  # now names itself, and a refusal is its own answer below, never a FAIL on the APK.
+                  req = urllib.request.Request(site + '/build.json', headers={
+                      'User-Agent': 'Mozilla/5.0 (compatible; aethon-ci-agent)',
+                      'Accept': 'application/json'})
+                  with urllib.request.urlopen(req, timeout=30) as r:
                       live = json.loads(r.read().decode('utf-8')).get('stamp')
               except Exception as e:
                   print("  the live site's build.json could not be read: %s" % e)
@@ -511,10 +518,15 @@ jobs:
               if mm:
                   packed_stamp = mm.group(1)
           print("payload stamp in the package: %s; the live site: %s" % (packed_stamp or 'unread', live or 'unread'))
+          # Two different reds, and they must not share a sentence. A package carrying an older cut than
+          # the web is a defect in the release. A live stamp that could not be read is a defect in this
+          # check, and it exits as COULD-NOT-RUN naming what it could not read - a verdict on the product
+          # taken from an instrument that never looked is the failure this file exists to prevent.
           behind = False
+          could_not_run = False
           if not packed_stamp or not live:
-              print("NOT MEASURED: the package's own stamp or the live site's stamp could not be read, so whether this release is the current cut was not established")
-              behind = True
+              print("COULD-NOT-RUN: the %s could not be read, so whether this release is the current cut was not established. The package passed every other check on this row." % ('package stamp' if not packed_stamp else "live site's build.json"))
+              could_not_run = True
           elif packed_stamp != live:
               print("FAIL: the package carries %s and the site is serving %s, so this release would ship a payload older than the web" % (packed_stamp, live))
               behind = True
@@ -523,6 +535,9 @@ jobs:
           if missing or wrong or audio_missing or audio_wrong or extra or behind:
               print("FAIL: the APK is not the package this build meant to ship")
               sys.exit(1)
+          if could_not_run:
+              print("COULD-NOT-RUN: the package holds every file and every recitation, but the live cut was not read, so this row cannot say the release is current")
+              sys.exit(3)
           print("PASS: the APK holds every file the manifest names at the manifest's own bytes, and every recitation the build bundled")
           PYAPK
 
