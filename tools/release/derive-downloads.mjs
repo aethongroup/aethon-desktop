@@ -213,6 +213,12 @@ const githubTarget = (repo, tag, file) =>
   `${DIRECT_BASE}${repo}/releases/download/${encodeURIComponent(tag)}/${String(file).split('/').map(encodeURIComponent).join('/')}`;
 
 const PRODUCTS = R.PRODUCTS;
+
+// Why a product has no build at all, in the product's own terms. Only products that genuinely have
+// nothing to download belong here; the feed writes the reason beside an empty platforms map.
+const NO_BUILD_REASON = {
+  'orion-sim': 'ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads'
+};
 const PLATFORMS = R.PLATFORMS;
 const ALIASES = R.ALIASES;        // historical product keys, the worker's own table (sentrix -> ident)
 const canonical = R.canonical;    // old key -> the key the routes use today
@@ -1071,6 +1077,19 @@ for (const product of Object.keys(PRODUCTS)) {
     generated, generator: GENERATOR,
     platforms
   };
+  /* A product with no build has to say so in the feed. Until 2026-12-11 it did not: orion-sim was
+     written with "platforms": {} and nothing else, and an empty map is indistinguishable from a typo, a
+     dropped field or a product nobody has wired up yet - a reader could not tell "there is no build"
+     from "this row is broken". The marker is generated from the same loop that finds no rows, so it
+     cannot be forgotten for the next product: any product whose platforms map comes out empty carries
+     no_builds with a reason, and the reason is written here rather than inferred by whoever reads it. */
+  if (Object.keys(platforms).length === 0) {
+    body.no_builds = {
+      reason: NO_BUILD_REASON[product]
+        || 'no published release of this product carries an asset for any platform yet, so there is nothing to download',
+      platforms_checked: PLATFORMS.length
+    };
+  }
   all[product] = body;
 }
 
