@@ -95,6 +95,11 @@ esac
 adb logcat -c >/dev/null 2>&1 || true
 TAP=$(date +%s%3N)
 adb shell am start -n "$ACT" --ez aethon_console_probe true --ez nur_audio_probe true >/dev/null 2>&1 || true
+# The frame at the commit is already the page: the cover is removed inside onPageCommitVisible, in
+# the same callback that logs the line. So the native launch surface has to be photographed before
+# that, and this is the only moment it is on the glass.
+sleep 0.4
+shot 00-cover-before-commit
 SHOWN=''
 for i in $(seq 1 80); do
   adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true
