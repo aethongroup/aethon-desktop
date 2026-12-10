@@ -1,0 +1,96 @@
+gates-local: d9efebdb on 2026-12-10T14:38:50Z
+scope: the rules that need no runner. The ones that need a phone, an emulator, a macOS runner or the
+Android SDK are listed at the end and are NOT green here.
+
+PASS          lint-absent-input.py self-test  absent-input: 9 of 9 planted cases behave
+PASS          lint-checkout.py self-test  self-test: the planted finalize shape is caught, the checked-out one is not, and the real desktop-release.yml names its finalize job when its checkout
+PASS          lint-config-reads.py self-test  SELF-TEST PASS: the planted default is flagged, the file it defaulted is named, and the read-or-say-it-is-absent shape stays green
+PASS          lint-defaulted-inputs.py self-test  defaulted-inputs: 20 of 20 planted cases behave
+PASS          lint-empty-verdict.py self-test  PASS: rule 1 still catches an unasserted read on either side and in both bracket forms, and still ignores counters, arithmetic and the captured-value 
+PASS          lint-emulator-drift.py self-test  PASS: the check still catches an inline emulator that states neither cores nor RAM, a shell launch that states one of them, and a stale ratchet entry 
+PASS          lint-gate-rows.py self-test  8 of 8 planted cases behave
+PASS          lint-gate-rules.py self-test  self-test: all cases behaved
+PASS          lint-orphan-scripts.py self-test  SELF-TEST ok: a workflow-named script is reached, a library is reached through the script that sources it, an unreferenced script is not reached, and 
+PASS          lint-pagination.py self-test  SELF-TEST PASS: a planted fixed-page loop is flagged, an explained bound is not, a shell loop is flagged, a bare PASS is flagged while a measured one 
+PASS          lint-pipe-status.py self-test  self-test: all cases behaved
+PASS          lint-pipefail-empty.py self-test  self-test: PASS (13 planted cases)
+PASS          lint-powershell-casts.py self-test  selftest passed: an unparenthesised cast in a command is caught, and a parenthesised one, an assignment and a comment quoting the bad shape are not
+PASS          lint-probe-guards.py self-test  PASS: the check still catches an unguarded probe and still ignores a guarded one and an APK lookup
+PASS          lint-shared-gate-scripts.py self-test  self-test: all cases behaved
+PASS          lint-tool-absence.py self-test  PASS: the check still catches a count read out of a tool nobody asserted, and still ignores an asserted tool, a swallowed failure nobody reads, and a 
+PASS          lint-workflow-shape.py self-test  self-test: clean file passes, planted top-level key is caught, missing retention warns
+PASS          lint-absent-input.py  absent-input: 200 script(s) read, no check can be skipped by an input that never arrived
+PASS          lint-checkout.py  checkout: 403 workflow(s) read, no step runs a repository file before a checkout
+FAIL          lint-config-reads.py  config-reads: 3 config file(s) defaulted instead of read
+PASS          lint-defaulted-inputs.py  defaulted-inputs: 1616 files walked, 52 frozen entries, no fallback turns a missing input into a plausible one.
+PASS          lint-empty-verdict.py  PASS: every one-shell-per-line block that sets -e is in the baseline, none was added, and no baselined block has quietly disappeared
+PASS          lint-emulator-drift.py  PASS: no new inline emulator is configured without saying what machine it asked for. This is not "no drift": 78 of the 81 files that configure an emul
+PASS          lint-gate-rows.py  PASS: 63 finding(s) in 17 file(s) are frozen and named as debt - 36 bare exit(s) in a verdict gate, 22 single-sample reading(s), 5 process check(s) pl
+PASS          lint-gate-rules.py  every lane README points at the shared list and carries no rule of its own
+PASS          lint-orphan-scripts.py  orphan-scripts: 0 changed gate script(s) no workflow can reach, 0 new finding(s), 0 stale entry(ies).
+PASS          lint-pagination.py  PASS: no listing is read for a fixed number of pages, and no verdict is printed without what it measured
+PASS          lint-pipe-status.py  RESULT: PASS - 129 frozen finding(s), none new, none stale, 0 moved. A pipeline whose status is used as a verdict names the command it is reading, or 
+PASS          lint-pipefail-empty.py  pipefail-empty: no piped assignment dies on the empty case
+PASS          lint-powershell-casts.py  PASS: every cast in a command argument carries its own parentheses
+PASS          lint-probe-guards.py  PASS: no probe in a workflow or action can kill the step it reports on
+PASS          lint-shared-gate-scripts.py  RESULT: PASS - 15 frozen finding(s), none new, none stale. No copy of a shared gate script, and every absent-tool branch exits 3.
+PASS          lint-tool-absence.py  PASS: every count or verdict in these scripts comes from a tool the script asserted first
+PASS          lint-workflow-shape.py  workflow-shape: 403 files, 0 fatal, 0 warnings
+PASS          tree-check.sh  tree-check: the site gate self-test is green
+PASS          lint-empty-verdict.py inert-set-e (ratchet)  PASS: every one-shell-per-line block that sets -e is in the baseline, none was added, and no baselined block has quietly disappeared
+PASS          payload-readback.sh self-test  self-test passed: matching assets pass, a wrong hash fails naming the asset, an absent asset fails saying why, an empty manifest is 'nothing to read' 
+PASS          published-bytes.sh self-test  self-test passed: this run's bytes pass, another file of the same size fails naming both digests, a release without the asset reports it absent
+PASS          versioncode-floor.sh self-test  self-test passed: a higher code passes, an equal code fails, a lower code fails - the equal case is the one a re-run hits
+PASS          payload-provenance.sh self-test  self-test passed: a re-run passes; a moved version with the same payload passes and says the bytes did not move; a moved version with a moved payload 
+PASS          provenance-step.sh self-test  self-test passed: 0 passes silently, 1 fails the job with an error annotation, 3 publishes with a warning that says NOT MEASURED in words
+PASS          payload-freshness.sh self-test  self-test passed: an identical tree passes; a tree a hundred versions behind is refused naming both ids; a one-byte difference under the same id is re
+PASS          pre-push-consistency.sh self-test  self-test passed: a passing rule passes, a failing rule fails, a rule's own reason reaches the lane, the count is right, and the run exits 1 so the co
+PASS          lint-pipe-status.py  RESULT: PASS - 129 frozen finding(s), none new, none stale, 0 moved. A pipeline whose status is used as a verdict names the command it is reading, or 
+
+product         steps in a box   device  advisory  queue
+sentrix           154       17       29         0    108
+prism             121       24       44         0     53
+lucid              85       33        8         0     44
+cortex             70       19       17         0     34
+forge              70       13       15         0     42
+ident              31        5        0         0     26
+styled             30        0        1         0     29
+workflow           22       21        0         0      1
+omniverse          21        0        0         0     21
+orion              21        5        3         0     13
+dl                 19        3        0         0     16
+eon                19        7        0         0     12
+nur                18        7        1         0     10
+almahdy            17        3        3         0     11
+desktop            14        4        3         0      7
+release            12        9        0         0      3
+stash              11        1        1         0      9
+downloads          10        3        0         0      7
+installer           9        1        0         0      8
+alhayat             8        2        0         0      6
+android             8        2        1         0      5
+retired             6        0        3         0      3
+web                 5        1        0         0      4
+apk                 3        0        1         0      2
+flash               3        0        0         0      3
+install             3        0        0         0      3
+redline             3        0        1         0      2
+console             2        2        0         0      0
+dots                2        0        2         0      0
+gate                2        1        0         0      1
+i18n                2        2        0         0      0
+wrapper             2        1        0         0      1
+apkfix1             1        0        0         0      1
+appgallery          1        0        0         0      1
+build               1        1        0         0      0
+csp                 1        1        0         0      0
+msix                1        0        0         0      1
+publish             1        1        0         0      0
+splash              1        0        0         0      1
+store               1        0        0         0      1
+TOTAL             811      189      133         0    489
+811 verdict steps, 189 runnable in a box, 0 advisory, 133 need a device, 489 left in the queue
+NOT MEASURED  device rules  133 verdict steps in .github/workflows need a phone, an emulator, a macOS runner or the Android SDK; they cannot run in a box and are not green here
+NOT MEASURED  wrapper-compile.sh  no android.jar under ANDROID_HOME, so the wrapper was not compiled
+
+RESULT: RED - 1 rule(s) failed, 1 could not run

@@ -163,7 +163,7 @@ run_strip() {
   # because the mark was absent from frames that did show one, are different facts and the caller
   # must be able to tell them apart. Run 48486379076's Android 11 leg could not: 14 refused strips
   # were counted as 14 launches in which the mark never painted, and the gate ended on a red.
-  FIRSTFRAME_MS=${FIRSTFRAME_MS:-} PAGE_PAINT_MS=${PAGE_PAINT_MS:-} FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_INSET_TOP=${INSET_TOP:-} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" > /tmp/strip-out.txt 2>&1 || FRAME_RC=$?
+  FIRSTFRAME_MS=${FIRSTFRAME_MS:-} PAGE_PAINT_MS=${PAGE_PAINT_MS:-} FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} APP_ACTIVITY="$PKG/" FRAME_INSET_TOP=${INSET_TOP:-} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" > /tmp/strip-out.txt 2>&1 || FRAME_RC=$?
   cat /tmp/strip-out.txt | tee -a "$EV/verdict.txt"
 }
 

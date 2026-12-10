@@ -256,7 +256,16 @@ def fnum(path):
 # is why: the strip failed a launch for a "blank window" over frames f08..f15 that were the system's
 # ANR dialog dimming the app's own screen, and the fill test cannot tell a dimmed screen from an empty
 # one. The rule the owner set is that a frame is only judged for surface if the app owns it.
-APP_ACTIVITY = os.environ.get('APP_ACTIVITY', 'com.aethon.almahdy/')
+# Which activity owns a frame is the package under test, not this file's product. It defaulted to
+# 'com.aethon.almahdy/', and on 2026-12-10 the LUCID strip in run 48574533808 therefore dropped all 39
+# frames that com.aethon.lucid/.MainActivity owned and judged the one nobody claimed - then reported "none
+# of the 1 frames is the app at all". A default naming a product inside a gate that other products call is
+# the same defect as a copy: it reads as configuration and behaves as an assumption.
+APP_ACTIVITY = os.environ.get('APP_ACTIVITY', '').strip()
+if not APP_ACTIVITY:
+    print('HARNESS FAULT: APP_ACTIVITY is not set, so this file cannot tell the app\'s window from another '
+          'window\'s and will not guess: pass the package under test, e.g. APP_ACTIVITY=com.example.app/')
+    sys.exit(3)
 owned, dropped = [], []
 for path in frames:
     k = fnum(path)
