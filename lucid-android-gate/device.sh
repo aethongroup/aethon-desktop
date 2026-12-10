@@ -67,7 +67,9 @@ tap_node() {
 shot() { adb exec-out screencap -p > "$EV/$1.png" 2>/dev/null; echo "  screenshot: $EV/$1.png ($(stat -c%s "$EV/$1.png" 2>/dev/null || echo 0) bytes)"; }
 fg() { adb shell dumpsys activity activities 2>/dev/null | grep -m1 -oE 'mResumedActivity[^}]*|ResumedActivity: [^ ]+ [^ ]+' | head -1; }
 windows_dump() { adb shell dumpsys window windows > "$EV/windows.txt" 2>/dev/null; }
-overlay_frame() { windows_dump; python3 "$HERE/window.py" "$EV/windows.txt" "$PKG" 2>&1; }
+# The overlay rows measure the OVERLAY window, not any window that names the package: on 10 Dec row 2b
+# passed on the activity's own window while the dumpsys held no ty=APPLICATION_OVERLAY window at all.
+overlay_frame() { windows_dump; python3 "$HERE/window.py" "$EV/windows.txt" "$PKG" --type APPLICATION_OVERLAY 2>&1; }
 screen_size() { adb shell wm size 2>/dev/null | grep -oE '[0-9]+x[0-9]+' | tail -1; }
 status_bar_height() { adb shell dumpsys window 2>/dev/null | grep -m1 -oE 'mStableInsets=Rect\([^)]*\)' | head -1; }
 
@@ -216,12 +218,20 @@ for i in $(seq 1 12); do
   esac
   sleep 0.5
 done
-if [ -n "$appeared" ]; then
-  pass 2b "the overlay window appeared without relaunching, within 6s of the grant; frame $appeared"
-  shot 2-overlay-after-grant
-else
-  fail 2b "no overlay window existed 6s after the grant and no relaunch happened, so the service did not start on a permission it did not have when the app started"
-fi
+# The app's own log, kept with the frames: a service that starts and never adds its window says why in
+# logcat (a BadTokenException, a missing appop), and without this the next run has to guess.
+adb logcat -d -v brief 2>/dev/null | grep -aE 'lucid|island|AndroidRuntime|BadToken|SYSTEM_ALERT' | tail -80 > "$EV/island-logcat.txt" 2>/dev/null || true
+case "$appeared" in
+  COULD-NOT-RUN*)
+    cnr 2b "$appeared"
+    shot 2-overlay-after-grant ;;
+  [0-9]*" "[0-9]*)
+    pass 2b "the overlay window appeared without relaunching, within 6s of the grant; frame $appeared"
+    shot 2-overlay-after-grant ;;
+  *)
+    fail 2b "no overlay window existed 6s after the grant and no relaunch happened, so the service did not start on a permission it did not have when the app started"
+    ;;
+esac
 dump_ui
 if [ -f "$EV/ui.xml" ]; then
   if python3 "$HERE/find.py" "$EV/ui.xml" "Stop the island" >/dev/null 2>&1; then
