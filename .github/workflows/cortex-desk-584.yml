@@ -73,7 +73,12 @@ jobs:
           cat web-taken.txt
           # The stamp the package actually took. Published with the release so the packaged build and
           # the live build can be compared by anyone, without reading a log that expires.
-          STAMP=$(grep -o 'live build [0-9][0-9]*' mirror.log | head -1 | awk '{print $3}')
+          # The id is not a number. This read 'live build [0-9][0-9]*', written when build ids were
+          # numeric, so when the site's id became v<hex> the grep matched nothing and the step failed with
+          # "the mirror did not report a build stamp" - which reads as a broken mirror and was a pattern
+          # written for a naming convention that had changed. Measured 2026-12-10: the mirror printed
+          # "live build vaff0c99, 154 files" and this line refused it.
+          STAMP=$(grep -oE 'live build [A-Za-z0-9._-]+' mirror.log | head -1 | awk '{print $3}')
           test -n "$STAMP" || { echo "FAIL: the mirror did not report a build stamp"; exit 1; }
           echo "packaged live build $STAMP"
           echo "live_build=$STAMP" >> "$GITHUB_OUTPUT"
