@@ -68,6 +68,19 @@ while IFS='|' read -r app pkg tag asset sha <&3; do
   echo "================ $app"
   SEEN=$((SEEN+1))
   walk "$app" "$pkg" "$asset" "$sha" "nur-android-gate/walks/$app.walk" || FAILED=$((FAILED+1))
+  # IDENT's listing screens are the signed-in console, and an account created seconds ago is empty: the
+  # capture that ran on 10 Dec failed its own assertion for exactly that reason (4 of 4 apps reached, one
+  # pass with no set). The account is still made by the app's own Create account flow; it is then given
+  # content through the console's own API, which is the same path its client takes.
+  if [ "$app" = "ident" ]; then
+    echo "=== the account this run made gets real content, through the console's own API"
+    if EMAIL="$SCREENS_EMAIL" PW="$SCREENS_PW" NAME="$SCREENS_NAME" bash nur-android-gate/ident-seed.sh; then
+      walk "$app" "$pkg" "$asset" "$sha" "nur-android-gate/walks/ident-content.walk" || FAILED=$((FAILED+1))
+    else
+      echo "  the seed failed, so the signed-in screens have nothing real to show and are not shot"
+      FAILED=$((FAILED+1))
+    fi
+  fi
   adb uninstall "$pkg" >/dev/null 2>&1 || true
 done 3< nur-android-gate/store-manifest.txt
 

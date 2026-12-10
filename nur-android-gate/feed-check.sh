@@ -78,7 +78,8 @@ NOTME=0
 while IFS='|' read -r app pkg tag asset sha <&3; do
   case "$app" in ''|\#*) continue ;; esac
   ROWS=$((ROWS+1))
-  PRODUCT=$app; [ "$app" = "ident" ] && PRODUCT=sentrix
+  # canonical product is ident; sentrix is a legacy alias that echoes the name it was asked with.
+  PRODUCT=$app
   BODY=$(curl -sS -m 15 "$FEED/version/$PRODUCT/android" 2>/dev/null)
   if [ -z "$BODY" ] || ! printf '%s' "$BODY" | grep -q '"version"'; then
     echo "  $app: NOT ON THE FEED - $FEED/version/$PRODUCT/android answered nothing usable (the host itself answered HTTP $PROBE), so the feed says nothing about this build"

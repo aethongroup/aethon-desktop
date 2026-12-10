@@ -1,0 +1,20 @@
+# IDENT, signed in as the account this run created, after nur-android-gate/ident-seed.sh gave it real
+# content through the console's own API: three automations, two finished runs, one run waiting on a person.
+# screens.sh reinstalls the app between walks, which clears the session, so this walk logs in first.
+# Every shot names text that has to be on screen for the frame to be kept.
+tap Email
+type $SCREENS_EMAIL
+tap Password
+type $SCREENS_PW
+tap Log in
+sleep 5
+shot ident-01|Invoice approval|The account's automations, each on its own row
+tap Invoice approval
+sleep 3
+shot ident-02|review.approval|A workflow canvas with real nodes on it
+tap Runs
+sleep 3
+shot ident-03|Inbox triage|The runs list: finished runs and one still waiting
+tap Approvals
+sleep 3
+shot ident-04|Northwind|An approval waiting on a decision, with its controls
