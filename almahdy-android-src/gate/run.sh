@@ -2596,6 +2596,34 @@ if [ -n "${ANR_OUTSIDE:-}" ]; then
     esac
   fi
 fi
+# --- the launch surface in all four combinations, and the entry-to-app fade
+# The launch surface is the shop's colour in every mode, so the four combinations are not four colours
+# to compare: each one has to hold one colour from the first frame after the launcher until his theme
+# appears, and then change through a fade with a duration. Two assertions, because they fail
+# differently - a surface that changes is the app agreeing with the phone or the mode about its own
+# appearance, and a cut is a flash we designed in.
+MODE_RC=0
+MODE_PROOF_OUT=$(bash almahy-android-src/gate/mode-proof.sh "${SITE_URL:-}" "$PKG" 2>&1) || MODE_RC=$?
+printf '%s\n' "$MODE_PROOF_OUT" | grep -E '^(COMBO|MODE PROOF)' || true
+if [ "${MODE_RC:-1}" = "3" ]; then
+  row COULD-NOT-MEASURE "$(inp "mode proof:refused")" "$(printf '%s\n' "$MODE_PROOF_OUT" | grep -m1 '^MODE PROOF' | sed 's/^MODE PROOF: //')"
+else
+  for _c in no-dk no-lt yes-dk yes-lt; do
+    _l=$(printf '%s\n' "$MODE_PROOF_OUT" | grep "^COMBO RESULT $_c:" || true)
+    case "$_l" in
+      *": PASS - "*) row PASS "$(inp "mode proof:read")" "phone-night/app-mode $_c: ${_l#*: PASS - }" ;;
+      *": FAIL - "*) row FAIL "$(inp "mode proof:read")" "phone-night/app-mode $_c: ${_l#*: FAIL - }" ;;
+      *) row COULD-NOT-MEASURE "$(inp "mode proof:refused")" "phone-night/app-mode $_c produced no line, so its launch surface was not read" ;;
+    esac
+    _f=$(printf '%s\n' "$MODE_PROOF_OUT" | grep "^COMBO FADE $_c:" || true)
+    case "$_f" in
+      *": PASS - "*) row PASS "$(inp "mode proof:read")" "entry to app proper, $_c: ${_f#*: PASS - }" ;;
+      *": FAIL - "*) row FAIL "$(inp "mode proof:read")" "entry to app proper, $_c: ${_f#*: FAIL - }" ;;
+      *) row COULD-NOT-MEASURE "$(inp "mode proof:refused")" "entry to app proper, $_c produced no line" ;;
+    esac
+  done
+fi
+
 if grep -q "com.aethon.almahdy" /tmp/almahdy-crash.txt 2>/dev/null; then
   echo "--- crash buffer at the end"
   tail -40 /tmp/almahdy-crash.txt
