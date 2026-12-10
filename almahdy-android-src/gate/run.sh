@@ -807,14 +807,21 @@ fi
 # A cap that fires on a normal launch is not a failsafe, it is the mechanism: on this emulator the
 # page's first paint alone read 2287, 3497 and 3794 ms from app start, so a 2500 ms cap ends most
 # launches before the page can say anything, and every green row above it means less than it says.
-# So the same quantity is measured on DIST_N cold launches and the whole set is reported, with the
-# cap the build is actually running read from the app's own line rather than from the source.
+# So the same three moments are measured on DIST_N cold launches and printed as one table - the
+# page's first paint, the page's own content signal, and the reveal - because the number the hold
+# buys him is the distance between the first two, and that distance should be read off the table
+# rather than inferred from two numbers in different lines.
+dist_cell() {  # the number a launch produced, or the word for one it did not
+  if [ -n "$1" ]; then printf '%s' "$1"; else printf 'not read'; fi
+}
 DIST_N=5
 DIST_I=0
 DIST_PAINT=""
 DIST_READY=""
 DIST_REVEAL=""
 DIST_CAP=""
+DIST_GAP_MAX=""
+for DIST_K in 1 2 3 4 5; do DIST_P[$DIST_K]=""; DIST_R[$DIST_K]=""; DIST_V[$DIST_K]=""; done
 while [ "$DIST_I" -lt "$DIST_N" ]; do
   DIST_I=$((DIST_I + 1))
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
@@ -834,11 +841,32 @@ while [ "$DIST_I" -lt "$DIST_N" ]; do
   D_R=$(grep -m1 -oE 'content ready ms=[0-9]+' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
   D_V=$(grep -m1 -oE '(platform splash is released|cover fade starts) ms=[0-9]+' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
   D_C=$(grep -m1 -oE 'capped at [0-9]+ ms' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
-  echo "cap distribution $DIST_I/$DIST_N: paint=${D_P:-no paint line} content=${D_R:-no content line} reveal=${D_V:-no reveal line} cap=${D_C:-no cap line}"
+  DIST_P[$DIST_I]="$D_P"
+  DIST_R[$DIST_I]="$D_R"
+  DIST_V[$DIST_I]="$D_V"
+  echo "cap distribution $DIST_I/$DIST_N: paint=$(dist_cell "$D_P") content=$(dist_cell "$D_R") reveal=$(dist_cell "$D_V") cap=$(dist_cell "$D_C")"
   if [ -n "$D_P" ]; then DIST_PAINT="$DIST_PAINT $D_P"; fi
   if [ -n "$D_R" ]; then DIST_READY="$DIST_READY $D_R"; fi
   if [ -n "$D_V" ]; then DIST_REVEAL="$DIST_REVEAL $D_V"; fi
   if [ -n "$D_C" ]; then DIST_CAP="$D_C"; fi
+  if [ -n "$D_P" ] && [ -n "$D_R" ]; then
+    D_GAP=$((D_R - D_P))
+    if [ -z "$DIST_GAP_MAX" ] || [ "$D_GAP" -gt "$DIST_GAP_MAX" ]; then DIST_GAP_MAX="$D_GAP"; fi
+  fi
+done
+echo "cap distribution, per cold launch (milliseconds from app start):"
+printf '  %-7s %-10s %-10s %-10s %-14s %s\n' launch paint content reveal content-paint reveal-content
+for DIST_K in 1 2 3 4 5; do
+  GAP_PR="not read"
+  GAP_RV="not read"
+  if [ -n "${DIST_P[$DIST_K]}" ] && [ -n "${DIST_R[$DIST_K]}" ]; then
+    GAP_PR=$(( ${DIST_R[$DIST_K]} - ${DIST_P[$DIST_K]} ))
+  fi
+  if [ -n "${DIST_R[$DIST_K]}" ] && [ -n "${DIST_V[$DIST_K]}" ]; then
+    GAP_RV=$(( ${DIST_V[$DIST_K]} - ${DIST_R[$DIST_K]} ))
+  fi
+  printf '  %-7s %-10s %-10s %-10s %-14s %s\n' "$DIST_K" "$(dist_cell "${DIST_P[$DIST_K]}")" \
+    "$(dist_cell "${DIST_R[$DIST_K]}")" "$(dist_cell "${DIST_V[$DIST_K]}")" "$GAP_PR" "$GAP_RV"
 done
 DIST_PAINT_N=$(printf '%s\n' $DIST_PAINT | grep -cE '^[0-9]+$' || true)
 DIST_READY_N=$(printf '%s\n' $DIST_READY | grep -cE '^[0-9]+$' || true)
@@ -852,7 +880,8 @@ if [ -n "$DIST_PAINT" ]; then DIST_PAINT_SHOW="$DIST_PAINT"; else DIST_PAINT_SHO
 if [ -n "$DIST_READY" ]; then DIST_READY_SHOW="$DIST_READY"; else DIST_READY_SHOW=" no reading"; fi
 if [ -n "$DIST_REVEAL" ]; then DIST_REVEAL_SHOW="$DIST_REVEAL"; else DIST_REVEAL_SHOW=" no reading"; fi
 if [ -n "$DIST_CAP" ]; then DIST_CAP_SHOW="$DIST_CAP ms"; else DIST_CAP_SHOW="not logged by this build"; fi
-echo "cap distribution: ${DIST_N} cold launches; paint readings (${DIST_PAINT_N}):${DIST_PAINT_SHOW}; content readings (${DIST_READY_N}):${DIST_READY_SHOW}; reveal readings (${DIST_REVEAL_N}):${DIST_REVEAL_SHOW}; the build's own cap: ${DIST_CAP_SHOW}"
+if [ -n "$DIST_GAP_MAX" ]; then DIST_GAP_SHOW="${DIST_GAP_MAX} ms"; else DIST_GAP_SHOW="not measurable"; fi
+echo "cap distribution: ${DIST_N} cold launches; paint readings (${DIST_PAINT_N}):${DIST_PAINT_SHOW}; content readings (${DIST_READY_N}):${DIST_READY_SHOW}; reveal readings (${DIST_REVEAL_N}):${DIST_REVEAL_SHOW}; the build's own cap: ${DIST_CAP_SHOW}; the hold buys him up to ${DIST_GAP_SHOW} between the page's first paint and its content signal"
 if [ "$DIST_READY_N" -lt "$DIST_N" ]; then
   row COULD-NOT-MEASURE "the cap's distribution: only ${DIST_READY_N} of ${DIST_N} cold launches produced a content line, so the cap cannot be set from this set of readings (paint readings:${DIST_PAINT_SHOW}, content readings:${DIST_READY_SHOW}, reveal readings:${DIST_REVEAL_SHOW})"
 elif [ -z "$DIST_CAP" ]; then

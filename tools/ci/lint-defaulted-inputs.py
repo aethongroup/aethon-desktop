@@ -384,13 +384,29 @@ def write_exceptions(hits):
     return len(data['entries'])
 
 
+# A lint that reports on a tree it did not read is worse than no lint. On 2026-12-10 this check was
+# run inside a stub tree that held one app's run.sh and the tools directory, and it answered "0 new
+# fallback(s), 49 stale frozen entries" - a confident verdict about 1547 files it had never opened,
+# and a stale list that invited someone to delete 49 entries from the real tree. The count of files it
+# walked was printed and nobody read it. So the count is now a gate: below this floor the check refuses
+# to answer at all. The repository tree is 1547 files today; a tree under a third of that is not this
+# repository, whatever it claims.
+MIN_FILES = 500
+
+
 def main(argv):
     if '--self-test' in argv:
         return self_test()
     if '--prove' in argv:
         return prove()
+    paths = files()
+    if len(paths) < MIN_FILES:
+        print('defaulted-inputs: REFUSED - walked %d file(s), below the floor of %d, so this is not the '
+              'repository tree and nothing here is an answer. Run it from the repository root.'
+              % (len(paths), MIN_FILES))
+        return 3
     hits = []
-    for path in files():
+    for path in paths:
         hits.extend(scan(path))
     if '--freeze' in argv:
         n = write_exceptions(hits)
@@ -407,13 +423,15 @@ def main(argv):
         print('%s: the frozen entry for %s no longer matches anything - delete it, the list only shrinks'
               % (f, v))
     if fresh or stale:
-        print('\ndefaulted-inputs: %d new fallback(s), %d stale frozen entr%s, %d frozen.'
-              % (len(fresh), len(stale), 'y' if len(stale) == 1 else 'ies', len(hits) - len(fresh)))
+        print('\ndefaulted-inputs: %d new fallback(s), %d stale frozen entr%s, %d frozen entr%s, '
+              '%d hit(s) matched by them.'
+              % (len(fresh), len(stale), 'y' if len(stale) == 1 else 'ies',
+                 len(frozen), 'y' if len(frozen) == 1 else 'ies', len(hits) - len(fresh)))
         print('Either stop and say the input is missing, or write "%s <reason>" above the line.'
               % MARKER)
         return 1
-    print('defaulted-inputs: %d files, %d frozen, no fallback turns a missing input into a plausible one.'
-          % (len(files()), len(frozen)))
+    print('defaulted-inputs: %d files walked, %d frozen entr%s, no fallback turns a missing input into '
+          'a plausible one.' % (len(paths), len(frozen), 'y' if len(frozen) == 1 else 'ies'))
     return 0
 
 
