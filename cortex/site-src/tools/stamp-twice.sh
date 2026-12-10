@@ -13,30 +13,43 @@ if [ "${1:-}" = "--self-test" ]; then
   # go red, and its own first version could not go red: it compared sums that never changed and printed
   # PASS while the build inside it had failed. A guard whose negative branch is a memory is not a guard.
   #
-  # The break is the defect it is built for: remove one blanking rule from the derivation so the id
-  # hashes itself, and the second build writes different bytes. The derivation is restored immediately,
-  # not by a trap, so an interrupt cannot leave it broken.
+  # The break is the defect it is built for: stop the derivation from leaving the id out of its own
+  # hash, and the second build writes different bytes. What that rule is has moved twice, and both times
+  # this self-test went red saying its rule was gone rather than proving the check could go red - the same
+  # trap as a pattern that only knows an old shape. The rule that matters now is the exclusion of
+  # manifest-files.json: the manifest carries the id, so a derivation that includes it hashes the id it is
+  # about to write. It lives in products.json's `excluded` list, beside the product's other declarations,
+  # not in build-id.py - so this breaks the declaration and names what to do if it moves again.
+  #
+  # Both files are restored immediately, not by a trap, so an interrupt cannot leave the derivation broken.
   bid=../../tools/release/build-id.py
+  spec=../../tools/release/products.json
   cp "$bid" /tmp/build-id.bak || { echo "self-test: FAIL - cannot copy $bid"; exit 1; }
-  python3 - "$bid" <<'PYB'
-import sys
+  cp "$spec" /tmp/products.bak || { echo "self-test: FAIL - cannot copy $spec"; exit 1; }
+  python3 - "$spec" <<'PYB'
+import json, sys
 p = sys.argv[1]
-s = open(p).read()
-# The rule it breaks is the page meta blanking in build-id.py's _hash_files. The version.json exclusion
-# this used to remove now lives in products.json's `excluded` list, so the anchor moved with the code and
-# the self-test went red on 10 Dec saying the rule was gone - a false red, and the same trap as a pattern
-# that only knows the old shape. Anchor on the rule that exists, and fail with what to do if it moves.
-old = '''            data = re.sub((r'(<meta name="(?:build|' + meta + r')" content=")[^"]*(")').encode(), rb"\\1vID\\2", data)'''
-new = '            pass  # self-test: the page meta is no longer blanked, so the id hashes its own stamp'
-assert old in s, ("the blanking rule this self-test removes (the page meta, in build-id.py's _hash_files) is not "
-                  "there any more - point this self-test at whatever rule replaced it, or it stops being a test")
-open(p, 'w').write(s.replace(old, new, 1))
+d = json.load(open(p, encoding='utf-8'))
+b = d['cortex']['web']['build']
+before = list(b.get('excluded') or [])
+b['excluded'] = [x for x in before if x != 'manifest-files.json']
+assert len(b['excluded']) == len(before) - 1, (
+    "the rule this self-test removes (manifest-files.json in cortex's web.build.excluded, products.json) is "
+    "not there any more - point this self-test at whatever rule now keeps the id out of its own hash, or it "
+    "stops being a test")
+json.dump(d, open(p, 'w', encoding='utf-8'), indent=2, ensure_ascii=False)
+open(p, 'a', encoding='utf-8').write('\n')
 PYB
   rc=0
-  out=$(./tools/stamp-twice.sh 2>&1) || rc=$?
+  # CORTEX_ALLOW_DIRTY because this self-test makes the tree dirty on purpose: without it the inner build
+  # refuses, the refusal looks like a red, and the self-test would report a pass it never earned. That is
+  # how it first passed here while the rule it broke changed nothing.
+  out=$(CORTEX_ALLOW_DIRTY=1 ./tools/stamp-twice.sh 2>&1) || rc=$?
   cp /tmp/build-id.bak "$bid"
-  # The build with the rule removed stops before it stamps, so public/ is left carrying the placeholder.
-  # Restamp with the real rule, or the next person's tree says its build is one nobody made.
+  cp /tmp/products.bak "$spec"
+  cmp -s /tmp/products.bak "$spec" || { echo "self-test: FAIL - products.json was not restored"; exit 1; }
+  # A build that hashes its own stamp stops before it writes the id, so public/ can be left carrying the
+  # placeholder. Restamp with the real rule, or the next person's tree says its build is one nobody made.
   CORTEX_ALLOW_DIRTY=1 node build.mjs >/tmp/stamp-twice-self-test-restamp.log 2>&1 || {
     echo "self-test: FAIL - could not restamp the tree after the break"; tail -5 /tmp/stamp-twice-self-test-restamp.log; exit 1; }
   if [ "$rc" = 0 ]; then
