@@ -66,7 +66,7 @@ const DEFAULT = () => ({
   v: 1,
   lang: deviceLang(), langAuto: true, reply: 'auto', theme: 'dark', accent: '#7C5CFF', font: 100, anim: 'ball', ballAnim: 1,
   name: '', plan: 'lite',
-  chats: [], folders: [{ id: 'f1', name: 'Work' }, { id: 'f2', name: 'Study' }],
+  chats: [], folders: [{ id: 'f1', seed: 'Work' }, { id: 'f2', seed: 'Study' }],
   activeChat: null,
   keys: {}, models: {}, autoRoute: true,
   usage: { day: todayKey(), tokens: 0, msgs: 0 },
@@ -153,11 +153,38 @@ function loadSettings() {
   if (s.lang && !('langAuto' in s)) s.langAuto = false;
   if (!s.design2) { s.accent = '#7C5CFF'; s.design2 = 1; }
   if (!s.ballAnim) { if (!s.anim || s.anim === 'bounce') s.anim = 'ball'; s.ballAnim = 1; }
-  const fresh = !Array.isArray(s.folders) || !s.folders.length;
+  /* A folder chip used to be born with its name already translated, so the two seed chips kept the
+     language of the day the app was first opened: switching to English left "All شغل دراسة" in the
+     sidebar, and nothing in the app could fix it. A seeded chip now stores the key and no name, and
+     the word is translated where it is painted. This converts the names that seeder already wrote,
+     once, and it adds the key without touching the stored name: if this read of the data is wrong the
+     old word is still in the record, so deleting the key puts the chip back exactly as it was, and the
+     count is logged so a wrong read is visible on the first install instead of months later.
+     The test is the id AND the word: f1/f2 are the only ids that seeder ever minted, and the word must
+     be one it could have written, which is the set in i18n/folder-seeds.js generated from the packs by
+     tools/i18n/gen-folder-seeds.mjs. A chip the person named carries a word that is not in that set, or
+     an id the seeder never made, and is left exactly as it is. */
+  if (!s.foldersSeedKeys && window.LUCID_FOLDER_SEEDS && window.LUCID_FOLDER_SEEDS.words) {
+    const words = window.LUCID_FOLDER_SEEDS.words;
+    let converted = 0;
+    if (Array.isArray(s.folders) && s.folders.length) {
+      s.folders = s.folders.map(f => {
+        if (!f || f.seed || (f.id !== 'f1' && f.id !== 'f2')) return f;
+        const key = words[f.name];
+        if (!key) return f;
+        converted++;
+        return Object.assign({}, f, { seed: key });
+      });
+    }
+    s.foldersSeedKeys = 1;
+    s.foldersSeedKeysConverted = converted;
+    /* Logged, not just stored: a wrong read of the data has to be visible on the first install
+       instead of being inferable from a mixed-script sidebar months later. */
+    if (converted) { try { console.info('[lucid] folder chips: ' + converted + ' seeded name(s) converted to keys, stored names kept'); } catch (e) {} }
+  }
   return Object.assign(DEFAULT(), s, {
     usage: Object.assign({ day: todayKey(), tokens: 0, msgs: 0 }, s.usage || {}),
-    folders: s.folders || DEFAULT().folders,
-    foldersFresh: fresh ? 1 : 0
+    folders: s.folders || DEFAULT().folders
   });
 }
 let S = loadSettings();
@@ -674,13 +701,17 @@ function relDay(n) {
     return s.charAt(0).toUpperCase() + s.slice(1);
   } catch (e) { return n === 0 ? trText(t('today')) : 'Yesterday'; }
 }
+/* What a folder chip says. A seeded chip carries only its key, so the word is translated here and
+   follows the interface language. A chip the person named carries their word and is painted as
+   written. The invariant that keeps the two apart: a rename writes name and deletes seed. */
+function folderLabel(f) { return (f && f.seed) ? t(f.seed) : ((f && f.name) || ''); }
 function renderChats() {
   const q = ($('#chatSearch').value || '').trim().toLowerCase();
   const list = $('#chatList'); list.innerHTML = '';
   const folders = $('#folders'); folders.innerHTML = '';
   folders.appendChild(Object.assign(el('button', 'folder-chip' + (filterFolder === null ? ' on' : ''), trText(t('all'))), { onclick: () => { filterFolder = null; renderChats(); } }));
   for (const f of S.folders) {
-    folders.appendChild(Object.assign(el('button', 'folder-chip' + (filterFolder === f.id ? ' on' : ''), esc(t(f.name))), { onclick: () => { filterFolder = filterFolder === f.id ? null : f.id; renderChats(); } }));
+    folders.appendChild(Object.assign(el('button', 'folder-chip' + (filterFolder === f.id ? ' on' : ''), esc(trText(folderLabel(f)))), { onclick: () => { filterFolder = filterFolder === f.id ? null : f.id; renderChats(); } }));
   }
 
   let chats = S.chats.slice();
@@ -1485,7 +1516,7 @@ function openChatMenu(id) {
   ];
   const sheet = el('div', 'sheet');
   sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2>${esc(c.title)}</h2><button class="icon-btn" data-x aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="model-list"></div>
-    <p class="hint">${trText(t('moveTo'))}: ${['<button class="folder-chip" data-f="">' + trText(t('noFolder')) + '</button>'].concat(S.folders.map(f => `<button class="folder-chip${c.folder === f.id ? ' on' : ''}" data-f="${f.id}">${esc(f.name)}</button>`)).join(' ')}</p></div>`;
+    <p class="hint">${trText(t('moveTo'))}: ${['<button class="folder-chip" data-f="">' + trText(t('noFolder')) + '</button>'].concat(S.folders.map(f => `<button class="folder-chip${c.folder === f.id ? ' on' : ''}" data-f="${f.id}">${esc(trText(folderLabel(f)))}</button>`)).join(' ')}</p></div>`;
   const list = sheet.querySelector('.model-list');
   items.forEach(([label, fn, danger]) => {
     const b = el('button', 'model-row', `<span class="m-t"><b style="${danger ? 'color:var(--danger)' : ''}">${esc(label)}</b></span>`);
@@ -2737,16 +2768,6 @@ async function init() {
     }
   } catch (e) {}
   await loadChats();
-  /* Default folder names are words, not names. Seeding them in the interface language at creation
-     is what makes a German user's folders born Arbeit and Lernen; painting them at render time
-     cannot, because the same element carries folders the user renamed. Only a fresh settings
-     object is seeded - a stored name is never rewritten, since a rename to the default word is
-     indistinguishable from never having touched it. */
-  if (S.foldersFresh && !S.foldersSeeded) {
-    S.folders = (S.folders || []).map(f => (f.name === 'Work' || f.name === 'Study')
-      ? Object.assign({}, f, { name: packOf(S.lang)[f.name] || f.name }) : f);
-    S.foldersSeeded = 1; S.foldersFresh = 0; saveNow();
-  }
   applyTheme(); wire(); fillLangSelect(); renderAll(); startTranslator();
   if (!S.chats.length) { /* welcome */ }
   else if (!S.activeChat) S.activeChat = S.chats[0].id;

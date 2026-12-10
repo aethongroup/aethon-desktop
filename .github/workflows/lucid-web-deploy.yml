@@ -48,6 +48,7 @@ jobs:
           node tools/release/lucid-union-keys-gate.mjs
           node tools/release/lucid-pack-align.mjs
           node tools/release/lucid-union-literal-gate.mjs
+          node tools/i18n/gen-folder-seeds.mjs --check
 
       - name: The id is a function of the content, and that is tested before anything is stamped
         # The blanking list in build-id.py is a list someone has to remember to extend. This runs the
