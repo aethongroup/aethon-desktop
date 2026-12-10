@@ -44,13 +44,21 @@ jobs:
 
       - name: Take the published asset, and refuse anything that is not it
         shell: bash
+        # The build leaves the release a DRAFT on purpose and this gate is what runs before it is
+        # published, so this step has to read a draft's asset. gh release download cannot see a draft
+        # with the workflow's own token - run 48583763828 answered "release not found" for a release
+        # sitting right there - so it uses the same token the build's own byte check uses, which does
+        # read drafts. Falls back to the workflow token, and then says what it could not read instead
+        # of reporting a missing release.
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
           set -e
           mkdir -p "$RUNNER_TEMP/dl"
           gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" \
-            --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/dl"
+            --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/dl" || {
+            echo "FAIL: could not download ${{ inputs.asset }} from ${{ inputs.tag }}, so nothing about this build was measured. A draft release is readable only with a token that can see drafts (RELEASE_TOKEN)."
+            exit 1; }
           GOT=$(sha256sum "$RUNNER_TEMP/dl/${{ inputs.asset }}" | cut -d' ' -f1)
           echo "downloaded ${{ inputs.asset }} from ${{ inputs.tag }}: $(stat -c%s "$RUNNER_TEMP/dl/${{ inputs.asset }}") bytes, sha256 $GOT"
           test "$GOT" = "${{ inputs.sha256 }}" || {
