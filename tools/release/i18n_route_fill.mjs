@@ -48,6 +48,9 @@ for (const code of codes) {
   log.filled[code] = filled;
   log.short_label_path[code] = slp;
   log.english_kept[code] = kept;
+  // Written after every locale, not at the end: a killed run that leaves packs changed and no record
+  // is the mistake this file exists to prevent.
+  fs.writeFileSync(`/tmp/filllog-${name.replace(/\W/g, '')}.json`, JSON.stringify(log, null, 1));
   console.log(`${code}: filled ${filled}, short-label ${slp.length}, kept English ${kept.length}`);
 }
 fs.writeFileSync(`/tmp/filllog-${name.replace(/\W/g, '')}.json`, JSON.stringify(log, null, 1));
