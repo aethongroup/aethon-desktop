@@ -18,7 +18,7 @@ permissions:
 env:
   # One number for both legs and the release title, so a release cannot be named after a build
   # that packaged a different version. Sits above the macOS 1.0.16 already published.
-  VER: 1.0.19
+  VER: 1.0.20
   SITE: https://aethonforge.pages.dev
 jobs:
   installers:
@@ -117,6 +117,35 @@ jobs:
             linux) cp work/dist/*.AppImage out/; cp work/dist/*.deb out/ ;;
           esac
           ls -l out
+      - name: The installer must pass its own archive test
+        shell: bash
+        run: |
+          set -e
+          # A hash from the same build proves the transfer, not the file: LUCID 1.9.97 shipped with a
+          # matching size and sha256 and failed on a user's machine with "Installer integrity check has
+          # failed". Only the archive's own test proves the archive. Every published FORGE Windows
+          # installer to date (1.0.17, 1.0.18, 1.0.19) fails this on the member $R0/Uninstall FORGE.exe,
+          # so this runs before anything is uploaded and a broken build never reaches a release.
+          SEVEN=$(command -v 7z || command -v 7z.exe || command -v 7za || true)
+          if [ -z "$SEVEN" ]; then
+            echo "NO ARCHIVE TEST: no 7z on this runner, so the installer is untested and this build must not publish"
+            exit 1
+          fi
+          fail=0
+          for f in out/*.exe; do
+            [ -e "$f" ] || continue
+            log="/tmp/installer-test.log"
+            echo "== $SEVEN t $f"
+            "$SEVEN" t "$f" > "$log" 2>&1 || true
+            tail -12 "$log"
+            if grep -qiE "ERROR|Archives with Errors|Sub items Errors" "$log"; then
+              echo "ARCHIVE TEST FAILED: $f does not pass its own integrity check; it will refuse on a user's machine"
+              fail=1
+            else
+              echo "ARCHIVE TEST PASSED: $f"
+            fi
+          done
+          test "$fail" = "0"
           # Each leg names the artifact it must have produced, and the copy above names it too. No
           # "|| true" anywhere: a copy step that reports success for artifacts it does not have is how
           # FORGE came to have no Linux package while its workflow said it built one.
