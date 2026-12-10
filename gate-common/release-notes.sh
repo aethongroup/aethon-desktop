@@ -123,6 +123,37 @@ ensure_release() {
 
 cmd_stamp() { stamp_of "$1"; }
 
+# The shell a release's body names. One definition, used by check and by the comparison below, so the
+# two cannot disagree about where in the sentence the number is.
+body_shell_of() {
+  local tag body
+  tag="${1:?body-shell needs a tag}"
+  body=$(gh release view "$tag" --json body --jq .body)
+  printf '%s\n' "$body" | sed -n 's/.*built from the shell \([^ ]*\) that.*/\1/p' | head -1
+}
+
+# The shell the live site serves for a version, read once.
+#
+# The payload check proves the body and the assets agree with each other. It cannot tell a correct
+# pairing from a wrong one: a package built against an old shell, with a body that says so, is
+# consistent and wrong, and it passes. This is the other half - the site is the only thing that knows
+# which shell a given version is supposed to carry - and it fails closed when the site cannot be read,
+# because a comparison that did not happen is not a pass.
+site_shell() {
+  local version site vj sv sb
+  version="${1:-}"; site="${2:-}"
+  [ -n "$version" ] && [ -n "$site" ] || { echo "FAIL: site-shell needs a version and a site" >&2; return 2; }
+  site="${site%/}"
+  vj=$(curl -fsS -m 30 "$site/version.json" 2>/dev/null) || {
+    echo "FAIL: could not read $site/version.json, so the shell $version is supposed to carry was not measured" >&2; return 1; }
+  sv=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("version",""))' 2>/dev/null) || sv=""
+  sb=$(printf '%s' "$vj" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("build",""))' 2>/dev/null) || sb=""
+  [ -n "$sb" ] || { echo "FAIL: $site/version.json names no build, so there is nothing to compare the release against" >&2; return 1; }
+  [ "$sv" = "$version" ] || {
+    echo "FAIL: $site serves version ${sv:-<unreadable>}, and this release names $version - the site and the release do not describe the same build" >&2; return 1; }
+  printf '%s\n' "$sb"
+}
+
 cmd_write() {
   local tag product version site; shift 0
   tag="$1"; product="$2"; version="$3"; site="$4"; shift 4
@@ -180,7 +211,7 @@ cmd_check() {
   tag="$1"
   tmp=$(mktemp -d)
   body=$(gh release view "$tag" --json body --jq .body)
-  body_stamp=$(printf '%s\n' "$body" | sed -n 's/.*built from the shell \([^ ]*\) that.*/\1/p' | head -1)
+  body_stamp=$(body_shell_of "$tag")
   if [ -z "$body_stamp" ]; then
     echo "FAIL: $tag's body names no shell build, so it cannot be checked against its assets"
     exit 1
@@ -252,8 +283,27 @@ if [ "${1:-}" = "--self-test" ]; then
     'so macOS stays on 1.12.9.'
   st_run feed-names-no-mac "file://$st/empty" 1.12.16 mac 1 'names no mac version'
   st_run platform-without-a-sentence "file://$st/feed" 1.12.16 windows 2 'only mac is'
+  # The site half: the shell a version is supposed to carry, read once, and refused when the site
+  # cannot be read or is serving a different version. A site that serves a different shell is the case
+  # that a payload-only check cannot see.
+  mkdir -p "$st/site" "$st/site-nobuild" "$st/site-old"
+  printf '{"version":"1.12.16","build":"0.89"}\n' > "$st/site/version.json"
+  printf '{"version":"1.12.16"}\n' > "$st/site-nobuild/version.json"
+  printf '{"version":"1.12.15","build":"0.88"}\n' > "$st/site-old/version.json"
+  ss_run() { # <name> <version> <site> <expect rc> <expect text>
+    local name=$1 ver=$2 site=$3 want_rc=$4 want_text=$5 out rc
+    out=$(bash "$0" site-shell "$ver" "$site" 2>&1) && rc=0 || rc=$?
+    n=$((n+1))
+    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
+    else echo "PASS self-test: $name -> exit $rc, and it said why"; fi
+  }
+  ss_run site-shell-agrees 1.12.16 "file://$st/site" 0 '0.89'
+  ss_run site-shell-version-differs 1.12.15 "file://$st/site" 1 'do not describe the same build'
+  ss_run site-shell-unreadable 1.12.16 "file://$st/empty" 1 'was not measured'
+  ss_run site-shell-no-build 1.12.16 "file://$st/site-nobuild" 1 'names no build'
   [ "$bad" -eq 0 ] || { echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; }
-  echo "SELF-TEST PASS: $n cases - the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, and a platform with no sentence is refused"
+  echo "SELF-TEST PASS: $n cases - the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, a platform with no sentence is refused, and the site's shell for a version is read once and refused when the site is unreadable, names no build, or serves a different version"
   exit 0
 fi
 
@@ -262,5 +312,7 @@ case "${1:-}" in
   write) shift; cmd_write "$@" ;;
   check) shift; cmd_check "$@" ;;
   missing) shift; cmd_missing "$@" ;;
-  *) echo "usage: $0 stamp FILE | write TAG PRODUCT VERSION SITE PATTERN... | check TAG | missing PRODUCT VERSION PLATFORM" >&2; exit 2 ;;
+  body-shell) shift; body_shell_of "${1:-}" ;;
+  site-shell) shift; site_shell "$@" ;;
+  *) echo "usage: $0 stamp FILE | write TAG PRODUCT VERSION SITE PATTERN... | check TAG | missing PRODUCT VERSION PLATFORM | body-shell TAG | site-shell VERSION SITE" >&2; exit 2 ;;
 esac

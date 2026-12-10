@@ -715,6 +715,23 @@ jobs:
           # A body that names a different shell than the assets carry is a release that lies about
           # what is in it, and it does not go public.
           bash gate-common/release-notes.sh check "$TAG"
+          # The other half, and the one the payload check cannot see: a package built against an old
+          # shell, with a body that says so, is consistent and wrong - it passes. The site is the only
+          # thing that knows which shell a given version is supposed to carry, so the body is held to it.
+          # Read once, for the product, and compared for every leg: the site serves a shell per version,
+          # not per platform, and four reads of a moving target is four chances to compare against a
+          # different number.
+          body_shell=$(bash gate-common/release-notes.sh body-shell "$TAG")
+          [ -n "$body_shell" ] || { echo "FAIL: $TAG's body names no shell, so which shell this release carries was not measured - it stays a draft"; exit 1; }
+          site_shell=$(bash gate-common/release-notes.sh site-shell "$VERSION" "$SITE") || {
+            echo "FAIL: the shell $SITE serves at $VERSION could not be measured, so the body was not checked against it - $TAG stays a draft"
+            exit 1; }
+          [ "$body_shell" = "$site_shell" ] || {
+            echo "FAIL: the note names shell $body_shell, and $SITE serves $site_shell at $VERSION."
+            echo "      A release whose shell the site does not serve hands people a page that does not match"
+            echo "      the app it came in. $TAG stays a draft."
+            exit 1; }
+          echo "the note names shell $body_shell and $SITE serves $site_shell at $VERSION - the app and the page agree"
           if [ "${PUBLISH:-false}" != "true" ]; then
             echo "NOT PUBLISHING: publish is '${PUBLISH:-false}', so $TAG stays a draft. A run that cannot help but publish is a control the operator does not have."
             exit 0
