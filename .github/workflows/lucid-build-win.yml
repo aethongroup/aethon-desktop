@@ -71,22 +71,45 @@ jobs:
           # "Unable to find type [...OcrEngine...]" both before AND after Add-WindowsCapability exited 0, so
           # the row could not say whether the pack was there. A probe that cannot load its own engine is a
           # probe that cannot look, and it must not be mistaken for a machine without the pack.
-          $before = (powershell.exe -NoProfile -ExecutionPolicy Bypass -File $probe -Check | ConvertFrom-Json)
-          Write-Host "ocr probe before: $($before | ConvertTo-Json -Compress)"
+          # The probe's own words, kept as words. On run 48674384386 the script did not parse, printed
+          # nothing on stdout and put its errors on stderr; piping straight into ConvertFrom-Json turned
+          # that silence into $null, and $null.ok reads as "no engine", which is a verdict about the
+          # machine that nothing measured. So the raw output and the exit code are captured first and
+          # only then parsed, and an empty answer stays empty instead of becoming false.
+          $beforeRaw = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $probe -Check 2>&1 | Out-String).Trim()
+          $beforeCode = $LASTEXITCODE
+          $before = $null
+          if ($beforeRaw) { try { $before = $beforeRaw | ConvertFrom-Json } catch { $before = $null } }
+          Write-Host "ocr probe before (exit $beforeCode): $beforeRaw"
           if (-not $before.ok) {
             $cap = 'Language.OCR~~~ar-SA~0.0.1.0'
             Write-Host "installing $cap"
             Add-WindowsCapability -Online -Name $cap
             Write-Host "Add-WindowsCapability exit: $LASTEXITCODE (printed, not trusted)"
           }
-          $after = (powershell.exe -NoProfile -ExecutionPolicy Bypass -File $probe -Check | ConvertFrom-Json)
-          Write-Host "ocr probe after: $($after | ConvertTo-Json -Compress)"
+          $afterRaw = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $probe -Check 2>&1 | Out-String).Trim()
+          $afterCode = $LASTEXITCODE
+          $after = $null
+          if ($afterRaw) { try { $after = $afterRaw | ConvertFrom-Json } catch { $after = $null } }
+          Write-Host "ocr probe after (exit $afterCode): $afterRaw"
           # The row needs to know whether this machine could read at all, so it can say NOT MEASURED rather
           # than green or red about a thing it could not look at.
-          if ($after.ok) { "OCR_PACK=present" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
+          # Three answers, and a row may only ever print the one it actually got. A NOT MEASURED line
+          # states what was observed and stops: it does not reach for a cause, because an invented cause
+          # is the same defect as a false pass - it fills the gap with a story instead of a measurement.
+          # Run 48674384386 is the reason this exists: an empty probe became "the runner has no Windows
+          # Update source", while the capability install had in fact run 9m43s and returned exit 1.
+          if ($after -and $after.ok) {
+            "OCR_PACK=present" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            Write-Host "OCR_PACK: the engine answered for ar-SA after the install (engine_lang $($after.engine_lang))"
+          }
+          elseif (-not $afterRaw) {
+            "OCR_PACK=unread" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            Write-Host "NOT MEASURED: the probe produced no output (exit $afterCode), so nothing about the Arabic OCR pack was read here. No cause is named, because nothing measured one."
+          }
           else {
             "OCR_PACK=absent" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-            Write-Host "NOT MEASURED: the runner has no Windows Update source for the Arabic OCR capability, so no screen text could be read here"
+            Write-Host "NOT MEASURED: the probe answered reason=$($after.reason) ps_version=$($after.ps_version) ps_edition=$($after.ps_edition) error=$($after.error), so no screen text could be read here"
           }
       - name: Build the Windows installer, read the real UI and publish
         shell: bash
