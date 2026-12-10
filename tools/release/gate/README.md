@@ -298,3 +298,39 @@ The same discipline applies to what a row prints. A build id that looks like a s
 reader a search: `466f61e` was a web build id, was read as a commit, and no such commit exists in this
 repository. So when a row prints a build id, it prints the commit beside it, and a reader can tell the two
 apart without asking. A build id alone is a label; the commit is the thing that can be rebuilt.
+
+## 15. A gate that exists only inside a workflow is not a gate we have
+
+On 2026-12-10 GitHub stopped starting runners for the private repositories on this account - a payment
+failure, not an outage - and the rules in this document kept existing and stopped being enforced. Nothing
+about a rule changes when the thing that runs it cannot start. That is the point: the rules that can be
+checked without a runner must be checked without one, and the ones that cannot must say so on the day
+nobody can run them.
+
+`bash tools/ci/gates-local.sh [verdict-file]` is that. It runs the thirteen lint rules and their
+self-tests, tree-check.sh and the inert-set-e ratchet in a box with nothing but python3, node and git,
+one verdict line each, in about twenty seconds. A rule that fails its own self-test is a red, because a
+rule that no longer catches its planted fault is worse than no rule: it is a green light with nothing
+behind it. A rule that cannot run - no android.jar for the wrapper compile - is NOT MEASURED, exit 3,
+with what it needs in the line. Never PASS.
+
+And the rule for a row: a gate that cannot run says NOT MEASURED and names what it needs. Not PASS, not a
+red for a reason that has nothing to do with the tree, and not silence.
+
+The queue is printed per product on every run, because a number nobody sees does not shrink:
+
+    product         steps in a box   device  advisory  queue
+    sentrix           151       17       29         0    105
+    ...
+    TOTAL             668      103      123         0    442
+
+A verdict step is a block that can print FAIL or exit 1/3. "in a box" means the step calls a script under
+tools/, so the rule itself runs without a runner. "device" means it needs a phone, an emulator, a macOS
+runner or the Android SDK. "advisory" is a verdict marked `advisory: <reason>` in the block: it prints and
+does not gate a release, and it is named so nobody counts it as coverage. "queue" is the rest - inline,
+portable, unmarked - and it is the work.
+
+Do not work that queue as a list of 442. Work it as the verdicts that can block a release: if this verdict
+is wrong, does something ship that should not, or does something fail to ship that should? Those are
+converted one at a time, each with a proof, the way the twenty-one one-shell-per-line blocks were. The
+rest get the advisory marker and stop being counted as coverage.

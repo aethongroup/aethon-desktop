@@ -54,13 +54,21 @@ rule "tree-check.sh" bash tools/ci/tree-check.sh
 rule "lint-empty-verdict.py inert-set-e (ratchet)" python3 tools/ci/lint-empty-verdict.py --rule inert-set-e
 
 say ""
-# The rules that need something this box does not have. Counted from the workflows rather than typed in,
-# so the number cannot rot, and named with what each one needs.
-DEVICE_LINE=$(python3 - <<'PYCOUNT'
-import glob, re, yaml
+# The queue, per product. A number that shrinks in front of whoever reads it is the difference between a
+# backlog and a permanent fixture, and it is the honest answer to "do we have this gate" on a day when
+# GitHub starts nothing. Five columns, each one a fact read from the workflows:
+#   steps        verdict steps (a block that can print FAIL or exit 1/3)
+#   in a box     the step calls a tools/ script, so the rule itself runs here
+#   device       needs a phone, an emulator, a macOS runner or the Android SDK - not green here
+#   advisory     inline, and marked `advisory:` with a reason: prints, does not gate a release
+#   queue        inline, portable and unmarked - the work that is left
+QUEUE=$(python3 - <<'PYQUEUE'
+import glob, os, re, yaml
 DEV = re.compile(r'\b(adb|emulator|screencap|uiautomator|xcrun|simctl|hdiutil|openbox|xdpyinfo|Xvfb|xvfb-run)\b')
-steps = device = 0
-for path in glob.glob('.github/workflows/*.y*ml'):
+TOOL = re.compile(r'(?:python3|bash|sh|node)\s+((?:tools|\.github)/[\w./-]+\.(?:py|sh|mjs|js))')
+rows = {}
+for path in sorted(glob.glob('.github/workflows/*.y*ml')):
+    product = os.path.basename(path).split('-')[0].replace('.yml', '').replace('.yaml', '')
     doc = yaml.safe_load(open(path, encoding='utf-8'))
     if not isinstance(doc, dict):
         continue
@@ -74,14 +82,32 @@ for path in glob.glob('.github/workflows/*.y*ml'):
             blk = st.get('run') if isinstance(st.get('run'), str) else st.get('script')
             if not isinstance(blk, str) or not re.search(r'exit\s+[13]\b|\bFAIL\b|VERDICT', blk):
                 continue
-            steps += 1
-            if 'macos' in runs_on or DEV.search(blk) or 'android-emulator-runner' in str(st.get('uses', '')):
-                device += 1
-print('%d of %d verdict steps in .github/workflows need a phone, an emulator, a macOS runner or the Android '
-      'SDK; they cannot run in a box and are not green here' % (device, steps))
-PYCOUNT
+            r = rows.setdefault(product, {'steps': 0, 'box': 0, 'device': 0, 'advisory': 0, 'queue': 0})
+            r['steps'] += 1
+            device = ('macos' in runs_on or bool(DEV.search(blk))
+                      or 'android-emulator-runner' in str(st.get('uses', '')))
+            if device:
+                r['device'] += 1
+            elif TOOL.search(blk):
+                r['box'] += 1
+            elif 'advisory:' in blk or 'advisory:' in str(st.get('name', '')):
+                r['advisory'] += 1
+            else:
+                r['queue'] += 1
+tot = {'steps': 0, 'box': 0, 'device': 0, 'advisory': 0, 'queue': 0}
+print('%-14s %6s %8s %8s %9s %6s' % ('product', 'steps', 'in a box', 'device', 'advisory', 'queue'))
+for product, r in sorted(rows.items(), key=lambda kv: -kv[1]['steps']):
+    for k in tot:
+        tot[k] += r[k]
+    print('%-14s %6d %8d %8d %9d %6d' % (product, r['steps'], r['box'], r['device'], r['advisory'], r['queue']))
+print('%-14s %6d %8d %8d %9d %6d' % ('TOTAL', tot['steps'], tot['box'], tot['device'], tot['advisory'], tot['queue']))
+print('%d verdict steps, %d runnable in a box, %d advisory, %d need a device, %d left in the queue'
+      % (tot['steps'], tot['box'], tot['advisory'], tot['device'], tot['queue']))
+PYQUEUE
 )
-say "NOT MEASURED  device rules  ${DEVICE_LINE:-(the count could not be read from the workflows)}"
+printf '%s\n' "$QUEUE" | tee -a "$OUT"
+DEVICE_COUNT=$(printf '%s\n' "$QUEUE" | awk '/^TOTAL/ {print $4}')
+say "NOT MEASURED  device rules  ${DEVICE_COUNT:-unknown} verdict steps in .github/workflows need a phone, an emulator, a macOS runner or the Android SDK; they cannot run in a box and are not green here"
 
 # wrapper-compile.sh needs the Android SDK's android.jar. Without it the rule cannot run, and "cannot run"
 # is exit 3, never a red for the wrong reason and never a pass.
@@ -102,5 +128,5 @@ if [ "$notmeasured" -gt 0 ]; then
   say "RESULT: NOT MEASURED - every rule that could run passed, $notmeasured could not run here"
   exit 3
 fi
-say "RESULT: GREEN for the rules that need no runner. ${DEVICE_LINE:-0 verdict steps need a device}; those are"
+say "RESULT: GREEN for the rules that need no runner. ${DEVICE_COUNT:-0} verdict steps need a device; those are"
 say "not measured by this run and this run does not claim them."
