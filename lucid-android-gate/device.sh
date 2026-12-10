@@ -117,6 +117,28 @@ overlay_capture_control() {
 
 # What the window service and the compositor say about the overlay, with no pixels involved: a window
 # with no surface, or a layer with no buffer, is an answer about whether anything is drawn.
+# Whether the overlay can paint at all, as two facts a verdict can carry. Measured on 2026-12-10: the
+# island's window was in the window manager with a frame of 0,0 1080x1920 and the row that says "nothing
+# visible is drawn" printed only the pixel count, so a reader could not tell a transparent pill from a
+# window with no surface. The window service says mViewVisibility=0x8 (GONE), mHasSurface=false,
+# isReadyForDisplay()=false, and the compositor lists no layer for the package: a window in that state
+# cannot draw anything, whatever its frame says.
+PILL_VISIBILITY='the window service was not read'
+PILL_SURFACE='the window service was not read'
+PILL_LAYERS='the compositor was not read'
+pill_window_facts() {
+  windows_dump
+  local blk vis surf
+  blk=$(awk -v pkg="$PKG" 'BEGIN{RS="Window #"} $0 ~ pkg {print "Window #" $0; exit}' "$EV/windows.txt")
+  vis=$(printf '%s' "$blk" | grep -aoE 'mViewVisibility=0x[0-9a-f]+' | head -1)
+  surf=$(printf '%s' "$blk" | grep -aoE 'mHasSurface=(true|false)' | head -1)
+  if [ -n "$vis" ]; then PILL_VISIBILITY=$vis; else PILL_VISIBILITY='mViewVisibility=absent'; fi
+  if [ -n "$surf" ]; then PILL_SURFACE=$surf; else PILL_SURFACE='mHasSurface=absent'; fi
+  local n
+  n=$(adb shell dumpsys SurfaceFlinger --list 2>/dev/null | grep -ac "$PKG" || true)
+  if [ -n "$n" ]; then PILL_LAYERS="$n compositor layer(s) for $PKG"; else PILL_LAYERS='no compositor layer for '"$PKG"; fi
+}
+
 pill_window_state() {
   windows_dump
   awk -v pkg="$PKG" 'BEGIN{RS="Window #"} $0 ~ pkg {print "Window #" $0; exit}' "$EV/windows.txt" \
@@ -281,6 +303,7 @@ case "$frame" in
     # is, lower down, where the row can say it could not measure the position.
     info "what the window service and the compositor say about the overlay, with no pixels involved:"
     pill_window_state
+    pill_window_facts
     # A pass that says something is visible on screen has to read pixels. The rectangle proves a window
     # exists, not that anything is drawn in it: on 2026-12-10 every frame that claimed a pill showed none
     # and this row passed on the rectangle alone.
@@ -297,7 +320,7 @@ case "$frame" in
     elif ! px_diff "$EV/4-settings-alone.png" "$EV/4-over-settings.png" 0 0 1080 300; then
       cnr 4 "the pill band was not read ($PX_NOTE), so whether the pill is drawn was not measured"
     elif [ "$PX_N" -lt 2000 ]; then
-      fail 4 "the overlay window is ${W}x${H} at $T but the top 300px of the same screen changed by only $PX_N pixel(s) when it went up: nothing visible is drawn in the pill"
+      fail 4 "the overlay window is ${W}x${H} at $T but the top 300px of the same screen changed by only $PX_N pixel(s) when it went up: nothing visible is drawn in the pill ($PILL_VISIBILITY, $PILL_SURFACE, $PILL_LAYERS)"
     elif [ -z "$SB" ]; then
       cnr 4 "the status bar's own frame could not be read from the window service, so whether the pill sits below it was not measured (it changed $PX_N pixel(s) of the top band)"
     elif [ "$T" -ge "$SB" ] && [ "$W" -gt 0 ] && [ "$H" -gt 0 ] && [ "$B" -le "$(screen_size | cut -dx -f2)" ]; then
@@ -498,6 +521,7 @@ case "$frame" in
     shot 9-idle-pill
     info "what the window service and the compositor say about the overlay, with no pixels involved:"
     pill_window_state
+    pill_window_facts
     # The overlay window is the whole screen here, so counting colours inside its rectangle counts the
     # Settings page behind it. The pill's own pixels are the difference against row 4's baseline frame,
     # which is the same screen with no overlay on it.
@@ -510,7 +534,7 @@ case "$frame" in
     elif ! px_diff "$EV/4-settings-alone.png" "$EV/9-idle-pill.png" 0 0 1080 300; then
       cnr 9 "the pill band was not read ($PX_NOTE), so a blank pill was not measured"
     elif [ "$PX_N" -lt 2000 ]; then
-      fail 9 "the idle pill changed only $PX_N pixel(s) of the top band against the same screen with no overlay: it draws nothing"
+      fail 9 "the idle pill changed only $PX_N pixel(s) of the top band against the same screen with no overlay: it draws nothing ($PILL_VISIBILITY, $PILL_SURFACE, $PILL_LAYERS)"
     else
       pass 9 "the idle pill is drawn, not blank: it changed $PX_NOTE of the top band against the same screen with no overlay"
     fi
