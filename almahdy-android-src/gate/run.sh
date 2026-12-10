@@ -146,9 +146,15 @@ verdict() {  # verdict [state] [exit code]
   pass=$(grep -c '^PASS|' "$ROWS" 2>/dev/null || true)
   red=$(grep -c '^FAIL|' "$ROWS" 2>/dev/null || true)
   cnr=$(grep -c '^COULD-NOT-RUN|' "$ROWS" 2>/dev/null || true)
-  pass=${pass:-0}
-  red=${red:-0}
-  cnr=${cnr:-0}
+  # grep -c prints 0 for "no line matched" and nothing at all when the file cannot be read, so an
+  # empty count is not "none": it is a verdict that cannot be counted. Defaulting it to 0 would report
+  # a run as green on the strength of a file nobody could read, which is a comparison decided by a
+  # default nobody chose. It stops and says so instead.
+  if [ -z "$pass" ] || [ -z "$red" ] || [ -z "$cnr" ]; then
+    VERDICT_STATE=FAILED
+    echo "VERDICT: FAILED - the row register could not be read, so this run's rows cannot be counted and nothing about it is known. The register was $ROWS: $(ls -l "$ROWS" 2>&1 | head -1)"
+    return 0
+  fi
   # An exit that never named a row still has to be counted as red, or the counts would say the run
   # ended with nothing wrong.
   if [ "$rc" != "0" ] && [ "$rc" != "4" ] && [ "$red" = "0" ]; then
