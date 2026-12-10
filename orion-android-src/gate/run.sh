@@ -437,8 +437,24 @@ python3 "$G/bridges.py" show-chevron >/dev/null 2>&1 || true
 if [ -n "$NATIVE_SIZE" ]; then adb shell wm size "$NATIVE_SIZE" >/dev/null 2>&1 || true; fi
 if [ -n "$NATIVE_DENSITY" ]; then adb shell wm density "$NATIVE_DENSITY" >/dev/null 2>&1 || true; fi
 adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
+# Run 48527750101 (113) died on the row below this restart, 102 ms after it. Logcat was never
+# cleared after the chevron control's own launch, so wait_layout matched that launch's layout line
+# still sitting in the buffer and returned at once, and the front check then read the window list
+# before the restarted activity had a window at all - not one ORION boot line appears after the
+# restore in that log. Clear the buffer before the restart, and wait for the window, not the log.
+adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
-wait_layout >/dev/null 2>&1 || true
+L_RESTART=$(wait_layout)
+if [ -z "$L_RESTART" ]; then
+  PID_NOW=$(adb shell pidof com.aethon.orion 2>/dev/null | tr -d '\r')
+  if [ -z "$PID_NOW" ]; then
+    echo "FAIL: the app did not stay running when it was restarted at the native screen ($NATIVE_SIZE), so it reported no layout and nothing below could be read; last ORION lines:"
+    adb logcat -d 2>/dev/null | grep -E 'ORION|AndroidRuntime' | tail -15 | sed 's/^/    /' || true
+    exit 1
+  fi
+  verdict_could_not_run "the app is running (pid $PID_NOW) but reported no layout within 75 s of the restart at the native screen ($NATIVE_SIZE), so the rows below have no page to read"
+fi
+printf '%s\n' "$L_RESTART" | sed 's/^/  layout after the restart: /'
 case "$CTRL_VERDICT" in
   *"the chevron is hidden"*)
     echo "PASS: the fit judge goes red on a chevron that is really hidden, on a grid the probe measured as scrollable at $CTRL_SIZE" ;;
@@ -447,12 +463,25 @@ case "$CTRL_VERDICT" in
     exit 1 ;;
 esac
 
-if adb shell dumpsys window | grep -q 'com.aethon.orion/com.aethon.orion.MainActivity'; then
-  echo "PASS: the ORION activity is the one in front"
-else
-  echo "FAIL: the ORION activity is not in front"
-  exit 1
-fi
+# The focused window, read as the window list reports it. Grepping the whole dump for the activity
+# string answers "present anywhere", which is a different question from "in front", and it prints
+# nothing about what it found when it says no.
+FOCUS=""
+for i in $(seq 1 10); do
+  FOCUS=$(adb shell dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus=' | tr -d '\r' || true)
+  case "$FOCUS" in *com.aethon.orion/com.aethon.orion.MainActivity*) break ;; esac
+  sleep 2
+done
+case "$FOCUS" in
+  *com.aethon.orion/com.aethon.orion.MainActivity*)
+    echo "  $FOCUS"
+    echo "PASS: the ORION activity is the one in front" ;;
+  *)
+    echo "FAIL: the ORION activity is not in front after ten reads over twenty seconds; the window list said: ${FOCUS:-it could not be read}"
+    adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus=|mFocusedApp=' | tr -d '\r' | sed 's/^/    /' || true
+    adb logcat -d 2>/dev/null | grep -E 'ORION|AndroidRuntime|ANR' | tail -15 | sed 's/^/    /' || true
+    exit 1 ;;
+esac
 
 # --- nothing the page asks its own bundle for may be missing -------------------
 # 0.5.1 shipped with every launcher tile and every dock icon drawn as a grey square
@@ -1114,6 +1143,106 @@ fi
 adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
 adb shell wm size reset >/dev/null 2>&1 || true
 adb shell wm density reset >/dev/null 2>&1 || true
+
+# --- the performance bridge: the panel's numbers, read off this device -----------------------------
+# His requirement (2026-12-06): ORION runs at maximum performance and the shell shows the setting
+# honestly. The panel asks window.ORION_HOST.perfJson(), and on a phone that method is the only way
+# the numbers exist at all, because a page cannot read /sys. The probe prints two lines - "perf {json}"
+# from the wrapper and "[perf] host=function ..." from inside the page - and this row asserts the
+# SHAPE of both: every field is a number or a stated reason for why it is not one. Values are not
+# asserted, because this emulator's kernel exposes no cpufreq at all: demanding a governor here would
+# be red on every run and would prove nothing, and accepting a bare zero would pass a wrapper that
+# invented one. The row runs last, so its relaunch cannot disturb an evidence capture above it.
+echo "--- row: the performance bridge"
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
+adb shell am start -n com.aethon.orion/.MainActivity --ez aethon_perf_probe true >/dev/null 2>&1 || true
+PERF_WAIT=0
+while [ "$PERF_WAIT" -lt 15 ]; do
+  sleep 1
+  PERF_WAIT=$((PERF_WAIT + 1))
+  if adb logcat -d 2>/dev/null | grep -q 'perf {'; then break; fi
+done
+PERF_LOG=$(adb logcat -d 2>/dev/null || true)
+WRAP=$(printf '%s\n' "$PERF_LOG" | grep -o 'perf {.*}' | tail -1 || true)
+PAGE=$(printf '%s\n' "$PERF_LOG" | grep -o '\[perf\] host=[^ ]*.*' | tail -1 || true)
+echo "  wrapper line: $(printf '%s' "${WRAP:-none}" | cut -c1-140)"
+echo "  page line: ${PAGE:-none}"
+[ -n "$WRAP" ] || verdict_fail "the wrapper printed no 'perf {json}' line 15 s after launch with aethon_perf_probe set, so the Performance panel has no host on this device"
+printf '%s\n' "$WRAP" > ev/perf-wrapper.txt
+printf '%s\n' "$PAGE" > ev/perf-page.txt
+python3 - "$WRAP" "$PAGE" <<'PYPERF'
+import json, sys
+wrap = sys.argv[1]
+page = sys.argv[2] if len(sys.argv) > 2 else ""
+def die(msg):
+    print("FAIL: " + msg); sys.exit(1)
+raw = wrap[len("perf "):].strip() if wrap.startswith("perf ") else wrap
+try:
+    d = json.loads(raw)
+except Exception as e:
+    die("the wrapper's line is not JSON (%s): %s" % (e, raw[:200]))
+for k in ("read_at", "cpu", "cpufreq", "thermal"):
+    if k not in d: die("the reading has no %r key" % k)
+if not isinstance(d["read_at"], int) or d["read_at"] <= 0: die("read_at is not a timestamp")
+cpu = d["cpu"]
+for k in ("online_count", "present_count", "logical_total", "why"):
+    if k not in cpu: die("cpu has no %r key" % k)
+for k in ("online_count", "present_count"):
+    v = cpu[k]
+    if v is None:
+        if not cpu.get("why"): die("cpu.%s is null with no why - a gap has to print its reason" % k)
+    elif not isinstance(v, int): die("cpu.%s is %r, not a number" % (k, v))
+    elif v < 1: die("cpu.%s is %d - a running app has at least one core, so this is a made-up zero" % (k, v))
+if not isinstance(cpu["logical_total"], int) or cpu["logical_total"] < 1:
+    die("cpu.logical_total is %r, not a positive number" % (cpu["logical_total"],))
+cf = d["cpufreq"]
+for k in ("policies", "turbo", "turbo_why"):
+    if k not in cf: die("cpufreq has no %r key" % k)
+if not isinstance(cf["policies"], list): die("cpufreq.policies is not a list")
+if not cf["policies"] and not cf.get("why"):
+    die("cpufreq.policies is empty with no why - no policy file and no reason is silence, not a reading")
+for p in cf["policies"]:
+    for k in ("name", "cpus", "governor", "available_governors", "cpuinfo_max_khz",
+              "scaling_max_khz", "scaling_min_khz", "scaling_cur_khz", "why"):
+        if k not in p: die("a policy has no %r key" % k)
+    if p["governor"] is None and not p.get("why"):
+        die("policy %s has no governor and no why" % p.get("name"))
+    if p["available_governors"] is not None and not isinstance(p["available_governors"], list):
+        die("policy %s lists governors as %r, not a list" % (p.get("name"), p["available_governors"]))
+    for k in ("cpuinfo_max_khz", "scaling_max_khz", "scaling_min_khz", "scaling_cur_khz"):
+        v = p[k]
+        if v is not None and (not isinstance(v, int) or v <= 0):
+            die("policy %s %s is %r - frequencies are positive numbers or null" % (p.get("name"), k, v))
+if cf["turbo"] is None and not cf.get("turbo_why"):
+    die("turbo is null with no turbo_why - a missing file has to say it is missing")
+if cf["turbo"] is not None and not isinstance(cf["turbo"], bool):
+    die("turbo is %r, not true/false/null" % (cf["turbo"],))
+th = d["thermal"]
+if not isinstance(th, list): die("thermal is not a list")
+for z in th:
+    if "zone" not in z or "temp_c" not in z: die("a thermal row has no zone/temp_c")
+    if z["temp_c"] is None and not z.get("why"): die("thermal zone %s is null with no why" % z.get("zone"))
+    if z["temp_c"] is not None and not isinstance(z["temp_c"], (int, float)):
+        die("thermal zone %s temp_c is %r, not a number" % (z.get("zone"), z["temp_c"]))
+print("  cores online/present/logical: %r/%r/%r" % (cpu["online_count"], cpu["present_count"], cpu["logical_total"]))
+print("  policies: %d %s" % (len(cf["policies"]),
+      ", ".join("%s gov=%s max=%s" % (p["name"], p["governor"], p["cpuinfo_max_khz"]) for p in cf["policies"][:4]) or "none"))
+print("  turbo: %r (%s)  thermal zones: %d" % (cf["turbo"], cf["turbo_why"] or "read", len(th)))
+if "host=function" not in page:
+    die("the page did not find window.ORION_HOST.perfJson as a function: %r" % page[:200])
+m = page.split(" cpu=", 1)
+if len(m) < 2:
+    die("the page called the bridge but got no cpu reading back: %r" % page[:200])
+try:
+    pc = json.loads(m[1].strip())
+except Exception as e:
+    die("the page's cpu reading is not JSON (%s): %r" % (e, m[1][:200]))
+if not isinstance(pc.get("logical_total"), int) or pc["logical_total"] < 1:
+    die("the page's cpu.logical_total is %r" % (pc.get("logical_total"),))
+print("  the page reached the bridge and read the same object (logical_total=%d)" % pc["logical_total"])
+PYPERF
+echo "  PASS: every row the Performance panel draws has a real source on this device, or a stated reason it does not"
 
 # --- the app updates itself, proven before this build publishes -----------------
 # His requirement, 2026-12-07: every update lands inside the app and he never

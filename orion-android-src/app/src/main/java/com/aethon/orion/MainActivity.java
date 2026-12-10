@@ -353,6 +353,16 @@ public class MainActivity extends Activity {
                 return "{\"top\":" + hostTop + ",\"bottom\":" + hostBottom
                         + ",\"left\":" + hostLeft + ",\"right\":" + hostRight + "}";
             }
+            /* window.ORION_HOST.perfJson() -> what this device's kernel says about its processor, in
+               the shape the shell's Performance panel already parses: cpu.online_count,
+               cpu.present_count, cpu.logical_total, cpu.why, cpufreq.policies[] and turbo. The page
+               cannot read /sys, so a browser tab gets no answer and says so; inside the app this is
+               the answer. A file this device refuses comes back as a "why" string, never as a zero,
+               because a zero reads as a measurement and "refused (EACCES)" reads as what happened. */
+            @JavascriptInterface
+            public String perfJson() {
+                return Perf.read();
+            }
             /* A notification the page raises while it is not the thing on screen, shown as a phone
                notification. The shell keeps its own copy either way; this is the second surface. */
             @JavascriptInterface
@@ -653,6 +663,31 @@ public class MainActivity extends Activity {
                     web.evaluateJavascript("console.log('console-gate probe: this line came from the page')", null);
                 }
             }, 3000);
+        }
+        /* The gate's perf probe: `am start ... --ez aethon_perf_probe true` prints one line,
+           "perf {json}", which is the same reading the panel gets. A gate that had to open Settings
+           and read a screen could pass on a stale screen; this asserts the bridge itself. Inert
+           unless the extra is set. */
+        if (getIntent() != null && getIntent().getBooleanExtra("aethon_perf_probe", false)) {
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    Log.i(TAG, "perf " + Perf.read());
+                }
+            }, 3000);
+            /* And the same reading asked for the way the panel asks for it: from inside the page, through
+               the bridge. The wrapper's own call above proves the reader; this proves the page can reach
+               it, which is the thing the panel depends on. */
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    web.evaluateJavascript(
+                        "try{var f=window.ORION_HOST&&window.ORION_HOST.perfJson;"
+                        + "console.log('[perf] host='+(typeof f)"
+                        + "+(typeof f==='function'?' cpu='+JSON.stringify(JSON.parse(f()).cpu):''))}"
+                        + "catch(e){console.log('[perf] host=error '+e)}", null);
+                }
+            }, 5000);
         }
 
 
