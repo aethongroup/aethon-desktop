@@ -52,10 +52,11 @@ for (const code of codes) {
   // Written after every locale, not at the end: a killed run that leaves packs changed and no record
   // is the mistake this file exists to prevent.
   fs.writeFileSync(`/tmp/filllog-${name.replace(/\W/g, '')}.json`, JSON.stringify(log, null, 1));
-// A fill changes the bytes a content-addressed build id derives from, so the tree must be restamped
-// and the invariant must pass before anything is committed. This runs, it is not a note.
+// A fill changes the bytes a content-addressed build id derives from, so the tree is restamped and the
+// invariant must pass after every locale, not only at the end: a run killed halfway must not leave a
+// product describing bytes it no longer has. This runs, it is not a note.
 const guard = spawnSync('node', ['tools/release/i18n_write_guard.mjs'], { encoding: 'utf8' });
-process.stdout.write(guard.stdout || '');
+process.stdout.write((guard.stdout || '').split('\n').slice(-1)[0] + '\n');
 if (guard.status !== 0) { console.error('restamp/invariant failed - do not commit this fill'); process.exit(1); }
   console.log(`${code}: filled ${filled}, short-label ${slp.length}, kept English ${kept.length}`);
 }
