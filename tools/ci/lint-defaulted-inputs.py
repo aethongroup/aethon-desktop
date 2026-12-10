@@ -318,7 +318,33 @@ if [ "$WANT" != "$GOT" ]; then exit 1; fi
                 bad += 1
     finally:
         ROOT = keep
-    print('defaulted-inputs: %d of %d planted cases behave' % (len(cases) - bad, len(cases)))
+    # The frozen list, both directions, in the same stub tree: an entry that matches is exempt, and an
+    # entry that matches nothing is reported so the list can only shrink.
+    frozen_ok = 0
+    path = os.path.join(tmp, 'case2.sh')
+    open(path, 'w').write('set -u\nWANT=${WANT:-2.0}\nif [ "$WANT" != "$GOT" ]; then exit 1; fi\n')
+    hits = scan(path)
+    if hits:
+        keep2, ROOT = ROOT, tmp
+        try:
+            rc_match = judge(hits, {(hits[0][0], hits[0][2]): 'frozen 2026-12-09: planted'}, 1)
+            rc_stale = judge([], {('gone.sh', 'WANT'): 'frozen 2026-12-09: planted'}, 1)
+        finally:
+            ROOT = keep2
+        if rc_match == 0:
+            frozen_ok += 1
+            print('ok   a frozen fallback is exempt, and the pass counts it as frozen rather than clean')
+        else:
+            print('FAIL a frozen fallback was still reported as new')
+        if rc_stale == 1:
+            frozen_ok += 1
+            print('ok   a frozen entry that matches nothing is reported, so the list can only shrink')
+        else:
+            print('FAIL a stale frozen entry was not reported')
+    else:
+        print('FAIL the planted fallback for the frozen cases did not scan as a hit at all')
+    bad += (2 - frozen_ok)
+    print('defaulted-inputs: %d of %d planted cases behave' % (len(cases) + 2 - bad, len(cases) + 2))
     return 1 if bad else 0
 
 
@@ -413,7 +439,16 @@ def main(argv):
         print('defaulted-inputs: %d entr%s frozen in %s'
               % (n, 'y' if n == 1 else 'ies', os.path.relpath(EXC_PATH, ROOT)))
         return 0
-    frozen = load_exceptions()
+    return judge(hits, load_exceptions(), len(paths))
+
+
+def judge(hits, frozen, walked):
+    """The frozen list, which is this check's only exemption, in one place so a test can hold it.
+
+    It had no case behind it until 10 December: the self-test plants marker cases, and every one of
+    them runs in a stub tree where the exceptions file does not exist, so nothing proved that a frozen
+    entry is exempt or that a stale one is reported. A list that can only shrink needs both.
+    """
     fresh = [h for h in hits
              if h[4].startswith('defaults to a live host') or (h[0], h[2]) not in frozen]
     seen = {(h[0], h[2]) for h in hits}
@@ -431,7 +466,7 @@ def main(argv):
               % MARKER)
         return 1
     print('defaulted-inputs: %d files walked, %d frozen entr%s, no fallback turns a missing input into '
-          'a plausible one.' % (len(paths), len(frozen), 'y' if len(frozen) == 1 else 'ies'))
+          'a plausible one.' % (walked, len(frozen), 'y' if len(frozen) == 1 else 'ies'))
     return 0
 
 

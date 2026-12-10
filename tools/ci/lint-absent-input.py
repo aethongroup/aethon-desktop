@@ -304,7 +304,33 @@ def self_test():
                 report(scan(path))
     finally:
         ROOT = keep
-    print('absent-input: %d of %d planted cases behave' % (len(SELF_TEST) - static_bad, len(SELF_TEST)))
+    # The path exemption: a directory whose name starts with a skip prefix is not read at all. That is
+    # the strongest exemption this check has - it silences every line in the file - and until 10 December
+    # nothing held it, so a typo in the prefix list would have silently widened or narrowed the tree.
+    prefix_ok = 0
+    tree = tempfile.mkdtemp(prefix='absent-input-skip-')
+    os.makedirs(os.path.join(tree, 'cortex-recovered-old'))
+    os.makedirs(os.path.join(tree, 'ordinary'))
+    open(os.path.join(tree, 'cortex-recovered-old', 'a.sh'), 'w').write('echo hi\n')
+    open(os.path.join(tree, 'ordinary', 'b.sh'), 'w').write('echo hi\n')
+    keep3, ROOT = ROOT, tree
+    try:
+        walked = [os.path.relpath(p, tree) for p in files()]
+    finally:
+        ROOT = keep3
+    if walked == [os.path.join('ordinary', 'b.sh')]:
+        prefix_ok += 1
+        print('ok   a directory starting with a skip prefix is not read, and an ordinary one is')
+    else:
+        print('FAIL the skip prefix did not behave: the walk saw %s' % walked)
+    if any(w.startswith('cortex-recovered-') for w in walked):
+        print('FAIL a skipped directory reached the walk')
+    else:
+        prefix_ok += 1
+        print('ok   nothing under a skipped prefix is in the walk')
+    static_bad += (2 - prefix_ok)
+    print('absent-input: %d of %d planted cases behave'
+          % (len(SELF_TEST) + 2 - static_bad, len(SELF_TEST) + 2))
     return 1 if (bad or static_bad) else 0
 
 
