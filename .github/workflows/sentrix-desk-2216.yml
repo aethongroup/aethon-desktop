@@ -249,7 +249,10 @@ jobs:
           # whether the installer is slow or the payload is. Poll the hook log and print every stage with the
           # second it appeared, so the minutes land on a named step instead of on "the setup".
           $t0 = Get-Date
-          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru
+          # Launched with /S. Bare, this host sits in its UI message loop waiting for a click that never comes on a
+          # runner: 600 s with every thread parked, one of them on wait=UserRequest. /S finishes the same install
+          # in 11 s and still runs the migrate hook - measured 10 Dec, runs 48561788527 (bare) and 48563875905 (/S).
+          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -ArgumentList "/S" -PassThru
           $n = 0; $m = 0
           while (-not $p.HasExited) {
             $el = [int]((Get-Date) - $t0).TotalSeconds
@@ -268,7 +271,7 @@ jobs:
               for ($i = $m; $i -lt $hl.Count; $i++) { Write-Host ("  host[{0,4}s] {1}" -f $el, $hl[$i]) }
               $m = $hl.Count
             }
-            if ($el -gt 600) {
+            if ($el -gt 240) {
               # The last run's hook log was 28 bytes and stopped after "running it", so a timeout said
               # nothing about what the setup was doing. Print the state that can be read at the moment
               # of the stall: the hook log verbatim, the processes the installer left running, the
@@ -471,7 +474,19 @@ jobs:
                 Write-Host "  [32-bit reader, the same bitness as the hook]"
                 & $wow -NoProfile -ExecutionPolicy Bypass -File $probe | ForEach-Object { Write-Host ("    " + $_) }
               } catch { throw "the registry view probe failed: $($_.Exception.Message)" }
-                            $p.Kill(); Show-Hook $dir; throw "new setup timed out after 600 s"
+                            # The host log says which page it is on; that only helps if the host is waiting on input. A host
+              # blocked on a handle shows nothing in any log, so read the process tree and the thread wait
+              # reasons in the same breath: a thread waiting on a pipe or an exited process is the shape of
+              # a host that will never write another byte.
+              Write-Host "--- child processes of the setup host:"
+              Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("  pid={0} ppid={1} name={2} cmd={3}" -f $_.ProcessId,$_.ParentProcessId,$_.Name,($_.CommandLine -replace "\s+"," ")) }
+              Write-Host "--- every IDENT/Sentrix/Aethon process on the box (pid, ppid, name, started):"
+              Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'IDENT|Sentrix|Aethon|nsis|Au_' } | ForEach-Object { Write-Host ("  pid={0} ppid={1} name={2}" -f $_.ProcessId,$_.ParentProcessId,$_.Name) }
+              Write-Host "--- the setup host's threads (id, state, wait reason, cpu seconds):"
+              try { (Get-Process -Id $p.Id -ErrorAction Stop).Threads | ForEach-Object { Write-Host ("  tid={0} state={1} wait={2} cpu={3}" -f $_.Id,$_.ThreadState,$_.WaitReason,($_.TotalProcessorTime)) } } catch { Write-Host "  could not read the threads: $($_.Exception.Message)" }
+              Write-Host "--- the setup host's handles to processes it did not start:"
+              try { $h = (Get-Process -Id $p.Id -ErrorAction Stop).HandleCount; Write-Host "  handle count $h" } catch { Write-Host "  handle count unread" }
+              $p.Kill(); Show-Hook $dir; throw "new setup timed out after 240 s with /S"
             }
             Start-Sleep -Seconds 3
           }
@@ -574,7 +589,7 @@ jobs:
           Write-Host "layout B before: sentrixEntries=$($bOld.Count) oldExe=$(Test-Path "$dirA\Sentrix.exe")"
           if ($bOld.Count -ne 1) { throw "layout B: the old build did not install, entries $($bOld.Count)" }
           $env:AETHON_SETUP_DIR = $dirB; $env:AETHON_SETUP_AUTO = "en"
-          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); Show-Hook $dirB; throw "layout B new setup timed out" }
+          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -ArgumentList "/S" -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); Show-Hook $dirB; throw "layout B new setup timed out" }
           if ($p.ExitCode -ne 0) { throw "layout B new setup exit code $($p.ExitCode)" }
           $bI = @(Entries "IDENT*"); $bS = @(Entries "Sentrix*")
           $bFolders = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "Sentrix" -or $_.Name -eq "IDENT" } | ForEach-Object { $_.Name })
