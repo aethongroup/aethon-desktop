@@ -13,6 +13,10 @@
 ;       !insertmacro datumUninstallCleanup "${DATUM_UNINST_LOG}"
 ;     !macroend
 ;
+; customUnInstall runs early in the uninstall, so the cleanup waits ~10s for the uninstaller to finish
+; and then retries for up to ~60s: measured on 1.0.22 (run 48524592381) the uninstaller exited 19s after
+; it started, and five attempts 2s apart had already given up by then.
+;
 ; The cleanup writes %TEMP%\<log> before it tries anything, logs every attempt with its errorlevel and
 ; the listing it saw, and gives up after five attempts ~2s apart. A locked file, a missing path and a
 ; permission denial are three different bugs, so the log names which one each attempt hit. The log is
@@ -34,7 +38,7 @@
   FileWrite $0 '@echo off$\r$\n'
   FileWrite $0 'set LOG=%TEMP%\${LOGNAME}$\r$\n'
   FileWrite $0 'echo [%DATE% %TIME%] uninstall cleanup start, INSTDIR=$INSTDIR >> "%LOG%"$\r$\n'
-  FileWrite $0 'ping -n 4 127.0.0.1 >nul$\r$\n'
+  FileWrite $0 'ping -n 11 127.0.0.1 >nul$\r$\n'
   FileWrite $0 'set N=0$\r$\n'
   FileWrite $0 ':again$\r$\n'
   FileWrite $0 'set /a N+=1$\r$\n'
@@ -46,7 +50,7 @@
   FileWrite $0 'if not exist "$INSTDIR" (echo [%DATE% %TIME%] attempt %N%: removed, errorlevel %ERRORLEVEL% >> "%LOG%" & goto end)$\r$\n'
   FileWrite $0 'echo [%DATE% %TIME%] attempt %N%: still there, errorlevel %ERRORLEVEL% >> "%LOG%"$\r$\n'
   FileWrite $0 'dir /a /b "$INSTDIR" >> "%LOG%" 2>&1$\r$\n'
-  FileWrite $0 'if %N% GEQ 5 (echo [%DATE% %TIME%] gave up after %N% attempts >> "%LOG%" & goto end)$\r$\n'
+  FileWrite $0 'if %N% GEQ 20 (echo [%DATE% %TIME%] gave up after %N% attempts >> "%LOG%" & goto end)$\r$\n'
   FileWrite $0 'ping -n 3 127.0.0.1 >nul$\r$\n'
   FileWrite $0 'goto again$\r$\n'
   FileWrite $0 ':end$\r$\n'

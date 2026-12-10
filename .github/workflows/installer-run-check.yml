@@ -252,8 +252,23 @@ jobs:
             # called a working hook a leftover after 2s (run 48521973766). Give it a grace.
             if ([System.IO.Directory]::Exists($dir) -and @([System.IO.Directory]::GetFileSystemEntries($dir)).Count -eq 0) {
               if (-not $emptySince) { $emptySince = Get-Date }
-              if (((Get-Date) - $emptySince).TotalSeconds -ge 15) { break }
+              # 45s, not 15: the cleanup starts ~10s after customUnInstall (which runs early in the
+              # uninstall) and retries for a minute, so a 15s grace expired before it had tried
+              # (run 48524592381). Bounded, and the grace that was actually waited is printed.
+              if (((Get-Date) - $emptySince).TotalSeconds -ge 45) { break }
             }
+          }
+          # The product's uninstall hook writes a log, and it is read here, after the wait, because a
+          # log read before the cleanup has run is an empty file pretending to be a report. Whether the
+          # folder went or not: a green row proves the hook ran, a red row names the reason it stopped.
+          $hookLog = Get-ChildItem $env:TEMP -Filter '*uninst*.log' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($hookLog) {
+            Write-Host "the uninstall hook wrote $($hookLog.FullName):"
+            Get-Content $hookLog.FullName -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $_" }
+          } else {
+            $marker = Get-ChildItem $env:TEMP -Filter '*uninst*.nolog' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($marker) { Write-Host "THE HOOK COULD NOT WRITE ITS LOG: $(Get-Content $marker.FullName -Raw)" }
+            else { Write-Host "THE HOOK LEFT NO LOG: it did not run, so the folder was not going to be removed by it" }
           }
           if ($gone) {
             Write-Host "UNINSTALL CLEAN after ${waited}s: the program folder is gone"
@@ -265,17 +280,6 @@ jobs:
             # Measure the folder through the filesystem API, and say so when the measurement itself
             # fails: Get-ChildItem with -ErrorAction SilentlyContinue returns nothing for a folder it
             # could not read, and "0 items left" would then be a report about the tool, not the folder.
-            # The product's uninstall hook writes a log. Print it whether the folder went or not: a
-            # green row then proves the hook ran, and a red row names the reason it could not finish.
-            $hookLog = Get-ChildItem $env:TEMP -Filter '*uninst*.log' -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($hookLog) {
-              Write-Host "the uninstall hook wrote $($hookLog.FullName):"
-              Get-Content $hookLog.FullName -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $_" }
-            } else {
-              $marker = Get-ChildItem $env:TEMP -Filter '*uninst*.nolog' -ErrorAction SilentlyContinue | Select-Object -First 1
-              if ($marker) { Write-Host "THE HOOK COULD NOT WRITE ITS LOG: $(Get-Content $marker.FullName -Raw)" }
-              else { Write-Host "THE HOOK LEFT NO LOG: it did not run, so the folder was not going to be removed by it" }
-            }
             $exists = [System.IO.Directory]::Exists($dir)
             Write-Host "folder exists after the wait: $exists"
             if ($exists) {
