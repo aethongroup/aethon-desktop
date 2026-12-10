@@ -35,6 +35,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The table this run works from, settled before anything reads it: the whole one, or only the rows
+      # the caller named. The feed check, the install loop and the shoot script all read this same file,
+      # so a scoped run cannot download one set of apps and then shoot another - and the feed check
+      # cannot stop the run on a row for an app this run was never asked to shoot (10 Dec: it did, on
+      # PRISM, and the EON-only run never installed anything).
+      - name: The table this run works from
+        shell: bash
+        run: |
+          set -euo pipefail
+          SCOPED="$RUNNER_TEMP/store-manifest.txt"
+          APPS='${{ inputs.apps }}'
+          if [ -n "$APPS" ]; then
+            { grep '^#' nur-android-gate/store-manifest.txt || true
+              for a in ${APPS//,/ }; do
+                grep -E "^${a}\\|" nur-android-gate/store-manifest.txt \
+                  || { echo "FAIL: the table has no row for '$a'"; exit 1; }
+              done
+            } > "$SCOPED"
+            echo "this run shoots $(grep -vc '^#' "$SCOPED") app(s) of the table: $APPS"
+          else
+            cp nur-android-gate/store-manifest.txt "$SCOPED"
+            echo "this run shoots every app in the table: $(grep -vc '^#' "$SCOPED")"
+          fi
+          echo "MANIFEST=$SCOPED" >> "$GITHUB_ENV"
+
       # A gate that has only been seen to pass has not been seen to refuse, and the codes it returns are what
       # every downstream lane acts on. Its cases run first, on a feed served from the runner.
       - name: The feed check's own cases, before it is trusted with a verdict
@@ -51,32 +76,13 @@ jobs:
           FEED: https://aethon-dl.aethongroup.workers.dev
         run: bash nur-android-gate/feed-check.sh
 
-      - name: The four builds the listings ship, each from its own release
+      - name: The builds this run ships, each from its own release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p apk
-          # The table this run works from: the whole one, or only the rows the caller named. The install
-          # loop below and every later step read this same file, so a scoped run cannot download one set
-          # of apps and then shoot another, and a name with no row stops the run here rather than
-          # quietly shooting nothing.
-          SCOPED="$RUNNER_TEMP/store-manifest.txt"
-          APPS='${{ inputs.apps }}'
-          if [ -n "$APPS" ]; then
-            { grep '^#' nur-android-gate/store-manifest.txt || true
-              for a in ${APPS//,/ }; do
-                grep -E "^${a}\\|" nur-android-gate/store-manifest.txt \
-                  || { echo "FAIL: the table has no row for '$a'"; exit 1; }
-              done
-            } > "$SCOPED"
-            echo "this run shoots $(grep -vc '^#' "$SCOPED") app(s) of the table: $APPS"
-          else
-            cp nur-android-gate/store-manifest.txt "$SCOPED"
-            echo "this run shoots every app in the table: $(grep -vc '^#' "$SCOPED")"
-          fi
-          echo "MANIFEST=$SCOPED" >> "$GITHUB_ENV"
           # A draft release answers 404 on the tag endpoint, so gh cannot take LUCID's build that way; the
           # release list does include drafts for an authenticated token, so the fallback asks for the
           # asset id and downloads it as bytes. Both routes end in the same file and the same sha check.
@@ -102,7 +108,7 @@ jobs:
             GOT=$(sha256sum "apk/$asset" | cut -d' ' -f1)
             echo "    $(stat -c%s "apk/$asset") bytes sha256 $GOT"
             if [ "$GOT" != "$sha" ]; then echo "FAIL: $app is $GOT and the table says $sha"; exit 1; fi
-          done < <(grep -v '^#' "$SCOPED")
+          done < <(grep -v '^#' "$MANIFEST")
           ls -la apk
 
       - name: Install, open and record (or walk and capture)
