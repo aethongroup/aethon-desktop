@@ -183,7 +183,22 @@ jobs:
         run: |
           set -euo pipefail
           cd work
-          shasum -a 256 dist/*.dmg | tee mac.sha256
+          # Two numbers, because they answer two different questions. The dmg's hash identifies the file
+          # someone downloaded. The bundle hash identifies the code inside it, and that is the one that is
+          # reproducible: measured 2026-12-10, two runs of one commit gave different dmg hashes and
+          # identical bundle hashes, because hdiutil stamps the container and the app is the tree.
+          {
+            echo "# CORTEX $VERSION for macOS"
+            echo "# container = the .dmg file itself. A rebuild of the same commit gives a DIFFERENT container hash."
+            echo "# bundle    = the .app inside it, hashed over every file. A rebuild of the same commit gives"
+            echo "#             the SAME bundle hash. To compare two builds, compare the bundle line."
+            shasum -a 256 dist/*.dmg
+            for app in dist/mac-arm64/CORTEX.app dist/mac/CORTEX.app; do
+              [ -d "$app" ] || continue
+              arch=arm64; case "$app" in dist/mac/*) arch=x64 ;; esac
+              echo "bundle $(find "$app" -type f -print0 | sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -d' ' -f1)  CORTEX.app ($arch)"
+            done
+          } | tee mac.sha256
           cat mac.sha256
 
       - name: Publish the dmgs onto the version's release
@@ -204,17 +219,23 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             mkdir -p /tmp/pub
             if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "CORTEX-$VERSION-mac.sha256" -D /tmp/pub --clobber 2>/dev/null; then
-              if ! diff -q "/tmp/pub/CORTEX-$VERSION-mac.sha256" "CORTEX-$VERSION-mac.sha256" >/dev/null; then
-                echo "the release already carries different bytes for $VERSION:"
-                echo "--- on the release"; cat "/tmp/pub/CORTEX-$VERSION-mac.sha256"
-                echo "--- this build"; cat "CORTEX-$VERSION-mac.sha256"
+              # The bundle lines, not the container lines. A rebuild of the same commit is expected to give
+              # a different dmg hash, so comparing whole sidecars would refuse every legitimate retry and
+              # teach everyone to reach for an override. What must never differ under one version is the
+              # program inside.
+              grep '^bundle ' "/tmp/pub/CORTEX-$VERSION-mac.sha256" > /tmp/pub/bundles.txt || true
+              grep '^bundle ' "CORTEX-$VERSION-mac.sha256" > bundles.txt || true
+              if [ -s /tmp/pub/bundles.txt ] && ! diff -q /tmp/pub/bundles.txt bundles.txt >/dev/null; then
+                echo "the release already carries a different program under $VERSION:"
+                echo "--- on the release"; cat /tmp/pub/bundles.txt
+                echo "--- this build"; cat bundles.txt
                 if [ "${REPLACE_PUBLISHED:-false}" != "true" ]; then
-                  echo "FAIL: $TAG already has dmgs for $VERSION and this build's bytes differ. Replacing a published file silently is how a download changes under someone who already has the hash. Re-run with replace_published=true if that is what you mean."
+                  echo "FAIL: $TAG already has CORTEX $VERSION and the app bundle inside this build is not the app bundle inside that one. A different container for the same code is a rebuild; a different program under the same version is a different version. Re-run with replace_published=true if that is what you mean."
                   exit 1
                 fi
                 echo "replace_published=true, so the release's dmgs are being replaced by this build"
               else
-                echo "the release already carries these exact bytes for $VERSION"
+                echo "the release's $VERSION carries the same app bundle as this build"
               fi
             fi
           fi
@@ -230,6 +251,24 @@ jobs:
           # bytes on a published tag and says cut a new version; identical bytes are a retry and pass.
           bash tools/release/publish-release-asset.sh "$TAG" dist/*.dmg "CORTEX-$VERSION-mac.sha256"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
+          # What is inside this dmg, on the page rather than left to whoever rebuilds it.
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > body.md || : > body.md
+          if ! grep -q 'macOS, what is inside' body.md; then
+            {
+              echo
+              echo "### macOS, what is inside"
+              echo
+              echo 'Two hashes, because they answer two questions. The **bundle** hash identifies the app inside the dmg and is reproducible: the same commit gives the same bundle. The **container** hash identifies the dmg file and is not reproducible - hdiutil stamps the image, so a rebuild of the same commit gives a different dmg hash and the same bundle hash. Compare bundles to compare code.'
+              echo
+              echo '```'
+              cat "CORTEX-$VERSION-mac.sha256"
+              echo '```'
+            } >> body.md
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file body.md
+            echo "the release body now names the bundle hash and the container hash"
+          else
+            echo "the release body already carries the macOS provenance block"
+          fi
 
       - name: Publish the release only when every platform is on it
         if: inputs.publish == true
