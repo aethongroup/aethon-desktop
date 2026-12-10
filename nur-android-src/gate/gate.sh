@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb python3 \
-  || { echo "FAIL: this gate cannot measure anything without adb python3"; exit 3; }
+# convert and unzip are asserted here, at the choke point, because two rows read a number out of them:
+# the theme row reads a mean brightness from convert, and the adhan row reads adhan.json out of the APK
+# with unzip. If either were absent, `|| true` would swallow "command not found", the read would return
+# nothing, and the row would print a verdict about the app that was really a measurement of nothing -
+# the same defect as a count with a fallback, one shell over.
+bash "$(dirname "$0")/../../tools/ci/require-binaries.sh" --no-install adb python3 convert unzip \
+  || { echo "FAIL: this gate cannot measure anything without adb python3 convert unzip"; exit 3; }
 # The proofs Nur ships on: it installs first attempt, the opening mark is the site's own, the
 # page loads from the app's own origin, the recitation really plays, back works, and both system
 # bars are visible. Every verdict is read from a line the app itself printed; nothing is inferred
