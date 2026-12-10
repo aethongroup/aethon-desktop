@@ -76,8 +76,12 @@ jobs:
             echo "FAIL: this dispatch expects $EXPECT and the tree's own bytes are $B; a deploy cannot name a tree it does not have"
             exit 1
           fi
-          grep -q "const CACHE=\"prism-static-${B}\"" prism/desk-src/app/sw.js \
-            || { echo "FAIL: prism/desk-src/app/sw.js does not carry the derived id $B"; grep -o 'prism-static-v[0-9a-z]*' prism/desk-src/app/sw.js | head -1; exit 1; }
+          # The committed tree carries the placeholder, not an id: a guard that looks for the derived id
+          # inside the tree that derives it can never pass. That shape broke three scripts on 10 Dec
+          # (deploy-prism step 1, make-payload, the web release guard) and this is the fourth. The tree is
+          # checked for the placeholder; the id is written into the built copy, which the deploy stamps.
+          grep -q 'const CACHE="prism-static-vunstamped"' prism/desk-src/app/sw.js \
+            || { echo "FAIL: prism/desk-src/app/sw.js does not carry the placeholder, so it is either stamped (an id describing bytes it may no longer have) or malformed"; grep -o 'prism-static-v[0-9a-z]*' prism/desk-src/app/sw.js | head -1; exit 1; }
           echo "BUILD=$B" >> "$GITHUB_ENV"
           echo "the tree's own bytes are $B"
 

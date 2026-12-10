@@ -57,3 +57,18 @@ rejected, and the placeholder had to be checked again after the rebase rather th
 Same trap for the derivation: the id is a function of the tree, so any edit by any lane changes it.
 Deploy, then cut the artifact from the tree that was deployed. The artifact must never be older than
 the site.
+
+## The sweep: a guard that greps the tree for its own id can never pass
+
+After PRISM's placeholder landed, four scripts failed in one afternoon for the same reason: each
+grepped the committed tree for the build id it was about to use. The id is not in the tree, so the
+guard is red on every run, and the shape reads like a bad build rather than a stale guard.
+
+- `tools/release/deploy-prism.sh` step 1 - checks the tree for the placeholder now.
+- `tools/release/make-payload.mjs` - derived the id and stamped every staged cache name.
+- `.github/workflows/prism-web-release.yml` - the guard that creates the release for a live build.
+- `.github/workflows/prism-web-deploy.yml` - the same grep in the alternate deploy path.
+
+When a product moves to the placeholder, grep every script that touches its tree for the id and
+replace the check with two: the tree carries the placeholder, and the built copy carries the derived
+id. `grep -rn 'CACHE="prism-static-' tools .github` is how these were found.
