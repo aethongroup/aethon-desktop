@@ -11321,9 +11321,9 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
   },
   "PRISM was updated": {
-   "source": "unrecorded",
-   "stamped_at": "2026-12-10",
-   "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+   "source": "fallback",
+   "reason": "the pack held an unrelated Irish sentence here (\"Tá tús á chur amárach le rá.\"), not a translation of this string; reverted to English rather than guess",
+   "at": "2026-12-10"
   },
   "Follow the phone": {
    "source": "unrecorded",
@@ -11559,6 +11559,16 @@
    "source": "unrecorded",
    "stamped_at": "2026-12-10",
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route"
+  },
+  "Open your browser or device settings, allow it for PRISM, then come back here.": {
+   "source": "fallback",
+   "reason": "the pack held an unrelated Irish sentence here (\"13) Cumann Uaimheadóireachta na hÉireann (cuid de Chumann Ta\"), not a translation of this string; reverted to English rather than guess",
+   "at": "2026-12-10"
+  },
+  "PRISM asks when a feature needs access, and your browser remembers your answer.": {
+   "source": "fallback",
+   "reason": "the pack held an unrelated Irish sentence here (\"13) Cumann Uaimheadóireachta na hÉireann (cuid de Chumann Ta\"), not a translation of this string; reverted to English rather than guess",
+   "at": "2026-12-10"
   }
  },
  "gl": {
