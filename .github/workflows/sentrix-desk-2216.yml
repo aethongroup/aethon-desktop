@@ -157,8 +157,21 @@ jobs:
             foreach ($attempt in 1,2) {
               if ($attempt -eq 2) { Write-Host "run $i attempt 2 (first attempt hit a transient payload crash)"; Remove-Item "evidence\run$i" -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item "$env:RUNNER_TEMP\inst$i" -Recurse -Force -ErrorAction SilentlyContinue }
               $hlog = ""
+              Write-Host ("free physical memory MB before run {0} attempt {1}: {2}" -f $i, $attempt, [math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1024))
               $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -PassThru
-              if (-not $p.WaitForExit(120000)) {
+              # 0xC0000005 arrives a second or two into the install, after the migrate hook has returned 0
+              # and before anything is extracted. Sample while the installer is still running: who is
+              # alive, how much memory the machine has, and whether the install directory has appeared,
+              # so the crash can be attributed rather than guessed at.
+              if (-not $p.WaitForExit(2500)) {
+                Write-Host "--- 2.5 s into the install"
+                Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^(IDENT|Sentrix|cmd|powershell|pwsh|conhost|WerFault|Un_A|nsis|elevate)' } | ForEach-Object {
+                  Write-Host ("  {0} {1} started {2} cpu {3} ws {4}MB" -f $_.ProcessName, $_.Id, $_.StartTime, $_.TotalProcessorTime, [math]::Round($_.WorkingSet64/1MB))
+                }
+                Write-Host ("  free physical memory MB: " + [math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1024))
+                Write-Host ("  install dir exists yet: " + (Test-Path "$env:RUNNER_TEMP\inst$i"))
+              }
+              if (-not $p.WaitForExit(117500)) {
                 Write-Host "run $i timed out"
                 Add-Type -AssemblyName System.Windows.Forms,System.Drawing
                 $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -176,6 +189,15 @@ jobs:
               Get-ChildItem "evidence\run$i" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name $_.Length }
               if (Test-Path "$env:TEMP\aethon-setup-error.txt") { Get-Content "$env:TEMP\aethon-setup-error.txt"; Remove-Item "$env:TEMP\aethon-setup-error.txt" }
               if ($p.ExitCode -eq 0 -and (Test-Path "$env:RUNNER_TEMP\inst$i\${{ matrix.p }}.exe")) { $ok = $true; break }
+              if ($p.ExitCode -eq -1073741819) {
+                Write-Host "--- what Windows recorded about the crash"
+                if (Test-Path "$env:LOCALAPPDATA\CrashDumps") { Get-ChildItem "$env:LOCALAPPDATA\CrashDumps" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("  dump " + $_.Name + " " + $_.Length) } } else { Write-Host "  no CrashDumps folder" }
+                try {
+                  $ev = @(Get-WinEvent -FilterHashtable @{ LogName='Application'; StartTime=(Get-Date).AddMinutes(-10) } -ErrorAction Stop | Where-Object { $_.ProviderName -match 'Application Error|Windows Error Reporting|Application Hang' } | Select-Object -First 4)
+                  if (-not $ev) { Write-Host "  no Application Error or WER event in the last 10 minutes" }
+                  foreach ($x in $ev) { Write-Host ("  " + $x.TimeCreated + " [" + $x.ProviderName + "] " + ($x.Message -replace '\s+',' ')) }
+                } catch { Write-Host ("  the event log could not be read: " + $_.Exception.Message) }
+              }
               if ($p.ExitCode -ne -1073741819 -and $hlog -notmatch '1073741819') { break }
             }
             if (-not $ok) { throw "run $i failed" }
