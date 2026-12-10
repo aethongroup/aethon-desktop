@@ -10,6 +10,10 @@
 # difference is visible rather than asserted.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
+# The verdict codes are read from tools/gate/codes.json, not typed here: this file proves the
+# checker, and a test that hard-codes the contract goes red when the contract moves while the
+# checker is right.
+. "$HERE/../../tools/gate/verdict.sh" || { echo "FAIL: tools/gate/codes.json could not be read, so this test does not know the verdict codes"; exit 1; }
 CHECK="$HERE/resume-check.sh"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -71,14 +75,14 @@ t() { # name expected-rc pids stamp log
   if [ "$rc" = "$2" ]; then printf 'ok   %-34s new rc=%s   old rc=%s\n' "$1" "$rc" "$old"
   else printf 'FAIL %-34s new rc=%s (want %s)   old rc=%s\n' "$1" "$rc" "$2" "$old"; fail=1; fi
 }
-t "a real resume passes"              0 "5860 5860" "12-09 00:02:20.000" "$WORK/good.txt"
-t "cold start names the emulator"     2 "5560 7160" "12-09 01:06:57.000" "$WORK/cold.txt"
-t "stale passing line does not count" 1 "7160 7160" "12-09 01:06:57.000" "$WORK/stale.txt"
-t "live process that never answers"   1 "7160 7160" "12-09 01:07:00.000" "$WORK/silent.txt"
-t "the wrapper's own line is not an answer" 1 "7160 7160" "12-09 01:06:57.000" "$WORK/wrapper-only.txt"
+t "a real resume passes" "$GATE_PASS" "5860 5860" "12-09 00:02:20.000" "$WORK/good.txt"
+t "cold start names the emulator" "$GATE_COULD_NOT_RUN" "5560 7160" "12-09 01:06:57.000" "$WORK/cold.txt"
+t "stale passing line does not count" "$GATE_FAIL" "7160 7160" "12-09 01:06:57.000" "$WORK/stale.txt"
+t "live process that never answers" "$GATE_FAIL" "7160 7160" "12-09 01:07:00.000" "$WORK/silent.txt"
+t "the wrapper's own line is not an answer" "$GATE_FAIL" "7160 7160" "12-09 01:06:57.000" "$WORK/wrapper-only.txt"
 # run 48202967396: the emulator killed the app before the cycle began (GMS again), so the check has
 # to bring it back and measure, not report a page fault for an app that was not there.
-t "killed before the cycle, relaunched" 0 "EMPTY 5860 5860" "12-09 00:02:20.000" "$WORK/good.txt"
-t "killed before the cycle, never back" 2 "EMPTY" "12-09 00:02:20.000" "$WORK/good.txt"
+t "killed before the cycle, relaunched" "$GATE_PASS" "EMPTY 5860 5860" "12-09 00:02:20.000" "$WORK/good.txt"
+t "killed before the cycle, never back" "$GATE_COULD_NOT_RUN" "EMPTY" "12-09 00:02:20.000" "$WORK/good.txt"
 [ "$fail" = 0 ] && echo "resume-check: all seven cases behave - the cold start, the stale line, the killed app and the wrapper line are the four the old check could not tell apart"
 exit "$fail"

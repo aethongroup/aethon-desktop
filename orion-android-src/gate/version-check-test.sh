@@ -10,6 +10,10 @@ cd "$(dirname "$0")"
 # 48184105138 failed "a good line against the download host" on a check that was right.
 HOST=$(sed -n 's/^HOST="\([^"]*\)"$/\1/p' version-check.sh)
 test -n "$HOST" || { echo "FAIL: version-check.sh names no download host to test against"; exit 1; }
+# The verdict codes are read from tools/gate/codes.json, not typed here: this file proves the
+# checker, and a test that hard-codes the contract goes red when the contract moves while the
+# checker is right. cwd is this directory, set above.
+. ../../tools/gate/verdict.sh || { echo "FAIL: tools/gate/codes.json could not be read, so this test does not know the verdict codes"; exit 1; }
 GOOD_LOG=$(mktemp)
 cat > "$GOOD_LOG" <<LOG
 release list: $HOST
@@ -34,10 +38,10 @@ expect() { # expect <0|1> <label> <line> <log>
   fi
 }
 
-expect 0 "a good line against the download host" "ORION 0.4.10 · up to date" "$GOOD_LOG"
-expect 1 "the line ORION 0.4.9 shipped with" "ORION 0.4.9 · update check failed" "$GOOD_LOG"
-expect 1 "a good line, but the log shows the GitHub API failing" "ORION 0.4.10 · up to date" "$OLD_LOG"
-expect 1 "a good line, but no line naming the download host" "ORION 0.4.10 · up to date" /dev/null
+expect "$GATE_PASS" "a good line against the download host" "ORION 0.4.10 · up to date" "$GOOD_LOG"
+expect "$GATE_FAIL" "the line ORION 0.4.9 shipped with" "ORION 0.4.9 · update check failed" "$GOOD_LOG"
+expect "$GATE_FAIL" "a good line, but the log shows the GitHub API failing" "ORION 0.4.10 · up to date" "$OLD_LOG"
+expect "$GATE_FAIL" "a good line, but no line naming the download host" "ORION 0.4.10 · up to date" /dev/null
 rm -f "$GOOD_LOG" "$OLD_LOG"
 if [ "$RC" = "0" ]; then echo "PASS: the version check goes red on a planted failure"; fi
 exit "$RC"

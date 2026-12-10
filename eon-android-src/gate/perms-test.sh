@@ -7,6 +7,10 @@
 # 1.12.8 would have hit; the fourth is the one that would otherwise be a green for the wrong reason.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
+# The verdict codes are read from tools/gate/codes.json, not typed here: this file proves the
+# checker, and a test that hard-codes the contract goes red when the contract moves while the
+# checker is right.
+. "$HERE/../../tools/gate/verdict.sh" || { echo "FAIL: tools/gate/codes.json could not be read, so this test does not know the verdict codes"; exit 1; }
 CHECK="$HERE/perms.sh"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -89,17 +93,17 @@ t() { # name expected-rc dump package "ENV=.. .."
   if [ "$rc" = "$want" ]; then printf 'ok   %-44s rc=%s\n' "$name" "$rc"
   else printf 'FAIL %-44s rc=%s (want %s)\n     %s\n' "$name" "$rc" "$want" "$(printf '%s' "$out" | grep -E 'FAIL|PASS' | head -2 | tr '\n' ' ')"; fail=1; fi
 }
-t "the notification dialog passes"            0 notif.xml      ok.pkg         FAKE_DIALOG_UNTIL=1
-t "a camera dialog fails"                     1 camera.xml     ok.pkg         FAKE_DIALOG_UNTIL=1
-t "a photos dialog fails"                     1 other.xml      ok.pkg         FAKE_DIALOG_UNTIL=1
-t "no dialog at all fails"                    1 notif.xml      ok.pkg         FAKE_DIALOG_UNTIL=0
+t "the notification dialog passes" "$GATE_PASS" notif.xml      ok.pkg         FAKE_DIALOG_UNTIL=1
+t "a camera dialog fails" "$GATE_FAIL" camera.xml     ok.pkg         FAKE_DIALOG_UNTIL=1
+t "a photos dialog fails" "$GATE_FAIL" other.xml      ok.pkg         FAKE_DIALOG_UNTIL=1
+t "no dialog at all fails" "$GATE_FAIL" notif.xml      ok.pkg         FAKE_DIALOG_UNTIL=0
 # 3, not 2: an unreadable screen is could-not-run, which is what tools/gate/codes.json calls it, and
 # 2 is the argument-error convention that belongs to the caller. The checker moved onto the shared
 # codes and this expectation did not, so the run went red on a test that was wrong rather than on a
 # gate that was: the first thing it proved was that the case can fail.
-t "an unreadable dialog is not a pass"        3 empty.xml      ok.pkg         FAKE_DIALOG_UNTIL=1
-t "an answer that did not take fails"         1 notif.xml      notgranted.pkg FAKE_DIALOG_UNTIL=1
-t "a dialog that comes back fails"            1 notif.xml      ok.pkg         FAKE_DIALOG_UNTIL=1 FAKE_DIALOG_FROM=2
-t "six permissions in the app fail"           1 notif.xml      six.pkg        FAKE_DIALOG_UNTIL=1
+t "an unreadable dialog is not a pass" "$GATE_COULD_NOT_RUN" empty.xml      ok.pkg         FAKE_DIALOG_UNTIL=1
+t "an answer that did not take fails" "$GATE_FAIL" notif.xml      notgranted.pkg FAKE_DIALOG_UNTIL=1
+t "a dialog that comes back fails" "$GATE_FAIL" notif.xml      ok.pkg         FAKE_DIALOG_UNTIL=1 FAKE_DIALOG_FROM=2
+t "six permissions in the app fail" "$GATE_FAIL" notif.xml      six.pkg        FAKE_DIALOG_UNTIL=1
 [ "$fail" = 0 ] && echo "perms: all eight cases behave - a camera or photos dialog is refused, and an unreadable screen is its own failure"
 exit "$fail"
