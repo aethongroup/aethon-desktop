@@ -244,7 +244,11 @@ cmd_missing() {
   # own sentence would ship a note that talks about the wrong product set.
   [ "$platform" = "mac" ] || { echo "FAIL: '$platform' is not a platform this note has a sentence for; only mac is" >&2; return 2; }
   [ -n "$product" ] && [ -n "$version" ] || { echo "FAIL: missing needs a product and a version" >&2; return 2; }
-  base="${FEED_BASE:-https://datum-dl.pages.dev}"
+  # FEED_BASE is required, never defaulted. A check that falls back to the live host measures production
+  # when it should have measured a fixture, and then it passes for the wrong reason - the default is the
+  # fault, not the address. The caller names the feed it means; a caller that forgets fails here.
+  base="${FEED_BASE:-}"
+  [ -n "$base" ] || { echo "FAIL: FEED_BASE is not set, so the feed this sentence must be read from was not named - nothing was measured" >&2; return 2; }
   prev=$(curl -fsS -m 30 "$base/version/$product/$platform.json" 2>/dev/null \
     | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))" 2>/dev/null) || prev=""
   # No previous version means the note cannot tell a macOS user what they get instead, and a note that
@@ -302,8 +306,14 @@ if [ "${1:-}" = "--self-test" ]; then
   ss_run site-shell-version-differs 1.12.15 "file://$st/site" 1 'do not describe the same build'
   ss_run site-shell-unreadable 1.12.16 "file://$st/empty" 1 'was not measured'
   ss_run site-shell-no-build 1.12.16 "file://$st/site-nobuild" 1 'names no build'
+  # The feed has no default. A caller that does not name the feed it means fails instead of measuring
+  # the live one.
+  n=$((n+1)); out=$(env -u FEED_BASE bash "$0" missing eon 1.12.16 mac 2>&1) && rc=0 || rc=$?
+  if [ "$rc" != 2 ] || ! printf '%s' "$out" | grep -qF 'FEED_BASE is not set'; then
+    bad=$((bad+1)); echo "SELF-TEST FAIL feed-base-required: exit $rc, wanted 2"; printf '%s\n' "$out" | sed 's/^/    /'
+  else echo "PASS self-test: feed-base-required -> exit 2, and it said why"; fi
   [ "$bad" -eq 0 ] || { echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; }
-  echo "SELF-TEST PASS: $n cases - the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, a platform with no sentence is refused, and the site's shell for a version is read once and refused when the site is unreadable, names no build, or serves a different version"
+  echo "SELF-TEST PASS: $n cases - the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, a platform with no sentence is refused, the feed address is required rather than defaulted, and the site's shell for a version is read once and refused when the site is unreadable, names no build, or serves a different version"
   exit 0
 fi
 

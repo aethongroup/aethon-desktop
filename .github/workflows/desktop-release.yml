@@ -694,7 +694,10 @@ jobs:
             # The slug, not the product name: the feed is keyed by the package name (/version/eon/mac.json),
             # and asking it for EON answers nothing - which this refuses on rather than writing a note with
             # a hole where the fallback version goes.
-            sent=$(bash gate-common/release-notes.sh missing "$SLUG" "$VERSION" mac) || {
+            # FEED_BASE is named here, in the workflow that knows which feed this product publishes to,
+            # rather than defaulted inside the shared script: a default pointing at the live host makes a
+            # check measure production when it meant to measure a fixture.
+            sent=$(FEED_BASE=https://datum-dl.pages.dev bash gate-common/release-notes.sh missing "$SLUG" "$VERSION" mac) || {
               echo "FAIL: the macOS sentence could not be generated from the feed, so no note can say what a macOS user gets instead - nothing is published"; exit 1; }
             echo "generated: $sent"
             extra="$sent"
