@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Does the mac app we just built open a window we can look into?
+#
+# Run from the directory that holds dist/ (the mac workflow's work/). Writes app.log at the repo root,
+# which is where mac_diag reads it from.
+#
+# Why this is a script and not a block inside the workflow: run 48676144305 launched dist/mac (the x64
+# bundle) unconditionally on a runner that had also built dist/mac-arm64, and got a process that stayed
+# alive 85 seconds, wrote 0 bytes and never opened the debug port. Two shapes produce that - a bundle
+# behind a translation layer, or a main process blocked before it creates a window - and a single
+# launch cannot tell them apart. So this tries both bundles, native arch first, each with its own log,
+# and prints a LAUNCH RESULT line for each carrying the bytes written, the bytes of targets.json and
+# the number of listeners on the port. Whichever opens a debuggable window passes, and the line names
+# it. If both stay silent with Electron's own logging on, that is a real Mac defect.
+set -uo pipefail
+PORT="${LUCID_CDP_PORT:-9333}"
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/../.." && pwd)
+LOG="$ROOT/app.log"
+TARGETS="$ROOT/targets.json"
+
+RUNARCH="$(uname -m)"
+if [ "$RUNARCH" = "arm64" ]; then
+  ORDER="dist/mac-arm64/LUCID.app dist/mac/LUCID.app"
+else
+  ORDER="dist/mac/LUCID.app dist/mac-arm64/LUCID.app"
+fi
+echo "runner arch: $RUNARCH; will try, native first: $ORDER"
+
+opened=""
+for BUNDLE in $ORDER; do
+  if [ ! -d "$BUNDLE" ]; then echo "LAUNCH RESULT $BUNDLE: no bundle at that path"; continue; fi
+  : > "$LOG"
+  : > "$TARGETS"
+  ( ELECTRON_ENABLE_LOGGING=1 "$BUNDLE/Contents/MacOS/LUCID" --remote-debugging-port="$PORT" --no-sandbox --disable-gpu --enable-logging > "$LOG" 2>&1 & )
+  for i in $(seq 1 25); do
+    curl -s "http://127.0.0.1:$PORT/json" > "$TARGETS" 2>/dev/null && grep -q 'index.html' "$TARGETS" && break
+    sleep 2
+  done
+  if grep -q 'index.html' "$TARGETS" 2>/dev/null; then
+    echo "LAUNCH RESULT $BUNDLE: window YES, app.log $(wc -c < "$LOG" | tr -d ' ') bytes"
+    opened="$BUNDLE"
+    break
+  fi
+  echo "LAUNCH RESULT $BUNDLE: window NO, app.log $(wc -c < "$LOG" | tr -d ' ') bytes, targets.json $(wc -c < "$TARGETS" 2>/dev/null | tr -d ' ') bytes, listeners on $PORT: $(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | tail -n +2 | wc -l | tr -d ' ')"
+  pkill -f 'LUCID.app/Contents/MacOS/LUCID' 2>/dev/null || true
+  sleep 2
+done
+
+if [ -n "$opened" ]; then
+  echo "MAC LAUNCH PASS ($opened)"
+  exit 0
+fi
+echo "MAC LAUNCH FAIL: neither bundle opened a debuggable window"
+exit 1
