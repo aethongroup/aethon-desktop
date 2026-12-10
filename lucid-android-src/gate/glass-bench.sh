@@ -51,6 +51,15 @@ if [ "${1:-}" = "--selftest" ]; then
   exit "$rc"
 fi
 
+# An absent tool is not a red and not a green: it is a bench that could not look. adb and python3 are the
+# two this bench reads numbers out of, and lint-tool-absence.py wants that said in the file rather than
+# inferred from a swallowed "command not found" - the shape that produced Al-Mahdi's "0 frames read".
+need() { # tool
+  command -v "$1" >/dev/null 2>&1 || { echo "COULD-NOT-RUN: $1 is not on this machine, so nothing this bench measures could be measured"; exit 3; }
+}
+need adb
+need python3
+
 adb install -r LUCID.apk || { echo "FAIL: LUCID.apk did not install, so nothing was measured"; exit 1; }
 adb logcat -c || true
 adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1 || true
@@ -67,8 +76,10 @@ for i in $(seq 1 30); do
   if [ "$rc" -ne 0 ]; then READ_FAILS=$((READ_FAILS + 1)); P=""; sleep 2; continue; fi
   if [ -n "$P" ]; then
     sleep 1
-    P2=$(adb shell pidof com.aethon.lucid 2>/dev/null | tr -d '\r')
-    if [ -n "$P2" ]; then echo "com.aethon.lucid is running as pid $P2 (read twice, one second apart: $P then $P2)"; P=$P2; break; fi
+    P2=$(adb shell pidof com.aethon.lucid 2>&1); rc2=$?
+    P2=$(printf '%s' "$P2" | tr -d '\r')
+    if [ "$rc2" -ne 0 ]; then READ_FAILS=$((READ_FAILS + 1)); fi
+    if [ "$rc2" -eq 0 ] && [ -n "$P2" ]; then echo "com.aethon.lucid is running as pid $P2 (read twice, one second apart: $P then $P2)"; P=$P2; break; fi
     echo "com.aethon.lucid answered pid $P and then nothing one second later, so it is not up; looking again"
     P=""
   fi
