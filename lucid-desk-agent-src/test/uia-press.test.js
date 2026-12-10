@@ -119,3 +119,35 @@ test('a channel that really sent says so', async () => {
   assert.equal(r.data.delivered, true);
   assert.match(r.summary_ar, /اتبعتت/);
 });
+
+// The shape of the identity object, owned here and nowhere else. The other assertions in this file own the
+// values; this one owns the set of fields, because the guard in ps/uia.ps1 compares the fields it is handed
+// and nothing else. A field added here is a field the guard does not compare, and a field quietly dropped is
+// a comparison that stops happening - both look like a passing test if nobody pins the set.
+test('the press carries exactly these identity fields, and a new or missing one is a failure', async () => {
+  const seen = [];
+  const deps = baseDeps({
+    uia: {
+      dump: async () => ({ ok: true, elements: PAGE }),
+      invoke: async (sel) => { seen.push(sel); return { ok: true, pressed: 'invoke', element: { name: 'Send' } }; }
+    }
+  });
+  const r = await executors.run({ kind: 'browser_click', name: 'Send' }, deps, {});
+  assert.equal(r.ok, true);
+  const EXPECTED = ['automationId', 'controlType', 'height', 'index', 'name', 'width', 'x', 'y'];
+  assert.deepEqual(Object.keys(seen[0]).sort(), EXPECTED,
+    'the identity object is what the guard compares: got ' + JSON.stringify(Object.keys(seen[0]).sort()));
+  // A field the tree did not carry must not be sent as an identity: an undefined rectangle is not a rectangle,
+  // and sending it would make the guard compare against a value nothing recorded.
+  const bare = [{ name: 'Send', controlType: 'Button' }];
+  const seenBare = [];
+  const deps2 = baseDeps({
+    uia: {
+      dump: async () => ({ ok: true, elements: bare }),
+      invoke: async (sel) => { seenBare.push(sel); return { ok: true, pressed: 'invoke', element: { name: 'Send' } }; }
+    }
+  });
+  const r2 = await executors.run({ kind: 'browser_click', name: 'Send' }, deps2, {});
+  assert.equal(r2.ok, true);
+  assert.deepEqual(Object.keys(seenBare[0]).sort(), ['controlType', 'index', 'name']);
+});
