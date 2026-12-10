@@ -256,6 +256,10 @@
    "ne": {
     "value": "बारेमा",
     "back": "About"
+   },
+   "or": {
+    "value": "ବିଷୟରେ",
+    "back": "About"
    }
   },
   "App Runtime": {
@@ -393,6 +397,10 @@
    },
    "ne": {
     "value": "एप रनटाइम",
+    "back": "App Runtime"
+   },
+   "or": {
+    "value": "ଏପ୍ ରନଟାଇମ୍",
     "back": "App Runtime"
    }
   },
@@ -551,6 +559,10 @@
    },
    "ne": {
     "value": "संध्या",
+    "back": null
+   },
+   "or": {
+    "value": "ଆରମ୍ଭ କରନ୍ତୁ",
     "back": null
    }
   },
@@ -852,6 +864,10 @@
    "ne": {
     "value": "अरोरा",
     "back": "Aurora"
+   },
+   "or": {
+    "value": "ଅରୋରା",
+    "back": "Aurora"
    }
   },
   "Automatic": {
@@ -1022,6 +1038,10 @@
    "ne": {
     "value": "स्वचालित",
     "back": "Automatic"
+   },
+   "or": {
+    "value": "ଅଟୋମେଟିକ୍",
+    "back": "Automatic"
    }
   },
   "Avatar": {
@@ -1171,6 +1191,10 @@
    },
    "my-MM": {
     "value": "အာဝတာ",
+    "back": "Avatar"
+   },
+   "or": {
+    "value": "ଆଭାଟାର",
     "back": "Avatar"
    }
   },
@@ -1338,6 +1362,10 @@
    "ne": {
     "value": "बर्लिन",
     "back": "Berlin"
+   },
+   "or": {
+    "value": "ବର୍ଲିନ୍",
+    "back": "Berlin"
    }
   },
   "Boing": {
@@ -1495,6 +1523,10 @@
    },
    "ne": {
     "value": "बोइङ",
+    "back": "Boeing"
+   },
+   "or": {
+    "value": "ବୋଇଂ",
     "back": "Boeing"
    }
   },
@@ -1894,6 +1926,18 @@
    "mr": {
     "value": "क्लाउड ओळख",
     "back": "Cloud Identity"
+   },
+   "ne": {
+    "value": "क्लाउड आइडेन्टिटी",
+    "back": "Cloud Identity"
+   },
+   "or": {
+    "value": "କ୍ଲାଉଡ ପରିଚୟ",
+    "back": "Cloud Identity"
+   },
+   "uk": {
+    "value": "Хмарна ідентичність",
+    "back": "Cloud Identity"
    }
   },
   "Contact": {
@@ -2024,6 +2068,10 @@
    "ne": {
     "value": "सम्पर्क",
     "back": "Contact"
+   },
+   "or": {
+    "value": "ସଂପର୍କ",
+    "back": "Contact"
    }
   },
   "Creator Pro": {
@@ -2089,6 +2137,14 @@
    },
    "ml-IN": {
     "value": "ക്രിയേറ്റർ പ്രോ",
+    "back": "Creator Pro"
+   },
+   "mr": {
+    "value": "क्रिएटर प्रो",
+    "back": "Creator Pro"
+   },
+   "ne": {
+    "value": "क्रिएटर प्रो",
     "back": "Creator Pro"
    }
   },
@@ -2224,6 +2280,18 @@
    "mr": {
     "value": "क्रिमसन अॅरेना",
     "back": "Crimson Arena"
+   },
+   "ne": {
+    "value": "क्रिम्सन एरेना",
+    "back": "Crimson Arena"
+   },
+   "tg": {
+    "value": "Аренаи Сурх",
+    "back": "Red Arena"
+   },
+   "tg-TJ": {
+    "value": "Аренаи Сурх",
+    "back": "Red Arena"
    }
   },
   "Cyber Yellow": {
@@ -2357,6 +2425,10 @@
    },
    "mr": {
     "value": "सायबर पिवळा",
+    "back": "Cyber Yellow"
+   },
+   "ne": {
+    "value": "साइबर येलो",
     "back": "Cyber Yellow"
    }
   },
@@ -2511,6 +2583,26 @@
    },
    "my-MM": {
     "value": "ဒီမို",
+    "back": null
+   },
+   "ne": {
+    "value": "डेमो",
+    "back": null
+   },
+   "sd": {
+    "value": "ڊيمو",
+    "back": null
+   },
+   "si": {
+    "value": "ප්‍රදර්ශන",
+    "back": null
+   },
+   "si-LK": {
+    "value": "ප්‍රදර්ශන",
+    "back": null
+   },
+   "or": {
+    "value": "ଡେମୋ",
     "back": null
    }
   },
@@ -2670,6 +2762,10 @@
    "my-MM": {
     "value": "ဒီမို ကမ္ဘာ",
     "back": "Demo World"
+   },
+   "ne": {
+    "value": "डेमो वर्ल्ड",
+    "back": "Demo World"
    }
   },
   "Developer Studio": {
@@ -2823,6 +2919,50 @@
    },
    "my-MM": {
     "value": "ဒေဝယ်လာပါစီတီယူ",
+    "back": "Developer Studio"
+   },
+   "ne": {
+    "value": "डेभलपर स्टुडियो",
+    "back": "Developer Studio"
+   },
+   "pa": {
+    "value": "ਡੈਵਲਪਰ ਸਟੂਡੀਓ",
+    "back": "Developer Studio"
+   },
+   "ps": {
+    "value": "ډیویلپر استودیو",
+    "back": "Developer Studio"
+   },
+   "sd": {
+    "value": "ڊولپر سٽوڊيو",
+    "back": "Developer Studio"
+   },
+   "sr": {
+    "value": "Развојни Студио",
+    "back": "Developer Studio"
+   },
+   "sr-RS": {
+    "value": "Развојни Студио",
+    "back": "Developer Studio"
+   },
+   "ta": {
+    "value": "மேம்பாட்டு ஸ்டுடியோ",
+    "back": "Developer Studio"
+   },
+   "ta-IN": {
+    "value": "மேம்பாட்டு ஸ்டுடியோ",
+    "back": "Developer Studio"
+   },
+   "uk": {
+    "value": "Студія розробника",
+    "back": "Developer Studio"
+   },
+   "yi": {
+    "value": "אֶנטוויקלער סטודיאָ",
+    "back": "Developer Studio"
+   },
+   "or": {
+    "value": "ଡେଭଲପର ଷ୍ଟୁଡିଓ",
     "back": "Developer Studio"
    }
   },
@@ -3868,6 +4008,70 @@
    "ne": {
     "value": "कोहरा",
     "back": null
+   },
+   "or": {
+    "value": "କାଚା ଧୂଆଁ",
+    "back": null
+   },
+   "pa": {
+    "value": "ਧੁੰਦਲਾਪਨ",
+    "back": null
+   },
+   "ps": {
+    "value": "مه",
+    "back": null
+   },
+   "ru": {
+    "value": "Туман",
+    "back": null
+   },
+   "sd": {
+    "value": "دھُند",
+    "back": null
+   },
+   "si": {
+    "value": "මේදුම",
+    "back": null
+   },
+   "si-LK": {
+    "value": "මේදුම",
+    "back": null
+   },
+   "sr": {
+    "value": "Магла",
+    "back": null
+   },
+   "sr-RS": {
+    "value": "Магла",
+    "back": null
+   },
+   "ta": {
+    "value": "மூடுபனி",
+    "back": null
+   },
+   "ta-IN": {
+    "value": "மூடுபனி",
+    "back": null
+   },
+   "th": {
+    "value": "หมอก",
+    "back": null
+   },
+   "uk": {
+    "value": "Туман",
+    "back": null
+   },
+   "ur": {
+    "value": "دھند",
+    "back": null
+   },
+   "yi": {
+    "value": "נֶבֶל",
+    "back": null
+   },
+   "zh-TW": {
+    "value": "霧",
+    "back": null
    }
   },
   "Freemium": {
@@ -4022,6 +4226,62 @@
    "ne": {
     "value": "फ्रीमियम",
     "back": "Freemium"
+   },
+   "pa": {
+    "value": "ਫਰੀਮੀਅਮ",
+    "back": "Freemium"
+   },
+   "ps": {
+    "value": "فریمیوم",
+    "back": "Freemium"
+   },
+   "ru": {
+    "value": "Фримиум",
+    "back": "Freemium"
+   },
+   "sd": {
+    "value": "فريميئم",
+    "back": "Premium"
+   },
+   "si": {
+    "value": "නිදහස්/ගාස්තු",
+    "back": "Free/Trial"
+   },
+   "si-LK": {
+    "value": "නිදහස්/ගාස්තු",
+    "back": "Free/Trial"
+   },
+   "sr": {
+    "value": "Фримијум",
+    "back": "Freemium"
+   },
+   "sr-RS": {
+    "value": "Фримијум",
+    "back": "Freemium"
+   },
+   "ta": {
+    "value": "இலவச/பணம்",
+    "back": "Free/Paid"
+   },
+   "ta-IN": {
+    "value": "இலவச/பணம்",
+    "back": "Free/Paid"
+   },
+   "uk": {
+    "value": "Фріміум",
+    "back": "Freemium"
+   },
+   "ur": {
+    "value": "فری میم",
+    "back": "Free Mind"
+   },
+   "yi": {
+    "value": "פֿרימיום",
+    "back": "Premium"
+   },
+   "zh-TW": {
+    "value": "免費增值模式",
+    "back": "Freemium Model"
    }
   },
   "Galaxy": {
@@ -4455,6 +4715,34 @@
    },
    "ne": {
     "value": "हब",
+    "back": null
+   },
+   "or": {
+    "value": "ହବ",
+    "back": null
+   },
+   "si": {
+    "value": "හබ්",
+    "back": null
+   },
+   "si-LK": {
+    "value": "හබ්",
+    "back": null
+   },
+   "ta": {
+    "value": "மையம்",
+    "back": null
+   },
+   "ta-IN": {
+    "value": "மையம்",
+    "back": null
+   },
+   "uk": {
+    "value": "ХАБ",
+    "back": null
+   },
+   "yi": {
+    "value": "האָב",
     "back": null
    }
   },
@@ -4914,6 +5202,10 @@
    "my-MM": {
     "value": "မိတ်ဆက်အန်နီမေရှင်း",
     "back": "Introduction Animations"
+   },
+   "sd": {
+    "value": "شروعاتي انيميشَن",
+    "back": "Initial Animation"
    }
   },
   "Istanbul": {
@@ -5214,6 +5506,10 @@
    "my-MM": {
     "value": "ဂျိုဟန္နက်စ်ဘတ်",
     "back": "Johannesburg"
+   },
+   "ne": {
+    "value": "जोहान्सबर्ग",
+    "back": "Johannesburg"
    }
   },
   "Lagos": {
@@ -5368,6 +5664,10 @@
    "my-MM": {
     "value": "လာဂို့စ်",
     "back": "Logos"
+   },
+   "ne": {
+    "value": "लागोस",
+    "back": "Lagos"
    }
   },
   "Lap": {
@@ -5529,6 +5829,10 @@
    },
    "my-MM": {
     "value": "လက်ကွင်း",
+    "back": null
+   },
+   "ne": {
+    "value": "ल्यापटप",
     "back": null
    }
   },
@@ -6568,6 +6872,10 @@
    "ne": {
     "value": "साना खेलहरु",
     "back": "Mini Games"
+   },
+   "yi": {
+    "value": "מיני־שפילן",
+    "back": "Mini-games"
    }
   },
   "Mint Fresh": {
@@ -6722,6 +7030,14 @@
    "ne": {
     "value": "मिन्ट फ्रेश",
     "back": "Mint Fresh"
+   },
+   "tg": {
+    "value": "Тозаи Ментӣ",
+    "back": "Mental State"
+   },
+   "tg-TJ": {
+    "value": "Тозаи Ментӣ",
+    "back": "Mental State"
    }
   },
   "Model": {
@@ -6884,6 +7200,14 @@
    "ne": {
     "value": "मोडल",
     "back": "Modal"
+   },
+   "ug": {
+    "value": "مودېل",
+    "back": "Model"
+   },
+   "ug-CN": {
+    "value": "مودېل",
+    "back": "Model"
    }
   },
   "Modern": {
@@ -7646,6 +7970,10 @@
    "ne": {
     "value": "न्यु योर्क",
     "back": "New York"
+   },
+   "my": {
+    "value": "နယူးယောက်",
+    "back": "New York"
    }
   },
   "Numbers": {
@@ -8124,6 +8452,18 @@
    "my-MM": {
     "value": "အွန်လိုင်းမဟုတ်",
     "back": "Offline"
+   },
+   "my": {
+    "value": "အွန်လိုင်းမဟုတ်",
+    "back": "Offline"
+   },
+   "ne": {
+    "value": "अफलाइन",
+    "back": "Offline"
+   },
+   "uk": {
+    "value": "ОФЛАЙН",
+    "back": "Offline"
    }
   },
   "Office Hub": {
@@ -8262,6 +8602,14 @@
    "mn": {
     "value": "Оффис Хаб",
     "back": "Office Hub"
+   },
+   "mr": {
+    "value": "ऑफिस हब",
+    "back": "Office Hub"
+   },
+   "uk": {
+    "value": "Офіс Хаб",
+    "back": "Office Hub"
    }
   },
   "Offline": {
@@ -8399,6 +8747,18 @@
    },
    "my-MM": {
     "value": "အွန်လိုင်းမဟုတ်",
+    "back": "Offline"
+   },
+   "mr": {
+    "value": "ऑफलाइन",
+    "back": "Offline"
+   },
+   "my": {
+    "value": "အွန်လိုင်းမဟုတ်",
+    "back": "Offline"
+   },
+   "ne": {
+    "value": "अफलाइन",
     "back": "Offline"
    }
   },
@@ -8558,6 +8918,14 @@
    "my-MM": {
     "value": "အွန်လိုင်း",
     "back": "Online"
+   },
+   "my": {
+    "value": "အွန်လိုင်း",
+    "back": "Online"
+   },
+   "ne": {
+    "value": "अनलाइन",
+    "back": "Online"
    }
   },
   "Orbit": {
@@ -8700,6 +9068,22 @@
    "my-MM": {
     "value": "အောဗစ်",
     "back": "About"
+   },
+   "my": {
+    "value": "အောဗစ်",
+    "back": "About"
+   },
+   "ne": {
+    "value": "ओर्बिट",
+    "back": "Orbit"
+   },
+   "ug": {
+    "value": "ئوربىتا",
+    "back": "Orbit"
+   },
+   "ug-CN": {
+    "value": "ئوربىتا",
+    "back": "Orbit"
    }
   },
   "PREVIEW 3D": {
@@ -8838,6 +9222,14 @@
    "my-MM": {
     "value": "၃ဒီ အစမ်းကြည့်",
     "back": "3D Preview"
+   },
+   "my": {
+    "value": "၃ဒီ အစမ်းကြည့်",
+    "back": "3D Preview"
+   },
+   "ne": {
+    "value": "प्रिभ्यू ३डी",
+    "back": "Preview 3D"
    }
   },
   "Paris": {
@@ -9328,6 +9720,14 @@
    "ne": {
     "value": "पिक्सेल गर्नुहोस्",
     "back": "Make Pixel"
+   },
+   "ps": {
+    "value": "پېکسليزه کول",
+    "back": "Pixelate"
+   },
+   "sd": {
+    "value": "پڪسلائيز",
+    "back": "Pixelize"
    }
   },
   "Planner": {
@@ -10066,6 +10466,18 @@
    "my-MM": {
     "value": "ရစ်ဖလက်စ်",
     "back": "Refresh"
+   },
+   "sd": {
+    "value": "ريفلڪس",
+    "back": "Reflex"
+   },
+   "ug": {
+    "value": "رىفلىكىس",
+    "back": "Reflexes"
+   },
+   "ug-CN": {
+    "value": "رىفلىكىس",
+    "back": "Reflexes"
    }
   },
   "Restore backup": {
@@ -10918,6 +11330,14 @@
    "my-MM": {
     "value": "ရှားပ်",
     "back": "Search"
+   },
+   "my": {
+    "value": "ရှားပ်",
+    "back": "Search"
+   },
+   "ne": {
+    "value": "शार्प",
+    "back": "Sharp"
    }
   },
   "Showers": {
@@ -11052,6 +11472,54 @@
    "mn": {
     "value": "Усалгүй",
     "back": "Uncategorized"
+   },
+   "or": {
+    "value": "ଶାଓର୍",
+    "back": "Share"
+   },
+   "pa": {
+    "value": "ਸ਼ਾਵਰ",
+    "back": "Shower"
+   },
+   "ps": {
+    "value": "شاورونه",
+    "back": "Settings"
+   },
+   "ru": {
+    "value": "Души",
+    "back": "Souls"
+   },
+   "sd": {
+    "value": "شاور",
+    "back": "Shower"
+   },
+   "tg": {
+    "value": "Шавер",
+    "back": "Dawn"
+   },
+   "tg-TJ": {
+    "value": "Шавер",
+    "back": "Dawn"
+   },
+   "th": {
+    "value": "ฝน",
+    "back": "Rain"
+   },
+   "uk": {
+    "value": "Душові кабіни",
+    "back": "Shower Stalls"
+   },
+   "ur": {
+    "value": "شاور",
+    "back": "Shower"
+   },
+   "yi": {
+    "value": "דושן",
+    "back": "Backspace"
+   },
+   "zh-TW": {
+    "value": "淋浴間",
+    "back": "Shower Room"
    }
   },
   "Slideshow": {
@@ -11210,6 +11678,14 @@
    "my-MM": {
     "value": "စလိုက်ရှို",
     "back": "Slide Show"
+   },
+   "my": {
+    "value": "စလိုက်ရှို",
+    "back": "Slide Show"
+   },
+   "ne": {
+    "value": "स्लाइडशो",
+    "back": "Slideshow"
    }
   },
   "Soft": {
@@ -11372,6 +11848,14 @@
    "my-MM": {
     "value": "အနည်း",
     "back": null
+   },
+   "my": {
+    "value": "အနည်း",
+    "back": null
+   },
+   "ne": {
+    "value": "मुलायम",
+    "back": null
    }
   },
   "Status": {
@@ -11529,6 +12013,14 @@
    },
    "my-MM": {
     "value": "အခြေအနေ",
+    "back": "Status"
+   },
+   "my": {
+    "value": "အခြေအနေ",
+    "back": "Status"
+   },
+   "ne": {
+    "value": "स्थिति",
     "back": "Status"
    }
   },
@@ -11688,6 +12180,14 @@
    "my-MM": {
     "value": "အဆင့်များ",
     "back": "Levels"
+   },
+   "my": {
+    "value": "အဆင့်များ",
+    "back": "Levels"
+   },
+   "ne": {
+    "value": "चरणहरु",
+    "back": "Steps"
    }
   },
   "Storm": {
@@ -11842,6 +12342,86 @@
    "my-MM": {
     "value": "လေပြင်း",
     "back": "Wind"
+   },
+   "my": {
+    "value": "လေပြင်း",
+    "back": "Wind"
+   },
+   "ne": {
+    "value": "चक्रवात",
+    "back": "Cyclone"
+   },
+   "or": {
+    "value": "ଝଡ଼",
+    "back": "Storm"
+   },
+   "pa": {
+    "value": "ਤੂਫ਼ਾਨ",
+    "back": "Storm"
+   },
+   "ps": {
+    "value": "مرغومی",
+    "back": "Welcome"
+   },
+   "ru": {
+    "value": "Шторм",
+    "back": "Storm"
+   },
+   "sd": {
+    "value": "توڙي",
+    "back": "Break"
+   },
+   "si": {
+    "value": "මහා කුණාටුව",
+    "back": "Great Storm"
+   },
+   "si-LK": {
+    "value": "මහා කුණාටුව",
+    "back": "Great Storm"
+   },
+   "sr": {
+    "value": "Олуја",
+    "back": "Storm"
+   },
+   "sr-RS": {
+    "value": "Олуја",
+    "back": "Storm"
+   },
+   "ta": {
+    "value": "புயல்",
+    "back": "Cyclone"
+   },
+   "ta-IN": {
+    "value": "புயல்",
+    "back": "Cyclone"
+   },
+   "tg": {
+    "value": "Тӯфон",
+    "back": "Typhoon"
+   },
+   "tg-TJ": {
+    "value": "Тӯфон",
+    "back": "Typhoon"
+   },
+   "th": {
+    "value": "พายุฝนฟ้าคะนอง",
+    "back": "Thunderstorm"
+   },
+   "uk": {
+    "value": "Буря",
+    "back": "Storm"
+   },
+   "ur": {
+    "value": "طوفان",
+    "back": "Storm"
+   },
+   "yi": {
+    "value": "שטורעם",
+    "back": "Storm"
+   },
+   "zh-TW": {
+    "value": "風暴",
+    "back": "Storm"
    }
   },
   "Sydney": {
@@ -12560,6 +13140,14 @@
    "ne": {
     "value": "अनुपलब्ध",
     "back": "Unavailable"
+   },
+   "ug": {
+    "value": "مەۋجۇت ئەمەس",
+    "back": "Does not exist"
+   },
+   "ug-CN": {
+    "value": "مەۋجۇت ئەمەس",
+    "back": "Does not exist"
    }
   },
   "Volume": {
@@ -13018,6 +13606,14 @@
    "ne": {
     "value": "जाप",
     "back": null
+   },
+   "si": {
+    "value": "සන්නිවේදනය කරන්න",
+    "back": null
+   },
+   "si-LK": {
+    "value": "සන්නිවේදනය කරන්න",
+    "back": null
    }
   },
   "blendModes": {
@@ -13171,7 +13767,29 @@
    "mr": "model_error",
    "my": "back_translation_drift",
    "my-MM": "back_translation_drift",
-   "ne": "model_error"
+   "ne": "model_error",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Download MP4": {
    "ar": "untranslated_fragment",
@@ -13204,7 +13822,29 @@
    "mn-MN": "untranslated_fragment",
    "mr": "untranslated_fragment",
    "my": "untranslated_fragment",
-   "my-MM": "untranslated_fragment"
+   "my-MM": "untranslated_fragment",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "untranslated_fragment",
+   "tg-TJ": "untranslated_fragment",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Export manifest": {
    "ar": "mixed_script",
@@ -13215,7 +13855,29 @@
    "kn-IN": "back_translation_drift",
    "my": "back_translation_drift",
    "my-MM": "back_translation_drift",
-   "ne": "back_translation_drift"
+   "ne": "back_translation_drift",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Bouncing dots": {
    "as": "back_translation_drift",
@@ -13231,7 +13893,29 @@
    "mr": "back_translation_drift",
    "my": "back_translation_drift",
    "my-MM": "back_translation_drift",
-   "ne": "back_translation_drift"
+   "ne": "back_translation_drift",
+   "or": "back_translation_drift",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "back_translation_drift",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Crimson Arena": {
    "as": "back_translation_drift",
@@ -13247,7 +13931,27 @@
    "mr": "model_error",
    "my": "back_translation_drift",
    "my-MM": "back_translation_drift",
-   "ne": "model_error"
+   "ne": "model_error",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Digital Souk": {
    "as": "back_translation_drift",
@@ -13277,7 +13981,29 @@
    "mr": "back_translation_drift",
    "my": "back_translation_drift",
    "my-MM": "back_translation_drift",
-   "ne": "model_error"
+   "ne": "back_translation_drift",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Federated messages": {
    "as": "back_translation_drift",
@@ -13290,7 +14016,29 @@
    "mr": "back_translation_drift",
    "my": "back_translation_drift",
    "my-MM": "back_translation_drift",
-   "ne": "back_translation_drift"
+   "ne": "back_translation_drift",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Intro animation": {
    "as": "back_translation_drift",
@@ -13302,7 +14050,28 @@
    "kk": "back_translation_failed",
    "ko": "back_translation_failed",
    "mr": "back_translation_drift",
-   "ne": "back_translation_drift"
+   "ne": "back_translation_drift",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Light Frost": {
    "as": "back_translation_drift",
@@ -13325,13 +14094,57 @@
    "mr": "model_error",
    "my": "back_translation_drift",
    "my-MM": "back_translation_drift",
-   "ne": "model_error"
+   "ne": "quota_exhausted",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Links": {
    "as": "back_translation_drift",
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
-   "kn": "model_error"
+   "kn": "model_error",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Mini games": {
    "as": "back_translation_drift",
@@ -13342,7 +14155,28 @@
    "ku-TR": "back_translation_drift",
    "lo": "back_translation_drift",
    "lo-LA": "back_translation_drift",
-   "ml": "back_translation_failed"
+   "ml": "back_translation_failed",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Restore backup": {
    "as": "back_translation_drift",
@@ -13352,7 +14186,29 @@
    "lo": "back_translation_drift",
    "lo-LA": "back_translation_drift",
    "my": "back_translation_drift",
-   "my-MM": "back_translation_drift"
+   "my-MM": "back_translation_drift",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "back_translation_drift",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Round": {
    "as": "back_translation_drift",
@@ -13364,7 +14220,29 @@
    "kn-IN": "back_translation_drift",
    "ku": "back_translation_failed",
    "lo": "back_translation_drift",
-   "lo-LA": "back_translation_drift"
+   "lo-LA": "back_translation_drift",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Sao Paulo": {
    "as": "back_translation_drift",
@@ -13381,7 +14259,29 @@
    "ml": "back_translation_drift",
    "ml-IN": "back_translation_drift",
    "mn": "back_translation_failed",
-   "mr": "back_translation_failed"
+   "mr": "back_translation_failed",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "blendModes": {
    "as": "back_translation_drift",
@@ -13393,7 +14293,29 @@
    "km-KH": "back_translation_drift",
    "my": "back_translation_drift",
    "my-MM": "back_translation_drift",
-   "ne": "back_translation_drift"
+   "ne": "back_translation_drift",
+   "or": "model_error",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Creator Pro": {
    "be": "identical",
@@ -13423,7 +14345,29 @@
    "mr": "back_translation_failed",
    "my": "identical",
    "my-MM": "identical",
-   "ne": "back_translation_failed"
+   "ne": "back_translation_failed",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "identical",
+   "tg-TJ": "identical",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "identical",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Genesis Plaza": {
    "be": "identical",
@@ -13441,7 +14385,29 @@
    "ml": "back_translation_drift",
    "ml-IN": "back_translation_drift",
    "mn": "identical",
-   "mn-MN": "identical"
+   "mn-MN": "identical",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Sharp": {
    "be": "identical",
@@ -13461,7 +14427,29 @@
    "mn": "back_translation_failed",
    "mr": "back_translation_failed",
    "my": "back_translation_failed",
-   "ne": "model_error"
+   "ne": "model_error",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "App Runtime": {
    "bg": "back_translation_drift",
@@ -13471,7 +14459,28 @@
    "lo": "back_translation_drift",
    "lo-LA": "back_translation_drift",
    "mk": "back_translation_drift",
-   "mk-MK": "back_translation_drift"
+   "mk-MK": "back_translation_drift",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Whoosh": {
    "bg": "too_long",
@@ -13485,14 +14494,57 @@
    "ml": "back_translation_drift",
    "ml-IN": "back_translation_drift",
    "my": "back_translation_drift",
-   "my-MM": "back_translation_drift"
+   "my-MM": "back_translation_drift",
+   "or": "model_error",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Avatar": {
    "bn": "back_translation_drift",
    "jw": "identical",
    "ku": "identical",
    "ku-TR": "identical",
-   "ne": "back_translation_drift"
+   "ne": "back_translation_drift",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Redone.": {
    "bn": "back_translation_drift",
@@ -13502,7 +14554,29 @@
    "km-KH": "back_translation_drift",
    "ml": "back_translation_drift",
    "ml-IN": "back_translation_drift",
-   "ne": "back_translation_drift"
+   "ne": "quota_exhausted",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Testimonials": {
    "bn": "back_translation_drift",
@@ -13519,27 +14593,135 @@
    "mr": "back_translation_drift",
    "my": "back_translation_drift",
    "my-MM": "back_translation_drift",
-   "ne": "back_translation_drift"
+   "ne": "back_translation_drift",
+   "or": "model_error",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "About": {
-   "dv": "back_translation_drift"
+   "dv": "back_translation_drift",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Attach file": {
    "dv": "back_translation_drift",
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
    "kn": "back_translation_drift",
-   "kn-IN": "back_translation_drift"
+   "kn-IN": "back_translation_drift",
+   "or": "back_translation_drift",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "back_translation_drift",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Boing": {
    "dv": "back_translation_drift",
    "ku": "identical",
-   "ku-TR": "identical"
+   "ku-TR": "identical",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Maghrib": {
    "dv": "back_translation_drift",
    "km": "back_translation_drift",
-   "km-KH": "back_translation_drift"
+   "km-KH": "back_translation_drift",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Mumbai": {
    "dv": "back_translation_drift",
@@ -13550,7 +14732,29 @@
    "ky": "back_translation_failed",
    "my": "back_translation_drift",
    "my-MM": "back_translation_drift",
-   "ne": "back_translation_failed"
+   "ne": "quota_exhausted",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Nebula": {
    "dv": "back_translation_drift",
@@ -13559,10 +14763,54 @@
    "kk": "back_translation_failed",
    "km": "back_translation_failed",
    "ku": "identical",
-   "ku-TR": "identical"
+   "ku-TR": "identical",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Pricing": {
-   "dv": "back_translation_drift"
+   "dv": "back_translation_drift",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Showers": {
    "dv": "back_translation_drift",
@@ -13578,7 +14826,17 @@
    "mr": "back_translation_drift",
    "my": "back_translation_drift",
    "my-MM": "back_translation_drift",
-   "ne": "model_error"
+   "ne": "back_translation_drift",
+   "si": "back_translation_drift",
+   "si-LK": "back_translation_drift",
+   "sr": "wrong_script",
+   "sr-RS": "wrong_script",
+   "ta": "back_translation_drift",
+   "ta-IN": "back_translation_drift",
+   "te": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "zh-CN": "quota_exhausted"
   },
   "Steps": {
    "dv": "back_translation_drift",
@@ -13594,14 +14852,56 @@
    "mn": "model_error",
    "mr": "model_error",
    "my": "model_error",
-   "ne": "model_error"
+   "ne": "model_error",
+   "or": "model_error",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "UNAVAILABLE": {
    "dv": "back_translation_drift",
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
    "kn": "back_translation_drift",
-   "kn-IN": "back_translation_drift"
+   "kn-IN": "back_translation_drift",
+   "or": "model_error",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Cloud Identity": {
    "el": "untranslated_fragment",
@@ -13614,7 +14914,27 @@
    "lo-LA": "back_translation_drift",
    "my": "back_translation_drift",
    "my-MM": "back_translation_drift",
-   "ne": "back_translation_failed"
+   "ne": "back_translation_failed",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Developer Studio": {
    "el": "identical",
@@ -13632,13 +14952,34 @@
    "mn": "model_error",
    "mr": "model_error",
    "my": "model_error",
-   "ne": "model_error"
+   "ne": "model_error",
+   "or": "model_error",
+   "ru": "quota_exhausted",
+   "si": "back_translation_drift",
+   "si-LK": "back_translation_drift",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Freemium": {
    "el": "identical",
    "jw": "identical",
    "ku": "identical",
-   "ku-TR": "identical"
+   "ku-TR": "identical",
+   "or": "back_translation_drift",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "mixed_script",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "zh-CN": "quota_exhausted"
   },
   "NETWORK WORLD": {
    "el": "identical",
@@ -13646,14 +14987,58 @@
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
    "my": "back_translation_drift",
-   "my-MM": "back_translation_drift"
+   "my-MM": "back_translation_drift",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Planner": {
    "gu": "back_translation_drift",
    "gu-IN": "back_translation_drift",
    "jw": "identical",
    "ku": "identical",
-   "ku-TR": "identical"
+   "ku-TR": "identical",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Reflex": {
    "gu": "back_translation_drift",
@@ -13666,15 +15051,76 @@
    "ml": "back_translation_drift",
    "ml-IN": "back_translation_drift",
    "mr": "back_translation_drift",
-   "ne": "back_translation_drift"
+   "ne": "back_translation_drift",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Volume": {
    "hy": "back_translation_failed",
-   "jw": "identical"
+   "jw": "identical",
+   "or": "model_error",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Zap": {
    "hy": "model_error",
-   "jw": "identical"
+   "jw": "identical",
+   "or": "model_error",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "DEMO": {
    "ja": "model_error",
@@ -13690,7 +15136,26 @@
    "mn": "model_error",
    "mr": "model_error",
    "my": "model_error",
-   "ne": "model_error"
+   "ne": "model_error",
+   "or": "model_error",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "DEMO WORLD": {
    "ja": "model_error",
@@ -13707,7 +15172,29 @@
    "mn": "model_error",
    "mr": "model_error",
    "my": "model_error",
-   "ne": "model_error"
+   "ne": "model_error",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Lap": {
    "ja": "model_error",
@@ -13720,7 +15207,29 @@
    "ml": "model_error",
    "mn": "model_error",
    "mr": "model_error",
-   "ne": "model_error"
+   "ne": "model_error",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Lavender": {
    "ja": "model_error",
@@ -13739,7 +15248,29 @@
    "mn": "model_error",
    "mr": "model_error",
    "my": "model_error",
-   "ne": "model_error"
+   "ne": "quota_exhausted",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "OFFLINE": {
    "ja": "back_translation_failed",
@@ -13757,7 +15288,28 @@
    "mn": "back_translation_failed",
    "mr": "model_error",
    "my": "back_translation_failed",
-   "ne": "model_error"
+   "ne": "model_error",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Office Hub": {
    "ja": "back_translation_failed",
@@ -13773,9 +15325,30 @@
    "ml": "model_error",
    "mn": "model_error",
    "mr": "model_error",
-   "my": "model_error",
+   "my": "back_translation_drift",
    "my-MM": "back_translation_drift",
-   "ne": "model_error"
+   "ne": "back_translation_drift",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Offline": {
    "ja": "model_error",
@@ -13795,7 +15368,29 @@
    "mn": "model_error",
    "mr": "model_error",
    "my": "model_error",
-   "ne": "model_error"
+   "ne": "model_error",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Online": {
    "ja": "back_translation_failed",
@@ -13813,7 +15408,29 @@
    "mn": "model_error",
    "mr": "model_error",
    "my": "model_error",
-   "ne": "model_error"
+   "ne": "model_error",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Orbit": {
    "ja": "model_error",
@@ -13832,7 +15449,27 @@
    "mn": "model_error",
    "mr": "model_error",
    "my": "model_error",
-   "ne": "model_error"
+   "ne": "model_error",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "PREVIEW 3D": {
    "ja": "model_error",
@@ -13851,7 +15488,29 @@
    "mn": "model_error",
    "mr": "model_error",
    "my": "model_error",
-   "ne": "model_error"
+   "ne": "model_error",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Slideshow": {
    "ja": "model_error",
@@ -13868,7 +15527,29 @@
    "mn": "model_error",
    "mr": "model_error",
    "my": "back_translation_failed",
-   "ne": "model_error"
+   "ne": "model_error",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Soft": {
    "ja": "model_error",
@@ -13882,7 +15563,29 @@
    "mn": "model_error",
    "mr": "model_error",
    "my": "model_error",
-   "ne": "model_error"
+   "ne": "model_error",
+   "or": "model_error",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Status": {
    "ja": "model_error",
@@ -13898,7 +15601,29 @@
    "mn": "model_error",
    "mr": "model_error",
    "my": "model_error",
-   "ne": "model_error"
+   "ne": "model_error",
+   "or": "model_error",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Storm": {
    "ja": "model_error",
@@ -13915,30 +15640,119 @@
    "mn": "model_error",
    "mr": "model_error",
    "my": "model_error",
-   "ne": "model_error"
+   "ne": "model_error",
+   "te": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "zh-CN": "quota_exhausted"
   },
   "Asr": {
    "jw": "identical",
    "ku": "identical",
-   "ku-TR": "identical"
+   "ku-TR": "identical",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Aurora": {
    "jw": "identical",
    "ku": "identical",
    "ku-TR": "identical",
    "lo": "back_translation_drift",
-   "lo-LA": "back_translation_drift"
+   "lo-LA": "back_translation_drift",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Berlin": {
    "jw": "identical",
-   "ky": "back_translation_failed"
+   "ky": "back_translation_failed",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Dubai": {
    "jw": "identical",
    "ku": "identical",
    "ku-TR": "identical",
    "lo": "wrong_script",
-   "lo-LA": "wrong_script"
+   "lo-LA": "wrong_script",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Hotspot": {
    "jw": "identical",
@@ -13946,7 +15760,29 @@
    "km-KH": "back_translation_drift",
    "ko": "back_translation_failed",
    "my": "back_translation_drift",
-   "my-MM": "back_translation_drift"
+   "my-MM": "back_translation_drift",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Istanbul": {
    "jw": "identical",
@@ -13955,7 +15791,29 @@
    "ky": "back_translation_failed",
    "lo": "wrong_script",
    "lo-LA": "wrong_script",
-   "mk": "back_translation_failed"
+   "mk": "back_translation_failed",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Johannesburg": {
    "jw": "identical",
@@ -13969,7 +15827,29 @@
    "lo": "back_translation_failed",
    "ml": "back_translation_failed",
    "my": "back_translation_failed",
-   "ne": "back_translation_failed"
+   "ne": "back_translation_failed",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Lagos": {
    "jw": "identical",
@@ -13986,25 +15866,111 @@
    "mn": "back_translation_failed",
    "mr": "model_error",
    "my": "back_translation_failed",
-   "ne": "model_error"
+   "ne": "model_error",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "London": {
    "jw": "identical",
    "kn": "model_error",
    "ku": "identical",
-   "ku-TR": "identical"
+   "ku-TR": "identical",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Los Angeles": {
    "jw": "identical",
    "kn": "model_error",
    "ku": "identical",
-   "ku-TR": "identical"
+   "ku-TR": "identical",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Mint Fresh": {
    "jw": "back_translation_drift",
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
-   "ko": "mixed_script"
+   "ko": "mixed_script",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "New York": {
    "jw": "identical",
@@ -14012,31 +15978,141 @@
    "ko": "model_error",
    "ku": "identical",
    "ku-TR": "identical",
-   "my": "back_translation_failed"
+   "my": "back_translation_failed",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Paris": {
    "jw": "identical",
    "kn": "model_error",
-   "lo": "model_error"
+   "lo": "model_error",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Riyadh": {
    "jw": "identical",
    "ku": "identical",
    "ku-TR": "identical",
-   "mr": "back_translation_failed"
+   "mr": "back_translation_failed",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Sakura": {
    "jw": "identical",
    "km": "back_translation_failed",
    "ku": "identical",
-   "ku-TR": "identical"
+   "ku-TR": "identical",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Sydney": {
    "jw": "identical",
    "kn": "model_error",
    "ku": "identical",
    "ku-TR": "identical",
-   "lo": "model_error"
+   "lo": "model_error",
+   "or": "model_error",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Synthwave": {
    "jw": "identical",
@@ -14044,21 +16120,87 @@
    "ku": "identical",
    "ku-TR": "identical",
    "my": "back_translation_drift",
-   "my-MM": "back_translation_drift"
+   "my-MM": "back_translation_drift",
+   "or": "model_error",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Tokyo": {
    "jw": "identical",
    "ku": "identical",
    "ku-TR": "identical",
    "lo": "wrong_script",
-   "lo-LA": "wrong_script"
+   "lo-LA": "wrong_script",
+   "or": "model_error",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "CPU cores": {
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
    "mr": "back_translation_drift",
    "my": "back_translation_drift",
-   "my-MM": "back_translation_drift"
+   "my-MM": "back_translation_drift",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "back_translation_drift",
+   "si-LK": "back_translation_drift",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Contact": {
    "km": "back_translation_drift",
@@ -14072,20 +16214,83 @@
    "ml": "back_translation_drift",
    "ml-IN": "back_translation_drift",
    "my": "back_translation_drift",
-   "my-MM": "back_translation_drift"
+   "my-MM": "back_translation_drift",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Pixelate": {
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
    "kn": "model_error",
    "my": "back_translation_drift",
-   "my-MM": "back_translation_drift"
+   "my-MM": "back_translation_drift",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Portfolio": {
    "km": "back_translation_drift",
    "km-KH": "back_translation_drift",
    "my": "back_translation_drift",
-   "my-MM": "back_translation_drift"
+   "my-MM": "back_translation_drift",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Numbers": {
    "kn": "back_translation_failed",
@@ -14093,24 +16298,279 @@
    "mk": "back_translation_failed",
    "mn": "back_translation_failed",
    "mr": "back_translation_failed",
-   "ne": "back_translation_failed"
+   "ne": "quota_exhausted",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Photos": {
-   "kn": "model_error"
+   "kn": "model_error",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Galaxy": {
    "ku": "identical",
    "ku-TR": "identical",
    "lo": "wrong_script",
-   "lo-LA": "wrong_script"
+   "lo-LA": "wrong_script",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Model": {
    "ku": "identical",
-   "ku-TR": "identical"
+   "ku-TR": "identical",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
   },
   "Features": {
    "my": "back_translation_drift",
-   "my-MM": "back_translation_drift"
+   "my-MM": "back_translation_drift",
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
+  },
+  "FAQ": {
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
+  },
+  "Hero": {
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
+  },
+  "Modern": {
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
+  },
+  "OFF": {
+   "or": "quota_exhausted",
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
+  },
+  "Automatic": {
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "si": "quota_exhausted",
+   "si-LK": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "ta": "quota_exhausted",
+   "ta-IN": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "uk": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "yi": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
+  },
+  "HUB": {
+   "pa": "quota_exhausted",
+   "ps": "quota_exhausted",
+   "ru": "quota_exhausted",
+   "sd": "quota_exhausted",
+   "sr": "quota_exhausted",
+   "sr-RS": "quota_exhausted",
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "th": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "ur": "quota_exhausted",
+   "zh-CN": "quota_exhausted",
+   "zh-TW": "quota_exhausted"
+  },
+  "Fog": {
+   "te": "quota_exhausted",
+   "tg": "quota_exhausted",
+   "tg-TJ": "quota_exhausted",
+   "ug": "quota_exhausted",
+   "ug-CN": "quota_exhausted",
+   "zh-CN": "quota_exhausted"
   }
+ },
+ "reasons": {
+  "quota_exhausted": "4006: you have used up your daily free allocation of 10,000 neurons (Cloudflare Workers AI free plan). Not a verdict on the cell."
  }
 }
