@@ -582,3 +582,34 @@ Protect warning on an Android 16 handset.
 
 Rule: an inventory read from the shipped artifact answers "what does this build declare"; it does not
 answer "why did the phone show that". The second question needs the dialog's own words.
+
+## A snapshot taken before the thing happens reports the thing absent, forever
+
+Symptom, 2026-12-10: three Nur device runs printed "NOT MEASURED: the page printed no home-painted
+line" while that exact line sat in the startup log the same run had already saved. The row read a
+logcat snapshot taken at launch; the line arrives about a second after the page paints, so the
+snapshot could never contain it.
+
+What it was: the instrument, not the app. The row now takes a fresh capture, reads the saved pid log
+as well, and prints which file the line came from. First run after the change read it and passed.
+
+Rule: a check whose instrument cannot see the thing it is checking reports NOT MEASURED forever, and
+NOT MEASURED is one keystroke from being read as a pass. When a row says it could not measure
+something, first ask whether the instrument was looking at the right moment.
+
+## The theme a page is told is the theme its activity carries, not the theme the phone is in
+
+Symptom, 2026-12-10: on a light-mode phone the Nur page painted dark and left a pale strip under the
+gesture bar, which is the screen the user had complained about. The wrapper's own resources were
+right (the cover was cream, `values-night` was honoured), so the fault looked like the page's.
+
+What it was: `NurTheme` had a dark platform parent in every configuration, and a WebView answers
+`prefers-color-scheme` from the theme its activity carries. So the page was told dark on a light
+phone, obeyed, and painted dark. The fix is a light parent plus a `values-night` variant (and
+`values-night-v31` alongside `values-v31`, because night outranks the version qualifier), so the
+answer the page gets is the phone's own. The surface behind the WebView then follows the colour the
+page reports it is painting, so a stored choice that differs from the phone has no strip under it.
+
+Rule: when a page disagrees with the phone, ask what the shell told it before asking what it
+decided. And a row comparing the page's theme to the page's own `system=` field proves nothing: it
+is the page agreeing with the page.
