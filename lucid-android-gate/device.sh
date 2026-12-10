@@ -481,8 +481,15 @@ adb shell am start -a android.intent.action.DIAL >/dev/null 2>&1
 sleep 2
 f0=$(overlay_frame); case "$f0" in [0-9]*) set -- $f0; H0=$6; CX=$(( ($1 + $3) / 2 )); CY=$(( ($2 + $4) / 2 ));; *) H0=0; CX=0; CY=0;; esac
 if [ "$H0" -gt 0 ]; then
-  adb shell input tap "$CX" "$CY" >/dev/null 2>&1
+  info "row 6: overlay frame L,T,R,B,W,H = $f0; tapping its centre $CX,$CY; in front: $(fg)"
+  adb logcat -c >/dev/null 2>&1
+  # The product's own comment (IslandService.onTap/onLongPress): a TAP opens LUCID's chat, a LONG PRESS
+  # toggles expand. The row used to send a tap and call "no expansion" a failure; it now sends a long press
+  # (an swipe of zero length held 900ms) and records what a plain tap does as its own line.
+  adb shell input swipe "$CX" "$CY" "$CX" "$CY" 900 >/dev/null 2>&1
   sleep 1.5
+  adb logcat -d -s LUCIDISLAND:I 2>/dev/null | tail -12 > "$EV/6-view-events.txt"; info "row 6 view events: $(tr '\n' ';' < "$EV/6-view-events.txt")"
+  info "row 6: after the long press, in front: $(fg); typed digits in the dialer field, if any, are visible in 6-expanded.png"
   f1=$(overlay_frame); case "$f1" in [0-9]*) set -- $f1; H1=$6;; *) H1=0;; esac
   shot 6-expanded
   if [ "$H1" -gt "$H0" ]; then
@@ -491,12 +498,12 @@ if [ "$H0" -gt 0 ]; then
     f2=$(overlay_frame); case "$f2" in [0-9]*) set -- $f2; H2=$6;; *) H2=0;; esac
     shot 6-collapsed
     if [ "$H2" -le "$H0" ]; then
-      pass 6 "the pill grew from ${H0}px to ${H1}px on a tap and came back to ${H2}px on a tap outside"
+      pass 6 "the pill grew from ${H0}px to ${H1}px on a long press and came back to ${H2}px on a tap outside; the view saw a long press (6-view-events.txt)"
     else
       fail 6 "the panel opened (${H0}px to ${H1}px) and did not close on a tap outside (${H2}px)"
     fi
   else
-    fail 6 "tapping the pill did not expand it: ${H0}px before, ${H1}px after"
+    fail 6 "a long press on the pill did not expand it: ${H0}px before, ${H1}px after (view events in 6-view-events.txt)"
   fi
 else
   cnr 6 "there was no overlay window to tap, so expand and collapse were not measured"
@@ -631,6 +638,28 @@ if tap_node "Ask LUCID"; then
 else
   cnr 10 "the Ask LUCID control was not on the page"
 fi
+
+# ---------------------------------------------------------------- row 11: Stop stops the strip
+echo; echo "== row 11: Stop on our page removes the strip"
+adb shell am start -n "$ACT" >/dev/null 2>&1
+sleep 3
+before=$(overlay_frame)
+case "$before" in
+  [0-9]*" "[0-9]*)
+    dump_ui
+    if tap_node "Stop"; then
+      sleep 3
+      shot 11-after-stop
+      after=$(overlay_frame)
+      case "$after" in
+        [0-9]*" "[0-9]*) fail 11 "tapped Stop and the overlay window was still there afterwards: before=[$before] after=[$after]";;
+        *) pass 11 "tapped Stop and the overlay window went away: before=[$before]; after: $after";;
+      esac
+    else
+      fail 11 "the Stop control was not on the page, so the strip cannot be stopped from it"
+    fi;;
+  *) cnr 11 "no overlay window existed before Stop (overlay_frame said: $before), so Stop was not exercised";;
+esac
 
 # ---------------------------------------------------------------- summary
 echo; echo "=== summary"
