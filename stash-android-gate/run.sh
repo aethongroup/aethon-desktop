@@ -209,7 +209,10 @@ repaint_by_view() { # $1 = label -> what the window is doing, measured; the view
   b=$(stat -c%s "ev/ui-$label.gfx2.txt" 2>/dev/null || echo 0)
   draws=$(grep -c 'Draw:' "ev/ui-$label.gfx1.txt" 2>/dev/null || true)
   vlines=$(grep -c 'ViewRootImpl\|views, ' "ev/ui-$label.gfx1.txt" 2>/dev/null || true)
-  if [ "${draws:-0}" -gt 0 ]; then
+  case "${draws:-x}" in
+    ''|*[!0-9]*) note "  the Draw: field count at $label could not be read, so nothing about per-view drawing is claimed from this dump"; draws=0 ;;
+  esac
+  if [ "$draws" -gt 0 ]; then
     # Never seen from this Android build, and a parser written for a format nobody has read is how the
     # sentence this function used to print got made. If it ever appears, print it instead of pairing it.
     note "  the dump carries $draws 'Draw:' field(s), which this gate has not seen before; the first three are printed rather than paired:"
@@ -641,7 +644,7 @@ else
           V4_QUEUE_BEFORE=no
           note "the published build's stored preferences name these keys: $(grep -o 'name="[a-zA-Z_]*"' ev/prefs-v4-before.txt 2>/dev/null | sort -u | tr '\n' ' ')"
           note "and the queue value it holds reads: $(grep -o 'name="queue">[^<]*' ev/prefs-v4-before.txt 2>/dev/null | cut -c1-200)"
-          if [ "${V4_TAPPED:-no}" = yes ]; then
+          if [ "$V4_TAPPED" = yes ]; then
             unmeasured "the published build was tapped to download $V4_URL and 40 s later nothing in its stored preferences named it, so whether this build keeps a queue in preferences is not established - it may keep none, or keep it only once a download finishes. The keys it does keep are above, and those are compared across the over-install below"
           else
             unmeasured "the download was never started on the published build: $TAP_DIAG - so nothing was asked of its queue and whether a queue survives the update was not measured"
@@ -680,7 +683,7 @@ else
     if [ "$V4_PREFS_MODE" != root ]; then
       unmeasured "the app's stored preferences could not be read after the over-install (root is not available), so whether what the published build had stored survived was not measured"
     else
-      if [ "${V4_QUEUE_BEFORE:-no}" = yes ]; then
+      if [ "$V4_QUEUE_BEFORE" = yes ]; then
         if grep -qF "$V4_URL" ev/prefs-v4-after.txt 2>/dev/null; then
           pass "the queue row the published build wrote for $V4_URL is still in the app's stored preferences after the over-install"
         else
@@ -882,12 +885,21 @@ if [ -n "${UP_NAME:-}" ] && [ -s ev/ui-02-home.xml ]; then
 elif [ -n "${UP_NAME:-}" ]; then
   unreadable "there is no dump of the app's screen after launch (ev/ui-02-home.xml), so whether the new build lists $UP_NAME was not measured"
 fi
+if [ -z "${LIB_TAPPED:-}" ] && [ -z "${UP_NAME:-}" ]; then
+  # No Library check ran, so nothing has been tapped since the launch dump was taken on Home, and that
+  # is the screen the URL step is about. Said here rather than defaulted, so the reason is on the record.
+  HOME_READY=yes
+fi
+: "${HOME_READY:?the Home-screen check never set HOME_READY, so the URL step cannot know which screen it is about}"
 # Back to Home before the URL step. That step enters a URL in the field on Home, and the Library check
 # above leaves the app on Library. Gate #34 did not come back: it read the field's coordinates out of
 # the launch dump, tapped the Library header where the Home folder chip would have been, typed a URL
 # into nothing, and then failed five rows about a download the gate had never asked for.
 HOME_DUMP=ev/ui-02-home.xml
-HOME_READY=yes
+# HOME_READY is never defaulted. It is the flag that decides whether the URL step may run, so a path
+# that forgets to set it must stop the run rather than fall through to the passing answer - which is
+# what a default of "yes" here was doing: the check passed because it assumed its own answer.
+HOME_READY=""
 if [ -n "${LIB_TAPPED:-}" ]; then
   HOME_BACK=""
   for LBL in Home الرئيسية; do
@@ -911,8 +923,8 @@ fi
 # The URL is entered where the app offers a field. The field is found by its class, not by a guessed id, and a
 # missing field is NOT MEASURED rather than a failed download.
 FIELD=""
-[ "${HOME_READY:-yes}" = yes ] && FIELD=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$HOME_DUMP" 2>/dev/null | head -1)
-if [ "${HOME_READY:-yes}" != yes ]; then
+[ "$HOME_READY" = yes ] && FIELD=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$HOME_DUMP" 2>/dev/null | head -1)
+if [ "$HOME_READY" != yes ]; then
   note "the URL step was skipped: the app was not confirmed back on Home, and tapping coordinates read off a different screen is exactly the fault this gate exists to catch"
 elif [ -z "$FIELD" ]; then
   unmeasured "no text field was on $HOME_DUMP, the screen the URL step was about to type into, so no URL was entered and no download was attempted; that screen's own texts were: $(audio_rows "$HOME_DUMP" 2>/dev/null | head -10 | tr '\n' '|')"
