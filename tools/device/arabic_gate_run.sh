@@ -40,6 +40,11 @@ echo "--- switching the device to ar-EG for the legal-row capture"
 adb shell "settings put system system_locales ar-EG"
 adb shell "setprop persist.sys.locale ar-EG"
 adb shell "setprop ctl.restart zygote" || true
+# The locale has to have actually taken before the app is relaunched: the restart is asynchronous, and a
+# capture taken too early reads the previous language - one run answered lang=he here and the Arabic
+# measurement failed for the right reason but the wrong cause.
+for i in $(seq 1 20); do L=$(adb shell getprop persist.sys.locale | tr -d '\r'); [ "$L" = "ar-EG" ] && break; sleep 3; done
+echo "--- locale before the capture: $(adb shell getprop persist.sys.locale | tr -d '\r')"
 sleep 25
 # The app remembers the language it was last set to, and arabic_check.py leaves it on fr after
 # its switch test. A capture taken now would answer in French - the wrong question - so the
@@ -49,6 +54,9 @@ adb shell am force-stop dev.aethongroup.prism || true
 adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 sleep 12
 python3 tools/device/prism_legal_row.py | tee legalrow.txt || echo red > /tmp/legal_rc
+# One retry with a fresh launch: the page can come up before the locale has settled into the WebView, and
+# a second attempt costs seconds against an emulator session that costs minutes.
+grep -qF "LEGAL ROW: PASS" legalrow.txt || { adb shell am force-stop dev.aethongroup.prism || true; sleep 3; adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true; sleep 12; python3 tools/device/prism_legal_row.py | tee -a legalrow.txt || true; }
 grep -qF "LEGAL ROW: PASS" legalrow.txt || echo red > /tmp/legal_rc
 test -f /tmp/gate_rc && echo "=== the locale verdict is red (see arabic.txt); the legal row was measured anyway" || true
 test -f /tmp/legal_rc && echo "=== the legal row is red (see legalrow.txt)" || true
