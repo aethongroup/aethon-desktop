@@ -495,14 +495,48 @@ jobs:
     timeout-minutes: 45
     env:
       VERSION: ${{ inputs.version || '1.0.0' }}
+    # always(), because the Android 11 rows are evidence about a different device and they do not
+    # depend on whether the API 33 emulator could measure a launch. Exit 3 means the harness could not
+    # measure; it does not mean the app failed, and blocking the old-phone leg on it turned one
+    # unmeasured leg into two. The gate here is the APK artifact existing, not the android job's exit
+    # code: no artifact means there is nothing to install, and that case says so in its own verdict
+    # file rather than in a green tick nobody can read.
+    if: always() && needs.android.result != 'cancelled'
     steps:
       - uses: actions/checkout@v4
+      - name: Is there an APK to install?
+        id: apk
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          NAME="almahdy-android-${{ inputs.version || '1.0.0' }}-release"
+          echo "looking for the artifact named: $NAME"
+          HAVE=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" --jq '.artifacts[].name' || true)
+          if printf '%s\n' "$HAVE" | grep -qx "$NAME"; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "the APK artifact $NAME exists, so this leg installs it whatever the API 33 leg's verdict was"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            mkdir -p ev
+            {
+              echo "verdict=NOT-RUN-NO-ARTIFACT"
+              echo "reason=no APK artifact named $NAME in this run, so there is nothing to install on Android 11"
+              echo "looked_for=$NAME"
+              echo "artifacts_present=$(printf '%s' "$HAVE" | tr '\n' ' ')"
+            } > ev/verdict.txt
+            cat ev/verdict.txt
+            echo "NOT RUN: no APK artifact, so the Android 11 leg measured nothing. This is not a pass and it is not a failure: the build produced nothing to install." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Take the built APK
+        if: steps.apk.outputs.found == 'true'
         uses: actions/download-artifact@v4
         with:
           name: almahdy-android-${{ inputs.version || '1.0.0' }}-release
           path: apk
       - name: Name it
+        if: steps.apk.outputs.found == 'true'
         run: |
           set -e
           # Exactly one APK, named: a glob that takes the first of several can
@@ -519,11 +553,13 @@ jobs:
           ls -l "$GITHUB_WORKSPACE"/*.apk
           sha256sum "$GITHUB_WORKSPACE"/*.apk
       - name: Enable KVM
+        if: steps.apk.outputs.found == 'true'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Install ImageMagick and the recording's reader
+        if: steps.apk.outputs.found == 'true'
         run: |
           command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
           command -v magick
@@ -534,6 +570,8 @@ jobs:
             sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
           ffprobe -version | head -1
       - name: Cold start on Android 11, frame by frame
+        id: opening
+        if: steps.apk.outputs.found == 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
@@ -550,7 +588,7 @@ jobs:
           # loop that costs 35 s and dates the page to whatever frame came next.
           script: PKG=com.aethon.almahdy ACT=com.aethon.almahdy/.MainActivity FRACTION=0.296 FRAME_FILL='#f4efe8,#12161b' CAPTURE_SIZE=540x960 CAPTURE_DENSITY=240 CAPTURE_MODE=marks bash almahdy-android-src/gate/opening.sh
       - name: Save the frames
-        if: always()
+        if: always() && steps.apk.outputs.found == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: almahdy-pre12-opening
@@ -558,6 +596,30 @@ jobs:
           if-no-files-found: warn
 
           retention-days: 7
+      # The leg's verdict as a file, for the same reason the API 33 leg writes one: the publish job is a
+      # different machine, and a job status cannot say "not run, no artifact to install" without reading
+      # as either a pass or a failure. This file is what the release note reads.
+      - name: Write this leg's verdict
+        if: always() && steps.apk.outputs.found == 'true'
+        shell: bash
+        run: |
+          set -e
+          mkdir -p ev
+          if [ "${{ steps.opening.outcome }}" = "success" ]; then V=PASS; else V=FAILED; fi
+          {
+            echo "verdict=$V"
+            echo "reason=the Android 11 opening leg exited ${{ steps.opening.outcome }}"
+          } > ev/verdict.txt
+          cat ev/verdict.txt
+      - name: Save the verdict this leg leaves behind
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: almahdy-pre12-verdict-${{ inputs.version || '1.0.0' }}
+          path: ev/verdict.txt
+          if-no-files-found: warn
+          retention-days: 7
+
   publish:
     needs: [android, opening-pre12]
     runs-on: ubuntu-latest
@@ -577,6 +639,37 @@ jobs:
         with:
           name: almahdy-android-${{ inputs.version || '1.0.0' }}-release
           path: apk
+      - name: The Android 11 leg's own verdict, if it left one
+        id: pre12
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: almahdy-pre12-verdict-${{ inputs.version || '1.0.0' }}
+          path: pre12
+      - name: Say what the Android 11 leg did
+        shell: bash
+        run: |
+          set -e
+          V=pre12/ev/verdict.txt
+          if [ ! -f "$V" ]; then
+            echo "Android 11 leg: it left no verdict file, so nothing here says what it did"
+            echo "pre12_line=no verdict file was left by the leg" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "--- the Android 11 leg's verdict"
+          cat "$V"
+          v=$(sed -n 's/^verdict=//p' "$V" | head -1)
+          case "$v" in
+            NOT-RUN-NO-ARTIFACT)
+              echo "Android 11 leg: NOT RUN - no APK artifact, so there was nothing to install on Android 11. Named in the note as a gap, never as a pass."
+              echo "pre12_line=not run, no APK artifact" >> "$GITHUB_ENV" ;;
+            FAILED)
+              echo "FAIL: the Android 11 leg recorded a failed row. A red row is the app, whichever device measured it."
+              exit 1 ;;
+            *)
+              echo "Android 11 leg: $v"
+              echo "pre12_line=$v" >> "$GITHUB_ENV" ;;
+          esac
       - name: Read the gate's verdict before anything is shipped
         shell: bash
         run: |
@@ -631,15 +724,20 @@ jobs:
               echo ""
               echo "What the gate measured on this build:"
               sed -n 's/^passed=/  rows passed: /p;s/^failed=/  rows failed: /p;s/^not_applicable=/  rows not applicable to this device: /p' apk/ev/verdict.txt
+              if grep -q '^declared_row=' apk/ev/verdict.txt; then
+                echo ""
+                echo "Declared gaps - a property of the device or the platform, not counted as a pass and not counted as a failure, with the reason and the figure each got:"
+                sed -n 's/^declared_row=/  /p' apk/ev/verdict.txt | cut -c1-240
+              fi
               if grep -q '^unmeasured_row=' apk/ev/verdict.txt; then
                 echo ""
-                echo "What it could not measure on this machine, named - these are not passes and not failures:"
+                echo "What this run did not measure, named - these are not passes and not failures:"
                 sed -n 's/^unmeasured_row=/  /p' apk/ev/verdict.txt | cut -c1-240
               fi
               RATE=$(sed -n 's/^strip_rate=//p' apk/ev/verdict.txt | head -1)
               echo ""
               echo "Speed was not measured on this build. The runner has no GPU device, so the emulator draws every frame on the CPU and sampled the launch strip at ${RATE:-an unread number} ms per frame against an 800 ms bound: too coarse to resolve a launch. That number is a fact about the runner, not about this app's start time."
-              echo "Android 11 leg: ${{ needs.opening-pre12.result }}."
+              echo "Android 11 leg: ${pre12_line:-${{ needs.opening-pre12.result }}}."
             fi
           } > "$NOTES"
           # The code is derived from the version name, never typed, and it has to rise above the highest
