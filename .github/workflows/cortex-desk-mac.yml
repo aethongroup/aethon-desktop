@@ -78,9 +78,15 @@ jobs:
           fi
           test -n "$PT" || { echo "FAIL: there is no cortex-payload-v* release, so nothing records which web tree this build comes from"; exit 1; }
           mkdir -p /tmp/pl
-          gh release download "$PT" --repo "$GITHUB_REPOSITORY" --pattern payload.json -D /tmp/pl --clobber
-          PV=$(jq -r .version /tmp/pl/payload.json)
-          PB=$(jq -r .web_build /tmp/pl/payload.json)
+          # The manifest's name is the product's, declared once in products.json, not a literal here. This
+          # step asked for "payload.json" and the packer writes "cortex-payload-manifest.json", so the run
+          # died on "no assets match the file pattern" - a name in two places, which is today's defect in
+          # its smallest form.
+          MANIFEST=$(node -p "require('./tools/release/products.json').cortex.manifest")
+          test -n "$MANIFEST" || { echo "FAIL: products.json declares no manifest name for cortex"; exit 1; }
+          gh release download "$PT" --repo "$GITHUB_REPOSITORY" --pattern "$MANIFEST" -D /tmp/pl --clobber
+          PV=$(jq -r .version "/tmp/pl/$MANIFEST")
+          PB=$(jq -r .web_build "/tmp/pl/$MANIFEST")
           LIVE=$(curl -sS "$SITE/version.json" | jq -r .build 2>/dev/null || echo '')
           echo "payload $PT: version $PV, web build $PB | $SITE serves ${LIVE:-nothing}"
           test -n "$PB" -a "$PB" != "null" || { echo "FAIL: $PT carries no web build id, so there is nothing to compare with the site"; exit 1; }
