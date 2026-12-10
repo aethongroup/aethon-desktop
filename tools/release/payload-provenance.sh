@@ -40,10 +40,11 @@ command -v sha256sum >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no sha256sum here
 die_usage() { echo "usage: payload-provenance.sh record|fetch|guard|stamp ... (see the header of $0)"; exit 2; }
 
 record_core() {  # record_core <manifest> <out>; 0 recorded, 3 nothing recorded. Prints its own reason.
-  local mf=$1 out=$2 tag ver build site keys digest
+  local mf=$1 out=$2 tag ver build site keys digest rb
   [ -r "$mf" ] || { echo "COULD-NOT-RUN: no readable payload manifest at $mf, so nothing about the payload was recorded"; return 3; }
   jq -e . "$mf" >/dev/null 2>&1 || { echo "COULD-NOT-RUN: $mf is not JSON, so the payload's version and digests could not be read"; return 3; }
   tag=$(jq -r '.payload_tag // empty' "$mf")
+  rb=$(jq -r '.rollback // empty' "$mf")
   ver=$(jq -r '.version // empty' "$mf")
   build=$(jq -r '.web_build // empty' "$mf")
   site=$(jq -r '.site_build_at_pack // empty' "$mf")
@@ -55,10 +56,11 @@ record_core() {  # record_core <manifest> <out>; 0 recorded, 3 nothing recorded.
   digest=$(jq -r '(.assets // {}) | to_entries | sort_by(.key) | .[] | "\(.value.name) \(.value.sha256)"' "$mf" \
              | sha256sum | cut -d' ' -f1)
   jq -n --arg tag "$tag" --arg ver "$ver" --arg build "$build" --arg site "$site" \
-        --arg digest "$digest" --arg from "$(basename "$mf")" \
+        --arg digest "$digest" --arg from "$(basename "$mf")" --arg rb "$rb" \
         --slurpfile m "$mf" \
         '{payload_tag: $tag, version: $ver, web_build: $build, site_build_at_pack: $site,
-          payload_digest: $digest, recorded_from: $from, assets: ($m[0].assets // {})}' > "$out" \
+          payload_digest: $digest, recorded_from: $from, rollback: (if $rb == "" then null else $rb end),
+          assets: ($m[0].assets // {})}' > "$out" \
     || { echo "COULD-NOT-RUN: could not write $out, so the payload was not recorded"; return 3; }
   echo "recorded: $tag version $ver, web build ${build:-?}, payload sha256 $digest ($(printf '%s\n' "$keys" | tr '\n' ' '))"
   return 0
@@ -103,6 +105,19 @@ judge_guard() {  # judge_guard <current> <previous-or-empty>; 0 allowed, 1 refus
     return 1
   fi
   if [ "$cv" != "$pv" ]; then
+    # A version that moves backwards fails the same way a stuck one does: the phone compares versions,
+    # sees nothing newer, and never installs it. So it is refused by default, and the only way through is
+    # a rollback declared with the release - in the payload manifest, which is the release's own asset and
+    # the thing a person reading the feed can see. Not a flag on this command line.
+    if [ "$(printf '%s\n%s\n' "$pv" "$cv" | sort -V | head -1)" = "$cv" ]; then
+      rb=$(jq -r '.rollback // empty' "$cur" 2>/dev/null)
+      if [ -n "$rb" ]; then
+        echo "PASS: the version moves backwards $pv -> $cv and the release declares a rollback ($rb). Allowed because it is declared with the release, and the stamp carries ROLLBACK so the feed reads as a rollback rather than as drift."
+        return 0
+      fi
+      echo "FAIL: the version moves backwards $pv -> $cv (payload $pd -> $cd). An installed phone compares versions, so it will not install this either - the same failure as a stuck version wearing a different hat. If going back is intended, declare it in the payload manifest as \"rollback\": \"<reason>\" so the release says so out loud."
+      return 1
+    fi
     if [ "$cd" = "$pd" ]; then
       echo "PASS: the version moved $pv -> $cv and the payload did not ($pd). The release carries the same bytes under a new number - allowed, and named here so nobody reads a new version as new bytes."
     else
@@ -134,7 +149,8 @@ previous_tag() {  # previous_tag <before-tag> <repo>: the newest payload release
 stamp() {  # stamp <payload.json> - one sentence, the same words on the release body and the feed notes
   local p=$1
   [ -r "$p" ] || { echo "COULD-NOT-RUN: no readable payload record at $p, so there is no stamp to print"; exit "$GATE_COULD_NOT_RUN"; }
-  jq -r '"payload \(.payload_tag // "?") · version \(.version // "?") · web build \(.web_build // "?") · payload sha256 \(.payload_digest // "?")"' "$p"
+  jq -r '("payload \(.payload_tag // "?") · version \(.version // "?") · web build \(.web_build // "?") · payload sha256 \(.payload_digest // "?")")
+         + (if (.rollback // "") == "" then "" else " · ROLLBACK: \(.rollback)" end)' "$p"
 }
 
 self_test() {
@@ -147,6 +163,8 @@ self_test() {
   mk versonly 1.0.116 v0f12550 d114 aaa      # version moved, payload did not
   mk both 1.0.116 vf5d4a97 d116 bbb          # both moved
   mk payloadonly 1.0.114 vf5d4a97 d116 bbb   # payload moved, version did not: the refusal
+  mk backwards 1.0.112 vf5d4a97 d116 bbb     # a downgrade with the payload: refused unless declared
+  jq '. + {rollback:"the 1.0.116 build does not start on the 1.0.113 launcher"}' "$d/backwards.json" > "$d/backwards-declared.json"
   judge_guard "$d/same.json" "$d/prev.json" >/dev/null; rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: a re-run of the same bytes was refused (rc=$rc)"; fails=$((fails+1)); }
   judge_guard "$d/versonly.json" "$d/prev.json" >/dev/null; rc=$?
@@ -157,6 +175,13 @@ self_test() {
   out=$(judge_guard "$d/payloadonly.json" "$d/prev.json"); rc=$?
   [ $rc -eq 1 ] || { echo "self-test FAILED: a payload that moved under an unchanged version was allowed (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'the payload moved and the version did not' || { echo "self-test FAILED: the refusal does not name the reason"; fails=$((fails+1)); }
+  out=$(judge_guard "$d/backwards.json" "$d/prev.json"); rc=$?
+  [ $rc -eq 1 ] || { echo "self-test FAILED: a version that moved backwards was allowed without a declared rollback (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'moves backwards' || { echo "self-test FAILED: the downgrade refusal does not name the direction"; fails=$((fails+1)); }
+  out=$(judge_guard "$d/backwards-declared.json" "$d/prev.json"); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: a declared rollback was refused (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'declares a rollback' || { echo "self-test FAILED: the declared rollback pass does not say it is declared"; fails=$((fails+1)); }
+  stamp "$d/backwards-declared.json" | grep -q 'ROLLBACK:' || { echo "self-test FAILED: the stamp of a declared rollback does not carry ROLLBACK"; fails=$((fails+1)); }
   out=$(judge_guard "$d/both.json" ""); rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: a first release with no previous payload was refused (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'no previous payload release' || { echo "self-test FAILED: the first-release pass does not say nothing was compared"; fails=$((fails+1)); }
@@ -175,7 +200,7 @@ self_test() {
   printf '%s' "$out" | grep -q 'payload sha256' || { echo "self-test FAILED: the stamp does not carry the payload digest"; fails=$((fails+1)); }
   rm -rf "$d"
   if [ $fails -gt 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
-  echo "self-test passed: a re-run passes, a moved version with the same payload passes and says the bytes did not move, a moved version with a moved payload passes and says they did, a payload that moved under an unchanged version is refused naming the reason, a first release passes saying nothing was compared, an unreadable previous record is COULD-NOT-RUN, and the digest moves when a payload byte moves"
+  echo "self-test passed: a re-run passes; a moved version with the same payload passes and says the bytes did not move; a moved version with a moved payload passes and says they did; a payload that moved under an unchanged version is refused naming the reason; a version that moved backwards is refused naming the direction unless the release declares a rollback, and then the stamp carries ROLLBACK; a first release passes saying nothing was compared; an unreadable previous record is COULD-NOT-RUN; the digest moves when a payload byte moves"
   return 0
 }
 
