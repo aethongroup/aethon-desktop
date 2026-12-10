@@ -28,7 +28,7 @@ export function applyJson(file, changes) {
   const wrong = Object.entries(changes).filter(([k, v]) => after[k] !== v).map(([k]) => k);
   if (wrong.length) throw new Error(`${file}: ${wrong.length} value(s) did not read back: ${wrong.slice(0, 8).join(', ')}`);
   fs.writeFileSync(file, txt);
-  return { written: Object.keys(changes).length, inserted: inserted.length };
+  return Object.keys(changes).length;
 }
 
 export function applyJs(file, code, changes, globalName = 'LUCIDTR') {
@@ -38,11 +38,11 @@ export function applyJs(file, code, changes, globalName = 'LUCIDTR') {
     const q = JSON.stringify(key);
     const re = new RegExp('(' + esc(q) + '\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"');
     if (re.test(txt)) { txt = txt.replace(re, (_m, pre) => pre + JSON.stringify(value)); continue; }
-    const at = txt.lastIndexOf('}}');
+    const at = txt.lastIndexOf('}');
     if (at < 0) { missed.push(key); continue; }
-    txt = txt.slice(0, at) + ',' + q + ':' + JSON.stringify(value) + txt.slice(at);
+    txt = txt.slice(0, at).replace(/\s*$/, '') + ',\n ' + q + ': ' + JSON.stringify(value) + '\n' + txt.slice(at);
   }
   if (missed.length) throw new Error(`${file}: ${missed.length} key(s) unmatchable: ${missed.slice(0, 8).join(', ')}`);
   fs.writeFileSync(file, txt);
-  return { written: Object.keys(changes).length, inserted: inserted.length };
+  return Object.keys(changes).length;
 }

@@ -15,8 +15,15 @@ const args = process.argv.slice(2);
 const i = args.indexOf('--dir');
 const DIR = i >= 0 ? args[i + 1] : 'lucid-web/i18n';
 
+/* Only locale files are packs. A generated helper (folder-seeds.js) is skipped and named, so "not a pack"
+   and "a pack with no object" stay different failures - the second is the one that ships an empty language. */
+const isPack = (f) => /^[a-z]{2,3}(-[A-Za-z]{2,4})?\.js$/.test(f);
+
 let bad = 0, n = 0;
-for (const f of fs.readdirSync(DIR).filter(f => f.endsWith('.js')).sort()) {
+const all = fs.readdirSync(DIR).filter(f => f.endsWith('.js')).sort();
+const skipped = all.filter(f => !isPack(f));
+if (skipped.length) console.log('note: skipped ' + skipped.length + ' non-locale file(s): ' + skipped.join(', '));
+for (const f of all.filter(isPack)) {
   const file = path.join(DIR, f);
   const src = fs.readFileSync(file, 'utf8');
   const m = src.match(/window\.LUCIDTR\[[^\]]*\]\s*=\s*\{([\s\S]*)\}\s*;\s*$/);
@@ -24,6 +31,8 @@ for (const f of fs.readdirSync(DIR).filter(f => f.endsWith('.js')).sort()) {
   n++;
   try {
     const obj = JSON.parse('{' + m[1] + '}');
+    /* English is the source language and carries no pack of its own; any other empty pack is the defect. */
+    if (!Object.keys(obj).length && !/^en(-|$)/.test(f.replace(/\.js$/, ''))) throw new Error('the pack carries no keys');
     for (const [k, v] of Object.entries(obj)) {
       if (typeof v !== 'string') { throw new Error('value for ' + JSON.stringify(k) + ' is not a string'); }
     }
