@@ -128,8 +128,8 @@ jobs:
           # so this runs before anything is uploaded and a broken build never reaches a release.
           SEVEN=$(command -v 7z || command -v 7z.exe || command -v 7za || true)
           if [ -z "$SEVEN" ]; then
-            echo "NO ARCHIVE TEST: no 7z on this runner, so the installer is untested and this build must not publish"
-            exit 1
+            echo "COULD NOT MEASURE (exit 3): no 7z on this runner, so the installer is untested and this build must not publish - this is not a broken installer"
+            exit 3
           fi
           # Name the tool and its version in every line, and refuse an old one. p7zip 16.02 (2016) cannot
           # parse NSIS 3's embedded uninstaller and reports "Data Error : $R0/Uninstall <product>.exe" for
@@ -140,8 +140,8 @@ jobs:
           echo "archive tool: $SEVEN version ${SEVENVER:-unknown}"
           MAJOR=${SEVENVER%%.*}
           if [ -z "$SEVENVER" ] || [ "${MAJOR:-0}" -lt 23 ]; then
-            echo "CANNOT MEASURE: 7-Zip ${SEVENVER:-unknown} at $SEVEN is older than 23 and misreads NSIS 3 archives; this build is untested and must not publish"
-            exit 1
+            echo "COULD NOT MEASURE (exit 3): 7-Zip ${SEVENVER:-unknown} at $SEVEN is older than 23 and misreads NSIS 3 archives, so this build is untested and must not publish - this is not a broken installer"
+            exit 3
           fi
           fail=0
           for f in out/*.exe; do
