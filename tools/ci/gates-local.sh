@@ -46,8 +46,16 @@ say ""
 for lint in tools/ci/lint-*.py; do
   rule "$(basename "$lint") self-test" python3 "$lint" --self-test
 done
+# A lint that judges only the files a commit changed needs to be told which commit to compare against.
+# It is given one here rather than defaulted inside the lint: the runner knows it is in a git tree, the
+# lint should not have to guess what "before" means.
+ORPHAN_BASE=origin/main
+git rev-parse --verify -q "$ORPHAN_BASE" >/dev/null 2>&1 || ORPHAN_BASE=HEAD~1
 for lint in tools/ci/lint-*.py; do
-  rule "$(basename "$lint")" python3 "$lint"
+  case "$(basename "$lint")" in
+    lint-orphan-scripts.py) rule "$(basename "$lint")" python3 "$lint" --base "$ORPHAN_BASE" ;;
+    *) rule "$(basename "$lint")" python3 "$lint" ;;
+  esac
 done
 
 rule "tree-check.sh" bash tools/ci/tree-check.sh
