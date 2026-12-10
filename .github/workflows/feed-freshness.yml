@@ -36,7 +36,15 @@ concurrency:
   # Serialising them means the second request waits for the first deploy to finish instead of racing it
   # into the same project - which is the 8 December shape, where two ad-hoc deploys replaced the project
   # with a directory that had no _redirects in it and every download route answered 200 with the page.
-  group: datum-dl-feed
+  # Its own group, not the publisher's. GitHub keeps one in-progress and ONE PENDING run per group,
+  # and a third arrival cancels the pending one - so sharing `datum-dl-feed` with downloads-page.yml
+  # meant every probe tick and every dispatch cancelled whichever feed rebuild was waiting. Measured on
+  # 2026-12-10 between 13:56 and 14:03Z: seven arrivals into that one group in seven minutes, four runs
+  # completed `cancelled` with no job ever assigned, and the only run that got a runner was the one that
+  # failed. This probe never deploys - it generates a staleness answer and dispatches the publisher - so
+  # it has no business holding the publisher's queue slot. Serialised against itself, which is all it
+  # needs.
+  group: datum-dl-feed-probe
   cancel-in-progress: false
   # Which of the two costs the minutes, if this ever needs reading again: open the run that flipped the
   # pointer. The gap between the dispatch and that run's started_at is this group queueing behind an
