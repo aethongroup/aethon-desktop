@@ -104,12 +104,33 @@ it, the path is an input on both sides and gets the same proof as any other inpu
 - a file that is missing is NOT MEASURED naming the path - never "the step produced nothing", which is a
   claim about the step made from a fact about a directory.
 
-## 6. No exemptions
+## 6. Eight evidence branches hold more than one gate's runs
+
+Sixteen gates force-pushed their evidence into a neighbouring gate's branch, because the family was
+written by copying each other and the branch name came with the copy. Each now writes its own branch
+(5a4977de, and the 1127 gate in e1c3568b), but the history already written stays mixed:
+
+    cortex512-evidence-CORTEX        also holds the runs of cortex 578, 579, 581, 584
+    forge-desk1012-evidence-*        also holds the runs of forge 1013, 1014, 1015, 1016
+    prism1037-evidence-PRISM         also holds the runs of prism 1038
+    prism1043-evidence-PRISM         also holds the runs of prism 1044, 1045
+    prism1054-evidence-PRISM         also holds the runs of prism 1055, 1060, 1061
+    sentrix-android-224-evidence     also holds the runs of sentrix 225
+    eon1110-evidence-*               also holds the runs of styled eon 1111
+    eon-android-1123-evidence        also holds a run of eon 1127
+
+A reader who takes one of these branches as one gate's record will find its neighbours' runs in it. None
+of them is read by any workflow today - every gate appends to its own branch and nothing consumes them -
+so nothing is misled tonight. The history was left alone rather than rewritten: an evidence branch that
+has been rewritten is not evidence either.
+
+
+## 7. No exemptions
 
 An allowlist, a skip or an exemption is the wrong answer by default. A rule that flags a correct gate is
 fixed by fixing the rule or the gate, not by teaching the rule to ignore it.
 
-## 7. An assertion names the read that establishes its premise
+## 8. An assertion names the read that establishes its premise
 
 Every assertion rests on a fact about the world: the task had finished, the screen was taken away, the
 window in front was the app's. If the row did not read that fact, it is guessing, and a guess that goes
@@ -140,7 +161,7 @@ Two corollaries, both learned the hard way:
   row prints that line beside its own read. A wrong decision and a right decision that read the screen
   wrongly are different fixes, and the gate cannot tell them apart from the screen alone.
 
-## 8. Match the row's value, not the label
+## 9. Match the row's value, not the label
 
 A check that greps the screen for the sentence denying a thing fires on the apology printed beside it. The
 phrase that means "no permission dialog is showing" is also the phrase in the log line that says one was
@@ -151,7 +172,7 @@ So the assertion reads the row it means: the label and the value together, on on
 row reports - "battery 87%, 4.2V, 12C", not the word "battery" somewhere on the screen. A row that prints
 its value and its bounds can be judged; a label found loose in a tree cannot.
 
-## 9. A note goes inside the branch that passed
+## 10. A note goes inside the branch that passed
 
 A note printed after an assertion, outside the branch that decided it, runs whatever the assertion found.
 The failing branch prints its red, nothing exits, and one line later the gate prints "no ANR" or "screen
