@@ -13,6 +13,27 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 $script:checks = @()
 
+# What this run is supposed to produce, declared before the first check runs.
+#
+# On 2026-12-10 three runs died after pipe.state and each left a results.json reading
+# {"passed":3,"failed":0,"couldNotRun":0} - and the gate step, which only asks whether any row failed,
+# printed "all checks passed" for a run that had verified three checks out of sixteen and then exited 1.
+# A results file that does not account for every check the run declared is not evidence of anything, so
+# the declaration is written to disk first and the gate compares against it. The declaration is in this
+# file, beside the checks themselves, so a check added without a line here shows up as an extra row (which
+# is allowed) rather than silently widening the hole; a check named here and never written is the failure
+# this exists to catch.
+$script:Declared = @(
+  'harness.reader',
+  'pipe.handshake', 'pipe.state', 'pipe.notify', 'pipe.view', 'pipe',
+  'media.bridge', 'media.command',
+  'focus.unchanged', 'focus.keystroke',
+  'agent.card.rendered', 'agent.card.wraps', 'agent.card.growsPanel',
+  'window.transparency',
+  'scale.1.0', 'scale.1.5'
+)
+Set-Content -Path (Join-Path $OutDir 'expected.json') -Value ([ordered]@{ app = 'lucid-island'; checks = $script:Declared } | ConvertTo-Json -Depth 4) -Encoding UTF8
+
 # --- results are written the moment there is a verdict -----------------------
 # Written once at the end, a run killed by the job timeout leaves no results.json
 # at all: on 2026-12-10 that run printed three passes, blocked for nineteen
@@ -31,6 +52,8 @@ function Write-Results {
     passed     = ($script:checks | Where-Object { $_.status -eq 'pass' }).Count
     failed     = ($script:checks | Where-Object { $_.status -eq 'fail' }).Count
     couldNotRun = ($script:checks | Where-Object { $_.status -eq 'could-not-run' }).Count
+    declared   = $script:Declared.Count
+    missing    = @($script:Declared | Where-Object { $seen = @($script:checks | ForEach-Object { $_.name }); $seen -notcontains $_ })
   }
   Set-Content -Path (Join-Path $OutDir 'results.json') -Value ($summary | ConvertTo-Json -Depth 6) -Encoding UTF8
   return $summary
@@ -863,5 +886,9 @@ Disarm-Kill $selfJob
 $json = Get-Content (Join-Path $OutDir 'results.json') -Raw
 Write-Host $json
 
-if ($summary.failed -gt 0 -or $summary.couldNotRun -gt 0) { exit 1 }
+$missing = @($summary.missing)
+if ($missing.Count -gt 0) {
+  Write-Host ("MISSING {0} declared check(s) that never wrote a row: {1}" -f $missing.Count, ($missing -join ', '))
+}
+if ($summary.failed -gt 0 -or $summary.couldNotRun -gt 0 -or $missing.Count -gt 0) { exit 1 }
 exit 0

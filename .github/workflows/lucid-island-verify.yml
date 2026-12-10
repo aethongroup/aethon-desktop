@@ -94,11 +94,24 @@ jobs:
         run: |
           $sha = (git rev-parse --short HEAD)
           $f = "verify-out/$sha/results.json"
+          $e = "verify-out/$sha/expected.json"
           if (-not (Test-Path $f)) { throw "no results.json: verification did not run" }
+          # A results file only counts if it accounts for every check the run declared. Without the
+          # declaration there is no such thing as a complete run, so its absence is a failure and not a
+          # reason to fall back to "did any row fail".
+          if (-not (Test-Path $e)) { throw "no expected.json: the run did not declare what it would check, so a green results file would say nothing" }
           $r = Get-Content $f -Raw | ConvertFrom-Json
+          $decl = @((Get-Content $e -Raw | ConvertFrom-Json).checks)
+          $seen = @($r.checks | ForEach-Object { $_.name })
+          $missing = @($decl | Where-Object { $seen -notcontains $_ })
           $bad = $r.checks | Where-Object { $_.status -ne 'pass' }
           if ($bad) {
             $bad | ForEach-Object { Write-Host ("{0}: {1} - {2}" -f $_.name, $_.status, $_.detail) }
-            throw "$($bad.Count) check(s) did not pass"
           }
-          Write-Host "all checks passed"
+          if ($missing.Count -gt 0) {
+            Write-Host ("declared {0} check(s), results.json carries {1}; never ran: {2}" -f $decl.Count, $seen.Count, ($missing -join ', '))
+          }
+          if ($bad -or $missing.Count -gt 0) {
+            throw "$($bad.Count) check(s) did not pass, $($missing.Count) declared check(s) never ran"
+          }
+          Write-Host ("all {0} declared checks passed" -f $decl.Count)
