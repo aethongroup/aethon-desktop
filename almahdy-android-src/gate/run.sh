@@ -21,7 +21,13 @@ quarantine_allowed() {
 # support. A quarantined row is neither passed nor failed.
 QUARANTINE=0
 
-APK=$(ls Almahdy-Android-*.apk | head -1)
+# The other two of the same shape the lint is for, both older than the fix it caught: a piped
+# assignment under set -e -o pipefail dies when its first command exits non-zero, and the named failure
+# underneath never gets to print. ls exits 2 on no match and grep exits 1 on no match, so in the empty
+# case these two lines killed the run with exit 2 and no message - the same silence, in the two places
+# nobody was looking at.
+APK=$(ls Almahdy-Android-*.apk 2>/dev/null | head -1 || true)
+[ -n "$APK" ] || { echo "FAIL: the build produced no Almahdy-Android-*.apk, so there is nothing to install and nothing to judge"; exit 1; }
 PKG=com.aethon.almahdy
 ACT=$PKG/.MainActivity
 
@@ -1177,7 +1183,8 @@ grep "insets status=" /tmp/almahdy-insets.txt | tail -6 || true
 # rule that still has to hold is the user's: nothing may be drawn under the bars. So the assertion is
 # bars visible AND the app padding its content clear of them - not bars hidden, which was the old
 # mechanism for the same rule.
-INS=$(grep "insets status=" /tmp/almahdy-insets.txt | tail -1)
+# grep exits 1 when it matches nothing, which killed the run before the fail below could name it.
+INS=$(grep "insets status=" /tmp/almahdy-insets.txt 2>/dev/null | tail -1 || true)
 [ -n "$INS" ] || fail "the app reported no insets at launch, so nothing about the bars is measured"
 echo "$INS" | grep -q "status=true nav=true" \
   || fail "the app did not report both system bars visible at launch; hiding them brings Android's \"Viewing full screen\" hint back"
