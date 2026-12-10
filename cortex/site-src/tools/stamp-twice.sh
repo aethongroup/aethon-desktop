@@ -22,14 +22,23 @@ if [ "${1:-}" = "--self-test" ]; then
 import sys
 p = sys.argv[1]
 s = open(p).read()
-old = '            if rel in ("version.json", "manifest-files.json"):'
-new = '            if rel == "version.json":'
-assert old in s, "the blanking rule this self-test removes is not in build-id.py any more"
+# The rule it breaks is the page meta blanking in build-id.py's _hash_files. The version.json exclusion
+# this used to remove now lives in products.json's `excluded` list, so the anchor moved with the code and
+# the self-test went red on 10 Dec saying the rule was gone - a false red, and the same trap as a pattern
+# that only knows the old shape. Anchor on the rule that exists, and fail with what to do if it moves.
+old = '''            data = re.sub((r'(<meta name="(?:build|' + meta + r')" content=")[^"]*(")').encode(), rb"\\1vID\\2", data)'''
+new = '            pass  # self-test: the page meta is no longer blanked, so the id hashes its own stamp'
+assert old in s, ("the blanking rule this self-test removes (the page meta, in build-id.py's _hash_files) is not "
+                  "there any more - point this self-test at whatever rule replaced it, or it stops being a test")
 open(p, 'w').write(s.replace(old, new, 1))
 PYB
   rc=0
   out=$(./tools/stamp-twice.sh 2>&1) || rc=$?
   cp /tmp/build-id.bak "$bid"
+  # The build with the rule removed stops before it stamps, so public/ is left carrying the placeholder.
+  # Restamp with the real rule, or the next person's tree says its build is one nobody made.
+  CORTEX_ALLOW_DIRTY=1 node build.mjs >/tmp/stamp-twice-self-test-restamp.log 2>&1 || {
+    echo "self-test: FAIL - could not restamp the tree after the break"; tail -5 /tmp/stamp-twice-self-test-restamp.log; exit 1; }
   if [ "$rc" = 0 ]; then
     echo "self-test: FAIL - the check passed on a tree whose id hashes itself, so it cannot go red"
     echo "$out" | tail -3
