@@ -204,5 +204,48 @@
    "failed_rule": 0,
    "note": "every string refused by the worker"
   }
+ },
+ "route_fill_2026-12-10": {
+  "date": "2026-12-10",
+  "route": "datum-tr /translate-instruct llama-3.3-70b, guard v6",
+  "what": "every value in these locales that was identical to its English key, translated by the instruct route",
+  "filled_per_locale": {
+   "eo": 4,
+   "la": 6
+  },
+  "english_kept_per_locale": {
+   "eo": [
+    "3D"
+   ],
+   "la": [
+    "Data",
+    "3D",
+    "Camera"
+   ]
+  },
+  "why_english_kept": "the route refused it (back-translation drift or failure, mixed script, fragment) and a whole English sentence is better than half a translated one",
+  "short_label_path": {
+   "eo": [
+    {
+     "in": "Reflex",
+     "out": "Reagaĵo",
+     "back": "Response"
+    }
+   ],
+   "la": [
+    {
+     "in": "Audio",
+     "out": "Sonus",
+     "back": "Sound"
+    },
+    {
+     "in": "Smart XO",
+     "out": "Sapientia XO",
+     "back": "Insight XO"
+    }
+   ]
+  },
+  "short_label_rule": "back-translation drift is accepted only when the source is two words or fewer and the answer three words or fewer; each such value is listed with its back-translation so a bad one can be caught",
+  "state": "machine-made, unverified by a native reader"
  }
 }

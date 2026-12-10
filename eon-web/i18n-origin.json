@@ -38,5 +38,269 @@
   ],
   "why_english_kept": "the m2m100 route returns the first half of this sentence untranslated and the instruct route was refused by its own back-translation gate for these three, so they keep the whole English sentence rather than half of one",
   "state": "machine-made, unverified by a native reader"
+ },
+ "route_fill_2026-12-10": {
+  "date": "2026-12-10",
+  "route": "datum-tr /translate-instruct llama-3.3-70b, guard v6",
+  "what": "every value in these locales that was identical to its English key, translated by the instruct route",
+  "filled_per_locale": {
+   "as": 2,
+   "dv": 2,
+   "eo": 5,
+   "eu": 5,
+   "ku": 7,
+   "ky": 4,
+   "la": 11,
+   "mt": 6,
+   "rw": 6,
+   "sn": 8,
+   "te": 2,
+   "tg": 3,
+   "tk": 4,
+   "ug": 3
+  },
+  "english_kept_per_locale": {
+   "as": [
+    "state_validating",
+    "state_evolving"
+   ],
+   "dv": [
+    "EON AI",
+    "state_validating",
+    "state_evolving"
+   ],
+   "eo": [
+    "EON AI"
+   ],
+   "eu": [
+    "EON AI"
+   ],
+   "ku": [],
+   "ky": [
+    "EON AI"
+   ],
+   "la": [
+    "Genesis",
+    "Camera"
+   ],
+   "mt": [
+    "EON AI"
+   ],
+   "rw": [
+    "EON AI"
+   ],
+   "sn": [
+    "EON AI",
+    "EON Network"
+   ],
+   "te": [
+    "EON AI",
+    "state_validating"
+   ],
+   "tg": [
+    "EON AI"
+   ],
+   "tk": [
+    "EON AI",
+    "Audit"
+   ],
+   "ug": [
+    "EON AI"
+   ]
+  },
+  "why_english_kept": "the route refused it (back-translation drift or failure, mixed script, fragment) and a whole English sentence is better than half a translated one",
+  "short_label_path": {
+   "as": [],
+   "dv": [],
+   "eo": [],
+   "eu": [
+    {
+     "in": "state_validating",
+     "out": "Egiaztatzea",
+     "back": "Verification"
+    },
+    {
+     "in": "state_evolving",
+     "out": "Eboluzionatzen",
+     "back": "Evolve"
+    }
+   ],
+   "ku": [
+    {
+     "in": "build",
+     "out": "دروستبوون",
+     "back": "Create"
+    },
+    {
+     "in": "Scout",
+     "out": "ڕاوێژکار",
+     "back": "Consultant"
+    },
+    {
+     "in": "state_validating",
+     "out": "تاییدکردن بارەوە",
+     "back": "Confirm override"
+    },
+    {
+     "in": "state_evolving",
+     "out": "گۆڕانکارییەکان پێشکەوتوون",
+     "back": "Advanced Changes"
+    }
+   ],
+   "ky": [
+    {
+     "in": "build",
+     "out": "Куруу",
+     "back": "Dry"
+    },
+    {
+     "in": "Planner",
+     "out": "Планировщик",
+     "back": "Scheduler"
+    },
+    {
+     "in": "state_validating",
+     "out": "Маанилүүлүккө текшерүү",
+     "back": "Check for relevance"
+    },
+    {
+     "in": "state_evolving",
+     "out": "абалы өзгөрүп жатат",
+     "back": "Status is changing"
+    }
+   ],
+   "la": [
+    {
+     "in": "EON AI",
+     "out": "EON Intellegentia Artificialis",
+     "back": "EON Artificial Intelligence"
+    },
+    {
+     "in": "online",
+     "out": "in rete",
+     "back": "on the network"
+    },
+    {
+     "in": "Tutor",
+     "out": "Magister",
+     "back": "Master"
+    },
+    {
+     "in": "Planner",
+     "out": "Dispositor",
+     "back": "Assigner"
+    },
+    {
+     "in": "state_validating",
+     "out": "ratio probans",
+     "back": "probability ratio"
+    }
+   ],
+   "mt": [
+    {
+     "in": "state_validating",
+     "out": "Verifika tal-istat",
+     "back": "Verify status"
+    },
+    {
+     "in": "state_evolving",
+     "out": "Evolventi",
+     "back": "Developing"
+    }
+   ],
+   "rw": [
+    {
+     "in": "state_validating",
+     "out": "ikigereranyo",
+     "back": "example"
+    },
+    {
+     "in": "state_evolving",
+     "out": "Ikijya",
+     "back": "Exit"
+    }
+   ],
+   "sn": [
+    {
+     "in": "build",
+     "out": "sauka",
+     "back": "Finish"
+    },
+    {
+     "in": "Scout",
+     "out": "Mhishi",
+     "back": "Teacher"
+    },
+    {
+     "in": "Planner",
+     "out": "Mupangiri",
+     "back": "Administrator"
+    },
+    {
+     "in": "Analyst",
+     "out": "Mubishanisi",
+     "back": "Developer"
+    },
+    {
+     "in": "state_validating",
+     "out": "Kutengeserwa kwa Matokeo",
+     "back": "Moved to Results"
+    },
+    {
+     "in": "state_evolving",
+     "out": "mashoko ekutanga",
+     "back": "First words"
+    }
+   ],
+   "te": [],
+   "tg": [
+    {
+     "in": "build",
+     "out": "созданӣ",
+     "back": "Created"
+    },
+    {
+     "in": "state_validating",
+     "out": "тасдиқшавӣ",
+     "back": "Confirmation"
+    },
+    {
+     "in": "state_evolving",
+     "out": "таҳаввулпазир",
+     "back": "Adaptable"
+    }
+   ],
+   "tk": [
+    {
+     "in": "build",
+     "out": "Gurlandyrmak",
+     "back": "Maneuver mode"
+    },
+    {
+     "in": "state_validating",
+     "out": "Döwrebapnyň ýagdaýy",
+     "back": "Status of Connection"
+    },
+    {
+     "in": "state_evolving",
+     "out": "döwrebelligi",
+     "back": "Offline mode"
+    }
+   ],
+   "ug": [
+    {
+     "in": "state_validating",
+     "out": "ھۆججەت تەكشۈرۈش جەريانىدا",
+     "back": "During document review process"
+    },
+    {
+     "in": "state_evolving",
+     "out": "ھۆججەتلىنىۋاتىدۇ",
+     "back": "Loading"
+    }
+   ]
+  },
+  "short_label_rule": "back-translation drift is accepted only when the source is two words or fewer and the answer three words or fewer; each such value is listed with its back-translation so a bad one can be caught",
+  "state": "machine-made, unverified by a native reader"
  }
 }

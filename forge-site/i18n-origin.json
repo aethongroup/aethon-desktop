@@ -125,5 +125,261 @@
    }
   ],
   "total": 11
+ },
+ "route_fill_2026-12-10": {
+  "date": "2026-12-10",
+  "route": "datum-tr /translate-instruct llama-3.3-70b, guard v6",
+  "what": "every value in these locales that was identical to its English key, translated by the instruct route",
+  "filled_per_locale": {
+   "eo": 3,
+   "eu": 4,
+   "haw": 7,
+   "ku": 14,
+   "ky": 3,
+   "la": 20,
+   "mt": 13,
+   "ny": 3,
+   "rw": 5,
+   "sm": 8,
+   "sn": 21,
+   "te": 4,
+   "tg": 3
+  },
+  "english_kept_per_locale": {
+   "eo": [
+    "Portfolio",
+    "WhatsApp",
+    "Bento"
+   ],
+   "eu": [
+    "WhatsApp",
+    "Bento",
+    "QR"
+   ],
+   "haw": [
+    "WhatsApp",
+    "Bento"
+   ],
+   "ku": [
+    "WhatsApp",
+    "Bento"
+   ],
+   "ky": [
+    "WhatsApp",
+    "Bento",
+    "QR"
+   ],
+   "la": [
+    "Camera",
+    "Portfolio",
+    "WhatsApp",
+    "Bento",
+    "Currency code (EGP, USD, EUR, SAR...)"
+   ],
+   "mt": [
+    "Menu",
+    "WhatsApp",
+    "Font",
+    "Bento",
+    "Modern",
+    "Sharp",
+    "Brutalist"
+   ],
+   "ny": [
+    "AI",
+    "WhatsApp",
+    "Bento",
+    "Brutalist",
+    "QR"
+   ],
+   "rw": [
+    "AI",
+    "WhatsApp",
+    "Bento",
+    "QR"
+   ],
+   "sm": [
+    "AI",
+    "WhatsApp",
+    "Bento"
+   ],
+   "sn": [
+    "AI",
+    "WhatsApp",
+    "Bento",
+    "Brutalist",
+    "QR",
+    "Currency code (EGP, USD, EUR, SAR...)"
+   ],
+   "te": [],
+   "tg": [
+    "Still working, one moment.",
+    "WhatsApp"
+   ]
+  },
+  "why_english_kept": "the route refused it (back-translation drift or failure, mixed script, fragment) and a whole English sentence is better than half a translated one",
+  "short_label_path": {
+   "eo": [],
+   "eu": [],
+   "haw": [
+    {
+     "in": "Portfolio",
+     "out": "Pākahi",
+     "back": "Number"
+    },
+    {
+     "in": "Brutalist",
+     "out": "ʻAʻaliʻi kōkōʻā",
+     "back": "Fire tree"
+    }
+   ],
+   "ku": [
+    {
+     "in": "Layout",
+     "out": "ڕێکخستن",
+     "back": "Settings"
+    },
+    {
+     "in": "Orders",
+     "out": "فەرمانەکان",
+     "back": "Commands"
+    },
+    {
+     "in": "Save currency",
+     "out": "پارەی پێشکەشکراو پارێزرا",
+     "back": "Offered amount is protected"
+    },
+    {
+     "in": "Save order",
+     "out": "پاراستنی ڕیزبەندی",
+     "back": "Maintain Hierarchy"
+    }
+   ],
+   "ky": [],
+   "la": [
+    {
+     "in": "Layout",
+     "out": "Ordinatio",
+     "back": "Arrangement"
+    },
+    {
+     "in": "Currency",
+     "out": "Nummus",
+     "back": "Money"
+    },
+    {
+     "in": "Customer",
+     "out": "Clientem",
+     "back": "Client"
+    },
+    {
+     "in": "Store",
+     "out": "Repositorium",
+     "back": "Repository"
+    }
+   ],
+   "mt": [
+    {
+     "in": "Split",
+     "out": "Maqsum",
+     "back": "Total"
+    },
+    {
+     "in": "Rounded",
+     "out": "Mgħawwex",
+     "back": "Disabled"
+    },
+    {
+     "in": "Round",
+     "out": "Mandar",
+     "back": "Send"
+    }
+   ],
+   "ny": [],
+   "rw": [
+    {
+     "in": "Brutalist",
+     "out": "Ubusanzwe",
+     "back": "Naturally"
+    }
+   ],
+   "sm": [],
+   "sn": [
+    {
+     "in": "Desktop",
+     "out": "Chigaro cheMusha",
+     "back": "Warrior's Shield"
+    },
+    {
+     "in": "Portfolio",
+     "out": "Bhajeti",
+     "back": "Budget"
+    },
+    {
+     "in": "Hero layout: ",
+     "out": "Sangano raHero",
+     "back": "Hero Profile"
+    },
+    {
+     "in": "Layout",
+     "out": "Mudhi",
+     "back": "Month"
+    },
+    {
+     "in": "Split",
+     "out": "Tenga",
+     "back": "Have"
+    },
+    {
+     "in": "Modern",
+     "out": "Zvino",
+     "back": "Now"
+    },
+    {
+     "in": "Rounded",
+     "out": "Chakareruka",
+     "back": "Will be updated"
+    },
+    {
+     "in": "Sharp",
+     "out": "Chinopindwa",
+     "back": "Undo"
+    },
+    {
+     "in": "Round",
+     "out": "Guru",
+     "back": "Teacher"
+    },
+    {
+     "in": "Orders",
+     "out": "Oda",
+     "back": "Store"
+    },
+    {
+     "in": "Price",
+     "out": "Muriwo",
+     "back": "Vegetables"
+    },
+    {
+     "in": "Products",
+     "out": "Mipiro",
+     "back": "Stairs"
+    },
+    {
+     "in": "Store",
+     "out": "Dhifa",
+     "back": "Save"
+    },
+    {
+     "in": "Total",
+     "out": "Jongwe",
+     "back": "Bird"
+    }
+   ],
+   "te": [],
+   "tg": []
+  },
+  "short_label_rule": "back-translation drift is accepted only when the source is two words or fewer and the answer three words or fewer; each such value is listed with its back-translation so a bad one can be caught",
+  "state": "machine-made, unverified by a native reader"
  }
 }
