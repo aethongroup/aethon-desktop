@@ -277,9 +277,9 @@ if [ "${1:-}" = "--self-test" ]; then
   mkdir -p "$st/feed2/version/eon"
   printf '{"product":"eon","platform":"mac","version":"1.12.9"}\n' > "$st/feed2/version/eon/mac.json"
   bad=0; n=0
-  st_run() { # <name> <feed base> <version> <platform> <expect rc> <expect text>
-    local name=$1 base=$2 ver=$3 plat=$4 want_rc=$5 want_text=$6 out rc
-    out=$(FEED_BASE="$base" bash "$0" missing eon "$ver" "$plat" 2>&1) && rc=0 || rc=$?
+  st_run() { # <name> <feed base> <version> <platform> <expect rc> <expect text> [caller's list]
+    local name=$1 base=$2 ver=$3 plat=$4 want_rc=$5 want_text=$6 list=${7:-} out rc
+    out=$(FEED_BASE="$base" bash "$0" missing eon "$ver" "$plat" ${list:+"$list"} 2>&1) && rc=0 || rc=$?
     n=$((n+1))
     if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
     elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
@@ -290,6 +290,9 @@ if [ "${1:-}" = "--self-test" ]; then
   st_run feed-already-at-this-version "file://$st/feed" 1.12.14 mac 1 'would be false'
   st_run sentence-follows-the-feed "file://$st/feed2" 1.12.16 mac 0 \
     'so macOS stays on 1.12.9.'
+  # A caller that does not build Android passes its own list; the default is not a test of this path.
+  st_run caller-supplied-list "file://$st/feed" 1.12.16 mac 0 \
+    'Windows and Linux are 1.12.16.' 'Windows and Linux'
   st_run feed-names-no-mac "file://$st/empty" 1.12.16 mac 1 'names no mac version'
   st_run platform-without-a-sentence "file://$st/feed" 1.12.16 windows 2 'only mac is'
   # The site half: the shell a version is supposed to carry, read once, and refused when the site

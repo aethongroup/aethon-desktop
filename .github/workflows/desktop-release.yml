@@ -662,7 +662,11 @@ jobs:
           # The macOS pair is the only group that can be waived, and only by being named. When it is
           # named, its absence is checked too: a note that says macOS did not publish while the release
           # carries a dmg is a note that lies about the release.
-          pats=( '\.exe$' '\.AppImage$' '\.deb$' '-linux\.sha256$' '-windows\.sha256$' )
+          pats=( '\.exe$' '\.AppImage$' '\.deb$' '-linux\.sha256$' '-windows\.sha256$' 'latest\.yml$' )
+          # latest.yml is the file electron-updater reads. A release with an exe and no latest.yml
+          # installs by hand and never updates itself, and nothing else in this gate would notice, so it
+          # is required here. Every windows leg writes it - it is passed to the publisher in the same
+          # invocation as the exe - which is what makes it a requirement rather than a hope.
           macpats=( '\.dmg$' '-mac\.sha256$' )
           if [ "$ALLOW" = "mac" ]; then
             for pat in "${macpats[@]}"; do
