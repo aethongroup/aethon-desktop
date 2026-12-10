@@ -38,10 +38,6 @@ jobs:
       INPUT_RUN_ID: ${{ inputs.run_id }}
       CONCLUSION: ${{ github.event.workflow_run.conclusion }}
       SHA: ${{ github.event.workflow_run.head_sha }}
-      # Report again on every this-many-th consecutive red. One issue, with the count on it, is the
-      # point: ten is far enough apart that a long red is not a notification storm and close enough
-      # that a red does not vanish.
-      EVERY: 10
     steps:
       - name: Report a red, or close the issue on a green
         run: |
@@ -98,9 +94,16 @@ jobs:
           done < /tmp/conclusions.txt
           echo "consecutive red runs: $STREAK"
 
+          # One issue with a running count, not a notification per push: post on the first red after
+          # a green, and again on every tenth consecutive red. Both are read off the count itself, so
+          # there is no arithmetic on a number that came from somewhere unchecked - this file's first
+          # version did that and the gate flagged it on the run of 2026-12-10 08:40, which is the gate
+          # naming its own reporter.
           POST=no
-          if [ "$STREAK" -eq 1 ]; then POST=yes; fi
-          if [ $((STREAK % EVERY)) -eq 0 ]; then POST=yes; fi
+          case "$STREAK" in
+            1) POST=yes ;;        # the first red after a green
+            *[1-9]0) POST=yes ;;  # every tenth consecutive red
+          esac
           # Nothing has ever reached a person for this streak: an issue that does not exist is the
           # loudest case there is, so post whatever the streak count says.
           if [ -z "${OPEN:-}" ]; then POST=yes; fi
@@ -130,8 +133,8 @@ jobs:
             echo "the check is wrong, fix the check: a check that is wrong is the same defect wearing a"
             echo "badge, and switching it off is how the next one gets through."
             echo
-            echo "This issue closes itself on the next green run, and is commented again every ${EVERY}th"
-            echo "consecutive red so the count stays here rather than in a run list nobody opens."
+            echo "This issue closes itself on the next green run, and is commented again on every tenth"
+            echo "consecutive red, so the count stays here rather than in a run list nobody opens."
           } > /tmp/body.md
 
           if [ -n "${OPEN:-}" ]; then
