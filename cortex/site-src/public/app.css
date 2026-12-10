@@ -1090,6 +1090,13 @@ body[data-ui="phone"] .pg-page .os-grid .app-icon { animation-duration: .25s; }
 .at-chip i { font-style: normal; opacity: .6; flex: none; font-size: 10.5px; }
 html[dir="rtl"] .at-chip { padding: 0 4px 0 10px; }
 html[dir="rtl"] .at-btn { padding: 0 9px 0 12px; }
+/* A joined script has no letter-spacing. Spacing between Arabic letters breaks the joins that make
+   a word a word: in the shade's per-app header, "مسح" (clear) with the header's .12em spacing rendered
+   as separate glyphs and read as "مسيح". The same Latin-only treatment sat on the section headings,
+   the language-modal subtitle, the window key hints and the badges, all of which carry translated
+   text. Latin-only spacing is for Latin-only text. */
+[dir="rtl"] .nt-gh, [dir="rtl"] .home-section h2, [dir="rtl"] .os-sec, [dir="rtl"] .lm-sub,
+[dir="rtl"] .wd-k, [dir="rtl"] .badge, [dir="rtl"] .nt-head b { letter-spacing: 0; }
 body[data-theme="frost"] .at-chip, body[data-theme="lavender"] .at-chip, body[data-theme="arctic"] .at-chip { background: rgba(12,24,40,.06); }
 
 /* v5.1 icon menu (long-press), app info card, toast */
