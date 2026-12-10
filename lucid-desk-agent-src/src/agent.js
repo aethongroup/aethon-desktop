@@ -93,9 +93,29 @@ class Agent {
         this.emit({ event: 'permissions', grants: this.deps.perms.list(), revoked: done });
         return;
       }
+      case 'timer': return this.onTimer(msg);
+      case 'media': return this.onMedia(msg);
       default:
-        return; // unknown ops are ignored, never fatal
+        // An unknown op answers instead of going quiet. Silence is indistinguishable
+        // from a dead agent, and a shell cannot tell a typo from a crash.
+        return { accepted: false, error: 'unknown_op', op: msg && msg.op };
     }
+  }
+
+  // The island's countdown and transport, answered here so there is one agent and
+  // one contract: the strip renders what this answers, it does not keep its own.
+  onTimer(msg) {
+    if (!this.deps.timer) return { accepted: false, error: 'no_timer' };
+    const hasSeconds = msg.seconds !== undefined && msg.seconds !== null;
+    const hasMinutes = msg.minutes !== undefined && msg.minutes !== null;
+    const secs = hasSeconds ? msg.seconds : (hasMinutes ? Number(msg.minutes) * 60 : undefined);
+    return this.deps.timer.action(msg.action, secs);
+  }
+
+  onMedia(msg) {
+    if (!this.deps.media) return { accepted: false, error: 'no_media_session' };
+    const action = msg.action || (msg.media && msg.media.action);
+    return Promise.resolve(this.deps.media.command(action, msg)).then((r) => Object.assign({ accepted: !!(r && r.ok), action }, r || {}));
   }
 
   async onTask(msg) {

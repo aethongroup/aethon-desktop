@@ -25,6 +25,8 @@ const winContacts = require('./win/contacts');
 const hotkeyMod = require('./hotkey');
 const winHotkey = require('./win/hotkey');
 const notify = require('./win/notify');
+const { Timer } = require('./timer');
+const { createMedia } = require('./media');
 
 const VERSION = '0.1.0';
 const DEFAULT_PIPE = process.platform === 'win32' ? '\\\\.\\pipe\\lucid-agent-v1' : path.join(os.tmpdir(), 'lucid-agent-v1.sock');
@@ -72,12 +74,25 @@ function makeConverter() {
 function createAgent(config) {
   const c = config || {};
   const emit = c.emit || (() => {});
+  // The island's countdown and transport live in this agent, not in the shell, so
+  // a timer set over the pipe and a timer drawn on the strip are the same timer.
+  const timer = c.timer || new Timer({
+    onChange: (t) => emit({ event: 'timer', data: t }),
+    onNotify: (n) => emit({ event: 'notify', data: n })
+  });
+  const media = c.media !== undefined ? c.media : createMedia({
+    mock: c.mediaMock,
+    onChange: (np) => emit({ event: 'media', data: np }),
+    onVolume: (v) => emit({ event: 'volume', data: v })
+  });
   const perms = new Permissions({ onRequest: () => {} });
   if (c.grantsFile) {
     try { perms.load(JSON.parse(fs.readFileSync(c.grantsFile, 'utf8'))); } catch {}
   }
   const deps = {
     emit,
+    timer,
+    media,
     planner,
     perms,
     contacts: makeContacts(c),
@@ -150,11 +165,20 @@ function startServer(config) {
     handshake: {
       app: 'lucid-agent',
       version: VERSION,
-      caps: ['plan', 'screen', 'input', 'files', 'clipboard', 'send', 'stop', 'permissions'],
+      caps: ['plan', 'screen', 'input', 'files', 'clipboard', 'send', 'stop', 'permissions', 'timer', 'media'],
       protocol: 'ndjson',
       surfaces: ['windows']
     },
-    onMessage: (msg, reply) => agent.handle(msg)
+    onMessage: (msg, reply) => {
+      // Every op answers, and the answer carries the op's own id. Without the id a
+      // caller cannot tell its reply from an event, and a late duplicate can be read
+      // as the answer to the next request.
+      const id = msg && msg.id;
+      Promise.resolve(agent.handle(msg)).then(
+        (result) => { if (id !== undefined && id !== null) reply({ id, ok: true, result: result === undefined ? {} : result }); },
+        (e) => { if (id !== undefined && id !== null) reply({ id, ok: false, error: String((e && e.message) || e) }); }
+      );
+    }
   });
   agent = createAgent(Object.assign({}, c, { emit: (e) => bridge.broadcast(e) }));
   return bridge.listen(pipePath).then(() => {
