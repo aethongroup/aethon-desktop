@@ -177,6 +177,11 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
     <a class="dl-btn" data-dl href="/dl/android" hidden><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span class="dl-t" data-i18n="Download app">Download app</span><small class="dl-os"></small></a>
       <div class="dl-arch" data-dl-arch hidden><a href="/dl/mac" data-arch="arm64">Apple silicon</a><a href="/dl/mac-intel" data-arch="x86">Intel</a></div>
     <div class="side-foot">
+      <!-- The interface language, on the screen the app opens on. It lived only inside Settings, so a
+           person looking at an Arabic page in a language they could not read had to find a word they
+           could not read to change it. Options are filled by fillLangSelect() from the packs this build
+           actually carries, so this list can never promise a language that has no pack. -->
+      <select id="langQuick" class="lang-quick" aria-label="Interface language" data-i18n-aria="Interface language" data-notr></select>
       <button class="icon-btn" id="settingsBtn" title="Settings" data-i18n-title="Settings" aria-label="Settings" data-i18n-aria="Settings"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
     </div>
   </aside>

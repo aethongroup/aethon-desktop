@@ -778,16 +778,23 @@ function chatDuration(c) {
 function chatClock(c) {
   const ms = (c.messages || []).map(m => m.ts).filter(Boolean);
   if (!ms.length) return '';
-  try { return new Date(Math.max(...ms)).toLocaleTimeString(S.lang || 'en', { hour: '2-digit', minute: '2-digit' }); }
-  catch (e) { return ''; }
+  const d = new Date(Math.max(...ms));
+  try {
+    /* A bare clock is only honest for today. Anything older shows its date in the reader's own
+       format, so "09:54" can never mean a time on an unknown day. */
+    if (d.getTime() >= startOfDay(Date.now())) return d.toLocaleTimeString(S.lang || 'en', { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleDateString(S.lang || 'en', { day: 'numeric', month: 'short' });
+  } catch (e) { return ''; }
 }
 
 function chatRow(c) {
   const row = el('div', 'chat-item' + (c.id === S.activeChat ? ' active' : ''));
-  const dur = chatDuration(c);
+  /* The row used to print the thread's span as a number of minutes, twice: "09:54 · 2 295min" and
+     then "2 295min" again. A span is not a time, it grows without bound as a thread is continued, and
+     a list where every row carries one is a list where nobody trusts a timestamp. The row now says
+     when the conversation last moved, and nothing else. */
   const clock = chatClock(c);
-  const meta = [clock, dur].filter(Boolean).join(' \u00b7 ');
-  row.innerHTML = `<span class="row-main"><span class="t">${esc(c.title)}</span>${meta ? `<span class="row-meta">${esc(meta)}</span>` : ''}</span>${dur ? `<span class="dur">${esc(dur)}</span>` : ''}${c.pinned ? '<span class="pin"><svg class="ic" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 4.6l2.3 4.6 5.1.8-3.7 3.6.9 5.1-4.6-2.5-4.6 2.5.9-5.1-3.7-3.6 5.1-.8z"/></svg></span>' : ''}<button class="more" title="${t('Options')}"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></button>`;
+  row.innerHTML = `<span class="row-main"><span class="t">${esc(c.title)}</span>${clock ? `<span class="row-meta">${esc(clock)}</span>` : ''}</span>${c.pinned ? '<span class="pin"><svg class="ic" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 4.6l2.3 4.6 5.1.8-3.7 3.6.9 5.1-4.6-2.5-4.6 2.5.9-5.1-3.7-3.6 5.1-.8z"/></svg></span>' : ''}<button class="more" title="${t('Options')}"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></button>`;
   row.onclick = (e) => { if (e.target.classList.contains('more')) { openChatMenu(c.id); } else { setActive(c.id); closeSidebar(); } };
   return row;
 }
@@ -1626,7 +1633,12 @@ function fillLangSelect() {
     /* The first row follows the phone, and it is inside the same build so a rebuild cannot lose it.
        A stored choice is the person overriding the device and it wins until they say otherwise; this
        row is how they say otherwise. */
-    sl.innerHTML = '<option value="auto">' + (/^ar/i.test(S.lang) ? 'اتبع لغة الهاتف' : 'Follow the phone') + '</option>' + html;
+    const autoOpt = '<option value="auto">' + (/^ar/i.test(S.lang) ? 'اتبع لغة الهاتف' : 'Follow the phone') + '</option>';
+  sl.innerHTML = autoOpt + html;
+  /* The same list, in the sidebar footer. Built here so the two controls cannot drift: one list, one
+     set of packs, one promise. */
+  const q = $('#langQuick');
+  if (q) { q.innerHTML = autoOpt + html; q.value = S.langAuto ? 'auto' : S.lang; }
   }
   sl.value = S.langAuto ? 'auto' : S.lang;
 }
@@ -2304,7 +2316,10 @@ function applyTheme() {
   document.documentElement.style.setProperty('--accent', S.accent);
   document.documentElement.style.fontSize = S.font + '%';
   document.documentElement.lang = S.lang;
-  document.documentElement.dir = (window.LUCID_RTL || ['ar']).indexOf(S.lang) >= 0 ? 'rtl' : 'ltr';
+  /* The same rule applyLang uses. This used to match the code 'ar' exactly, so an Arabic interface
+     (ar-EG) was repainted left-to-right every time the theme was applied - Arabic text in an LTR
+     document, which is where "no Arabic, direction ltr" came from. */
+  document.documentElement.dir = /^(ar|fa|he|ur|ps|sd|ug|ku|yi)(-|$)/i.test(S.lang) ? 'rtl' : 'ltr';
   document.querySelector('meta[name=theme-color]').setAttribute('content', th === 'light' ? '#F6F7F9' : '#07070c');
   $$('[data-i18n]').forEach(n => { const k = n.dataset.i18n; n.textContent = trText(t(k)); });
   $$('[data-i18n-ph]').forEach(n => { n.placeholder = phFit(n, trText(t(n.dataset.i18nPh))); });
@@ -2331,7 +2346,10 @@ function wire() {
   const input = $('#input');
   input.addEventListener('input', () => { $('#composer').classList.toggle('has-text', !!input.value.trim()); autosize(); updateTokenEst(); const c = activeChat(); if (c) { c.draft = input.value; saveDraft(c.id, input.value); } });
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.innerWidth > 700) { e.preventDefault(); submit(); }
+    /* Enter sends at every width. The width gate meant a phone - the device most people use - pressed
+       Enter and got a newline, which an audit at 390 measured: the text stayed in the field and nothing
+       was sent. Shift+Enter is the newline, and an IME's composition Enter still belongs to the IME. */
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); submit(); }
   });
   $('#composer').onsubmit = (e) => { e.preventDefault(); submit(); };
   $('#sendBtn').onclick = (e) => { if (generating) { e.preventDefault(); stopGen(); } };
@@ -2404,6 +2422,7 @@ function wire() {
     } catch (err) {}
     location.reload();
   };
+  { const q = $('#langQuick'); if (q) q.onchange = () => { const s2 = $('#setLang'); if (!s2) return; s2.value = q.value; s2.onchange({ target: s2 }); }; }
   { const r = $('#setReply'); r.innerHTML = '<option value="auto">' + trText(t('Auto')) + '</option>' + window.LUCID_LANGS.map(l => `<option value="${l[0]}">${l[1]}</option>`).join(''); r.value = S.reply || 'auto'; r.onchange = () => { S.reply = r.value; save(); toast(t('Saved')); }; }
   $('#setName').oninput = (e) => { S.name = e.target.value.slice(0, 40); save(); };
   $('#setTheme').onchange = (e) => { S.theme = e.target.value; save(); applyTheme(); };

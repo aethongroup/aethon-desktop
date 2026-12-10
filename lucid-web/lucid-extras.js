@@ -20,16 +20,60 @@
   function T(k) { return tt(tx[k]); }
   function toast(m) { try { if (typeof window.toast === 'function') window.toast(m); } catch (e) {} }
 
-  var speaking = null;
+  /* Read aloud. This control used to speak through the browser's own engine only, and where the
+     engine has no voice for the language it flipped its own label back to "Listen" and stopped:
+     a button that changes its label and does nothing else. An audit at 390 saw exactly that - no
+     audio element, no request, no message. So: the server voice first (it answers with real bytes,
+     which is something a person or a test can point at), the device voice as the fallback, and a
+     sentence when neither works. The button carries data-engine and the audio element carries
+     data-lucid-tts and data-bytes, so "it played" is a fact on the page rather than a claim. */
+  var speaking = null, ttsAudio = null, ttsRun = 0;
+  function ttsFail(m) { try { if (typeof window.toast === 'function') window.toast(m); } catch (e) {} }
+  function ttsStop() {
+    ttsRun++;
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+    if (ttsAudio) { try { ttsAudio.pause(); } catch (e) {} try { ttsAudio.remove(); } catch (e) {} ttsAudio = null; }
+    if (speaking) { speaking.textContent = T('listen'); speaking.removeAttribute('aria-pressed'); speaking.removeAttribute('data-engine'); speaking = null; }
+  }
+  function speakServer(btn, body, lang, run) {
+    var url = '/api/tts?lang=' + encodeURIComponent(lang) + '&text=' + encodeURIComponent(body.slice(0, 900));
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error('tts ' + r.status); return r.blob(); }).then(function (blob) {
+      if (run !== ttsRun || speaking !== btn) return false;
+      if (!blob || !blob.size) throw new Error('empty');
+      var a = document.createElement('audio');
+      a.setAttribute('data-lucid-tts', lang);
+      a.setAttribute('data-bytes', String(blob.size));
+      a.preload = 'auto';
+      a.src = URL.createObjectURL(blob);
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      ttsAudio = a;
+      btn.setAttribute('data-engine', 'server-tts');
+      a.onended = function () { if (speaking === btn) ttsStop(); };
+      return a.play().then(function () { return true; }).catch(function () { throw new Error('blocked'); });
+    });
+  }
   function speak(btn, text) {
-    var s = window.speechSynthesis; if (!s) { return; }
-    if (speaking === btn) { s.cancel(); speaking = null; btn.textContent = T('listen'); return; }
-    s.cancel();
-    if (speaking) speaking.textContent = T('listen');
-    var u = new SpeechSynthesisUtterance(text.slice(0, 4000));
-    u.lang = /[\u0600-\u06FF]/.test(text) ? 'ar-EG' : 'en-US';
-    u.onend = u.onerror = function () { if (speaking === btn) { speaking = null; btn.textContent = T('listen'); } };
-    speaking = btn; btn.textContent = T('stop'); s.speak(u);
+    if (speaking === btn) { ttsStop(); return; }
+    ttsStop();
+    var run = ttsRun;
+    speaking = btn; btn.textContent = T('stop'); btn.setAttribute('aria-pressed', 'true');
+    var body = String(text || '').slice(0, 4000);
+    var lang = /[\u0600-\u06FF]/.test(body) ? 'ar' : 'en';
+    speakServer(btn, body, lang, run).catch(function () {
+      if (run !== ttsRun || speaking !== btn) return;
+      var s = window.speechSynthesis;
+      var voices = s ? (s.getVoices() || []).filter(function (v) { return String(v.lang || '').toLowerCase().indexOf(lang) === 0; }) : [];
+      if (!s || !voices.length) { ttsStop(); ttsFail(tt('Could not speak the reply, read the text')); return; }
+      var started = false;
+      var u = new SpeechSynthesisUtterance(body);
+      u.lang = voices[0].lang; u.voice = voices[0];
+      u.onstart = function () { started = true; btn.setAttribute('data-engine', 'speechSynthesis'); };
+      u.onend = function () { if (speaking === btn) ttsStop(); };
+      u.onerror = function () { if (speaking === btn) { ttsStop(); ttsFail(tt('Could not speak the reply, read the text')); } };
+      s.cancel(); s.speak(u);
+      setTimeout(function () { if (speaking === btn && !started) { ttsStop(); ttsFail(tt('Sound is blocked. Tap the screen and try again')); } }, 1500);
+    });
   }
   function decorate(msg) {
     if (msg.classList.contains('user')) return;
