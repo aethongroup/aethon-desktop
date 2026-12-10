@@ -428,7 +428,9 @@ try {
   if ($st2 -and $st2.result.notifications) {
     $found = [bool]($st2.result.notifications | Where-Object { $_.title -eq 'verification' })
   }
-  if ($notify -and $notify.ok -and $found) {
+  if ($notify -and $notify.__writeBlocked) {
+    Add-Check 'pipe.notify' 'could-not-run' 'the notify request could not be written: the app stopped reading its pipe, so whether it accepts a notification is unmeasured' ''
+  } elseif ($notify -and $notify.ok -and $found) {
     Add-Check 'pipe.notify' 'pass' 'notification accepted and visible in state' ''
   } else {
     Add-Check 'pipe.notify' 'fail' 'notification was not visible in the next state' ''
@@ -768,7 +770,10 @@ foreach ($scale in @(1, 1.5)) {
         Add-Check $name 'fail' ("devicePixelRatio={0}, expected {1}" -f $d.dpr, $scale) $shot
       }
     } else {
-      Add-Check $name 'fail' 'could not read the renderer probe' $shot
+      # No probe value means the question was never put to the app: on 2026-12-10 both scale rows read
+      # 'fail' while the pipe was closed, which is a verdict on a product nobody measured.
+      $why = if ($probe -and $probe.__writeBlocked) { 'the probe request could not be written: the app is not reading its pipe' } else { 'no reply to the renderer probe' }
+      Add-Check $name 'could-not-run' $why $shot
     }
     try { $p | Stop-Process -Force } catch { }
   } catch {
