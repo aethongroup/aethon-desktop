@@ -9,6 +9,11 @@ mkdir -p ev
 FAILS=0; UNMEASURED=0; PASSES=0; UNREADABLE=0
 TAP_DIAG=''
 STILL_DRAWING=""
+# One definition, printed twice: in the summary a run that reaches the end writes, and by the EXIT trap
+# when a run stops before it. He reads colours, so a red run has to say in words that red can mean a
+# question the run could not ask rather than an answer the app gave badly.
+RED_LINE='=== a red run does not always mean the app failed: this gate exits non-zero when even one row could not be measured, so 0 failed with 1 not measured is still red. The NOT MEASURED lines say which questions were not answered.'
+SUMMARY_SHOWN=''
 LAST_DUMP_SHA=''; LAST_DUMP_FILE=''; PREV_DUMP_FILE=''; UI_SEQ=0; UI_LAST_SHA=''; UI_LAST_LABEL=''
 # Initialised here, not inside shot(): ui_dump reads these when uiautomator refuses a dump, and this
 # file runs under `set -u`, so a dump taken before any photograph would have aborted the whole gate on
@@ -751,7 +756,7 @@ note "continuous logcat capture started (pid $LIVE_PID) into $LIVE, filtered to 
 # Whatever happens from here on, keep the app's own log. This script exits at the first failure, and
 # the 1.0.4 run lost the two minutes after the probe for exactly that reason: the final dump sat at
 # the end of the script, so the capture ended at 04:12:59 and the failure was at 04:15:32.
-trap 'adb logcat -d -s STASH:V STASH-Engine:V > ev/logcat-final.txt 2>/dev/null || true; if [ -n "${LIVE_PID:-}" ]; then kill "$LIVE_PID" 2>/dev/null || true; fi; cp "${LIVE:-/dev/null}" ev/logcat-live-final.txt 2>/dev/null || true' EXIT
+trap 'rc=$?; if [ "$rc" -ne 0 ] && [ -z "${SUMMARY_SHOWN:-}" ]; then echo "=== the run stopped before the summary: exit $rc, so the counts below were never written"; echo "$RED_LINE"; fi; adb logcat -d -s STASH:V STASH-Engine:V > ev/logcat-final.txt 2>/dev/null || true; if [ -n "${LIVE_PID:-}" ]; then kill "$LIVE_PID" 2>/dev/null || true; fi; cp "${LIVE:-/dev/null}" ev/logcat-live-final.txt 2>/dev/null || true' EXIT
 
 # ---- the launcher's own rendering of the icon -----------------------------------------------
 # The launcher icon is a vector on the adaptive canvas, and a preview drawn from the same numbers is
@@ -895,12 +900,6 @@ if [ -n "${UP_NAME:-}" ] && [ -s ev/ui-02-home.xml ]; then
 elif [ -n "${UP_NAME:-}" ]; then
   unreadable "there is no dump of the app's screen after launch (ev/ui-02-home.xml), so whether the new build lists $UP_NAME was not measured"
 fi
-if [ -z "${LIB_TAPPED:-}" ] && [ -z "${UP_NAME:-}" ]; then
-  # No Library check ran, so nothing has been tapped since the launch dump was taken on Home, and that
-  # is the screen the URL step is about. Said here rather than defaulted, so the reason is on the record.
-  HOME_READY=yes
-fi
-: "${HOME_READY:?the Home-screen check never set HOME_READY, so the URL step cannot know which screen it is about}"
 # Back to Home before the URL step. That step enters a URL in the field on Home, and the Library check
 # above leaves the app on Library. Gate #34 did not come back: it read the field's coordinates out of
 # the launch dump, tapped the Library header where the Home folder chip would have been, typed a URL
@@ -929,7 +928,16 @@ if [ -n "${LIB_TAPPED:-}" ]; then
       unmeasured "the Home tab was tapped by its label and no dump of it landed, so the URL step below was not run on a screen it knows"
     fi
   fi
+else
+  # Nothing has been tapped since the launch dump was taken on Home - either the Library check found no
+  # tab to tap, or it never ran - so that dump is still the screen the URL step is about. Said here, on
+  # the path that runs, rather than defaulted. Gate #36 died on this: the guard below used to sit above
+  # this block, so every run that reached the Library tab stopped with "the Home-screen check never set
+  # HOME_READY" on a path that sets it twenty lines further down. A guard in the wrong place is the same
+  # defect as no guard: it reports a variable nobody forgot to set.
+  HOME_READY=yes
 fi
+: "${HOME_READY:?the Home-screen check never set HOME_READY, so the URL step cannot know which screen it is about}"
 # The URL is entered where the app offers a field. The field is found by its class, not by a guessed id, and a
 # missing field is NOT MEASURED rather than a failed download.
 FIELD=""
@@ -2051,7 +2059,8 @@ echo "=== summary: $PASSES passed, $FAILS failed, $UNMEASURED not measured, $UNR
 # He reads colours, so the colour has to be explained where he reads it: the first lines of the
 # summary, not a footnote under it. A red run here can mean the app failed, or it can mean one row
 # could not be measured at all, and those are different things to do something about.
-echo "=== a red run does not always mean the app failed: this gate exits non-zero when even one row could not be measured, so 0 failed with 1 not measured is still red. The NOT MEASURED lines say which questions were not answered."
+echo "$RED_LINE"
+SUMMARY_SHOWN=yes
 echo "=== the upgrade row is measured on x86_64 against build 853476234 and is NOT evidence that an update installs over the arm64 build he has."
 echo "=== the first-launch payload unpacking after an update is the part this gate cannot claim: it runs on x86_64 libraries here, and the arm64 libraries he has were never run by this gate."
 if [ -n "${STILL_DRAWING:-}" ]; then
