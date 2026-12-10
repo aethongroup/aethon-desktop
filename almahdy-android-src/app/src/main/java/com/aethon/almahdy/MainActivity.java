@@ -170,7 +170,12 @@ public class MainActivity extends Activity {
                 android.graphics.drawable.Drawable d =
                     getResources().getDrawable(R.drawable.splash_mark, getTheme());
                 float density = getResources().getDisplayMetrics().density;
-                int px = d == null ? 0 : d.getIntrinsicWidth();
+                // The LONGER side. This mark is portrait, and the number that has to match the
+                // platform splash is the one gate/splashsize.py checks. Run 48562014066 read the
+                // width here and drew the page's opening mark at 72.5 dp against the splash's 82 dp
+                // on the same screen - 87% of it - which is the unit error that gate warns about:
+                // "Measuring the short side of a mark is a unit error."
+                int px = d == null ? 0 : Math.max(d.getIntrinsicWidth(), d.getIntrinsicHeight());
                 if (px <= 0 || density <= 0) {
                     Log.i(TAG, "mark dp=UNREADABLE px=" + px + " density=" + density);
                     return "";
@@ -182,6 +187,47 @@ public class MainActivity extends Activity {
                 Log.i(TAG, "mark dp failed " + t);
                 return "";
             }
+        }
+
+        /** The colour the platform's splash is drawn on, so the page's opening ground can be the
+         * same colour rather than a guess at it.
+         *
+         * The page followed prefers-color-scheme and could not: Android's own documentation says
+         * "WebView always sets prefers-color-scheme according to isLightTheme", and this app's theme
+         * is Theme.Material (isLightTheme false), so in-app that query is a constant "dark" whatever
+         * the phone is set to. Run 48562014066 measured the result: splash #f4efe8, opening #12161b.
+         * The wrapper resolves the colour it is actually drawing and the page paints it. */
+        @JavascriptInterface
+        public String splashBg() {
+            try {
+                String hex = String.format("#%06x", 0xFFFFFF
+                        & androidx.core.content.ContextCompat.getColor(MainActivity.this, R.color.splash_bg));
+                Log.i(TAG, "splash bg=" + hex + " for the page's opening ground");
+                return hex;
+            } catch (Throwable t) {
+                Log.i(TAG, "splash bg failed " + t);
+                return "";
+            }
+        }
+
+        /** The mode the app is in, so the page can start in the colour the splash was drawn in. */
+        @JavascriptInterface
+        public String mode() {
+            return appMode();
+        }
+
+        /** The page telling the wrapper which mode he has chosen.
+         *
+         * The wrapper keeps it because the platform's splash is drawn before the page exists, and
+         * UiModeManager.setApplicationNightMode is persisted per package: what this call changes is
+         * the NEXT cold start's splash, which is the whole point of keeping it here rather than in
+         * the page's own state. */
+        @JavascriptInterface
+        public void setMode(String m) {
+            String mode = "lt".equals(m) ? "lt" : "dk";
+            getSharedPreferences("almahdy", MODE_PRIVATE).edit().putString("mode", mode).apply();
+            Log.i(TAG, "mode saved=" + mode);
+            applyNightMode(mode);
         }
 
         /** The page asking the WebView when the card it just wrote is actually on screen.
@@ -269,11 +315,64 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** The mode his app is in: the one he last chose, or the app's own default when he has not.
+     *
+     * The app is dark by default - the page's own default is md:'dk' - so an empty cache means dark.
+     * It is never the phone's setting: the phone's setting is not what his app looks like, and
+     * following it is what made the splash disagree with the app it was launching. */
+    private String appMode() {
+        return getSharedPreferences("almahdy", MODE_PRIVATE).getString("mode", "dk");
+    }
+
+    /** Hand the app's mode to the system, because the platform's splash is not ours to colour.
+     *
+     * Since Android 12 the starting window is inflated by the system process with the DEVICE's
+     * configuration, so an app whose stored theme is dark is given a light splash on a light phone
+     * and the hand-over changes colour (run 48562014066: splash #f4efe8, the app's opening #12161b,
+     * phone set to light). UiModeManager.setApplicationNightMode is the one lever that reaches that
+     * window: it is persisted for the package, so from the launch after it is called the system
+     * draws the splash in the app's mode. On the very first launch after install nothing has called
+     * it yet and the splash is the device's; that launch belongs to the platform, and the wrapper
+     * says so in its log rather than pretending otherwise.
+     *
+     * Guarded by a read: setting the mode the app is already in would recreate the activity for no
+     * change, and a recreate in the middle of a cold start is a launch nobody measured. */
+    private void applyNightMode(String mode) {
+        int want = "lt".equals(mode)
+                ? android.app.UiModeManager.MODE_NIGHT_NO
+                : android.app.UiModeManager.MODE_NIGHT_YES;
+        try {
+            if (android.os.Build.VERSION.SDK_INT < 31) {
+                Log.i(TAG, "night mode applied mode=" + mode + " via=none (API "
+                        + android.os.Build.VERSION.SDK_INT + "): the platform splash follows the device here");
+                return;
+            }
+            android.app.UiModeManager um =
+                    (android.app.UiModeManager) getSystemService(android.content.Context.UI_MODE_SERVICE);
+            if (um == null) {
+                Log.i(TAG, "night mode applied mode=" + mode + " via=none (no UiModeManager)");
+                return;
+            }
+            int have = um.getApplicationNightMode();
+            if (have == want) {
+                Log.i(TAG, "night mode applied mode=" + mode + " via=already (" + have + ")");
+                return;
+            }
+            um.setApplicationNightMode(want);
+            Log.i(TAG, "night mode applied mode=" + mode + " via=UiModeManager (" + have + " -> " + want + ")");
+        } catch (Throwable t) {
+            Log.i(TAG, "night mode applied mode=" + mode + " failed " + t);
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         createdMs = SystemClock.uptimeMillis();
         coldStart = savedInstanceState == null;
+        // Before anything resolves a theme colour: the app's own mode, from his last choice or the
+        // app's default, so the platform draws the next cold start's splash in it.
+        applyNightMode(appMode());
         ignoreContentReady = getIntent() != null
                 && getIntent().getBooleanExtra("aethon_ignore_content_ready", false);
         pageBg = String.format("#%06x", 0xFFFFFF

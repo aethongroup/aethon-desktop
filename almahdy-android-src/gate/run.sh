@@ -747,7 +747,13 @@ FIRSTFRAME_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-c
 # to say which of the two it had.
 SHELL_CARD=$(sed -n 's/.*shell card at \([-0-9][0-9-]*,[0-9-]*,[0-9-]*,[0-9-]*\) vw=\([0-9][0-9]*\) vh=\([0-9][0-9]*\).*/\1 \2 \3/p' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 || true)
 echo "the page's own card box, for the ink probe: ${SHELL_CARD:-not printed by this page}"
-FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
+# The density the frames were TAKEN at, not the one the device is back to now. capture.sh sets
+# the screen to the strip's size and density and restores both when it exits, so a fresh read
+# here is the restored value: run 48562014066 set 720x1480 at 320 dpi and this line then read
+# 420, and every dp it printed was wrong by 1.31 (the splash's 82 dp printed as 62.5, the
+# 360 dp short side as 274). The ratio it judged survived, which is why nothing failed while
+# every number was wrong. opening.sh already reads ev/capture-density.txt for this reason.
+FRAME_DENSITY=$(awk -v c="$(cat ev/capture-density.txt 2>/dev/null | tr -d '\r\n')" -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{d=(c?c:(d?d:420)); printf "%.4f", d/160}') \
 # The insets, read again AFTER the launch. The app logs them on every insets application, so a read
 # taken before the app has started has nothing to find: run 48475119096 read them before launching,
 # reported "status bar not reported", and four minutes later the app's own line carried padTop=72.
@@ -1590,7 +1596,7 @@ cat /tmp/fadeburst.txt 2>/dev/null || true
 adb pull /sdcard/frames-fade /tmp/frames-fade-pull >/dev/null 2>&1 || true
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-fade-log.txt 2>/dev/null || true
 FADE_VERDICT=0
-FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
+FRAME_DENSITY=$(awk -v c="$(cat ev/capture-density.txt 2>/dev/null | tr -d '\r\n')" -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{d=(c?c:(d?d:420)); printf "%.4f", d/160}') \
 FADE_LOG=/tmp/almahdy-fade-log.txt \
   python3 almahdy-android-src/gate/fadecheck.py /tmp/frames-fade-pull 2>&1 | tee /tmp/fadecheck.txt \
   || FADE_VERDICT=${PIPESTATUS[0]}
@@ -1762,6 +1768,16 @@ SECOND_VERDICT=0
 # gate started and its digest checked against the dispatch, so that copy is read here and this costs
 # the store no request of its own; the fetch below only runs when that copy is not on the machine.
 OPENING_DECLARED_DP=""
+# Read from THIS launch's own probe lines first. Since t233-handover the rule is
+# var(--markdp,62.5px), so there is no width in the stylesheet to parse any more - run 48562014066
+# printed "NO WIDTH FOUND IN THE RULE" and its mark row came back could-not-measure, which is the
+# gate failing to read rather than the app failing to match. The page logs the number it used and the
+# box it drew; both are declarations by the page itself, and both are on the launch that was measured.
+OPENING_DECLARED_DP=$(sed -n 's/.*openmark size from the wrapper: \([0-9][0-9.]*\)px.*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1 || true)
+[ -n "${OPENING_DECLARED_DP:-}" ] || OPENING_DECLARED_DP=$(sed -n 's/.*box=\([0-9][0-9.]*\)x[0-9][0-9.]*.*/\1/p' /tmp/almahdy-second-log.txt 2>/dev/null | tail -1 || true)
+if [ -n "${OPENING_DECLARED_DP:-}" ]; then
+  echo "opening mark declaration: $(grep -o "BUILD='[^']*'" /tmp/page.html 2>/dev/null | head -1) drew its in-app opening mark at ${OPENING_DECLARED_DP} px by its own probe line, read from /tmp/almahdy-second-log.txt"
+fi
 PAGE_COPY=/tmp/page.html
 if [ ! -s "$PAGE_COPY" ]; then
   PAGE_COPY=/tmp/almahdy-page-decl.html
@@ -1769,7 +1785,7 @@ if [ ! -s "$PAGE_COPY" ]; then
   # NOT READ rather than a size nobody measured - the empty default never becomes a value
   curl -sS --max-time 20 "${SITE_URL:-}/" -o "$PAGE_COPY" 2>/dev/null || PAGE_COPY=""
 fi
-if [ -n "${PAGE_COPY:-}" ] && [ -s "${PAGE_COPY:-}" ]; then
+if [ -z "${OPENING_DECLARED_DP:-}" ] && [ -n "${PAGE_COPY:-}" ] && [ -s "${PAGE_COPY:-}" ]; then
   # The read is allowed to come back empty. grep exits 1 when it matches nothing, and under set -e
   # with pipefail that ended the whole run here - so the one branch that exists to say "I could not
   # measure this" was the branch that could never run. Proven on a page with no such rule: before,
@@ -1778,8 +1794,8 @@ if [ -n "${PAGE_COPY:-}" ] && [ -s "${PAGE_COPY:-}" ]; then
   DECL_RULE=$(grep -o 'html\.inapp #spl \.splbox{[^}]*}' "$PAGE_COPY" 2>/dev/null || true)
   OPENING_DECLARED_DP=$(printf '%s' "$DECL_RULE" | sed -n 's/.*width:\([0-9][0-9.]*\)px.*/\1/p' | head -1 || true)
   echo "opening mark declaration: $(grep -o "BUILD='[^']*'" "$PAGE_COPY" 2>/dev/null | head -1) declares html.inapp #spl .splbox at ${OPENING_DECLARED_DP:-NO WIDTH FOUND IN THE RULE} px, read from $PAGE_COPY"
-else
-  echo "opening mark declaration: NOT READ - neither the run's own copy of the page nor a fetch of it was available, so the app mark's row has only its frame and will say so"
+elif [ -z "${OPENING_DECLARED_DP:-}" ]; then
+  echo "opening mark declaration: NOT READ - neither this launch's probe lines nor the run's own copy of the page nor a fetch of it was available, so the app mark's row has only its frame and will say so"
 fi
 # set -e is on: a pipeline whose left side exits non-zero would end the run here instead of judging
 # it, so the errexit is lifted for exactly this line and its status is taken from PIPESTATUS before
@@ -1788,7 +1804,7 @@ fi
 # state exactly that way - the second strip was judged by the old rule while the first carried its
 # label, and nothing in the log said the two commands had been built differently.
 set +e
-FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
+FRAME_DENSITY=$(awk -v c="$(cat ev/capture-density.txt 2>/dev/null | tr -d '\r\n')" -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{d=(c?c:(d?d:420)); printf "%.4f", d/160}') \
 OPENING_MARK_DECLARED_DP=$OPENING_DECLARED_DP \
 FIRSTFRAME_MS=${FIRSTFRAME2_MS:-} \
 FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
