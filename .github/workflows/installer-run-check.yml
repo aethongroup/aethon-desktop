@@ -261,6 +261,7 @@ jobs:
           # The product's uninstall hook writes a log, and it is read here, after the wait, because a
           # log read before the cleanup has run is an empty file pretending to be a report. Whether the
           # folder went or not: a green row proves the hook ran, a red row names the reason it stopped.
+          $hookIncomplete = $false
           $hookLog = Get-ChildItem $env:TEMP -Filter '*uninst*.log' -ErrorAction SilentlyContinue | Select-Object -First 1
           if ($hookLog) {
             $hookText = Get-Content $hookLog.FullName -ErrorAction SilentlyContinue
@@ -284,13 +285,17 @@ jobs:
               Write-Host "THE CLEANUP DID NOT FINISH: its command file is still in %TEMP%, so it stopped before its last line. What it was going to do:"
               Get-Content $hookCmd.FullName -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  | $_" }
             } else {
-              Write-Host "THE CLEANUP STOPPED MID-RUN: the log has no end line and its command file is already gone, so it died without saying how it ended"
+              # A log with no end line is not "folder exists: no": it is a run that did not finish, and a
+              # green row from it would be a verdict on something that never completed. Red, by name.
+              Write-Host "THE CLEANUP STOPPED MID-RUN: the log has no end line and its command file is already gone, so it died without saying how it ended - this row is red whatever the folder reads"
+              $hookIncomplete = $true
             }
           } else {
             $marker = Get-ChildItem $env:TEMP -Filter '*uninst*.nolog' -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($marker) { Write-Host "THE HOOK COULD NOT WRITE ITS LOG: $(Get-Content $marker.FullName -Raw)" }
             else { Write-Host "THE HOOK LEFT NO LOG: it did not run, so the folder was not going to be removed by it" }
           }
+          if ($hookIncomplete) { Write-Host "FAIL: the uninstall hook never finished, so this row is not a clean uninstall even though the folder reads '$(if ($gone) { 'gone' } else { 'still there' })'"; exit 1 }
           if ($gone) {
             Write-Host "UNINSTALL CLEAN after ${waited}s: the program folder is gone"
           } else {
