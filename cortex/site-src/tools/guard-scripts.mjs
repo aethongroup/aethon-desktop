@@ -61,11 +61,11 @@ for (const f of files) {
   // The file's own script is a property of the language, not a vote among the characters it happens
   // to contain: counting the non-Latin minority made a Latin file with four Ethiopic characters
   // "Ethiopic", which then exempted them. A Latin-script language allows Latin only.
-  /* ku is not here, and that is a compromise rather than a fact: the CORTEX Kurdish pack is mixed -
-     1000 of its 1153 values are Kurmanji in Latin script and 145 are Sorani in Arabic. Latin is allowed
-     for every file, so this guard now accepts both and cannot see the mixing; deciding whether ku is
-     Kurmanji or Sorani (and whether Sorani gets its own ckb code) is open and is the user's call. */
-  const LATIN_LANGS = new Set(['af','az','bs','ca','ceb','co','cs','da','de','en','es','et','eu','fi','fr','fy','ga','gd','gl','ha','haw','hr','ht','hu','id','ig','is','it','jw','la','lb','lt','lv','mg','mi','ms','mt','nl','no','ny','pl','pt','ro','rw','sk','sl','sn','so','sq','su','sv','sw','tl','tr','uz','vi','yo','zu']);
+  /* ku is here because it is Kurmanji, settled 2026-12-10: a Latin-script language allows Latin only,
+     so an Arabic-script cell in the Kurdish pack fails this guard. Latin stays allowed for every other
+     file because a brand or a format name inside a translated sentence is correct there; the point of
+     ku is that it has no second script at all. */
+  const LATIN_LANGS = new Set(['af','az','bs','ca','ceb','co','cs','da','de','en','es','et','eu','fi','fr','fy','ga','gd','gl','ha','haw','hr','ht','hu','id','ig','is','it','jw','ku','la','lb','lt','lv','mg','mi','ms','mt','nl','no','ny','pl','pt','ro','rw','sk','sl','sn','so','sq','su','sv','sw','tl','tr','uz','vi','yo','zu']);
   const primary = LATIN_LANGS.has(code.split('-')[0]) ? 'Latin' : order[0][0];
   const allowed = new Set(['Latin', primary]);
   if (primary === 'CJK') { allowed.add('CJK'); }

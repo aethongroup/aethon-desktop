@@ -23,7 +23,8 @@ const CYR = /[\u0400-\u04FF]/;
 const ARABIC = /[\u0600-\u06FF]/;
 const SCRIPTS = {
   ar: ARABIC, fa: ARABIC, ur: ARABIC, ps: ARABIC, sd: ARABIC, ug: ARABIC,
-  ku: ARABIC, // the pack mixes Sorani (Arabic script) and Kurmanji (Latin); Latin is never foreign here
+  // ku is Kurmanji, Latin script, settled 2026-12-10: it needs no entry here, and an Arabic-script
+  // answer for it is caught by the foreign-script check instead of being expected.
   he: /[\u0590-\u05FF]/, yi: /[\u0590-\u05FF]/,
   ru: CYR, uk: CYR, bg: CYR, sr: CYR, mk: CYR, be: CYR, ky: CYR, tg: CYR, mn: CYR, kk: CYR, ba: CYR, ce: CYR,
   el: /[\u0370-\u03FF]/,
@@ -115,7 +116,7 @@ async function digest(key) {
 
 // The guard version is part of the key: a stricter guard has to be able to replace answers that
 // were cached under a looser one, otherwise tightening the rules changes nothing for a month.
-const GUARD_VERSION = "v6";
+const GUARD_VERSION = "v7-ku-latin";
 
 function cacheKey(source, target, text) {
   return "https://datum-tr.edge-cache/" + GUARD_VERSION + "/" + source + "/" + target + "/" + encodeURIComponent(text);
@@ -182,7 +183,7 @@ const LANG_NAMES = {
   ceb: "Cebuano", cy: "Welsh", eo: "Esperanto", et: "Estonian", eu: "Basque", fy: "Frisian",
   ga: "Irish", gl: "Galician", gu: "Gujarati", ha: "Hausa", haw: "Hawaiian", hr: "Croatian",
   ht: "Haitian Creole", hy: "Armenian", ig: "Igbo", is: "Icelandic", ka: "Georgian", kk: "Kazakh",
-  kn: "Kannada", ku: "Kurdish", ky: "Kyrgyz", la: "Latin", lb: "Luxembourgish", lt: "Lithuanian",
+  kn: "Kannada", ku: "Kurmanji Kurdish (Latin script)", ky: "Kyrgyz", la: "Latin", lb: "Luxembourgish", lt: "Lithuanian",
   lv: "Latvian", mg: "Malagasy", mk: "Macedonian", ml: "Malayalam", mn: "Mongolian", mr: "Marathi",
   mt: "Maltese", ne: "Nepali", ny: "Chichewa", pa: "Punjabi", ps: "Pashto", rw: "Kinyarwanda",
   sd: "Sindhi", si: "Sinhala", sl: "Slovenian", sm: "Samoan", sn: "Shona", so: "Somali",
@@ -304,7 +305,7 @@ async function instructOne(env, modelId, source, target, input, maxTokens, opts)
   // The key carries the guard version, the model id and the token budget: a run that ran out of
   // budget answered nothing and must not be served to a later call that asked for more, and a
   // string translated by one model must not come back as another model's answer.
-  const key = cacheKey(source, target, "i9/" + modelId + "/" + (maxTokens || 512) + "/" + (useRepair ? "r" : "-") + (useLabel ? "l" : "-") + "/" + input);
+  const key = cacheKey(source, target, "i9/" + GUARD_VERSION + "/" + modelId + "/" + (maxTokens || 512) + "/" + (useRepair ? "r" : "-") + (useLabel ? "l" : "-") + "/" + input);
   let hit = null;
   try {
     hit = await caches.default.match(key);

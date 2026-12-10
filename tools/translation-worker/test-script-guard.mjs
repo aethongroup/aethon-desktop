@@ -14,12 +14,13 @@ const cases = [
   ['Cancel', 'dv', 'ކެންސެލް', null],
   ['Settings', 'mn', 'Тохиргоо', null],
   ['Cancel', 'haw', 'kəˈnɛl', 'ipa'],
-  // ku is Sorani, written in Arabic script. It was in no SCRIPTS entry and exempted from the foreign
+  // ku is Kurmanji, Latin script, settled 2026-12-10; Arabic script is foreign to it and Sorani is not
+  // what this pack is. It was in no SCRIPTS entry and exempted from the foreign
   // check outright, so a Russian word typed inside a Kurdish sentence passed the guard and reached a
   // CORTEX build. Both halves are tested: the script is accepted, and the wrong one is refused.
-  ['☁️ CORTEX Cloud Identity & Sync', 'ku', '☁️ CORTEX ناسنامەی هەور و هاوکاتکردن', null],
+  ['Cancel', 'ku', 'Betal bike', null],
   ['☁️ CORTEX Cloud Identity & Sync', 'ku', '☁️ CORTEX کەسایەتیی ئابووری و синک', 'mixed_script'],
-  ['Cancel', 'ku', 'هەڵوەشاندنەوە', null],
+  ['Cancel', 'ku', 'هەڵوەشاندنەوە', 'mixed_script'],
 ];
 
 let bad = 0;
