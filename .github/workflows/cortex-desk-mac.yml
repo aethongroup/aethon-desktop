@@ -309,6 +309,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          FEED_BASE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
           # The gate is one script, called here and from cortex-desk-publish.yml, so a release has one

@@ -14,7 +14,10 @@
 set -euo pipefail
 TAG="${1:-}"; VERSION="${2:-}"; ALLOW="${3:-}"
 test -n "$TAG" -a -n "$VERSION" || { echo "FAIL: usage: check-cortex-routes.sh <tag> <version> [allow_missing]"; exit 1; }
-H="${ROUTE_HOST:-https://aethon-dl.aethongroup.workers.dev}"
+# No default host: the caller names the route it wants read. Falling back to the live Worker would make a
+# check aimed at a fixture, or called with the variable forgotten, quietly measure production.
+H="${ROUTE_HOST:-}"
+test -n "$H" || { echo "FAIL: ROUTE_HOST is not set. The caller names the route host; there is no default, so nothing is read from production by accident."; exit 1; }
 # The route caches its release list for 600s, so a fresh publish is not on it the second it happens.
 # Poll rather than call the first stale answer a failure; a bound, not a guarantee.
 TRIES="${ROUTE_TRIES:-20}"; SLEEP="${ROUTE_SLEEP:-30}"

@@ -46,6 +46,7 @@ jobs:
         shell: bash
         env:
           ALLOW: ${{ inputs.allow_missing }}
+          FEED_BASE: https://datum-dl.pages.dev
         run: |
           set -euo pipefail
           VERSION="${{ inputs.version }}"
@@ -60,6 +61,7 @@ jobs:
         env:
           ALLOW: ${{ inputs.allow_missing }}
           WIN_TAG: ${{ steps.gate.outputs.windows_tag }}
+          ROUTE_HOST: https://aethon-dl.aethongroup.workers.dev
         run: |
           set -euo pipefail
           VERSION="${{ inputs.version }}"

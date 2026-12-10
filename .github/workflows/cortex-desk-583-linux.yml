@@ -196,7 +196,13 @@ jobs:
           # while Windows and macOS were still building - the mirror of the gate that could never pass.
           # One publisher now: cortex-desk-publish.yml, on a runner that is always available, and it is
           # the only thing that calls `gh release edit --draft=false`.
-          D=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json isDraft --jq .isDraft)
+          # The read and the decision are separate. A "not found" from a token that cannot see drafts is a fact
+          # about the token, not about the release, so nothing is concluded unless the read succeeded AND
+          # returned a real true or false.
+          if ! D=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json isDraft --jq .isDraft 2>/tmp/draft-read.err); then
+            echo "FAIL: could not read whether $TAG is a draft: $(cat /tmp/draft-read.err). That says nothing about the release; the token may not be able to see it."; exit 1
+          fi
+          case "$D" in true|false) ;; *) echo "FAIL: reading isDraft of $TAG returned '$D', not true or false"; exit 1;; esac
           echo "$TAG isDraft=$D after this leg uploaded; the assets are on it and nothing is servable yet"
           test "$D" = "true" || echo "NOTE: $TAG is already public (the gate has run); this leg uploaded onto a published release through the publisher, which refuses different bytes"
       - name: Every Linux route hands out the build that was just published
@@ -207,7 +213,13 @@ jobs:
           set -e
           # A draft is invisible to the route by construction, so this check has nothing to read until
           # the gate publishes. cortex-desk-publish.yml reads all three routes after it does.
-          if [ "$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json isDraft --jq .isDraft)" = "true" ]; then
+          # Read first, decide second: SKIP only on a successful read that says true. A failed read is not "not a
+          # draft" and not "a draft"; it is unknown, and unknown stops the step.
+          if ! D=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json isDraft --jq .isDraft 2>/tmp/draft-read.err); then
+            echo "FAIL: could not read whether $TAG is a draft: $(cat /tmp/draft-read.err). The route check is not skipped on a guess."; exit 1
+          fi
+          case "$D" in true|false) ;; *) echo "FAIL: reading isDraft of $TAG returned '$D', not true or false"; exit 1;; esac
+          if [ "$D" = "true" ]; then
             echo "SKIP: $TAG is still a draft, so no route can serve it. Publishing is cortex-desk-publish.yml's job and it reads the routes after it publishes."
             exit 0
           fi

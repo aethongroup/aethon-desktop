@@ -21,7 +21,10 @@ set -euo pipefail
 TAG="${1:-}"; VERSION="${2:-}"; ALLOW="${3:-}"
 test -n "$TAG" -a -n "$VERSION" || { echo "FAIL: usage: publish-gate.sh <tag> <version> [allow_missing]"; exit 1; }
 REPO="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
-FEED_BASE="${FEED_BASE:-https://datum-dl.pages.dev}"
+# No default endpoint. A helper that falls back to production measures production when the caller meant a
+# fixture, and a missing value is a caller's mistake, not a licence to read the live feed.
+FEED_BASE="${FEED_BASE:-}"
+test -n "$FEED_BASE" || { echo "FAIL: FEED_BASE is not set. The caller names the feed this gate reads; there is no default, so nothing is checked against production by accident."; exit 1; }
 # The verification status, not the reason. "We have no Mac" is about us; a person deciding whether to
 # download needs to know the build is unsigned and has not been run on Apple hardware.
 MAC_UNRUN_NOTE="${MAC_UNRUN_NOTE:-The macOS build is unsigned and has not been verified on Apple hardware.}"
