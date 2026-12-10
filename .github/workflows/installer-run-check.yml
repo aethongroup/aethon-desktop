@@ -237,14 +237,19 @@ jobs:
           $p = Start-Process -FilePath $un.FullName -ArgumentList '/S' -PassThru
           $gone = $false
           $waited = 0
+          $emptySince = $null
           for ($i = 0; $i -lt 90; $i++) {
             Start-Sleep -Seconds 2
             $waited = ($i + 1) * 2
             if (-not (Test-Path $dir)) { $gone = $true; break }
-            # Nothing left to remove is also the end of the wait: three runs spent 180s each waiting
-            # for a directory that already held no files, and the wait was the only thing making this
-            # row slow. The leftover is reported below, it is just not waited for.
-            if ([System.IO.Directory]::Exists($dir) -and @([System.IO.Directory]::GetFileSystemEntries($dir)).Count -eq 0) { break }
+            # An empty directory is not the end of the wait, it is the interesting moment:
+            # FORGE's uninstaller leaves the folder empty and a detached command removes it
+            # a few seconds later (build/installer.nsh), so breaking at the first empty reading
+            # called a working hook a leftover after 2s (run 48521973766). Give it a grace.
+            if ([System.IO.Directory]::Exists($dir) -and @([System.IO.Directory]::GetFileSystemEntries($dir)).Count -eq 0) {
+              if (-not $emptySince) { $emptySince = Get-Date }
+              if (((Get-Date) - $emptySince).TotalSeconds -ge 15) { break }
+            }
           }
           if ($gone) {
             Write-Host "UNINSTALL CLEAN after ${waited}s: the program folder is gone"
