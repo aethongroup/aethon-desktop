@@ -11,16 +11,75 @@
 #   MOVED         the feed serves a different version or file: the run stops, nothing is shot
 #   NOT ON THE FEED  the listing build is a draft, which the feed does not serve at all; the sha check in
 #                 the run is then the only identity there is, and the report says so
+#
+# FEED has no default, on purpose (10 Dec). A default host that is wrong, stale or cut short turns a
+# configuration mistake into a product verdict: every app reads as "the feed serves nothing for this
+# build", and the person reading it goes looking at the app. So the address is given, it is parsed, and
+# the host has to answer before any build is judged. A fault in the address exits 2 and says the address
+# is what failed; nothing about a build is printed in that case. Exit 3 stays the product verdict: a build
+# moved on the feed.
 set -uo pipefail
-FEED=${FEED:-https://aethon-dl.aethongroup.workers.dev}
+
+FEED_RAW="${FEED:-}"
+if [ -z "$FEED_RAW" ]; then
+  echo "NOT MEASURED: FEED is unset, and this check carries no default host on purpose - an address nobody looked at would report a bad feed as a bad build. Give the base, e.g. FEED=https://aethon-dl.aethongroup.workers.dev. Exit 2."
+  exit 2
+fi
+FEED=$(python3 - "$FEED_RAW" <<'PY'
+import sys
+from urllib.parse import urlsplit
+raw = sys.argv[1].strip()
+if any(c.isspace() for c in raw):
+    sys.exit(3)
+try:
+    u = urlsplit(raw)
+    host = u.hostname or ""
+except ValueError:
+    sys.exit(3)
+if u.scheme not in ("http", "https") or not u.netloc:
+    sys.exit(3)
+if "." not in host or host.startswith(".") or host.endswith("."):
+    sys.exit(3)
+print(raw.rstrip("/"))
+PY
+) || {
+  echo "NOT MEASURED: FEED='$FEED_RAW' does not parse as an absolute http(s) URL with a dotted host, so the address is what failed here and no build was checked. Exit 2."
+  exit 2
+}
+
 MANIFEST=${MANIFEST:-nur-android-gate/store-manifest.txt}
+if [ ! -r "$MANIFEST" ]; then
+  echo "NOT MEASURED: the table $MANIFEST is not readable, so there is nothing to hold the feed against. Exit 2."
+  exit 2
+fi
+
+# The host has to answer before any product is judged. A name that does not resolve, a refused
+# connection, a TLS failure or a 5xx is the instrument failing, not the app moving.
+PROBE_ERR=$(mktemp) || { echo "NOT MEASURED: could not make a temp file for the probe's stderr. Exit 2."; exit 2; }
+trap 'rm -f "$PROBE_ERR"' EXIT
+PROBE=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' "$FEED/" 2>"$PROBE_ERR")
+PROBE_RC=$?
+if [ "$PROBE_RC" -ne 0 ]; then
+  echo "NOT MEASURED: the feed base $FEED could not be reached (curl exit $PROBE_RC: $(head -1 "$PROBE_ERR")). That is the address, not the app: nothing about a build was checked. Exit 2."
+  exit 2
+fi
+case "$PROBE" in
+  5??)
+    echo "NOT MEASURED: the feed base $FEED answered HTTP $PROBE. The host is the instrument here, not the app: nothing about a build was checked. Exit 2."
+    exit 2 ;;
+esac
+
 MOVED=0
+ROWS=0
+NOTME=0
 while IFS='|' read -r app pkg tag asset sha <&3; do
   case "$app" in ''|\#*) continue ;; esac
+  ROWS=$((ROWS+1))
   PRODUCT=$app; [ "$app" = "ident" ] && PRODUCT=sentrix
   BODY=$(curl -sS -m 15 "$FEED/version/$PRODUCT/android" 2>/dev/null)
   if [ -z "$BODY" ] || ! printf '%s' "$BODY" | grep -q '"version"'; then
-    echo "  $app: NOT ON THE FEED - $FEED/version/$PRODUCT/android answered nothing usable, so the feed says nothing about this build"
+    echo "  $app: NOT ON THE FEED - $FEED/version/$PRODUCT/android answered nothing usable (the host itself answered HTTP $PROBE), so the feed says nothing about this build"
+    NOTME=$((NOTME+1))
     continue
   fi
   F_VER=$(printf '%s' "$BODY" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("version",""))' 2>/dev/null)
@@ -56,6 +115,16 @@ while IFS='|' read -r app pkg tag asset sha <&3; do
     fi
   fi
 done 3< "$MANIFEST"
+if [ "$ROWS" -eq 0 ]; then
+  echo "NOT MEASURED: $MANIFEST has no build rows, so the feed was never held against a build. Exit 2."
+  exit 2
+fi
+# Every app answering nothing is the shape a wrong address makes, and it used to end in PASS. It is not
+# a verdict on any build: either the address is not this feed, or this feed serves none of these products.
+if [ "$NOTME" -eq "$ROWS" ]; then
+  echo "NOT MEASURED: none of the $ROWS app(s) in the table answered anything usable at $FEED. That reads as the address, or as a feed that serves none of these products - not as builds that moved, and not as a pass. Nothing about a build was verified. Exit 2."
+  exit 2
+fi
 if [ "$MOVED" -ne 0 ]; then
   echo "FAIL: $MOVED app(s) moved on the feed since the table was written. Nothing was installed and nothing was captured. Exit 3."
   exit 3

@@ -32,6 +32,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          # Named here, in the file a person reads, rather than defaulted inside the check: an address
+          # nobody looked at is how a bad host comes out reading as a bad build (10 Dec).
+          FEED: https://aethon-dl.aethongroup.workers.dev
         run: bash nur-android-gate/feed-check.sh
 
       - name: The four builds the listings ship, each from its own release
