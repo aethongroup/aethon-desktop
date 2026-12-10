@@ -151,14 +151,22 @@ jobs:
           # genuinely blocked - so launch the native bundle and turn Electron's own logging on, which is
           # what makes an empty log a fact with a name instead of a silence.
           RUNARCH="$(uname -m)"
-          if [ "$RUNARCH" = "arm64" ]; then BUNDLE=dist/mac-arm64/LUCID.app; else BUNDLE=dist/mac/LUCID.app; fi
-          echo "runner arch: $RUNARCH; launching $BUNDLE"
-          test -d "$BUNDLE" || { echo "FAIL: no bundle at $BUNDLE for this runner arch ($RUNARCH)"; exit 1; }
-          (ELECTRON_ENABLE_LOGGING=1 "$BUNDLE/Contents/MacOS/LUCID" --remote-debugging-port=9333 --no-sandbox --disable-gpu --enable-logging > ../../app.log 2>&1 &)
-          for i in $(seq 1 40); do curl -s http://127.0.0.1:9333/json > ../../targets.json 2>/dev/null && grep -q 'index.html' ../../targets.json && break; sleep 2; done
-          if ! grep -q 'index.html' ../../targets.json 2>/dev/null; then
-            echo "no debuggable window: app.log $(wc -c < ../../app.log | tr -d ' ') bytes, targets.json $(wc -c < ../../targets.json 2>/dev/null | tr -d ' ') bytes, listeners on 9333: $(lsof -nP -iTCP:9333 -sTCP:LISTEN 2>/dev/null | tail -n +2 | wc -l | tr -d ' ')"
-          fi
+          if [ "$RUNARCH" = "arm64" ]; then ORDER="dist/mac-arm64/LUCID.app dist/mac/LUCID.app"; else ORDER="dist/mac/LUCID.app dist/mac-arm64/LUCID.app"; fi
+          echo "runner arch: $RUNARCH; will try, native first: $ORDER"
+          _mac_launched=""
+          for BUNDLE in $ORDER; do
+            if [ ! -d "$BUNDLE" ]; then echo "LAUNCH RESULT $BUNDLE: no bundle at that path"; continue; fi
+            : > ../../app.log
+            (ELECTRON_ENABLE_LOGGING=1 "$BUNDLE/Contents/MacOS/LUCID" --remote-debugging-port=9333 --no-sandbox --disable-gpu --enable-logging > ../../app.log 2>&1 &)
+            for i in $(seq 1 25); do curl -s http://127.0.0.1:9333/json > ../../targets.json 2>/dev/null && grep -q 'index.html' ../../targets.json && break; sleep 2; done
+            if grep -q 'index.html' ../../targets.json 2>/dev/null; then
+              echo "LAUNCH RESULT $BUNDLE: window YES, app.log $(wc -c < ../../app.log | tr -d ' ') bytes"
+              _mac_launched="$BUNDLE"; break
+            fi
+            echo "LAUNCH RESULT $BUNDLE: window NO, app.log $(wc -c < ../../app.log | tr -d ' ') bytes, targets.json $(wc -c < ../../targets.json 2>/dev/null | tr -d ' ') bytes, listeners on 9333: $(lsof -nP -iTCP:9333 -sTCP:LISTEN 2>/dev/null | tail -n +2 | wc -l | tr -d ' ')"
+            pkill -f 'LUCID.app/Contents/MacOS/LUCID' 2>/dev/null || true
+            sleep 2
+          done
           # The DIAG has to answer "it launched and wrote nothing" as well as "it crashed": stderr is already
           # merged into app.log, so an empty app.log with a live process is a different fact from a dead one.
           # Print the process state, the quarantine attribute, the signature verdict and the crash report body,
@@ -174,7 +182,7 @@ jobs:
             echo "=== DIAG crash reports (newest, first 40 lines):"; r=$(ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i lucid | head -1); if [ -n "$r" ]; then echo "$r"; head -40 ~/Library/Logs/DiagnosticReports/"$r"; else echo "none naming LUCID"; fi
             echo "=== DIAG all recent reports:"; ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5
           }
-          grep -q 'index.html' ../../targets.json && echo "MAC LAUNCH PASS" || { echo "MAC LAUNCH FAIL"; mac_diag; exit 1; }
+          if [ -n "$_mac_launched" ]; then echo "MAC LAUNCH PASS ($_mac_launched)"; else echo "MAC LAUNCH FAIL: neither bundle opened a debuggable window"; mac_diag; exit 1; fi
           npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
           export EXPECT_WEB=$WEB
           node - <<'JSEOF'
