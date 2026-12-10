@@ -115,10 +115,10 @@ public class MainActivity extends Activity {
      * before the page paints is the same colour as the page: there is no
      * coloured screen, no flash and no logo in front of the store.
      */
-    /* The surface behind the page follows the night qualifier (values-night/colors.xml), the same
-       one the launch drawable uses, so a phone in dark mode never shows a light field behind a dark
-       app. It used to be this literal, which meant the cover was themed and the surface behind it
-       was not. Kept as the fallback for the one case a colour resource cannot resolve. */
+    /* The surface behind the page is the launch surface's own colour, resolved from the same
+       resource the cover's drawable uses (@color/splash_bg: #f4efe8 light, #0a0d0b night). It used
+       to be this literal, which meant the cover was themed and the two surfaces behind it were not.
+       Kept only as the fallback for the case where the resource cannot resolve. */
     static final String PAGE_BG_FALLBACK = "#f4efe8";
     private String pageBgHex = PAGE_BG_FALLBACK;
 
@@ -222,10 +222,10 @@ public class MainActivity extends Activity {
         // same 83 dp of ink and nothing pops at the hand-over.
 
         try {
-            pageBgHex = String.format("#%06X", 0xFFFFFF & androidx.core.content.ContextCompat.getColor(this, R.color.page_bg));
+            pageBgHex = String.format("#%06X", 0xFFFFFF & androidx.core.content.ContextCompat.getColor(this, R.color.splash_bg));
         } catch (Throwable t) {
             pageBgHex = PAGE_BG_FALLBACK;
-            Log.i(TAG, "page_bg could not be resolved, using " + PAGE_BG_FALLBACK + ": " + t);
+            Log.i(TAG, "splash_bg could not be resolved, using " + PAGE_BG_FALLBACK + ": " + t);
         }
         Log.i(TAG, "surface colour for this configuration: " + pageBgHex);
         root = new FrameLayout(this);
@@ -391,6 +391,18 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
+
+        /* The page's own account of itself: what it painted, how many cards, which build, and which
+           theme it chose against which theme the system reports. Without a bridge those lines are
+           written into nothing, and the question "did the page and the phone agree" can only be
+           answered by looking at a screenshot. Logged under this app's own tag so a device log can
+           be read without knowing a browser's tags. */
+        web.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public void report(String line) {
+                Log.i(TAG, "probe " + line);
+            }
+        }, "NurProbe");
         // The sheet that holds the screen until the page has drawn is the
         // launch surface itself, not a flat fill: the mark stays where it was
         // instead of disappearing for the length of the page load.

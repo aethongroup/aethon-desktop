@@ -12,13 +12,13 @@
   },
   {
    "path": "app.css",
-   "bytes": 79820,
-   "sha256": "bc0b3c0ed89ee9692fa3c03b1570136cf281ae4bd54e9d9470b77ceb26eeaf99"
+   "bytes": 80919,
+   "sha256": "1634886afce83c67bdb7542f3dad08bc64785732435b682166d2cca944ee11bf"
   },
   {
    "path": "app.js",
-   "bytes": 110889,
-   "sha256": "471ba6f10508311b5877f4a1de0c5a1be128b38b2d5f0d4ea6ee62454d0c578e"
+   "bytes": 112913,
+   "sha256": "e472b98ca57dd5b9f7de1087326020cb11639dc016d82dd633865f5436ee73f9"
   },
   {
    "path": "data/adhkar.js",
@@ -758,7 +758,7 @@
   {
    "path": "data/refdebt.js",
    "bytes": 95,
-   "sha256": "e0bb32b6d88f914cbdec5ad2c8e2df215044d82809d2cbe490643583befdafd2"
+   "sha256": "c243e9f5c2ddfea97cbc9613071cc47dfa2c400501a470edf3757fa010da21ee"
   },
   {
    "path": "data/s-ad-ahqaf.js",
@@ -1442,8 +1442,8 @@
   },
   {
    "path": "index.html",
-   "bytes": 69537,
-   "sha256": "9f4da741366b5b92ecca9bc55a0780f7445f408cadd3856154539e11a60dd4c1"
+   "bytes": 69919,
+   "sha256": "e0575d987a7040867b3be74fa7104ac53e9cef1c785c030e0e4073b9e173970e"
   },
   {
    "path": "lang/fr.json",
@@ -1507,17 +1507,17 @@
   },
   {
    "path": "sw.js",
-   "bytes": 6899,
-   "sha256": "b26085508bd7c2ae814a1791f102998c7dcc3b5604a7bc0466f151b48d3f81a4"
+   "bytes": 8041,
+   "sha256": "75ad0edd31d432d99b82ba7dce18dfd252d70e711db049de52f8cb9adf53d87e"
   }
  ],
  "count": 302,
- "bytes": 17182250,
+ "bytes": 17186897,
  "build": {
-  "stamp": "nur-web-v162",
+  "stamp": "nur-web-v164",
   "files": 302,
-  "bytes": 17182250,
-  "digest": "65d1ce7151f119d8ff6c231f840b02add2e344b0feaacadeec3af042feaf9c54"
+  "bytes": 17186897,
+  "digest": "0944f9f4ee25b8fd5268f60957f69944a8aeeb83e64d25672d713bfe9e9ad55c"
  },
- "deployment_url": "https://65cb92ac.nur-bpc.pages.dev"
+ "deployment_url": "https://nur-bpc.pages.dev"
 }

@@ -168,6 +168,30 @@ shot 01-at-commit
 mark_row 01-at-commit "the page's own splash"
 settle_shot 01b-home-settled 60
 SETTLE=$(cat /tmp/01b-home-settled.ms 2>/dev/null || echo none)
+# The page's own account, which is stronger than any picture: how many cards it painted, and
+# whether the theme it chose is the theme the system reports. A screenshot can show a dark screen;
+# only this line says the page and the phone agree about why.
+PAINTED=$(grep -o 'probe home-painted .*' "$LOG" 2>/dev/null | tail -1)
+note "the page's own report: ${PAINTED:-nothing printed}"
+if [ -z "$PAINTED" ]; then
+  unmeasured "the page printed no home-painted line, so how many cards it painted and whether its theme matched the system was not measured"
+else
+  PCARDS=$(printf '%s' "$PAINTED" | grep -oE 'cards=[0-9]+' | cut -d= -f2)
+  PTHEME=$(printf '%s' "$PAINTED" | grep -oE ' theme=[a-z]+' | cut -d= -f2)
+  PSYS=$(printf '%s' "$PAINTED" | grep -oE ' system=[a-z]+' | cut -d= -f2)
+  if [ -n "$PCARDS" ] && [ "$PCARDS" -gt 0 ] 2>/dev/null; then
+    note "PASS: the page painted $PCARDS cards on the home screen"
+  else
+    fail "the page reported cards='${PCARDS:-nothing}', so the home screen was empty when it painted"
+  fi
+  if [ -z "$PTHEME" ] || [ -z "$PSYS" ]; then
+    unmeasured "the report named theme='${PTHEME:-nothing}' and system='${PSYS:-nothing}', so agreement could not be read"
+  elif [ "$PTHEME" = "$PSYS" ]; then
+    note "PASS: the page's theme ($PTHEME) is the theme the system reports ($PSYS)"
+  else
+    fail "the page chose $PTHEME while the system reports $PSYS, so the app and the phone disagree about the theme"
+  fi
+fi
 PAINT=$(grep -oE 'pagepaint ms=[0-9]+' "$LOG" | tail -1 | sed 's/.*ms=//')
 if [ -n "$SETTLE" ] && [ "$SETTLE" != "none" ]; then
   note "PASS: tap to the page's first frame $(( COMMIT - TAP ))ms (the app's own count from activity create: ${PAINT:-unread}ms), that frame is the page's splash, then $(( SETTLE ))ms more to the home screen, so the tap to a usable home screen was $(( COMMIT - TAP + SETTLE ))ms"
