@@ -127,8 +127,20 @@ if [ "${SELFTEST:-no}" = yes ]; then
   L3='[{"tag_name":"lucid-desktop-v1.10.10","draft":true,"published_at":"2026-12-10T12:00:00Z","assets":[{"name":"LUCID.Setup.1.10.10.exe"}]}]'
   out=$(judge "$L3" 24 ""); rc=$?
   [ "$rc" = 3 ] || { echo "selftest FAILED: a draft-only list was not COULD NOT LOOK (rc=$rc)"; fails=$((fails+1)); }
+  # Scope: a platform that never shipped must never be asked for. An android-only product has no mac,
+  # linux or windows row, so it can never fail on one - if this ever goes red, the check has started
+  # demanding builds for platforms a product has never had.
+  L4='[
+    {"tag_name":"nur-android-v1.0.5","draft":false,"published_at":"2026-12-10T09:00:00Z","assets":[{"name":"app-release.apk"}]},
+    {"tag_name":"nur-android-v1.0.4","draft":false,"published_at":"2026-12-09T09:00:00Z","assets":[{"name":"app-release.apk"}]}
+  ]'
+  out=$(judge "$L4" 24 ""); rc=$?
+  [ "$rc" = 0 ] || { echo "selftest FAILED: an android-only product was refused (rc=$rc, $out)"; fails=$((fails+1)); }
+  if printf '%s' "$out" | grep -qE 'nur/(mac|linux|windows)'; then
+    echo "selftest FAILED: an android-only product was asked about a platform it never shipped (got: $out)"; fails=$((fails+1))
+  fi
   if [ "$fails" -gt 0 ]; then echo "selftest FAILED: $fails case(s)"; exit 1; fi
-  echo "selftest passed: a platform two days behind is refused and named, a platform an hour behind passes and is named, a draft-only list is COULD NOT LOOK"
+  echo "selftest passed: a platform two days behind is refused and named, a platform an hour behind passes and is named, a draft-only list is COULD NOT LOOK, and an android-only product is never asked about mac, linux or windows"
   exit 0
 fi
 
