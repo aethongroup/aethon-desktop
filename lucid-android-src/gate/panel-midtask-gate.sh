@@ -268,6 +268,22 @@ bring_panel_back() { # label
   return 1
 }
 
+front_pkg() { # the package of the focused window, or empty when the system named none
+  adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r' | sed -n 's/.* u0 \([^ /}]*\).*/\1/p'
+}
+
+# Where the swipe left the phone decides whose fault a missing Start is. The same app before and after is
+# a panel that did not scroll; a different app after the swipe is this gate's own gesture leaving the app,
+# which is what run 48489518552 did four times and then reported as the panel never showing Start; an
+# unreadable window is named as unreadable rather than counted as either. Both directions are planted in
+# the self-test, because a fault sentence nobody can provoke is a sentence nobody can trust.
+scroll_fault() { # before_pkg after_pkg pkg
+  local before="$1" after="$2" want="$3"
+  [ "${before:-}" = "$want" ] || { echo before; return 0; }
+  [ "${after:-}" = "$want" ] || { echo after; return 0; }
+  echo none
+}
+
 tap_start() { # label
   local label="$1" i w h xy="" size here
   # The dump's bounds and adb's input coordinates are the same space, and `wm size` names it: the Override
@@ -290,6 +306,18 @@ tap_start() { # label
     2) fail "could not read the panel before starting a task ($label), so nothing was measured"; return 1 ;;
     *) harness_fail "the window in front is $LAST_PKG, not the panel ($label), so this was not a read of the panel and Start was not looked for"; return 1 ;;
   esac
+  # Which screen the panel is on, named before Start is looked for. After a task the panel carries its
+  # result line ("Wi-Fi is on.") above the step list, and Start sits below both - so a read that stops at
+  # the result line and calls Start missing is judging the viewport, not the app. This step says which
+  # screen was read, so "no Start control" and "not on the start screen" never share a sentence.
+  if dump_ui "$OUT/ui-state-$label.xml"; then
+    STATE_TEXT=$(panel_text "$OUT/ui-state-$label.xml")
+    case "$STATE_TEXT" in
+      *"Start the task"*) note "the panel is on its start screen, with Start visible ($label)" ;;
+      *"Wi-Fi is on."*|*"task ended"*) note "the panel is showing the result of the task that just ran ($label): $(printf '%s' "$STATE_TEXT" | cut -c1-120) - Start sits below that, so this leg scrolls to it" ;;
+      *) note "the panel's state before Start ($label): $(printf '%s' "$STATE_TEXT" | cut -c1-160)" ;;
+    esac
+  fi
   for i in 1 2 3 4; do
     if [ "$i" -gt 1 ]; then
       if ! dump_ui "$OUT/ui-before-$label.xml"; then
@@ -310,8 +338,24 @@ tap_start() { # label
         break ;;
     esac
     note "'Start the task' is not on screen yet ($label); scrolling and reading again (attempt $i of 4)"
-    adb_t shell input swipe $((w/2)) $((h*9/10)) $((w/2)) $((h*2/5)) 250 >/dev/null 2>&1
+    # The swipe has to stay inside the content. It used to start at 9/10 of the height, which on this
+    # image is the system's own gesture area: every scroll was a swipe up from the bottom edge, so it went
+    # home instead of scrolling. Run 48489518552 then read the launcher after each attempt, brought the
+    # panel back, and after four tries blamed the panel for never showing Start - a gesture this gate sent
+    # reported as an app fault. From two thirds of the height to three tenths is inside the list on every
+    # layout, and where the swipe left the phone is read rather than assumed.
+    BEFORE_PKG=$(front_pkg)
+    adb_t shell input swipe $((w/2)) $((h*2/3)) $((w/2)) $((h*3/10)) 300 >/dev/null 2>&1
     sleep 1
+    AFTER_PKG=$(front_pkg)
+    case "$(scroll_fault "$BEFORE_PKG" "$AFTER_PKG" "$PKG")" in
+      before)
+        harness_fail "the window in front before scrolling is ${BEFORE_PKG:-none}, not the panel ($label), so this was not a read of the panel and Start was not looked for"
+        return 1 ;;
+      after)
+        harness_fail "the scroll gesture itself left the app ($label): the window in front after the swipe is ${AFTER_PKG:-none}, so the panel was not scrolled and Start was not looked for"
+        return 1 ;;
+    esac
     if ! bring_panel_back "$label"; then
       harness_fail "the app could not be brought back to the front after scrolling for Start ($label), so Start was not tapped and nothing was measured"
       return 1
@@ -605,6 +649,19 @@ assert_screen_left_alone() { # label
 
 if [ "${1:-}" = "--selftest" ]; then
   rc=0
+  # The swipe's own fault, both ways: a scroll that stayed in the app is not a fault, a swipe that left the
+  # app is this gate's gesture and not a missing control, and a read taken on another app before scrolling
+  # is named before the swipe rather than blamed on the panel after it.
+  [ "$(scroll_fault com.aethon.lucid com.aethon.lucid com.aethon.lucid)" = none ] \
+    || { echo "SELFTEST FAIL: a scroll that stayed inside the app was called a fault"; rc=1; }
+  [ "$(scroll_fault com.aethon.lucid com.google.android.apps.nexuslauncher com.aethon.lucid)" = after ] \
+    || { echo "SELFTEST FAIL: a swipe that left the app was not named as the gesture's own fault"; rc=1; }
+  [ "$(scroll_fault com.google.android.apps.nexuslauncher com.aethon.lucid com.aethon.lucid)" = before ] \
+    || { echo "SELFTEST FAIL: a read taken on another app before scrolling was not named"; rc=1; }
+  [ "$(scroll_fault "" "" com.aethon.lucid)" = before ] \
+    || { echo "SELFTEST FAIL: an unreadable window before scrolling was counted as the panel"; rc=1; }
+  [ "$(scroll_fault com.aethon.lucid "" com.aethon.lucid)" = after ] \
+    || { echo "SELFTEST FAIL: a window that became unreadable after the swipe was counted as the panel"; rc=1; }
   panel_carries_task "The task: turn the Wi-Fi on | 1.  Open Settings | Stop" \
     || { echo "SELFTEST FAIL: a screen that carries a task was read as carrying none"; rc=1; }
   panel_carries_task "Phone control is on. | Turn it on - two screens | 1. Settings > Apps > LUCID > the three dots" \
