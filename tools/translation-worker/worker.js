@@ -179,6 +179,8 @@ const LANG_NAMES = {
   sd: "Sindhi", si: "Sinhala", sl: "Slovenian", sm: "Samoan", sn: "Shona", so: "Somali",
   sq: "Albanian", sw: "Swahili", tg: "Tajik", tl: "Tagalog", uz: "Uzbek", xh: "Xhosa",
   yi: "Yiddish", yo: "Yoruba",
+  // Picker locales the instruct route was asked for without a name, so the prompt said "to as".
+  as: "Assamese", co: "Corsican", dv: "Dhivehi", mi: "Māori", tk: "Turkmen", ug: "Uyghur",
 };
 
 function langName(code) { return LANG_NAMES[code] || code; }
