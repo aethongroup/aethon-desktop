@@ -16,92 +16,47 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch the live tree and replace the copy
+      - name: Take the deployed tree from the artifact the deploy published
         shell: bash
+        # The scrape that used to live here kept 111 of the deploy's 244 files and derived v983ad57 while
+        # carrying v1964d28, so the payload lane refused it - rightly. The bytes have to come from the deploy
+        # itself. The forge ship publishes them as a release asset named by the build id (forge-web-v<id>), and
+        # this job takes that asset. No token: aethon-desktop is public, so the asset downloads over plain HTTPS.
         run: |
           set -e
           UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
           SITE=https://aethonforge.pages.dev
-          # Its own root, not forge-desk-src/app. That directory is the desktop app the installer packages, and
-          # the two are not the same page: the desktop one carries the manifest-driven picker, HAVE_PACKS, the
-          # follow-the-phone branch and the corrected privacy sentence, and the gate that guards them reads it.
-          # This job used to rm -rf that directory and copy the live site over it, which replaced the guarded
-          # page with the site's (10 Dec, forge-v161) and left the desktop gate red on every push. A mirror
-          # that owns one path and a desktop source that owns another cannot overwrite each other.
           D=forge-payload-src/app
-          echo "copy before: $(grep -o 'forge-v[0-9a-z]*' $D/sw.js | head -1)"
           LIVE=$(curl -sSL -A "$UA" "$SITE/api/health") || { echo "FAIL: the site answered nothing"; exit 1; }
           echo "live: $LIVE"
           echo "$LIVE" | grep -q '"ok":true' || { echo "FAIL: the site is not healthy, so nothing here can be trusted"; exit 1; }
+          ID=$(echo "$LIVE" | sed -n 's/.*"build":"\([^"]*\)".*/\1/p')
+          test -n "$ID" || { echo "FAIL: the site reports no build id"; exit 1; }
+          echo "live build: $ID"
+          ASSET="https://github.com/aethongroup/aethon-desktop/releases/download/forge-web-$ID/forge-web-$ID.tar.gz"
           TMP=$(mktemp -d)
-          CODE=$(curl -sSL -A "$UA" -o "$TMP/index.html" -w '%{http_code}' "$SITE/") || CODE=000
-          test "$CODE" = "200" || { echo "FAIL: the live page answered $CODE"; exit 1; }
-          test -s "$TMP/index.html" || { echo "FAIL: the live page was empty"; exit 1; }
-          grep -qi '<!doctype html\|<html' "$TMP/index.html" || { echo "FAIL: the live page is not HTML"; exit 1; }
-          python3 - "$TMP/index.html" > "$TMP/refs.txt" <<'PY'
-          import re, sys
-          html = open(sys.argv[1], encoding='utf-8', errors='replace').read()
-          refs = set()
-          for m in re.finditer(r'(?:src|href)="([^"#:]+)"', html):
-              u = m.group(1).split('?')[0]
-              if u and not u.startswith(('http', '//', 'data:', 'mailto:', 'javascript:')):
-                  refs.add(u.lstrip('/'))
-          for u in sorted(refs):
-              print(u)
-          m = re.search(r'var WL="([^"]+)"', html)
-          if not m:
-              print('FAIL: the page names no language list', file=sys.stderr)
-              sys.exit(1)
-          for c in m.group(1).split():
-              print('i18n/%s.json' % c)
-          PY
-          # The page does not name every file the app loads: the service worker registers itself from script,
-          # the manifest is linked but its icons are not, and version.json is fetched at runtime. A tree built
-          # only from src/href came back with 103 files and no sw.js at all, which the check below caught.
-          printf '%s\n' sw.js version.json manifest.webmanifest _headers >> "$TMP/refs.txt"
-          n=0
-          while read -r rel; do
-            [ -z "$rel" ] && continue
-            mkdir -p "$TMP/out/$(dirname "$rel")"
-            C=$(curl -sSL -A "$UA" -o "$TMP/out/$rel" -w '%{http_code}' "$SITE/$rel") || C=000
-            if [ "$C" != "200" ]; then
-              case "$rel" in _headers) echo "note: $rel is not served; the app does not need it in the bundle"; continue;; esac
-              echo "FAIL: $rel answered $C on the site the page came from"; exit 1
-            fi
-            n=$((n+1))
-          done < "$TMP/refs.txt"
-          echo "fetched $n files from the live site"
-          test "$n" -ge 100 || { echo "FAIL: only $n files fetched; the tree is incomplete"; exit 1; }
-          if [ -f "$TMP/out/manifest.webmanifest" ]; then
-            python3 - "$TMP/out/manifest.webmanifest" > "$TMP/icons.txt" <<'PYI'
-          import json, sys
-          try: m = json.load(open(sys.argv[1]))
-          except Exception: sys.exit(0)
-          for i in m.get('icons', []):
-              u = str(i.get('src', '')).lstrip('/')
-              if u: print(u)
-          PYI
-            while read -r ic; do
-              [ -z "$ic" ] && continue
-              mkdir -p "$TMP/out/$(dirname "$ic")"
-              C=$(curl -sSL -A "$UA" -o "$TMP/out/$ic" -w '%{http_code}' "$SITE/$ic") || C=000
-              [ "$C" = "200" ] || echo "note: manifest icon $ic answered $C"
-            done < "$TMP/icons.txt"
-          fi
-          test -f "$TMP/out/sw.js" || { echo "FAIL: the fetched tree has no sw.js"; exit 1; }
-          # The page itself. It was downloaded to $TMP/index.html for its references and then never copied into
-          # the tree, so the copy was every file the page loads and not the page. The payload pack compares the
-          # tree with what the site serves file for file and refused it (forge-payload-v1, 14:12Z today).
-          cp "$TMP/index.html" "$TMP/out/index.html"
+          CODE=$(curl -sSL -A "$UA" -o "$TMP/tree.tar.gz" -w '%{http_code}' "$ASSET") || CODE=000
+          # A missing asset is a FAIL, not a reason to fall back to the scrape: the scrape is the defect.
+          test "$CODE" = "200" || { echo "FAIL: the artifact for $ID answered $CODE at $ASSET"; echo "      the deploy publishes it; if it is missing, the publish step did not run for this build"; exit 1; }
+          test -s "$TMP/tree.tar.gz" || { echo "FAIL: the artifact is empty"; exit 1; }
+          tar -xzf "$TMP/tree.tar.gz" -C "$TMP" || { echo "FAIL: the artifact does not untar"; exit 1; }
+          test -f "$TMP/public/index.html" || { echo "FAIL: the artifact has no public/index.html"; exit 1; }
+          test -f "$TMP/public/sw.js" || { echo "FAIL: the artifact has no public/sw.js"; exit 1; }
+          CARRIED=$(grep -o 'forge-v[0-9a-z]*' "$TMP/public/sw.js" | head -1)
+          test "forge-$ID" = "$CARRIED" || { echo "FAIL: the artifact named forge-$ID carries $CARRIED"; exit 1; }
           rm -rf "$D"
           mkdir -p "$D"
-          cp -r "$TMP/out/." "$D/"
-          echo "copy after: $(grep -o 'forge-v[0-9a-z]*' $D/sw.js | head -1), $(find $D -type f | wc -l) files"
-          grep -q "$(echo "$LIVE" | sed -n 's/.*"build":"\([^"]*\)".*/\1/p')" "$D/sw.js" \
-            || { echo "FAIL: the copy does not carry the build id the site reports"; exit 1; }
-          test -f "$D/index.html" || { echo "FAIL: the copy has no index.html, so it is not the page the site serves"; exit 1; }
-          grep -q "forge-v$(echo "$LIVE" | sed -n 's/.*"build":"v\([^"]*\)".*/\1/p')" "$D/index.html" \
-            || { echo "FAIL: the copied page does not carry the build id the site reports"; exit 1; }
+          cp -r "$TMP/public/." "$D/"
+          echo "copy after: $CARRIED, $(find $D -type f | wc -l) files"
+          # The id has to come back out of the copy's own bytes, by the fleet tool, and be the id the site
+          # serves. Anything else means the artifact is not the deploy, and the payload lane would refuse it
+          # later with a worse message than this one.
+          DERIVED=$(python3 tools/release/build-id.py forge --from-tree "$D") || { echo "FAIL: the fleet tool could not derive an id from the copy"; exit 1; }
+          test "forge-$ID" = "forge-$DERIVED" || {
+            echo "FAIL: the artifact is named forge-$ID and its own bytes derive forge-$DERIVED."
+            echo "      Packing it would hand the payload a tree that names a build it is not."
+            exit 1; }
+          echo "derived from the copy's own bytes: forge-$DERIVED, matching the site"
       - name: Commit the refreshed tree
         shell: bash
         run: |
