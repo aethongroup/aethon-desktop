@@ -172,7 +172,38 @@ def main():
               % (dp(top_inset, a.density), dp(bottom_inset, a.density)))
         return PASS
 
-    print("NOT MEASURED: no window frame for %r and no insets log; nothing about the safe area was read" % a.pkg)
+    # "No frame" is three different truths, and only one of them is about the product. Say which one
+    # was found, with the evidence, instead of one sentence that covers all of them: run 47775257757
+    # reported this line for com.aethon.lucid and nobody could tell whether the app was edge to edge,
+    # whether adb had returned nothing, or whether the dump simply had no window for the package.
+    dump = ""
+    if a.dumpsys:
+        try:
+            dump = open(a.dumpsys, encoding="utf-8", errors="replace").read()
+        except OSError as exc:
+            print("COULD-NOT-RUN: the window dump could not be opened (%s), so nothing was read" % exc)
+            return NOT_MEASURED
+    if not dump.strip():
+        print("COULD-NOT-RUN: the window dump is empty, so adb returned no window list at all - this is "
+              "the probe, not the app")
+        return NOT_MEASURED
+    blocks = [ln for ln in dump.splitlines() if "Window{" in ln]
+    mine = [ln for ln in blocks if a.pkg in ln]
+    if not blocks:
+        print("COULD-NOT-RUN: the dump carries no Window{ block at all (%d lines), so this is not a window "
+              "list the probe can read" % len(dump.splitlines()))
+        return NOT_MEASURED
+    if not mine:
+        print("COULD-NOT-RUN: the dump has %d window block(s) and none of them is %r, so the app had no "
+              "window when it was taken or the probe was given another package's dump" % (len(blocks), a.pkg))
+        for ln in blocks[:4]:
+            print("  saw: %s" % ln.strip()[:120])
+        return NOT_MEASURED
+    print("COULD-NOT-RUN: found the window for %r but no frame in any of the three known shapes; the block "
+          "starts like this, so the shape can be added:" % a.pkg)
+    start = dump.splitlines().index(mine[0])
+    for ln in dump.splitlines()[start:start + 6]:
+        print("  saw: %s" % ln.strip()[:140])
     return NOT_MEASURED
 
 

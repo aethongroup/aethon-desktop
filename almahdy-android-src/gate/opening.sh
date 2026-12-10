@@ -228,6 +228,9 @@ adb shell dumpsys window > /tmp/gate-dumpsys.txt 2>/dev/null || true
 cp /tmp/gate-dumpsys.txt "$EV/safe-dumpsys.txt" 2>/dev/null || true
 adb shell dumpsys window windows > /tmp/gate-dumpsys-windows.txt 2>/dev/null || true
 cp /tmp/gate-dumpsys-windows.txt "$EV/safe-dumpsys-windows.txt" 2>/dev/null || true
+# What the dump actually held, printed before the verdict: an empty dump and a dump with windows in it
+# are different failures, and the row that follows can only say "no frame" about both.
+echo "  window dump: $(wc -c < /tmp/gate-dumpsys-windows.txt 2>/dev/null || echo 0) bytes, $(grep -c 'Window{' /tmp/gate-dumpsys-windows.txt 2>/dev/null || echo 0) Window block(s), $([ -s /tmp/gate-insets-all.txt ] && grep -c 'insets status=' /tmp/gate-insets-all.txt 2>/dev/null || echo 0) insets line(s)" | tee -a "$EV/verdict.txt"
 adb shell wm size > /tmp/gate-wm-size.txt 2>/dev/null || true
 INSETS_LOG=/tmp/gate-insets.txt
 adb logcat -d > /tmp/gate-insets-all.txt 2>/dev/null || true
