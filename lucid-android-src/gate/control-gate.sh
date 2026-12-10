@@ -57,6 +57,27 @@ fail() {
   echo "FAIL: $*"; FAILS=$((FAILS+1))
 }
 note() { echo "  $*"; }
+# A read that failed is not a finding. dumpsys, logcat and pm are the instrument, not the app: when one
+# cannot be read the row says NOT MEASURED and the run ends COULD-NOT-RUN (3), because "no ANR" or "no
+# notification" printed from a read that never happened clears the app on the strength of a probe that
+# never looked. read_out sets READ_OUT; it returns 1 when the read produced nothing usable.
+READ_OUT=""; READ_ERR=""; READ_FAULTS=0
+read_out() {
+  local out rc
+  out=$("$@" 2>&1); rc=$?
+  if [ "$rc" -ne 0 ] || [ -z "$out" ]; then
+    READ_ERR=$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-200)
+    [ -n "$READ_ERR" ] || READ_ERR="exit $rc, no output"
+    READ_OUT=""
+    return 1
+  fi
+  READ_OUT="$out"
+  return 0
+}
+not_measured() { # what could not be looked at, and the instrument's own words
+  READ_FAULTS=$((READ_FAULTS+1))
+  echo "NOT MEASURED: $*"
+}
 
 # Is the accessibility service actually bound, right now?
 #
@@ -455,12 +476,16 @@ if grep -i "Background activity start" "$OUT/activity-starts.txt" | grep -qi "bl
    && grep -i "Background activity start" "$OUT/activity-starts.txt" | grep -qi "$PKG"; then
   fail "the system blocked a background activity start for this app, so the target screen was never allowed to open (see $OUT/activity-starts.txt)"
 fi
-adb_t shell dumpsys notification 2>/dev/null | grep -q "lucid_control" \
-  && note "the running task posted its progress in the lucid_control channel" \
-  || fail "no notification was posted while the task ran, so the step line and the stop control never existed"
-adb_t shell dumpsys notification 2>/dev/null | grep -qi "Stop" \
-  && note "the notification carries a Stop action" \
-  || fail "the notification has no Stop action, so stop is not reachable from another app"
+if read_out adb_t shell dumpsys notification; then
+  printf '%s\n' "$READ_OUT" | grep -q "lucid_control" \
+    && note "the running task posted its progress in the lucid_control channel" \
+    || fail "no notification was posted while the task ran, so the step line and the stop control never existed"
+  printf '%s\n' "$READ_OUT" | grep -qi "Stop" \
+    && note "the notification carries a Stop action" \
+    || fail "the notification has no Stop action, so stop is not reachable from another app"
+else
+  not_measured "the notification list could not be read (${READ_ERR}), so whether the task posted progress or carried a Stop action is NOT MEASURED - neither row is a verdict on the app"
+fi
 if wait_wifi 1 40; then
   WIFI_OUTCOME=TURNED_ON
   note "wifi_on after the task: $(wifi_state) - the app pressed the switch and the Wi-Fi came on (its ending: $(ending_line))"
@@ -675,7 +700,11 @@ shot task-done-360
 echo "== the app is still alive"
 PID=$(adb_t shell pidof "$PKG" 2>/dev/null | tr -d '\r')
 [ -n "$PID" ] && note "pid $PID" || fail "the app is not running at the end of the gate, so something killed it"
-adb_t shell dumpsys window 2>/dev/null | grep -qi "Application Not Responding" && fail "an ANR dialog is on screen" || note "no ANR"
+if read_out adb_t shell dumpsys window; then
+  printf '%s\n' "$READ_OUT" | grep -qi "Application Not Responding" && fail "an ANR dialog is on screen" || note "no ANR"
+else
+  not_measured "the window list could not be read (${READ_ERR}), so whether an ANR dialog was on screen is NOT MEASURED - 'no ANR' from a read that never happened would be a clean bill of health for the app"
+fi
 adb_t logcat -d 2>/dev/null | grep -iE "FATAL EXCEPTION|AndroidRuntime.*$PKG" | head -5 > "$OUT/crash.txt"
 [ -s "$OUT/crash.txt" ] && { fail "the log carries a fatal exception:"; sed -n 1,5p "$OUT/crash.txt"; } || note "no fatal exception in the log"
 
@@ -694,6 +723,13 @@ if [ "$HARNESS_FAILS" -gt 0 ]; then
   echo "HARNESS: FAIL - $HARNESS_FAILS check(s) could not be measured because the accessibility service was not bound ($(elapsed))."
   echo "This run says nothing about the app: the checks that depend on a screen were measured with no service to read it. Fix the harness, then run it again."
   exit 2
+fi
+# A row whose instrument failed is not a row. This is its own exit so no caller can read it as either
+# verdict: the app was not cleared, and it was not failed either.
+if [ "$READ_FAULTS" -gt 0 ]; then
+  echo "NOT MEASURED: $READ_FAULTS check(s) could not be read at all ($(elapsed)); the NOT MEASURED lines above carry the instrument's own words."
+  echo "COULD-NOT-RUN: this run is not a verdict on the app - a probe that could not look must not be summarised as a clean screen."
+  exit 3
 fi
 # Whether Stop was pressed is a fact the summary needs: a green run where the task finished before the
 # gate could press it has not tested stopping, and must not be summarised as if it had.
