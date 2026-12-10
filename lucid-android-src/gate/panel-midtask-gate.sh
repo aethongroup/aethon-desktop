@@ -384,15 +384,19 @@ read_midtask() {
   # the accessibility service cannot see the Wi-Fi switch, so the task pulls Settings back over it ("no switch
   # yet; other windows were [...]; bringing Settings back and looking again" in ControlEngine). A gate on this
   # read would be gating on which window won a race. What is asserted is the panel after the task, below.
+  # Each of these four lines carries its own reason for not being a check. A row that records an observation
+  # and asserts nothing on it is decoration, and a count in the summary ("N recorded and not gated") tells a
+  # reader that something was recorded without telling them why it was not judged.
+  local why="recorded, not judged: which window is in front mid-task is a race the app closes on itself, and the assertion this row makes is the read after the task, below"
   case "$txt" in
     *"Turn it on"*|*"Allow restricted settings"*|*"two screens"*)
-      note "OBSERVATION ($label): the setup block was on the panel while a task ran - not gated, see above" ;;
-    *) note "OBSERVATION ($label): no setup block on the panel while a task ran" ;;
+      note "OBSERVATION ($label): the setup block was on the panel while a task ran - $why" ;;
+    *) note "OBSERVATION ($label): no setup block on the panel while a task ran - $why" ;;
   esac
   case "$txt" in
     *"The task:"*|*"step 1"*|*"Running"*)
-      note "OBSERVATION ($label): the panel carried the task while it ran" ;;
-    *) note "OBSERVATION ($label): the panel did not carry the task while it ran (read: $(echo "$txt" | cut -c1-160))" ;;
+      note "OBSERVATION ($label): the panel carried the task while it ran - $why" ;;
+    *) note "OBSERVATION ($label): the panel did not carry the task while it ran - $why (read: $(echo "$txt" | cut -c1-160))" ;;
   esac
   OBSERVED=$((OBSERVED+1))
   return 0
@@ -672,8 +676,8 @@ fi
 echo
 # A defect outranks a gate that could not look: "the panel did not come back" is a real red even though it
 # also means nothing was counted, and reporting it as NOT REACHED would file a product defect as an instrument.
-if [ "$FAILS" -gt 0 ]; then echo "FAIL: $FAILS check(s) do not hold ($AFTER panel(s) read after a task; $OBSERVED mid-task observation(s) recorded and not gated)"; exit 1; fi
+if [ "$FAILS" -gt 0 ]; then echo "FAIL: $FAILS check(s) do not hold ($AFTER panel(s) read after a task; $OBSERVED mid-task observation(s) recorded and not gated, each saying why in its own line above)"; exit 1; fi
 if [ "$HARNESS" -gt 0 ]; then echo "NOT REACHED: the gate could not look - $HARNESS harness fault(s), so the panel after the task was not measured. This is the instrument, not the panel."; exit 3; fi
 if [ "$AFTER" -eq 0 ]; then echo "NOT REACHED: the panel was never read after a task, so nothing about it was asserted"; exit 3; fi
-echo "PASS: after the task the panel was in front, it was the app's own window, it carried the task it just ran, and that task reported success - at 412 and 360 ($AFTER reads; $OBSERVED mid-task observation(s) recorded, not gated); and a task started outside the panel left the screen alone ($LONE)"
+echo "PASS: after the task the panel was in front, it was the app's own window, it carried the task it just ran, and that task reported success - at 412 and 360 ($AFTER reads; $OBSERVED mid-task observation(s) recorded, not gated, each saying why in its own line above); and a task started outside the panel left the screen alone ($LONE)"
 exit 0

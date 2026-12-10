@@ -18,6 +18,11 @@
 #   control FAIL                                     -> 3  COULD-NOT-RUN: a build known to pass failed, so the
 #                                                          instrument is not trustworthy either way
 #   build PASS, panel assertion not taken (exit 3)   -> 3  COULD-NOT-RUN: one assertion was never measured
+#   both FAIL, same reasons                          -> 0  PASS with preexisting=1: one behaviour, already shipped
+#   both FAIL, different reasons                     -> 1  FAIL with reasons_differ=1: two defects, not one. A
+#                                                          shared exit code is not evidence that the two builds
+#                                                          behave alike, and this build does not publish on this
+#                                                          row until someone says which mode is acceptable
 #   (exit 2 was this pair's old reading of that case; the repo spells could-not-run 3, per
 #    tools/release/gate/README.md, and the panel assertion now says 3 too)
 #
@@ -45,6 +50,39 @@ for SCRIPT in "$GATE_SCRIPT" "$MIDTASK_SCRIPT"; do
 done
 mkdir -p "$OUT/control" "$OUT/build" "$OUT/midtask" "$OUT/midtask-control"
 note() { echo "  $*"; }
+
+# What a leg failed on, as comparable lines. This guard used to compare two exit codes and call a match "same
+# behaviour", which run 48444109051 showed is a claim the run did not measure: the control failed to bring the
+# panel back after a task and could not start one at 360, while the build under test took the screen for a task
+# nothing had started. Both exit 1, different defects. So the reason lines are compared, with the volatile parts
+# stripped: the width label, and the detail after the first colon or dash, which names a window or a file and
+# differs run to run.
+# The lines a leg failed on, verbatim, minus its own summary count: "N check(s) do not hold (...)" counts checks
+# rather than naming a reason, and it differs between two builds that failed for the same reason (0 panels read
+# against 2), so leaving it in would make one defect look like two.
+fail_lines_of() {
+  sed -n 's/^FAIL: //p' "$1" | grep -v '^[0-9][0-9]* check(s) do not hold' || true
+}
+last_line_of() { grep -v '^[[:space:]]*$' "$1" | tail -1 | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
+reasons_of() {
+  local out
+  out=$(fail_lines_of "$1" | sed -e 's/[[:space:]]*([0-9][0-9][0-9])//g' | sed -e 's/[[:space:]]*:.*$//' -e 's/[[:space:]]*-.*$//' | sed -e 's/[[:space:]]*$//' | sort -u)
+  if [ -z "$out" ]; then
+    # A leg can fail without a FAIL line - cut off, or out before its first check. The last line it printed is
+    # what it said on the way out, and a leg with no reason is not the same as a leg that failed for none.
+    out=$(last_line_of "$1")
+  fi
+  printf '%s\n' "$out"
+}
+# Printed, not just counted: a reader of a red row needs what each build actually said, and a leg that failed
+# without a FAIL line has to show the words it left instead of an empty list.
+print_fails() {
+  if [ -n "$(fail_lines_of "$1")" ]; then
+    fail_lines_of "$1" | sed "s/^/$2/"
+  else
+    echo "${2}no FAIL line; the last thing it printed was: $(last_line_of "$1")"
+  fi
+}
 
 # The rules that decide what this gate asserts are proven before they judge a build. A gate whose own
 # classifier is broken cannot say anything about LUCID, and its failure is the instrument's, not the
@@ -81,8 +119,8 @@ echo "== the panel mid-task, with the control build installed"
 # 48441840945 (10 December) failed "the panel took the screen for a task it did not start" on the build
 # under test with no control beside it, so that red was evidence about neither build. Whoever reads this
 # row now reads two exits.
-OUT="$OUT/midtask-control" bash "$MIDTASK_SCRIPT"
-MIDCTL_EXIT=$?
+OUT="$OUT/midtask-control" bash "$MIDTASK_SCRIPT" 2>&1 | tee "$OUT/midtask-control.log"
+MIDCTL_EXIT=${PIPESTATUS[0]}
 echo "  panel mid-task (control) exit: $MIDCTL_EXIT"
 
 echo
@@ -105,8 +143,8 @@ esac
 
 echo
 echo "== the panel mid-task, with the build under test installed"
-OUT="$OUT/midtask" bash "$MIDTASK_SCRIPT"
-MID_EXIT=$?
+OUT="$OUT/midtask" bash "$MIDTASK_SCRIPT" 2>&1 | tee "$OUT/midtask.log"
+MID_EXIT=${PIPESTATUS[0]}
 echo "  panel mid-task exit: $MID_EXIT"
 # Two exits, one row. A row measured on the build under test alone cannot say whether the build
 # regressed: the same behaviour may be what the control does too, and the control is a build that has
@@ -124,8 +162,24 @@ case "$MID_EXIT:$MIDCTL_EXIT" in
   *:0) echo
        echo "FAIL: the panel assertion passes on the control (exit 0) and fails on the build under test (exit $MID_EXIT). That is a regression in this build, and it is the shape this row exists for. Exit 1."
        exit 1 ;;
-  *)   note "PRE-EXISTING ON BOTH BUILDS: the panel assertion fails on the control (exit $MIDCTL_EXIT) and on the build under test (exit $MID_EXIT). Same behaviour on a build that has already shipped, so this is not a regression in the build under test - it is a behaviour both builds share, it is a finding in its own right, and it is named here rather than dropped."
-       PREEXISTING=1 ;;
+  *)
+    CTL_REASONS=$(reasons_of "$OUT/midtask-control.log")
+    BLD_REASONS=$(reasons_of "$OUT/midtask.log")
+    if [ "$CTL_REASONS" = "$BLD_REASONS" ]; then
+      note "PRE-EXISTING ON BOTH BUILDS: the panel assertion fails on the control (exit $MIDCTL_EXIT) and on the build under test (exit $MID_EXIT), on the same reasons. Same behaviour on a build that has already shipped, so this is not a regression in the build under test - it is a behaviour both builds share, it is a finding in its own right, and it is named here rather than dropped."
+      print_fails "$OUT/midtask-control.log" "    shared reason: "
+      PREEXISTING=1
+      REASONS_DIFFER=0
+    else
+      echo
+      echo "FAIL: REASONS DIFFER: both builds fail the panel assertion, and not on the same failure. A shared exit code is not evidence that the two builds behave alike, so this is not called pre-existing."
+      echo "  control ($MIDCTL_EXIT) failed on:"
+      print_fails "$OUT/midtask-control.log" "    - "
+      echo "  build under test ($MID_EXIT) failed on:"
+      print_fails "$OUT/midtask.log" "    - "
+      echo "  At least one of these is a failure mode the shipped build does not have, which is what this row exists to notice. reasons_differ=1: the build does not publish on this row until someone has said which failure mode is acceptable, and until then neither 'pre-existing' nor 'not a regression' is a sentence this run supports. Exit 1."
+      exit 1
+    fi ;;
 esac
 
 echo
@@ -133,8 +187,8 @@ echo
 # case that set nothing print a clean PASS, and this is the flag that says whether the row above was
 # already red on a build that shipped.
 if [ "$PREEXISTING" = 1 ]; then
-  echo "PASS: the control build and the build under test both passed, and the panel assertion was measured on both - with the row above pre-existing on both builds, not a regression. preexisting=1 Exit 0."
+  echo "PASS: the control build and the build under test both passed, and the panel assertion was measured on both - with the row above pre-existing on both builds on the same reasons, not a regression. preexisting=1 reasons_differ=0 Exit 0."
 else
-  echo "PASS: the control build and the build under test both passed, and the panel assertion was measured on both. preexisting=0 Exit 0."
+  echo "PASS: the control build and the build under test both passed, and the panel assertion was measured on both. preexisting=0 reasons_differ=0 Exit 0."
 fi
 exit 0
