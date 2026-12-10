@@ -55,6 +55,8 @@ const BRANDS = new Set([
 // orthography: Hawaiian and Samoan write the okina as U+02BB, and the old range flagged every
 // Hawaiian answer as a phonetic transcription.
 const IPA = /[\u0250-\u02AF\u1D00-\u1D7F]/;
+// Languages whose alphabet contains a letter from the IPA range: schwa is a vowel in Azerbaijani.
+const ORTHOGRAPHY_SCHWA = new Set(["az"]);
 const BRACKETED_PHONETIC = /[[/][^\]/]{1,80}[\u02C8\u02CC\u0259\u0283\u0292\u03B8\u00F0\u014B\u00E6\u0251\u0254\u025B\u026A\u028A\u028C\u025C\u02D0][^\]/]{0,80}[\]/]/;
 
 /* Letters of a script that is not the target's. Every script check above only asks whether the answer
@@ -76,7 +78,11 @@ function guard(input, source, target, out) {
   const t = (out == null ? "" : String(out)).trim();
   if (!t) return "empty";
   if (target !== source && t.toLowerCase() === input.trim().toLowerCase()) return "identical";
-  if (IPA.test(t)) return "ipa";
+  // The IPA range overlaps letters that are ordinary orthography: schwa (U+0259) is how Azerbaijani
+  // writes its own vowel, so "xəbərdarlıqlar" was refused as a phonetic transcription. For a language
+  // whose alphabet uses a character in this range, that character alone is not evidence of IPA.
+  const ipaEvidence = IPA.test(t.replace(/ə/g, (m) => (ORTHOGRAPHY_SCHWA.has(String(target).split("-")[0]) ? "" : m)));
+  if (ipaEvidence) return "ipa";
   if (BRACKETED_PHONETIC.test(t)) return "phonetic";
   const visible = t.replace(/\s/g, "");
   const letters = (t.match(/[\p{L}\p{N}]/gu) || []).length;
@@ -87,7 +93,10 @@ function guard(input, source, target, out) {
   if (!SCRIPTS[target] && visible && letters / visible.length < 0.4) return "mostly_punctuation";
   if (t.split("\n").filter((l) => l.trim()).length > 3) return "multiline";
   if ((t.match(/[;,]/g) || []).length >= 4) return "synonym_list";
-  const script = SCRIPTS[target];
+  // A region-tagged code asks for the same script as its language: zh-CN and zh-TW are Han, sr-RS is
+  // Cyrillic. Looking up only the full tag left script undefined, and the foreign-script check then read
+  // the target's own script as foreign - which is how a correct Chinese answer was refused as mixed_script.
+  const script = SCRIPTS[target] || SCRIPTS[String(target).split("-")[0]];
   if (script && !script.test(t)) return "wrong_script";
   if (foreignScript(script, t, input)) return "mixed_script";
   // A value that carries English words straight out of the input was not translated: "Save 変更" and
@@ -116,7 +125,7 @@ async function digest(key) {
 
 // The guard version is part of the key: a stricter guard has to be able to replace answers that
 // were cached under a looser one, otherwise tightening the rules changes nothing for a month.
-const GUARD_VERSION = "v7-ku-latin";
+const GUARD_VERSION = "v9-orthography-schwa";
 
 function shortHash(str) {
   let h1 = 0x811c9dc5, h2 = 0x01000193;

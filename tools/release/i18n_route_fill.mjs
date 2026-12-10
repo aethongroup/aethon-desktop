@@ -26,23 +26,40 @@ const only = (process.env.ONLY_LOCALES || '').split(',').filter(Boolean);
 // route carries context and is the only one that works for the eighteen codes m2m100 has no vocabulary
 // for, but it invents plausible words for the languages it does not know. The plain /translate route is
 // the one that has been filling the mainstream locales all along. `--locales` overrides the eighteen.
-const opt = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
-const route = opt('route', 'instruct');
-const list = (opt('locales', '') || '').split(',').filter(Boolean);
+// No option has a silent default: a run that was not told what to do says what it is doing instead of
+// doing something plausible. --route is required; --locales and --key print which branch they took.
+const opt = (k) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : undefined; };
+const route = opt('route');
+if (route !== 'instruct' && route !== 'translate') {
+  console.error('FAIL: --route instruct|translate is required; nothing was run');
+  process.exit(2);
+}
+const localesArg = opt('locales');
+const list = (localesArg || '').split(',').filter(Boolean);
+if (!localesArg) console.log('no --locales: running the eighteen route-only codes');
+const onlyKey = opt('key');
+if (!onlyKey) console.log('no --key: every cell still identical to its English key is a target');
 // A one-character key is a unit or a format token, not a word: m2m100 reads "m" as an abbreviation and
 // answers "M oor" for Afrikaans and "M M" for Czech. Those cells are left English and counted as English
 // rather than filled with a plausible wrong word. A short key that comes back as a stretched phrase is
 // refused for the same reason. Keys the route has already refused once are skipped by --skip-file so a
 // second pass does not re-ask the same hundred questions.
-const skipFile = opt('skip-file', '');
-const skip = new Set(skipFile && fs.existsSync(skipFile) ? JSON.parse(fs.readFileSync(skipFile, 'utf8')) : []);
+// A single key can be filled across every pack without dragging the rest of a half-translated pack
+// through the route: --key asks for exactly that one source string.
+const skipFile = opt('skip-file');
+if (skipFile && !fs.existsSync(skipFile)) {
+  console.error(`FAIL: --skip-file ${skipFile} does not exist; nothing was run`);
+  process.exit(2);
+}
+if (!skipFile) console.log('no --skip-file: every key the route refuses is asked again this run');
+const skip = new Set(skipFile ? JSON.parse(fs.readFileSync(skipFile, 'utf8')) : []);
 const refuses = (k, out) => k.length < 2 || !/[A-Za-z]/.test(k) || (k.length <= 3 && out.length > Math.max(6, k.length * 3));
 for (const code of (list.length ? list : codes)) {
   if (only.length && !only.includes(code)) continue;
   const p = `${dir}/${code}.${kind}`;
   const pack = load(p);
   if (!pack) continue;
-  const keys = Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v === k && !skip.has(k)).map(([k]) => k);
+  const keys = Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v === k && !skip.has(k) && (!onlyKey || k === onlyKey)).map(([k]) => k);
   if (!keys.length) continue;
   let text = fs.readFileSync(p, 'utf8');
   let filled = 0; const slp = []; const kept = [];
