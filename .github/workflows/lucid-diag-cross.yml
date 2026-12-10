@@ -112,7 +112,15 @@ jobs:
           }
           Write-Host "COUNT: $installed of $n installed"
           if ($crashed.Count -gt 0) { Write-Host "FAILURES: $($crashed -join '; ')" }
-          Write-Host "CROSS: EON app in LUCID script shape. A count here says which half the crash belongs to."
+          # A zero is a result, not a pass. This step used to print "COUNT: 0 of 8" and exit 0, so every
+          # arm could come back silently zero under a green run. The count is the measurement; the exit
+          # code says whether it measured what this arm claims.
+          if ($installed -eq $n) {
+            Write-Host "RESULT: PASS - $installed of $n installed"
+            exit 0
+          }
+          Write-Host "RESULT: FAIL - $installed of $n installed, $($crashed.Count) did not"
+          exit 1
 
       - name: Delete the throwaway
         if: always()
