@@ -389,10 +389,22 @@ if [ "$RELAUNCH_OK" = 1 ] && [ "$BACK_RC" = 0 ]; then
   # the strength of one read taken too early. Same rule as every other row here: retry, print every read,
   # and only call it a failed control when repeated attempts across a few seconds all say the app is there.
   CTRL=0
+  # HOME was the control until run 48508444522, where three attempts all read the app still in front: on
+  # this image HOME does not reliably put anything else up, so the control could not demonstrate the red
+  # it exists to demonstrate. Settings is on every Android image and can be started by name, so the first
+  # attempt opens Settings and HOME stays as the fallback. Whichever put something else in front is
+  # printed, because the control's value is that it names what it did.
   for attempt in 1 2 3; do
-    echo "  control: attempt $attempt - pressing HOME and reading the window list"
-    adb shell input keyevent KEYCODE_HOME; sleep 4
-    left_app "control-launcher-$attempt" 4; CTRL=$?
+    if [ "$attempt" = 1 ]; then
+      echo "  control: attempt $attempt - opening Settings and reading the window list"
+      adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1 \
+        || adb shell am start -n com.android.settings/.Settings >/dev/null 2>&1 || true
+    else
+      echo "  control: attempt $attempt - pressing HOME and reading the window list"
+      adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+    fi
+    sleep 4
+    left_app "control-other-app-$attempt" 4; CTRL=$?
     [ "$CTRL" = 1 ] && break
     adb shell am start -n "$ACT" >/dev/null 2>&1 || true; sleep 3
   done
