@@ -61,6 +61,54 @@ overlay_frame() { windows_dump; python3 "$HERE/window.py" "$EV/windows.txt" "$PK
 screen_size() { adb shell wm size 2>/dev/null | grep -oE '[0-9]+x[0-9]+' | tail -1; }
 status_bar_height() { adb shell dumpsys window 2>/dev/null | grep -m1 -oE 'mStableInsets=Rect\([^)]*\)' | head -1; }
 
+# A pixel reading is a number or it is nothing. Every reader in this gate goes through these two, so a
+# warning on stderr or a region with no pixels in it can never be read as a zero: on 2026-12-10 a Pillow
+# deprecation line became "0 distinct colour(s), so it reads as blank" and was reported as a product
+# failure. Returns 3 when nothing was read, and the caller says COULD-NOT-RUN.
+px_colors() {
+  PX_NOTE=$(python3 "$HERE/pixels.py" colors "$@" 2>/dev/null); local rc=$?
+  PX_N=$(printf '%s' "$PX_NOTE" | grep -oE '^[0-9]+' || true)
+  if [ "$rc" = "3" ] || [ -z "${PX_N:-}" ]; then return 3; fi
+  return 0
+}
+px_diff() {
+  PX_NOTE=$(python3 "$HERE/pixels.py" diff "$@" 2>/dev/null); local rc=$?
+  PX_N=$(printf '%s' "$PX_NOTE" | grep -oE '^[0-9]+' || true)
+  if [ "$rc" = "3" ] || [ -z "${PX_N:-}" ]; then return 3; fi
+  return 0
+}
+
+# ---- can these captures see an overlay at all? ------------------------------------------------
+# Every frame in run 48571080722 that was supposed to show the island's pill shows none, while the
+# overlay window reported 0 0 1080 1920. Two explanations and they lead opposite ways: the app draws
+# nothing, or these captures cannot see an overlay. So a known system overlay is drawn (pointer
+# location), captured the same way, and compared with the same reader. If it does not appear, the
+# capture is the fault and every pixel row about the pill is unmeasured rather than failed.
+overlay_capture_control() {
+  shot ctl-settings >/dev/null
+  adb shell settings put system pointer_location 1 >/dev/null 2>&1
+  adb shell input tap 540 900 >/dev/null 2>&1
+  sleep 2
+  shot ctl-pointer >/dev/null
+  adb shell settings put system pointer_location 0 >/dev/null 2>&1
+  if ! px_diff "$EV/ctl-settings.png" "$EV/ctl-pointer.png" 0 0 1080 300; then
+    echo "  overlay control: the two frames were not compared (${PX_NOTE:-no answer})"
+    return 3
+  fi
+  echo "  overlay control: the pointer overlay changed $PX_NOTE in the top 300px"
+  [ "${PX_N:-0}" -ge 200 ] || return 3
+  return 0
+}
+
+# What the window service and the compositor say about the overlay, with no pixels involved: a window
+# with no surface, or a layer with no buffer, is an answer about whether anything is drawn.
+pill_window_state() {
+  windows_dump
+  awk -v pkg="$PKG" 'BEGIN{RS="Window #"} $0 ~ pkg {print "Window #" $0; exit}' "$EV/windows.txt" \
+    | grep -aE "isVisible|mHasSurface|mViewVisibility|mSurface=|alpha|mFrame=" | head -8 | sed 's/^/    /'
+  adb shell dumpsys SurfaceFlinger --list 2>/dev/null | grep -ai -e "$PKG" | head -4 | sed 's/^/    layer: /'
+}
+
 echo "=== device: $(adb shell getprop ro.build.version.sdk | tr -d '\r') (API), $(adb shell getprop ro.product.cpu.abi | tr -d '\r'), $(screen_size)"
 echo "=== apk: $APK $(stat -c%s "$APK" 2>/dev/null || echo '?') bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
 echo "=== image: $(adb shell getprop ro.build.fingerprint | tr -d '\r')"
@@ -191,6 +239,12 @@ fi
 # ---------------------------------------------------------------- row 4: the pill over another app
 echo; echo "== row 4: the pill draws over another app"
 adb shell appops set "$PKG" SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1
+# The baseline first: the same screen with no overlay on it. Without it "the pill is drawn" is a claim
+# about a rectangle; with it the pill's own pixels are the difference between two frames of the same
+# screen, and a pass that says something is visible has read something.
+adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1
+sleep 3
+shot 4-settings-alone
 adb shell am start -n "$ACT" >/dev/null 2>&1
 sleep 2
 dump_ui
@@ -208,8 +262,27 @@ case "$frame" in
     info "overlay frame l=$L t=$T r=$R b=$B (${W}x${H}); screen $(screen_size)"
     SB=$(adb shell dumpsys window 2>/dev/null | grep -m1 -oE 'statusBars frame=\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | grep -oE '\[[0-9]+,[0-9]+\]' | tail -1 | tr -d '[]' | cut -d, -f2)
     SB=${SB:-0}
-    if [ "$T" -ge "$SB" ] && [ "$W" -gt 0 ] && [ "$H" -gt 0 ] && [ "$B" -le "$(screen_size | cut -dx -f2)" ]; then
-      pass 4 "the pill sits at t=$T with the status bar ending at $SB, ${W}x${H}, over Settings"
+    info "what the window service and the compositor say about the overlay, with no pixels involved:"
+    pill_window_state
+    # A pass that says something is visible on screen has to read pixels. The rectangle proves a window
+    # exists, not that anything is drawn in it: on 2026-12-10 every frame that claimed a pill showed none
+    # and this row passed on the rectangle alone.
+    # The two frames have to be the same page for the difference between them to be the pill. Measured
+    # on this run's own frames: two Settings frames of different pages differ by 4,533 pixels in the top
+    # band, and two of the same page differ by 536 (the clock). A threshold alone cannot tell a pill from
+    # a page change, so the page is checked first and the pill band is read only when it is the same page.
+    if ! overlay_capture_control; then
+      cnr 4 "these captures cannot see a known system overlay on this image, so whether the pill is drawn was not measured (window ${W}x${H} at $T)"
+    elif ! px_diff "$EV/4-settings-alone.png" "$EV/4-over-settings.png" 0 800 1080 600; then
+      cnr 4 "the two frames were not compared (${PX_NOTE:-no answer}), so whether the pill is drawn was not measured"
+    elif [ "${PX_N:-0}" -ge 32400 ]; then
+      cnr 4 "the page behind the overlay changed between the two frames (${PX_NOTE} of the lower band), so the pill's own pixels cannot be isolated"
+    elif ! px_diff "$EV/4-settings-alone.png" "$EV/4-over-settings.png" 0 0 1080 300; then
+      cnr 4 "the pill band was not read (${PX_NOTE:-no answer}), so whether the pill is drawn was not measured"
+    elif [ "${PX_N:-0}" -lt 2000 ]; then
+      fail 4 "the overlay window is ${W}x${H} at $T but the top 300px of the same screen changed by only ${PX_N:-0} pixel(s) when it went up: nothing visible is drawn in the pill"
+    elif [ "$T" -ge "$SB" ] && [ "$W" -gt 0 ] && [ "$H" -gt 0 ] && [ "$B" -le "$(screen_size | cut -dx -f2)" ]; then
+      pass 4 "the pill sits at t=$T with the status bar ending at $SB, ${W}x${H}, over Settings, and it changed ${PX_N} pixel(s) of the top band of the same screen when it appeared"
     else
       fail 4 "the pill's frame l=$L t=$T r=$R b=$B is not below the status bar (ends $SB) or is off-screen"
     fi
@@ -404,19 +477,23 @@ case "$frame" in
   [0-9]*" "[0-9]*)
     set -- $frame
     shot 9-idle-pill
-    # The reading is a number or it is nothing. An answer that does not start with a number is not zero
-    # colours - it is a reading that did not happen, and on 2026-12-10 a Pillow deprecation warning on
-    # stderr was read as "0 distinct colour(s), so it reads as blank" and reported as a product failure.
-    colors_note=$(python3 "$HERE/pixels.py" colors "$EV/9-idle-pill.png" "$1" "$2" "$5" "$6" 2>/dev/null)
-    rc=$?
-    info "pill region ${5}x${6} at $1,$2: $colors_note (exit $rc)"
-    n=$(printf '%s' "$colors_note" | grep -oE '^[0-9]+' || true)
-    if [ "$rc" = "3" ] || [ -z "${n:-}" ]; then
-      cnr 9 "the pill region was not read (${colors_note:-no output from the pixel reader}), so a blank pill was not measured"
-    elif [ "${n:-0}" -ge 3 ]; then
-      pass 9 "the idle pill is drawn, not blank ($colors_note)"
+    info "what the window service and the compositor say about the overlay, with no pixels involved:"
+    pill_window_state
+    # The overlay window is the whole screen here, so counting colours inside its rectangle counts the
+    # Settings page behind it. The pill's own pixels are the difference against row 4's baseline frame,
+    # which is the same screen with no overlay on it.
+    if [ ! -s "$EV/4-settings-alone.png" ]; then
+      cnr 9 "there is no baseline frame of this screen without the overlay, so the idle pill's own pixels cannot be separated from the page behind it"
+    elif ! px_diff "$EV/4-settings-alone.png" "$EV/9-idle-pill.png" 0 800 1080 600; then
+      cnr 9 "the two frames were not compared (${PX_NOTE:-no answer}), so a blank pill was not measured"
+    elif [ "${PX_N:-0}" -ge 32400 ]; then
+      cnr 9 "the page behind the overlay is not the same page as the baseline (${PX_NOTE} of the lower band), so the idle pill's pixels cannot be isolated"
+    elif ! px_diff "$EV/4-settings-alone.png" "$EV/9-idle-pill.png" 0 0 1080 300; then
+      cnr 9 "the pill band was not read (${PX_NOTE:-no answer}), so a blank pill was not measured"
+    elif [ "${PX_N:-0}" -lt 2000 ]; then
+      fail 9 "the idle pill changed only ${PX_N:-0} pixel(s) of the top band against the same screen with no overlay: it draws nothing"
     else
-      fail 9 "the idle pill region has only ${n} distinct colour(s) of ${5}x${6}, so it reads as blank"
+      pass 9 "the idle pill is drawn, not blank: it changed $PX_NOTE of the top band against the same screen with no overlay"
     fi
     ;;
   *) cnr 9 "there was no overlay window to capture for the idle pill";;
