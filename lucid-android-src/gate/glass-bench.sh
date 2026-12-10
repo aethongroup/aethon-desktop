@@ -15,6 +15,42 @@ PANELS="${2:-4}"
 
 mkdir -p ev
 
+# A run is measured only if it said so and left something behind. Three different answers, kept apart:
+# 0 measured, 2 the bench's own NOT MEASURED, anything else a failure of the bench, and an exit 0 with no
+# parseable json is not a measurement either.
+judge_run() { # n rc jsonfile errfile
+  local n="$1" r="$2" f="$3" e="$4"
+  if [ "$r" -ne 0 ]; then
+    if [ "$r" -eq 2 ]; then
+      echo "COULD-NOT-RUN: bench run $n exited 2 - the bench itself says NOT MEASURED, so there is no number to read"
+    else
+      echo "COULD-NOT-RUN: bench run $n exited $r: $(head -c 300 "$e" 2>/dev/null | tr '\n' ' ')"
+    fi
+    return 1
+  fi
+  if [ ! -s "$f" ]; then
+    echo "COULD-NOT-RUN: bench run $n exited 0 and wrote no json, so its number was never produced"
+    return 1
+  fi
+  python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$f" 2>/dev/null \
+    || { echo "COULD-NOT-RUN: bench run $n wrote a json that does not parse, so its number was never produced"; return 1; }
+  return 0
+}
+
+
+if [ "${1:-}" = "--selftest" ]; then
+  rc=0; T=$(mktemp -d)
+  printf '{"fps": 58.1}' > "$T/good.json"; : > "$T/empty.json"; printf 'not json' > "$T/bad.json"; printf 'boom\n' > "$T/err.txt"
+  judge_run 1 0 "$T/good.json" "$T/err.txt" >/dev/null || { echo "SELFTEST FAIL: a run that exited 0 with a good json was not counted as measured"; rc=1; }
+  judge_run 1 2 "$T/good.json" "$T/err.txt" >/dev/null && { echo "SELFTEST FAIL: a bench that said NOT MEASURED was counted as a measurement"; rc=1; }
+  judge_run 1 1 "$T/good.json" "$T/err.txt" >/dev/null && { echo "SELFTEST FAIL: a failed run with a json was counted as a measurement"; rc=1; }
+  judge_run 1 0 "$T/empty.json" "$T/err.txt" >/dev/null && { echo "SELFTEST FAIL: an exit 0 with an empty json was counted as a measurement"; rc=1; }
+  judge_run 1 0 "$T/bad.json" "$T/err.txt" >/dev/null && { echo "SELFTEST FAIL: a json that does not parse was counted as a measurement"; rc=1; }
+  rm -rf "$T"
+  [ "$rc" -eq 0 ] && echo "SELFTEST PASS: measured, NOT MEASURED, failed and empty-json are four different answers"
+  exit "$rc"
+fi
+
 adb install -r LUCID.apk || { echo "FAIL: LUCID.apk did not install, so nothing was measured"; exit 1; }
 adb logcat -c || true
 adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1 || true
@@ -59,12 +95,17 @@ run() {  # run <number>
   cat "ev/bench-$1.json" 2>/dev/null || true
   echo "--- run $1 stderr"
   cat "ev/bench-$1.err" 2>/dev/null || true
-  return 0
+  # The run's own exit status is part of its result. This returned 0 unconditionally, so both runs could
+  # fail, both json files could be empty, and the script still exited 0 with a green - a measurement that
+  # could not fail. The status is handed to the judge below instead of being discarded here.
+  return "$RC"
 }
 
 run 1
+RUN1_RC=$?
 sleep 5
 run 2
+RUN2_RC=$?
 
 adb exec-out screencap -p > ev/3-after.png || true
 adb logcat -d > ev/logcat.txt || true
@@ -73,4 +114,13 @@ echo "--- the two runs, side by side"
 for f in ev/bench-1.json ev/bench-2.json; do
   echo "$f: $(head -c 400 "$f" 2>/dev/null)"
 done
+
+unmeasured=0
+judge_run 1 "${RUN1_RC:-missing}" ev/bench-1.json ev/bench-1.err || unmeasured=1
+judge_run 2 "${RUN2_RC:-missing}" ev/bench-2.json ev/bench-2.err || unmeasured=1
+if [ "$unmeasured" -ne 0 ]; then
+  echo "NOT MEASURED: at least one bench run did not produce a number, so this run is not evidence about the glass."
+  exit 3
+fi
+echo "MEASURED: both bench runs exited 0 and wrote a parseable json"
 exit 0
