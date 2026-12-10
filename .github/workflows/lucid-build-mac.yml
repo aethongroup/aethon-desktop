@@ -226,7 +226,9 @@ jobs:
           # A gate must never validate one build and ship another: if this release already carries a
           # .dmg, it is from an earlier attempt and may already have been downloaded and tested.
           node tools/release/guard-release-assets.mjs --repo aethongroup/aethon-desktop --tag "$TAG" *.dmg *.dmg.sha256
-          gh release upload "$TAG" *.dmg *.dmg.sha256 --repo aethongroup/aethon-desktop --clobber
+          # Through the shared publisher: a published release's assets are immutable, so a file whose
+          # bytes changed is a new version, not a replacement under an existing tag.
+          bash tools/release/publish-release-asset.sh "$TAG" *.dmg *.dmg.sha256
       - name: The live site must report the build this app carries
         shell: bash
         run: |

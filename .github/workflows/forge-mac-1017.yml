@@ -166,7 +166,9 @@ jobs:
           cat FORGE-macOS.sha256
           gh release view forge-mac-v1.0.18 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create forge-mac-v1.0.18 --repo "$GITHUB_REPOSITORY" --title "FORGE macOS 1.0.18" --notes "FORGE for macOS, Apple silicon and Intel, carrying the live DATUM web app. The window draws its own three dots - red, yellow, green, close first - and shows no glyph on them in any state. The updater asks aethon-dl. Not notarized, so macOS may ask you to right-click and choose Open the first time."
-          gh release upload forge-mac-v1.0.18 --repo "$GITHUB_REPOSITORY" work/dist/*.dmg FORGE-macOS.sha256 --clobber
+          # Through the shared publisher: a published release's assets are immutable. The tag is a literal
+          # here, which is its own problem for another dispatch.
+          bash tools/release/publish-release-asset.sh forge-mac-v1.0.18 work/dist/*.dmg FORGE-macOS.sha256
           gh release view forge-mac-v1.0.18 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "asset \(.name) \(.size)"'
       - name: Ask the download feed to rebuild, and wait for it
         shell: bash

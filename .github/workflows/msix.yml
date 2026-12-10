@@ -58,4 +58,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ inputs.tag }}" out/*.appx --repo ${{ github.repository }} --title "Store packages ${{ inputs.tag }}" --notes "MSIX/appx packages for Microsoft Store submission." --prerelease || gh release upload "${{ inputs.tag }}" out/*.appx --clobber --repo ${{ github.repository }}
+          gh release create "${{ inputs.tag }}" out/*.appx --repo ${{ github.repository }} --title "Store packages ${{ inputs.tag }}" --notes "MSIX/appx packages for Microsoft Store submission." --prerelease || bash tools/release/publish-release-asset.sh "${{ inputs.tag }}" out/*.appx

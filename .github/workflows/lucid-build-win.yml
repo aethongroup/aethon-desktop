@@ -77,7 +77,9 @@ jobs:
           B=$(basename "$EXE")
           H=$(sha256sum "$EXE" | cut -d' ' -f1)
           printf '%s  %s\n' "$H" "$B" > "/tmp/pubexe/$B.sha256"
-          gh release upload "$TAG" "/tmp/pubexe/$B.sha256" --repo aethongroup/aethon-desktop --clobber
+          # Through the shared publisher: a published release's assets are immutable, so a file whose
+          # bytes changed is a new version, not a replacement under an existing tag.
+          bash tools/release/publish-release-asset.sh "$TAG" "/tmp/pubexe/$B.sha256"
           gh release download "$TAG" --repo aethongroup/aethon-desktop --pattern '*.sha256' --dir /tmp/pubsha --clobber
           GOT=$(cat "/tmp/pubsha/$B.sha256")
           echo "published sidecar: $GOT"

@@ -134,7 +134,9 @@ jobs:
           gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
             gh release create "$TAG" --repo ${{ github.repository }} --title "PRISM web $B" \
               --notes "PRISM web build $B, the build the live site serves. Published by the deploy chain; this is the release the download router reads for prism/web."
-          gh release upload "$TAG" "$ZIP" /tmp/SHA256SUMS.txt --repo ${{ github.repository }} --clobber
+          # Through the shared publisher: a published release's assets are immutable, so a file whose bytes
+          # changed is a new version, not a replacement under an existing tag.
+          bash tools/release/publish-release-asset.sh "$TAG" "$ZIP" /tmp/SHA256SUMS.txt
           WANT=$(sha256sum "$ZIP" | cut -d' ' -f1)
           # The route is what a person's download follows, so the route is what gets read: cold, with the
           # edge cache bypassed. A tag page that exists is not a file that downloads.

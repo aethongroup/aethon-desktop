@@ -62,4 +62,11 @@ for f in "$@"; do
   [ "${there#sha256:}" = "$mine" ] || upload+=("$f")
 done
 [ "${#upload[@]}" -gt 0 ] || { echo "publish-asset: every file is already published with these bytes; nothing to do"; exit 0; }
-gh release upload "$tag" "${upload[@]}" --repo "$repo" --clobber
+# --clobber only on a draft. On a published release the upload is issued WITHOUT it, so if the release is
+# published between the check above and this line the API refuses the same-name upload instead of quietly
+# replacing it. A draft keeps --clobber because replacing its own assets is what a draft is for.
+if [ "$draft" = "false" ]; then
+  gh release upload "$tag" "${upload[@]}" --repo "$repo"
+else
+  gh release upload "$tag" "${upload[@]}" --repo "$repo" --clobber
+fi
