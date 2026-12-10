@@ -41,6 +41,22 @@ ratchet: converting one lowers its entry in the same commit, a baseline that shr
 as loudly as a new block, and a block that is gone because what it guarded went away gets a `retired` entry
 saying where that went.
 
+## Where a check sits
+
+A check placed after the step it guards always passes, and a guard with nothing left to see is worse than no
+guard, because it reports green.
+
+ORION's ship guard is the case that named it: the guard that was meant to refuse a dirty tree ran after the
+commit step, and the commit step had already emptied the tree, so the guard had nothing to look at and passed
+every time. The pipeline could not have gone red for the thing the guard was named after, and nobody would
+have found out from the log, because the log said green.
+
+The question to ask of every row, before asking what it reads: what has already happened by the time this
+line runs. A check belongs before the thing it protects, and a check that needs state another step destroys
+belongs before that step or it is decoration. This is the sibling of "a check may not use a failed read as a
+verdict": that one is about a row that reads nothing and calls it a pass, this one about a row that runs too
+late to read anything at all.
+
 ## Dumps and probes
 
 Shared rule 23. `uiautomator dump` waits for idle; put it under a hard timeout, prefer `--compressed`, and
