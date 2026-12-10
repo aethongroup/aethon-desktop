@@ -137,6 +137,9 @@ jobs:
           set -euo pipefail
           live=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
             | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+          # pagination-cap-ok: the run list is newest-first and only the most recent successful run is
+          # read, so the newest page is the whole answer; a second page could only hold older runs, which
+          # are never the newest.
           newest=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=20&status=success" \
             --jq '[.workflow_runs[] | select(.head_branch == "main")] | .[0].head_sha // ""' 2>/dev/null || true)
           echo "live generation: ${live:-an unreadable build.json}; newest successful generation: ${newest:-unknown}"
