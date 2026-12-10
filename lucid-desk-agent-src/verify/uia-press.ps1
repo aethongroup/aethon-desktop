@@ -78,7 +78,13 @@ function Set-Ev($key, $value) {
     $script:evBroken = $true
     $s = '(BUG: this field was passed unparenthesised, so it is not a value)'
   }
-  if ([string]::IsNullOrEmpty($s)) { $s = '(the case ran and produced nothing for this)' }
+  # An empty value is not a value either. The case ran and produced nothing, which means the thing this field
+  # exists to report did not happen, so the row goes red rather than printing a sentence that reads like a
+  # finding.
+  if ([string]::IsNullOrEmpty($s)) {
+    $script:evBroken = $true
+    $s = '(BUG: the case ran and produced nothing for this field)'
+  }
   $script:ev[$key] = $s
 }
 

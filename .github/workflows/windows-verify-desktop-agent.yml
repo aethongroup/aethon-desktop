@@ -113,6 +113,16 @@ jobs:
           pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/test-window-pick.ps1
           pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/test-window-pick.ps1 -FaultPreference
 
+      # The press row's notice is built from call sites inside verify/uia-press.ps1,
+      # and the harness that existed when it broke composed the notice itself, so it
+      # never ran the code that composes it and stayed green while the row printed
+      # "[string]@{...}.pressed". This extracts the row's own call sites and runs them
+      # against a stub, then plants the unparenthesised line and an empty value to
+      # prove it can go red. Pure text and objects: no Windows APIs, no UI Automation.
+      - name: The press row's notice fields (self-test, no Windows APIs)
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/test-uia-press-notice.ps1
+
       # Measured even when the unit tests are red: the tests and the primitives are
       # separate evidence, and a red test must not hide what the machine could say
       # about capture, input, UIA and the clipboard. The job still fails on either.
