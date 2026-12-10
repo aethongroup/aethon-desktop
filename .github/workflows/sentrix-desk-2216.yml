@@ -13,6 +13,10 @@ on:
         description: 'Build and test everything, publish nothing. The publish step prints what it would have published and refuses; the run then checks that no release or tag appeared.'
         type: boolean
         default: false
+      expect_payload_sha:
+        description: 'The commit gate-sentrix-desk-224 must be at. Blank builds whatever the branch is now and says which commit that was; a sha makes the run fail unless it is that commit.'
+        required: false
+        default: ''
 permissions:
   contents: write
 jobs:
@@ -35,8 +39,20 @@ jobs:
         # it at 04:48, so which hook ran could not be answered from the log afterwards. The ref stays the
         # branch, because the point is to build the latest, but the run now says which commit that was.
         run: |
-          echo "payload source: gate-sentrix-desk-224 at $(git rev-parse HEAD)"
+          got=$(git rev-parse HEAD)
+          echo "payload source: gate-sentrix-desk-224 at $got"
           git log -1 --format='%H %ci %s'
+          # The ref is a branch on purpose - the point is to build the latest - so the run has to say
+          # which commit that was, and fail rather than drift when a caller named one.
+          want="${{ inputs.expect_payload_sha }}"
+          if [ -n "$want" ]; then
+            if [ "$got" != "$want" ]; then
+              echo "MISMATCH: gate-sentrix-desk-224 is at $got, this run was asked to build $want"; exit 1
+            fi
+            echo "payload commit asserted: $got"
+          else
+            echo "payload commit not pinned by the caller; this run built $got"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -1056,8 +1072,20 @@ jobs:
         # it at 04:48, so which hook ran could not be answered from the log afterwards. The ref stays the
         # branch, because the point is to build the latest, but the run now says which commit that was.
         run: |
-          echo "payload source: gate-sentrix-desk-224 at $(git rev-parse HEAD)"
+          got=$(git rev-parse HEAD)
+          echo "payload source: gate-sentrix-desk-224 at $got"
           git log -1 --format='%H %ci %s'
+          # The ref is a branch on purpose - the point is to build the latest - so the run has to say
+          # which commit that was, and fail rather than drift when a caller named one.
+          want="${{ inputs.expect_payload_sha }}"
+          if [ -n "$want" ]; then
+            if [ "$got" != "$want" ]; then
+              echo "MISMATCH: gate-sentrix-desk-224 is at $got, this run was asked to build $want"; exit 1
+            fi
+            echo "payload commit asserted: $got"
+          else
+            echo "payload commit not pinned by the caller; this run built $got"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
