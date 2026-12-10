@@ -3,9 +3,10 @@
 # PRISM moved to 1.0.118 at 13:07:34Z on 10 Dec (published, feed serves it); 1.0.116 moved on 4 minutes after
 # this table was written, so the table follows the feed. The 1.0.115 and 1.0.116 frames are kept as findings, not as a set,
 # because a set shot from a build nobody can download is a listing for the wrong app.
-# LUCID moved to 1.10.5 on 10 Dec: 1.10.7 exists only as a draft, the feed serves 1.10.5, and feed-check
-# now stops the run on a table row the feed does not serve rather than warning about it.
+# LUCID stays on 1.10.7: 1.10.7 is the tested build with a payload newer than the site, so the draft was
+# published at 13:26:51Z on 10 Dec rather than moving the table down to the older 1.10.5. feed-check now
+# stops the run on a table row the feed does not serve, which is the class fix; this row is the instance.
 ident|app.sentrix|ident-android-v2.2.25|IDENT-Android-2.2.25.apk|ef71a1562654ed61cce4b3fa81e7bd806286391e8c7719e122f3451ad22b841f
 prism|dev.aethongroup.prism|prism-android-v1.0.118|PRISM-Android-1.0.118-release.apk|d2b5a5ef649ec3278d077a0a761c82856d13fc31d0dfa9e474ecd90f7c5010e9
-lucid|com.aethon.lucid|lucid-android-v1.10.5|LUCID-1.10.5-release.apk|4359ac9915be86aeb8577cbee8244e16f869ad742589452ffbb5b919348026c6
+lucid|com.aethon.lucid|lucid-android-v1.10.7|LUCID-1.10.7-release.apk|4af04c8810aaf8d21bdb4e9d8ff76fcd4d2d01a389510dd9e0792ed8a083a35e
 eon|com.aethon.eon|eon-android-v1.12.14|EON-Android-1.12.14.apk|0f77258a3a3a9ca2590de83fb486ef88eee577bfe35c449769afc604efd221bb
