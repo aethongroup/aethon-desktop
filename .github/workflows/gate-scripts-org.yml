@@ -1,0 +1,38 @@
+name: gate-scripts-org
+
+# The in-repo lint cannot see the copy that matters: aethongroup/datumhq vendored assert-pages-api.sh from a
+# tree where it had no require-binaries prelude, and its deploy blamed the API for a check that never ran.
+# This job runs the same two rules over every repository in the org, nightly and on any change to them.
+#
+# It fails on NEW findings only, against tools/ci/org-gate-scripts-baseline.json. The baseline is a debt
+# list, not an amnesty: a frozen entry whose finding is gone fails the job too, so a copy cannot be fixed and
+# then quietly re-vendored.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+  push:
+    paths:
+      - 'tools/ci/org-gate-scripts.py'
+      - 'tools/ci/org-gate-scripts-baseline.json'
+      - '.github/workflows/gate-scripts-org.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-scripts-org
+  cancel-in-progress: false
+
+jobs:
+  org:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: the rules find the planted fault
+        run: python3 tools/ci/org-gate-scripts.py --self-test
+      - name: scan every repository in the org
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python3 tools/ci/org-gate-scripts.py --baseline tools/ci/org-gate-scripts-baseline.json

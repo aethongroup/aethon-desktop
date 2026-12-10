@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""The same two gate-script rules, over every repository in the org instead of one tree.
+
+tools/ci/lint-shared-gate-scripts.py catches a copy inside this repository. It cannot see the copy that
+matters most: aethongroup/datumhq vendored tools/release/assert-pages-api.sh from 8 Dec, before that script
+grew a require-binaries prelude, so a runner without curl makes its deploy print "DEPLOY FAILED: /api/report
+did not answer as an API" about a deploy that was never tested. A per-repo check would have passed forever.
+
+Two rules, the same two:
+
+  cross-repo-copy     a file in another repository whose name is a shared gate script's. Identical or already
+                      drifted, it is a copy, and the fix is to call the shared file.
+  absent-tool-exit-N  a gate script whose missing-tool branch exits with anything but 3. A missing binary is
+                      could-not-run; exit 1 blames the product and exit 0 claims a pass.
+
+It reads each repository's tree and then only the files it has a reason to read, so a scan is a few dozen
+API calls rather than a clone of the org. A repository it cannot read is COULD-NOT-RUN naming it, never a
+quiet skip: the whole point is that a copy in a repository nobody looked at is invisible.
+
+    GH_TOKEN=... python3 tools/ci/org-gate-scripts.py
+    GH_TOKEN=... python3 tools/ci/org-gate-scripts.py --repo aethongroup/datumhq
+    python3 tools/ci/org-gate-scripts.py --self-test
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+ORG = 'aethongroup'
+CANON = 'aethongroup/aethon-desktop'
+SHARED_DIRS = ('tools/ci/', 'tools/release/', 'gate-common/')
+SHARED_EXT = ('.sh', '.py', '.mjs')
+EXT = SHARED_EXT
+CNR_HELPERS = ('stop', 'not_measured', 'gate_could_not_run', 'could_not_run', 'unmeasured', 'couldnot',
+               'harness_missing')
+GATE_MARKS = ('COULD-NOT-RUN', 'FAIL:', 'GATE:')
+
+
+def gh(*args):
+    out = subprocess.run(['gh', *args], capture_output=True, text=True)
+    if out.returncode != 0:
+        raise RuntimeError(out.stderr.strip() or 'gh failed')
+    return out.stdout
+
+
+class Api:
+    """The real thing: gh for the repo list, one tarball per repository for its files.
+
+    A tree call plus a contents call per file was 100+ requests for this repository alone. One archive per
+    repository is one request, and the files the rules need are all under tools/ or gate-common/.
+    """
+
+    def repos(self):
+        return [r['nameWithOwner'] for r in json.loads(
+            gh('repo', 'list', ORG, '--limit', '200', '--json', 'nameWithOwner'))]
+
+    def files(self, repo):
+        import tarfile
+        import tempfile
+        # The token goes in a curl config file, not argv: a failed curl prints its argv, and that printed a
+        # token into the log the first time this ran.
+        fd, path = tempfile.mkstemp(suffix='.tgz')
+        cfg = path + '.curl'
+        with open(os.open(cfg, os.O_WRONLY | os.O_CREAT, 0o600), 'w') as fh:
+            fh.write('header = "Authorization: token %s"\n' % os.environ['GH_TOKEN'])
+        try:
+            url = 'https://api.github.com/repos/%s/tarball' % repo
+            out_run = subprocess.run(['curl', '-sSfL', '-K', cfg, url, '-o', path], capture_output=True)
+            if out_run.returncode != 0:
+                if gh('api', 'repos/%s' % repo, '--jq', '.size').strip() == '0':
+                    return {}          # an empty repository has no gate scripts; that is a measurement
+                raise RuntimeError('tarball fetch failed (curl %d) for %s' % (out_run.returncode, url))
+            out = {}
+            with tarfile.open(path) as tar:
+                for m in tar.getmembers():
+                    if not m.isfile():
+                        continue
+                    name = m.name.split('/', 1)[-1]
+                    if not name.startswith(('tools/', 'gate-common/')) or not name.endswith(EXT):
+                        continue
+                    out[name] = tar.extractfile(m).read().decode('utf-8', 'replace')
+            return out
+        finally:
+            for f in (path, cfg):
+                if os.path.exists(f):
+                    os.unlink(f)
+
+
+class Fixture:
+    """A fake org, so the rules are proved without a network."""
+
+    def __init__(self, repos):
+        self.data = repos
+
+    def repos(self):
+        return sorted(self.data)
+
+    def files(self, repo):
+        return dict(self.data[repo])
+
+
+def canonical_basenames(tree):
+    out = {}
+    for p in tree:
+        if p.startswith(SHARED_DIRS) and p.endswith(SHARED_EXT):
+            out.setdefault(p.rsplit('/', 1)[-1], p)
+    return out
+
+
+def absent_tool(path, text):
+    """A missing-tool branch that does not end in exit 3, in a script that prints verdicts."""
+    found = []
+    if not path.endswith('.sh') or not any(m in text for m in GATE_MARKS):
+        return found
+    lines = text.split('\n')
+    for n, line in enumerate(lines, 1):
+        s = line.strip().rstrip('\\').strip()
+        if s.startswith('#'):
+            continue
+        if 'require-binaries.sh' in s:
+            continue
+        elif not re.search(r'command -v [^|]*', s):
+            continue
+        if not re.search(r'no\s+\w|not (found|installed)|missing|cannot measure|could not', s, re.I):
+            continue
+        window = ' '.join([s] + [x.strip().rstrip('\\').strip() for x in lines[n:n + 3]])
+        if any(re.search(r'\b%s\b' % h, window) for h in CNR_HELPERS):
+            continue
+        if re.search(r'return\s+(3|"?\$\{?GATE_COULD_NOT_RUN)', window):
+            continue
+        if 'COULD-NOT-RUN' in window:
+            continue
+        ex = re.search(r'exit\s+(\d+)', window)
+        found.append({'repo': None, 'path': path, 'line': n,
+                      'rule': 'absent-tool-no-exit' if ex is None else 'absent-tool-exit-' + ex.group(1),
+                      'text': s[:180]})
+    return found
+
+
+def scan(api, only=None):
+    findings, unreadable, scanned = [], [], 0
+    try:
+        canon = canonical_basenames(api.files(CANON))
+    except Exception as e:
+        raise SystemExit('COULD-NOT-RUN: %s could not be read, so there is no canonical set: %s' % (CANON, e))
+    repos = api.repos() if not only else [only]
+    for repo in repos:
+        try:
+            files = api.files(repo)
+        except Exception as e:
+            unreadable.append('%s: %s' % (repo, e))
+            continue
+        scanned += 1
+        for path, text in sorted(files.items()):
+            base = path.rsplit('/', 1)[-1]
+            if base in canon and repo != CANON:
+                same = text == files.get(canon[base])
+                findings.append({'repo': repo, 'path': path, 'line': 0, 'rule': 'cross-repo-copy',
+                                 'text': '%s %s' % ('identical copy of' if same else 'a copy of', canon[base])})
+            for f in absent_tool(path, text):
+                f['repo'] = repo
+                findings.append(f)
+    return findings, unreadable, scanned
+
+
+def report(findings, unreadable, scanned):
+    for f in findings:
+        print('%-16s %s/%s:%s  %s' % (f['rule'], f['repo'], f['path'], f['line'], f['text']))
+    for u in unreadable:
+        print('COULD-NOT-RUN: %s' % u)
+    print('')
+    print('scanned %d repository(ies): %d finding(s), %d unreadable' % (scanned, len(findings), len(unreadable)))
+    if unreadable:
+        return 3
+    return 1 if findings else 0
+
+
+def self_test():
+    canon_gate = '#!/bin/sh\nbash tools/ci/require-binaries.sh --no-install curl || { echo "FAIL: no curl"; exit 3; }\n'
+    org = {
+        CANON: {'tools/release/assert-pages-api.sh': canon_gate, 'tools/ci/require-binaries.sh': '#!/bin/sh\nexit 3\n'},
+        'aethongroup/clean': {'tools/deploy.sh': '#!/bin/sh\necho "GATE: ok"\n'},
+        'aethongroup/copied': {'tools/release/assert-pages-api.sh': '#!/bin/sh\nset -eu\ncurl "$1"\n'},
+        'aethongroup/exit1': {'tools/gate.sh': '#!/bin/sh\ncommand -v magick >/dev/null || { echo "FAIL: no ImageMagick"; exit 1; }\n'},
+        'aethongroup/exit3': {'tools/gate.sh': '#!/bin/sh\ncommand -v magick >/dev/null || { echo "COULD-NOT-RUN: no ImageMagick"; exit 3; }\n'},
+    }
+    findings, unreadable, scanned = scan(Fixture(org))
+    got = sorted((f['repo'].split('/')[-1], f['rule']) for f in findings)
+    want = [('copied', 'cross-repo-copy'), ('exit1', 'absent-tool-exit-1')]
+    ok = got == want and not unreadable and scanned == len(org)
+    print('  planted org  %s  %s' % (got, 'ok' if ok else 'FAILED (wanted %s)' % want))
+    print('')
+    print('self-test: %s' % ('the copy and the exit 1 are found, and the clean and exit-3 trees are not'
+                             if ok else 'FAILED'))
+    return 0 if ok else 1
+
+
+def key(f):
+    # file plus text, not the line number: an insertion above a frozen finding must not read as a new one.
+    return '%s|%s|%s|%s' % (f['repo'], f['rule'], f['path'], (f['text'] if f['rule'] != 'cross-repo-copy' else ''))
+
+
+def baseline_compare(findings, path, write):
+    keys = {key(f): f for f in findings}
+    if write:
+        with open(path, 'w') as fh:
+            json.dump({'note': 'frozen findings from tools/ci/org-gate-scripts.py; a copy is a finding until '
+                               'the copy is deleted, so an entry here is a debt, not an amnesty',
+                       'findings': sorted(keys)}, fh, indent=1)
+            fh.write('\n')
+        print('baseline written: %d finding(s) to %s' % (len(keys), path))
+        return 0
+    try:
+        frozen = set(json.load(open(path))['findings'])
+    except FileNotFoundError:
+        frozen = set()
+    new = [keys[k] for k in sorted(keys) if k not in frozen]
+    stale = sorted(frozen - set(keys))
+    for n in new:
+        print('NEW   %s' % n)
+    for st in stale:
+        print('STALE %s   (fixed: delete the entry)' % st)
+    print('')
+    print('baseline: %d frozen, %d new, %d stale' % (len(frozen), len(new), len(stale)))
+    if stale:
+        print('RESULT: FAIL - a frozen finding is gone, so the baseline is out of date')
+        return 1
+    if new:
+        print('RESULT: FAIL - %d finding(s) beyond the baseline' % len(new))
+        return 1
+    print('RESULT: PASS - nothing beyond the baseline')
+    return 0
+
+
+def main(argv):
+    if '--self-test' in argv:
+        return self_test()
+    only = None
+    if '--repo' in argv:
+        only = argv[argv.index('--repo') + 1]
+    findings, unreadable, scanned = scan(Api(), only)
+    rc = report(findings, unreadable, scanned)
+    if '--baseline' in argv:
+        path = argv[argv.index('--baseline') + 1]
+        base = baseline_compare(findings, path, '--write' in argv)
+        return rc if rc == 3 else max(rc, base)
+    return rc
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
