@@ -1,0 +1,53 @@
+import fs from 'fs'; import vm from 'vm';
+const codes = "as dv eo eu haw ku ky la mi mt ny rw sm sn te tg tk ug".split(' ');
+const [,, name, dir, kind, budgetMin] = process.argv;
+// Usage: node i18n_route_fill.mjs <PRODUCT> <dir> <json|js> <budget-minutes>
+// Fills only the values that are still identical to their English key, in the eighteen locales the
+// m2m100 vocabulary has no codes for, and writes a per-locale record: what was filled, what was kept
+// English and why, and every short-label result with its back-translation. Run it as a background job
+// with its own log file, not inside a two-minute shell call: the process outlives the shell and will
+// keep writing packs with no record if it is killed without being waited for.
+const deadline = Date.now() + (Number(budgetMin || 8) * 60000);
+const log = { product: name, date: '2026-12-10', route: 'datum-tr /translate-instruct llama-3.3-70b, guard v6', short_label_path: {}, english_kept: {}, filled: {} };
+const load = (p) => {
+  if (!fs.existsSync(p)) return null;
+  if (kind === 'json') { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; } }
+  const ctx = { window: {} }; vm.createContext(ctx);
+  try { vm.runInContext(fs.readFileSync(p, 'utf8'), ctx); } catch (e) { return null; }
+  const T = ctx.window.LUCIDTR || ctx.window.EONTR;
+  const k = Object.keys(T || {})[0];
+  return k ? T[k] : null;
+};
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+for (const code of codes) {
+  const p = `${dir}/${code}.${kind}`;
+  const pack = load(p);
+  if (!pack) continue;
+  const keys = Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v === k).map(([k]) => k);
+  if (!keys.length) continue;
+  let text = fs.readFileSync(p, 'utf8');
+  let filled = 0; const slp = []; const kept = [];
+  for (let i = 0; i < keys.length; i += 10) {
+    if (Date.now() > deadline) { console.log(`STOPPED at budget in ${code} after ${filled} fills`); break; }
+    const batch = keys.slice(i, i + 10);
+    const r = await fetch('https://datum-tr.aethongroup.workers.dev/translate-instruct', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' },
+      body: JSON.stringify({ strings: batch, source: 'en', target: code, model: 'llama', max_tokens: 320, concurrency: 4 }),
+    });
+    const j = await r.json().catch(() => ({}));
+    for (const x of j.results || []) {
+      if (!x.out) { if (x.rejected && x.rejected !== 'model_error') kept.push(x.in); continue; }
+      const re = new RegExp('("' + esc(JSON.stringify(x.in).slice(1, -1)) + '"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"');
+      if (!re.test(text)) { kept.push(x.in); continue; }
+      text = text.replace(re, (_, a) => a + JSON.stringify(x.out));
+      filled++;
+    }
+    for (const s of j.short_label_path || []) slp.push(s);
+  }
+  fs.writeFileSync(p, text);
+  log.filled[code] = filled;
+  log.short_label_path[code] = slp;
+  log.english_kept[code] = kept;
+  console.log(`${code}: filled ${filled}, short-label ${slp.length}, kept English ${kept.length}`);
+}
+fs.writeFileSync(`/tmp/filllog-${name.replace(/\W/g, '')}.json`, JSON.stringify(log, null, 1));
