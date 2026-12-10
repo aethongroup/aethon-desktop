@@ -699,6 +699,12 @@ jobs:
           #   3 it could not be measured (no digest beside the asset, no identity inside it, release
           #     unreadable) - the job carries on and annotates NOT MEASURED with the reason, so a missing
           #     instrument cannot block a release and cannot pass quietly either
+          # The tag is built here, not read from TAG: TAG is assigned inside the Publish step, and a
+          # variable set in an earlier step does not exist in this one. On 1.12.15 it expanded empty, so
+          # the script got no tag, printed its usage line and exited 2 - after the release was already
+          # public, which also skipped the feed rebuild below.
+          TAG="eon-android-v$VERSION"
+          [ -n "$TAG" ] || { echo "FAIL: no tag was built from VERSION, so there is nothing to read back"; exit 1; }
           bash tools/release/provenance-step.sh "$TAG" --sidecar "EON-Android-$VERSION.sha256" --repo "${{ github.repository }}"
       - name: Ask the download feed to rebuild
         shell: bash
