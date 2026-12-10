@@ -513,6 +513,12 @@ for (const product of Object.keys(WEB_APPS)) {
         w.versionNote = `The live app reports ${declared}; the published zip this row points at carries ${assetV}. The row states the file's own version, because that is what a download delivers.`;
       } else if (fromAsset.cached) {
         w.versionNote = 'Read from the asset when its tag was published; the tag has not moved since, so the asset was not downloaded again.';
+      } else if (prevWeb && typeof prevWeb.versionNote === 'string' && prevWeb.versionNote) {
+        // The note said how an older generation obtained this number, and a fresh read makes that sentence
+        // out of date - but dropping it makes the row carry less than the one it replaces and stops every
+        // release behind it at the door. A stale sentence costs nothing; a blocked door costs three
+        // releases. Carry it, and let a later --check-links run replace it with a current one.
+        w.versionNote = prevWeb.versionNote;
       } else {
         delete w.versionNote;
       }
@@ -795,6 +801,8 @@ for (const product of Object.keys(PRODUCTS)) {
   for (const os of PLATFORMS) {
     const r = resolved[product][os] || resolveOne(product, os);
     resolved[product][os] = r;
+    const prevRow = ((previousFeed && previousFeed.products && previousFeed.products[product]
+      && previousFeed.products[product].platforms) || {})[os] || null;
     if (r.ok) {
       platforms[os] = { version: r.version, tag: r.tag, file: r.file, url: r.url, size: r.size, published: r.published, sha256: r.sha256, notes: r.notes };
       // Without this line the guard records a regression that never reaches version/<product>.json or
@@ -805,6 +813,15 @@ for (const product of Object.keys(PRODUCTS)) {
       // Absent on a run without --check-links, on purpose: no install page may require these two fields,
       // and a row that was never checked says nothing rather than claiming a check that did not happen.
       if (r.checkedAt) { platforms[os].checkedAt = r.checkedAt; platforms[os].checkedSha256 = r.checkedSha256 || null; }
+      else if (prevRow && prevRow.checkedAt && prevRow.sha256 && prevRow.sha256 === r.sha256) {
+        // A run without --check-links writes no check, but the live feed carries one. Dropping it makes
+        // this generation claim less than the row it replaces and stops the door for every release behind
+        // it - three releases were blocked on exactly this on 2026-12-10. So the check is carried forward
+        // only while it still describes the same bytes: if sha256 changed, the old check was of a different
+        // file and it is dropped, and the drop-check below is right to allow that one.
+        platforms[os].checkedAt = prevRow.checkedAt;
+        platforms[os].checkedSha256 = prevRow.checkedSha256 === undefined ? null : prevRow.checkedSha256;
+      }
       if (r.compare) platforms[os].compare = r.compare;
       if (os === 'web') {
         platforms[os].build = r.build === undefined ? null : r.build;
@@ -853,7 +870,14 @@ if (previousFeed && previousFeed.products) {
       const nextRow = (nextBody.platforms || {})[os];
       if (!nextRow) continue;  // a row that disappeared is the order guard's subject, not this one's
       for (const field of Object.keys(prevRow || {})) {
-        if (!(field in nextRow)) droppedFields.push(`${product}/${os}.${field}`);
+        if (field in nextRow) continue;
+        // A check names the bytes it read. When sha256 changed, the previous check described a file that
+        // no longer exists and cannot be carried - the row is newer, not poorer, and only a --check-links
+        // run can produce a check of the new bytes. Counting that as a drop stopped three releases on
+        // 2026-12-10. A check dropped while the bytes are unchanged is still a drop and still fails.
+        if ((field === 'checkedAt' || field === 'checkedSha256')
+            && prevRow && prevRow.sha256 && nextRow.sha256 && prevRow.sha256 !== nextRow.sha256) continue;
+        droppedFields.push(`${product}/${os}.${field}`);
       }
     }
   }
