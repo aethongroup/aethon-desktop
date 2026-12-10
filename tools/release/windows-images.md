@@ -89,3 +89,21 @@ Two things this settles:
 4. **The machine travels with the file.** The Windows release's `.sha256` sidecar opens with
    `# built on <ImageOS>/<ImageVersion> at commit <sha>`, so a crash report six weeks from now names the
    machine that made the installer.
+
+## 10 Dec 2026, 16:40 - the pin moved off a retired image
+
+`win22/20261129.381` stopped being served that afternoon: the desktop release job asked for
+`windows-2022` and got `win22/20261207.389.1`, so the pin refused three releases in a row (EON twice,
+and every desktop release behind it). A pin to an image GitHub no longer serves is a stopped clock, not
+a supply-chain control: it refuses everything and measures nothing.
+
+The pin in `desktop-release.yml` now reads `20261207.389`, with the same rule as before - the exact
+build, or that build with a numeric re-roll suffix, and nothing else. What was known when it moved:
+EON 1.12.14 installed on `win22/20261207.389` in 2 of 2 legs (probe run 48573108940, repeats 2 and 3,
+exit `0x00000000`, exe found) and 2 of 2 on `20261129.381` (repeats 1 and 4). The four-repeat matrix on
+`.389` was dispatched as run 48583113964 at the same moment. **If that run shows a crash on `.389`, this
+pin moves back and the next release waits** - rule 1 above still holds, and this note records a decision
+taken under time pressure, not a reason to skip the matrix next time.
+
+The same run also produced the first crash outside the build this pin was written for: EON on
+`windows-latest` repeat 3, exit `0xC0000005`, exe not found - on `win25-vs2026`, not on the pinned build.

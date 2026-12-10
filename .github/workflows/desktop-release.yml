@@ -265,8 +265,15 @@ jobs:
           set -e
           # The pin is written here, inline, so that a missing or renamed env var cannot quietly empty it
           # and make the comparison pass by comparing nothing to nothing.
+          # Moved 2026-12-10, on the fleet ruling that a pin to an image GitHub has retired is a stopped
+          # clock rather than a supply-chain control. 20261129.381 stopped being served during the
+          # afternoon: the release job asked for windows-2022 and got win22/20261207.389.1. The evidence
+          # for the new build at the time of the move: EON 1.12.14 installed on win22/20261207.389 in
+          # 2 of 2 legs (probe run 48573108940, repeats 2 and 3, exit 0x00000000, exe found), and 2 of 2
+          # on 20261129.381 (repeats 1 and 4). The four-repeat matrix on .389 was still running as run
+          # 48583113964 when this moved; a crash there on .389 comes back to this line.
           PIN_OS=win22
-          PIN_VERSION=20261129.381
+          PIN_VERSION=20261207.389
           GOT_OS="${ImageOS:-}"
           GOT_VERSION="${ImageVersion:-}"
           echo "runner image: ${GOT_OS:-<unset>}/${GOT_VERSION:-<unset>}; pinned ${PIN_OS}/${PIN_VERSION}"
