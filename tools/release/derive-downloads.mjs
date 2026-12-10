@@ -209,6 +209,13 @@ const OS_LABEL = {
 };
 const PAGE_PLATFORMS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android', 'web'];
 
+// Our dmgs are unsigned, and macOS blocks the first launch of an unsigned app with a dialog that says it
+// is damaged or cannot be verified. Someone who has never seen that dialog concludes the download is
+// broken and stops, so the instruction sits beside the Mac button rather than in a support note at the
+// bottom of the page - it has to be read by the person who is about to give up, not by someone who
+// already gave up and went looking.
+const MAC_FIRST_OPEN = 'First time on Mac: right-click the app and choose Open, then Open again.';
+
 let token = process.env.GITHUB_TOKEN || '';
 if (!token && TOKEN_FILE) {
   try { token = readFileSync(String(TOKEN_FILE), 'utf8').trim(); } catch { token = ''; }
@@ -610,7 +617,8 @@ function productSection(product) {
     // version to show: a bare build number reads like a version, which is exactly the thing that was
     // wrong, and an empty cell reads like a bug.
     const shown = r.version ? (/^\d+$/.test(r.version) ? r.tag : r.version) : (r.tag || 'no version');
-    return `<li><a href="${esc(r.url)}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a></li>`;
+    const macNote = (os === 'mac' || os === 'mac-intel') ? `<span class="macfirst">${esc(MAC_FIRST_OPEN)}</span>` : '';
+    return `<li><a href="${esc(r.url)}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${macNote}</li>`;
   }).join('\n');
   return `<section><h2>${esc(label)}</h2>${any ? '' : '<p class="empty">No release published yet.</p>'}<ul>${items}</ul></section>`;
 }
@@ -644,6 +652,7 @@ a:hover{border-color:#3d4457;background:#10131a}
 .os{display:block;font-size:13px;color:#8f95a6;letter-spacing:.02em}
 .ver{display:block;font-weight:600}
 .meta,.file{display:block;font-size:12px;color:#6f7688;font-variant-numeric:tabular-nums}
+.macfirst{display:block;margin-top:6px;font-size:12px;line-height:1.45;color:#a9b0c2}
 li.none{padding:9px 13px;border:1px dashed #232734;border-radius:10px;min-width:210px;color:#6f7688}
 li.none .os{color:#6f7688}
 .why{display:block;font-size:12px}
