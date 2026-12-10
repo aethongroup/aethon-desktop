@@ -17,6 +17,7 @@ jobs:
             asset: LUCID.Setup.1.9.97.exe
             exe: LUCID.exe
             version: 1.9.97
+            sha256: f68ccbdf0f388040f26ff5c15176e960f4a2ed0ec5c992bda6e1debc6f0c02b7
           - app: eon
             repo: aethongroup/aethon-desktop
             tag: eon-desktop-v1.12.14
@@ -56,7 +57,15 @@ jobs:
           $url = "https://github.com/${{ matrix.repo }}/releases/download/${{ matrix.tag }}/${{ matrix.asset }}"
           $inst = "$env:RUNNER_TEMP\${{ matrix.asset }}"
           curl.exe -fL --retry 3 -o $inst $url
-          Write-Host ("DOWNLOADED " + (Get-Item $inst).Length + " bytes")
+          $hash = (Get-FileHash $inst -Algorithm SHA256).Hash.ToLower()
+          Write-Host ("DOWNLOADED " + (Get-Item $inst).Length + " bytes sha256=" + $hash)
+          # Which file was installed has to be on the record: a run that compares two builds while
+          # naming one of them is worse than no run.
+          $wantHash = '${{ matrix.sha256 }}'
+          if ($wantHash -ne '' -and $hash -ne $wantHash) {
+            Write-Host "FAIL: the downloaded file hashes to $hash and the run expects $wantHash"
+            exit 1
+          }
           $before = (Get-ChildItem "$env:LOCALAPPDATA\Programs","$env:ProgramFiles","${env:ProgramFiles(x86)}" -Filter '${{ matrix.exe }}' -Recurse -ErrorAction SilentlyContinue | Measure-Object).Count
           $regBefore = (Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue | Measure-Object).Count
           $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -145,3 +154,38 @@ jobs:
           if-no-files-found: warn
 
           retention-days: 7
+
+  # The silent install and the wizard are different programs as far as a defect is concerned: a crash
+  # inside a UI-page callback only happens when the wizard draws. He clicked through the wizard and it
+  # refused; a silent install on this runner succeeds. This job runs the same file, hash-checked, with
+  # no arguments, and reads the Application log for the faulting module and exception code.
+  lucid-wizard:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Run the LUCID installer the way a person does
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $tag = 'lucid-desktop-v1.9.97'
+          $asset = 'LUCID.Setup.1.9.97.exe'
+          $want = 'f68ccbdf0f388040f26ff5c15176e960f4a2ed0ec5c992bda6e1debc6f0c02b7'
+          $inst = "$env:RUNNER_TEMP\$asset"
+          curl.exe -fL --retry 3 -o $inst "https://github.com/aethongroup/aethon-desktop/releases/download/$tag/$asset"
+          $hash = (Get-FileHash $inst -Algorithm SHA256).Hash.ToLower()
+          Write-Host ("FILE " + (Get-Item $inst).Length + " bytes sha256=" + $hash + " expected=" + $want)
+          if ($hash -ne $want) { Write-Host "FAIL: not the published file, so this run measures something else"; exit 1 }
+          $t0 = Get-Date
+          $p = Start-Process -FilePath $inst -PassThru
+          $exited = $false
+          try { $null = $p | Wait-Process -Timeout 120 -ErrorAction Stop; $exited = $true } catch { $exited = $false }
+          $code = if ($exited) { ('0x{0:X8}' -f $p.ExitCode) } else { 'still running after 120s' }
+          Write-Host ("WIZARD exited=$exited exit_code=$code seconds=" + [Math]::Round(((Get-Date)-$t0).TotalSeconds,1))
+          if (-not $exited) { try { $p.Kill() } catch {} }
+          Start-Sleep -Seconds 5
+          Write-Host "--- Application log, errors since the installer started"
+          Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$t0} -ErrorAction SilentlyContinue |
+            Where-Object { $_.LevelDisplayName -eq 'Error' } | Select-Object -First 6 |
+            ForEach-Object { Write-Host ("  " + $_.ProviderName + ": " + ($_.Message -replace "`r?`n", ' | ')) }
+          $u = Get-ChildItem "$env:LOCALAPPDATA\Programs","$env:ProgramFiles","${env:ProgramFiles(x86)}" -Filter 'Uninstall*.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 3
+          Write-Host ("UNINSTALLERS " + (($u | ForEach-Object { $_.FullName }) -join ';'))
