@@ -12,13 +12,13 @@
   },
   {
    "path": "app.css",
-   "bytes": 80919,
-   "sha256": "1634886afce83c67bdb7542f3dad08bc64785732435b682166d2cca944ee11bf"
+   "bytes": 80947,
+   "sha256": "ba864cbff0c6628800bb057c3dc886cd04053ca8e6f442df7336518cc0536cf0"
   },
   {
    "path": "app.js",
-   "bytes": 113615,
-   "sha256": "ec29f0f56afdfb6cd7ce82d96970a9a8b787be86315f64ad735d6eecf5d6bc0a"
+   "bytes": 114705,
+   "sha256": "90227002f4d66b2bf5579c304f16ea04a0144ee0919ed6ed106fbd0cab83b8f1"
   },
   {
    "path": "data/adhkar.js",
@@ -87,8 +87,8 @@
   },
   {
    "path": "data/index.js",
-   "bytes": 59962,
-   "sha256": "c4f3167d81f59291d898a847cdde24cb2ea265069d3429c8b844c75b2a053d75"
+   "bytes": 72235,
+   "sha256": "1ffac7e1daa783785a3f7fa8498eae4ab817c75328aa67fb37de8220569b1638"
   },
   {
    "path": "data/mushaf/basmala.js",
@@ -816,6 +816,16 @@
    "sha256": "edf8bb2ae08c4c09e2daef910753e0df9576a793b20cbea5124487cba5a4049d"
   },
   {
+   "path": "data/s-ashab-al-hijr.js",
+   "bytes": 4711,
+   "sha256": "ec9682a047e53cdc04307450803d04c98cd988cfbe58c85e203be60f097cc0bf"
+  },
+  {
+   "path": "data/s-ashab-al-rass.js",
+   "bytes": 3070,
+   "sha256": "b470b23ff25931e028f63ed390cce43e462055a58b3275804304750df5674d62"
+  },
+  {
    "path": "data/s-ashab-jannah.js",
    "bytes": 20355,
    "sha256": "efa5461008e17e1dab882bb2a0885123e4b2ebbb02489fe8b1c72857a3f4ad94"
@@ -839,6 +849,11 @@
    "path": "data/s-ayyub.json",
    "bytes": 6556,
    "sha256": "7b6ab4d1da7b22ef2a0eead8a7bc392755253a905d145187b38cbc62cf8a1572"
+  },
+  {
+   "path": "data/s-baddalu-nima.js",
+   "bytes": 5035,
+   "sha256": "eb8f87ddfb47d669f00ab58d3abc6bbab90c6017de4cc717be1e01b6564373f6"
   },
   {
    "path": "data/s-badr.js",
@@ -894,6 +909,11 @@
    "path": "data/s-fath-makkah.js",
    "bytes": 3293,
    "sha256": "acd9b412a759c87c93a87648beaa4bc1327e94f5c17ab3288a659cce71a2c759"
+  },
+  {
+   "path": "data/s-fath-mubin.js",
+   "bytes": 14091,
+   "sha256": "ad88a1c74c2faee0d98568f3279c7e3ce169997f8db186bed3d2bdecc3e0191b"
   },
   {
    "path": "data/s-fil.js",
@@ -1001,6 +1021,11 @@
    "sha256": "b93cb63af80c87e3fc12fd72d6c45a00a728aa059c602e1274b2f885cc88c1ff"
   },
   {
+   "path": "data/s-ifk.js",
+   "bytes": 12903,
+   "sha256": "0747fbab678c632110741e0a24c6bdf4709e2b803dbe46278761e3c237a9a143"
+  },
+  {
    "path": "data/s-ilyas.js",
    "bytes": 7328,
    "sha256": "9bfc622ed03c9804f7291b07c9b6c92167e5d1c4e8a42f45aeafe2bf99485b41"
@@ -1019,6 +1044,16 @@
    "path": "data/s-imran.json",
    "bytes": 5631,
    "sha256": "be13185dc1ae9ee50e0c0ddcab8b228b948edf75183373297edbdc6c71ea996a"
+  },
+  {
+   "path": "data/s-inshiqaq-qamar.js",
+   "bytes": 2557,
+   "sha256": "369b83a8d22b809eaab6383f7b2fe5bd980cc805f5a9a1313f2987ab266f40be"
+  },
+  {
+   "path": "data/s-iram.js",
+   "bytes": 3580,
+   "sha256": "f485726aad9de6920c3c96ca984248d26bd15e892ee2640cdc45e6a452944b92"
   },
   {
    "path": "data/s-isa.js",
@@ -1049,6 +1084,16 @@
    "path": "data/s-ismail.json",
    "bytes": 7736,
    "sha256": "5a0ad33382ca8e790e368142171c21ccd7bbf427900001a97b6b2ab740783cef"
+  },
+  {
+   "path": "data/s-israil-fasadayn.js",
+   "bytes": 8746,
+   "sha256": "ac73e24c08d7bf9a00ebb5ab1a75ded1df6185a1d3d18b80bc2767cb3774fa81"
+  },
+  {
+   "path": "data/s-jalaa-nadir.js",
+   "bytes": 8430,
+   "sha256": "9dfaca3d5e244273e4f63f6e4c83e1d6be599f32762c543c485fd2f139cc57e6"
   },
   {
    "path": "data/s-kahf.js",
@@ -1091,6 +1136,16 @@
    "sha256": "c591276eee325f5cac0a7bcada7e6e9aaf7b68f8d8f10cb063ce959352b73d61"
   },
   {
+   "path": "data/s-maryam.js",
+   "bytes": 30110,
+   "sha256": "afaad49aa3a0a7a2f61af4b483bdaa3094b5865ea5d33c84ba912f6ab716498a"
+  },
+  {
+   "path": "data/s-masjid-dirar.js",
+   "bytes": 9280,
+   "sha256": "7a8372d504b60df46e63d194abd52ac73ed71f31ad88b553b89f06552f6a8150"
+  },
+  {
    "path": "data/s-muhammad.js",
    "bytes": 10629,
    "sha256": "531f401401c80ee28233224ec0d36661fdf1f33cfea96acb23b4121a1da24be8"
@@ -1104,6 +1159,11 @@
    "path": "data/s-mumin-al-firawn.js",
    "bytes": 19285,
    "sha256": "5e4bbd414170a85972901d8a1fb3e5a778befad545a37445c42447612fbcee88"
+  },
+  {
+   "path": "data/s-munafiqun.js",
+   "bytes": 13321,
+   "sha256": "d54398754efdc315b36d91beb25077a0d2a66e14a75f5f0f6c0762be223d3ebd"
   },
   {
    "path": "data/s-musa-egypt.js",
@@ -1189,6 +1249,11 @@
    "path": "data/s-qaryah-marr.js",
    "bytes": 5924,
    "sha256": "d347fafee3af7109e9fd75c133ec113e35d0d8fff3aba46a4e05261d5dd4e752"
+  },
+  {
+   "path": "data/s-rum.js",
+   "bytes": 6930,
+   "sha256": "168224e15f6929581912c1f89855d5f709174018dfbd74224969a030a140bc77"
   },
   {
    "path": "data/s-saba.js",
@@ -1332,8 +1397,8 @@
   },
   {
    "path": "data/verse-hashes.json",
-   "bytes": 57577,
-   "sha256": "b4f76b3384e34bd50961295415b5028dae6759d2e9ad5dba32bb22b28822a7d4"
+   "bytes": 62487,
+   "sha256": "65cffe8f982a2d7d36b5b50b55b3a6e8df854db39351b87ca8000cc992018259"
   },
   {
    "path": "fill-ui.js",
@@ -1443,7 +1508,7 @@
   {
    "path": "index.html",
    "bytes": 71028,
-   "sha256": "d00dc4eda11592f1d55be00d1a4ea06750b12ac6b259114dce3ca9d23d78ddae"
+   "sha256": "dbf8bfc81d62f97e13a07313b1659a069d84fcd517918bf461d07ec68b02e46a"
   },
   {
    "path": "lang/fr.json",
@@ -1477,8 +1542,8 @@
   },
   {
    "path": "offline.js",
-   "bytes": 14469,
-   "sha256": "4d862d49f2eb3d400ab62d06f8d7775e4513917498f6ef996c4a7259233b823f"
+   "bytes": 15021,
+   "sha256": "4cd4313a83d1dc487bda9152f461502b6894ad05f5fecb93c5e330726dd55324"
   },
   {
    "path": "prayer-ui.js",
@@ -1511,15 +1576,13 @@
    "sha256": "75ad0edd31d432d99b82ba7dce18dfd252d70e711db049de52f8cb9adf53d87e"
   }
  ],
- "count": 302,
- "bytes": 17188708,
+ "count": 315,
+ "bytes": 17330325,
  "build": {
-  "stamp": "nur-web-v165",
-  "build": "ecee94d3a164aaeb",
-  "branch": "main",
-  "count": 302,
-  "bytes": 17188708,
-  "digest": "725a7eb2f53cf888ef377e6a0b100ef59dd416cf8ea53f5ab11af627647f3a14"
+  "stamp": "nur-web-v172",
+  "files": 315,
+  "bytes": 17330325,
+  "digest": "477812d2dc30df6cdc59ae3de9cfc8ba045ab36813364d3054a05e7451e3ae6c"
  },
- "deployment_url": "https://e49bb345.nur-bpc.pages.dev"
+ "deployment_url": "https://nur-bpc.pages.dev"
 }
