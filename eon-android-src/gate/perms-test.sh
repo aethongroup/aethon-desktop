@@ -93,7 +93,11 @@ t "the notification dialog passes"            0 notif.xml      ok.pkg         FA
 t "a camera dialog fails"                     1 camera.xml     ok.pkg         FAKE_DIALOG_UNTIL=1
 t "a photos dialog fails"                     1 other.xml      ok.pkg         FAKE_DIALOG_UNTIL=1
 t "no dialog at all fails"                    1 notif.xml      ok.pkg         FAKE_DIALOG_UNTIL=0
-t "an unreadable dialog is not a pass"        2 empty.xml      ok.pkg         FAKE_DIALOG_UNTIL=1
+# 3, not 2: an unreadable screen is could-not-run, which is what tools/gate/codes.json calls it, and
+# 2 is the argument-error convention that belongs to the caller. The checker moved onto the shared
+# codes and this expectation did not, so the run went red on a test that was wrong rather than on a
+# gate that was: the first thing it proved was that the case can fail.
+t "an unreadable dialog is not a pass"        3 empty.xml      ok.pkg         FAKE_DIALOG_UNTIL=1
 t "an answer that did not take fails"         1 notif.xml      notgranted.pkg FAKE_DIALOG_UNTIL=1
 t "a dialog that comes back fails"            1 notif.xml      ok.pkg         FAKE_DIALOG_UNTIL=1 FAKE_DIALOG_FROM=2
 t "six permissions in the app fail"           1 notif.xml      six.pkg        FAKE_DIALOG_UNTIL=1
