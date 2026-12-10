@@ -8,8 +8,13 @@
 // Chrome, a page that never loaded - and 3 is neither a pass nor a failure.
 //
 // It refuses three things:
-//   1. Any .html below the byte floor, printing the path and the byte count it saw. A 0-byte deploy
+//   1. An entry page below the byte floor, printing the path and the byte count it saw. A 0-byte deploy
 //      reached production once; a file that exists and is empty passes every existence check.
+//      "Entry page" is index.html and the file named by --drive, because those are the pages a person
+//      lands on. Every other .html must be non-empty and its size is printed, but it is not held to the
+//      floor: on 10 Dec this check refused downloads/404.html at 798 bytes and blocked a correct deploy,
+//      and a 404 page is small by design. A floor applied to a file that was never meant to be big is
+//      not a reading of that file, it is a rule about the wrong thing.
 //   2. A page whose scripts throw: the page is loaded in headless Chrome with a window error listener
 //      installed before the document loads, and the message and line are printed.
 //   3. A page whose shell builds no frame: visible frames are counted before and after one tab is
@@ -51,7 +56,9 @@ function chromePath() {
   return '';
 }
 
-// 1. the byte floor, on its own so it can be proved without a browser
+// 1. the byte floor, on its own so it can be proved without a browser. Applied to the entry pages,
+// where "a page that is too small to be a page" is a real defect. Every other .html is held to the one
+// thing that is true of all of them: it must not be empty.
 function floorCheck(files) {
   let bad = 0;
   for (const f of files) {
@@ -62,20 +69,39 @@ function floorCheck(files) {
   return bad;
 }
 
+function nonEmptyCheck(files) {
+  let bad = 0;
+  for (const f of files) {
+    const size = statSync(f).size;
+    if (size === 0) { console.error(`check-deploy: REFUSED ${f} is empty, and an empty file passes every existence check`); bad = 1; }
+    else console.log(`check-deploy: ${f} ${size} bytes (not an entry page: non-empty is the whole rule for it)`);
+  }
+  return bad;
+}
+
+// The pages a person lands on. Everything else in the directory is a companion file - a 404 page, a
+// redirect stub - and a size floor applied to those refuses a correct deploy.
+const ENTRY_NAMES = ['index.html', 'all.html'];
+
 if (opt.selfTest) {
   const dir = mkdtempSync(join(tmpdir(), 'check-deploy-'));
   const tiny = join(dir, 'tiny.html'), ok = join(dir, 'ok.html');
+  const empty404 = join(dir, 'empty404.html'), small404 = join(dir, 'small404.html');
   writeFileSync(tiny, '<!doctype html>');
   writeFileSync(ok, '<!doctype html><title>x</title>' + '<!-- pad -->'.repeat(200));
+  writeFileSync(empty404, '');
+  writeFileSync(small404, '<!doctype html><title>404</title>' + '<!-- pad -->'.repeat(60));
   const quiet = console.error; console.error = () => {};
   const rTiny = floorCheck([tiny]);
   const rOk = floorCheck([ok]);
+  const rEmpty404 = nonEmptyCheck([empty404]);
+  const rSmall404 = nonEmptyCheck([small404]);
   console.error = quiet;
   rmSync(dir, { recursive: true, force: true });
-  const okAll = rTiny === 1 && rOk === 0;
+  const okAll = rTiny === 1 && rOk === 0 && rEmpty404 === 1 && rSmall404 === 0;
   console.log(okAll
-    ? 'check-deploy: self-test ok - a 15-byte page was refused and a 2,215-byte page was not, so the floor reads the file it was given'
-    : `check-deploy: SELF-TEST FAILED - tiny refused=${rTiny} (want 1), ok refused=${rOk} (want 0)`);
+    ? 'check-deploy: self-test ok - a 15-byte entry page was refused and a 2,215-byte one was not, an empty 404 was refused and a 798-byte 404 was not, so the floor reads the file it was given and the non-entry rule reads only emptiness'
+    : `check-deploy: SELF-TEST FAILED - tiny refused=${rTiny} (want 1), ok refused=${rOk} (want 0), empty 404 refused=${rEmpty404} (want 1), 798-byte 404 refused=${rSmall404} (want 0)`);
   process.exit(okAll ? 0 : 1);
 }
 
@@ -95,7 +121,10 @@ for (const t of targets) {
   }
 }
 
-let fail = floorCheck(pages.filter(p => !isUrl(p)));
+const localPages = pages.filter(p => !isUrl(p));
+const isEntry = p => ENTRY_NAMES.includes(basename(p)) || basename(p) === opt.drive;
+let fail = floorCheck(localPages.filter(isEntry));
+fail |= nonEmptyCheck(localPages.filter(p => !isEntry(p)));
 if (!drive.length) { console.log('check-deploy: no page to drive (nothing named ' + opt.drive + '), the floor check is all this target has'); process.exit(fail); }
 
 const chrome = chromePath();
