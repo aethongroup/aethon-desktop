@@ -216,7 +216,7 @@ window.LUCIDTR["hy-AM"] = {
  "Print / PDF": "Տպել / PDF",
  "Save code": "Պահել կոդը",
  "Audio": "Ձայն",
- "Reflex": "Reflex",
+ "Reflex": "Ապրիլ",
  "Smart XO": "Smart XO",
  "Memory": "Հիշողություն",
  "New project name": "Նոր նախագծի անուն",

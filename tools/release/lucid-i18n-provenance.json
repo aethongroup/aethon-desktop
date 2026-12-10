@@ -375,5 +375,177 @@
    "model": "llama",
    "at": "2026-12-10"
   }
+ },
+ "he-IL": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "Reflex": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "hi-IN": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "bn-BD": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "gu-IN": {
+  "Reflex": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "mr-IN": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "Reflex": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "kn-IN": {
+  "Reflex": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "ml-IN": {
+  "Reflex": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "si-LK": {
+  "Reflex": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "ne-NP": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "ko-KR": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "km-KH": {
+  "Reflex": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "lo-LA": {
+  "Reflex": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "mn-MN": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "Reflex": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "kk-KZ": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "Reflex": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "hy-AM": {
+  "Reflex": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "sr-RS": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "Reflex": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
+ },
+ "mk-MK": {
+  "Code Canvas": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  },
+  "Reflex": {
+   "source": "machine",
+   "route": "m2m",
+   "model": "m2m100",
+   "at": "2026-12-10"
+  }
  }
 }

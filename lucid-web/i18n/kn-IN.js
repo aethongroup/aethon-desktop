@@ -216,7 +216,7 @@ window.LUCIDTR["kn-IN"] = {
  "Print / PDF": "ಮುದ್ರಿಸು / PDF",
  "Save code": "ಕೋಡ್ ಉಳಿಸಿ",
  "Audio": "ಆಡಿಯೋ",
- "Reflex": "Reflex",
+ "Reflex": "ಸೊಗಸಾದ",
  "Smart XO": "Smart XO",
  "Memory": "ಮೆಮೊರಿ",
  "New project name": "ಹೊಸ ಪ್ರಾಜೆಕ್ಟ್ ಹೆಸರು",

@@ -216,7 +216,7 @@ window.LUCIDTR["ml-IN"] = {
  "Print / PDF": "പ്രിന്റ് / PDF",
  "Save code": "കോഡ് സേവ് ചെയ്യുക",
  "Audio": "ഓഡിയോ",
- "Reflex": "Reflex",
+ "Reflex": "പ്രതിസന്ധി",
  "Smart XO": "Smart XO",
  "Memory": "ഓർമ്മ",
  "New project name": "പുതിയ പ്രോജക്റ്റിന്റെ പേര്",

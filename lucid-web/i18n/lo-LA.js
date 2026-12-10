@@ -216,7 +216,7 @@ window.LUCIDTR["lo-LA"] = {
  "Print / PDF": "ພິມ / PDF",
  "Save code": "ບັນທຶກໂຄດ",
  "Audio": "ສຽງ",
- "Reflex": "Reflex",
+ "Reflex": "ລະຫັດ QR",
  "Smart XO": "Smart XO",
  "Memory": "ຄວາມຈຳ",
  "New project name": "ຊື່ໂຄງການໃໝ່",

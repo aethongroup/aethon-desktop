@@ -213,7 +213,7 @@ window.LUCIDTR["si-LK"] = {
  "Print / PDF": "මුද්‍රණය / PDF",
  "Save code": "කේතය සුරකින්න",
  "Audio": "ශ්රව්ය උපකරණ",
- "Reflex": "Reflex",
+ "Reflex": "ප් රදර්ශනය",
  "Smart XO": "ස්මාර්ට් XO",
  "Memory": "මතකය",
  "New project name": "නව ව්‍යාපෘතියේ නම",
