@@ -101,7 +101,10 @@ test('a click presses the control by its exact accessible name', async () => {
   const win = fakeWin();
   const r = await executors.run(makeStep('browser_click', { name: 'بحث' }), { win }, {});
   assert.strictEqual(r.ok, true);
-  assert.deepStrictEqual(win.calls.invoke[0], { name: 'بحث', index: 0 });
+  // The press carries the identity the dump recorded, so the element that is pressed is the element
+  // that was chosen. The identity fields themselves are asserted in uia-press.test.js.
+  assert.strictEqual(win.calls.invoke[0].name, 'بحث');
+  assert.strictEqual(win.calls.invoke[0].index, 0);
   assert.match(r.summary_ar, /بحث/);
 });
 

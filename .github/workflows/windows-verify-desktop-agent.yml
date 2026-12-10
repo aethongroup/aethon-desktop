@@ -481,6 +481,26 @@ jobs:
           }
           exit $rc
 
+      # Pressing, which is the half of the loop that comes after seeing. executors.js reads the tree,
+      # chooses an element by name, and presses by name and index a moment later; ps/uia.ps1 used to
+      # clamp an index past the end onto the last element and report success, which is a wrong press
+      # that reads like a right one. This row presses a control by its Arabic name in the product's
+      # own host, and proves the three refusals: a name that is not there, an index past the end, and
+      # an index that now points at a different control than the one recorded.
+      - name: LUCID presses the control it names, in Arabic
+        if: always()
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/uia-press.ps1 -OutDir artifacts
+          $rc = $LASTEXITCODE
+          if ($rc -eq 1) { exit 1 }
+          if ($rc -eq 3) {
+            Write-Output '::notice title=VERDICT:uia-press::not measured | the row could not draw a window to press on (exit 3). That is not a pass and not a failure, and the verdict reader names it.'
+            exit 0
+          }
+          exit $rc
+
       - name: Windows primitives this machine can measure
         if: always()
         shell: pwsh
@@ -625,7 +645,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -uo pipefail
-          EXPECTED="ocr ocr-agreement primitives-ocr capabilities-office excel contacts"
+          EXPECTED="ocr ocr-agreement uia-press primitives-ocr capabilities-office excel contacts"
           # Rows whose name is the claim live in one table, verify/inverted-rows.txt, read by the loop below:
           # adding one is a line there, not a conditional in here. 'failed' on one of them means the machine
           # contradicts the claim in the row's name, and that is a red, because a row that reports a state and
@@ -660,6 +680,7 @@ jobs:
             case "$1" in
               ocr) echo "Windows OCR, Arabic (best effort)" ;;
               ocr-agreement) echo "The OCR probe agrees with the call the app makes" ;;
+              uia-press) echo "LUCID presses the control it names, in Arabic" ;;
               unprovisioned-windows-cannot-ocr-arabic) echo "Install the Arabic OCR capability (in the provision job, not this one)" ;;
               primitives-ocr) echo "Windows primitives that need OCR or a converter (rows only)" ;;
               capabilities-office) echo "Capabilities that need Office (rows only)" ;;

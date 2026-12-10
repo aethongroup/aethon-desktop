@@ -15,6 +15,17 @@ const presentation = require('./presentation');
 function ok(summary_ar, data) { return { ok: true, summary_ar, data: data || null }; }
 function fail(summary_ar, reason, detail) { return { ok: false, summary_ar, reason: reason || 'failed', detail: detail || null }; }
 
+// The identity of the element the tree gave us. The press happens a moment later, so ps/uia.ps1
+// checks these against whatever sits at that index then and refuses when it is not this control.
+// Only the fields the tree actually carried are sent: an undefined rectangle is not an identity.
+function elementSelector(el, index) {
+  const s = { name: el.name, index };
+  for (const k of ['automationId', 'controlType', 'x', 'y', 'width', 'height']) {
+    if (el[k] !== undefined && el[k] !== null) s[k] = el[k];
+  }
+  return s;
+}
+
 async function run(step, deps, ctx) {
   const c = ctx || {};
   const signal = c.signal;
@@ -175,10 +186,12 @@ async function run(step, deps, ctx) {
         const why = (r && (r.reason || r.error)) || 'unknown';
         return fail('ما قدرتش أجهّز الرسالة (' + why + ')، ومفيش حاجة اتبعتت.', 'compose_failed', r || null);
       }
-      if (ch.sends && r.sent) return ok('اتبعتت لـ' + name, r);
+      if (ch.sends && r.sent) return ok('اتبعتت لـ' + name, Object.assign({ delivered: true }, r));
       const app = r.app || 'البرنامج';
       const attach = r.manual_attach ? '، والملف ارفعه بنفسك' : '';
-      return ok('الرسالة جاهزة في ' + app + '، دوس إرسال' + attach, r);
+      // "delivered" is a field the shell can render, and it is false here: the words are written and
+      // left for him to send. Nothing in this summary may read as if the message went anywhere.
+      return ok('الرسالة مكتوبة في ' + app + ' ومستنية إنك تدوس إرسال' + attach, Object.assign({ delivered: false }, r));
     }
 
     case 'open_url': {
@@ -224,11 +237,19 @@ async function run(step, deps, ctx) {
         });
       }
       if (hit.status !== 'ok') return fail('مش لاقي "' + (step.name || '؟') + '" في الصفحة.', 'not_found');
-      const r = await deps.win.uia.invoke({ name: hit.element.name, index: hit.index }, { handle: fg.handle, signal });
-      if (!r.ok) return fail('لقيت "' + hit.element.name + '" بس الضغط ما نفعش.', r.reason, r.detail);
+      const r = await deps.win.uia.invoke(elementSelector(hit.element, hit.index), { handle: fg.handle, signal });
+      if (!r.ok) {
+        // The tree was read a moment ago and the press happens now. If the element at that index is
+        // no longer the one that was chosen, nothing was pressed and the step says so.
+        if (r.reason === 'tree_changed') {
+          return fail('الشاشة اتغيرت بين ما قريتها وبين ما هضغط، فمش هضغط حاجة. جرب تاني.', 'tree_changed', r.detail);
+        }
+        return fail('لقيت "' + hit.element.name + '" بس الضغط ما نفعش.', r.reason, r.detail);
+      }
       return ok('ضغطت "' + hit.element.name + '"', {
         name: hit.element.name,
         controlType: hit.element.controlType,
+        pressed: r.pressed || '',
         matched_by: hit.how
       });
     }
@@ -246,8 +267,11 @@ async function run(step, deps, ctx) {
       }
       if (hit.status !== 'ok') return fail('مش لاقي "' + (step.name || '؟') + '" في الصفحة.', 'not_found');
       if (hit.element.isPassword) return fail('الخانة دي خانة باسورد، مش هكتب فيها.', 'secret_blocked');
-      const r = await deps.win.uia.setValue({ name: hit.element.name, index: hit.index }, step.text || '', { handle: fg.handle, signal });
+      const r = await deps.win.uia.setValue(elementSelector(hit.element, hit.index), step.text || '', { handle: fg.handle, signal });
       if (!r.ok) {
+        if (r.reason === 'tree_changed') {
+          return fail('الشاشة اتغيرت بين ما قريتها وبين ما هكتب، فمش هكتب في حاجة. جرب تاني.', 'tree_changed', r.detail);
+        }
         if (r.reason === 'password_field') return fail('الخانة دي خانة باسورد، مش هكتب فيها.', 'secret_blocked');
         return fail('لقيت "' + hit.element.name + '" بس الكتابة ما نفعتش.', r.reason, r.detail);
       }

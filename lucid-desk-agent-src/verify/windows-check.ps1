@@ -104,7 +104,7 @@ $rowEntryPoints = @{
   'system'                    = 'Win32 through Get-CimInstance and the process session; no LUCID code runs. A fair proxy: it measures the machine LUCID will run on (session id, interactivity, PowerShell version), not a LUCID path.'
   'capture'                   = 'ps/capture.ps1, the file src/win/screen.js runs through src/win/ps.js.'
   'launch-and-foreground'     = 'ps/apps.ps1 -Mode launch then -Mode foreground, the calls src/win/apps.js makes.'
-  'uia-dump'                  = 'ps/uia.ps1 -Mode dump, the call src/win/uia.js makes.'
+  'uia-dump'                  = 'ps/uia.ps1 -Mode dump, the call src/win/uia.js makes, on a window this check draws itself. The dump runs in this check''s own pwsh rather than in powershell.exe 5.1, so the host is a proxy and the row that uses the product host is uia-press.'
   'type-arabic-and-read-back' = 'ps/input.ps1 -Mode type and -Mode key, then ps/clipboard.ps1 -Mode get: the calls src/win/input.js and src/win/clipboard.js make.'
   'ocr-call-returns-text'     = 'powershell.exe running ps/ocr.ps1 -Path -Lang ar: the exact call src/win/screen.js makes through src/win/ps.js, in the 5.1 host the product uses. The claim is only that the call returns text from a screenshot - any text. Whether the text is right is a different row and a different claim; this one used to be called ocr, and its green was read as "OCR works" while the text it read in run 48446330237 was misread Latin.'
   'converters'                = 'A Word COM probe and a soffice.exe existence check: the two converters src/win/pdf.js tries. A fair proxy for availability, not for conversion - the conversion is the pdf_notes capability row.'
@@ -174,16 +174,33 @@ Check 'launch-and-foreground' {
 }
 
 Check 'uia-dump' {
-  $fg = & (Join-Path $psDir 'apps.ps1') -Mode 'foreground' | ConvertFrom-Json
-  $dump = & (Join-Path $psDir 'uia.ps1') -Mode 'dump' -Handle $fg.handle -Max 120 | ConvertFrom-Json
-  $count = 0
-  $sample = @()
-  if ($dump.elements) {
-    $count = @($dump.elements).Count
-    $sample = @($dump.elements | Where-Object { $_.name } | Select-Object -First 8 | ForEach-Object { $_.name })
+  # A row named for names has to fail when there are none. It reads a window this check draws itself,
+  # so the answer is about the call and not about whatever the console happened to be showing: the
+  # earlier version dumped the foreground window and passed on any element at all, and on run
+  # 48460538130 it passed with an empty sample - elements came back, none of them carried a name.
+  Add-Type -AssemblyName System.Windows.Forms
+  Add-Type -AssemblyName System.Drawing
+  $form = New-Object System.Windows.Forms.Form
+  $form.Text = 'lucid-uia-dump'
+  $form.Width = 420
+  $form.Height = 240
+  $form.StartPosition = 'CenterScreen'
+  $btn = New-Object System.Windows.Forms.Button
+  $btn.Name = 'dumpTarget'
+  $btn.Text = 'Save'
+  $btn.Location = New-Object System.Drawing.Point(24, 60)
+  [void]$form.Controls.Add($btn)
+  $form.Show()
+  [System.Windows.Forms.Application]::DoEvents()
+  try {
+    $dump = & (Join-Path $psDir 'uia.ps1') -Mode 'dump' -Handle $form.Handle -Max 120 | ConvertFrom-Json
+    $named = @($dump.elements | Where-Object { $_.name })
+    $sample = @($named | Select-Object -First 8 | ForEach-Object { $_.name })
+    $shot = Shot '03-uia'
+    @{ ok = [bool]($dump.ok -and $named.Count -gt 0); count = @($dump.elements).Count; named = $named.Count; sample = $sample; window = $dump.window.name; shot = $shot }
+  } finally {
+    $form.Close()
   }
-  $shot = Shot '03-uia'
-  @{ ok = [bool]($dump.ok -and $count -gt 0); count = $count; window = $dump.window.name; sample = $sample; shot = $shot }
 }
 
 Check 'type-arabic-and-read-back' {

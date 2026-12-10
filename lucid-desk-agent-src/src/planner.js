@@ -5,6 +5,7 @@
 const path = require('path');
 const { makeStep } = require('./steps');
 const policy = require('./policy');
+const send = require('./send');
 
 // Strip diacritics and tatweel, collapse spaces. Letters are NOT folded, so the
 // name we show back and resolve is the name he actually typed.
@@ -133,12 +134,22 @@ function planFromRules(instruction, ctx) {
       purpose: 'resolve_contact',
       name: parsed.name || null
     }));
+    const channel = ctx && ctx.defaultChannel ? ctx.defaultChannel : 'compose';
+    // The card says what will actually happen. On a channel that does not deliver, LUCID writes the
+    // words and leaves them for him to send, so the step must not be labelled as a send: an assistant
+    // that says "sent" when it prefilled is the same plausible-wrong thing as a control pressed
+    // somewhere else.
+    const delivers = send.sends(channel);
+    const who = parsed.name || '؟';
     steps.push(makeStep('send_message', {
-      contact: { name: parsed.name || null },
+      contact: { name: who },
       file: fileName,
       body: parsed.body || '',
-      channel: ctx && ctx.defaultChannel ? ctx.defaultChannel : 'compose',
-      detail_ar: 'إرسال إلى ' + (parsed.name || '؟') + (fileName ? ' مع ' + fileName : '')
+      channel,
+      label_ar: delivers ? 'إرسال رسالة' : 'تجهيز رسالة',
+      detail_ar: delivers
+        ? 'إرسال إلى ' + who + (fileName ? ' مع ' + fileName : '')
+        : 'هكتب الرسالة لـ' + who + (fileName ? ' مع ' + fileName : '') + ' وأسيبها لك تبعت'
     }));
     if (!fileName) needs.push('file');
     if (!parsed.name) needs.push('recipient');

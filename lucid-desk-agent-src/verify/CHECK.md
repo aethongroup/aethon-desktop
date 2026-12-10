@@ -21,12 +21,13 @@ fails the job unless every check passed.
 | `system` | which OS, build, PowerShell, session id, and whether the session is interactive | - |
 | `capture` | `capture.ps1` returns a real PNG of the desktop, with width, height and DPI scale | `01-desktop` |
 | `launch-and-foreground` | `apps.ps1` opens Notepad the way a person does and reports the window in front | `02-notepad` |
-| `uia-dump` | UI Automation returns a control tree with names for the foreground window | `03-uia` |
+| `uia-dump` | UI Automation returns a control tree that carries names, read from a window this row draws itself - a tree with elements but no names is a failure, which it was not before run 48460538130 passed with an empty sample | `03-uia` |
 | `type-arabic-and-read-back` | an Arabic sentence typed with SendInput unicode arrives intact: typed, copied and read back out of the clipboard | `04-arabic-typed` |
 | `ocr-call-returns-text` | the app's own OCR call returns text from a screenshot - any text; whether the text is right is the drawn-word row's claim, not this one | reuses `04` |
 | `converters` | Word COM or LibreOffice is present, which is what docx to PDF needs | - |
 | `file-scan-and-delete` | the scan counts and measures old files before deleting them, and the delete is real | - |
 | `pipe-and-task` | the agent starts, the handshake arrives over a real Windows named pipe, a task plans, and one step runs end to end | the agent takes its own screenshot |
+| `uia-press` (its own script, `uia-press.ps1`) | LUCID presses the control it names, in Arabic, through the product's own call in the product's own host, and refuses in all three ways it can be wrong: a name that is not there, an index past the end, and an index that now points at a different control than the one recorded | - |
 
 `excel-check.ps1` is its own script, like the contacts one, and it asks the
 machine what it can do with spreadsheets: whether Excel COM is there at all,
