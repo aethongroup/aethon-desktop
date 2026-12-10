@@ -488,6 +488,87 @@ panel_carries_task() {
 # A planted fault, runnable without an emulator: the assertion has to say yes to a screen that carries a
 # task and no to a screen that does not. Break the matcher and one of these two lines flips - which is the
 # only way to know the green means "measured" rather than "did not object".
+
+# The panel after the task. This is the assertion, and it is the moment the state can be true: after a task
+# the app is back on its panel, showing the task it just ran and how it ended. Three things have to hold, and
+# each is named so a red says which one broke:
+#   1. the window in front is the app's own package - read from the dump, not from a window title;
+#   2. the panel carries the task it just ran;
+#   3. the task that just ran reports success, quoted from the app's own log.
+# The decision itself, over the three facts it is made of: the app's own ending line, which window is in front,
+# and what the panel says. Kept apart from the device reads so a recorded screen can be judged by the same code
+# the gate runs - which is what gives this assertion a positive control that is not a LUCID release.
+# Prints the reason it decided; 0 pass, 1 fail.
+judge_panel_after() { # ending_line front_pkg xml
+  local ending="$1" front="$2" xml="$3" txt
+  case "$ending" in
+    *"task ended done:"*) ;;
+    "") echo "the app wrote no ending line, so nothing says the task finished"; return 1 ;;
+    *) echo "the task that just ran did not report success: ${ending#*LUCID-Control: }"; return 1 ;;
+  esac
+  if [ "$front" != "$PKG" ]; then
+    echo "after the task the window in front is $front, not the panel"
+    return 1
+  fi
+  txt=$(panel_text "$xml")
+  if panel_carries_task "$txt"; then
+    echo "the panel came back and carries the task it just ran"
+    return 0
+  fi
+  echo "the panel came back but does not carry the task it just ran: $(printf '%s' "$txt" | cut -c1-200)"
+  return 1
+}
+
+assert_panel_after_task() { # label
+  local label="$1" line focus txt rc
+  line=$(adb_t logcat -d 2>/dev/null | grep "LUCID-Control: task ended" | tail -1 | tr -d '\r')
+  note "the app's own ending line ($label): ${line#*LUCID-Control: }"
+  case "$line" in
+    *"task ended done:"*) note "the task that just ran reports success ($label)" ;;
+    "") fail "the app wrote no ending line, so nothing says the task finished ($label)" ;;
+    *) fail "the task that just ran did not report success ($label): ${line#*LUCID-Control: }" ;;
+  esac
+  # The app brings the panel back itself, about 2.7s after its ending line on this image, so the read
+  # waits for that state instead of sampling once at a moment the app has not reached yet.
+  wait_for_panel "$label" "$OUT/ui-after-$label.xml" 6
+  rc=$?
+  shot "panel-after-$label"
+  focus=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+  [ -n "$focus" ] || focus="no focus line"
+  case "$rc" in
+    0) ;;
+    2) harness_fail "could not read the screen after the task ($label), so its state was not measured"; return 1 ;;
+    *) fail "after the task the window in front is $LAST_PKG, not the panel ($label) - focus: $focus. The panel did not come back within the wait."; return 1 ;;
+  esac
+  note "after the task the window in front is the app's own package ($label): $LAST_PKG"
+  if reason=$(judge_panel_after "$line" "$LAST_PKG" "$OUT/ui-after-$label.xml"); then
+    note "$reason ($label)"
+  else
+    fail "$reason ($label) - focus: $focus"
+  fi
+  AFTER=$((AFTER+1))
+}
+
+# The other half of the same behaviour, and the half that keeps the fix from becoming a screen grab: a task
+# that was NOT started from the panel must leave the screen where the person left it. The service carries
+# that fact from the panel's Start, so a task started any other way passes nothing, and the panel must not
+# appear when it ends. Without this row, making the return unconditional would look like a pass.
+assert_screen_left_alone() { # label
+  local label="$1" spkg
+  if ! dump_ui "$OUT/ui-after-$label.xml"; then
+    harness_fail "could not read the screen after the task ($label), so whether the panel took it was not measured"
+    return 1
+  fi
+  spkg=$(dump_package "$OUT/ui-after-$label.xml")
+  [ -n "$spkg" ] || spkg="unreadable"
+  if [ "$spkg" = "$PKG" ]; then
+    fail "the panel took the screen for a task it did not start ($label): the window in front is $spkg, and nothing asked for it"
+    return 1
+  fi
+  note "the screen was left alone ($label): the window in front is $spkg, and this task was not started from the panel"
+  LONE=$((LONE+1))
+}
+
 if [ "${1:-}" = "--selftest" ]; then
   rc=0
   panel_carries_task "The task: turn the Wi-Fi on | 1.  Open Settings | Stop" \
@@ -566,66 +647,32 @@ emulator-5556	device
     if stall_observed "$1"; then got=yes; else got=no; fi
     [ "$got" = "$2" ] || { echo "SELFTEST FAIL: a task that ran ${1}s gave stall_observed=$got, wanted $2"; rc=1; }
   done
-  [ "$rc" -eq 0 ] && echo "SELFTEST PASS: yes to a task screen, no to a setup screen, a task that never ended is the build's failure, a refused command and the start request's own sentence reach the line, the 360 override is read back, a device is named or refused rather than guessed, and a task still running when Home landed is measured while one that ended first is not"
+  # The assertion's own positive and negative controls, replayed from the screens run 48461507111 recorded.
+  # The positive is the part that matters: without a screen that passes, "this assertion can say yes" rests
+  # on a release - and a release is what the assertion is judging. A fixture is not a release.
+  FX="$(dirname "$0")/fixtures/panel-after"
+  if [ ! -f "$FX/cases.txt" ]; then
+    echo "SELFTEST FAIL: $FX/cases.txt is missing, so the panel-after assertion has no positive control"
+    rc=1
+  else
+    fx_n=0; fx_bad=0
+    while IFS='|' read -r fx_want fx_front fx_ending fx_file fx_why; do
+      case "$fx_want" in ''|'#'*) continue ;; esac
+      fx_n=$((fx_n+1))
+      if fx_reason=$(judge_panel_after "$fx_ending" "$fx_front" "$FX/$fx_file"); then fx_got=pass; else fx_got=fail; fi
+      if [ "$fx_got" = "$fx_want" ]; then
+        echo "  fixture $fx_got as recorded: $fx_file - $fx_why"
+      else
+        echo "SELFTEST FAIL: fixture $fx_file judged $fx_got, wanted $fx_want ($fx_reason)"
+        fx_bad=$((fx_bad+1)); rc=1
+      fi
+    done < "$FX/cases.txt"
+    [ "$fx_n" -ge 3 ] || { echo "SELFTEST FAIL: only $fx_n fixture(s) read from $FX/cases.txt, so the positive control may be missing"; rc=1; }
+    [ "$fx_bad" -eq 0 ] && echo "  $fx_n recorded screen(s) judged as recorded, including one that passes"
+  fi
+  [ "$rc" -eq 0 ] && echo "SELFTEST PASS: yes to a task screen, no to a setup screen, a task that never ended is the build's failure, a refused command and the start request's own sentence reach the line, the 360 override is read back, a device is named or refused rather than guessed, a task still running when Home landed is measured while one that ended first is not, and the recorded screens from run 48461507111 judge as they did on the device - including one that passes, so the positive control is not a release"
   exit "$rc"
 fi
-
-# The panel after the task. This is the assertion, and it is the moment the state can be true: after a task
-# the app is back on its panel, showing the task it just ran and how it ended. Three things have to hold, and
-# each is named so a red says which one broke:
-#   1. the window in front is the app's own package - read from the dump, not from a window title;
-#   2. the panel carries the task it just ran;
-#   3. the task that just ran reports success, quoted from the app's own log.
-assert_panel_after_task() { # label
-  local label="$1" line focus txt rc
-  line=$(adb_t logcat -d 2>/dev/null | grep "LUCID-Control: task ended" | tail -1 | tr -d '\r')
-  note "the app's own ending line ($label): ${line#*LUCID-Control: }"
-  case "$line" in
-    *"task ended done:"*) note "the task that just ran reports success ($label)" ;;
-    "") fail "the app wrote no ending line, so nothing says the task finished ($label)" ;;
-    *) fail "the task that just ran did not report success ($label): ${line#*LUCID-Control: }" ;;
-  esac
-  # The app brings the panel back itself, about 2.7s after its ending line on this image, so the read
-  # waits for that state instead of sampling once at a moment the app has not reached yet.
-  wait_for_panel "$label" "$OUT/ui-after-$label.xml" 6
-  rc=$?
-  shot "panel-after-$label"
-  focus=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
-  [ -n "$focus" ] || focus="no focus line"
-  case "$rc" in
-    0) ;;
-    2) harness_fail "could not read the screen after the task ($label), so its state was not measured"; return 1 ;;
-    *) fail "after the task the window in front is $LAST_PKG, not the panel ($label) - focus: $focus. The panel did not come back within the wait."; return 1 ;;
-  esac
-  note "after the task the window in front is the app's own package ($label): $LAST_PKG"
-  txt=$(panel_text "$OUT/ui-after-$label.xml")
-  if panel_carries_task "$txt"; then
-    note "the panel carries the task it just ran ($label)"
-  else
-    fail "the panel does not carry the task it just ran ($label): $(echo "$txt" | cut -c1-200)"
-  fi
-  AFTER=$((AFTER+1))
-}
-
-# The other half of the same behaviour, and the half that keeps the fix from becoming a screen grab: a task
-# that was NOT started from the panel must leave the screen where the person left it. The service carries
-# that fact from the panel's Start, so a task started any other way passes nothing, and the panel must not
-# appear when it ends. Without this row, making the return unconditional would look like a pass.
-assert_screen_left_alone() { # label
-  local label="$1" spkg
-  if ! dump_ui "$OUT/ui-after-$label.xml"; then
-    harness_fail "could not read the screen after the task ($label), so whether the panel took it was not measured"
-    return 1
-  fi
-  spkg=$(dump_package "$OUT/ui-after-$label.xml")
-  [ -n "$spkg" ] || spkg="unreadable"
-  if [ "$spkg" = "$PKG" ]; then
-    fail "the panel took the screen for a task it did not start ($label): the window in front is $spkg, and nothing asked for it"
-    return 1
-  fi
-  note "the screen was left alone ($label): the window in front is $spkg, and this task was not started from the panel"
-  LONE=$((LONE+1))
-}
 
 # The inputs this run is using, printed once so a green names them, and the device resolved or refused
 # before any row is measured on it.
