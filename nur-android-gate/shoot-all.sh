@@ -13,6 +13,15 @@ APKDIR=${APKDIR:-apk}
 OUTDIR=${OUTDIR:-screens}
 export APKDIR
 if [ "$MODE" = "discover" ]; then exec bash nur-android-gate/discover.sh; fi
+
+# The account a walk creates is made inside the app, in the run, and its password is generated here so that
+# it never sits in the repository and is never printed. The address carries the run id, so two runs cannot
+# collide on one account.
+SCREENS_NAME=${SCREENS_NAME:-"Screens Review"}
+SCREENS_EMAIL=${SCREENS_EMAIL:-"screens+${GITHUB_RUN_ID:-local}@aethongroup.dev"}
+SCREENS_PW=${SCREENS_PW:-"$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 20)"}
+export SCREENS_NAME SCREENS_EMAIL SCREENS_PW
+echo "  the account this run makes in the app: $SCREENS_EMAIL (password generated here, not printed)"
 mkdir -p "$OUTDIR"
 
 set_locale(){ # the framework is restarted, so every app is reopened cold afterwards

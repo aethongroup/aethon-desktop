@@ -1,0 +1,17 @@
+# IDENT: the app opens on a sign-in screen, so the walk makes the account the listing is reviewed with,
+# through the app's own Create account flow, and then uses it. The address and the password come from the
+# environment (see shoot-all.sh), so no password lives in this repository.
+# Every shot line is: shot <file-stem>|<marker that must be in the window dump>|<one line for the report>
+shot ident-01|Create account|The console before sign-in, with the account controls on the glass
+tap Create account
+sleep 4
+shot ident-02|Name|The account form the app itself offers
+tap Name
+type $SCREENS_NAME
+tap Email
+type $SCREENS_EMAIL
+tap Password
+type $SCREENS_PW
+tap Sign up
+sleep 10
+shot ident-03|Workflows|The console after the account is made
