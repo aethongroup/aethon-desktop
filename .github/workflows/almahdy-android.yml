@@ -178,7 +178,14 @@ jobs:
           # the mark, every density, and every output is checked: the size, a
           # transparent corner on each of them, and one solid tone with no second
           # tone anywhere.
-          bash almahdy-android-src/gate/mark.sh /tmp/mark.png almahdy-android-src/app/src/main/res 83 288
+          # The cover is cut at 72.3 dp of ink and the 288 dp splash canvas keeps 83 dp. Two
+          # numbers because the two surfaces are drawn differently: the cover is drawn 1:1 in
+          # pixels, and the system scales the canvas down when it draws the platform splash
+          # (measured 0.871 on the API 33 gate), so 83 dp of canvas ink arrives as 217 px of ink on
+          # the screen - which is 72.3 dp. One number for both is the defect: a cover cut at 83 dp
+          # draws 249 px and pops 32 px wider than the splash it replaces. splashsize.py below
+          # checks both numbers, and its control is a cover cut at the canvas's size.
+          bash almahdy-android-src/gate/mark.sh /tmp/mark.png almahdy-android-src/app/src/main/res 83 288 72.3
           # The adaptive icon's foreground and monochrome layers are committed as plain grey
           # placeholders so the tree compiles without a network fetch and without this generator -
           # that is what the wrapper compile check compiles. The placeholder must not be what ships,
@@ -189,12 +196,14 @@ jobs:
             done
           done > /tmp/almahdy-regenerated.txt
           bash tools/ci/assert-regenerated.sh $(cat /tmp/almahdy-regenerated.txt)
-          # The opening mark and the cover are cut from the same file the launcher tile is cut from, so
-          # the system splash, the app's cover and the page carry one mark. No fifth argument: that one
-          # asked this step to fail when the cover matched the old one-tone mark, and the old one-tone
-          # mark is now the only mark there is.
-          bash almahdy-android-src/gate/cover-from-icon.sh \
-            /tmp/mark.png almahdy-android-src/app/src/main/res 83 288
+          # cover-from-icon.sh used to run here and is deliberately not called any more. It was
+          # written when the app was blue everywhere and mark-512.png was the old brown mark: its job
+          # was to cut the cover from the blue icon and to fail if the cover carried the brown mark's
+          # colour. That premise is now inverted - the store's mark is the brown one, and the app's
+          # splash, cover, launcher icon and page all draw it - so running it here would overwrite
+          # mark.sh's cover with an untrimmed copy at the canvas's size, which is the 32 px pop the
+          # line above exists to prevent. mark.sh cuts the cover, the canvas, the launcher tile and the
+          # adaptive layers from that one file, and checks every one of them.
 
       - name: Check the opening screen is the package's own
         shell: bash
@@ -229,10 +238,11 @@ jobs:
           grep -q '@drawable/splash_mark' "$RES/drawable/launch_background.xml" \
             || { echo "FAIL: the starting window has no mark on it"; exit 1; }
           # The cover is the same layer-list, so both Android surfaces carry the
-          # same 83 dp of ink: a cover that followed the short side would pop at
-          # the hand-over against the platform's fixed-dp icon.
+          # same 217 px of ink on this device: the cover at 72.3 dp drawn 1:1, the
+          # canvas at 83 dp drawn by the system at 0.871. A cover that followed the
+          # canvas's number would pop 32 px wider at the hand-over.
           grep -q 'cover.setBackgroundResource(R.drawable.launch_background)' "$SRC/MainActivity.java" \
-            || { echo "FAIL: the cover is not the 83 dp layer-list"; exit 1; }
+            || { echo "FAIL: the cover is not the layer-list the opening draws"; exit 1; }
           grep -q 'getWindow().setBackgroundDrawable' "$SRC/MainActivity.java" \
             && { echo "FAIL: the window background is being set in code, which is too late for the starting window"; exit 1; } || true
           grep -q '@drawable/splash_icon' "$RES/values-v31/styles.xml" \
@@ -243,9 +253,12 @@ jobs:
             || { echo "FAIL: the Android 12+ splash animates"; exit 1; }
           test ! -e "$RES/drawable/splash_blank.xml" \
             || { echo "FAIL: the old blank splash is still in the tree"; exit 1; }
-          # The mark is 83 dp of ink in the launch drawable and the same 83 dp
-          # inside the 288 dp splash canvas, on every density.
-          python3 almahdy-android-src/gate/splashsize.py almahdy-android-src/app/src/main/res
+          # The mark is 72.3 dp of ink in the launch drawable (drawn 1:1, so that is what a person
+          # sees) and 83 dp of ink inside the 288 dp splash canvas (drawn at 0.871, so that is the
+          # same 217 px), on every density. Both numbers are checked, and the check's own control is
+          # a cover cut at the canvas's size, which has to fail.
+          SPLASH_DP=83 SPLASH_COVER_DP=72.3 \
+            python3 almahdy-android-src/gate/splashsize.py almahdy-android-src/app/src/main/res
 
       - name: Stamp the version the APK must carry
         shell: bash

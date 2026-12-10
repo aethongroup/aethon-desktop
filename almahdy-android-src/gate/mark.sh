@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the launcher icon and the opening-screen mark from the store's own mark.
 #
-#   mark.sh <mark.png> <res-dir> [dp] [canvas-dp]
+#   mark.sh <mark.png> <res-dir> [dp] [canvas-dp] [cover-dp]
 #
 # The store serves one mark file. Everything in the APK that shows that mark is
 # made from it here, so the app cannot open on, or sit on his home screen with,
@@ -26,7 +26,13 @@
 #                                instead of inventing a copy of the foreground.
 #   mipmap-anydpi-v26/ic_launcher.xml, ic_launcher_round.xml  committed, checked here: the
 #                                two layers above, on the app's own fill @color/splash_bg.
-#   drawable-<d>/splash_mark.png <dp> of ink, full bleed
+#   drawable-<d>/splash_mark.png <cover-dp> of ink, full bleed. This is the cover the app puts
+#                                under itself on Android 11 and older, and it is drawn 1:1 in
+#                                pixels, so its ink is the size a person sees. The platform splash
+#                                on 12+ draws the canvas below and the system scales that canvas
+#                                down (measured 0.871 on the API 33 gate), which is why the two
+#                                numbers differ: 83 dp of ink inside the canvas comes out as
+#                                72.3 dp on the screen, so the cover has to be cut at 72.3.
 #   drawable-<d>/splash_icon.png <canvas-dp> canvas, <dp> of ink centred
 #
 # Every output is checked here, not assumed: the size, a transparent corner (the
@@ -36,7 +42,11 @@
 set -euo pipefail
 
 MAGICK=$(command -v magick || command -v convert) || { echo "FAIL: no ImageMagick"; exit 1; }
-src=${1:?source mark}; res=${2:?res dir}; dp=${3:-83}; canvas_dp=${4:-288}
+src=${1:?source mark}; res=${2:?res dir}; dp=${3:-83}; canvas_dp=${4:-288}; cover_dp=${5:-$dp}
+# A cover the same size as the canvas ink is the bug this argument exists to prevent: the cover is
+# drawn 1:1 and the canvas is not, so one number for both pops at the hand-over. Printed, not
+# assumed - the size is the app's own number and the gate reads it from the drawables. The one
+# case where they may be equal is an app that has measured its own platform scale and found it 1.0.
 tmp=$(mktemp -d)
 
 one_colour() { # <file> <label>
@@ -147,14 +157,15 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   corner "$p" "ic_launcher_monochrome $d"
   one_colour "$p" "ic_launcher_monochrome $d"
 
+  covpx=$(awk -v s="$s" -v dp="$cover_dp" 'BEGIN{printf "%d", dp*s + 0.5}')
   p="$res/drawable-$d/splash_mark.png"
-  "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${inkpx}x${inkpx}" "PNG32:$p"
-  dims "$p" "splash_mark $d" "$inkpx" "$inkpx"; corner "$p" "splash_mark $d"; one_colour "$p" "splash_mark $d"
+  "$MAGICK" "$tmp/ink.png" -resize "${covpx}x${covpx}" -background none -gravity center -extent "${covpx}x${covpx}" "PNG32:$p"
+  dims "$p" "splash_mark $d" "$covpx" "$covpx"; corner "$p" "splash_mark $d"; one_colour "$p" "splash_mark $d"
 
   p="$res/drawable-$d/splash_icon.png"
   "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${cvpx}x${cvpx}" "PNG32:$p"
   dims "$p" "splash_icon $d" "$cvpx" "$cvpx"; corner "$p" "splash_icon $d"; one_colour "$p" "splash_icon $d"
-  echo "  $d: launcher ${lapx}px (round too), mark ${inkpx}px of ink, canvas ${cvpx}px"
+  echo "  $d: launcher ${lapx}px (round too), cover ${covpx}px of ink, canvas ${cvpx}px with ${inkpx}px of ink"
 done
 
 # The adaptive icon itself is committed XML, because the launcher reads it as a resource and
@@ -172,4 +183,4 @@ for f in ic_launcher ic_launcher_round; do
 done
 echo "  adaptive icon: ic_launcher.xml and ic_launcher_round.xml, fill @color/splash_bg, foreground and monochrome from the mark"
 
-echo "PASS: launcher icon (square and round), the adaptive icon (foreground and monochrome on the app's own fill) and the opening mark are the store's own mark at $dp dp of ink, one solid colour, transparent at the corner, no plate, every density"
+echo "PASS: launcher icon (square and round), the adaptive icon (foreground and monochrome on the app's own fill), the cover at $cover_dp dp of ink and the platform splash canvas at $dp dp of ink are the store's own mark, one solid colour, transparent at the corner, no plate, every density"
