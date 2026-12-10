@@ -29,6 +29,10 @@ on:
         description: the product name the installed executable must carry (for example LUCID). Empty to skip.
         required: false
         default: ''
+      expect_sha256:
+        description: the sha256 the route publishes for this file. Empty to skip. The hash is printed and asserted before anything runs.
+        required: false
+        default: ''
       install_args:
         description: arguments handed to the installer. Default "/S" (silent). "/S /currentuser" matches the wrapper lane. Empty opens the wizard.
         required: false
@@ -64,7 +68,18 @@ jobs:
           }
           $f = Get-Item $out
           Write-Host "downloaded $($f.Length) bytes"
-          Write-Host "sha256 $((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())"
+          $got = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+          Write-Host "sha256 $got"
+          # Printed and asserted before anything runs: a crash is only about this build if the bytes
+          # under test are the bytes the route publishes.
+          $wantSha = '${{ inputs.expect_sha256 }}'
+          if ($wantSha) {
+            if ($got -ne $wantSha.ToLower()) {
+              Write-Host "WRONG FILE: the route publishes $wantSha and this is $got, so nothing below is a statement about the published build"
+              exit 1
+            }
+            Write-Host "hash matches the route's own sha256 for this file"
+          }
       - name: Download the installer from a build artifact
         if: inputs.artifact_run_id != ''
         shell: pwsh
@@ -86,7 +101,18 @@ jobs:
           Copy-Item $exe.FullName "$env:RUNNER_TEMP\setup.exe" -Force
           $f = Get-Item "$env:RUNNER_TEMP\setup.exe"
           Write-Host "testing $($exe.Name) from the artifact, $($f.Length) bytes"
-          Write-Host "sha256 $((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())"
+          $got = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+          Write-Host "sha256 $got"
+          # Printed and asserted before anything runs: a crash is only about this build if the bytes
+          # under test are the bytes the route publishes.
+          $wantSha = '${{ inputs.expect_sha256 }}'
+          if ($wantSha) {
+            if ($got -ne $wantSha.ToLower()) {
+              Write-Host "WRONG FILE: the route publishes $wantSha and this is $got, so nothing below is a statement about the published build"
+              exit 1
+            }
+            Write-Host "hash matches the route's own sha256 for this file"
+          }
       - name: What the archive says about itself
         shell: pwsh
         run: |
