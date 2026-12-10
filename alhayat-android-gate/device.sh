@@ -287,11 +287,11 @@ if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
 fi
 ID1=$(room_identity "$ROOM1")
 MARK1=''
-for m in Connected Run main.py; do printf '%s' "$ROOM1" | grep -qF "$m" && MARK1="${MARK1}${MARK1:+,}$m"; done
+for m in Connected Run Explain; do printf '%s' "$ROOM1" | grep -qF "$m" && MARK1="${MARK1}${MARK1:+,}$m"; done
 if [ -z "$ROOM1" ]; then
   unmeasured "OCR read nothing from the room screen, so the room's identity cannot be compared (screenshot attached)"
-elif [ "$MARK1" != "Connected,Run,main.py" ]; then
-  unmeasured "the room screen carries only [$MARK1] of the three markers Connected, Run and main.py, so it is not established that a room was reached (screenshots attached)"
+elif [ "$MARK1" != "Connected,Run,Explain" ]; then
+  unmeasured "the room screen carries only [$MARK1] of the three markers Connected, Run and Explain, so it is not established that a room was reached (screenshots attached)"
 else
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
@@ -301,12 +301,12 @@ else
   ROOM2=$(readtext 04-reopened)
   ID2=$(room_identity "$ROOM2")
   MARK2=''
-for m in Connected Run main.py; do printf '%s' "$ROOM2" | grep -qF "$m" && MARK2="${MARK2}${MARK2:+,}$m"; done
+for m in Connected Run Explain; do printf '%s' "$ROOM2" | grep -qF "$m" && MARK2="${MARK2}${MARK2:+,}$m"; done
   if [ -z "$ROOM2" ]; then
     unmeasured "the reopened app read as nothing, so whether it came back to the same room is not established (screenshot 04 attached)"
   elif printf '%s' "$ROOM2" | grep -qiE 'Start a new room|اعمل غرفة جديدة'; then
     fail "the reopened app is back on the start screen, not in the room it was in"
-  elif [ "$MARK2" != "Connected,Run,main.py" ]; then
+  elif [ "$MARK2" != "Connected,Run,Explain" ]; then
     unmeasured "the reopened screen carries only [$MARK2] of the three room markers, so 'the same room' is not established by it (screenshot 04 attached)"
   elif [ "$MARK1" = "$MARK2" ]; then
     note "PASS: the reopened app is in a room again, with the same markers as before the reload ($MARK1)${ID1:+ and the same room name}"
@@ -321,9 +321,17 @@ echo "=== 6. credit line visible, DATUM's name absent - two sources, reported se
 # The language state is read once, at the end. It used to be read first and toggled back so the room
 # could be entered in the app's own language, and that toggle-back is the step that has now taken the
 # app off the glass twice. The room flow runs first instead, from the screen the app opens on.
-echo "=== the language state, read once, after the room"
+echo "=== the language state, read once, on a fresh start screen"
+# The toggle only exists on the start screen, and the app is now in a room. Clearing the app's own
+# data is how the gate gets back to the screen the toggle lives on without tapping the toggle twice -
+# that double toggle is the step that took the app off the glass twice, and this replaces it.
+adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+sleep "$SETTLE_SECONDS"
+shot 06-start-again
+ocr 06-start-again
 AR_HIT=0
-tap_frac 0.918 0.348 "the language toggle" 01-first-screen 05-arabic || true
+tap_frac 0.918 0.348 "the language toggle" 06-start-again 05-arabic || true
 MD5_AR=$(md5of 05-arabic)
 if [ "$MD5_AR" = "$MD5_FIRST" ]; then
   unmeasured "the language toggle changed nothing on screen, so the Arabic footer was not read"
