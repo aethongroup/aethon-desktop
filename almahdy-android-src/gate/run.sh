@@ -1132,6 +1132,7 @@ echo "content-ready launch: event buffer ${CR_EV_LINES:-unread} line(s), ANR sta
 # The machine is not "ok" and it is not "starved": it is unmeasured, and the row below says so in
 # those words. The launch rows that follow still judge what the log actually shows, because in this
 # mode the run itself declared that nothing else loads the device.
+# defaulted-input-ok: the substituted value is the refusal sentinel "unmeasured", not a plausible machine state - the DECLARED row below prints the reason and no launch row is judged on it
 STRIP_RATE=${STRIP_RATE:-}
 LAUNCH_MACHINE=${LAUNCH_MACHINE:-unmeasured}
 if [ "$LAUNCH_MACHINE" = "unmeasured" ]; then

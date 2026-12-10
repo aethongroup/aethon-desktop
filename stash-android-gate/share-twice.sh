@@ -26,17 +26,24 @@ unreadable() { echo "UNREADABLE: $1"; UNREADABLE=$((UNREADABLE+1)); }
 pass() { echo "PASS: $1"; PASSES=$((PASSES+1)); }
 note() { echo "  $*"; }
 
-PKG=${PKG:-com.aethon.stash}
-ACT=${ACT:-com.aethon.stash.MainActivity}
-A_URL=${A_URL:-https://test-videos.co.uk/vids/sintel/mp4/h264/360/Sintel_360_10s_1MB.mp4}
+# The probe names no target of its own. It used to default PKG, ACT and A_URL to this product's values,
+# which meant a run that forgot to say what it was probing silently probed STASH - and A_URL's default
+# pointed at a live host, so a forgotten variable became a real download of a real file. What a probe
+# measures is the caller's decision, not a value the probe can invent.
+: "${PKG:?share-twice.sh needs PKG - the package the share intent must reach}"
+: "${ACT:?share-twice.sh needs ACT - the activity a share intent must land on}"
+: "${A_URL:?share-twice.sh needs A_URL - the URL the first share sends}"
 # The same file, a different URL string: a sheet that opens on this one proves the share path works twice,
 # where a repeated identical URL could be refused by the app on purpose and read as a broken share path.
 B_URL=${B_URL:-${A_URL}?probe=2}
 WINDOW=${WINDOW:-25}   # seconds to wait for a sheet to open
 
 sheets() { adb logcat -d -s STASH:V 2>/dev/null | tr -d '\r' > ev/sheet-log.txt; grep -oE 'sheet (open|back|closed|cancelled outside)' ev/sheet-log.txt || true; }
-opens() { local n; n=$(sheets | grep -c 'sheet open'); echo "${n:-0}"; }
-closes() { local n; n=$(sheets | grep -cE 'sheet (closed|back)'); echo "${n:-0}"; }
+# grep -c prints its count and exits 1 when nothing matched, so the count is the answer and the exit
+# status is not. `n=$(...); echo "${n:-0}"` looked like a guard but could only ever print the count, and
+# an empty n would have meant adb printed nothing at all - a different fact, which this would have hidden.
+opens() { sheets | grep -c 'sheet open' || true; }
+closes() { sheets | grep -cE 'sheet (closed|back)' || true; }
 pid_now() { adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}'; }
 frames() { adb shell dumpsys gfxinfo "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/^Total frames rendered: *//p' | head -1; }
 focus() { adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus' | sed 's/^ *//'; }

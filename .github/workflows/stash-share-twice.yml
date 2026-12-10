@@ -89,6 +89,13 @@ jobs:
 
       - name: Launch once, share twice, and read the app's own log
         uses: ./.github/actions/android-emu
+        env:
+          # The probe names no target of its own: what it measures is this file's decision. PKG, ACT and
+          # A_URL used to be the probe's own defaults, so a dispatch that forgot one would have measured
+          # STASH and downloaded a real file from a live host without anyone choosing either.
+          PKG: com.aethon.stash
+          ACT: com.aethon.stash.MainActivity
+          A_URL: https://test-videos.co.uk/vids/sintel/mp4/h264/360/Sintel_360_10s_1MB.mp4
         with:
           script: bash stash-android-gate/share-twice.sh
           api-level: '33'

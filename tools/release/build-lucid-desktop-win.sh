@@ -146,8 +146,17 @@ grep -qF "const C = \"$WEB\"" work/www/sw.js || { echo "FAIL: bundled web is not
 # In preview mode "what the site serves" is the preview, because that is the tree this build is meant
 # to measure. Reading production there would fail a correct preview build - production does not serve
 # the change yet, which is the whole reason the preview exists.
-MEASURE_SITE="${LUCID_EXPECT_SITE:-https://lucid-aethon.pages.dev}"
-[ "$PREVIEW_PAYLOAD" = "1" ] || MEASURE_SITE=https://lucid-aethon.pages.dev
+#
+# The site is chosen, not defaulted. This line used to give MEASURE_SITE a production default and then
+# overwrite it on the next line unless the build was a preview, so a preview build with no
+# LUCID_EXPECT_SITE would have compared its payload against production - the one comparison preview
+# mode exists to avoid - and called a correct preview a failure.
+if [ "$PREVIEW_PAYLOAD" = "1" ]; then
+  MEASURE_SITE="${LUCID_EXPECT_SITE:-}"
+  [ -n "$MEASURE_SITE" ] || { echo "COULD NOT MEASURE: PREVIEW_PAYLOAD=1 and LUCID_EXPECT_SITE is unset, so there is no site to compare the payload against"; exit 3; }
+else
+  MEASURE_SITE=https://lucid-aethon.pages.dev
+fi
 LIVE_WEB=$(curl -fsSL --retry 3 --retry-all-errors -m 30 "$MEASURE_SITE/version.json" | jq -r '.build // empty')
 [ -n "$LIVE_WEB" ] || { echo "COULD NOT MEASURE: the live site gave no build id, so the payload cannot be compared with it and this build must not publish"; exit 3; }
 echo "web in this payload: $WEB; web $MEASURE_SITE serves: $LIVE_WEB"

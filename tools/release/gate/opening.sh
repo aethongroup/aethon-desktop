@@ -81,6 +81,12 @@ case "$INSTALL" in
 esac
 # And the phone has to answer with the version that file carries: an install that said Success and a
 # package that reports another version is a phone running a different build.
+#
+# python3 is asserted before a number is read out of it. Without the assertion the line below prints
+# nothing when python3 is missing, the empty-WANT_VER branch further down calls that "could not be read",
+# and the reason - the tool was never there - is the one thing the row would not say.
+command -v python3 >/dev/null 2>&1 \
+  || note "python3 is not on this runner, so the versionName inside the APK cannot be read here"
 WANT_VER=$(python3 "$HERE/../apk-version.py" "$APK" 2>/dev/null | sed -n 's/.*versionName //p' | head -1)
 GOT_VER=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -n 's/^ *versionName=//p' | head -1)
 # Two readings a second apart. One dumpsys call can catch the package list mid-write, and the row
