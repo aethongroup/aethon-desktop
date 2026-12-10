@@ -15,11 +15,19 @@ under it, opened by that name through the same reader, and ExpandCollapse driven
 Verdict:
   passed      the item supported ExpandCollapsePattern, Expand() moved it to Expanded, and the submenu
               item appeared in the tree afterwards
-  failed      the item had no ExpandCollapsePattern, or it had one and the state did not become Expanded,
-              or the submenu never appeared - each named in the notice, because that is the answer
-              uia-press needs and a "no" here is worth more than a green
+  failed      the item neither advertised nor yielded ExpandCollapsePattern (a real no, and the answer
+              uia-press needs), or Expand() returned and the state did not become Expanded, or the
+              submenu never appeared - each named in the notice, because a "no" here is worth more
+              than a green
   not measured (exit 3) the window could not be drawn, or the reader could not see the menu it drew, or
-              the host has no UI Automation
+              the host has no UI Automation, or the item advertised ExpandCollapsePattern and the read
+              that would decide the question threw - an unreadable state is not a "no".
+
+Asking for a pattern and reading its state are two different reads. The first version of this row caught
+both in one try and wrote "no ExpandCollapsePattern" whichever one threw, which on the first Windows run
+produced a json that contradicted itself: patterns [invoke,expandcollapse] beside "no ExpandCollapsePattern".
+That is a measurement that could not be taken reported as a finding, so each read is now recorded on its
+own and a throw goes to exit 3.
 
 Exit: 0 passed, 1 failed, 3 not measured.
 #>
@@ -83,6 +91,7 @@ $result = [ordered]@{
   reader_sees   = 0
   item          = 'ملف'
   patterns      = @()
+  expand_pattern = ''
   expand_state_before = ''
   expand_state_after  = ''
   submenu_after = $false
@@ -152,32 +161,52 @@ try {
     exit 1
   }
   $result.patterns = @($target[0].patterns)
+  $advertised = ($result.patterns -contains 'expandcollapse')
+
+  $dir = Join-Path (Split-Path -Parent $PSScriptRoot) $OutDir
+  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  function Save-Result { [pscustomobject]$result | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $dir 'menu-patterns.json') -Encoding utf8 }
 
   # ExpandCollapse, on the element found by its Arabic name, through the pattern rather than a keystroke.
+  # Two reads, recorded separately: the pattern, then its state.
   $ecBefore = $null
   try {
     $ecBefore = $target[0].GetCurrentPattern($EC::Pattern)
-    $result.expand_state_before = [string]$ecBefore.Current.ExpandCollapseState
+    $result.expand_pattern = 'obtained'
   } catch {
-    $result.expand_state_before = 'no ExpandCollapsePattern'
+    $result.expand_pattern = 'GetCurrentPattern threw: ' + $_.Exception.Message
+  }
+  if ($ecBefore) {
+    try {
+      $result.expand_state_before = [string]$ecBefore.Current.ExpandCollapseState
+    } catch {
+      $result.expand_state_before = 'state unreadable: ' + $_.Exception.Message
+    }
   }
 
   if (-not $ecBefore) {
-    # That is the answer uia-press needs, and it is a failure rather than a pass: the product cannot open
-    # this menu by name through ExpandCollapse.
-    $result.why = 'the item named ' + $result.item + ' supports ' + ($result.patterns -join '+') + ' and no ExpandCollapsePattern, so a menu can only be opened by Invoke'
-    $dir = Join-Path (Split-Path -Parent $PSScriptRoot) $OutDir
-    New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    [pscustomobject]$result | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $dir 'menu-patterns.json') -Encoding utf8
-    Write-Output ('::notice title=VERDICT:row-menu-patterns::failed | ' + $result.why + ' | patterns=' + ($result.patterns -join ',') + ' | reader_sees=' + $result.reader_sees)
+    if (-not $advertised) {
+      # Both reads agree there is no ExpandCollapse here. That is the answer uia-press needs, and it is a
+      # failure rather than a pass: the product cannot open this menu by name through ExpandCollapse.
+      $result.why = 'the item named ' + $result.item + ' advertises ' + ($result.patterns -join '+') + ' and neither advertises nor yields ExpandCollapsePattern, so a menu can only be opened by Invoke'
+      Save-Result
+      Write-Output ('::notice title=VERDICT:row-menu-patterns::failed | ' + $result.why + ' | patterns=' + ($result.patterns -join ',') + ' | expand_pattern=' + $result.expand_pattern + ' | reader_sees=' + $result.reader_sees)
+      $form.Close(); $form.Dispose()
+      exit 1
+    }
+    # Advertised and not obtainable is a read that failed, not a no: say so and let the reader name it.
+    $result.why = 'the item named ' + $result.item + ' advertises ExpandCollapsePattern and the read of it did not return a pattern (' + $result.expand_pattern + '), so whether it can be expanded is unmeasured'
+    Save-Result
+    Write-Output ('::notice title=VERDICT:row-menu-patterns::not measured | ' + $result.why + ' | patterns=' + ($result.patterns -join ',') + ' | reader_sees=' + $result.reader_sees)
     $form.Close(); $form.Dispose()
-    exit 1
+    exit 3
   }
 
   try {
     $ecBefore.Expand()
     $result.invoked = 'expandcollapse'
   } catch {
+    $result.invoked = 'expandcollapse'
     $result.why = 'Expand() threw: ' + $_.Exception.Message
   }
   for ($i = 0; $i -lt 15; $i++) {
@@ -200,14 +229,21 @@ try {
   $sub = Find-Named $h 'ملف-عنصر'
   $result.submenu_after = ($sub.Count -gt 0)
 
-  $dir = Join-Path (Split-Path -Parent $PSScriptRoot) $OutDir
-  New-Item -ItemType Directory -Force -Path $dir | Out-Null
-  [pscustomobject]$result | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $dir 'menu-patterns.json') -Encoding utf8
+  Save-Result
 
-  $detail = 'patterns=' + ($result.patterns -join ',') + ' | state ' + $result.expand_state_before + ' -> ' + $result.expand_state_after + ' | submenu_visible=' + $result.submenu_after + ' | reader_sees=' + $result.reader_sees
+  $detail = 'patterns=' + ($result.patterns -join ',') + ' | expand_pattern=' + $result.expand_pattern + ' | state ' + $result.expand_state_before + ' -> ' + $result.expand_state_after + ' | submenu_visible=' + $result.submenu_after + ' | reader_sees=' + $result.reader_sees
+
+  # A state we never read is not a state that came back wrong.
+  $states = @('Collapsed', 'Expanded', 'PartiallyExpanded', 'LeafNode')
+  if ($states -notcontains $result.expand_state_after) {
+    $why = $(if ($result.why) { $result.why + '; ' } else { '' }) + 'the state after Expand() could not be read, so whether the menu expanded is unmeasured'
+    Write-Output ('::notice title=VERDICT:row-menu-patterns::not measured | ' + $why + ' | ' + $detail)
+    $form.Close(); $form.Dispose()
+    exit 3
+  }
 
   if ($result.expand_state_after -ne 'Expanded' -or -not $result.submenu_after) {
-    $why = $(if ($result.why) { $result.why + '; ' } else { '' }) + 'the press did not leave the menu Expanded with its submenu in the tree'
+    $why = $(if ($result.why) { $result.why + '; ' } else { '' }) + 'Expand() returned and the menu did not end up Expanded with its submenu in the tree'
     Write-Output ('::notice title=VERDICT:row-menu-patterns::failed | ' + $why + ' | ' + $detail)
     $form.Close(); $form.Dispose()
     exit 1
