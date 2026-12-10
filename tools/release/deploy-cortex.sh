@@ -80,5 +80,21 @@ echo "== 7/7 a path that cannot exist answers JSON, not the shell"
 # Status alone does not prove this: on 2026-12-10 every missing path answered 404 with the site's own
 # HTML page, so a caller that parses the body got a document it could not read. The check reads the
 # content type and the parsed body, and it has been seen red on this host.
-node "$SITE/tools/check-not-found-contract.mjs" --base "$BASE" \
-  || fail "a missing path answered with something other than a JSON 404"
+# A routes or Functions change ships with no new build id, so step 6 cannot tell whether the edge has
+# switched: on run 48548491698 this step read the previous deployment and failed a good deploy (the four
+# paths answered JSON 40s later, read by hand). Same bounded budget as step 6, and the failure prints the
+# answers actually seen.
+tries=0
+while :; do
+  if OUT=$(node "$SITE/tools/check-not-found-contract.mjs" --base "$BASE" 2>&1); then
+    printf '%s\n' "$OUT"
+    break
+  fi
+  tries=$((tries + 1))
+  if [ "$tries" -ge 12 ]; then
+    printf '%s\n' "$OUT"
+    fail "after $((tries * 5))s a missing path still answered with something other than a JSON 404"
+  fi
+  echo "   edge has not switched its routes yet (attempt $tries of 12)"
+  sleep 5
+done
