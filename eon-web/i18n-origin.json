@@ -1,0 +1,10 @@
+{
+ "packs_from_android": {
+  "date": "2026-12-10",
+  "source": "eon-android-src/www/i18n",
+  "copied": 96,
+  "method": "same window.EONTR pack format and the same English-source key space, so the Android packs are the web packs. Files copied unchanged; ar.js was already here.",
+  "state": "machine-made, unverified. English slots remain where the Android pack leaves the source string: 187 slots across 42 locales, worst zh-TW 46, my 13, sd 5, lo 5, dv 5, sr 4.",
+  "note": "Before this, eon-web offered 97 locales with one pack behind them (ar), so 96 locales rendered English with no pack at all. The web picker is unchanged: 97 offered, 97 packs."
+ }
+}

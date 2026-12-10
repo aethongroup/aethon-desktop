@@ -154,5 +154,31 @@
    }
   ],
   "total": 8
+ },
+ "declared_english_fallback": {
+  "date": "2026-12-10",
+  "locales": [
+   {
+    "code": "haw-US",
+    "language": "Hawaiian",
+    "reason": "no m2m100 code (model_error 8006); the name-based route returns phonetic transcription, 0 of 10 strings"
+   },
+   {
+    "code": "ny-MW",
+    "language": "Chichewa",
+    "reason": "no m2m100 code (model_error 8006); the name-based route passes about 2 of 10"
+   },
+   {
+    "code": "sm-WS",
+    "language": "Samoan",
+    "reason": "no m2m100 code (model_error 8006); the name-based route passes about 2 of 10"
+   },
+   {
+    "code": "sn-ZW",
+    "language": "Shona",
+    "reason": "no m2m100 code (model_error 8006); the name-based route passes about 2 of 10"
+   }
+  ],
+  "note": "These four stay in the picker with their values in English, by decision: a locale that renders readable English is better than one that renders IPA or nothing, and dropping a language is a product decision the owner has not made. NLLB was the candidate route and could not be verified on this provider, so it stays unverified rather than decided."
  }
 }
