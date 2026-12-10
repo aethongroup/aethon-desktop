@@ -81,7 +81,9 @@ stamp_of() (
     *) echo "no reader for $file" >&2; return 1 ;;
   esac
 
-  asar=$(find "$dir" -name app.asar -type f | head -1)
+  # `|| true` because find exits 1 when the start path is gone and, under set -e with pipefail, that
+  # killed the unpack before the line below could say which file carried no app.asar.
+  asar=$(find "$dir" -name app.asar -type f 2>/dev/null | head -1 || true)
   # Each stage says where it got to, so a failure names the stage instead of the file. The macOS leg failed
   # with only the trap's own error and no line from here, and that cost a run to not learn anything.
   echo "unpacked $file into $dir: $(find "$dir" -maxdepth 1 -mindepth 1 | wc -l | tr -d ' ') top-level entries" >&2
