@@ -312,7 +312,15 @@ input,textarea{width:100%;padding:8px 10px;border-radius:10px;border:1px solid v
    in ui-monospace measures exactly the sum of its isolated letters (ratio 1.000, unshaped), in
    system-ui 0.715 (shaped). tools/arabic-join-check.sh fails on that difference. Monospace stays for
    Latin, where it is the console's look and where it costs nothing. */
-html[lang="ar"] input,html[lang="ar"] textarea{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}textarea{min-height:150px;resize:vertical}
+html[lang="ar"] input,html[lang="ar"] textarea{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
+/* The language lane's guard, from the same defect class: tracking and word-spacing are a Latin habit
+   and Arabic is cursive. Measured in this page: a two-word Arabic phrase at 3px tracking is 129.66 px
+   plain and 123.66 px under this rule, so the rule removes 3px at every word gap; a single joined word
+   is 55.55 px either way, because Chromium does not track inside a cursive run. The cost, measured:
+   Latin text inside the Arabic page loses its tracking too (170.48 -> 131.48 px), which is why the
+   wordmark was looked at on screen rather than assumed. tools/arabic-join-check.sh fails if this block
+   is removed. */
+html[lang^="ar"] *,html[dir="rtl"] *,[lang^="ar"] *,[dir="rtl"] *{letter-spacing:normal !important;word-spacing:normal !important}textarea{min-height:150px;resize:vertical}
 .wf{padding:9px 10px;border-radius:10px;border:1px solid var(--bd);margin-bottom:6px;cursor:pointer}.wf.sel{border-color:var(--c1);background:rgba(156,196,255,.1)}
 .pill{font-size:11px;padding:1px 8px;border-radius:99px;border:1px solid var(--bd)}.succeeded,.ok{color:var(--ok)}.failed,.interrupted{color:var(--bad)}.running,.queued{color:var(--warn)}.skipped{color:var(--mut)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mut{color:var(--mut)}pre{margin:4px 0;padding:8px;background:var(--bg2);border-radius:8px;overflow:auto;max-height:200px;font-size:11px;white-space:pre-wrap;word-break:break-word}
