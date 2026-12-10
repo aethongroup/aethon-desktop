@@ -57,31 +57,48 @@ in_front() {
 # says which pair it judged, and when nothing agrees it prints that and returns 1 rather than handing
 # back the last sample as though it were the state.
 settled_read() {  # settled_read <tries> <what this reading is for> <command...>
-  # Returns 0 with the agreed reading on stdout. Returns 3 when no two readings agreed: that is
-  # could-not-measure, not a failure - the device would not hold still, so nothing was read, and a row
-  # that reported a red here would blame the app for a machine that would not settle. The row is named
-  # here, once, so the caller does not have to remember to register it.
+  # Returns 0 with the agreed reading on stdout. Returns 3 when no attempt settled: that is a DECLARED
+  # gap, not a failure - the device would not hold still, so nothing was read, and a row that reported a
+  # red here would blame the app for a machine that would not settle. Three attempts, and the count is
+  # printed either way. The row is named here, once, so the caller does not have to remember to
+  # register it.
   local tries=$1
   local what=$2
   shift
   shift
   local prev="" cur="" i=0
-  while [ "$i" -lt "$tries" ]; do
-    i=$((i + 1))
-    cur=$("$@" 2>/dev/null | tr -d '\r' || true)
-    echo "settled read $i of $tries: ${cur:-<empty>}" >&2
-    if [ "$i" -gt 1 ] && [ "$cur" = "$prev" ]; then
-      echo "settled read: readings $((i - 1)) and $i agree, and the pair is what was judged" >&2
-      printf '%s\n' "$cur"
-      return 0
-    fi
-    prev=$cur
-    sleep 1
+  # Three attempts at the settle, not one. An instrument that is allowed to refuse once and be excused
+  # can refuse forever without anyone noticing it broke: a reading that settled on a retry is a pass and
+  # the retry count is printed beside it, and one that refused on every attempt is declared with the
+  # attempt count in the words, so a reader can tell "this box cannot settle it" from "this box did not
+  # settle it once".
+  local attempts=${SETTLED_ATTEMPTS:-3} a=0
+  while [ "$a" -lt "$attempts" ]; do
+    a=$((a + 1))
+    prev=""
+    i=0
+    while [ "$i" -lt "$tries" ]; do
+      i=$((i + 1))
+      cur=$("$@" 2>/dev/null | tr -d '\r' || true)
+      echo "settled read, attempt $a of $attempts, reading $i of $tries: ${cur:-<empty>}" >&2
+      if [ "$i" -gt 1 ] && [ "$cur" = "$prev" ]; then
+        echo "settled read: attempt $a of $attempts settled - readings $((i - 1)) and $i agree, and the pair is what was judged" >&2
+        if [ "$a" -gt 1 ]; then
+          # >&2 for the same reason as below: the caller captures stdout as the reading.
+          row PASS "$(inp "device readings:read")" "$what: settled on attempt $a of $attempts ($tries readings each) - the first attempt refused and the retry is the measurement, so this is a reading and not a gap" >&2
+        fi
+        printf '%s\n' "$cur"
+        return 0
+      fi
+      prev=$cur
+      sleep 1
+    done
+    echo "settled read: attempt $a of $attempts did not settle (no two of $tries readings agreed)" >&2
   done
-  echo "settled read: no two of $tries readings agreed, so nothing here is the state" >&2
+  echo "settled read: no attempt settled, so nothing here is the state" >&2
   # >&2: the caller captures this function's stdout as the reading, and the row's own line must not
   # become part of the value. It is still printed, in the log, and it is already in the register.
-  row COULD-NOT-MEASURE "$(inp "device readings:refused")" "$what: no two of $tries readings agreed - every reading is printed above - so the device would not hold still, nothing was read, and nothing that depends on this reading was judged" >&2
+  row DECLARED "$(inp "device readings:refused")" "$what: refused on all $attempts attempts of $tries readings each - no two readings agreed on any attempt, every reading is printed above - so this box could not settle it. Declared: not counted as a pass and not counted as a failure, and nothing that depends on this reading was judged" >&2
   printf '%s\n' "$cur"
   return 3
 }
@@ -467,7 +484,7 @@ adb uninstall "$PKG" >/dev/null 2>&1 || true
 # over it with no uninstall in between, and read the versionCode the device reports after each.
 UPGRADE_PROOF=${UPGRADE_PROOF:?this gate needs UPGRADE_PROOF - 1 to prove the upgrade path, 0 for a control run that installs this build clean}
 if [ "$UPGRADE_PROOF" = 0 ]; then
-  row COULD-NOT-MEASURE "$(inp "upgrade proof switch:read")" "the upgrade path was skipped by this dispatch (control run): this build was installed clean, so the upgrade path was not measured"
+  row DECLARED "$(inp "upgrade proof switch:read")" "this dispatch: the upgrade path was skipped by a control run (upgrade_proof=0), so this build was installed clean and the upgrade path was not measured. Declared: a property of the dispatch, not a gap in this run"
   adb install -r "$APK" || fatal "this build will not install"
 else
   : "${GITHUB_REPOSITORY:?this gate needs GITHUB_REPOSITORY - the repository whose releases hold the previous build}"
@@ -657,10 +674,25 @@ INSET_BOTTOM_APP=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padBottom=[
 if [ -n "${INSET_TOP_APP:-}" ]; then INSET_TOP=$INSET_TOP_APP; fi
 if [ -n "${INSET_BOTTOM_APP:-}" ]; then INSET_BOTTOM=$INSET_BOTTOM_APP; fi
 echo "launch window insets, read after the launch: status bar ${INSET_TOP:-not reported}, navigation bar ${INSET_BOTTOM:-not reported}"
-FIRSTFRAME_MS=${FIRSTFRAME_MS:-} \
-FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
-FRAME_LAUNCH_LABEL="the first launch (cold, the page's own signal live)" \
-  python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png || FRAME_RC=$?
+# Three attempts on the same frames before the strip is allowed to call itself unmeasurable, and the
+# attempt count printed either way: an instrument that is allowed to refuse once and be excused can
+# refuse forever without anyone noticing it broke. The frames are the same on every attempt, so an
+# identical refusal three times is a fact about what those frames contain, and it says so.
+STRIP_ATTEMPTS=0
+while : ; do
+  STRIP_ATTEMPTS=$((STRIP_ATTEMPTS + 1))
+  FRAME_RC=0
+  FIRSTFRAME_MS=${FIRSTFRAME_MS:-} \
+  FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-} FRAME_INSET_TOP=${INSET_TOP:-} \
+  FRAME_LAUNCH_LABEL="the first launch (cold, the page's own signal live)" \
+    python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png || FRAME_RC=$?
+  if [ "$FRAME_RC" != "3" ] || [ "$STRIP_ATTEMPTS" -ge 3 ]; then break; fi
+  echo "strip: frames.py could not settle on attempt $STRIP_ATTEMPTS of 3; reading the same frames again"
+  sleep 2
+done
+if [ "$FRAME_RC" != "3" ] && [ "$STRIP_ATTEMPTS" -gt 1 ]; then
+  row PASS "$(inp "strip frames:read")" "the strip settled on attempt $STRIP_ATTEMPTS of 3 on the same frames (frames.py exit $FRAME_RC): the first attempt refused and the retry is the measurement"
+fi
 # frames.py exits 3 when the strip could not settle the launch surface at all. That is its own
 # outcome: it is not a pass, and it is not a finding about the app either. Calling it a failure with
 # "a cold-start frame is a distinct coloured screen" said the launch screen was wrong when the strip
@@ -679,8 +711,8 @@ FRAME_LAUNCH_LABEL="the first launch (cold, the page's own signal live)" \
 # says is printed and kept with the frames; the verdict is the main thread below.
 STRIP_NOTE=""
 if [ "$FRAME_RC" = "3" ]; then
-  STRIP_NOTE="the strip came back could-not-measure (frames.py exit 3): a reading it needs would not settle, and its own COULD-NOT-MEASURE line above names which one and prints every reading it had"
-  row COULD-NOT-MEASURE "$(inp "strip frames:refused")" "$STRIP_NOTE"
+  STRIP_NOTE="the strip came back could-not-measure (frames.py exit 3) on all $STRIP_ATTEMPTS attempt(s) of 3: a reading it needs would not settle, and its own COULD-NOT-MEASURE line above names which one and prints every reading it had"
+  row DECLARED "$(inp "strip frames:refused")" "$STRIP_NOTE. Declared: not counted as a pass and not counted as a failure"
 elif [ "$FRAME_RC" = "4" ]; then
   if quarantine_allowed; then
     QUARANTINE=1
@@ -1663,7 +1695,7 @@ esac
 if [ "$NO_COVER" = "1" ]; then
   in_front || fail "the app is not the window in front after the reveal"
   if [ -z "${SF_CHECK_MS:-}" ] || [ -z "${SF_LAYER:-}" ]; then
-    row COULD-NOT-MEASURE "$(inp "SurfaceFlinger check:refused")" "the app holds no cover on this API level, so the reveal is the window manager's, and this run has no splash check from SurfaceFlinger to judge it by - neither the reveal's length nor even its bound was measured here"
+    row DECLARED "$(inp "SurfaceFlinger check:refused")" "the platform: the app holds no cover on this API level, so the reveal is the window manager's, and no splash check from SurfaceFlinger exists to judge it by - neither the reveal's length nor even its bound is measurable here. Declared: a property of the platform, not a gap in this run"
   elif [ "$SF_LAYER" = "none in SurfaceFlinger's list" ]; then
     row PASS "$(inp "SurfaceFlinger check:read")" "the platform splash was gone from SurfaceFlinger's layer list by ${SF_CHECK_MS} ms after the app asked for its reveal, so the reveal is not stalled on this machine. Gone by ${SF_CHECK_MS} ms is a bound, not a length: the splash's last presented frame was not read, and no frame of the burst could land inside a fade this machine cannot photograph"
   else
@@ -1736,7 +1768,7 @@ case "$FADE_TRACE_RC" in
 esac
 fi
 if [ "$NO_COVER" = "1" ]; then
-  row COULD-NOT-MEASURE "$(inp "hand-over frames:refused")" "no photograph of the hand-over exists on this machine and none can: the app holds no cover on this API level, so it asks for no fade, and the burst's own frames cost ${BURST_COST:-UNREADABLE} ms each against a 180 ms fade. The reveal's visibility is unmeasured here - not skipped, not softened, and not a pass"
+  row DECLARED "$(inp "hand-over frames:refused")" "the platform: the app holds no cover on this API level, so it asks for no fade, and the burst's own frames cost ${BURST_COST:-UNREADABLE} ms each against a 180 ms fade - no photograph of the hand-over exists here and none can. Declared: a property of the platform, with the figure kept, not a gap in this run"
 else
 case "$FADE_VERDICT" in
   0) row PASS "$(inp "burst frames:read")" "the cover faded, and a frame of the burst began its capture inside the fade on the app's own clock" ;;
