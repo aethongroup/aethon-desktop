@@ -62,6 +62,26 @@ async function main() {
     return 1;
   }
 
+  // The agent's own permissions, read back. A second op, answered by a different event, so the wire is
+  // shown to work for more than the one op the first check used.
+  const grants = await ev('window.aethonDesktop.agent.request("permissions.list", {}, 8000)');
+  out('permissions.list answered with: ' + JSON.stringify(grants && { ok: grants.ok, event: grants.event, grants: Array.isArray(grants.grants) ? grants.grants.length : null }));
+  if (!grants || grants.ok !== true || grants.event !== 'permissions') {
+    out('FAIL: permissions.list did not come back as the permissions event: ' + JSON.stringify(grants));
+    return 1;
+  }
+
+  // An op this agent does not know must come back as a measured silence, not as a success. The agent
+  // ignores unknown ops by design (src/agent.js default: return), so the only honest answer the shell
+  // can give is a timeout that names the op and what did arrive - and this is the check that keeps a
+  // future "unknown op reports ok" from passing unseen.
+  const unknown = await ev('window.aethonDesktop.agent.request("lucid_op_that_does_not_exist", {}, 2500)');
+  out('unknown op answered with: ' + JSON.stringify(unknown));
+  if (!unknown || unknown.ok !== false || unknown.reason !== 'timeout' || unknown.op !== 'lucid_op_that_does_not_exist') {
+    out('FAIL: an op the agent does not know did not come back as a named timeout: ' + JSON.stringify(unknown));
+    return 1;
+  }
+
   // Now a real command: the planner maps "شوف الشاشة" to a screenshot step, the step writes a file, and
   // the row reads the path out of the agent's own result. Collect every event on the way so the row can
   // say what the card would have shown.
