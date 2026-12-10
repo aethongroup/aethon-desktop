@@ -144,7 +144,10 @@ jobs:
           # only the container's own metadata does.
           for d in dist/mac*/*.app; do
             [ -d "$d" ] || continue
-            echo "bundle $d: $(find "$d" -type f | sort | xargs shasum -a 256 | shasum -a 256 | cut -d' ' -f1)"
+            # -print0/-0: paths in an Electron app contain spaces ("Electron Framework.framework",
+            # "Helper (GPU).app"), and an unquoted xargs split them, hashed only the paths without a
+            # space, and printed a bundle hash that silently left out most of the app (run 48569258789).
+            echo "bundle $d: $(find "$d" -type f -print0 | sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -d' ' -f1)"
           done
 
       - name: The dmg carries the payload's version and the CORTEX identity
