@@ -506,7 +506,16 @@ async function handle(request, env) {
         instruct_models: INSTRUCT,
         languages: Object.keys(LANG_NAMES).length,
         max_strings: MAX_STRINGS,
+        max_targets: MAX_TARGETS,
         max_chars: MAX_CHARS,
+        /* Say what the limits are for, not just how big they are. Every caller that spent one request
+           per string or per language did so because nothing here said a request could carry more, and a
+           capability nothing advertises is a capability nobody uses. */
+        batching: {
+          strings: "strings: [] carries up to max_strings strings in one request",
+          targets: "targets: [] carries up to max_targets target languages in one request and answers per language in byTarget; omit it and use target for the single-language shape",
+          note: "Each string and each language is still its own model call; batching saves requests, not work",
+        },
         routes: ["POST /translate", "POST /translate-instruct", "GET /health"],
       });
     }
