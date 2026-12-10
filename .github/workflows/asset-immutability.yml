@@ -1,0 +1,30 @@
+name: Published assets are immutable
+# A published release's assets are its identity: the feed, the download door, every .sha256 file and
+# every person who wrote a hash down all describe those bytes. On 2026-12-10 EON-1.12.14-x64.exe was
+# replaced under its published tag by an upload from a user account with a PAT, outside CI, and the
+# only reason anyone noticed is that a hash had been taken before and after. This is that check, on a
+# clock: every published asset's sha256 as GitHub reports it, against tools/release/asset-baseline.json.
+#
+# It downloads nothing - GitHub reports each asset's digest - so the whole repo's release history is
+# compared in one pass.
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compare every published asset against the recorded baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node tools/release/asset-baseline.mjs
