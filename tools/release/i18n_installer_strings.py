@@ -88,7 +88,10 @@ def main():
             results = post(src, tag)
         except urllib.error.HTTPError as e:
             print('%-7s HTTP %s %s' % (tag, e.code, e.read().decode('utf-8', 'replace')[:160]))
-            refused[tag] = {k: 'http_%s' % e.code for k in keys}
+            # Quota refusals are named as quota, not as a content refusal: 4006 and 429 mean the route would
+            # not answer, and a route that would not answer has not judged the string.
+            label = 'quota_%s' % e.code if e.code in (4006, 429) else 'http_%s' % e.code
+            refused[tag] = {k: label for k in keys}
             continue
         except Exception as e:                                    # noqa: BLE001 - reported, never hidden
             print('%-7s ERROR %s' % (tag, str(e)[:160]))
