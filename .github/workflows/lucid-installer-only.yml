@@ -86,6 +86,25 @@ jobs:
           Write-Host "FAIL: neither artifact_run_id nor installer_url was given, so no installer was named"
           exit 1
 
+      - name: If it crashed, say where - the faulting module and offset, not just the code
+        if: always()
+        shell: pwsh
+        # 0xC0000005 is an address, not a diagnosis. On 1.9.97 the same code came with System.dll named in
+        # the event log, and that is the difference between "the installer crashes" and a fault somebody can
+        # find. This runs whatever the install did, because the answer is wanted exactly when it fails.
+        run: |
+          Write-Host "=== Application Error and WER events from the last ten minutes ==="
+          $since = (Get-Date).AddMinutes(-10)
+          try {
+            Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$since} -ErrorAction Stop |
+              Where-Object { $_.ProviderName -in @('Application Error','Windows Error Reporting','.NET Runtime') } |
+              Select-Object -First 8 |
+              ForEach-Object { Write-Host ("[" + $_.ProviderName + "] " + ($_.Message -replace "`r?`n", " | ")) }
+          } catch {
+            Write-Host "no Application Error or WER event was readable ($($_.Exception.Message))"
+          }
+          Write-Host "=== end of the event log ==="
+
       - name: Install it silently, launch it, and look for the uninstaller
         shell: pwsh
         # One instrument, already proved against a known-good app: install-measure.ps1 runs /S, waits with a
