@@ -348,12 +348,22 @@ done
 # put the launcher in front and require left_app to call that the app leaving. If the control cannot
 # say left, a green above would mean nothing and the row reads NOT MEASURED instead.
 if [ "$RELAUNCH_OK" = 1 ] && [ "$BACK_RC" = 0 ]; then
-  adb shell input keyevent KEYCODE_HOME; sleep 2
-  left_app "control-launcher" 2; CTRL=$?
+  # The launcher does not arrive the instant HOME is pressed, and the first version of this control read
+  # once two seconds later and got "still in front" - so the instrument was declared unable to go red on
+  # the strength of one read taken too early. Same rule as every other row here: retry, print every read,
+  # and only call it a failed control when repeated attempts across a few seconds all say the app is there.
+  CTRL=0
+  for attempt in 1 2 3; do
+    echo "  control: attempt $attempt - pressing HOME and reading the window list"
+    adb shell input keyevent KEYCODE_HOME; sleep 4
+    left_app "control-launcher-$attempt" 4; CTRL=$?
+    [ "$CTRL" = 1 ] && break
+    adb shell am start -n "$ACT" >/dev/null 2>&1 || true; sleep 3
+  done
   if [ "$CTRL" = 1 ]; then
     echo "  control: with the launcher in front, the reads say the app left - this row can still go red"
   else
-    echo "  control: FAILED - with the launcher in front the reads gave verdict $CTRL, not left, so a green here would not mean anything"
+    echo "  control: FAILED - across $attempt attempt(s) the reads never said the app left, so a green here would not mean anything"
     BACK_RC=6
   fi
   adb shell am start -n "$ACT" >/dev/null 2>&1 || true; sleep 3
