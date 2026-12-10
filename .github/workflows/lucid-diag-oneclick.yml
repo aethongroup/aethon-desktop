@@ -167,9 +167,9 @@ jobs:
                   if (-not (Test-Path $dir)) { $clean++; $done = $true; break }
                   if (@([System.IO.Directory]::GetFileSystemEntries($dir)).Count -eq 0) { $leftover++; $done = $true; break }
                 }
-                if (-not $done) { Write-Host "run $r: STILL THERE with files"; $leftover++ }
-              } else { Write-Host "run $r: NO UNINSTALLER" }
-            } else { Write-Host "run $r: INSTALLED BUT NOTHING FOUND" }
+                if (-not $done) { Write-Host "run ${r}: STILL THERE with files"; $leftover++ }
+              } else { Write-Host "run ${r}: NO UNINSTALLER" }
+            } else { Write-Host "run ${r}: INSTALLED BUT NOTHING FOUND" }
           }
           Write-Host "COUNT: $installed of $n installed; $launched launched and stayed up; $clean removed completely; $leftover removed with an empty folder left"
           if ($crashed.Count -gt 0) { Write-Host "FAILURES: $($crashed -join '; ')" }
