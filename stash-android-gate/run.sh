@@ -173,6 +173,11 @@ ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
       # rest of that run: a refusal that survives thirty seconds is a different finding from one that
       # survives four, and this line now says which happened.
       if [ "$attempt" -le 3 ]; then WAIT=2; else WAIT=4; fi
+      # Run 48535897664: every dump that succeeded followed a settle ("the window stopped drawing at
+      # 05-wait-1 ... frames held at 878"), and the four that failed all four times (06-after-back-late-1
+      # to -3, 07-status-tab-again) have no settle line at all - they were retried into a window that was
+      # still drawing. So each retry asks the window to settle again instead of only sleeping at it.
+      ui_settle "$label"
       if [ -n "$out" ]; then
         note "  uiautomator refused the dump for $label on attempt $attempt of 4: [$out]; trying again in ${WAIT} s"
       else

@@ -446,13 +446,23 @@ adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
 L_RESTART=$(wait_layout)
 if [ -z "$L_RESTART" ]; then
-  PID_NOW=$(adb shell pidof com.aethon.orion 2>/dev/null | tr -d '\r')
+  # pidof three times, two seconds apart. One empty read is not a dead app - a process that is still
+  # starting answers nothing, and a verdict from a single sample is the defect this file has carried
+  # before (hygiene named it on 10 Dec). Three empty reads two seconds apart is a process that is gone.
+  PID_NOW=""
+  for i in 1 2 3; do
+    PID_NOW=$(adb shell pidof com.aethon.orion 2>/dev/null | tr -d '\r')
+    [ -n "$PID_NOW" ] && break
+    sleep 2
+  done
   if [ -z "$PID_NOW" ]; then
-    echo "FAIL: the app did not stay running when it was restarted at the native screen ($NATIVE_SIZE), so it reported no layout and nothing below could be read; last ORION lines:"
+    echo "FAIL: the app is not running (pidof was empty on three reads two seconds apart) after the restart at the native screen ($NATIVE_SIZE), so it reported no layout and nothing below could be read; last ORION lines:"
     adb logcat -d 2>/dev/null | grep -E 'ORION|AndroidRuntime' | tail -15 | sed 's/^/    /' || true
     exit 1
   fi
-  verdict_could_not_run "the app is running (pid $PID_NOW) but reported no layout within 75 s of the restart at the native screen ($NATIVE_SIZE), so the rows below have no page to read"
+  # It is alive, so give the page one more chance to report before calling it unmeasured.
+  L_RESTART=$(wait_layout)
+  [ -n "$L_RESTART" ] || verdict_could_not_run "the app is running (pid $PID_NOW) but reported no layout within 75 s of the restart at the native screen ($NATIVE_SIZE), so the rows below have no page to read"
 fi
 printf '%s\n' "$L_RESTART" | sed 's/^/  layout after the restart: /'
 case "$CTRL_VERDICT" in
