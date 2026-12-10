@@ -79,6 +79,7 @@ rule "payload-provenance.sh self-test" bash tools/release/payload-provenance.sh 
 # outage, and must not become a quiet pass either.
 rule "provenance-step.sh self-test" bash tools/release/provenance-step.sh --self-test
 rule "payload-freshness.sh self-test" bash tools/release/payload-freshness.sh --self-test
+rule "pre-push-consistency.sh self-test" bash tools/ci/pre-push-consistency.sh --self-test
 
 say ""
 # The queue, per product. A number that shrinks in front of whoever reads it is the difference between a

@@ -361,3 +361,30 @@ The same shape is waiting in every lane that watches an uninstall, a deploy, a c
 registry key settle: a reading taken at the first quiet moment is a reading of the middle of the change.
 If you own one of those checks, add the grace and prove it by watching a build you know is good - if the
 row goes red on a good build, the grace is what was missing, not the product.
+
+## 17. A gate that runs only after the push teaches the fleet instead of the lane
+
+On 10 Dec the same family of gates went red on sixteen consecutive pushes - i18n source, i18n
+half-strings, LUCID served i18n, LUCID brand names, PRISM page integrity, the deployed console, LUCID site
+guard - about 35 of 120 failures in the day. Those were not 35 problems and not eight broken gates. Each
+push moved a string, a brand name or a console copy without moving everything that has to agree with it.
+The gates were right and in the wrong place: a lane learned about its own defect from a red run in the
+fleet, minutes later, at the cost of everyone else's attention.
+
+So the same rules are available before the commit, as one command:
+
+    bash tools/ci/pre-push-consistency.sh            # everything that needs no network and no build
+    bash tools/ci/pre-push-consistency.sh --only i18n # a subset, by name
+    bash tools/ci/pre-push-consistency.sh --list      # what it would run
+
+Three rules for that command, because a copy of a rule is a second truth:
+
+- It calls the gates' own scripts. It does not restate a rule, and it may not grow a rule of its own.
+- It is the cheap subset: no network, no emulator, no build. Thirteen rules run in about a second; a
+  check that takes minutes is a check that gets skipped.
+- It fails the commit, not the fleet. Exit 1 with the gate's own words; exit 3 if a tool it needs is
+  absent, because that is a could-not-run, never a pass.
+
+`payload-freshness.sh` is deliberately not in it: it compares the tree against a live deployment, and a
+pre-push check that needs the network is the slow check this rule exists to avoid. It runs at pack time,
+where a stale copy would actually ship.
