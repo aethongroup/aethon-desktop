@@ -35,6 +35,11 @@ class Agent {
     if (this.deps.perms) this.deps.perms.onRequest = (req) => this.emitPermission(req);
   }
 
+  // The dispatch boundary, written to the process's own output so a packaged build can answer the question
+  // the event stream cannot: did an approved plan reach the runner at all? The shell redirects this to
+  // app.log, and a missing line is the answer "the runner was never entered" rather than a silence.
+  log(line) { try { process.stdout.write('agent: ' + line + '\n'); } catch (e) { /* a log that breaks the task is worse than no log */ } }
+
   emit(evt) {
     // Every result path, including the ones that never reach finish(), leaves
     // the terminal state the card shows. Capture it here so none can be missed.
@@ -377,6 +382,7 @@ class Agent {
   }
 
   async execute(plan) {
+    this.log('dispatch: execute entered plan=' + plan.planId + ' steps=' + (plan.steps || []).map((s) => s.id + ':' + s.kind).join(','));
     this.state = 'running';
     this.emitState();
     this.abort = new AbortController();
@@ -421,11 +427,13 @@ class Agent {
         }
         policy.assertExecutable(step, ctx);
 
+        this.log('dispatch: running step=' + step.id + ' kind=' + step.kind);
         const result = await executors.run(step, this.deps, {
           signal: this.abort.signal,
           progress: (p) => this.emit({ event: 'progress', planId: plan.planId, stepId: step.id, percent: p.percent, done: p.done, total: p.total })
         });
 
+        this.log('dispatch: step=' + step.id + ' returned ok=' + (result && result.ok) + ' reason=' + (result && result.reason));
         if (!result.ok) {
           step.status = 'failed';
           this.emit({ event: 'step', planId: plan.planId, stepId: step.id, kind: step.kind, label_ar: step.label_ar, status: 'failed', summary_ar: result.summary_ar, code: result.reason });
