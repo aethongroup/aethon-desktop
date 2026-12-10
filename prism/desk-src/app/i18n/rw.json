@@ -630,5 +630,6 @@
  "Close the photo studio": "Funga sitidiyo",
  "Close the creator studio": "Funga studio yabashinzwe",
  "Close the broadcast": "Funga ibiganiro",
- "by DATUM": "DATUM"
+ "by DATUM": "DATUM",
+"Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players."
 }

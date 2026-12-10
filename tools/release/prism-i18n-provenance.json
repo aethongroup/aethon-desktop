@@ -466,6 +466,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "am": {
@@ -947,6 +952,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "az": {
@@ -1494,6 +1504,11 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "route": "none",
    "source": "fallback"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "be": {
@@ -1903,6 +1918,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "bg": {
@@ -2390,6 +2410,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "bn": {
@@ -2858,6 +2883,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "bs": {
@@ -3325,6 +3355,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ca": {
@@ -3788,6 +3823,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ceb": {
@@ -4534,6 +4574,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "cs": {
@@ -4988,6 +5033,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "cy": {
@@ -5466,6 +5516,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "da": {
@@ -6092,6 +6147,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "de": {
@@ -6581,6 +6641,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "el": {
@@ -7093,6 +7158,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "en": {
@@ -7766,6 +7836,11 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "route": "none",
    "source": "fallback"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "es": {
@@ -8265,6 +8340,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "et": {
@@ -8724,6 +8804,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "eu": {
@@ -9324,6 +9409,11 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "route": "none",
    "source": "fallback"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "fa": {
@@ -9785,6 +9875,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "fi": {
@@ -10240,6 +10335,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "fr": {
@@ -10711,6 +10811,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "fy": {
@@ -11164,6 +11269,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ga": {
@@ -11638,6 +11748,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "gl": {
@@ -12105,6 +12220,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "gu": {
@@ -12566,6 +12686,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ha": {
@@ -13032,6 +13157,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "haw": {
@@ -13732,6 +13862,11 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "route": "none",
    "source": "fallback"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "he": {
@@ -14209,6 +14344,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "hi": {
@@ -14669,6 +14809,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "hr": {
@@ -15129,6 +15274,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ht": {
@@ -15592,6 +15742,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "hu": {
@@ -16054,6 +16209,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "hy": {
@@ -16526,6 +16686,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "id": {
@@ -16982,6 +17147,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ig": {
@@ -17626,6 +17796,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "index": {
@@ -18113,6 +18288,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "it": {
@@ -18571,6 +18751,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ja": {
@@ -19067,6 +19252,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ka": {
@@ -19573,6 +19763,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "kk": {
@@ -20045,6 +20240,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "km": {
@@ -20535,6 +20735,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "kn": {
@@ -20994,6 +21199,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ko": {
@@ -21470,6 +21680,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ku": {
@@ -22167,6 +22382,11 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "route": "none",
    "source": "fallback"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ky": {
@@ -22856,6 +23076,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "la": {
@@ -23500,6 +23725,11 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "route": "none",
    "source": "fallback"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "lb": {
@@ -23960,6 +24190,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "lo": {
@@ -24478,6 +24713,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "lt": {
@@ -24938,6 +25178,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "lv": {
@@ -25399,6 +25644,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "mg": {
@@ -25843,6 +26093,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "mk": {
@@ -26307,6 +26562,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ml": {
@@ -26782,6 +27042,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "mn": {
@@ -27276,6 +27541,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "mr": {
@@ -27737,6 +28007,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ms": {
@@ -28201,6 +28476,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "mt": {
@@ -28868,6 +29148,11 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "route": "none",
    "source": "fallback"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "my": {
@@ -29364,6 +29649,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ne": {
@@ -29844,6 +30134,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "nl": {
@@ -30290,6 +30585,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "no": {
@@ -30744,6 +31044,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ny": {
@@ -31455,6 +31760,11 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "route": "none",
    "source": "fallback"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "pa": {
@@ -31922,6 +32232,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "pl": {
@@ -32378,6 +32693,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ps": {
@@ -32848,6 +33168,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "pt": {
@@ -33315,6 +33640,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ro": {
@@ -33778,6 +34108,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ru": {
@@ -34242,6 +34577,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "rw": {
@@ -34916,6 +35256,11 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "route": "none",
    "source": "fallback"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "sd": {
@@ -35396,6 +35741,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "si": {
@@ -35884,6 +36234,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "sk": {
@@ -36346,6 +36701,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "sl": {
@@ -36806,6 +37166,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "sm": {
@@ -37366,6 +37731,11 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "route": "none",
    "source": "fallback"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "sn": {
@@ -38015,6 +38385,11 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "route": "none",
    "source": "fallback"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "so": {
@@ -38488,6 +38863,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "sq": {
@@ -38942,6 +39322,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "sr": {
@@ -39441,6 +39826,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "sv": {
@@ -40053,6 +40443,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "sw": {
@@ -40511,6 +40906,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ta": {
@@ -41001,6 +41401,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "te": {
@@ -41588,6 +41993,11 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "route": "none",
    "source": "fallback"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "tg": {
@@ -42159,6 +42569,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "th": {
@@ -42623,6 +43038,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "tl": {
@@ -43462,6 +43882,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "tr": {
@@ -43916,6 +44341,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "uk": {
@@ -44380,6 +44810,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "ur": {
@@ -44844,6 +45279,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "uz": {
@@ -45299,6 +45739,11 @@
    "reason": "the worker answered nothing for this string in this language, and google was not used for this run because it throttles this host; the pack carries the English and this record says so",
    "route": "none",
    "source": "fallback"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "vi": {
@@ -45768,6 +46213,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "xh": {
@@ -46225,6 +46675,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "yi": {
@@ -46714,6 +47169,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "yo": {
@@ -47199,6 +47659,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "zh-CN": {
@@ -47660,6 +48125,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "zh-TW": {
@@ -48122,6 +48592,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  },
  "zu": {
@@ -48600,6 +49075,11 @@
    "note": "no origin was recorded when this value was written; stamped after the fact, so this says what is unknown about it rather than guessing a route",
    "source": "unrecorded",
    "stamped_at": "2026-12-10"
+  },
+  "Sound is Opus inside MP4: it plays in browsers and on social platforms, but some older desktop players will not play it. Use WebM if you need a wider range of players.": {
+   "source": "fallback",
+   "reason": "the worker produced no value after three attempts (model_error)",
+   "at": "2026-12-10"
   }
  }
 }
