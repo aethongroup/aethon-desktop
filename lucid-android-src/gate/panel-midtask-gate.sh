@@ -668,10 +668,17 @@ if tap_start stall; then
     sleep 1
     line=$(adb_t logcat -d 2>/dev/null | grep "LUCID-Control: task ended" | tail -1 | tr -d '\r')
     case "$line" in
-      *"done:"*) note "the task still reported done after its screen was taken away (${line#*LUCID-Control: }) - the press may have landed before Home did, so this is not a stall test and is not counted as one" ;;
-      *) note "the task ended with its own sentence rather than silence: ${line#*LUCID-Control: }" ;;
+      *"done:"*)
+        # The sentence above already says this is not a stall test, and the assertion below used to run
+        # anyway - where it can only fail, because the task was started from the panel and the panel
+        # coming back is what the product does on purpose. A check that asserts a fact about a moment it
+        # did not observe is the same class as a probe that never ran, so the assertion follows the
+        # sentence instead of contradicting it.
+        note "the screen-left-alone half is NOT MEASURED for this leg: the task finished before Home landed, so no stalled task was observed to leave the screen alone" ;;
+      *)
+        note "the task ended with its own sentence rather than silence: ${line#*LUCID-Control: }"
+        assert_screen_left_alone stall || true ;;
     esac
-    assert_screen_left_alone stall || true
   fi
 fi
 
@@ -681,5 +688,12 @@ echo
 if [ "$FAILS" -gt 0 ]; then echo "FAIL: $FAILS check(s) do not hold ($AFTER panel(s) read after a task; $OBSERVED mid-task observation(s) recorded and not gated, each saying why in its own line above)"; exit 1; fi
 if [ "$HARNESS" -gt 0 ]; then echo "NOT REACHED: the gate could not look - $HARNESS harness fault(s), so the panel after the task was not measured. This is the instrument, not the panel."; exit 3; fi
 if [ "$AFTER" -eq 0 ]; then echo "NOT REACHED: the panel was never read after a task, so nothing about it was asserted"; exit 3; fi
-echo "PASS: after the task the panel was in front, it was the app's own window, it carried the task it just ran, and that task reported success - at 412 and 360 ($AFTER reads; $OBSERVED mid-task observation(s) recorded, not gated, each saying why in its own line above); and a task started outside the panel left the screen alone ($LONE)"
+# The other half has its own sentence and its own code, because a run that measured the panel after the task
+# and never saw a stalled task has measured half of what this gate is for, and calling that a pass is how a
+# green starts meaning less than its name.
+if [ "$LONE" -eq 0 ]; then
+  echo "NOT MEASURED: the panel after the task was measured and holds ($AFTER read(s), nothing failed), but the stall leg never observed a stalled task - the task finished before Home landed - so 'a task whose screen was taken away leaves the screen alone' was not measured this run. Exit 3."
+  exit 3
+fi
+echo "PASS: after the task the panel was in front, it was the app's own window, it carried the task it just ran, and that task reported success - at 412 and 360 ($AFTER reads; $OBSERVED mid-task observation(s) recorded, not gated, each saying why in its own line above); and a task whose screen was taken away ended with its own sentence and left the screen alone ($LONE)"
 exit 0

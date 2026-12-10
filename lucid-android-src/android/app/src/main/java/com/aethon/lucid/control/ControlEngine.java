@@ -906,7 +906,10 @@ public final class ControlEngine {
             else if (s.finished()) {
                 ControlNotify.finished(app, s);
                 /* The task is over, so the standing it needed goes with it: the service stops, its
-                   foreground notification comes down, and the finished line stays as an ordinary one. */
+                   foreground notification comes down, and the finished line stays as an ordinary one.
+                   How it ended goes with it, because the service decides whether to bring the panel back
+                   and where the task started is not the same fact as how it ended. */
+                ControlTaskService.setOutcome(s.outcome);
                 ControlTaskService.stop(app);
             }
         } catch (Throwable t) {
