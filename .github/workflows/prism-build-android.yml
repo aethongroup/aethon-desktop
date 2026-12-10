@@ -486,7 +486,12 @@ jobs:
           # APK this run built - not from the workflow's inputs, which can disagree with it.
           python3 tools/check-versioncode.py --apk "$APK"
           python3 tools/release/apk-signing-audit.py --require-installable "$APK"
-          gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create "${{ inputs.tag }}" --repo ${{ github.repository }} --title "PRISM Android ${{ inputs.version }}" --notes "PRISM ${{ inputs.version }} for Android, built from ${{ inputs.payload_tag }}."
+          gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create "${{ inputs.tag }}" --repo ${{ github.repository }} --target "${{ github.sha }}" --title "PRISM Android ${{ inputs.version }}" --notes "PRISM ${{ inputs.version }} for Android, built from ${{ inputs.payload_tag }}."
+          # --target pins the tag to the commit this run built. Without it the tag lands on whatever the
+          # default branch is at the moment the release is created, and main moves during a six minute
+          # build: 1.0.118's tag named 9c84a2be while the APK inside it said it was built from 5f39fee1,
+          # and the provenance step refused the release for exactly that. A tag that names a commit the
+          # bytes did not come from is the same defect as an APK with no identity in it.
           # A re-run must not quietly validate one build and ship another. If this tag already carries an
           # APK from an earlier attempt, that asset is deleted HERE, loudly, before this run uploads - so
           # there is never a moment where the file at the public URL is not the file this run built and
