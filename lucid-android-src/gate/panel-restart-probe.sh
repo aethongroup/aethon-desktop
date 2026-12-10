@@ -85,6 +85,8 @@ adb_t shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
 sleep 3
 service_bound && note "the system has the accessibility service bound" \
   || note "the service is not bound yet; the task may still start, and every row below says which it was"
+adb_t shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
+note "notifications: $(adb_t shell dumpsys package "$PKG" 2>/dev/null | grep -m1 POST_NOTIFICATIONS | tr -d '\r')"
 adb_t shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
 sleep 3
 PID_BEFORE=$(pid_now)
@@ -100,6 +102,16 @@ tap_label "Start the task" || { echo "COULD-NOT-RUN: 'Start the task' is not on 
 IN_FLIGHT=no
 for i in $(seq 1 20); do
   sleep 1
+  # A runtime permission dialog is not a task. Run 48492984989 tapped Start and landed on
+  # GrantPermissionsActivity, so the task never reached step 2/4 and the probe had nothing to kill. The
+  # gate grants POST_NOTIFICATIONS before it starts; this probe does the same and answers the dialog too,
+  # in case the app asks for anything else the first time it runs a task.
+  if dump_ui "$OUT/ui-inflight-$i.xml"; then
+    if adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -q permissioncontroller; then
+      xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-inflight-$i.xml" "Allow" 2>/dev/null)
+      if [ -n "${xy:-}" ]; then note "$(elapsed) a permission dialog was in front; tapped Allow at $xy"; adb_t shell input tap $xy; sleep 1; fi
+    fi
+  fi
   if adb_t logcat -d 2>/dev/null | grep -q "step 2/4"; then IN_FLIGHT=yes; break; fi
 done
 TASK_PID=$(pid_now)
