@@ -495,20 +495,26 @@ jobs:
         run: |
           set -uo pipefail
           EXPECTED="ocr primitives-ocr capabilities-office excel contacts"
-          # Rows whose name is the claim, read the other way round: 'failed' means the machine
-          # contradicted the claim, and that is a red rather than a note. The unprovisioned
-          # baseline says "an unprovisioned windows-latest cannot OCR Arabic"; if the image ever
-          # ships Arabic OCR that row reads failed and this job fails with it, which is the only
-          # thing that makes the row more than decoration.
-          INVERTED="unprovisioned-windows-cannot-ocr-arabic"
+          # Rows whose name is the claim live in one table, verify/inverted-rows.txt, read by the
+          # loop below: adding one is a line there, not a conditional in here. 'failed' on one of
+          # them means the machine contradicts the claim in the row's name, and that is a red,
+          # because a row that reports a state and cannot affect the verdict is decoration.
+          if [ ! -f verify/inverted-rows.txt ]; then
+            echo "FAIL: verify/inverted-rows.txt is missing, so the rows whose name is the claim were not read at all. Exit 1."
+            exit 1
+          fi
           if ! JOBS=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs" 2>&1); then
             echo "NOT MEASURED: the job list for this run could not be read ($JOBS), so whether a best-effort row failed is NOT MEASURED. Exit 3."
             exit 3
           fi
           JOB=$(printf '%s' "$JOBS" | jq -r '.jobs[] | select(.name=="verify") | .id' | head -1)
-          # A notice that is missing because its step never ran is not the same fact as one that
-          # is missing after the step ran, so the step's own state is read before a silence is
-          # called a failure.
+          if [ -z "${JOB:-}" ]; then
+            echo "NOT MEASURED: this run has no job named verify, so its annotations cannot be found. Exit 3."
+            exit 3
+          fi
+          # A notice that is missing because its step never ran is not the same fact as one that is
+          # missing after the step ran, so the step's own state is read before a silence is called
+          # a failure.
           JOBSTEPS=$(printf '%s' "$JOBS" | jq -r '.jobs[] | select(.name=="verify") | .steps[]? | .name + "=" + (.conclusion // "unknown")')
           step_for() {
             case "$1" in
@@ -524,58 +530,48 @@ jobs:
             if [ -z "${1:-}" ]; then echo ""; return; fi
             printf '%s\n' "$JOBSTEPS" | grep -F "$1=" | head -1 | sed 's/.*=//'
           }
-          if [ -z "${JOB:-}" ]; then
-            echo "NOT MEASURED: this run has no job named verify, so its annotations cannot be found. Exit 3."
-            exit 3
-          fi
           if ! ANN=$(gh api "repos/${{ github.repository }}/check-runs/$JOB/annotations" 2>&1); then
             echo "NOT MEASURED: the annotations of job $JOB could not be read ($ANN). Exit 3."
             exit 3
           fi
           echo "verdict notices on job $JOB:"
           printf '%s' "$ANN" | jq -r '.[] | select(.title | startswith("VERDICT:")) | "  " + .title + " " + .message'
-          FAILED=0; MISSING=0; NOTMEASURED=0; INVERTED_FAIL=0
-          for SLUG in $EXPECTED; do
-            LINE=$(printf '%s' "$ANN" | jq -r --arg t "VERDICT:$SLUG" '.[] | select(.title==$t) | .message' | head -1)
-            if [ -z "$LINE" ]; then
-              ST=$(step_state "$(step_for "$SLUG")")
-              if [ "$ST" = "skipped" ]; then
-                echo "  NOT RUN: $SLUG left no verdict notice because its step never ran ($(step_for "$SLUG"))"
-                NOTMEASURED=$((NOTMEASURED+1))
-              else
-                echo "  MISSING: $SLUG left no verdict notice, and its step ($(step_for "$SLUG")) concluded: ${ST:-unknown}"
-                MISSING=$((MISSING+1))
-              fi
+          FAILED=0; MISSING=0; NOTMEASURED=0; CLAIM_FALSE=0
+          # No notice at all for a slug: either its step was skipped, which is not measured, or the
+          # step ran and left nothing, which is a silence and a failure.
+          notice_missing() {
+            ST=$(step_state "$(step_for "$1")")
+            if [ "$ST" = "skipped" ]; then
+              echo "  NOT RUN: $1 left no verdict notice because its step never ran ($(step_for "$1"))"
+              NOTMEASURED=$((NOTMEASURED+1))
             else
-              case "$LINE" in
-                failed*) FAILED=$((FAILED+1)) ;;
-                "not measured"*) NOTMEASURED=$((NOTMEASURED+1)) ;;
-              esac
+              echo "  MISSING: $1 left no verdict notice, and its step ($(step_for "$1")) concluded: ${ST:-unknown}"
+              MISSING=$((MISSING+1))
             fi
-          done
-          # The inverted rows: the name is the claim, so 'failed' here is the machine saying the
-          # claim is false, and this job has to go red on it. Listed by the echo above already.
-          for SLUG in $INVERTED; do
-            LINE=$(printf '%s' "$ANN" | jq -r --arg t "VERDICT:$SLUG" '.[] | select(.title==$t) | .message' | head -1)
-            if [ -z "$LINE" ]; then
-              ST=$(step_state "$(step_for "$SLUG")")
-              if [ "$ST" = "skipped" ]; then
-                echo "  NOT RUN: $SLUG left no verdict notice because its step never ran ($(step_for "$SLUG"))"
-                NOTMEASURED=$((NOTMEASURED+1))
-              else
-                echo "  MISSING: $SLUG left no verdict notice, and its step ($(step_for "$SLUG")) concluded: ${ST:-unknown}"
-                MISSING=$((MISSING+1))
-              fi
-            else
-              case "$LINE" in
-                failed*) echo "  CLAIM FALSE: $SLUG reported failed - this machine contradicts the claim in the row's name"; INVERTED_FAIL=$((INVERTED_FAIL+1)) ;;
-                "not measured"*) NOTMEASURED=$((NOTMEASURED+1)) ;;
-              esac
-            fi
-          done
+          }
+          # read_verdict <slug> <plain|inverted> <claim>
+          read_verdict() {
+            LINE=$(printf '%s' "$ANN" | jq -r --arg t "VERDICT:$1" '.[] | select(.title==$t) | .message' | head -1)
+            if [ -z "$LINE" ]; then notice_missing "$1"; return; fi
+            case "$LINE" in
+              failed*)
+                if [ "$2" = "inverted" ]; then
+                  echo "  CLAIM FALSE: $1 reported failed - this machine contradicts the claim in the row's name: $3"
+                  CLAIM_FALSE=$((CLAIM_FALSE+1))
+                else
+                  FAILED=$((FAILED+1))
+                fi ;;
+              "not measured"*) NOTMEASURED=$((NOTMEASURED+1)) ;;
+            esac
+          }
+          for SLUG in $EXPECTED; do read_verdict "$SLUG" plain ""; done
+          while IFS='|' read -r SLUG CLAIM; do
+            case "$SLUG" in ''|'#'*) continue ;; esac
+            read_verdict "$SLUG" inverted "$CLAIM"
+          done < verify/inverted-rows.txt
           echo
-          if [ "$INVERTED_FAIL" -gt 0 ]; then
-            echo "FAIL: $INVERTED_FAIL row(s) whose name is the claim reported the claim is false on this machine. That row exists to notice exactly this, so the job goes red with it. Exit 1."
+          if [ "$CLAIM_FALSE" -gt 0 ]; then
+            echo "FAIL: $CLAIM_FALSE row(s) whose name is the claim reported the claim is false on this machine. That row exists to notice exactly this, so the job goes red with it. Exit 1."
             exit 1
           fi
           if [ "$FAILED" -gt 0 ]; then
