@@ -184,6 +184,10 @@ for (const [product, sources] of PRODUCTS) {
         // count. It is not a wrong-script finding, and the picker's endonyms (العربية in every pack)
         // live here, which is where the first run's three thousand Arabic "errors" came from.
         if (v === k) continue;
+        // The picker's own endonym cells: a pack carries the language's name in its own script, so
+        // 'العربية' inside the ig pack is the Arabic name of Arabic, not Arabic left in Igbo. The cell
+        // is the name rendering itself, so the value is part of the key it sits under.
+        if (v.length > 1 && (k.includes(v) || v.includes(k))) continue;
         const r = auditValue(code, v);
         if (r.unknownLocale) unknown.add(code);
         for (const w of r.wrong) { wrong++; findings.push({ product, locale: code, key: k, kind: 'wrong-script', script: w.script, text: w.text, value: v }); }
