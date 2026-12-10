@@ -374,21 +374,6 @@
       }
     }
   },
-  "candidate-lucid-island-android-f62e4961": {
-    "published": "2026-12-10T14:41:05Z",
-    "assets": {
-      "lucid-island-android-debug-f62e4961.apk": {
-        "sha256": "c481ee456a75e449a02fec27f1a7682a544bcfd0d5dfbb0a2e7372cba05cf29e",
-        "size": 32482,
-        "created": "2026-12-10T14:41:06Z"
-      },
-      "lucid-island-android-debug-f62e4961.apk.txt": {
-        "sha256": "eb8e021861d00547b49db169437ee5d658d0ad3892fdb0bfacc336085d4dfb96",
-        "size": 106,
-        "created": "2026-12-10T14:41:07Z"
-      }
-    }
-  },
   "cortex-android-v5.15.1": {
     "published": "2026-12-05T13:28:45Z",
     "assets": {

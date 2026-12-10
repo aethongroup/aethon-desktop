@@ -3,6 +3,10 @@ name: LUCID Island Android device gate
 # Dispatch only. An overlay has to render over another app on a real Android runtime before anything is
 # claimed about it, and a JVM unit test cannot see a window. The APK is named by URL and pinned by
 # sha256, so what this run installs is exactly what was handed over.
+# RULE (11 Dec, main): device-gate APKs are workflow artifacts (artifact_run_id), never assets in the releases
+# list. The apk_url input is kept only for a URL outside the repo's releases; do not point it at a release
+# tag of this repo. A debug APK in the releases list is invisible to every download route and installable
+# by anyone who looks there.
 on:
   workflow_dispatch:
     inputs:
