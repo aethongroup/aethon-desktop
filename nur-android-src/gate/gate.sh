@@ -625,7 +625,7 @@ safe_area_check() { # <label>
   size=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -E 'size:' | tail -1)
   dens=$(adb shell wm density 2>/dev/null | tr -d '\r' | grep -oE 'density: [0-9]+' | tail -1 | grep -oE '[0-9]+')
   echo "  $label: ${size:-size unknown}, ${dens:-density unknown} dpi"
-  python3 nur-android-src/gate/safearea.py --dumpsys "ev/dumpsys-$label.txt" --size "$size" \
+  python3 tools/release/safearea.py --dumpsys "ev/dumpsys-$label.txt" --size "$size" \
     --density "${dens:-0}" --insets "ev/logcat-$label.txt" --pkg "$PKG"
   rc=$?
   case $rc in

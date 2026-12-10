@@ -256,7 +256,7 @@ if [ -s "$EV/safe-full.png" ]; then
   fi
 fi
 SAFE_RC=0
-python3 almahdy-android-src/gate/safearea.py --dumpsys /tmp/gate-dumpsys-windows.txt \
+python3 tools/release/safearea.py --dumpsys /tmp/gate-dumpsys-windows.txt \
   --size "$(tr -d '\r' < /tmp/gate-wm-size.txt 2>/dev/null)" --density "${D:-420}" --pkg "$PKG" \
   --insets "$INSETS_LOG" > /tmp/safearea.txt 2>&1 || SAFE_RC=$?
 cat /tmp/safearea.txt | tee -a "$EV/verdict.txt"
