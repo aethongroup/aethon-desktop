@@ -45,15 +45,11 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          # The body is a script so errexit is real: this runner gives every line of a script: block
+          # its own sh -c, which made the set -e that used to open this block inert. See
+          # tools/release/gate/README.md section 3.
           script: |
-            set -e
-            python3 -m pip install --quiet websocket-client
-            adb install -r apk/*.apk
-            adb shell settings put global window_animation_scale 0
-            adb shell settings put global transition_animation_scale 0
-            adb shell settings put global animator_duration_scale 0
-            python3 tools/device/click_check.py | tee click.txt
-            grep -q 'VERDICT PASS \[click\]' click.txt
+            bash tools/device/prism_click_check_run.sh
 
       - uses: actions/upload-artifact@v4
         if: always()
