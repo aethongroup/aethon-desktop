@@ -98,5 +98,14 @@ jobs:
           git add forge-desk-src/app
           if git diff --cached --quiet; then echo "the copy already matched the site; nothing to commit"; exit 0; fi
           git commit -q -m "forge: the payload web tree is the page the site serves ($(grep -o 'forge-v[0-9]*' forge-desk-src/app/sw.js | head -1))"
-          git push
-          git log --oneline -1
+          # This repo takes a push from several lanes at once, and a refresh that fetched the site correctly
+          # still lost its push to a race on the first run. Retry on top of whatever landed, then say which
+          # commit carries the tree.
+          for i in 1 2 3 4 5; do
+            if git push -q origin HEAD:main 2>/dev/null; then echo "pushed on attempt $i: $(git rev-parse --short HEAD)"; git log --oneline -1; exit 0; fi
+            echo "attempt $i lost the race; rebasing on the new tip"
+            git fetch -q origin main
+            git rebase -q origin/main || { echo "FAIL: the refresh could not be rebased onto the new tip"; exit 1; }
+          done
+          echo "FAIL: five attempts and the refreshed tree is still unpushed"
+          exit 1
