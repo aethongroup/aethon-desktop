@@ -40,6 +40,19 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 # Which set each row belongs to. A row that needs Word, Excel or PowerPoint is
 # unmeasured on every machine this account has, and saying so on the page is the
 # point; it is not a reason to let it colour a step that measured three rows.
+# Which entry point each row calls. Same rule as the primitive check: a row says
+# what it drove, so a reader can tell "LUCID cannot do this" from "this machine
+# cannot show it". These rows go through the product's own executors wherever the
+# capability is one LUCID has code for.
+$rowEntryPoints = @{
+  'sheet-generated-file'      = 'src/spreadsheet.js through verify/cap-sheet.js: the executor the product writes .xlsx with, no Excel involved.'
+  'sheet-opens-in-excel'      = 'Excel COM opened on the file that executor wrote. The product has no Excel path - this row asks whether the machine can show the result.'
+  'deck-written'              = 'src/presentation.js through verify/cap-deck.js: the executor the product writes .pptx with.'
+  'deck-opens-in-a-real-app'  = 'PowerPoint COM opened on the file that executor wrote, else the shell handler for .pptx. The product has no PowerPoint path.'
+  'pdf-notes'                 = 'src/pdf.js through verify/cap-notes.js: the product path for notes out of a PDF (Word, else render plus OCR).'
+  'browser-opens-and-reads'   = 'ps/apps.ps1 -Mode url, then ps/uia.ps1 -Mode dump: the calls src/win/apps.js and src/win/uia.js make. The page is one this check writes.'
+}
+
 $rowSets = @{
   'sheet-generated-file' = 'measurable'
   'deck-written' = 'measurable'
@@ -61,6 +74,9 @@ function Check($name, $body) {
     if ($detail -is [hashtable] -and $detail.ContainsKey('status')) { $status = $detail.status }
     elseif ($detail -is [hashtable] -and $detail.ok) { $status = 'pass' }
   } catch { $detail = @{ error = $_.Exception.Message } }
+  if ($rowEntryPoints.ContainsKey($name) -and $detail -is [hashtable] -and -not $detail.ContainsKey('entry_point')) {
+    $detail['entry_point'] = $rowEntryPoints[$name]
+  }
   $row = [ordered]@{ check = $name; status = $status; ms = $sw.ElapsedMilliseconds; detail = $detail }
   [void]$results.Add($row)
   Write-Output (($row | ConvertTo-Json -Depth 8 -Compress))

@@ -92,6 +92,29 @@ writes its own results file (`results-measurable.json`, `results-machine.json`)
 into the same artifact. `-Only all` is the default and runs the nine rows as one
 set, which is what a local run gets.
 
+## Every row says which entry point it called
+
+The rule, written here because it will be needed again: a check has to call the
+same entry point the product calls, with the same arguments, in the same host. If
+it calls anything else, the row says which entry point it used and why that is a
+fair proxy - because "this proxy cannot do it" and "LUCID cannot do it" are
+different sentences, and a page that cannot tell them apart sends the reader to the
+wrong place.
+
+Each row in `windows-check.ps1` and `capabilities-check.ps1` carries `entry_point`
+in its detail, from one table per script, so the sentence is on the run page rather
+than in a comment. Three of them are proxies and say so: `system` measures the
+machine and runs no LUCID code, `converters` asks whether a converter exists rather
+than converting, and the Excel and PowerPoint rows open files with Office COM, which
+the product has no path through.
+
+`file-scan-and-delete` used to be a proxy without saying so: it filtered with
+`Get-ChildItem` and deleted with `Remove-Item`, which measured PowerShell and would
+have stayed green with `src/files.js` broken. It now runs `verify/files-check.js`,
+which calls `src/files.js` `scanOldFiles` then `deleteFiles` - the functions
+`src/agent.js` calls for a delete-files step - and it plants a fresh file that must
+survive, so a scanner that deletes everything fails.
+
 ## The browser row waits for the frame to exist
 
 A browser does not create its frame window (`Chrome_WidgetWin_1`) at the moment it

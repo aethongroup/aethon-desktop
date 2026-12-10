@@ -87,6 +87,23 @@ function EnvironmentLimited($errorText) {
   return ($errorText -match 'handle is invalid|Access is denied|could not be completed|not supported on this platform|The RPC server is unavailable|no interactive')
 }
 
+# Which entry point each row calls, and where it is not the product's own call,
+# why it is still a fair proxy. This is on the row because a check that calls a
+# nearby function and reports on the one you asked for is the defect this whole
+# page exists to prevent: the ocr row and the OCR install step disagreed for two
+# runs over exactly that, one asking for the language list and one for an engine.
+$rowEntryPoints = @{
+  'system'                    = 'Win32 through Get-CimInstance and the process session; no LUCID code runs. A fair proxy: it measures the machine LUCID will run on (session id, interactivity, PowerShell version), not a LUCID path.'
+  'capture'                   = 'ps/capture.ps1, the file src/win/screen.js runs through src/win/ps.js.'
+  'launch-and-foreground'     = 'ps/apps.ps1 -Mode launch then -Mode foreground, the calls src/win/apps.js makes.'
+  'uia-dump'                  = 'ps/uia.ps1 -Mode dump, the call src/win/uia.js makes.'
+  'type-arabic-and-read-back' = 'ps/input.ps1 -Mode type and -Mode key, then ps/clipboard.ps1 -Mode get: the calls src/win/input.js and src/win/clipboard.js make.'
+  'ocr'                       = 'powershell.exe running ps/ocr.ps1 -Path -Lang ar: the exact call src/win/screen.js makes through src/win/ps.js, in the 5.1 host the product uses.'
+  'converters'                = 'A Word COM probe and a soffice.exe existence check: the two converters src/win/pdf.js tries. A fair proxy for availability, not for conversion - the conversion is the pdf_notes capability row.'
+  'file-scan-and-delete'      = 'src/files.js scanOldFiles then deleteFiles through node, the functions src/agent.js calls for a delete-files step.'
+  'pipe-and-task'             = 'node verify/pipe-check.js, which spawns src/index.js on a real named pipe and drives it the way the shell does.'
+}
+
 $rowSets = @{
   'system' = 'measurable'
   'capture' = 'measurable'
@@ -114,6 +131,11 @@ function Check($name, $body) {
   } catch {
     $detail = @{ error = $_.Exception.Message }
     if (EnvironmentLimited $_.Exception.Message) { $status = 'could_not_run'; $detail.reason = 'environment' }
+  }
+  # Every row says which entry point it called, so a reader can tell "LUCID cannot
+  # do this" from "this proxy could not do this" without opening the script.
+  if ($rowEntryPoints.ContainsKey($name) -and $detail -is [hashtable] -and -not $detail.ContainsKey('entry_point')) {
+    $detail['entry_point'] = $rowEntryPoints[$name]
   }
   $row = [ordered]@{ check = $name; status = $status; ms = $sw.ElapsedMilliseconds; detail = $detail }
   [void]$results.Add($row)
@@ -281,6 +303,11 @@ Check 'converters' {
 }
 
 Check 'file-scan-and-delete' {
+  # LUCID's scanner, not a reimplementation of it. This row used to filter with
+  # Get-ChildItem and delete with Remove-Item, which measured PowerShell and would
+  # have stayed green with src/files.js broken - the code that actually runs for
+  # him. These are the functions src/agent.js calls for "delete files older than N
+  # days": scanOldFiles builds the confirm card's numbers, deleteFiles does it.
   $dir = Join-Path $work 'dl'
   New-Item -ItemType Directory -Path $dir -Force | Out-Null
   $old = (Get-Date).AddDays(-60)
@@ -289,12 +316,16 @@ Check 'file-scan-and-delete' {
     [System.IO.File]::WriteAllBytes($p, (New-Object byte[] 2048))
     (Get-Item $p).LastWriteTime = $old
   }
-  $found = @(Get-ChildItem $dir -File | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-30) })
-  $size = 0
-  if ($found.Count -gt 0) { $size = ($found | Measure-Object Length -Sum).Sum }
-  $found | Remove-Item -Force
+  # One file that must survive. A scan that deletes everything is not a scan, and
+  # the age threshold is the whole point of the step.
+  [System.IO.File]::WriteAllText((Join-Path $dir 'today.txt'), 'keep')
+  $raw = & node (Join-Path $here 'files-check.js') $dir 30 | Select-Object -Last 1
+  $r = $raw | ConvertFrom-Json
+  if (-not $r.ok) {
+    return @{ status = 'fail'; reason = [string]$r.reason; error = [string]$r.error; entry_point = 'src/files.js scanOldFiles then deleteFiles' }
+  }
   $left = @(Get-ChildItem $dir -File).Count
-  @{ ok = ($found.Count -eq 3 -and $left -eq 0); count = $found.Count; bytes = $size; left = $left }
+  @{ ok = ($r.count -eq 3 -and $r.deleted -eq 3 -and $left -eq 1); entry_point = 'src/files.js scanOldFiles then deleteFiles, the functions src/agent.js calls'; count = $r.count; bytes = $r.bytes; deleted = $r.deleted; freed = $r.freed; left = $left }
 }
 
 Check 'pipe-and-task' {
