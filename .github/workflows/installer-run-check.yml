@@ -201,7 +201,8 @@ jobs:
           # still holding the files when the uninstaller starts - a person would have closed the app.
           # Close what is left of it first, out loud, so a STILL THERE below means the uninstaller and
           # not our own leftover process.
-          $left = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($dir) })
+          $appName = [System.IO.Path]::GetFileNameWithoutExtension((Get-ChildItem $dir -Filter *.exe -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'Uninstall' } | Select-Object -First 1).Name)
+          $left = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -eq $appName -or ($_.Path -and $_.Path.StartsWith($dir)) })
           if ($left.Count -gt 0) {
             Write-Host "closing $($left.Count) process(es) our own launch test left running: $(($left | Select-Object -ExpandProperty Id) -join ', ')"
             $left | Stop-Process -Force -ErrorAction SilentlyContinue
@@ -222,8 +223,19 @@ jobs:
             $p.Refresh()
             Write-Host "uninstaller process exited: $($p.HasExited); exit code: $(if ($p.HasExited) { $p.ExitCode } else { 'still running' })"
             Write-Host "still running as Un_A: $(@(Get-Process -Name 'Un_A','Au_' -ErrorAction SilentlyContinue).Count)"
-            $rest = @(Get-ChildItem $dir -Recurse -Force -ErrorAction SilentlyContinue)
-            Write-Host "$($rest.Count) item(s) left, first 10:"
-            $rest | Select-Object -First 10 -ExpandProperty FullName | ForEach-Object { Write-Host "  $_" }
+            # Measure the folder through the filesystem API, and say so when the measurement itself
+            # fails: Get-ChildItem with -ErrorAction SilentlyContinue returns nothing for a folder it
+            # could not read, and "0 items left" would then be a report about the tool, not the folder.
+            $exists = [System.IO.Directory]::Exists($dir)
+            Write-Host "folder exists after the wait: $exists"
+            if ($exists) {
+              try {
+                $rest = [System.IO.Directory]::GetFileSystemEntries($dir)
+                Write-Host "it holds $($rest.Count) entr(ies)"
+                $rest | Select-Object -First 10 | ForEach-Object { Write-Host "  $_" }
+              } catch {
+                Write-Host "COULD NOT READ THE FOLDER (this is not a clean uninstall, it is an unmeasured one): $($_.Exception.Message)"
+              }
+            }
             exit 1
           }
