@@ -9,8 +9,13 @@ name: LUCID panel restart probe
 #
 # Diagnostic only. It publishes nothing, gates nothing, and its exit code is 0 when it measured and 3
 # when it could not look - the answer itself is data, not a pass.
+#
+# contents: write is needed for one reason and it is not a write: a DRAFT release's assets are invisible to
+# a read-scoped GITHUB_TOKEN, and "gh release download" answers "release not found" for the build this probe
+# exists to measure (run 48492760897 did exactly that). No step in this workflow writes anything, and it has
+# no publish path at all.
 permissions:
-  contents: read
+  contents: write
 on:
   workflow_dispatch:
     inputs:
