@@ -72,6 +72,16 @@ on:
           - linux
           - mac
           - none
+      allow_missing:
+        description: 'The one platform that may be absent from the release, or empty. Only mac, and only when its build did not publish: the note then says so, generated from the feed, and every other platform still has to be on the release.'
+        required: false
+        default: ''
+        type: string
+      mac_unrun_note:
+        description: 'A sentence the note carries about macOS, passed by the caller that knows it. Empty means none.'
+        required: false
+        default: ''
+        type: string
   workflow_call:
     inputs:
       product: { required: true, type: string }
@@ -87,6 +97,8 @@ on:
       serve_scheme: { required: false, type: string, default: '' }
       publish: { required: false, type: string, default: 'false' }
       platforms: { required: false, type: string, default: 'all' }
+      allow_missing: { required: false, type: string, default: '' }
+      mac_unrun_note: { required: false, type: string, default: '' }
 
 permissions:
   contents: write
@@ -107,6 +119,8 @@ env:
   FETCHER: ${{ inputs.fetcher }}
   BACKGROUND: ${{ inputs.background }}
   SERVE_SCHEME: ${{ inputs.serve_scheme }}
+  ALLOW_MISSING: ${{ inputs.allow_missing }}
+  MAC_UNRUN_NOTE: ${{ inputs.mac_unrun_note }}
 
 jobs:
   linux:
@@ -633,17 +647,70 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           set -e
+          # A platform may be declared missing, and only the one this note has a sentence for. Anything
+          # else in this input is a mistake, and a mistake here is what turns "a platform that did not
+          # publish is not a release" into a release that quietly lacks one.
+          ALLOW="${ALLOW_MISSING:-}"
+          case "$ALLOW" in
+            ''|mac) ;;
+            *) echo "FAIL: allow_missing is '$ALLOW'; the only platform this release note can describe as missing is mac, so nothing else may be declared missing"; exit 1 ;;
+          esac
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > assets.txt \
             || { echo "FAIL: $TAG does not exist, so no leg published"; exit 1; }
           cat assets.txt
           miss=0
-          for pat in '\.exe$' '\.AppImage$' '\.deb$' '\.dmg$' '-linux\.sha256$' '-windows\.sha256$' '-mac\.sha256$'; do
+          # The macOS pair is the only group that can be waived, and only by being named. When it is
+          # named, its absence is checked too: a note that says macOS did not publish while the release
+          # carries a dmg is a note that lies about the release.
+          pats=( '\.exe$' '\.AppImage$' '\.deb$' '-linux\.sha256$' '-windows\.sha256$' )
+          macpats=( '\.dmg$' '-mac\.sha256$' )
+          if [ "$ALLOW" = "mac" ]; then
+            for pat in "${macpats[@]}"; do
+              if grep -qE -- "$pat" assets.txt; then
+                echo "FAIL: allow_missing says macOS did not publish, but $TAG carries an asset matching $pat - the note would say macOS is missing while it is there"
+                miss=1
+              fi
+            done
+          else
+            pats+=( "${macpats[@]}" )
+          fi
+          for pat in "${pats[@]}"; do
             grep -qE -- "$pat" assets.txt || { echo "FAIL: the release carries no asset matching $pat"; miss=1; }
           done
-          n=$(grep -cE -- '\.dmg$' assets.txt || true)
-          [ "$n" -ge 2 ] || { echo "FAIL: $n dmg(s) on the release; the workflow builds arm64 and x64"; miss=1; }
+          if [ "$ALLOW" = "mac" ]; then
+            echo "allow_missing=mac: this release is being finished without macOS, and the note says so in the generator's own words"
+          else
+            n=$(grep -cE -- '\.dmg$' assets.txt || true)
+            [ "$n" -ge 2 ] || { echo "FAIL: $n dmg(s) on the release; the workflow builds arm64 and x64"; miss=1; }
+          fi
           [ "$miss" -eq 0 ] || { echo "FAIL: leaving $TAG a draft - a platform that did not publish is not a release"; exit 1; }
           echo "every platform's assets are on $TAG"
+          # The note itself. The legs wrote it from the payload; what goes on the end here is generated
+          # too - the missing-platform sentence comes from the feed (so it names the version a macOS
+          # user actually gets) and the caller's own sentence about macOS comes from the caller. Neither
+          # is typed into a body by hand, and the check below still holds the body to the payload.
+          extra=""
+          if [ "$ALLOW" = "mac" ]; then
+            # The slug, not the product name: the feed is keyed by the package name (/version/eon/mac.json),
+            # and asking it for EON answers nothing - which this refuses on rather than writing a note with
+            # a hole where the fallback version goes.
+            sent=$(bash gate-common/release-notes.sh missing "$SLUG" "$VERSION" mac) || {
+              echo "FAIL: the macOS sentence could not be generated from the feed, so no note can say what a macOS user gets instead - nothing is published"; exit 1; }
+            echo "generated: $sent"
+            extra="$sent"
+          fi
+          if [ -n "${MAC_UNRUN_NOTE:-}" ]; then
+            extra="${extra:+$extra }${MAC_UNRUN_NOTE}"
+          fi
+          if [ -n "$extra" ]; then
+            body=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
+            [ -n "$body" ] || { echo "FAIL: $TAG carries no body to add the sentence to, and a note written here would be the only thing it says"; exit 1; }
+            case "$body" in
+              *"$extra"*) echo "the note already carries the sentence" ;;
+              *) gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "$body $extra"
+                 echo "note now reads:"; gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body ;;
+            esac
+          fi
           # The backstop, not the mechanism: the note is generated from the payload, and this proves it.
           # A body that names a different shell than the assets carry is a release that lies about
           # what is in it, and it does not go public.
@@ -654,7 +721,11 @@ jobs:
           fi
           echo "PUBLISHING: publish is 'true', so $TAG is being made public now"
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
-          echo "$TAG is published with all three platforms"
+          if [ "$ALLOW" = "mac" ]; then
+            echo "$TAG is published with Windows, Linux and Android; the macOS build did not publish and the note says what a Mac user gets instead"
+          else
+            echo "$TAG is published with all three platforms"
+          fi
 
       # A release that is public and a feed that says it is not is the failure that cost three
       # agents a night: every status green, the feed a version behind. The publish path asks.

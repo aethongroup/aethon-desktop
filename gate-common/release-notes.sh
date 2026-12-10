@@ -17,6 +17,13 @@
 #                                               download the uploaded assets matching PATTERN,
 #                                               read their stamps, write the body from that
 #   release-notes.sh check TAG                  fail unless every asset's stamp equals the body's
+#   release-notes.sh missing <product> <version> <platform>
+#                                               print the sentence a release note carries when one
+#                                               platform did not publish. It reads the version that
+#                                               platform is still served from the feed, so the sentence
+#                                               cannot name a version nobody is serving, and it refuses
+#                                               when the feed already names this version for that platform
+#                                               (a note saying it did not publish would then be false).
 set -euo pipefail
 
 # 7z on a runner is not always on PATH; on macOS hdiutil is the native reader for a dmg.
@@ -198,9 +205,62 @@ cmd_check() {
   echo "PASS: every one of $n asset(s) carries the shell the body names ($body_stamp)"
 }
 
+cmd_missing() {
+  local product version platform base prev
+  product="${1:-}"; version="${2:-}"; platform="${3:-}"
+  # Only the platforms this sentence can actually describe. The sentence names what the other three
+  # products are, so it is written for macOS and for nothing else; a platform added here without its
+  # own sentence would ship a note that talks about the wrong product set.
+  [ "$platform" = "mac" ] || { echo "FAIL: '$platform' is not a platform this note has a sentence for; only mac is" >&2; return 2; }
+  [ -n "$product" ] && [ -n "$version" ] || { echo "FAIL: missing needs a product and a version" >&2; return 2; }
+  base="${FEED_BASE:-https://datum-dl.pages.dev}"
+  prev=$(curl -fsS -m 30 "$base/version/$product/$platform.json" 2>/dev/null \
+    | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))" 2>/dev/null) || prev=""
+  # No previous version means the note cannot tell a macOS user what they get instead, and a note that
+  # names no fallback is the softer sentence this one exists to replace.
+  [ -n "$prev" ] || { echo "FAIL: the feed at $base names no $platform version for $product, so the note cannot say what a $platform user gets instead" >&2; return 1; }
+  # The sentence is a claim about the feed, so it is checked against the feed: if the feed already
+  # names this version for that platform, saying it did not publish is false.
+  [ "$prev" != "$version" ] || { echo "FAIL: the feed already names $product $platform at $version, so a note saying that build did not publish would be false" >&2; return 1; }
+  printf 'The macOS build for %s did not publish, so macOS stays on %s. Windows, Linux and Android are %s.' \
+    "$version" "$prev" "$version"
+}
+
+# --self-test: the sentence, its two refusals, and the fact that an ordinary note is untouched.
+if [ "${1:-}" = "--self-test" ]; then
+  st=$(mktemp -d) || { echo "SELF-TEST: no temp dir, so the sentence was never exercised"; exit 3; }
+  trap 'rm -rf "$st"' EXIT
+  mkdir -p "$st/feed/version/eon" "$st/empty"
+  printf '{"product":"eon","platform":"mac","version":"1.12.14"}\n' > "$st/feed/version/eon/mac.json"
+  # A second feed naming a different macOS version: the sentence has to follow the feed it was given, so
+  # a number written into this script would pass the first case and fail this one.
+  mkdir -p "$st/feed2/version/eon"
+  printf '{"product":"eon","platform":"mac","version":"1.12.9"}\n' > "$st/feed2/version/eon/mac.json"
+  bad=0; n=0
+  st_run() { # <name> <feed base> <version> <platform> <expect rc> <expect text>
+    local name=$1 base=$2 ver=$3 plat=$4 want_rc=$5 want_text=$6 out rc
+    out=$(FEED_BASE="$base" bash "$0" missing eon "$ver" "$plat" 2>&1) && rc=0 || rc=$?
+    n=$((n+1))
+    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
+    else echo "PASS self-test: $name -> exit $rc, and it said why"; fi
+  }
+  st_run mac-sentence "file://$st/feed" 1.12.16 mac 0 \
+    'The macOS build for 1.12.16 did not publish, so macOS stays on 1.12.14. Windows, Linux and Android are 1.12.16.'
+  st_run feed-already-at-this-version "file://$st/feed" 1.12.14 mac 1 'would be false'
+  st_run sentence-follows-the-feed "file://$st/feed2" 1.12.16 mac 0 \
+    'so macOS stays on 1.12.9.'
+  st_run feed-names-no-mac "file://$st/empty" 1.12.16 mac 1 'names no mac version'
+  st_run platform-without-a-sentence "file://$st/feed" 1.12.16 windows 2 'only mac is'
+  [ "$bad" -eq 0 ] || { echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; }
+  echo "SELF-TEST PASS: $n cases - the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, and a platform with no sentence is refused"
+  exit 0
+fi
+
 case "${1:-}" in
   stamp) shift; cmd_stamp "$@" ;;
   write) shift; cmd_write "$@" ;;
   check) shift; cmd_check "$@" ;;
-  *) echo "usage: $0 stamp FILE | write TAG PRODUCT VERSION SITE PATTERN... | check TAG" >&2; exit 2 ;;
+  missing) shift; cmd_missing "$@" ;;
+  *) echo "usage: $0 stamp FILE | write TAG PRODUCT VERSION SITE PATTERN... | check TAG | missing PRODUCT VERSION PLATFORM" >&2; exit 2 ;;
 esac

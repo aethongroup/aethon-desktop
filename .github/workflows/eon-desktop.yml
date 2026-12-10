@@ -30,6 +30,16 @@ on:
           - windows
           - linux
           - mac
+      allow_missing:
+        description: 'The one platform that may be absent, or empty. Only mac, and only when its build did not publish: finalize then writes the sentence itself and still refuses any other missing platform.'
+        required: false
+        default: ''
+        type: string
+      mac_unrun_note:
+        description: 'What the release note says about macOS, passed from here because it is a fact about this product and not about the shared workflow.'
+        required: false
+        default: 'No macOS build of EON has ever been run on a Mac: we have no Mac, and a dmg nobody has launched is a claim we cannot back.'
+        type: string
 
 permissions:
   contents: write
@@ -71,3 +81,5 @@ jobs:
       background: '#030c1b'
       publish: ${{ inputs.publish }}
       platforms: ${{ inputs.platforms }}
+      allow_missing: ${{ inputs.allow_missing }}
+      mac_unrun_note: ${{ inputs.mac_unrun_note }}
