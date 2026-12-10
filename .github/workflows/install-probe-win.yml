@@ -136,6 +136,12 @@ jobs:
               $null = $up | Wait-Process -Timeout 180 -ErrorAction SilentlyContinue
               Start-Sleep -Seconds 5
               $still = Test-Path $exePath.FullName
+              # The exe going away is not the same as the uninstall finishing: a product can leave its
+              # whole folder behind, and the Programs and Features entry is a separate fact again.
+              $folderLeft = Test-Path $exePath.DirectoryName
+              $keyLeft = (Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+                Where-Object { $_.PSChildName -eq '${{ '' }}'.Trim() -or (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).DisplayName -match [regex]::Escape($app) } | Measure-Object).Count
+              Write-Host ("AFTER-UNINSTALL app=$app exe_left=" + $still + " folder_left=" + $folderLeft + " pnl_keys_left=" + $keyLeft)
               if ($still) { $verdict = "FAIL: the uninstaller ran and the app is still at $($exePath.FullName)" }
               else { $launch = $launch + '; uninstalled' }
             } catch { $verdict = "FAIL: the uninstaller would not run: $($_.Exception.Message)" }
