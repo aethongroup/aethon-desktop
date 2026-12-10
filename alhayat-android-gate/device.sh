@@ -48,12 +48,20 @@ screen_text() {
 room_identity() {
   printf '%s\n' "$1" | grep -inE '(غرفة|قاعة|room|class)[[:space:]]*[:#-]?[[:space:]]*[A-Za-z0-9\u0600-\u06FF_-]{2,}' || true
 }
-tap_frac() { # x_frac y_frac label
+tap_frac() { # x_frac y_frac label before_png after_png
   local x y
   x=$(awk -v w="${W:?}" -v f="$1" 'BEGIN{printf "%d", w*f}')
   y=$(awk -v h="${H:?}" -v f="$2" 'BEGIN{printf "%d", h*f}')
   note "tap $3 at $1,$2 of the display = ${x},${y} px"
   adb shell input tap "$x" "$y" >/dev/null 2>&1 || true
+  sleep "$SETTLE_SECONDS"
+  shot "$4"
+  if [ "$(md5of "$3")" = "$(md5of "$4")" ]; then
+    note "the screen did NOT change after the tap on $3 (${4} is identical to $3)"
+    return 1
+  fi
+  note "the screen changed after the tap on $3 ($(md5of "$3" | cut -c1-8) -> $(md5of "$4" | cut -c1-8))"
+  return 0
 }
 
 # Every input this gate needs is passed in. A missing one stops the run here rather than becoming a
@@ -113,7 +121,7 @@ elif [ -n "${EXPECT_VCODE-}" ] && [ "$VCODE" != "$EXPECT_VCODE" ]; then
 elif [ -n "$BV" ] && [ "$VCODE" -le "$BV" ]; then
   fail "the installed build is versionCode $VCODE and the one it went over was $BV, so this was not an upgrade"
 else
-  note "PASS: the phone reports versionCode $VCODE versionName ${VNAME-}, installed over versionCode ${BV-unknown} without an uninstall"
+  note "PASS: the phone reports versionCode $VCODE versionName ${VNAME-}, installed over versionCode ${BV-} without an uninstall"
 fi
 
 # ---- 2. cold open, settle, screenshot the first screen -------------------------------------
@@ -129,7 +137,11 @@ for i in $(seq 1 20); do
 done
 case "$FRONT" in
   *"$PKG"*) note "PASS: $PKG is the activity in front after a cold open" ;;
-  *) fail "after a cold open the activity in front is not $PKG: ${FRONT-the device named none}" ;;
+  *) if [ -z "$FRONT" ]; then
+       fail "the device named no activity in front after a cold open, so whether the app opened is not established"
+     else
+       fail "after a cold open the activity in front is not $PKG: $FRONT"
+     fi ;;
 esac
 sleep "$SETTLE_SECONDS"
 shot 01-first-screen
@@ -174,8 +186,10 @@ if [ -n "$PERM" ]; then
 else
   note "PASS: no permission dialog window is present"
 fi
-BOUNDS=$(printf '%s\n' "$WIN" | grep -A40 "$PKG" | grep -m1 -oE 'Frames: containing=[^ ]+' | sed 's/.*containing=//')
-note "app window frame: ${BOUNDS-the device named no frame for $PKG}"
+BOUNDS=$(printf '%s\n' "$WIN" | grep -A40 "$PKG" | grep -m1 -oE '(Frames: containing=|mFrame=)\[?[^ ]+' | sed 's/.*=\[\?//')
+note "raw window lines for $PKG (printed so the shape of this dump is in the log, not assumed):"
+printf '%s\n' "$WIN" | grep -A6 "$PKG" | head -12 | sed 's/^/    /' 
+note "app window frame: ${BOUNDS-}"
 if [ -n "$BOUNDS" ]; then
   case "$BOUNDS" in
     *"0,0][$W,$H"*) note "PASS: the app's frame is the whole display ($BOUNDS), so nothing is laid out under a reserved bar" ;;
@@ -185,27 +199,64 @@ else
   unmeasured "the device named no frame for $PKG, so the app's extent is not established from geometry"
 fi
 shot 02-full-screen
+# The language state is read here, on the screen the toggle was measured on, before anything else
+# is tapped. It is then put back, so the room is entered in the state the app chose for itself.
+echo "=== the language toggle, read on the first screen"
+AR_HIT=0
+tap_frac 0.918 0.348 "the language toggle" 01-first-screen 05-arabic || true
+MD5_AR=$(md5of 05-arabic)
+if [ "$MD5_AR" = "$MD5_FIRST" ]; then
+  unmeasured "the language toggle changed nothing on screen, so the Arabic footer was not read"
+else
+  ocr 05-arabic
+  AR_TEXT=$(readtext 05-arabic)
+  note "the screen changed after the language toggle; text read from the screenshot ($(printf '%s\n' "$AR_TEXT" | grep -c .) line(s)):"
+  printf '%s\n' "$AR_TEXT" | head -20 | sed 's/^/    /'
+  if printf '%s' "$AR_TEXT" | grep -qF "$CREDIT"; then
+    AR_HIT=1
+    note "the footer reads '$CREDIT' in the app's Arabic state"
+  else
+    note "the Arabic credit line was not read in the switched state"
+  fi
+fi
 
 # ---- 5. the room loads, and coming back lands in the same room -----------------------------
 echo "=== 5. the room loads, and a reload lands in the same room"
-MD5_FIRST=$(md5of 01-first-screen)
-tap_frac 0.5 0.49 "Start a new room"
-sleep "$SETTLE_SECONDS"
-shot 03-room
-MD5_ROOM=$(md5of 03-room)
+tap_frac 0.918 0.348 "the language toggle, to return to the app's own opening language" 05-arabic 02b-english || note "the toggle did not move the screen back"
+tap_frac 0.5 0.49 "Start a new room" 02b-english 03-room || unmeasured "the tap on 'Start a new room' moved nothing, so no room was entered and there is nothing to come back to"
 ocr 03-room
 ROOM1=$(readtext 03-room)
-if [ "$MD5_ROOM" = "$MD5_FIRST" ]; then
-  unmeasured "the screen did not change after the tap, so no room was entered and there is nothing to come back to - the tap or the button, not the room, is what failed"
-else
-  note "the screen changed after the tap (${MD5_FIRST:0:8} -> ${MD5_ROOM:0:8})"
-  if [ -z "$ROOM1" ]; then
-    unmeasured "OCR read nothing from the room screen, so the room's identity cannot be compared (screenshot attached)"
-  else
-    note "room screen, read from the screenshot ($(printf '%s\n' "$ROOM1" | grep -c .) line(s)):"
+note "after the tap, read from the screenshot ($(printf '%s\n' "$ROOM1" | grep -c .) line(s)):"
+printf '%s\n' "$ROOM1" | head -20 | sed 's/^/    /'
+# A room that asks for a name first is not a room yet: the name is typed and the screen is read
+# again, so what the check compares later is the room and not the form in front of it.
+if printf '%s' "$ROOM1" | grep -qiE 'your name|اسمك'; then
+  note "the room screen asks for a name first; typing one, because a name is not a key or an invite and the check is about reaching a room"
+  adb shell input text "AethonPass" >/dev/null 2>&1 || true
+  adb shell input keyevent 4 >/dev/null 2>&1 || true
+  sleep 2
+  shot 03b-named
+  MOVED=0
+  for cand in "0.5 0.62" "0.5 0.56" "0.5 0.68" "0.5 0.75" "0.85 0.55"; do
+    set -- $cand
+    if tap_frac "$1" "$2" "the continue control" 03b-named 03c-continued; then MOVED=1; break; fi
+  done
+  if [ "$MOVED" = "1" ]; then
+    cp ev/03c-continued.png ev/03-room.png
+    ocr 03-room
+    ROOM1=$(readtext 03-room)
+    note "after continuing, read from the screenshot ($(printf '%s\n' "$ROOM1" | grep -c .) line(s)):"
     printf '%s\n' "$ROOM1" | head -20 | sed 's/^/    /'
+  else
+    unmeasured "none of the candidate controls moved the screen after the name was typed, so the room was never reached"
   fi
-  ID1=$(room_identity "$ROOM1")
+fi
+ID1=$(room_identity "$ROOM1")
+if [ -z "$ROOM1" ]; then
+  unmeasured "OCR read nothing from the room screen, so the room's identity cannot be compared (screenshot attached)"
+elif [ -z "$ID1" ]; then
+  unmeasured "the room screen carries no readable room identity, so 'the same room' is not established by it - two screens that both fail to show a name are not the same room (screenshots attached)"
+else
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
   sleep "$SETTLE_SECONDS"
@@ -215,8 +266,8 @@ else
   ID2=$(room_identity "$ROOM2")
   if [ -z "$ROOM2" ]; then
     unmeasured "the reopened app read as nothing, so whether it came back to the same room is not established (screenshot 04 attached)"
-  elif [ -z "$ID1" ] || [ -z "$ID2" ]; then
-    unmeasured "the room screen carries no readable room identity, so 'the same room' is not established by it - two screens that both fail to show a name are not the same room (screenshots 03 and 04 attached)"
+  elif [ -z "$ID2" ]; then
+    unmeasured "the reopened screen carries no readable room identity, so 'the same room' is not established by it (screenshot 04 attached)"
   elif [ "$ID1" = "$ID2" ]; then
     note "PASS: the reopened app names the same room: $(printf '%s' "$ID1" | tr '\n' ' ')"
   else
@@ -249,25 +300,6 @@ if [ -n "$FIRST" ]; then
     LANG_HIT=1
   else
     note "the footer line was not read on the first screen in either language"
-  fi
-fi
-AR_HIT=0
-tap_frac 0.918 0.348 "the language toggle"
-sleep "$SETTLE_SECONDS"
-shot 05-arabic
-MD5_AR=$(md5of 05-arabic)
-if [ "$MD5_AR" = "$MD5_FIRST" ]; then
-  unmeasured "the language toggle changed nothing on screen, so the Arabic footer was not read"
-else
-  ocr 05-arabic
-  AR_TEXT=$(readtext 05-arabic)
-  note "the screen changed after the language toggle; text read from the screenshot ($(printf '%s\n' "$AR_TEXT" | grep -c .) line(s)):"
-  printf '%s\n' "$AR_TEXT" | head -20 | sed 's/^/    /'
-  if printf '%s' "$AR_TEXT" | grep -qF "$CREDIT"; then
-    AR_HIT=1
-    note "the footer reads '$CREDIT' in the app's Arabic state"
-  else
-    note "the Arabic credit line was not read in the switched state"
   fi
 fi
 if [ "$STRINGS_HIT" -gt 0 ] && { [ "$LANG_HIT" -gt 0 ] || [ "$AR_HIT" -gt 0 ]; }; then
