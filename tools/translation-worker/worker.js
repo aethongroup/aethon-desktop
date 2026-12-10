@@ -80,12 +80,20 @@ function guard(input, source, target, out) {
   const script = SCRIPTS[target];
   if (script && !script.test(t)) return "wrong_script";
   if (target !== "ku" && foreignScript(script, t, input)) return "mixed_script";
-  // A non-Latin target that carries an English word straight out of the input was not translated:
-  // "Save 変更" and "サイン out" are the shape of that failure, and both are worse than English.
-  if (script) {
+  // A value that carries English words straight out of the input was not translated: "Save 変更" and
+  // "サイン out" are the shape of that failure, and both are worse than English. This runs for every
+  // target, not only the non-Latin ones: "No iOS build yet - lihat semua platform" is half English in
+  // a Latin-script language and used to pass because the check was scoped to scripts.
+  // One borrowed word is not a fragment (fr keeps "build", es keeps "no"); a run of two or more
+  // source words in a row is. Brand, platform and format tokens are dropped before the run is measured.
+  {
     const src = new Set((input.match(/[A-Za-z]{2,}/g) || []).map((w) => w.toLowerCase()));
-    const leftovers = (t.match(/[A-Za-z]{2,}/g) || []).map((w) => w.toLowerCase()).filter((w) => src.has(w) && !BRANDS.has(w));
-    if (leftovers.length) return "untranslated_fragment";
+    const words = (t.match(/[A-Za-z]{2,}/g) || []).map((w) => w.toLowerCase()).filter((w) => !BRANDS.has(w));
+    let run = 0, worst = 0;
+    for (const w of words) {
+      if (src.has(w)) { run++; worst = Math.max(worst, run); } else run = 0;
+    }
+    if (script ? worst >= 1 : worst >= 2) return "untranslated_fragment";
   }
   if (t.length > Math.max(60, input.trim().length * 5)) return "too_long";
   return null;
@@ -98,7 +106,7 @@ async function digest(key) {
 
 // The guard version is part of the key: a stricter guard has to be able to replace answers that
 // were cached under a looser one, otherwise tightening the rules changes nothing for a month.
-const GUARD_VERSION = "v3";
+const GUARD_VERSION = "v4";
 
 function cacheKey(source, target, text) {
   return "https://datum-tr.edge-cache/" + GUARD_VERSION + "/" + source + "/" + target + "/" + encodeURIComponent(text);
@@ -372,6 +380,16 @@ function json(obj, status) {
 
 export { guard, BRANDS };
 
+// How many model calls run at once. Two is a safe default; a large pack is mostly latency, so the
+// caller may ask for more. Clamped so one request cannot open a hundred calls on the account.
+const MAX_CONCURRENCY = 8;
+function wantConcurrency(body, fallback) {
+  const n = Number(body && body.concurrency);
+  if (!Number.isFinite(n) || n <= 0) return fallback;
+  return Math.min(MAX_CONCURRENCY, Math.max(1, Math.round(n)));
+}
+
+
 export default {
   async fetch(request, env) {
     try {
@@ -428,9 +446,10 @@ async function handle(request, env) {
     const clean = strings.map((s) => String(s == null ? "" : s));
     if (clean.some((s) => s.length > MAX_CHARS)) return json({ error: "string_too_long", max_chars: MAX_CHARS }, 400);
 
-    const results = await pool(clean, CONCURRENCY, (s) => (s.trim() ? translateOne(env, s, source, target) : Promise.resolve({ in: s, out: s })));
+    const conc = wantConcurrency(body, CONCURRENCY);
+  const results = await pool(clean, conc, (s) => (s.trim() ? translateOne(env, s, source, target) : Promise.resolve({ in: s, out: s })));
     const translated = results.filter((r) => r.out != null).length;
-    return json({ source, target, model: MODEL, requested: clean.length, translated, results });
+    return json({ source, target, model: MODEL, requested: clean.length, translated, concurrency: conc, results });
   }
 }
 
@@ -459,11 +478,12 @@ async function handleInstruct(request, env) {
   // Instruct calls cost more than m2m100, so a smaller pool: the free tier is per day, not per second.
   const maxTokens = Math.min(2048, Math.max(64, Number(body.max_tokens) || 512));
   const opts = { repair: body.repair !== false, label: body.label_prompt !== false };
-  const results = await pool(clean, 2, (s) => (s.trim() ? instructOne(env, modelId, source, target, s, maxTokens, opts) : Promise.resolve({ in: s, out: s })));
+  const conc = wantConcurrency(body, 2);
+  const results = await pool(clean, conc, (s) => (s.trim() ? instructOne(env, modelId, source, target, s, maxTokens, opts) : Promise.resolve({ in: s, out: s })));
   const translated = results.filter((r) => r.out != null).length;
   return json({
     source, target, model: modelId, model_alias: want,
-    requested: clean.length, translated,
+    requested: clean.length, translated, concurrency: conc,
     gate: "script+identical+back_translation(short labels)+repair(untranslated_fragment)",
     options: opts,
     results,

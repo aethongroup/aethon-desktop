@@ -6,6 +6,11 @@ import { guard } from './worker.js';
 const cases = [
   ['No iOS build yet - see all platforms', 'en', 'ru', 'Сборки для iOS пока нет - смотрите все платформы', null],
   ['Download for Android', 'en', 'ja', 'Android 版をダウンロード', null],
+  ['No iOS build yet - see all platforms', 'en', 'de', 'Noch kein iOS-Build - alle Plattformen ansehen', null],
+  ['No iOS build yet - see all platforms', 'en', 'fr', 'Pas encore de build iOS - voir toutes les plates-formes', null],
+  // the rule used to run only for non-Latin targets, so half-English passed in Latin-script languages
+  ['No iOS build yet - see all platforms', 'en', 'id', 'No iOS build yet - lihat semua platform', 'untranslated_fragment'],
+  ['No iOS build yet - see all platforms', 'en', 'de', 'No iOS build yet - alle Plattformen ansehen', 'untranslated_fragment'],
   ['Save', 'en', 'ja', 'Save 変更', 'untranslated_fragment'],
   ['Sign out', 'en', 'ja', 'サイン out', 'untranslated_fragment'],
 ];
