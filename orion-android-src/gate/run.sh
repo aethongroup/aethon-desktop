@@ -1155,12 +1155,36 @@ adb pull /sdcard/orion-turned.png ev/orion-held-upright-landscape.png >/dev/null
 echo "PASS: the phone was held upright and the app stayed landscape at ${W}x${H}"
 
 # His rule, 2026-12-08: a phone with more room must not offer less. At 412 the dock was
-# dropping Settings, which 360 and 390 keep, so the three readings are compared here.
+# dropping Settings, which 360 and 390 keep, so the readings from every size this run measured are
+# compared here.
+#
+# The three files used to be typed out - fit-native, fit-360x800, fit-390x844 - from the portrait leg
+# this section used to run. The sizes became 844x390 and 800x360 and the names were not updated, so on
+# 2026-12-10 run 48548320172 every size row PASSED (844x390, 800x360, and the phone held upright at
+# 800x336) and the row then failed with "could not read the fit reading ev/fit-360x800.json: No such
+# file or directory" - a red that named no measurement at all. A check that fails on a file rather than
+# on a reading is the check that failed. The list is now derived from the sizes the run actually
+# measured, and a size with no reading is reported as not measured in words rather than dying on the
+# first missing file.
 echo "--- the dock keeps every pinned app as the phone gets wider"
-python3 "$(dirname "$0")/dock-compare.py" ev/fit-native.json ev/fit-360x800.json ev/fit-390x844.json | sed 's/^/  /'
-if ! python3 "$(dirname "$0")/dock-compare.py" ev/fit-native.json ev/fit-360x800.json ev/fit-390x844.json >/dev/null 2>&1; then
+FIT_FILES="ev/fit-native.json"
+FIT_MISSING=""
+for SIZE in 844x390 800x360; do
+  if [ -f "ev/fit-$SIZE.json" ]; then FIT_FILES="$FIT_FILES ev/fit-$SIZE.json"; else FIT_MISSING="$FIT_MISSING $SIZE"; fi
+done
+if [ -n "$FIT_MISSING" ]; then
+  echo "NOT MEASURED: the dock comparison could not include$FIT_MISSING, because this run wrote no fit"
+  echo "      reading for those sizes. The sizes it did measure are in: $FIT_FILES"
+  exit 3
+fi
+echo "  comparing: $FIT_FILES"
+# shellcheck disable=SC2086
+python3 "$(dirname "$0")/dock-compare.py" $FIT_FILES | sed 's/^/  /'
+# shellcheck disable=SC2086
+if ! python3 "$(dirname "$0")/dock-compare.py" $FIT_FILES >/dev/null 2>&1; then
   echo "FAIL: the dock loses a pinned app as the phone gets wider"
-  python3 "$(dirname "$0")/dock-compare.py" ev/fit-native.json ev/fit-360x800.json ev/fit-390x844.json || true
+  # shellcheck disable=SC2086
+  python3 "$(dirname "$0")/dock-compare.py" $FIT_FILES || true
   exit 1
 fi
 adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
