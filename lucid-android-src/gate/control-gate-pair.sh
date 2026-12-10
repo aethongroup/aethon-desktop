@@ -93,6 +93,30 @@ print_fails() {
   fi
 }
 
+# The decision table this script runs on is itself a test (tests/lucid-control-gate-pair.sh), and until now
+# it lived in a workflow of its own that nothing watched: on 10 December one of its rows was red - exit 1
+# against an expected 0 - and no run said so. A red in the harness's own tests that no run surfaces is a
+# check whose result nobody receives, which is the same defect as a row that cannot go red. So it runs here,
+# before this gate judges anything, and a red row stops the run with that row's name.
+#
+# PAIR_TEST_DEPTH keeps this from recursing: the decision table runs this script with stubs, and those runs
+# must not run the table again.
+if [ "${PAIR_TEST_DEPTH:-0}" -eq 0 ]; then
+  PAIR_TEST_SCRIPT="${PAIR_TEST_SCRIPT:-$(dirname "$0")/../../tests/lucid-control-gate-pair.sh}"
+  if [ ! -f "$PAIR_TEST_SCRIPT" ]; then
+    echo "COULD-NOT-RUN: $PAIR_TEST_SCRIPT is not there, so the decision table this gate runs on was never proven. Exit 3."
+    exit 3
+  fi
+  if PAIR_TEST_DEPTH=1 bash "$PAIR_TEST_SCRIPT"; then
+    note "the pair gate's own decision table passes"
+  else
+    echo
+    echo "COULD-NOT-RUN: the pair gate's own decision table has a red row - the row and what it said are above, and it is named there. A gate whose own rules are red cannot judge a build, and this is the instrument, not LUCID. Exit 3."
+    exit 3
+  fi
+  echo
+fi
+
 # The rules that decide what this gate asserts are proven before they judge a build. A gate whose own
 # classifier is broken cannot say anything about LUCID, and its failure is the instrument's, not the
 # build's - so it stops here, exit 3, rather than after ninety seconds of waiting for a task it could
