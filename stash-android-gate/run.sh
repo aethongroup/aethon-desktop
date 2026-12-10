@@ -897,8 +897,15 @@ fi
 # The URL is entered where the app offers a field. The field is found by its class, not by a guessed id, and a
 # missing field is NOT MEASURED rather than a failed download.
 FIELD=""
-[ "${HOME_READY:-yes}" = yes ] && FIELD=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$HOME_DUMP" 2>/dev/null | head -1)
-if [ "${HOME_READY:-yes}" != yes ]; then
+# A missing HOME_READY is not "ready". It is the same unknown the two branches above turn into NOT
+# MEASURED, and 2026-12-10 the fallback here read an unset value as yes, so the URL step went looking for
+# a text field on a screen nobody had confirmed - the exact fault gate #34 was written for. Absent now
+# means not ready, and says which fact it could not establish.
+if [ -z "${HOME_READY:-}" ]; then
+  unmeasured "HOME_READY was never set, so whether the app was back on Home is unknown; the URL step below was not run rather than tapping coordinates off a screen nobody confirmed"
+fi
+[ "${HOME_READY:-}" = yes ] && FIELD=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$HOME_DUMP" 2>/dev/null | head -1)
+if [ "${HOME_READY:-}" != yes ]; then
   note "the URL step was skipped: the app was not confirmed back on Home, and tapping coordinates read off a different screen is exactly the fault this gate exists to catch"
 elif [ -z "$FIELD" ]; then
   unmeasured "no text field was on $HOME_DUMP, the screen the URL step was about to type into, so no URL was entered and no download was attempted; that screen's own texts were: $(audio_rows "$HOME_DUMP" 2>/dev/null | head -10 | tr '\n' '|')"

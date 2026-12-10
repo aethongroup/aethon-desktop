@@ -454,3 +454,25 @@ The rule, so neither has to be relearned: a workflow that reads a release either
 runs after the release is published. And a release lookup that answers "not found" is a statement about
 what the token can see. It is never evidence that the release, or the asset, or the product is missing,
 and it must not be reported as one.
+
+## A .sha256 file holds checksum lines and nothing else
+
+10 December 2026. `desktop-release.yml` opened the Windows sidecar with `# built on <image>/<build> at
+commit <sha>` so the machine would travel with the hash. Two readers of that file broke on it the same
+afternoon: `publish-release-asset.sh` read `built` as the hash and `on` as an asset name, and refused
+because no asset called `on` existed; `verify-release-exact.sh` took the first line's first field, which
+is `#`, and refused a release whose bytes were right. Both refusals were correct behaviour on a file
+that was no longer a checksum file.
+
+The rule: a `.sha256` file holds checksum lines and nothing else. Provenance - the machine, the commit,
+which lines are container hashes and which are bundle hashes - goes in a sibling file with the same
+stem, `<asset>.build.txt`, which nothing parses as a checksum. Parsers keep their defensive skip for
+blank and `#` lines anyway: nothing needs it now, and the next person who puts a header in a sidecar
+gets a working release instead of a refused one.
+
+**The audit lesson, which is the bigger one.** The first read of this was "four of five readers tolerate
+it, so the header can stay". The list of five came from memory and a narrow grep, and it was missing
+`publish-release-asset.sh` - the one reader that was actively blocking a release. An audit of readers is
+only as good as the list of readers, so the list comes from a grep for the sidecar filename pattern
+across the whole repo (`\.sha256|SHA256SUMS`, every file type, workflows included), never from what
+someone remembers writing.

@@ -14,6 +14,8 @@ import fs from 'node:fs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
+// defaulted-input-ok: OUT is this tool's own working file - it is written back to this same path at
+// the end of a run - so a missing one means 'start a fresh table', not a caller's input quietly guessed.
 const OUT = opt('out', 'tools/release/i18n-label-matrix.json');
 const BUDGET = Number(opt('budget', '5')) * 60000;
 /* Ten labels per request, not eighty-nine. A single request carrying the whole inventory came back with
@@ -24,7 +26,14 @@ const deadline = Date.now() + BUDGET;
 
 const inv = JSON.parse(fs.readFileSync('tools/release/i18n-short-labels.json', 'utf8')).labels;
 const labels = Object.entries(inv).filter(([, c]) => c === 'translate').map(([k]) => k);
-const matrix = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : { note: 'Reviewed table of short labels. Read a row, not a cell. `rows` holds one entry per label with the value and its back-translation per locale; `refused` holds what the route would not produce.', labels, rows: {}, refused: {} };
+// A table that is not there yet is not a measurement: it is the first run. Say so, naming the file,
+// the way the allowlist reads elsewhere in this tree do, instead of defaulting in silence.
+let matrix;
+if (fs.existsSync(OUT)) matrix = JSON.parse(fs.readFileSync(OUT, 'utf8'));
+else {
+  console.log(`note: no reviewed table at ${OUT} yet, so this run starts a fresh one`);
+  matrix = { note: 'Reviewed table of short labels. Read a row, not a cell. `rows` holds one entry per label with the value and its back-translation per locale; `refused` holds what the route would not produce.', labels, rows: {}, refused: {} };
+}
 
 const dump = JSON.parse(fs.readFileSync('/tmp/d2.json', 'utf8'));
 const locales = [...new Set(Object.values(dump).flatMap((p) => Object.keys(p)))].sort();
