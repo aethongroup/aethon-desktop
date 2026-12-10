@@ -3,15 +3,15 @@ name: LUCID Island Android device gate
 # Dispatch only. An overlay has to render over another app on a real Android runtime before anything is
 # claimed about it, and a JVM unit test cannot see a window. The APK is named by URL and pinned by
 # sha256, so what this run installs is exactly what was handed over.
-# RULE (11 Dec, main): device-gate APKs are workflow artifacts (artifact_run_id), never assets in the releases
-# list. The apk_url input is kept only for a URL outside the repo's releases; do not point it at a release
-# tag of this repo. A debug APK in the releases list is invisible to every download route and installable
-# by anyone who looks there.
+# RULE (11 Dec, main): device-gate APKs are workflow artifacts, never assets in the releases list. The
+# apk_url input now REFUSES anything that is not a run artifact URL of this repo, so a release URL cannot
+# be passed again; the step fails before downloading. A debug APK in the releases list is invisible to every
+# download route and installable by anyone who looks there.
 on:
   workflow_dispatch:
     inputs:
       apk_url:
-        description: 'URL of the APK to install (a release asset; unpublished bytes are fine). Leave empty when artifact_run_id is given.'
+        description: 'Only a run artifact of THIS repo is accepted: https://api.github.com/repos/aethongroup/aethon-desktop/actions/artifacts/<id>/zip. Any release URL or other host is refused. Leave empty when artifact_run_id is given (the usual way).'
         required: false
         default: ''
         type: string
@@ -76,10 +76,18 @@ jobs:
           set -euo pipefail
           URL="${{ inputs.apk_url }}"
           [ -n "$URL" ] || { echo "FAIL: neither apk_url nor artifact_run_id was given, so there is nothing to install"; exit 1; }
-          NAME=$(basename "${URL%%\?*}")
-          CODE=$(curl -sSL -o "$NAME" -w '%{http_code}' "$URL" || true)
-          echo "download: HTTP $CODE from $URL"
-          [ "$CODE" = "200" ] || { echo "FAIL: the URL answered $CODE, so there is nothing to install"; exit 1; }
+          # The input cannot name a release: only an Actions artifact of this repo is a valid source.
+          if ! printf '%s' "$URL" | grep -Eq '^https://api\.github\.com/repos/aethongroup/aethon-desktop/actions/artifacts/[0-9]+/zip$'; then
+            echo "FAIL: apk_url must be a run artifact of aethongroup/aethon-desktop (https://api.github.com/repos/aethongroup/aethon-desktop/actions/artifacts/<id>/zip); got a URL that is not, so nothing is downloaded. Release assets are not a valid source for a gate APK."
+            exit 1
+          fi
+          CODE=$(curl -sSL -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" -o artifact.zip -w '%{http_code}' "$URL" || true)
+          echo "download: HTTP $CODE from the artifact URL"
+          [ "$CODE" = "200" ] || { echo "FAIL: the artifact URL answered $CODE, so there is nothing to install"; exit 1; }
+          unzip -oq artifact.zip -d artifact-unzipped
+          NAME=$(find artifact-unzipped -name '*.apk' | head -1)
+          [ -n "$NAME" ] || { echo "FAIL: the artifact held no .apk"; exit 1; }
+          cp "$NAME" .; NAME=$(basename "$NAME")
           GOT=$(sha256sum "$NAME" | cut -d' ' -f1)
           echo "apk: $NAME $(stat -c%s "$NAME") bytes sha256 $GOT"
           WANT="${{ inputs.want_sha256 }}"
