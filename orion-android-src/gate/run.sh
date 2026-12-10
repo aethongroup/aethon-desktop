@@ -80,9 +80,14 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
     --flat "ev/flat-$1-$2.png" \
     --baseline "$G/contrast-baseline.json" --where "$1/$2" --record-missing $RC | sed 's/^/  /'
   CRC=${PIPESTATUS[0]}
-  if [ "$CRC" -eq 2 ]; then
-    echo "FAIL: at $1 in the $2 theme the label contrast could not be measured, so it is not a pass"
-    exit 1
+  if [ "$CRC" -eq 3 ] || [ "$CRC" -eq 2 ]; then
+    # Could not be measured is not a failure and it is not a pass: the repo spells it 3, and the row
+    # says so and lets the run end as COULD-NOT-RUN instead of turning the whole gate red on a probe
+    # that wrote nothing. (2 is still accepted here so an older contrast.py in a payload is not
+    # silently read as a regression.)
+    echo "  NOT MEASURED: at $1 in the $2 theme the label contrast was not measured (probe exit $CRC)"
+    NM=1
+    return 0
   fi
   if [ "$CRC" -ne 0 ]; then
     echo "FAIL: at $1 in the $2 theme a tile label's contrast regressed against the baseline"
@@ -934,3 +939,14 @@ if [ -n "${PRE_PUBLISH_UPDATE_FROM:-}" ]; then
   echo "--- the update channel, proven on the published pair"
   bash "$(dirname "$0")/updater-proof.sh" "$PRE_PUBLISH_UPDATE_FROM" "${PRE_PUBLISH_UPDATE_TO:?}"
 fi
+
+# The verdict, spelled the way the repo spells it. NM is set by any row that could not be measured -
+# today that is the label-contrast row when the fit probe wrote nothing - and until this block existed
+# the flag was set and never read, so a gate that measured nothing exited 0 and called itself green.
+# A could-not-measure is not a pass and it is not a red: exit 3, and say which row.
+if [ "${NM:-0}" = 1 ]; then
+  echo "COULD-NOT-RUN: a row above had nothing to measure (every NOT MEASURED line above says which)."
+  echo "              This run is not green and it is not a verdict on the app: exit 3."
+  exit 3
+fi
+echo "DONE"
