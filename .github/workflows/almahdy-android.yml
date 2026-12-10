@@ -867,7 +867,10 @@ jobs:
           python3 tools/release/apk-signing-audit.py --require-installable "$APK"
           gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
             gh release create "$TAG" --repo ${{ github.repository }} --title "المهدي Android $VERSION" --notes-file "$NOTES"
-          gh release upload "$TAG" "$APK" "$APK.sha256" --repo ${{ github.repository }} --clobber
+          # Was a bare upload with --clobber: a re-run replaced the bytes of a published release
+          # without asking. The publisher replaces a draft freely and refuses a published release
+          # whose bytes differ, printing both digests.
+          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "$APK" "$APK.sha256"
 
       - name: Ask the download feed to rebuild
         shell: bash
