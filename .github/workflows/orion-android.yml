@@ -724,11 +724,20 @@ jobs:
           stop_if_no_publish() {  # <publish step state>
             case "$1" in
               skipped|failure|cancelled)
-                echo "NOT MEASURED: the android job did not publish (the publish step ended as '$1'), so"
+                # Not a green. Run 48537072484 printed this and then ran anyway: it booted an emulator,
+                # installed the older published build, waited four minutes for a system installer that
+                # could never appear, and failed at "the Android installer never came to the front" - a
+                # red that reads as a broken updater and was really a publish step that ended as
+                # 'skipped'. A consequence of an earlier red is not a finding, and a job that knows it
+                # cannot measure must stop rather than spend the emulator and report a verdict it did not
+                # reach. COULD-NOT-RUN with exit 3, the same word the rest of this file uses.
+                echo "::error::COULD-NOT-RUN - the android job did not publish (the publish step ended as '$1'), so orion-android-v$VERSION never appeared and the installed build has nothing newer to find. The cause is the earlier red in the android job - '$(first_red)' - not the updater. The updater proof stops here instead of booting an emulator for a release that cannot come."
+                echo "COULD-NOT-RUN: the android job did not publish (the publish step ended as '$1'), so"
                 echo "      orion-android-v$VERSION never appeared and the installed build has nothing newer to find."
                 echo "      The cause is the earlier red in the android job - '$(first_red)' - not the updater. Stopping"
-                echo "      here rather than waiting twenty minutes for a release that cannot come."
-                exit 0 ;;
+                echo "      here rather than waiting twenty minutes for a release that cannot come, and rather than"
+                echo "      booting an emulator whose installer row could only fail for the same reason."
+                exit 3 ;;
             esac
           }
           PSC=$(publish_state)
