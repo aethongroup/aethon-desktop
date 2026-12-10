@@ -48,6 +48,25 @@ command -v jq >/dev/null 2>&1 || { echo "COULD NOT MEASURE: no jq here, so the f
 SEVEN=$(command -v 7z || command -v 7za || command -v 7z.exe || true)
 [ -n "$SEVEN" ] || { echo "COULD NOT MEASURE: no 7z here, so no archive could be tested"; exit 3; }
 
+# The tool's version is part of the verdict, and an old one cannot give one. p7zip 16.02 (2016) cannot
+# parse an NSIS 3 embedded uninstaller: on the same bytes it reports "Data Error : $R0/Uninstall
+# <PRODUCT>.exe" where a modern 7-Zip reports "Everything is Ok". That disagreement is why this file
+# carries no verdict from a tool that cannot see - a check whose instrument is unversioned establishes
+# nothing, and a wrong BROKEN is as bad as a wrong CLEAN.
+# The version is the first number-with-a-dot in the banner: "7-Zip [64] 16.02 : ..." and
+# "7-Zip (z) 23.01 (x64) : ..." both carry it there, and the copyright years carry no dot.
+SEVEN_VERSION=$("$SEVEN" 2>/dev/null | grep -m1 -oE '[0-9]+\.[0-9]+')
+[ -n "$SEVEN_VERSION" ] || { echo "COULD NOT MEASURE: the 7z at $SEVEN did not print a version, so no verdict from it can be trusted"; exit 3; }
+case "$SEVEN_VERSION" in
+  ''|*[!0-9.]*) echo "COULD NOT MEASURE: could not read a version out of 7z ('$SEVEN_VERSION')"; exit 3 ;;
+esac
+SEVEN_MAJOR=${SEVEN_VERSION%%.*}
+[ "$SEVEN_MAJOR" -ge 21 ] 2>/dev/null || {
+  echo "COULD NOT MEASURE: this 7z is $SEVEN_VERSION, which cannot parse an NSIS 3 installer: p7zip 16.02 reports data errors on installers a modern 7-Zip passes. Install 7-Zip 21 or newer (the '7zip' package, not 'p7zip-full') and run again."
+  exit 3
+}
+echo "tool: 7z $SEVEN_VERSION ($SEVEN)"
+
 T=$(mktemp -d) || { echo "COULD NOT MEASURE: no temp dir"; exit 3; }
 trap 'rm -rf "$T"' EXIT
 

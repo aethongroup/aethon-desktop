@@ -24,8 +24,19 @@ jobs:
         shell: bash
         run: |
           set -e
-          command -v 7z >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq p7zip-full; }
-          command -v 7z >/dev/null 2>&1 || { echo "COULD NOT MEASURE: no 7z on this runner, so no installer can be tested and this run says nothing"; exit 3; }
+          # The sweep refuses a 7-Zip older than 21, because p7zip 16.02 cannot parse an NSIS 3
+          # installer and reports data errors on files a modern 7-Zip passes. So the tool is installed
+          # here to a known version rather than inherited from whatever the image happens to ship, and
+          # its version is printed: a verdict without the tool version beside it is not a verdict.
+          HAVE=$(7z 2>/dev/null | grep -m1 -oE '[0-9]+\.[0-9]+' || true)
+          MAJ=${HAVE%%.*}
+          if [ -z "$HAVE" ] || [ "${MAJ:-0}" -lt 21 ] 2>/dev/null; then
+            echo "7z on this image is ${HAVE:-absent}; installing 7zip (a modern one)"
+            sudo apt-get update -qq && sudo apt-get install -y -qq 7zip
+          fi
+          HAVE=$(7z 2>/dev/null | grep -m1 -oE '[0-9]+\.[0-9]+' || true)
+          echo "7z version: ${HAVE:-absent} ($(command -v 7z || echo none))"
+          [ -n "$HAVE" ] || { echo "COULD NOT MEASURE: no 7z on this runner, so no installer can be tested and this run says nothing"; exit 3; }
       - name: Sweep every published Windows installer
         id: sweep
         shell: bash
@@ -54,6 +65,14 @@ jobs:
           git config user.email "installer-sweep@aethongroup.local"
           git add "$STATE"
           git commit -m "installer sweep: the published installers changed state (see the diff in this run)"
+          # Another push can land while this run is in flight - it did on the first dispatch, and the
+          # push was rejected. Rebase, then compare again: after a rebase the committed file may be
+          # someone else's newer summary, and pushing a stale one over it would erase a change.
+          git pull --rebase origin main || { echo "FAIL: main moved under this run and the rebase failed, so the summary was not recorded"; exit 1; }
+          if diff -q "$STATE" /tmp/sweep.state.txt >/dev/null 2>&1; then
+            echo "PASS: after the rebase the committed summary already says what this run saw; nothing to record"
+            exit 0
+          fi
           git push || { echo "FAIL: the new summary could not be pushed back, so the watch cannot record what it saw and the next run would compare against a stale file"; exit 1; }
           echo "FAIL: the summary changed, so this run is red on purpose - the change is committed above and the next run compares against it"
           exit 1

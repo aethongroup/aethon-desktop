@@ -1,4 +1,4 @@
-BROKEN          lucid      lucid-desktop-v1.9.97 | 81635102 bytes | ERROR: Data Error : uninstallerIcon.ico;ERROR: Data Error : $R0/Uninstall LUCID.exe;
+CLEAN           lucid      lucid-desktop-v1.9.97 | 81635102 bytes | the archive says Everything is Ok
 CLEAN           prism      prism-desktop-v1.0.106 | 124083061 bytes | the archive says Everything is Ok
 CLEAN           eon        eon-desktop-v1.12.14 | 82038544 bytes | the archive says Everything is Ok
 CLEAN           ident      ident-v2.2.13 | 96958976 bytes | the archive says Everything is Ok
@@ -7,5 +7,5 @@ NO_FEED         almahdy    this product publishes no /version/almahdy/windows fe
 NO_FEED         al-mahdi   this product publishes no /version/al-mahdi/windows feed (404), so nothing was tested
 CLEAN           redline    v0.8.41 | 82127898 bytes | the archive says Everything is Ok
 CLEAN           cortex     cortex-desktop-v5.87.0-r24 | 99097088 bytes | the archive says Everything is Ok
-BROKEN          forge      forge-desktop-v1.0.19 | 95759247 bytes | ERROR: Data Error : $R0/Uninstall FORGE.exe;
+CLEAN           forge      forge-desktop-v1.0.19 | 95759247 bytes | the archive says Everything is Ok
 NO_FEED         downloader this product publishes no /version/downloader/windows feed (404), so nothing was tested
