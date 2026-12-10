@@ -86,5 +86,6 @@ run eon      compile_gradle eon      eon-android-src/android node :app:compileRe
 run lucid    compile_gradle lucid    lucid-android-src/android node :app:compileReleaseJavaWithJavac
 run forge    compile_javac  forge    forge-android-src/src/dev/aethongroup/forge/*.java
 run sentrix  compile_javac  sentrix  android/sentrix/src/app/sentrix/*.java
+run nur      compile_gradle nur      nur-android-src no :app:compileReleaseJavaWithJavac
 
 exit $rc

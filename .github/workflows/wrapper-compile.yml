@@ -18,6 +18,7 @@ on:
       - 'lucid-android-src/**'
       - 'forge-android-src/**'
       - 'android/sentrix/**'
+      - 'nur-android-src/**'
       - 'tools/ci/wrapper-compile.sh'
       - '.github/workflows/wrapper-compile.yml'
   workflow_dispatch:
@@ -32,7 +33,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wrapper: [almahdy, cortex, orion, prism, eon, lucid, forge, sentrix]
+        # nur belongs here for the same reason the check exists: it carried two generated-at-release
+        # resources (splash_mark, splash_icon) that no checked-in file could supply, and it never went
+        # red only because it was not in this list. A wrapper outside the matrix is a wrapper whose
+        # buildability nobody checks.
+        wrapper: [almahdy, cortex, orion, prism, eon, lucid, forge, sentrix, nur]
     steps:
       - uses: actions/checkout@v4
 
