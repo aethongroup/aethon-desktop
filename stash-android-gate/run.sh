@@ -825,6 +825,18 @@ done
 
 echo "=== the all-files toggle (sideload has to be granted in Settings)"
 adb shell appops get "$PKG" MANAGE_EXTERNAL_STORAGE 2>/dev/null | sed 's/^/  /' | tee ev/allfiles-before.txt
+# The grant happens before the Library read, because that read is the first thing that needs it. On
+# Android 13 a plain File.listFiles over /sdcard/Download returns nothing without all-files access, so
+# gate #34 read "No files yet" on an app that had been given no permission to look - and failed it for
+# a folder it could not see. A person grants this from Settings; the gate grants it here so the Library
+# row measures the app and not a permission the gate never gave.
+adb shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1 || true
+adb shell appops get "$PKG" MANAGE_EXTERNAL_STORAGE 2>/dev/null | sed 's/^/  /' | tee ev/allfiles-after.txt
+if grep -q 'MANAGE_EXTERNAL_STORAGE: allow' ev/allfiles-after.txt 2>/dev/null; then
+  note "all-files access is granted for this run, so the Library screen is reading a folder it is allowed to read"
+else
+  note "all-files access was not granted (see ev/allfiles-after.txt), so a Library screen that lists nothing may be the permission and not the app"
+fi
 shot 02-allfiles-before
 
 echo "=== one download, from whichever source answers this emulator's IP"
@@ -856,11 +868,40 @@ if [ -n "${UP_NAME:-}" ] && [ -s ev/ui-02-home.xml ]; then
 elif [ -n "${UP_NAME:-}" ]; then
   unreadable "there is no dump of the app's screen after launch (ev/ui-02-home.xml), so whether the new build lists $UP_NAME was not measured"
 fi
+# Back to Home before the URL step. That step enters a URL in the field on Home, and the Library check
+# above leaves the app on Library. Gate #34 did not come back: it read the field's coordinates out of
+# the launch dump, tapped the Library header where the Home folder chip would have been, typed a URL
+# into nothing, and then failed five rows about a download the gate had never asked for.
+HOME_DUMP=ev/ui-02-home.xml
+HOME_READY=yes
+if [ -n "${LIB_TAPPED:-}" ]; then
+  HOME_BACK=""
+  for LBL in Home الرئيسية; do
+    if tap_text ev/ui-02-library.xml "$LBL" >/dev/null 2>&1; then HOME_BACK="$LBL"; sleep 2; break; fi
+    note "not tapped: $TAP_DIAG"
+  done
+  if [ -z "$HOME_BACK" ]; then
+    HOME_READY=no
+    unmeasured "the Library tab was reached but no tab labelled Home could be tapped to come back, so the URL step below was not run on a screen it knows"
+  else
+    ui 02-home-again
+    if [ -s ev/ui-02-home-again.xml ]; then
+      HOME_DUMP=ev/ui-02-home-again.xml
+      note "back on the Home tab by its label $HOME_BACK (ev/ui-02-home-again.xml)"
+    else
+      HOME_READY=no
+      unmeasured "the Home tab was tapped by its label and no dump of it landed, so the URL step below was not run on a screen it knows"
+    fi
+  fi
+fi
 # The URL is entered where the app offers a field. The field is found by its class, not by a guessed id, and a
 # missing field is NOT MEASURED rather than a failed download.
-FIELD=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-02-home.xml 2>/dev/null | head -1)
-if [ -z "$FIELD" ]; then
-  unmeasured "no text field on the screen after launch, so no URL could be entered and no download was attempted"
+FIELD=""
+[ "${HOME_READY:-yes}" = yes ] && FIELD=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$HOME_DUMP" 2>/dev/null | head -1)
+if [ "${HOME_READY:-yes}" != yes ]; then
+  note "the URL step was skipped: the app was not confirmed back on Home, and tapping coordinates read off a different screen is exactly the fault this gate exists to catch"
+elif [ -z "$FIELD" ]; then
+  unmeasured "no text field was on $HOME_DUMP, the screen the URL step was about to type into, so no URL was entered and no download was attempted; that screen's own texts were: $(audio_rows "$HOME_DUMP" 2>/dev/null | head -10 | tr '\n' '|')"
 else
   B=$(printf '%s' "$FIELD" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
   set -- $B
