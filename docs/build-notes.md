@@ -680,3 +680,21 @@ Build paths, which is what decides what can ship while private repositories cann
 | Al-Hayat | `alhayat-apk.yml` | bench-alhayat | **private** | **no** - blocked |
 | MISHKAT | none found | - | - | no build path at all |
 | REDLINE | `redline-android-capture.yml` | aethon-desktop | public | capture only; no APK build path found |
+
+## Nur desktop 0.1.5: the two dmgs removed from the draft, 10 December 2026
+
+The first attempt at 0.1.5 uploaded macOS packages cut from a stale site read, and its mac job was
+cancelled before the scoped rerun could replace them. They stayed on the draft while Windows and Linux
+published v191, so the draft carried two payloads and the note could not describe both.
+
+Removed from `nur-desktop-v0.1.5` before the labelled partial publish, and nothing else:
+
+| asset | bytes | sha256 |
+| --- | --- | --- |
+| `Nur-0.1.5-arm64.dmg` | 107,412,310 | `dbd32dd0ec0cacc4dafce205291639cf62145b56fdef4e6c88ea1a36fac38b6c` |
+| `Nur-0.1.5-x64.dmg` | 112,001,726 | `5bd47d29cb5e86774ee77fcc4e342222f1ba9649d2e7b053f87400af0c5a96b5` |
+| `Nur-0.1.5-mac.sha256` | 170 | `1d92ec03554c3737cecc0f4bc6bd89d45f509f265b131fa6d649a19d2f846a7c` |
+
+They carried the previous shell while the rest of the tag carries `nur-web-v191`. Removing them is what
+keeps the macOS-missing sentence honest: the note says macOS is missing, and a dmg on the tag would make
+that a lie. The macOS leg still lands on this same tag when a runner frees.

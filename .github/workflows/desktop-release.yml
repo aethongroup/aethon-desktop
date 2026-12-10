@@ -760,7 +760,7 @@ jobs:
           echo "PUBLISHING: publish is 'true', so $TAG is being made public now"
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
           if [ "$ALLOW" = "mac" ]; then
-            echo "$TAG is published with Windows, Linux and Android; the macOS build did not publish and the note says what a Mac user gets instead"
+            echo "$TAG is published with ${OTHERS_PHRASE}; the macOS build did not publish and the note says what a Mac user gets instead"
           else
             echo "$TAG is published with all three platforms"
           fi
