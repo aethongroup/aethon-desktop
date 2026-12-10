@@ -173,6 +173,11 @@ BAND_CSS = """<style>
 .vband .v4fig span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.62}
 </style>"""
 
+# v2 prints the page's own title in the band, so the page must not print it again - the first build
+# showed "Install DATUM apps" twice in a row on the install page and the same on every product page.
+# The band's copy is the h1, so the page keeps one heading and the document still has exactly one.
+V2_CSS = '<style>.vband~h1,.vband~* h1{display:none}</style>'
+
 def band(v, subject):
     names = ''.join('<a href="/%s/install/">%s<span>%s</span></a>' % (v, n, STATE[st]) for _, n, st in PRODUCTS)
     rows = ''.join('<a href="/%s/install/">%s<i>%s</i></a>' % (v, n, STATE[st]) for _, n, st in PRODUCTS)
@@ -180,7 +185,7 @@ def band(v, subject):
     if v == 'v1':
         inner = '<div class="v1row">%s</div>' % names
     elif v == 'v2':
-        inner = '<p class="v2lead">%s</p><p class="v2rest">Also in the group: %s</p>' % (subject, rest)
+        inner = '<h1 class="v2lead">%s</h1><p class="v2rest">Also in the group: %s</p>' % (subject, rest)
     elif v == 'v3':
         inner = '<div class="v3rows">%s</div>' % rows
     else:
@@ -191,6 +196,14 @@ def band(v, subject):
     return '<div class="vband"><span class="eb">DATUM TECHNOLOGY GROUP</span>%s</div>' % inner
 
 def subject_of(page_html):
+    # A static h1 is the page's own words for itself; the <title> is the tab's. They differ - privacy's
+    # h1 is "DATUM privacy policy", its title is "DATUM . Privacy" - so the h1 wins when there is one.
+    h = re.search(r'<h1[^>]*>(.*?)</h1>', page_html, re.S)
+    if h:
+        t = re.sub(r'<[^>]+>', ' ', h.group(1))
+        t = re.sub(r'\s+', ' ', t).strip()
+        if t:
+            return t
     m = re.search(r'<title>(.*?)</title>', page_html, re.S)
     t = (m.group(1) if m else 'DATUM').split('&middot;')[0].split('·')[0].strip()
     return t or 'DATUM'
@@ -206,11 +219,21 @@ def rewrite(s, v):
 
 def wrap(page, v):
     assert '</head>' in page
-    page = page.replace('</head>', BAND_CSS + '</head>', 1)
+    page = page.replace('</head>', BAND_CSS + (V2_CSS if v == 'v2' else '') + '</head>', 1)
     m = re.search(r'<body[^>]*>', page)
     assert m, 'no body tag'
-    page = page[:m.end()] + band(v, subject_of(page)) + page[m.end():]
-    return rewrite(page, v)
+    subject = subject_of(page)
+    head = page[:m.end()] + band(v, subject)
+    tail = page[m.end():]
+    if v == 'v2':
+        # v2's whole point is that the page's subject leads at headline size. The band has just printed
+        # it, so the page's own h1 is the same words twice in a row - the first screenshot showed
+        # "Install DATUM apps" immediately under "Install DATUM apps". The band is the headline here;
+        # the page keeps its sub-line and everything below it.
+        def drop(mo):
+            text = re.sub(r'<[^>]+>', '', mo.group(2)).strip()
+            return '' if text == subject else mo.group(0)
+    return rewrite(head + tail, v)
 
 if os.path.isdir(OUT):
     shutil.rmtree(OUT)
