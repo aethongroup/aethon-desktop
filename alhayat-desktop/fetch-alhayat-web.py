@@ -1,0 +1,151 @@
+# -*- coding: utf-8 -*-
+"""Fetch the live Al-Hayat page into a directory for the desktop package.
+
+Usage: python3 fetch-alhayat-web.py <site> <dest>
+
+Why this is not four lines of wget: a Pages site answers a request for a missing file with the
+single-page app's own index.html and a 200, so "did it return 200" quietly packs HTML under the name
+of every asset. The page itself is therefore checked against the sha256 of the build that was tested
+on the deploy gate, and every other file is refused if the site answers it with HTML.
+
+The pin is a constant here on purpose. The shared desktop workflow refuses a page with no
+<meta name="build">, which is why Al-Hayat's page carries one from 2.6.2 on; this fetcher is the
+other half - it refuses a page that is not the one whose link contracts passed, so a package cannot
+be built around a page that shipped while nobody was looking. When the page is cut, the pin moves in
+the same commit that records the new digest, and the failure below prints both hashes so the person
+who moved it can see it worked.
+
+The hash the package carries is written to build-identity.json beside the renderer, so the installed
+app can say which served page it wraps: without that, the pin protects the build and nothing
+downstream can prove what shipped.
+
+No third-party packages: python3 standard library only, so it runs on the runner.
+"""
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+PINNED_SHA256 = 'b88248de2aab2867d2dd4578a2f7c7a7dfcc4ad6904fb1692bb8de8f236d509d'
+PINNED_BYTES = 850746
+PINNED_STAMP = 'alhayat-web-2.6.2'
+PRODUCT = 'Al-Hayat'
+UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
+
+
+def fail(msg):
+    print('FAIL: ' + msg)
+    sys.exit(1)
+
+
+def get(url, timeout=30):
+    req = urllib.request.Request(url, headers={'User-Agent': UA})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read(), r.headers.get('content-type', ''), r.geturl()
+
+
+def main():
+    if len(sys.argv) != 3:
+        fail('usage: fetch-alhayat-web.py <site> <dest>')
+    site = sys.argv[1].rstrip('/')
+    dest = sys.argv[2]
+    os.makedirs(dest, exist_ok=True)
+
+    try:
+        page, ctype, fetched_from = get(site + '/')
+    except Exception as e:
+        fail('request failed for %s/ : %s' % (site, e))
+    if 'text/html' not in ctype:
+        fail('%s/ answered %r, not HTML - this is not the app' % (site, ctype))
+
+    sha = hashlib.sha256(page).hexdigest()
+    if sha != PINNED_SHA256 or len(page) != PINNED_BYTES:
+        fail('the served page did not match the tested build.\n'
+             '  pinned: %s bytes sha256 %s\n'
+             '  served: %d bytes sha256 %s\n'
+             '  If this cut is intended, move PINNED_SHA256, PINNED_BYTES and PINNED_STAMP in this\n'
+             '  file in the same commit that records the new digest, after the link contracts pass.'
+             % (PINNED_BYTES, PINNED_SHA256, len(page), sha))
+    stamp = re.search(rb'<meta name="build" content="([^"]+)">', page)
+    if not stamp:
+        fail('the served page carries no <meta name="build">, so a package built on it could not say '
+             'which shell it wraps')
+    stamp = stamp.group(1).decode('utf-8')
+    if stamp != PINNED_STAMP:
+        fail('the served page says it is %r, the pin expects %r' % (stamp, PINNED_STAMP))
+
+    text = page.decode('utf-8', 'replace')
+    refs = set()
+    for m in re.finditer(r'(?:href|src)="([^"]+)"', text):
+        u = m.group(1).strip()
+        if not u or u.startswith(('data:', '#', 'mailto:', 'javascript:', 'blob:')):
+            continue
+        p = urllib.parse.urlparse(urllib.parse.urljoin(site + '/', u))
+        if p.netloc and p.netloc != urllib.parse.urlparse(site).netloc:
+            continue
+        if not p.path or p.path == '/':
+            continue
+        refs.add(p.path)
+
+    files = [{'path': 'index.html', 'bytes': len(page), 'sha256': sha}]
+    open(os.path.join(dest, 'index.html'), 'wb').write(page)
+
+    def one(path):
+        url = site + path
+        try:
+            body, ct, final = get(url, timeout=20)
+        except urllib.error.HTTPError as e:
+            return {'path': path, 'error': 'HTTP %s' % e.code}
+        except Exception as e:
+            return {'path': path, 'error': str(e)}
+        # The fallback this refuses is the app's own index.html served under another name, and it is
+        # recognised by its bytes, not by its content type: /privacy/ and /terms/ are real pages and
+        # are HTML too, so a content-type rule refused them and would have let the fallback through
+        # for any path whose name ends in .html.
+        if body == page:
+            return {'path': path, 'error': "the site answered the app's own index.html for %s (the "
+                                           "fallback), so this is not the file it claims to be" % path}
+        rel = path.lstrip('/')
+        if rel.endswith('/'):
+            rel += 'index.html'
+        out = os.path.join(dest, rel)
+        os.makedirs(os.path.dirname(out) or dest, exist_ok=True)
+        open(out, 'wb').write(body)
+        return {'path': rel, 'bytes': len(body), 'sha256': hashlib.sha256(body).hexdigest()}
+
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        results = list(ex.map(one, sorted(refs)))
+
+    errors = [r for r in results if r.get('error')]
+    for r in results:
+        if r.get('error'):
+            print('  %-40s %s' % (r['path'], r['error']))
+    if errors:
+        fail('%d file(s) the page references could not be fetched from %s' % (len(errors), site))
+    files.extend(results)
+
+    identity = {
+        'product': PRODUCT,
+        'shellStamp': stamp,
+        'fetchedFrom': fetched_from,
+        'page': {'path': 'index.html', 'bytes': len(page), 'sha256': sha},
+        'files': files,
+    }
+    open(os.path.join(dest, 'build-identity.json'), 'w', encoding='utf-8').write(
+        json.dumps(identity, indent=2, sort_keys=True) + '\n')
+
+    print('fetched %d file(s) from %s' % (len(files), fetched_from))
+    for f in files:
+        print('  %-44s %8d  %s' % (f.get('path'), f.get('bytes') or 0, (f.get('sha256') or '')[:16]))
+    print('page sha256 %s bytes %d stamp %s' % (sha, len(page), stamp))
+    print('FETCHED_FROM=' + fetched_from)
+
+
+if __name__ == '__main__':
+    main()

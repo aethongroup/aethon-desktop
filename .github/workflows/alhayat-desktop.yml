@@ -1,0 +1,43 @@
+name: Al-Hayat desktop
+
+# Al-Hayat's caller for the shared desktop release. The work is in desktop-release.yml; this file
+# names the product's facts, the way nur-desktop.yml and orion-desktop.yml do.
+#
+# The payload is the live page, fetched with the same pin the deploy gate proved: the fetcher refuses
+# a page whose sha256 is not the one whose five link contracts passed, and writes that hash into the
+# package as build-identity.json so an installed app can say which served page it wraps.
+#
+# No signing: these packages are unsigned, like the rest of the fleet's desktop builds. Windows shows
+# a SmartScreen warning and macOS a Gatekeeper one. Nothing here touches the Android keystore - the
+# desktop legs do not need it, which is why they can ship while the APK cannot.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version the desktop app carries (2.6.2)
+        required: true
+        type: string
+      publish:
+        description: 'Make the release public when every platform has published its assets'
+        required: false
+        default: 'false'
+        type: string
+
+permissions:
+  contents: write
+  actions: write   # the shared workflow's finalize job asks for it, to dispatch the feed rebuild
+
+jobs:
+  release:
+    uses: ./.github/workflows/desktop-release.yml
+    with:
+      product: Al-Hayat
+      slug: alhayat
+      app_id: com.aethon.alhayat
+      site: https://alhayat-789.pages.dev
+      tag: alhayat-desktop-v${{ inputs.version }}
+      version: ${{ inputs.version }}
+      icon: alhayat-mark/alhayat-mark-1024.png
+      fetcher: alhayat-desktop/fetch-alhayat-web.py
+      background: '#0a0d12'
+      publish: ${{ inputs.publish }}
