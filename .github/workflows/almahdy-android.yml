@@ -470,6 +470,20 @@ jobs:
             exit 1
           fi
 
+      # The verdict gets its own artifact, with one path, because upload-artifact uses the least common
+      # ancestor of everything it is given as the artifact's root: the evidence artifact below also
+      # carries /tmp/badging.txt, so its root is the runner's home and ev/verdict.txt lands at
+      # home/runner/work/.../ev/verdict.txt inside it. Run 48507243978's publish job looked for
+      # verdict/verdict.txt, did not find it, and refused - correctly, for the wrong reason. One path,
+      # one predictable name, and if-no-files-found: error, because a build with no verdict does not ship.
+      - name: The gate's verdict, on its own
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: almahdy-verdict-${{ env.VERSION }}
+          path: ev/verdict.txt
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -639,6 +653,11 @@ jobs:
         with:
           name: almahdy-android-${{ inputs.version || '1.0.0' }}-release
           path: apk
+      - name: The gate's verdict file, on its own
+        uses: actions/download-artifact@v4
+        with:
+          name: almahdy-verdict-${{ inputs.version || '1.0.0' }}
+          path: verdict
       - name: The Android 11 leg's own verdict, if it left one
         id: pre12
         continue-on-error: true
@@ -650,7 +669,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          V=pre12/ev/verdict.txt
+          V=pre12/verdict.txt
           if [ ! -f "$V" ]; then
             echo "Android 11 leg: it left no verdict file, so nothing here says what it did"
             echo "pre12_line=no verdict file was left by the leg" >> "$GITHUB_ENV"
@@ -678,7 +697,7 @@ jobs:
           # ship with every row it could not measure named in the note; one red row is the app and
           # nothing ships over it. A red row is the app; a row this machine could not measure is not
           # a red, and it does not stop a release - but it is named, so nobody reads this as a clean pass.
-          bash tools/release/publish-permitted.sh apk/ev/verdict.txt
+          bash tools/release/publish-permitted.sh verdict/verdict.txt
       - name: Name it
         run: |
           set -e
@@ -720,21 +739,21 @@ jobs:
             echo "signing: $CERT"
             # What this build was measured on, and what it was not. A release note that only lists the
             # good rows is the same fault as a green that came from a row nobody could measure.
-            if [ -f apk/ev/verdict.txt ]; then
+            if [ -f verdict/verdict.txt ]; then
               echo ""
               echo "What the gate measured on this build:"
-              sed -n 's/^passed=/  rows passed: /p;s/^failed=/  rows failed: /p;s/^not_applicable=/  rows not applicable to this device: /p' apk/ev/verdict.txt
-              if grep -q '^declared_row=' apk/ev/verdict.txt; then
+              sed -n 's/^passed=/  rows passed: /p;s/^failed=/  rows failed: /p;s/^not_applicable=/  rows not applicable to this device: /p' verdict/verdict.txt
+              if grep -q '^declared_row=' verdict/verdict.txt; then
                 echo ""
                 echo "Declared gaps - a property of the device or the platform, not counted as a pass and not counted as a failure, with the reason and the figure each got:"
-                sed -n 's/^declared_row=/  /p' apk/ev/verdict.txt | cut -c1-240
+                sed -n 's/^declared_row=/  /p' verdict/verdict.txt | cut -c1-240
               fi
-              if grep -q '^unmeasured_row=' apk/ev/verdict.txt; then
+              if grep -q '^unmeasured_row=' verdict/verdict.txt; then
                 echo ""
                 echo "What this run did not measure, named - these are not passes and not failures:"
-                sed -n 's/^unmeasured_row=/  /p' apk/ev/verdict.txt | cut -c1-240
+                sed -n 's/^unmeasured_row=/  /p' verdict/verdict.txt | cut -c1-240
               fi
-              RATE=$(sed -n 's/^strip_rate=//p' apk/ev/verdict.txt | head -1)
+              RATE=$(sed -n 's/^strip_rate=//p' verdict/verdict.txt | head -1)
               echo ""
               echo "Speed was not measured on this build. The runner has no GPU device, so the emulator draws every frame on the CPU and sampled the launch strip at ${RATE:-an unread number} ms per frame against an 800 ms bound: too coarse to resolve a launch. That number is a fact about the runner, not about this app's start time."
               echo "Android 11 leg: ${pre12_line:-${{ needs.opening-pre12.result }}}."
