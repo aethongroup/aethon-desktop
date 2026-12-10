@@ -282,6 +282,38 @@ def name_elements(prov, names):
     return out
 
 
+PICKER_SELS = re.compile(r'#lsel>option:nth-of-type\((\d+)\)$')
+
+
+def data_elements(prov):
+    """[(selector, text, reason)] for elements whose text is not UI we translate - decided by element.
+
+    Excluded by the element that carries it, never by the words: a label that happens to read the same as
+    one of these is a label, and dropping it by text would hide a string we failed to translate. Three
+    kinds, each with its reason, and each printed in the run so a reader sees what was left out:
+
+      - a toast still on screen: the app telling the person what just happened, in the language it was
+        set to when it fired, so it is not evidence about the page's current language
+      - a template button inside #tpl: the names of the templates stored in this project
+      - a language picker option that names a language in its own script (#lsel options 3-7): every
+        picker does this and a person expects to see it. Option 1 is the picker's own label ("follow the
+        phone's language") and is NOT excluded - that one is UI, and untranslated UI is a defect.
+    """
+    out = []
+    for x in prov:
+        sel = x['sel']
+        if sel.endswith('#toast'):
+            out.append((sel, x['t'], 'a toast still on screen, written when it fired'))
+            continue
+        if '#tpl>' in sel and x.get('tag') in INTERACTIVE:
+            out.append((sel, x['t'], 'a template name stored in this project'))
+            continue
+        m = PICKER_SELS.search(sel)
+        if m and 3 <= int(m.group(1)) <= 7:
+            out.append((sel, x['t'], 'a language named in its own script by the picker'))
+    return out
+
+
 def chrome_of(prov, name_sels, fallback):
     """The visible lines that are ours to translate: everything not carried by a stored-name element."""
     if not prov:
@@ -574,7 +606,9 @@ def main():
     script_name, _ = script_of(EXPECT_LANG)
     names = stored_names(surface)
     name_sels = name_elements(prov1, names)
-    chrome = chrome_of(prov1, name_sels, [s for s in lines if s not in names])
+    data_rows = data_elements(prov1)
+    excluded = set(name_sels) | set(r[0] for r in data_rows)
+    chrome = chrome_of(prov1, excluded, [s for s in lines if s not in names])
     if name_sels:
         print('stored names: carried by %d element(s) - %s' % (len(name_sels), ', '.join(sorted(name_sels))))
     if names:
@@ -582,6 +616,11 @@ def main():
         print('stored names: %d in this project, %d not in %s script - reported, not failed: a name written '
               'into a project at seed time is the person\'s data, not UI we translate'
               % (len(names), len(outside), script_name))
+    if data_rows:
+        print('not counted, by element (app data and the picker\'s own language names): %d element(s)'
+              % len(data_rows))
+        for sel, t, why in data_rows:
+            print('    %r from %s - %s' % (t, sel, why))
     eng = english_lines(chrome)
     in_script = in_script_lines(chrome, EXPECT_LANG)
     mixed = mixed_lines(chrome)
@@ -600,9 +639,14 @@ def main():
               % (EXPECT_LANG, api, device, len(lines), VISIBLE_MIN))
         return 1
     write_painted(st, lines)
-    print('launch 1: %d visible lines, %d in %s script, %d still English, %d mixed (%s and English on the '
-          'same line)' % (len(lines), len(in_script), script_name, len(eng), len(mixed), script_name))
-    print('launch 1: the floors for a verdict are %d visible lines and %d %s-script lines'
+    # The two numbers are not the same surface, and printing them side by side invited a reader to add
+    # them up: 97 innerText lines is the page's shape, and the script rows count visible text nodes, of
+    # which a page carries about twice as many. Run 48489790962 read "97 visible lines, 107 in arabic
+    # script, 62 still English", which cannot be added up because it never was one surface.
+    print('launch 1: %d visible lines (innerText) | over their %d visible text node(s): %d in %s script, '
+          '%d still English, %d mixed (%s and English on the same line)'
+          % (len(lines), len(chrome), len(in_script), script_name, len(eng), len(mixed), script_name))
+    print('launch 1: the floors for a verdict are %d visible lines and %d %s-script text node(s)'
           % (VISIBLE_MIN, SCRIPT_MIN, script_name))
     report_list('launch 1 still painted in English', eng)
     report_list('launch 1 mixed, %s and English on the same line (reported, not failed)' % script_name, mixed)
@@ -635,7 +679,7 @@ def main():
         after = read_once(ws)
     lines2 = lines_of(after)
     prov2 = lines_prov(ws)
-    left2 = [] if script_name == 'latin' else in_script_lines(chrome_of(prov2, name_sels, [s for s in lines2 if s not in names]), EXPECT_LANG)
+    left2 = [] if script_name == 'latin' else in_script_lines(chrome_of(prov2, excluded, [s for s in lines2 if s not in names]), EXPECT_LANG)
     print('after the app switch to fr: lang=%s dir=%s saved=%r, %d %s-script line(s) left (switch reported %s)'
           % (after.get('lang'), after.get('dir'), after.get('saved'), len(left2), script_name, setv))
     # The row names the line it counts: "1 line left" is either the seeded name (this row is red for the
@@ -643,7 +687,7 @@ def main():
     if left2 and prov2:
         rx = script_of(EXPECT_LANG)[1]
         for x in prov2:
-            if x['sel'] in name_sels or not rx.search(x['t']):
+            if x['sel'] in excluded or not rx.search(x['t']):
                 continue
             print('still in %s script: %r from %s' % (script_name, x['t'], x['sel']))
     if setv == 'no-setlang':
@@ -680,7 +724,7 @@ def main():
             surf3 = {}
         lines3 = lines_of(st3 or {})
         prov3 = lines_prov(ws)
-        chrome3 = chrome_of(prov3, name_sels, [s for s in lines3 if s not in names])
+        chrome3 = chrome_of(prov3, excluded, [s for s in lines3 if s not in names])
         ws3.close()
     if not st3:
         print('SURFACE STATES: fresh media=%s lines=%d | after the language switch NOT MEASURED'

@@ -117,5 +117,40 @@ class PairDifference(unittest.TestCase):
         self.assertEqual(ac.only_in(self.prov(('Copy', '#c1')), self.prov(('Copy', '#c2'))), [])
 
 
+class NotUiWeTranslate(unittest.TestCase):
+    """What the chrome rows leave out, and what they must keep.
+
+    Left out by the element that carries it: a toast, a template name stored in the project, and the
+    language picker's own language names. Kept: the picker's first option, which is its label, and the
+    same words anywhere that is not one of those elements.
+    """
+
+    @staticmethod
+    def one(text, sel, tag='div'):
+        return [{'t': text, 'sel': sel, 'tag': tag}]
+
+    def test_a_toast_is_not_counted(self):
+        got = ac.data_elements(self.one(u'\u0623\u064f\u0636\u064a\u0641 \u0644\u0644\u0645\u062e\u0637\u0637',
+                                        'div:nth-of-type(4)#toast'))
+        self.assertEqual(len(got), 1)
+        self.assertEqual(got[0][0], 'div:nth-of-type(4)#toast')
+
+    def test_a_template_name_is_not_counted(self):
+        sel = 'div:nth-of-type(6)#tplm>div:nth-of-type(1)>div:nth-of-type(1)#tpl>button:nth-of-type(9)'
+        self.assertEqual(len(ac.data_elements(self.one(u'\u0639\u0646\u0648\u0627\u0646', sel, 'button'))), 1)
+
+    def test_a_language_named_by_the_picker_is_not_counted(self):
+        sel = 'div:nth-of-type(8)#morePop>select:nth-of-type(1)#lsel>option:nth-of-type(3)'
+        self.assertEqual(len(ac.data_elements(self.one(u'\u0627\u0644\u0639\u0631\u0628\u064a\u0629', sel, 'option'))), 1)
+
+    def test_the_pickers_own_label_is_counted(self):
+        sel = 'div:nth-of-type(8)#morePop>select:nth-of-type(1)#lsel>option:nth-of-type(1)'
+        self.assertEqual(ac.data_elements(self.one(u'\u0627\u062a\u0628\u0639 \u0644\u063a\u0629', sel, 'option')), [])
+
+    def test_the_same_words_outside_those_elements_are_counted(self):
+        self.assertEqual(ac.data_elements(self.one(u'\u0627\u0644\u0639\u0631\u0628\u064a\u0629',
+                                                   'div:nth-of-type(2)#panel>button:nth-of-type(1)', 'button')), [])
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
