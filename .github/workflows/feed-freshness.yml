@@ -120,5 +120,29 @@ jobs:
           # deploys it and reads it back - and it is too expensive to run 96 times a day, so this cheap
           # check asks for it only when the answer is that something changed. Nothing here touches the
           # project, so no unchecked generation can reach it from this job.
+          #
+          # The dispatch used to be the end of the step, and that is what made this workflow lie: on
+          # 2026-12-10 it dispatched seven times and reported success seven times while every one of
+          # those runs failed, so five hours in which no installed app in the fleet could be offered an
+          # update read as green here. A dispatch is a question, not an answer. This waits for the run
+          # it created and fails when that run fails.
+          before=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || echo 0)
           gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" --ref main
-          echo "dispatched downloads-page.yml; this run deploys nothing"
+          echo "dispatched downloads-page.yml; waiting for the run this dispatch created"
+          id=""
+          for _ in $(seq 1 24); do
+            sleep 5
+            id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 10 --json databaseId -q '.[].databaseId' 2>/dev/null | awk -v b="${before:-0}" '$1 > b {print; exit}' || true)
+            if [ -n "${id:-}" ]; then break; fi
+          done
+          if [ -z "${id:-}" ]; then
+            echo "FAIL: downloads-page.yml was dispatched and no run appeared within two minutes, so nothing can be said about whether the feed was published"
+            exit 1
+          fi
+          echo "the run this dispatch created is $id"
+          if ! gh run watch "$id" --repo "$GITHUB_REPOSITORY" --interval 15 --exit-status; then
+            echo "FAIL: the publisher this run asked for failed - run $id"
+            gh run view "$id" --repo "$GITHUB_REPOSITORY" --log-failed 2>/dev/null | tail -40 || true
+            exit 1
+          fi
+          echo "the publisher run $id succeeded, so the feed this run asked for was published"
