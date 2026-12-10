@@ -1,11 +1,14 @@
 name: Installer run check
 # Does a published Windows installer actually install on a clean machine?
 #
-# Why this exists: an archive test is not enough. PRISM 1.0.106 passes 7z t ("Everything is Ok") and
-# still refuses on a real Windows machine with "Installer integrity check failed", while every FORGE
-# installer fails 7z t on $R0/Uninstall <product>.exe. Neither reading alone says whether a person can
-# install the thing, so this runs the published bytes on a fresh Windows runner: silent install, read
-# the installed executable's version, then uninstall and say whether it went away.
+# Why this exists: an archive test is not enough, and an archive test with the wrong tool is worse than
+# none. PRISM 1.0.106 passes 7z t ("Everything is Ok") and reportedly refuses on a real Windows machine
+# with "Installer integrity check failed"; the three FORGE installers that "failed" the archive test on
+# $R0/Uninstall <product>.exe were read by p7zip 16.02 (2016), which cannot parse NSIS 3 embedded
+# uninstallers - 7-Zip 23.01 and 26.06 both read the identical bytes as "Everything is Ok". So this runs
+# the published bytes on a fresh Windows runner and reports what the machine did: the archive test with
+# the tool's version beside it, silent install, the installed executable's version, launch, then uninstall
+# and whether the folder went away.
 #
 # Nothing here publishes anything: it downloads what is already public and reports.
 on:
