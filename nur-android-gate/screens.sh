@@ -197,10 +197,14 @@ echo "  focus: $(head -1 ev/00-launch.txt | sed 's/^ *//')"
 echo "  labels: $(tr '\n' '|' < ev/00-launch.txt | cut -c1-400)"
 
 echo "=== the walk"
-while IFS= read -r step; do
+# The walk is opened on fd 3, not on stdin. adb reads the inherited stdin, so a tap step used to swallow
+# the rest of the walk file: PRISM and EON each stopped after their first tap and the run reported
+# "0 captured, 0 kept, 0 dropped" with no drop to explain it. Reproduced outside the emulator with a stub
+# adb that reads stdin, which is why the same walk looked fine against a stub that did not.
+while IFS= read -r step <&3; do
   case "$step" in
     ""|\#*) continue ;;
-    tap\ *) tap_text "${step#tap }" >/dev/null 2>&1 || echo "  MISS: '${step#tap }' is not on this screen, so the steps after it were skipped"; sleep 4 ;;
+    tap\ *) tap_text "${step#tap }" >/dev/null || echo "  MISS: '${step#tap }' is not on this screen, so the steps after it were skipped"; sleep 4 ;;
     sleep\ *) sleep "${step#sleep }" ;;
     type\ *) # type <text>: typed into whatever has focus. A $NAME is expanded from the environment, so a
              # walk file can name an account without the account's password living in the repository.
@@ -210,7 +214,7 @@ while IFS= read -r step; do
     shot\ *) shot_keep "${step#shot }" ;;
     *) echo "  unknown step: $step" ;;
   esac
-done < "$WALK"
+done 3< "$WALK"
 
 echo
 echo "=== $APP: $SHOTS captured, $KEPT kept, $DROPPED dropped, $HARNESS without the marker their name claims"
