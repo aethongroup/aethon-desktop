@@ -77,9 +77,12 @@ fail() {
   exit 1
 }
 
-# The screen the proof is made on: 1080x2220 at density 480 is 360x740 dp.
+# The screen the proof is made on: 1080x2220 at density 480 is 360x740 dp. One definition, used by both
+# the screen this gate sets and the capture it asks for, so the number the frames were taken at and the
+# number the dp arithmetic divides by cannot be two different numbers.
+DENSITY=480
 adb shell wm size 1080x2220 || true
-adb shell wm density 480 || true
+adb shell wm density "$DENSITY" || true
 echo "screen: $(adb shell wm size | tr -d '\r') at $(adb shell wm density | tr -d '\r')"
 # A screen that sleeps mid-capture photographs black and reads as a black
 # flash in the app. Keep it awake for the whole session.
@@ -466,7 +469,7 @@ if [ "${LAUNCH_SAME_AS_PAGE:-0}" = 1 ]; then
       echo "--- launch surface, attempt $attempt: recording the launch at 360x640 (the loop missed it)"
       adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
       sleep 2
-      CAPTURE_MODE=video CAPTURE_SIZE=360x640 CAPTURE_SECONDS=8 FRAMES=40 \
+      CAPTURE_MODE=video CAPTURE_SIZE=360x640 CAPTURE_DENSITY="$DENSITY" CAPTURE_SECONDS=8 FRAMES=40 \
         ACT="$ACT" AM_EXTRA="--ez aethon_console_probe true" \
         bash "$(dirname "$0")/capture.sh" >/tmp/launch-retry-$attempt.txt 2>&1 || true
       grep -E "capture: (recording|[0-9]+ frames)" /tmp/launch-retry-$attempt.txt 2>/dev/null | sed 's/^/  /' || true

@@ -27,8 +27,13 @@ ORIG_DENS=$(adb shell wm density | tr -d '\r' | sed -n 's/Physical density: //p'
 # missing record below means "this capture recorded nothing" rather than "an older capture's number".
 rm -f ev/capture-density.txt
 if [ -n "${CAPTURE_SIZE:-}" ]; then
+  # No default. A default is a second definition of a number the caller already owns, and the caller here
+  # is the gate that set the screen - so a caller that forgets is an error, not a silent 240.
+  [ -n "${CAPTURE_DENSITY:-}" ] || {
+    echo "FAIL: CAPTURE_SIZE was set without CAPTURE_DENSITY, and this script has no default for it"
+    exit 1; }
   adb shell wm size "$CAPTURE_SIZE" >/dev/null 2>&1 || true
-  adb shell wm density "${CAPTURE_DENSITY:-240}" >/dev/null 2>&1 || true
+  adb shell wm density "$CAPTURE_DENSITY" >/dev/null 2>&1 || true
   # Read back what the device says, not what was asked for: a write can be refused, and a record of the
   # request the device did not honour is a wrong number carrying a file's confidence.
   ACTUAL_DENS=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)
