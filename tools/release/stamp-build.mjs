@@ -13,6 +13,7 @@
  * Usage:
  *   node tools/release/stamp-build.mjs --src prism/desk-src/app --out /tmp/deploy
  *   node tools/release/stamp-build.mjs --src prism/desk-src/app          (stamps in place)
+ *   node tools/release/stamp-build.mjs --src <dir> --product <name>      (when the tree is not at its web.dir)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,10 +24,55 @@ const argv = process.argv.slice(2);
 const opt = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : null; };
 const src = opt('--src');
 const out = opt('--out') || src;
-if (!src) { console.error('usage: stamp-build.mjs --src <app dir> [--out <dir>]'); process.exit(2); }
+if (!src) { console.error('usage: stamp-build.mjs --src <app dir> [--out <dir>] [--product <name>]'); process.exit(2); }
 
-const swPath = path.join(src, 'sw.js');
-if (!fs.existsSync(swPath)) { console.error(`FAIL [stamp-build]: no sw.js in ${src}, so there is no build id to read`); process.exit(1); }
+/* Which product's tree is this, and where does that product keep its build id?
+ *
+ * This tool used to answer both questions with PRISM: it derived a PRISM id and rewrote PRISM's
+ * `CACHE="prism-static-..."` line, whatever tree it was handed. Handed a CORTEX tree - whose service
+ * worker says `const CACHE = 'cortex-<id>'` - it found no line, and products.json's own note recorded
+ * the consequence: the fleet invariant could not stamp CORTEX at all, so CORTEX's content_addressed
+ * stayed false on a tree that could be re-derived, purely because this tool could not write its field.
+ * A shared tool that knows one product's shape is the same defect as five copies of a gate rule: it
+ * works exactly until the second product uses it.
+ *
+ * So the shape comes from products.json (web.dir to recognise the tree, web.build.file and
+ * web.build.regex to find and write the field), and a product with no entry stops the run with the
+ * entry it needs named - a no-op stamp is a payload that ships a cache name shared by every build,
+ * which is exactly the failure the stamp exists to prevent. */
+const toolsDir = path.dirname(new URL(import.meta.url).pathname);
+const products = JSON.parse(fs.readFileSync(path.join(toolsDir, 'products.json'), 'utf8'));
+const resolveProduct = (dir, flag) => {
+  if (flag) {
+    if (!products[flag]) { console.error(`FAIL [stamp-build]: --product ${flag} is not in products.json`); process.exit(1); }
+    return flag;
+  }
+  // Compared on the tail of the path, not on an absolute one: a caller may hand this a tree outside the
+  // repo (a staged payload, a checkout on another machine), and an absolute comparison would then match
+  // nothing and report "no product" for a tree that is one. The web.dir is the product's own path in the
+  // repo, so it is the tail that identifies it either way.
+  const flat = (x) => path.resolve(x).split(path.sep).join('/');
+  const want = flat(dir);
+  const hits = Object.keys(products).filter((p) => {
+    const wd = products[p] && products[p].web && products[p].web.dir;
+    if (!wd) return false;
+    const tail = '/' + String(wd).split(path.sep).join('/').replace(/^\.?\/+/, '');
+    return want === tail.slice(1) || want.endsWith(tail);
+  });
+  if (hits.length === 1) return hits[0];
+  console.error(hits.length === 0
+    ? `FAIL [stamp-build]: ${dir} matches no product's web.dir in products.json, so this tool has no field to read a build id from. Add the product's web.dir and web.build.file/regex, or pass --product <name> if the entry exists under another name.`
+    : `FAIL [stamp-build]: ${dir} matches more than one product in products.json (${hits.join(', ')}); pass --product <name>`);
+  process.exit(1);
+};
+const product = resolveProduct(src, opt('--product'));
+const spec = products[product].web && products[product].web.build;
+if (!spec || !spec.file || !spec.regex) {
+  console.error(`FAIL [stamp-build]: products.json has no web.build.file and web.build.regex for ${product}, so there is nothing here that knows where its build id lives. Add the entry: a shared tool that guesses one product's field stamps nothing on the next.`);
+  process.exit(1);
+}
+const buildFileSrc = path.join(src, spec.file);
+if (!fs.existsSync(buildFileSrc)) { console.error(`FAIL [stamp-build]: no ${spec.file} in ${src}, so there is no build id to read`); process.exit(1); }
 
 if (out !== src) fs.cpSync(src, out, { recursive: true });
 
@@ -39,21 +85,22 @@ if (out !== src) fs.cpSync(src, out, { recursive: true });
  * derivation that ran first would hash a tree that did not yet hold its own packs, and the second stamp
  * would disagree with the first. */
 emitPacks(out);
-const toolsDir = path.dirname(new URL(import.meta.url).pathname);
-const products = JSON.parse(fs.readFileSync(path.join(toolsDir, 'products.json'), 'utf8'));
-const swOutPath = path.join(out, 'sw.js');
-if (products.prism?.web?.build?.content_addressed) {
-  const derived = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), 'prism', '--from-tree', out], { encoding: 'utf8' }).trim();
+const buildFilePath = path.join(out, spec.file);
+const specRe = new RegExp(spec.regex);
+if (spec.content_addressed) {
+  const derived = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), product, '--from-tree', out], { encoding: 'utf8' }).trim();
   if (!/^v[0-9a-f]{7}$/.test(derived)) { console.error(`FAIL [stamp-build]: the derived id ${JSON.stringify(derived)} is not a content id`); process.exit(1); }
-  const before = fs.readFileSync(swOutPath, 'utf8');
-  const after = before.replace(/const CACHE="prism-static-v[0-9a-z]*"/, `const CACHE="prism-static-${derived}"`);
-  if (after === before && !before.includes(`prism-static-${derived}`)) { console.error('FAIL [stamp-build]: sw.js carries no CACHE="prism-static-..." line to write the derived id into'); process.exit(1); }
-  fs.writeFileSync(swOutPath, after);
+  const before = fs.readFileSync(buildFilePath, 'utf8');
+  const hit = before.match(specRe);
+  if (!hit) { console.error(`FAIL [stamp-build]: ${spec.file} carries no line matching ${spec.regex} (products.json, ${product}) to write the derived id into`); process.exit(1); }
+  const after = before.replace(hit[0], hit[0].replace(hit[1], derived));
+  if (!after.includes(derived)) { console.error(`FAIL [stamp-build]: writing ${derived} into ${spec.file} did not put it there`); process.exit(1); }
+  fs.writeFileSync(buildFilePath, after);
   console.log(`the id is the tree's own bytes: ${derived}`);
 }
-const sw = fs.readFileSync(swOutPath, 'utf8');
-const m = sw.match(/CACHE="prism-static-([^"]+)"/);
-if (!m) { console.error('FAIL [stamp-build]: sw.js carries no CACHE="prism-static-..." line'); process.exit(1); }
+const stampedFile = fs.readFileSync(buildFilePath, 'utf8');
+const m = stampedFile.match(specRe);
+if (!m) { console.error(`FAIL [stamp-build]: ${spec.file} carries no line matching ${spec.regex} (products.json, ${product})`); process.exit(1); }
 const build = m[1];
 /* The packs' .js are generated here, not tracked. The page loads i18n/<code>.js as a script tag and
  * keeps the .json as its fetch fallback, so the two used to be hand-maintained copies that drifted:
@@ -109,25 +156,25 @@ if (!/^[0-9a-f]{40}$/.test(buildCommit)) {
  * pass - but they still ship, and a change to the worker alone moves what the site does without moving
  * the id. So the identity is the pair, and the guard keys on both. Same definition as the id: this calls
  * build-id.py rather than hashing here, so there is one implementation and not two. */
-const server = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), 'prism', '--server-of', out], { encoding: 'utf8' }).trim();
+const server = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), product, '--server-of', out], { encoding: 'utf8' }).trim();
 if (!/^(v[0-9a-f]{7}|none)$/.test(server)) { console.error(`FAIL [stamp-build]: the server id ${JSON.stringify(server)} is neither a content id nor "none"`); process.exit(1); }
 /* The definition the id came from, written beside it. A derivation is only comparable with another id
  * produced by the same definition, and 0e8a4b68 changed it on 2026-12-09 - so an id with no definition
  * recorded cannot be checked against a fresh derivation. The number comes from build-id.py, not from a
  * copy here: one definition, in one file. */
-const idDef = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), 'prism', '--current-def'], { encoding: 'utf8' }).trim();
+const idDef = execFileSync('python3', [path.join(toolsDir, 'build-id.py'), product, '--current-def'], { encoding: 'utf8' }).trim();
 if (!/^[0-9]+$/.test(idDef)) { console.error(`FAIL [stamp-build]: build-id.py reported the id definition as ${JSON.stringify(idDef)}, which is not a number`); process.exit(1); }
 /* The field that records the source commit is called source_commit, not commit, and the build id is the
  * only identity in this file. Two builds of one payload record different source commits, so a reader who
  * took the old name for identity concluded two different payloads had been served (the store lane hit
  * exactly that on v0f12550). The writer refuses to emit the old name so the next product cannot
  * reintroduce it by copying this template. */
-const version = { product: 'prism', build, version: productVersion, source_commit: buildCommit, server, id_def: Number(idDef) };
+const version = { product, build, version: productVersion, source_commit: buildCommit, server, id_def: Number(idDef) };
 if ('commit' in version) { console.error('FAIL [stamp-build]: version.json would carry a field called commit; the source commit is recorded as source_commit and the build id is the identity'); process.exit(1); }
 const versionPath = path.join(out, 'version.json');
 fs.writeFileSync(versionPath, JSON.stringify(version, null, 2) + '\n');
 const reread = JSON.parse(fs.readFileSync(versionPath, 'utf8'));
-if (reread.build !== build || reread.product !== 'prism' || reread.version !== productVersion || reread.source_commit !== buildCommit || reread.server !== server || reread.id_def !== Number(idDef) || 'commit' in reread) {
+if (reread.build !== build || reread.product !== product || reread.version !== productVersion || reread.source_commit !== buildCommit || reread.server !== server || reread.id_def !== Number(idDef) || 'commit' in reread) {
   console.error(`FAIL [stamp-build]: version.json reads ${JSON.stringify(reread)}, expected build ${build}`);
   process.exit(1);
 }
