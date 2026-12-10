@@ -955,3 +955,20 @@ html[dir="rtl"] .brand-txt b{letter-spacing:.14em!important}
    under the scroll content, so the clearance does not depend on the arithmetic staying still. */
 .welcome{padding-bottom:var(--composer-reserve,16px)}
 .messages{padding-bottom:var(--composer-reserve,16px)}
+
+/* The composer does not overlay the scroll area - .chat-scroll is flex:1 and the composer sits after
+   it - so a card "under the composer" is really a card below the fold: the welcome screen's content
+   is taller than the window and the last suggestion lands past the bottom edge, cut off at rest.
+   Padding under the content cannot fix that, which is why the reserve above moved nothing: it adds
+   space below the last card instead of moving the card. So at short window heights the screen has to
+   fit. The gate measures at the app's minimum size (380x520), where the orb and the subtitle are the
+   two things that do not need to be there for the screen to make sense: the greeting, the promise of
+   what it does and the suggestions do. Measured, not guessed: see the geometry line in the run. */
+@media (max-height:600px){
+  .welcome{padding-block:10px 14px;gap:6px}
+  .welcome .orb-hero{display:none}
+  .welcome p{display:none}
+  .welcome h1{font-size:clamp(20px,4.4vw,26px);margin-top:2px}
+  .welcome .suggest{margin-top:6px;gap:6px}
+  .welcome .sug{padding:7px 13px}
+}
