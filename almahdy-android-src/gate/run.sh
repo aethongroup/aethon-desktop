@@ -661,6 +661,8 @@ adb shell rm -rf /sdcard/frames-fade >/dev/null 2>&1 || true
 REC_RC=0
 REC_PAINT=""
 REC_HAND=""
+REC_STEP=""
+REC_FRAMES=""
 RECORD_SECONDS=${RECORD_SECONDS:-25}
 echo "--- the launch recorded at the device's own rate"
 arm_instruments
@@ -697,9 +699,11 @@ if [ -s /tmp/start.mp4 ]; then
   cat /tmp/rec-out.txt
   REC_PAINT=$(sed -n 's/.*RESULT paint_ms=\([-0-9]*\).*/\1/p' /tmp/rec-out.txt | tail -1)
   REC_HAND=$(sed -n 's/.*RESULT hand_ms=\([-0-9]*\).*/\1/p' /tmp/rec-out.txt | tail -1)
+  REC_STEP=$(sed -n 's/.*RESULT .*step_ms=\([-0-9.]*\).*/\1/p' /tmp/rec-out.txt | tail -1)
+  REC_FRAMES=$(sed -n 's/.*RESULT .*frames=\([-0-9]*\).*/\1/p' /tmp/rec-out.txt | tail -1)
   case "$REC_RC" in
-    0) row PASS "the recorded launch: the page's content arrives ${REC_PAINT} ms after the launch surface, and the cover's hand-over spans ${REC_HAND} ms in the pixels" ;;
-    1) row FAIL "the recorded launch measured a launch surface to page of ${REC_PAINT} ms and a cover hand-over of ${REC_HAND} ms in the pixels; the lines above say which of the two is out" ;;
+    0) row PASS "the recorded launch: the page's content arrives ${REC_PAINT} ms after the launch surface and the cover's hand-over spans ${REC_HAND} ms, read from ${REC_FRAMES} frames at ${REC_STEP} ms per frame - so neither number is finer than ${REC_STEP} ms, and a launch wants 20-plus frames rather than this" ;;
+    1) row FAIL "the recorded launch measured a launch surface to page of ${REC_PAINT} ms and a cover hand-over of ${REC_HAND} ms, read from ${REC_FRAMES} frames at ${REC_STEP} ms per frame (so the resolution is ${REC_STEP} ms); the lines above say which of the two is out" ;;
     *) row COULD-NOT-RUN "the recording could not settle the launch: the reason is printed above, and the strip's own rows stay as the record of what was on screen" ;;
   esac
 else
