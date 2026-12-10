@@ -70,7 +70,13 @@ judge() { # version tag repo product
   published=$(printf '%s' "$list" | jq -r --arg t "$tag" '[.[]|select(.tag_name==$t)|select(.draft==false)|select([.assets[].name]|map(select(endswith(".apk")))|length>0)]|length')
   draft=$(printf '%s' "$list" | jq -r --arg t "$tag" '[.[]|select(.tag_name==$t)]|length')
   # Scoped to this product, and version-sorted: 1.10.2 is newer than 1.9.97 and a plain sort says otherwise.
-  latest=$(printf '%s' "$list" | jq -r --arg p "^${product}-android-v[0-9]" '[.[]|select(.draft==false)|select(.tag_name|test($p))|.tag_name]|.[]' | sort -V | tail -1); latest=${latest:-none}
+  # The product's release tags are spelled two ways in this repository - lucid-payload-v883 and
+  # lucide-payload-v883 both exist, because the payload lane's tag prefix drifted at v880 and nothing read
+  # the tags back. A pattern that accepts one spelling silently measures only the releases it can see: on
+  # 11 December this check refused a web deploy because a payload at 1.10.10 was invisible to it, while
+  # lucide-payload-v883 sat published with a manifest naming 1.10.10. Both spellings are read, and the
+  # selftest carries a fixture for each so a pattern that can only see one of them goes red.
+  latest=$(printf '%s' "$list" | jq -r --arg p "^${product}e?-android-v[0-9]" '[.[]|select(.draft==false)|select(.tag_name|test($p))|.tag_name]|.[]' | sort -V | tail -1); latest=${latest:-none}
 
   # Windows: the desktop release for this version, if one is published.
   local win
@@ -79,7 +85,12 @@ judge() { # version tag repo product
   # Payload: walk the newest published payload releases and read each manifest's version. Bounded, so a
   # repository with a hundred payloads does not cost a hundred downloads to answer one question.
   local pl_tags pl_ver="" t
-  pl_tags=$(printf '%s' "$list" | jq -r --arg p "^${product}-payload-v[0-9]" '[.[]|select(.draft==false)|select(.tag_name|test($p))|.tag_name]|.[]' | sort -V | tail -5)
+  # Newest by when it was published, not by version-sorting the tag text. Two tag families are in play
+  # (lucid-payload-v789 and lucide-payload-v883), and a version sort over the whole string puts the older
+  # family last because "lucid-" is a prefix of "lucide-": the walk then read five old payloads and reported
+  # that nothing carried 1.10.10 while lucide-payload-v883 did. The publish time is a fact in the list and
+  # does not depend on how a tag is spelled.
+  pl_tags=$(printf '%s' "$list" | jq -r --arg p "^${product}e?-payload-v[0-9]" '[.[]|select(.draft==false)|select(.tag_name|test($p))]|sort_by(.published_at)|reverse|.[0:5]|.[]|.tag_name')
   for t in $(printf '%s\n' "$pl_tags" | tac); do
     pl_ver=$(payload_version "$repo" "$t")
     if [ "$pl_ver" = "$version" ]; then break; fi
@@ -143,8 +154,19 @@ EOF
   rc=$(run 1.9.97 lucid-android-v1.9.97 x/y); [ "$rc" = 3 ] || { echo "FAIL an unreadable release list is COULD-NOT-LOOK -> $rc"; failed=$((failed+1)); }
   # 10 December: a payload at the version is a published build at that version (main's ruling), and the
   # per-platform line is printed either way so the missing APK is a stated fact rather than silence.
-  mkstub '[{"tag_name":"lucid-payload-v883","draft":false,"assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"},{"name":"lucide-payload-v883-desktop.tar.gz"}]},{"tag_name":"lucid-android-v1.10.7","draft":false,"assets":[{"name":"LUCID-1.10.7-release.apk"}]}]' '{"version":"1.10.10","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
+  # The fixture is the tag this repository actually publishes, not the tag the pattern happens to expect.
+  # It was written as lucid-payload-v883 - a spelling that no longer exists - so the check was proven
+  # against a release list it could never see, and it refused a deploy on 11 December while
+  # lucide-payload-v883 sat published with 1.10.10 in its manifest. Both spellings are cases now.
+  mkstub '[{"tag_name":"lucide-payload-v883","draft":false,"assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"},{"name":"lucide-payload-v883-desktop.tar.gz"}]},{"tag_name":"lucid-android-v1.10.7","draft":false,"assets":[{"name":"LUCID-1.10.7-release.apk"}]}]' '{"version":"1.10.10","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
   rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 0 ] || { echo "FAIL a payload carrying the version is a pass -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  # and the older spelling still reads, so fixing the drift did not trade one blind spot for another
+  mkstub '[{"tag_name":"lucid-payload-v883","draft":false,"assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]}]' '{"version":"1.10.10","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
+  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 0 ] || { echo "FAIL the older lucid-payload-v tag spelling is still read -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  # Both families in one list, with the newer build under the newer spelling: a version sort over the tag
+  # text reads the old family last and misses it. The publish time decides.
+  mkstub '[{"tag_name":"lucid-payload-v789","draft":false,"published_at":"2026-12-09T10:00:00Z","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]},{"tag_name":"lucide-payload-v883","draft":false,"published_at":"2026-12-10T16:00:00Z","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]}]' '{"version":"1.10.10","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
+  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 0 ] || { echo "FAIL with both tag families present the newest published payload is read -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
   grep -q 'version 1.10.10: payload yes, android no, windows no' /tmp/vhr.out || { echo "FAIL the pass names which platforms have a build and which do not (got: $(grep '^version' /tmp/vhr.out))"; failed=$((failed+1)); }
   mkstub '[{"tag_name":"lucid-payload-v882","draft":false,"assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]}]' '{"version":"1.10.9","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
   rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 1 ] || { echo "FAIL a payload at a different version is not a pass -> $rc"; failed=$((failed+1)); }
