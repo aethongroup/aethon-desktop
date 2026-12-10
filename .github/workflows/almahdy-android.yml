@@ -804,17 +804,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -e
-          TAG="almahdy-android-v$VERSION"
+          # The rule lives in tools/release/published-bytes.sh. This row compared a SIZE, and a size
+          # cannot tell one build from another: the same length with different bytes passed it. The
+          # release already carries $APK.sha256, so the digest this run built is what the served bytes
+          # are held to. Exit codes from tools/gate/codes.json: 1 measured, 3 measured nothing.
           APK="Almahdy-Android-$VERSION-release.apk"
-          for i in $(seq 1 30); do
-            SZ=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets --jq ".assets[]|select(.name==\"$APK\")|.size" 2>/dev/null || true)
-            [ -n "$SZ" ] && [ "$SZ" != "null" ] && break
-            sleep 10
-          done
-          _built_size="$(stat -c%s "$APK" 2>/dev/null || true)"
-          [ -n "$SZ" ] && [ "$SZ" != "null" ] || { echo "FAIL: nothing was compared: the release never listed $APK, so there is no published size to compare the built file with"; exit 1; }
-          [ -n "$_built_size" ] || { echo "FAIL: nothing was compared: $APK is not in this workspace, so there is no built size to compare against"; exit 1; }
-          test "$SZ" = "$_built_size" || { echo "FAIL: published size does not match: $SZ on the release, $_built_size built"; exit 1; }
-          echo "published: https://github.com/${{ github.repository }}/releases/download/$TAG/$APK at $SZ bytes"
-
+          bash tools/release/published-bytes.sh \
+            --tag "almahdy-android-v$VERSION" \
+            --asset "$APK" \
+            --want "$APK.sha256"
