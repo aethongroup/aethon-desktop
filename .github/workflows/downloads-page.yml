@@ -390,7 +390,7 @@ jobs:
           # than this one, so every run it is looking for is on the first page; a second page could only
           # hold older runs, which cannot be newer than this one. A full page here is not a truncated list.
           n=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=30" \
-            --jq "[.workflow_runs[] | select(.id > ${GITHUB_RUN_ID}) | select((.status == \"queued\" or .status == \"in_progress\" or .status == \"waiting\" or .status == \"pending\" or .status == \"requested\"))] | length")
+            --jq "[.workflow_runs[] | select(.id > ${GITHUB_RUN_ID}) | select((.status == \"queued\" or .status == \"in_progress\" or .status == \"waiting\" or .status == \"pending\" or .status == \"requested\"))] | map(.id) | join(\" \")")
           # 2. Has a newer generation already landed? A newer run that finished green has NOT
           #    necessarily deployed: an overtaken run skips the upload and exits green on purpose, and
           #    this step used to count that green as "already deployed this feed". Measured 2026-12-10:
@@ -407,10 +407,14 @@ jobs:
             landed=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/downloads-page.yml/runs?per_page=30" \
               --jq "[.workflow_runs[] | select(.id > ${GITHUB_RUN_ID}) | select(.conclusion == \"success\") | select(.head_sha == \"${live}\")] | length")
           fi
-          echo "newer in flight: ${n}; newer already live: ${landed} (the edge serves ${live:-an unreadable build.json})"
-          if [ "$n" -gt 0 ]; then
+          echo "newer in flight: ${n:-none}; newer already live: ${landed} (the edge serves ${live:-an unreadable build.json})"
+          # A deferral has to name the run it deferred to, or a page left stale by a newer run that then
+          # failed is a dead end nobody can follow. Terminal failures never count as in flight - only
+          # queued, in progress, waiting, pending and requested do - and if all of those end red, the
+          # daily cron is what deploys this tree next.
+          if [ "$n" != "" ]; then
             echo "deployed=no" >> "$GITHUB_OUTPUT"
-            echo "a newer generation is on its way, not deploying: $n run(s) newer than ${GITHUB_RUN_ID} are queued or running"
+            echo "a newer generation is on its way, not deploying: run(s) ${n} are newer than ${GITHUB_RUN_ID} and queued or running"
           elif [ "$landed" -gt 0 ]; then
             echo "deployed=no" >> "$GITHUB_OUTPUT"
             echo "a newer generation is already on the edge, not deploying: ${live}"
