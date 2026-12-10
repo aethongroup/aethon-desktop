@@ -56,6 +56,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: The notification check goes red in both directions - planted, before any emulator is spent
+        shell: bash
+        run: bash alhayat-android-gate/prompt-check-test.sh
+
       - name: Read what is painted on the screen, not only what ships in the bytes
         shell: bash
         run: |
