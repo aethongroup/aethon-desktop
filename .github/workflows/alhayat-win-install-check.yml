@@ -1,0 +1,107 @@
+name: Al-Hayat Windows install check
+
+# The Windows installer has never been run. It is the largest untested surface in the 2.6.2 desktop
+# set, and it is a new format for this product: 2.5 shipped a zip. This runs the installer on a
+# Windows runner, finds what it actually put on disk, and reads the build identity out of the
+# installed app.asar - so "never run" becomes "ran on a runner, once", in words, with the evidence.
+#
+# What this is not: a person opening the app on their own machine. A runner has no graphics session,
+# so the check is the install, the files, the version and the payload's identity - not the window.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to install from
+        required: true
+        default: 'alhayat-desktop-v2.6.2'
+      version:
+        description: Version the installed app must report
+        required: true
+        default: '2.6.2'
+      page_sha256:
+        description: Page sha256 the installed package must carry
+        required: true
+        default: 'b88248de2aab2867d2dd4578a2f7c7a7dfcc4ad6904fb1692bb8de8f236d509d'
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the installer from the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force dl | Out-Null
+          gh release download "${{ inputs.tag }}" -R "${{ github.repository }}" -p '*-x64.exe' -D dl
+          $exe = Get-ChildItem dl -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { throw "no x64 installer on ${{ inputs.tag }}" }
+          "installer: $($exe.Name) $($exe.Length) bytes"
+          "sha256: $((Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower())"
+
+      - name: Run it silently and record the exit code
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem dl -Filter *.exe | Select-Object -First 1).FullName
+          $p = Start-Process -FilePath $exe -ArgumentList '/S' -PassThru -Wait
+          "installer exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "FAIL: the installer exited $($p.ExitCode) - it did not install" }
+          Start-Sleep -Seconds 5
+
+      - name: Find what it installed and read the identity inside it
+        shell: pwsh
+        env:
+          WANT_VERSION: ${{ inputs.version }}
+          WANT_PAGE: ${{ inputs.page_sha256 }}
+        run: |
+          $roots = @("$env:LOCALAPPDATA\Programs", $env:ProgramFiles, ${env:ProgramFiles(x86)})
+          $asars = @()
+          foreach ($r in $roots) { if ($r -and (Test-Path $r)) { $asars += Get-ChildItem $r -Recurse -Filter 'app.asar' -ErrorAction SilentlyContinue } }
+          "app.asar found: $($asars.Count)"
+          foreach ($a in $asars) { "  $($a.FullName)" }
+          if ($asars.Count -ne 1) { throw "FAIL: expected exactly one installed app.asar, found $($asars.Count)" }
+          $asar = $asars[0]
+          $dir = Split-Path $asar.FullName -Parent
+          $appDir = Split-Path $dir -Parent
+
+          $exes = Get-ChildItem $appDir -Filter *.exe -ErrorAction SilentlyContinue
+          if (-not $exes) { throw "FAIL: no executable next to $($asar.FullName)" }
+          foreach ($e in $exes) {
+            $v = $e.VersionInfo
+            "exe: $($e.Name) file=$($v.FileVersion) product=$($v.ProductVersion)"
+          }
+          $main = $exes | Where-Object { $_.Name -notmatch 'unins|elevate|crashpad' } | Select-Object -First 1
+          if (-not $main) { throw "FAIL: no product executable found" }
+          $fileVersion = $main.VersionInfo.FileVersion
+          "installed exe: $($main.Name) version $fileVersion"
+          if ($fileVersion -notlike "$($env:WANT_VERSION)*") { throw "FAIL: the installed exe says $fileVersion, the release is $($env:WANT_VERSION)" }
+
+          npx --yes @electron/asar extract $asar.FullName extracted
+          $idPath = Join-Path 'extracted' 'renderer/build-identity.json'
+          if (-not (Test-Path $idPath)) { throw "FAIL: the installed app carries no renderer/build-identity.json" }
+          $id = Get-Content $idPath -Raw | ConvertFrom-Json
+          "identity: product=$($id.product) stamp=$($id.shellStamp) page=$($id.page.sha256) bytes=$($id.page.bytes) files=$($id.files.Count) from=$($id.fetchedFrom)"
+          if ($id.page.sha256 -ne $env:WANT_PAGE) { throw "FAIL: the installed package carries page $($id.page.sha256), the release was built around $($env:WANT_PAGE)" }
+          $pagePath = Join-Path 'extracted' 'renderer/index.html'
+          $pageSha = (Get-FileHash $pagePath -Algorithm SHA256).Hash.ToLower()
+          "installed page: $((Get-Item $pagePath).Length) bytes sha256 $pageSha"
+          if ($pageSha -ne $env:WANT_PAGE) { throw "FAIL: the installed page hashes to $pageSha, not $($env:WANT_PAGE)" }
+          "PASS: the installer ran, installed $($main.Name) version $fileVersion, and the page inside it is $($env:WANT_PAGE) with stamp $($id.shellStamp)"
+
+      - name: Uninstall, so a later run starts from nothing
+        if: always()
+        shell: pwsh
+        run: |
+          $roots = @("$env:LOCALAPPDATA\Programs", $env:ProgramFiles, ${env:ProgramFiles(x86)})
+          foreach ($r in $roots) {
+            if (-not $r -or -not (Test-Path $r)) { continue }
+            Get-ChildItem $r -Recurse -Filter 'Uninstall*.exe' -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -match 'Al-Hayat|alhayat' } |
+              ForEach-Object { "uninstalling $($_.FullName)"; Start-Process -FilePath $_.FullName -ArgumentList '/S' -Wait }
+          }
