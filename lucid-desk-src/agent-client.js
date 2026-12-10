@@ -66,7 +66,14 @@ function createAgentClient(opts) {
   let nextId = 1;
   const waiting = new Map();   // id -> { resolve, timer }
   const events = [];           // bounded: a client that grows a list per keystroke is a leak
-  const state = { started: false, connected: false, handshake: null, lastError: '', commands: 0 };
+  // `connected` means the pipe accepted a connection - that is the pipe answering, not an intent. What it
+  // does NOT mean is that a handshake was received, so the two are separate fields: on 10 Dec a run
+  // reported {connected:true, handshake:null, lastError:'connect ENOENT ...'} and a reader could take any
+  // of three different meanings from it. lastError is cleared on a successful connect (a stale ENOENT from
+  // an earlier attempt is kept as lastErrorBeforeConnect), and handshake is an object that says whether one
+  // arrived rather than a null that could mean either "no" or "not looked for".
+  const state = { started: false, connected: false, handshake: null, handshakeReceived: false,
+                  lastError: '', lastErrorBeforeConnect: '', commands: 0 };
 
   function note(err) { state.lastError = String((err && err.message) || err || ''); }
 
@@ -76,7 +83,13 @@ function createAgentClient(opts) {
       let settled = false;
       const finish = (ok) => { if (!settled) { settled = true; resolve(ok ? s : null); } };
       s.setEncoding('utf8');
-      s.on('connect', () => { state.connected = true; finish(true); });
+      s.on('connect', () => {
+        state.connected = true;
+        // A connect that succeeds ends the error it followed. Keeping the old string beside connected:true
+        // is how "connect ENOENT" sat next to "connected: true" in a report and read as a contradiction.
+        if (state.lastError) { state.lastErrorBeforeConnect = state.lastError; state.lastError = ''; }
+        finish(true);
+      });
       s.on('data', (chunk) => {
         buffer += chunk;
         let i;
@@ -89,6 +102,7 @@ function createAgentClient(opts) {
           if (!msg || msg.v !== V) continue;
           if (msg.event === 'handshake' || (msg.capabilities && !state.handshake)) {
             state.handshake = msg.capabilities || msg;
+            state.handshakeReceived = true;
             continue;
           }
           if (msg.id && waiting.has(msg.id)) {
@@ -182,6 +196,8 @@ function createAgentClient(opts) {
   return {
     start,
     request,
+    // handshakeReceived is the field a reader should trust for "the agent introduced itself"; handshake
+    // carries what it said, or null when it has said nothing yet.
     state: () => Object.assign({}, state, { events: events.length }),
     stop() {
       try { if (sock) sock.destroy(); } catch {}

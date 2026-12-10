@@ -108,3 +108,37 @@ test('a refusal envelope is an answer, and it is not a success', async () => {
   assert.strictEqual(r.result.error, 'unknown_op');
   assert.strictEqual(r.result.op, 'lucid_op_that_does_not_exist');
 });
+
+// What `connected` and `handshake` mean, and what they must not be read as.
+//
+// On 10 Dec a Windows run printed {started:true, connected:true, handshake:null, lastError:'connect
+// ENOENT \\.\pipe\lucid-agent-v1'} and a reader could take three different meanings from it: a live pipe
+// with a stale error, a pipe that never came up, or a handshake nobody looked for. The facts are separate
+// now: connected is the pipe accepting a connection, handshakeReceived is the agent having introduced
+// itself. The clearing of a previous error on connect is NOT covered here: with a live pipe on the first
+// attempt there is no earlier error to clear, so a planted fault in that line does not move this test. What
+// this holds is what a reader of a state line may conclude: connected is the pipe accepting a connection,
+// handshakeReceived is the agent having introduced itself, and neither is inferred from the other.
+test('a live connection says whether a handshake arrived, and carries no stale error', async () => {
+  const agent = fakeAgent((msg, reply) => { if (msg.op === 'state') reply({ event: 'state', state: 'idle' }); });
+  await agent.listen();
+  const client = createAgentClient({ pipe: agent.pipe, entry: null });
+  const before = client.state();
+  assert.strictEqual(before.connected, false, 'nothing is connected before a connection');
+  assert.strictEqual(before.handshakeReceived, false, 'and no handshake has been claimed');
+  const started = await client.start();
+  assert.strictEqual(started.ok, true, 'the pipe connects');
+  // The handshake is written by the agent the moment the connection is accepted, so it can land a tick
+  // after start() resolves. Waiting for it is not leniency: the assertion is that it arrives and is
+  // recorded, not that it arrives inside the same tick.
+  for (let i = 0; i < 50 && !client.state().handshakeReceived; i++) {
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  const st = client.state();
+  assert.strictEqual(st.connected, true, 'connected means the pipe accepted the connection');
+  assert.strictEqual(st.lastError, '', 'a live connection carries no error beside connected:true');
+  assert.strictEqual(st.handshakeReceived, true, 'the handshake the agent sends on connect is recorded');
+  assert.ok(st.handshake, 'and what it said is carried');
+  client.stop();
+  agent.close();
+});
