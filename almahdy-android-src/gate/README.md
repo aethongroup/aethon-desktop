@@ -420,3 +420,35 @@ The same insight one level down: a judgement that was made must not be swallowed
 refusal on the same row. The strip can be could-not-measure for one reading and still have measured
 another, so a judgement that was made prints its own marker (`GAP JUDGED: PASS ...`) and the run
 reports it, instead of the row collapsing into could-not-measure and losing what it knew.
+
+## Rule ten: a comment between env assignments and the command ends the continuation
+
+A block like
+
+    VAR=1 \
+    OTHER=2 \
+      python3 tool.py
+
+is one command. Put a comment line between the last assignment and `python3` and the backslash
+continuation ends there: the assignments become their own commands, and `python3` runs with nothing
+set. Nothing in the output says so. The first command in the script looked normal, the second one
+silently fell back to an older rule, and the failure read as a product fault about frame colours
+rather than as a strip that had been built differently (run 48475119096, where the second launch's
+strip lost its launch label and its cap-ended state this way).
+
+Two commands that look identical in the source and are not is the worst shape we have. So: comments
+go above the block, never inside it. `tests/strip-env-test.sh` reads the block out of run.sh and runs
+it against a stub `python3` that prints what it received, because a stub that echoes its environment
+is the only thing that can tell two identical-looking commands apart.
+
+## Rule eleven: a row asserts its own inputs before it judges
+
+Every row names the inputs it needs, checks they are not empty, and refuses with the names of the ones
+that are missing. It never falls back to a default and never judges on an empty value.
+
+Three faults in one run are the same fault seen from three sides: the strip read the window insets
+before it launched the app, so it read a line nothing had written yet; the opening and cap rows read
+an ANR state whose only producer sat far below them, so they refused on every run; and the second
+strip's environment never reached its command at all. Each is a row judging an input whose producer
+had not run. One rule, stated before the row is written, catches all three, and it is cheaper than
+the next three.

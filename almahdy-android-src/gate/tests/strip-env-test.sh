@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# The second strip's environment must reach its command.
+#
+# Run 48475119096 lost FRAME_LAUNCH_LABEL and FRAME_CAP_ENDED because a comment sat between the env
+# assignments and `python3`, which ends the backslash continuation: the assignments ran as separate
+# commands and the strip fell back to the old rule, with nothing in the log saying so. Two commands
+# that look identical in the source and are not.
+#
+# This reads the block out of run.sh, runs it against a stub python3 that prints what it received, and
+# checks both directions: the block as it stands must deliver the three values, and the broken shape
+# must deliver nothing - so the test can fail for the right reason if the block is ever rebuilt wrong.
+set -uo pipefail
+cd "$(dirname "$0")/../../.." || exit 2
+SRC=almahdy-android-src/gate/run.sh
+TMP=$(mktemp -d)
+printf '#!/bin/sh\necho "LABEL=${FRAME_LAUNCH_LABEL}|CAP=${FRAME_CAP_ENDED}|RELEASE=${SPLASH_RELEASE_MS}"\n' > "$TMP/python3"
+chmod +x "$TMP/python3"
+
+awk '/^set \+e$/{buf=""; grab=1} grab{buf=buf $0 "\n"} /^SECOND_VERDICT=/{if(grab){print buf; grab=0}}' "$SRC" > "$TMP/block.sh"
+[ -s "$TMP/block.sh" ] || { echo "FAIL: the second strip's block was not found in $SRC"; exit 1; }
+
+OUT=$(SECOND_CAP=1 SECOND_REVEAL=2247 FIRSTFRAME2_MS=137 COVER_FADE2= COVER_GONE2= \
+      OPENING_MARK_DECLARED_DP=72.3 PATH="$TMP:$PATH" \
+      bash -c 'set -uo pipefail; adb() { case "$1" in shell) echo "Physical density: 480";; esac; }
+               eval "$(cat '"$TMP"'/block.sh)"' 2>&1)
+printf '%s\n' "$OUT" | sed 's/^/  as it stands: /'
+if printf '%s' "$OUT" | grep -q "LABEL=the second launch (warm, the first launch already ran)|CAP=1|RELEASE=2247"; then
+  echo "PASS: the block delivers the launch label, the cap-ended state and the splash release"
+else
+  echo "FAIL: the block did not deliver its three values"; exit 1
+fi
+
+cat > "$TMP/broken.sh" <<'BROKEN'
+set +e
+FRAME_LAUNCH_LABEL="the second launch (warm, the first launch already ran)" \
+FRAME_CAP_ENDED=1 SPLASH_RELEASE_MS=2247 \
+  # a comment between the assignments and the command
+  python3 tool.py
+BROKEN
+OUT2=$(PATH="$TMP:$PATH" bash "$TMP/broken.sh" 2>&1)
+printf '%s\n' "$OUT2" | sed 's/^/  broken shape: /'
+if printf '%s' "$OUT2" | grep -q 'LABEL=|CAP=|RELEASE='; then
+  echo "PASS: the broken shape delivers nothing, so this test can tell the two apart"
+else
+  echo "FAIL: the broken shape still delivered its values, so the test cannot tell them apart"; exit 1
+fi
+rm -rf "$TMP"
