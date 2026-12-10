@@ -1,0 +1,96 @@
+name: CORTEX site against its own tree
+# The site can fall behind the tree without anything going red. On 2026-12-10 the deploy was
+# dispatch-only, the tree took seven commits of i18n cells after the 14:00Z deploy, and the host served
+# a build seven commits old for 45 minutes while every workflow in the repository was green. Nothing was
+# broken; nobody had dispatched. A push trigger now deploys the tree, and this job is the second line: it
+# asks whether the served build is still the build the committed tree derives.
+#
+# Two numbers, and they answer different questions. The served id is what a person loading the site runs.
+# The derived id is a hash of the committed web tree (tools/release/build-id.py --from-tree), so it moves
+# when one byte of the shell moves and cannot be moved by a commit anywhere else in the repo.
+#
+# The measure is commits, not time. A site can sit still for a week and be correct; time is not what goes
+# stale. So the verdict is "the ids differ AND more than GRACE commits have touched the site since the last
+# successful deploy" - the grace window is for a deploy that is still in flight, not for a site that is old.
+#
+#   in step     the served build is the tree's build
+#   DEPLOYING   the ids differ, but few enough site commits have landed since the last successful deploy
+#               that a deploy may simply be running: green, and the numbers are printed
+#   BEHIND      the ids differ and GRACE or more site commits have landed since the last successful deploy
+#   NOT MEASURED the host serves no build, or the deploy history cannot be read - a failure, because a
+#               check that reads nothing looks exactly like a pass
+on:
+  schedule:
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      grace:
+        description: 'how many site commits may land after the last successful deploy before this fails'
+        required: false
+        default: '3'
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  behind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: The served build and the tree's own build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GRACE: ${{ inputs.grace || '3' }}
+          SITE: https://cortex-datum.pages.dev
+          WF: cortex-web-deploy.yml
+        run: |
+          set -euo pipefail
+          notmeasured() { echo "NOT MEASURED: $*"; exit 1; }
+
+          body=$(curl -fsS --retry 3 -H 'cache-control: no-cache' "$SITE/version.json") \
+            || notmeasured "the host answered nothing for /version.json, so the served build is unknown"
+          live=$(printf '%s' "$body" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("build",""))' 2>/dev/null || true)
+          # The id is v plus seven hex characters today (v21442cd, v645a21a). A pattern written for eight
+          # rejected a good id when this was first run - the check was red, which is the safe direction, but
+          # it was red about the wrong thing. So the shape is matched loosely and the value is printed.
+          is_id() { printf '%s' "$1" | grep -Eq '^v[0-9a-f]{7,8}$'; }
+          is_id "$live" \
+            || notmeasured "/version.json served no build id (got '${live:-nothing}'); a host with no build field answers 200 with its index page, so this is not a pass"
+
+          tree=$(python3 tools/release/build-id.py cortex --from-tree cortex/site-src/public) \
+            || notmeasured "the tree's build id could not be derived"
+          is_id "$tree" || notmeasured "the derivation returned '${tree:-nothing}', which is not a build id"
+          echo "served $live | tree $tree"
+
+          if [ "$live" = "$tree" ]; then
+            echo "in step: the host serves the build this tree derives ($live)"
+            exit 0
+          fi
+
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WF/runs?status=success&per_page=1" \
+                 --jq '.workflow_runs[0].head_sha' 2>/dev/null || true)
+          # A gh failure prints its JSON error to stdout, and an error message is not a commit. Matching the
+          # shape keeps a refused API call from being counted as a distance of zero.
+          printf '%s' "$last" | grep -Eq '^[0-9a-f]{40}$' \
+            || notmeasured "no successful $WF run could be read (got '${last:0:60}'), so how far the site is behind cannot be counted"
+
+          if ! git merge-base --is-ancestor "$last" HEAD 2>/dev/null; then
+            notmeasured "the last deployed commit ${last:0:8} is not an ancestor of HEAD, so the distance is not a count"
+          fi
+
+          n=$(git rev-list --count "$last..HEAD" -- cortex/site-src/public cortex/site-src/functions)
+          echo "the last successful deploy was ${last:0:8}; $n commit(s) have touched the site since"
+
+          if [ "$n" -lt "$GRACE" ]; then
+            echo "DEPLOYING: served $live, tree $tree, $n site commit(s) since ${last:0:8} - within the $GRACE-commit window, so a deploy may be in flight"
+            exit 0
+          fi
+
+          echo "::error::CORTEX's site is behind its own tree: the host serves $live, the committed tree derives $tree, and $n commit(s) have touched cortex/site-src since ${last:0:8} deployed. Either the deploy did not run or it did not publish this tree."
+          echo "BEHIND: served $live, tree $tree, $n site commit(s) since ${last:0:8}"
+          exit 1

@@ -14,7 +14,18 @@ name: CORTEX site deploy
 # and sw.js agree on; the deploy carries the Functions tree beside the site, so /api keeps answering;
 # and afterwards the host serves these exact app.css bytes, wall-blur.png as a 41,955-byte image, the
 # same build id in version.json and sw.js, and the shared template at /auth.
+# A push that moves the tree deploys it. Until 2026-12-10 this was dispatch-only, and every one of its
+# six runs was dispatched by hand or by an agent that remembered. The tree then took seven commits of
+# i18n cells after the 14:00Z deploy and the site served a build 7 commits old for 45 minutes with
+# nothing red anywhere: a deploy that depends on somebody remembering is a deploy that stops.
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'cortex/site-src/public/**'
+      - 'cortex/site-src/functions/**'
+      - 'tools/release/deploy-cortex.sh'
+      - '.github/workflows/cortex-web-deploy.yml'
   workflow_dispatch:
     inputs:
       note:
