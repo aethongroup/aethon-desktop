@@ -50,12 +50,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Python packages the ship's browser checks import
-        # check-launcher-scroll.py imports cdp.py, which imports websocket. The tree carries no requirements
-        # file, and the runner image has no websocket-client, so the gate died with ModuleNotFoundError
-        # (run 48581486194). Named here rather than guessed at run time; if the ORION tree grows a
-        # requirements file, this step should install from it instead.
-        run: python3 -m pip install --quiet --disable-pip-version-check websocket-client
+      - name: Python packages the ship's tools import
+        # The ORION tree carries requirements.txt (it grew one on 10 December, after run 48581486194 died in
+        # check-launcher-scroll.py with ModuleNotFoundError: No module named 'websocket'). Install from the
+        # tree when the file is there; the named package is only a fallback for an older ref, so a ship of an
+        # older tag still runs.
+        run: |
+          if [ -f orion/requirements.txt ]; then
+            python3 -m pip install --quiet --disable-pip-version-check -r orion/requirements.txt
+          else
+            python3 -m pip install --quiet --disable-pip-version-check websocket-client
+          fi
       - name: Identity the build stamp and the tag are committed under
         working-directory: orion
         run: |
