@@ -213,5 +213,30 @@
    }
   ],
   "note": "Declared, not backlog. Each of these was sampled on real sentences only - the invariant token allowlist and any source with no translatable word excluded - and the worker refused every string with model_error 8006 invalid data for input, the same error the model gives for a language it has no code for. An earlier probe of these locales reported 0 of 10 by sampling brand tokens (API, APK, B&W); that zero was partly an artefact, so the record states the real-sentence pool each figure came from."
+ },
+ "options_artifact_reset": {
+  "date": "2026-12-10",
+  "what": "values that had a numbered options list captured into them, e.g. \"Gradient\\n@@ 1 @@\\nHanze...\", which would paint a menu into a single label",
+  "locales": {
+   "ig": [
+    "Blur",
+    "Chipmunk",
+    "Gold",
+    "Heartbeat",
+    "Off",
+    "Replace",
+    "Zap"
+   ],
+   "rw": [
+    "Gradient",
+    "Iris",
+    "Reverse",
+    "Shutter",
+    "Temperature",
+    "Voice"
+   ]
+  },
+  "action": "reset to the whole English sentence; a machine guess at the right word is not better than the English one and nobody can read these here",
+  "found_by": "sweep for leaked instructions after the Latin Color label was caught with an instruction fragment in it"
  }
 }
