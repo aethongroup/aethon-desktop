@@ -484,13 +484,30 @@ jobs:
           path: ev/verdict.txt
           if-no-files-found: error
           retention-days: 7
+      # The frames are not uploaded. They are photographs of the yard's own screen - its items, its
+      # prices, the names on its ledger - and an artifact in a public repository is downloadable by
+      # anyone with a GitHub account. That was never ours to publish. The gate's own assertions decide
+      # pass or fail, the frames stay on the runner, and this step says what was captured and how big
+      # each one was so a reader can tell the strip was real without being shown the shop.
+      - name: Say what was captured, without publishing it
+        if: always()
+        shell: bash
+        run: |
+          echo "--- frames this run captured"
+          if [ -d ev ]; then
+            for f in ev/*; do [ -f "$f" ] && echo "  $(basename "$f") $(stat -c %s "$f") bytes"; done
+            echo "$(ls -1 ev | wc -l) file(s) in ev, kept on the runner and not published"
+          else
+            echo "NOT MEASURED: no ev directory, so this run captured nothing"
+          fi
+      # The APK and the two text files are the build's own output, and the verdict has its own artifact
+      # above. Nothing here is a picture of the shop.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: almahdy-android-${{ env.VERSION }}-${{ steps.build.outputs.signed }}
           path: |
             Almahdy-Android-*.apk
-            ev/
             /tmp/badging.txt
             /tmp/certs.txt
             /tmp/almahdy-crash.txt
@@ -601,15 +618,19 @@ jobs:
           # reports its page paint, and two at fixed offsets after it - not a 40-frame
           # loop that costs 35 s and dates the page to whatever frame came next.
           script: PKG=com.aethon.almahdy ACT=com.aethon.almahdy/.MainActivity FRACTION=0.296 FRAME_FILL='#f4efe8,#12161b' CAPTURE_SIZE=540x960 CAPTURE_DENSITY=240 CAPTURE_MODE=marks bash almahdy-android-src/gate/opening.sh
-      - name: Save the frames
+      # Same rule as the API 33 leg: the frames are photographs of the yard's screen, so they stay on
+      # the runner and this step says what they were and how big.
+      - name: Say what was captured on Android 11, without publishing it
         if: always() && steps.apk.outputs.found == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: almahdy-pre12-opening
-          path: ev/
-          if-no-files-found: warn
-
-          retention-days: 7
+        shell: bash
+        run: |
+          echo "--- frames this leg captured"
+          if [ -d ev ]; then
+            for f in ev/*; do [ -f "$f" ] && echo "  $(basename "$f") $(stat -c %s "$f") bytes"; done
+            echo "$(ls -1 ev | wc -l) file(s) in ev, kept on the runner and not published"
+          else
+            echo "NOT MEASURED: no ev directory, so this leg captured nothing"
+          fi
       # The leg's verdict as a file, for the same reason the API 33 leg writes one: the publish job is a
       # different machine, and a job status cannot say "not run, no artifact to install" without reading
       # as either a pass or a failure. This file is what the release note reads.
