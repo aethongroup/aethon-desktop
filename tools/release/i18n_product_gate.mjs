@@ -318,6 +318,49 @@ for (let i = 0; i < offeredSets.length; i++) {
   if (r.status !== 0) { failed++; console.log('  FAIL  arabic shaping: ' + (bad[0] || 'the shaping check failed').trim()); for (const l of bad.slice(1, 6)) console.log('        ' + l.trim()); }
   else console.log('  ok    arabic shaping: ' + lines[lines.length - 1].replace(/^ok: /, ''));
 }
+/* The Arabic face. Two things here are provable and one is not, and the row is wired on the two. It proves that
+   the family the product names first is a face the product ships, actually loaded in a browser, and that it is
+   not the generic fallback wearing the family's name. What it cannot prove is why the stack measures a little
+   wider than the face alone: the shapes were compared pixel by pixel and they are the same face, so the ratio
+   is printed as a warning and never fails the gate. A ratio that will not explain itself is a curiosity; a gate
+   that waits for one teaches people to ignore the gate, which is the same failure as a red row nobody works on.
+   A product with no measurable stack at all is a fail: nothing was proved, and that is the shape of a false green. */
+{
+  const r = spawnSync(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), 'i18n_arabic_faces.mjs'), '--json'], { encoding: 'utf8' });
+  let rows = null;
+  /* The instrument prints its rows as one JSON array and then a one-line summary; take the array, and if there
+     is no array the row is a fail rather than an empty list that reads like a clean result. */
+  const raw = String(r.stdout || '');
+  const lo = raw.indexOf('['), hi = raw.lastIndexOf(']');
+  try { rows = lo >= 0 && hi > lo ? JSON.parse(raw.slice(lo, hi + 1)) : null; } catch (e) { rows = null; }
+  if (!Array.isArray(rows) || !rows.length) {
+    failed++;
+    console.log('  FAIL  arabic face: the face check produced no rows - ' + (String(r.stderr || '').trim().slice(0, 160) || 'no output'));
+  } else {
+    const byProduct = new Map();
+    for (const row of rows) {
+      if (!byProduct.has(row.product)) byProduct.set(row.product, []);
+      byProduct.get(row.product).push(row);
+    }
+    const bad = [];
+    const warn = [];
+    for (const [product, list] of byProduct) {
+      const good = list.filter((x) => x.ok && !x.unmeasured);
+      if (!good.length) { bad.push(`${product}: no stack could be measured, so nothing about its Arabic face is proved`); continue; }
+      for (const x of list) {
+        if (x.ok && !x.unmeasured) {
+          const ratio = x.widths && x.widths[1] ? x.widths[0] / x.widths[1] : null;
+          if (ratio) warn.push(`${product} ${x.stack}: stack/face ${ratio.toFixed(3)} (not a criterion)`);
+        } else if (x.unmeasured) warn.push(`${product} ${x.stack}: could not be measured - ${String(x.verdict || '').replace(/^COULD-NOT-MEASURE:?\s*/, '').slice(0, 90)}`);
+        else bad.push(`${product} ${x.stack}: ${String(x.verdict || 'no shipped Arabic face proved').slice(0, 110)}`);
+      }
+    }
+    if (bad.length) { failed++; console.log('  FAIL  arabic face: ' + bad[0]); for (const l of bad.slice(1, 6)) console.log('        ' + l); }
+    else console.log(`  ok    arabic face: ${rows.length} stack(s) across ${byProduct.size} product(s) draw Arabic with a shipped face that is loaded and is not the generic fallback`);
+    for (const w of warn.slice(0, 4)) console.log('        warn  ' + w);
+    if (warn.length > 4) console.log(`        warn  ... ${warn.length - 4} more, see node tools/release/i18n_arabic_faces.mjs`);
+  }
+}
 /* The slots this run counted, per product and locale, so a fill can be driven by the same list the gate
    measures. A fill that targets "everything equal to its key" and a gate that counts a narrower set will
    disagree, and the count then does not move however many cells are written. */
