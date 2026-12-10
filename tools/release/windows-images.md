@@ -68,9 +68,19 @@ Two things this settles:
 ## Standing rules from 10 Dec 2026
 
 1. **The release path is pinned to an image build, not a label.** `desktop-release.yml`'s Windows job runs
-   on `windows-2022` and its first step refuses the run unless `ImageOS`/`ImageVersion` are exactly
-   `win22`/`20261129.381`. A label is a moving target; the build is the fact. Moving the pin is one line in
-   that step, and it is moved only after a matrix run on the new build.
+   on `windows-2022` and its first step refuses the run unless `ImageOS` is `win22` and `ImageVersion` is
+   `20261129.381` or the same build with a numeric re-roll suffix (`20261129.381.1`, `20261129.381.12`). A
+   label is a moving target; the build is the fact. Moving the pin is one line in that step, and it is moved
+   only after a matrix run on the new build.
+
+   **Why the suffix is accepted.** On 10 Dec 2026 GitHub re-rolled the same image and served
+   `win22/20261129.381.1`. The step compared the string exactly and refused EON's desktop release, and would
+   have refused every desktop release in the fleet, over a machine that had not changed. An exact-string
+   compare against a label that gains a build suffix is the wrong rule: it treats a re-roll as a new machine.
+   The comparison now accepts the pinned build itself or the same build plus a numeric suffix, and refuses
+   everything else - a different build number, a letter suffix, a label. Proved on paper against
+   `20261129.381`, `.381.1`, `.381.12` (accepted) and `.381a`, `.381.1a`, `.382`, `.38`, `20261129.326.1`,
+   `latest`, empty (refused).
 2. **The probe never publishes.** `install-probe-win.yml` runs the same hash-checked installer on
    `windows-latest`, `windows-2025` and `windows-2022` and has no release step and no write permission. A
    probe that can publish is not a probe.
