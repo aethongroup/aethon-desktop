@@ -61,6 +61,25 @@ Read the annotation before deciding. Measured on 10 December: CORTEX's macOS run
 (lucid-island, overdrive, forge, datumhq, bench-alhayat, sentrix, almahdy) failed at zero steps with the
 billing annotation. Same red, same afternoon, different fault, different fix.
 
+## A guard must be able to stop the thing it guards
+
+    python3 -c "import yaml; yaml.safe_load(open(f))"
+    git add "$f" && git commit && git push
+
+is not a guarded push. Without `set -e` the interpreter's failure is a line of output, and the next line runs
+anyway: the check reported, and the thing it existed to prevent happened. Written the other way, the guard can
+actually refuse:
+
+    if ! python3 -c "import yaml; yaml.safe_load(open(f))"; then echo "not pushing: the file does not parse" >&2; exit 1; fi
+    git add "$f" && git commit && git push
+
+Measured on 10 December: an overdrive workflow file with a colon in an unquoted step name went out on a push
+whose own validation had just failed, because the check and the push were one `&&` chain in a shell that was not
+`set -e`. The file was corrected a minute later, which is not the point - the point is that the row which was
+supposed to catch it printed a failure and changed nothing.
+
+Same family as the rest of this book: a check that cannot change what happens next is a comment.
+
 ## Where a check sits
 
 A check placed after the step it guards always passes, and a guard with nothing left to see is worse than no
