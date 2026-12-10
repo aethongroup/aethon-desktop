@@ -9,6 +9,17 @@
 
 name: lucid-island-verify
 
+# One island verification at a time, and the newer one wins. Two of these were alive at once on
+# 10 Dec - a push-triggered run on d883a53c and a dispatched run on the tree past it - and both launch
+# the same app and drive the same pipe harness, so either could look stalled for a reason that is
+# neither the app nor the harness. The same class as two generations of one page deploying
+# independently: the fix is one owner for the thing, not a rule about who yields.
+# cancel-in-progress is true because the newer tree is the one anybody cares about; a run of a
+# superseded commit has nothing to add.
+concurrency:
+  group: lucid-island-verify
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
