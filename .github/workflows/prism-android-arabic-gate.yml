@@ -130,7 +130,18 @@ jobs:
             grep -qF "LEGAL ROW: PASS" legalrow.txt || LEGAL_RC=1
             [ "$GATE_RC" = "0" ] || echo "=== the locale verdict is red (see arabic.txt); the legal row was measured anyway"
             [ "$LEGAL_RC" = "0" ] || echo "=== the legal row did not measure; see legalrow.txt"
-            [ "$GATE_RC" = "0" ] && [ "$LEGAL_RC" = "0" ]
+            # One rule, the same one every gate here now uses: any failed row is RED, else any instrument
+            # fault is COULD-NOT-RUN, else GREEN - and the counts go on the RESULT line. The step used to
+            # end on a bare boolean, so it could fail with nothing behind it and pass with nothing measured.
+            ROWS=$(grep -c 'LEGAL ROW:' legalrow.txt 2>/dev/null || true)
+            LINES=$(grep -c . arabic.txt 2>/dev/null || true)
+            if [ "${ROWS:-0}" -eq 0 ]; then
+              echo "RESULT: COULD-NOT-RUN - the legal row printed no measurement at all (locale lines $LINES, legal rows 0)"; exit 1
+            fi
+            if [ "$GATE_RC" != "0" ] || [ "$LEGAL_RC" != "0" ]; then
+              echo "RESULT: RED - locale verdict $([ "$GATE_RC" = "0" ] && echo pass || echo fail), legal row $([ "$LEGAL_RC" = "0" ] && echo pass || echo fail) (locale lines $LINES, legal rows $ROWS)"; exit 1
+            fi
+            echo "RESULT: GREEN - locale verdict pass, legal row pass (locale lines $LINES, legal rows $ROWS)"
 
       - uses: actions/upload-artifact@v4
         if: always()
