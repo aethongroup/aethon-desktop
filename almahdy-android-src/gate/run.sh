@@ -286,9 +286,18 @@ echo "first launch: package data cleared, nothing carried over from the install 
 # the fade marker before this: the burst watched a file that was never written, timed out, and every
 # run reported the fade's visibility as not measured. pm clear wipes this directory, so it is armed
 # here, after the clear and before the launch that is judged.
-adb shell mkdir -p "/sdcard/Android/data/$PKG/files" >/dev/null 2>&1 || true
-adb shell "echo 1 > /sdcard/Android/data/$PKG/files/fade-enabled" >/dev/null 2>&1 || true
-adb shell "echo 1 > /sdcard/Android/data/$PKG/files/stall-enabled" >/dev/null 2>&1 || true
+# The directory is created by the app itself on its first run, so it is owned by the app's uid; shell
+# writing into it on this image works, but the write is checked and printed rather than assumed. If it
+# did not take, the app says so by never logging that it armed, and the rows below say COULD-NOT-RUN.
+arm_instruments() {
+  adb shell mkdir -p "/sdcard/Android/data/$PKG/files" >/dev/null 2>&1 || true
+  adb shell chmod 777 "/sdcard/Android/data/$PKG/files" >/dev/null 2>&1 || true
+  adb shell "echo 1 > /sdcard/Android/data/$PKG/files/fade-enabled" >/dev/null 2>&1 || true
+  adb shell "echo 1 > /sdcard/Android/data/$PKG/files/stall-enabled" >/dev/null 2>&1 || true
+  adb shell chmod 666 "/sdcard/Android/data/$PKG/files/fade-enabled" "/sdcard/Android/data/$PKG/files/stall-enabled" >/dev/null 2>&1 || true
+  adb shell ls -l "/sdcard/Android/data/$PKG/files" 2>/dev/null | tr -d '\r' | sed 's/^/instruments: /' || true
+}
+arm_instruments
 echo "instruments: fade-enabled and stall-enabled written into the app's external files directory"
 echo "--- cold start, with the back-button probe armed"
 adb logcat -c >/dev/null 2>&1 || true
@@ -650,6 +659,7 @@ REC_PAINT=""
 REC_HAND=""
 RECORD_SECONDS=${RECORD_SECONDS:-25}
 echo "--- the launch recorded at the device's own rate"
+arm_instruments
 adb push "$(dirname "$0")/screenrecord-start.sh" /sdcard/screenrecord-start.sh >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell "rm -f /sdcard/start.mp4 /sdcard/sr.txt" >/dev/null 2>&1 || true

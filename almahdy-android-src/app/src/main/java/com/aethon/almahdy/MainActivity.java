@@ -949,6 +949,7 @@ public class MainActivity extends Activity {
                 return;
             }
             fadeMarkerArmed = true;
+            Log.i(TAG, "fade: the marker is armed");
             // Truncated once per launch, so a phone left for a week cannot grow a file nobody looks at.
             java.io.File marker = new java.io.File(dir, "fade-marker.txt");
             java.io.FileOutputStream cut = new java.io.FileOutputStream(marker, false);
@@ -1022,6 +1023,7 @@ public class MainActivity extends Activity {
             if (dir == null || !new java.io.File(dir, "stall-enabled").exists()) {
                 return;
             }
+            Log.i(TAG, "stall: the watchdog is armed, a beat to the main thread every 50 ms");
             final android.os.Handler main = new android.os.Handler(getMainLooper());
             final long mainId = getMainLooper().getThread().getId();
             final long[] beat = {SystemClock.uptimeMillis()};
