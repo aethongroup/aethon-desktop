@@ -7,7 +7,13 @@
 set -uo pipefail
 mkdir -p ev
 FAILS=0; UNMEASURED=0; PASSES=0; UNREADABLE=0
-LAST_DUMP_SHA=''; LAST_DUMP_FILE=''; PREV_DUMP_FILE=''; UI_SEQ=0; UI_LAST_SHA=''; UI_LAST_LABEL='' 
+LAST_DUMP_SHA=''; LAST_DUMP_FILE=''; PREV_DUMP_FILE=''; UI_SEQ=0; UI_LAST_SHA=''; UI_LAST_LABEL=''
+# Initialised here, not inside shot(): ui_dump reads these when uiautomator refuses a dump, and this
+# file runs under `set -u`, so a dump taken before any photograph would have aborted the whole gate on
+# an unbound variable - the same shape of failure the fallback was written to remove. They stay global
+# on purpose: a photograph taken earlier is exactly what the fallback falls back to, and clearing them
+# inside ui_dump would throw that away.
+SHOT_LABEL=''; SHOT_DEV_SHA=''; SHOT_HOST_SHA=''; UI_LAST_KIND='' 
 fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
 unmeasured() { echo "NOT MEASURED: $1"; UNMEASURED=$((UNMEASURED+1)); }
 # A screen the harness could not read is neither a pass nor a failure of the app. It is its own
