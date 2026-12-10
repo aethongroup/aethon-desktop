@@ -41,6 +41,11 @@ on:
         required: false
         default: ''
         type: string
+      install_args:
+        description: arguments to hand the installer when it is run; 'none' means run it with no arguments, which is how every arm so far has run it
+        required: false
+        default: 'none'
+        type: string
 
 permissions:
   contents: read
@@ -142,7 +147,19 @@ jobs:
           $installed = 0; $crashed = @()
           for ($r = 1; $r -le $n; $r++) {
             Write-Host "--- run ${r} of ${n}"
-            $p = Start-Process -FilePath $exe.FullName -PassThru
+            # How the installer is INVOKED is part of the experiment. Every arm before this one ran it with
+            # no arguments at all, and an assisted installer (oneClick=false) is a wizard: with nobody at the
+            # keyboard it opens its first page and waits, which is indistinguishable from a hang. The control
+            # is one-click and silent by design, so it finished. That is a difference in the harness, not yet
+            # a fact about the product.
+            $iargs = '${{ inputs.install_args }}'
+            if ($iargs -and $iargs -ne 'none') {
+              Write-Host "invoking with arguments: $iargs"
+              $p = Start-Process -FilePath $exe.FullName -ArgumentList $iargs -PassThru
+            } else {
+              Write-Host "invoking with no arguments (the wizard path)"
+              $p = Start-Process -FilePath $exe.FullName -PassThru
+            }
             if (-not $p.WaitForExit(300000)) { Write-Host "INSTALL HUNG on run ${r}"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; $crashed += "run ${r} hung"; continue }
             Write-Host "install run ${r} exit code $($p.ExitCode) (hex 0x$('{0:X8}' -f $p.ExitCode))"
             if ($p.ExitCode -eq 0) { $installed++ } else { $crashed += "run ${r} exit 0x$('{0:X8}' -f $p.ExitCode)" }
