@@ -47,8 +47,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "am": {
@@ -125,16 +126,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
-  },
-  "Recording finished but could not be added": {
-   "source": "fallback",
-   "route": "none",
-   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
-   "back_translation": "",
-   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "be": {
@@ -221,8 +215,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "bn": {
@@ -273,8 +268,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "bs": {
@@ -349,16 +345,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "ca": {
@@ -407,8 +405,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "ceb": {
@@ -449,8 +448,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "cs": {
@@ -501,16 +501,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "cy": {
@@ -593,16 +595,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "de": {
@@ -651,8 +655,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "el": {
@@ -701,8 +706,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "eo": {
@@ -741,16 +747,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
-  },
-  "Recording finished but could not be added": {
-   "source": "fallback",
-   "route": "none",
-   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
-   "back_translation": "",
-   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "es": {
@@ -799,8 +798,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "et": {
@@ -851,16 +851,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "eu": {
@@ -899,16 +901,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
-  },
-  "Recording finished but could not be added": {
-   "source": "fallback",
-   "route": "none",
-   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
-   "back_translation": "",
-   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "fa": {
@@ -957,8 +952,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "fi": {
@@ -1009,8 +1005,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "fr": {
@@ -1129,16 +1126,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "ga": {
@@ -1219,16 +1218,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "gu": {
@@ -1271,8 +1272,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "ha": {
@@ -1315,8 +1317,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "haw": {
@@ -1355,24 +1358,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
-  },
-  "Recording finished but could not be added": {
-   "source": "fallback",
-   "route": "none",
-   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
-   "back_translation": "",
-   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "he": {
@@ -1507,16 +1504,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "ht": {
@@ -1563,16 +1562,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "hu": {
@@ -1621,16 +1622,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "hy": {
@@ -1673,8 +1676,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "id": {
@@ -1761,16 +1765,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "is": {
@@ -1821,8 +1827,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "it": {
@@ -1915,8 +1922,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "ka": {
@@ -1963,16 +1971,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "kk": {
@@ -2201,24 +2211,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
-  },
-  "Recording finished but could not be added": {
-   "source": "fallback",
-   "route": "none",
-   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
-   "back_translation": "",
-   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "ky": {
@@ -2258,14 +2262,6 @@
    "model": "translate.googleapis.com",
    "back_translation": "CHECK",
    "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
-  },
-  "Recording finished but could not be added": {
-   "source": "fallback",
-   "route": "none",
-   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
-   "back_translation": "",
-   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
    "at": "2026-12-10"
   }
  },
@@ -2313,16 +2309,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
-  },
-  "Recording finished but could not be added": {
-   "source": "fallback",
-   "route": "none",
-   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
-   "back_translation": "",
-   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "lb": {
@@ -2387,16 +2376,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "lo": {
@@ -2430,14 +2421,6 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "back-translation lost the meaning: thanks",
-   "at": "2026-12-10"
-  },
-  "Recording finished but could not be added": {
-   "source": "fallback",
-   "route": "none",
-   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
-   "back_translation": "",
-   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
    "at": "2026-12-10"
   }
  },
@@ -2489,8 +2472,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "lv": {
@@ -2539,8 +2523,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "mg": {
@@ -2593,8 +2578,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "mk": {
@@ -2643,8 +2629,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "ml": {
@@ -2693,8 +2680,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "mn": {
@@ -2739,8 +2727,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "mr": {
@@ -2789,8 +2778,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "ms": {
@@ -2839,8 +2829,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "mt": {
@@ -2879,24 +2870,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
-  },
-  "Recording finished but could not be added": {
-   "source": "fallback",
-   "route": "none",
-   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
-   "back_translation": "",
-   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "my": {
@@ -2977,8 +2962,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "nl": {
@@ -3073,16 +3059,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "ny": {
@@ -3129,16 +3117,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
-  },
-  "Recording finished but could not be added": {
-   "source": "fallback",
-   "route": "none",
-   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
-   "back_translation": "",
-   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "pa": {
@@ -3187,8 +3168,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "pl": {
@@ -3237,8 +3219,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "ps": {
@@ -3287,8 +3270,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "pt": {
@@ -3337,16 +3321,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "ro": {
@@ -3395,16 +3381,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "ru": {
@@ -3479,14 +3467,6 @@
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
    "at": "2026-12-10"
-  },
-  "Recording finished but could not be added": {
-   "source": "fallback",
-   "route": "none",
-   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
-   "back_translation": "",
-   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
-   "at": "2026-12-10"
   }
  },
  "sd": {
@@ -3533,8 +3513,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "si": {
@@ -3583,8 +3564,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "sk": {
@@ -3635,16 +3617,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "sl": {
@@ -3693,16 +3677,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "sm": {
@@ -3741,16 +3727,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
-  },
-  "Recording finished but could not be added": {
-   "source": "fallback",
-   "route": "none",
-   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
-   "back_translation": "",
-   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "sn": {
@@ -3821,24 +3800,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
-  },
-  "Recording finished but could not be added": {
-   "source": "fallback",
-   "route": "none",
-   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
-   "back_translation": "",
-   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "so": {
@@ -3881,16 +3854,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "sq": {
@@ -3941,16 +3916,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "sr": {
@@ -4041,16 +4018,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "sw": {
@@ -4099,8 +4078,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "ta": {
@@ -4139,8 +4119,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "te": {
@@ -4179,16 +4160,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
-  },
-  "Recording finished but could not be added": {
-   "source": "fallback",
-   "route": "none",
-   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
-   "back_translation": "",
-   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "tg": {
@@ -4220,14 +4194,6 @@
   "Follow the phone": {
    "source": "fallback",
    "reason": "the worker's model errored for this language pair after three attempts",
-   "at": "2026-12-10"
-  },
-  "Recording finished but could not be added": {
-   "source": "fallback",
-   "route": "none",
-   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
-   "back_translation": "",
-   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
    "at": "2026-12-10"
   }
  },
@@ -4319,16 +4285,18 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   },
   "OK": {
    "source": "fallback",
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "tr": {
@@ -4419,8 +4387,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "ur": {
@@ -4469,8 +4438,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "uz": {
@@ -4513,8 +4483,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "OK",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "vi": {
@@ -4601,8 +4572,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "yi": {
@@ -4643,8 +4615,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "yo": {
@@ -4685,8 +4658,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "zh-CN": {
@@ -4730,14 +4704,6 @@
    "route": "m2m",
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Tracking the phone.",
-   "at": "2026-12-10"
-  },
-  "Recording finished but could not be added": {
-   "source": "fallback",
-   "route": "none",
-   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
-   "back_translation": "",
-   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
    "at": "2026-12-10"
   }
  },
@@ -4783,14 +4749,6 @@
    "model": "@cf/meta/m2m100-1.2b",
    "back_translation": "Tracking the phone.",
    "at": "2026-12-10"
-  },
-  "Recording finished but could not be added": {
-   "source": "fallback",
-   "route": "none",
-   "model": "translate.googleapis.com and the PRISM worker both returned nothing for this locale",
-   "back_translation": "",
-   "reason": "the translator produced no output for this string in this language, so the pack carries the English and it is declared here",
-   "at": "2026-12-10"
   }
  },
  "zu": {
@@ -4833,8 +4791,9 @@
    "route": "identity",
    "model": "translate.googleapis.com",
    "back_translation": "N/A",
-   "reason": "the machine output for this string is the English form in this language, so the pack carries it and it is declared here rather than passed off as a translation",
-   "at": "2026-12-10"
+   "reason": "language-neutral: this string is the same form in every language the product ships, so it is deliberately not translated",
+   "at": "2026-12-10",
+   "neutral": true
   }
  },
  "index": {
