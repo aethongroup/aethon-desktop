@@ -1,0 +1,91 @@
+name: LUCID diagnostic - EON's app in LUCID's installer script, never published
+# The cross test. LUCID's installer crashes on the double-click path and EON's does not, on the same
+# image, with the same System.dll bytes inside both and the same nsis configuration on both sides.
+# So the difference is in one of two halves: what we package, or the script that packages it.
+# LUCID's app inside EON's script shape was already measured (run 48530671701: 0 of 8). This is the
+# other half - EON's app inside LUCID's script shape. If it installs, the fault travels with LUCID's
+# app; if it crashes, the fault is in the script and the generated .nsi is worth diffing line by line.
+#
+# It cannot become a release: contents:read, no tag, no release, no upload, and the build happens in a
+# scratch directory that the last step deletes. A throwaway wearing another product's installer is
+# exactly the file that later gets mistaken for a release.
+on:
+  workflow_dispatch:
+    inputs:
+      repeat:
+        description: how many times to install, launch and remove the same built installer
+        required: false
+        default: '8'
+        type: string
+      eon_ref:
+        description: the EON commit to take the app from
+        required: false
+        default: main
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  cross:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The image this ran on
+        shell: bash
+        run: echo runner image is $ImageOS $ImageVersion $RUNNER_OS
+
+      - name: Take EON's app from its own repo
+        shell: bash
+        run: |
+          set -e
+          git clone --depth=1 --branch "${{ inputs.eon_ref }}" https://github.com/aethongroup/eon /tmp/eon
+          ls /tmp/eon/desktop | head -20
+          test -f /tmp/eon/desktop/main.js || { echo "FAIL: EON's desktop tree carries no main.js"; exit 1; }
+          test -f /tmp/eon/desktop/preload.js || { echo "FAIL: EON's desktop tree carries no preload.js"; exit 1; }
+          test -d /tmp/eon/desktop/www || { echo "FAIL: EON's desktop tree carries no www"; exit 1; }
+
+      - name: Build EON's app with LUCID's installer script shape
+        shell: bash
+        run: |
+          set -e
+          # LUCID's shipped shape, verbatim: assisted installer, directory picker on. EON ships
+          # oneClick and no picker, so flipping exactly those two keys is the whole cross.
+          cd /tmp/eon/desktop
+          npm install --no-audit --no-fund
+          npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never \
+            -c.nsis.oneClick=false -c.nsis.allowToChangeInstallationDirectory=true \
+            -c.directories.output=/tmp/cross/dist 2>&1 | tail -30
+          ls -l /tmp/cross/dist/*.exe
+
+      - name: Install, launch and remove it N times, and count
+        shell: pwsh
+        run: |
+          $n = [int]'${{ inputs.repeat }}'
+          $exe = Get-ChildItem /tmp/cross/dist -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { Write-Host "NO INSTALLER: the cross build produced no exe"; exit 1 }
+          Write-Host "installer: $($exe.FullName) $($exe.Length) bytes (EON app, LUCID script shape)"
+          Write-Host "sha256 $((Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower())"
+          $installed = 0; $crashed = @()
+          for ($r = 1; $r -le $n; $r++) {
+            Write-Host "--- run ${r} of ${n}"
+            $p = Start-Process -FilePath $exe.FullName -PassThru
+            if (-not $p.WaitForExit(300000)) { Write-Host "INSTALL HUNG on run ${r}"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; $crashed += "run ${r} hung"; continue }
+            Write-Host "install run ${r} exit code $($p.ExitCode) (hex 0x$('{0:X8}' -f $p.ExitCode))"
+            if ($p.ExitCode -eq 0) { $installed++ } else { $crashed += "run ${r} exit 0x$('{0:X8}' -f $p.ExitCode)" }
+            Get-Process | Where-Object { $_.ProcessName -like '*EON*' } | Stop-Process -Force -ErrorAction SilentlyContinue
+          }
+          Write-Host "COUNT: $installed of $n installed"
+          if ($crashed.Count -gt 0) { Write-Host "FAILURES: $($crashed -join '; ')" }
+          Write-Host "CROSS: EON app in LUCID script shape. A count here says which half the crash belongs to."
+
+      - name: Delete the throwaway
+        if: always()
+        shell: bash
+        run: rm -rf /tmp/cross /tmp/eon && echo "scratch build deleted; nothing was tagged, released or uploaded"
