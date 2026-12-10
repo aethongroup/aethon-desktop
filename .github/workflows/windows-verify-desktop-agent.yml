@@ -311,7 +311,10 @@ jobs:
             $bmp.Dispose()
             $imageDrawn = $true
           } catch { $imageDrawn = $false }
-          if ($createAr) {
+          # Attempted when any shape built an engine, not only when the capability probe says
+          # so. The probe was wrong on run 48456112239 and silenced the one measurement that
+          # counts; a probe that is broken again must not be able to do that twice.
+          if ($createAr -or $shapeWorks) {
             # Two images, because one direction proves nothing. The Arabic word must come
             # back exactly, and a bitmap with no Arabic in it must not: an instrument that
             # answers yes to Latin is not measuring Arabic, and a yes from the first image
@@ -456,6 +459,17 @@ jobs:
       # with its reason and does not colour the build: an unmeasured capability is
       # not a working one, and a step that goes red with zero failing rows teaches
       # the reader nothing.
+      # The probe and the attempt have to give the same answer, and this is the row that
+      # refuses to let them disagree. On run 48456112239 the capability probe said no ar-SA
+      # engine while the call the app makes read the image, so LUCID would have told the user
+      # Arabic OCR was unavailable on a machine where it worked. Neither side is assumed
+      # right: the row goes red whichever way round they differ, and prints both answers.
+      - name: The OCR probe agrees with the call the app makes
+        if: always()
+        shell: pwsh
+        timeout-minutes: 10
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/ocr-agreement.ps1 -OutDir artifacts
+
       - name: Windows primitives this machine can measure
         if: always()
         shell: pwsh

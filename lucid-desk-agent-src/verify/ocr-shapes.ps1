@@ -12,7 +12,7 @@ runs where the product runs: Windows PowerShell 5.1, the host src/win/ps.js spaw
 
 Returns one object:
   Shapes      one string per shape tried, each naming the object and what came back
-  ShapeWorks  true when any shape produced an engine
+  ShapeWorks  true when any shape produced an engine FOR the language asked for
   BasicTried  what the basic-pack fallback did, or why it was not needed
   Host        the PowerShell version this ran in, so a reader can see it was 5.1
 
@@ -48,11 +48,24 @@ try {
   } catch { $shapes += ('cast from string -> threw: ' + $_.Exception.Message) }
   try {
     $eD = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
-    if ($eD) { $shapes += ('user profile -> engine for ' + $eD.RecognizerLanguage.LanguageTag) } else { $shapes += 'user profile -> null' }
+    if ($eD) { $shapes += ('user profile -> engine for ' + $eD.RecognizerLanguage.LanguageTag + ' (this shape answers about the profile, not about ' + $Language + ')') } else { $shapes += 'user profile -> null' }
   } catch { $shapes += ('user profile -> threw: ' + $_.Exception.Message) }
 } catch { $shapes += ('the WinRT OCR types could not be loaded: ' + $_.Exception.Message) }
 
-$shapeWorks = [bool](@($shapes) -match 'engine for')
+# An engine is an answer about this language only when the engine says it is for this
+# language. The old test was `-match 'engine for'`, which counted the user-profile shape
+# returning the en-US engine as a yes for any language asked for. On run 48456112239 that
+# made ShapeWorks true for a zz-ZZ ask, so the planted control reported "a language no pack
+# carries produced an engine" - it went red for the wrong reason, which is as dangerous as
+# a control that cannot go red at all.
+function Measure-ShapeWorks {
+  param([string[]]$Lines, [string]$Tag)
+  foreach ($line in @($Lines)) {
+    if ($line -match ('engine for ' + [regex]::Escape($Tag) + '\s*$')) { return $true }
+  }
+  return $false
+}
+$shapeWorks = Measure-ShapeWorks -Lines @($shapes) -Tag $Language
 
 # If no object shape worked, the pack is the next thing that could be missing. It is installed once,
 # the same object pass runs again, and the row says which of the two states it was in - pack alone, or
@@ -73,7 +86,7 @@ if (-not $shapeWorks -and $Language -eq 'ar-SA') {
         if ($eE) { $shapes += ('basic pack installed, enumerated ' + $Language + ' -> engine for ' + $eE.RecognizerLanguage.LanguageTag) } else { $shapes += ('basic pack installed, enumerated ' + $Language + ' -> null') }
       } else { $shapes += ('basic pack installed, the engine still does not list ' + $Language) }
     } catch { $shapes += ('basic pack installed -> threw: ' + $_.Exception.Message) }
-    $shapeWorks = [bool](@($shapes) -match 'engine for')
+    $shapeWorks = Measure-ShapeWorks -Lines @($shapes) -Tag $Language
   } else { $basicTried = 'this image lists no Language.Basic~~~ar* capability' }
 }
 

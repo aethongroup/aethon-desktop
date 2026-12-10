@@ -18,12 +18,37 @@ try {
     # install step's check read the list and saw ar-SA, while the row asked for an
     # engine and was refused, listing en-US only. So this reports both, and the
     # one that counts is the one the row asks.
-    $createAr = $false
+    #
+    # Run 48456112239 found the other half of that: this probe said no on a machine
+    # where three other ways of asking built an ar-SA engine, so LUCID told the user
+    # Arabic OCR was unavailable where it worked. Two causes, both fixed here.
+    #   - The object was built with New-Object. The shapes file builds it with
+    #     [Windows.Globalization.Language]::new(), and in that run ::new produced an
+    #     engine while New-Object produced none, in the same host seconds apart.
+    #   - A non-null engine was counted as an engine for the language asked for. An
+    #     engine carries its own RecognizerLanguage, and a yes from an engine for
+    #     another language is the whole bug in one line. So the engine's language is
+    #     reported beside create_ar and only a match counts as yes.
+    $tag = $Lang
+    if ($tag -eq 'ar') { $tag = 'ar-SA' }
+    $engine = $null
+    $engineError = ''
     try {
-      $lang = New-Object Windows.Globalization.Language('ar-SA')
-      $createAr = ($null -ne [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang))
-    } catch { }
-    @{ ok = $true; available = $available; create_ar = $createAr; host = ('powershell ' + $PSVersionTable.PSVersion.ToString()) } | ConvertTo-Json -Compress
+      $language = [Windows.Globalization.Language]::new($tag)
+      $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($language)
+    } catch { $engineError = $_.Exception.Message }
+    $engineLang = ''
+    if ($null -ne $engine) {
+      try { $engineLang = [string]$engine.RecognizerLanguage.LanguageTag } catch { $engineLang = '(unreadable: ' + $_.Exception.Message + ')' }
+    }
+    $createAr = ($null -ne $engine -and $engineLang -eq $tag)
+    $reason = ''
+    if (-not $createAr) {
+      if ($engineError) { $reason = 'engine_threw' }
+      elseif ($null -eq $engine) { if ($available -contains $tag) { $reason = 'no_engine_for_language' } else { $reason = 'lang_not_in_pack_list' } }
+      else { $reason = 'engine_for_other_language' }
+    }
+    @{ ok = $true; requested = $tag; available = $available; create_ar = $createAr; engine_lang = $engineLang; reason = $reason; engine_error = $engineError; host = ('powershell ' + $PSVersionTable.PSVersion.ToString()) } | ConvertTo-Json -Compress
     exit 0
   }
   if (-not $Path) { @{ ok = $false; reason = 'no_image' } | ConvertTo-Json -Compress; exit 0 }
@@ -44,12 +69,23 @@ try {
 
   $tag = $Lang
   if ($tag -eq 'ar') { $tag = 'ar-SA' }
-  $language = New-Object Windows.Globalization.Language($tag)
+  # The same object shape the -Languages probe uses, for the same reason: two ways of
+  # building it disagreed on run 48456112239, and a read that cannot be asked for is
+  # not a read.
+  $language = [Windows.Globalization.Language]::new($tag)
   $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($language)
   if ($null -eq $engine) {
     $available = @()
     foreach ($l in [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages) { $available += $l.LanguageTag }
     @{ ok = $false; reason = 'lang_unavailable'; requested = $tag; available = $available } | ConvertTo-Json -Compress
+    exit 0
+  }
+  # An engine for another language is not an engine for the language asked for, and
+  # reading with it would return text that says nothing about Arabic. Refused, with
+  # both languages named, so the disagreement is visible rather than counted as a read.
+  $engineLang = [string]$engine.RecognizerLanguage.LanguageTag
+  if ($engineLang -ne $tag) {
+    @{ ok = $false; reason = 'engine_for_other_language'; requested = $tag; engine_lang = $engineLang } | ConvertTo-Json -Compress
     exit 0
   }
   $file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($Path)) ([Windows.Storage.StorageFile])
