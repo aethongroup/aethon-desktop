@@ -200,3 +200,23 @@ clear" beside its own contradiction. A reader sees the reassurance last and beli
 
 So the passing note lives inside the branch that passed, and the failing branch ends the row. Where a row
 must continue after a failure, it continues without printing anything a reader could take as a pass.
+
+## 11. Every built-in label carries a key
+
+A product's own label arrays - template galleries, preset menus, effect lists - are UI, and every entry in
+them must be resolved through the product's dictionary. An entry that carries a literal name instead of a
+key is a defect in every language but the one it was typed in, and the test for it is mechanical: walk each
+built-in label array and count the entries with no key. Any keyless entry is a finding regardless of what
+language its words happen to be in.
+
+The reason it needs a rule rather than an eye: a keyless entry in Arabic reads as translated. The PRISM
+Arabic gate found ten text templates, eight with keys and two with a literal Arabic name
+(`prism/desk-src/app/index.html:5224` is the array, `:5233`-`:5234` the two entries, `:5237` is
+`tpLabel=(n,k)=>k?T(k):n`, and the comment above the array says the two Arabic ones keep their literal
+name). On the Arabic page all ten read Arabic, so nothing looked wrong; it is the French and Japanese
+pages where the two have nothing to resolve to and stay Arabic.
+
+And a row can hide it by excluding the element instead of judging it. Those ten were briefly excluded from
+the Arabic gate as "project data", which subtracted the two real defects along with the eight correct
+translations: an exclusion is a claim that the thing behind it is not a defect, so the claim has to come
+from the product's source, not from how the words read to whoever is looking at the screen.
