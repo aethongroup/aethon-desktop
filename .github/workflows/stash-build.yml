@@ -206,6 +206,10 @@ jobs:
           name: stash-apk
           path: ${{ env.APK_PATH }}
           if-no-files-found: error
+          # One day, deliberately. A kept test APK that lives for the repository default is a small
+          # permanent archive nobody meant to create, and it turns up months later with no one able to
+          # say what built it. The gate and the probe run within the hour of the build they measure.
+          retention-days: 1
       # The test APK is not uploaded. An artifact in a public repository is downloadable by anyone with read
       # access, which for a public repository is everyone, and this is a test build of a product that is not
       # shipped. The steps above already print the path, the size and the sha256 into the log, so the run still

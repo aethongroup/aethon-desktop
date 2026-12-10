@@ -40,6 +40,25 @@ shot() { # $1 = name
     fail "the pull for $1 is not the file the device hashed (device $dev_sha, pulled $host_sha), so ev/$1.png is not this screen and every capture pulled the same way is suspect"
   fi
 }
+icon_verdict() { # $1 = screenshot name -> one PASS/FAIL/UNREADABLE line about the launcher's own drawing
+  # The icon is a vector on the adaptive canvas, and the only thing that proves it is the launcher drawing it.
+  # The screen that shows that is the app's own info page, which draws it with the mask the launcher applies; a
+  # preview drawn from the same numbers is not that proof. Nor is a photograph that leaves the runner: the
+  # judgement happens here, against the numbers the vector states, and the log carries the numbers. icon-check.py
+  # needs nothing but python3, and it says what it measured either way. Its thresholds are swept across the
+  # widths a screen can show the icon at by tests/icon-check-selftest.py, which the workflow runs before the
+  # emulator boots: a check proved on one size is proved for one size.
+  local f="ev/$1.png" out rc sha
+  if [ ! -s "$f" ]; then unreadable "there is no $f, so the launcher's own drawing of the icon was not measured"; return; fi
+  sha=$(sha256sum "$f" | cut -d' ' -f1)
+  out=$(python3 stash-android-gate/icon-check.py "$f" 2>&1); rc=$?
+  echo "$out"
+  case "$rc" in
+    0) pass "the mark on the launcher is this product's own (screenshot $1, sha256 $sha)" ;;
+    1) fail "the launcher's drawing of the icon does not match this product's mark - see the numbers above (screenshot $1, sha256 $sha)" ;;
+    *) unreadable "the icon check could not read $f (exit $rc, sha256 ${sha:-none}): $(echo "$out" | tail -1 | sed 's/^ *icon: //')" ;;
+  esac
+}
 pswatch() { # $1 = label -> ev/ps-all-$1.txt (everything), ev/ps-$1.txt (matches), ev/ps-counts.txt
   # The engine runs as a child process of the app, and the app names its children itself: the run on
   # 9 Dec logged "(process probe-1796790623803)". An earlier version of this grepped for "libpython",
@@ -368,7 +387,7 @@ adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d "package:
 sleep 4
 shot 00-app-info
 ui 00-app-info
-note "the app's own info screen was photographed at ev/00-app-info.png: it draws the launcher icon with the mask the launcher applies, which is the rendering a preview cannot make"
+icon_verdict 00-app-info
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 2
 

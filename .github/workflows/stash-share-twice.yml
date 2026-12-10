@@ -1,0 +1,94 @@
+name: STASH share twice in one process - does the second share open a sheet, and does the window go idle
+# One question, asked cheaply. Gate run 48511083908 (10 Dec) left four facts in one session: the first share
+# opened a sheet and it closed; the second share's intent was delivered ("Starting: Intent {
+# act=android.intent.action.SEND typ=text/plain cmp=com.aethon.stash/.MainActivity (has extras) }") and no
+# sheet opened in twelve seconds; the two-stream fixture after it opened none either; and every screen dump
+# from the moment the sheet closed was refused by uiautomator with "could not get idle state", thirty seconds
+# at a time, four captures in a row, for over two minutes, while the app's own window held the focus.
+#
+# That is either a share path that answers once per process, or a window that never goes idle, or both, and an
+# eighteen-minute gate per attempt is the wrong instrument to tell them apart. This runs one probe: launch
+# once, share, close, share again in the same process, read the app's own STASH log for each "sheet open", and
+# ask the window directly how many frames it renders while nothing is supposed to be changing.
+#
+# It measures and reports. It publishes nothing, and it installs only the build whose digest it was given.
+on:
+  workflow_dispatch:
+    inputs:
+      asset_id:
+        description: Release asset id of the APK to probe. Leave empty when build_run_id is given.
+        required: false
+        default: ''
+        type: string
+      build_run_id:
+        description: Run id of a stash-build.yml run whose APK artifact to probe instead of a release asset.
+        required: false
+        default: ''
+        type: string
+      build_artifact:
+        description: Artifact name the CI build uploaded
+        required: false
+        default: 'stash-test-apk'
+        type: string
+      want_sha256:
+        description: sha256 the APK must have (a prefix is enough). Empty probes whatever the asset is, and says so.
+        required: false
+        default: ''
+        type: string
+permissions:
+  # The test APK may live on a draft release, and a draft's assets are only readable with write access: with
+  # read the run dies at `gh api .../releases/assets/<id>` with 403 before it installs anything.
+  contents: write
+  actions: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the APK and hold it to its digest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ASSET="${{ inputs.asset_id }}"
+          RUNID="${{ inputs.build_run_id }}"
+          if [ -n "$ASSET" ] && [ -n "$RUNID" ]; then
+            echo "FAIL: give one source, not two - asset_id and build_run_id are both set"; exit 1
+          fi
+          if [ -z "$ASSET" ] && [ -z "$RUNID" ]; then
+            echo "FAIL: neither asset_id nor build_run_id was given, so there is no APK to probe"; exit 1
+          fi
+          if [ -n "$RUNID" ]; then
+            rm -rf /tmp/ci-build; mkdir -p /tmp/ci-build
+            gh run download "$RUNID" -R "${{ github.repository }}" -n "${{ inputs.build_artifact }}" -D /tmp/ci-build
+            APK=$(find /tmp/ci-build -name '*.apk' | head -1)
+            [ -n "$APK" ] || { echo "FAIL: run $RUNID carries no APK in artifact ${{ inputs.build_artifact }}"; find /tmp/ci-build -type f | head; exit 1; }
+            cp "$APK" stash.apk
+            echo "apk from CI run $RUNID: $(basename "$APK")"
+          else
+            gh api -H "Accept: application/octet-stream" \
+              "/repos/${{ github.repository }}/releases/assets/$ASSET" > stash.apk
+          fi
+          GOT=$(sha256sum stash.apk | cut -d' ' -f1)
+          echo "apk: $(stat -c%s stash.apk) bytes sha256 $GOT"
+          WANT="${{ inputs.want_sha256 }}"
+          if [ -z "$WANT" ] && [ -n "$RUNID" ]; then
+            echo "FAIL: this probe measures a CI build and was given no want_sha256, so the APK was not held to the digest that build produced"; exit 1
+          fi
+          if [ -z "$WANT" ]; then
+            echo "NOT MEASURED: no want_sha256 was given, so the APK was not held to a digest - this probe measures whatever the asset carried"
+          else
+            case "$GOT" in
+              "$WANT"*) echo "PASS: the APK is the build asked for ($WANT)" ;;
+              *) echo "FAIL: the APK is $GOT, not $WANT. Refusing to probe a build nobody chose."; exit 1 ;;
+            esac
+          fi
+
+      - name: Launch once, share twice, and read the app's own log
+        uses: ./.github/actions/android-emu
+        with:
+          script: bash stash-android-gate/share-twice.sh
+          api-level: '33'

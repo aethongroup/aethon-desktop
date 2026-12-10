@@ -288,3 +288,25 @@ the members the result does have.
 The rule: when a test stands in for a component, build the stand-in from that component's own
 definition - read it out of the file, at test time - and make a mismatch name what the component does
 have. A stub written by hand from the caller's side is a second copy of the caller's belief.
+
+## A check whose condition is a substring of the thing it proves will be satisfied by something else
+
+10 December. A wake that was meant to hold until the APK-artifact lane reached main tested for that lane
+with `grep -c upload-artifact .github/workflows/stash-build.yml`. The lane it waited for was an opt-in
+step uploading an artifact called `stash-test-apk`. The test went true the moment a different step landed,
+a keep-gated upload of `stash-apk`: a substring match for the same tool, and not the lane. Had the wake
+been one step less careful it would have dispatched a build and then hunted an artifact name no run was
+producing.
+
+The test is now the exact fact - the input that asks for the upload (`inputs.keep`) and the name the run
+has to produce (`stash-apk`) - because those are what the consumer of the artifact reads.
+
+The same day produced two more of this family, and they are the same mistake in different clothes: a
+single pixel read out of a screenshot and used as if it were the plate it was being compared against, and
+a payload checked against a list taken from that payload, so the only answer it could ever give was
+agreement with itself.
+
+The general form: name the fact in the check the way its producer names it, and prefer a value the
+producer cannot derive from itself - an artifact name the run must upload, a digest it must match, a field
+that must be present. A condition that shares a word with the thing, and not the thing, is a check that
+will one day be satisfied by a neighbour.

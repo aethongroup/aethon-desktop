@@ -72,9 +72,11 @@ jobs:
             echo "FAIL: neither asset_id nor build_run_id was given, so there is no APK to measure"; exit 1
           fi
           if [ -n "$RUNID" ]; then
-            # A CI-built APK, taken from the run that built it rather than from a release. The source
-            # is the repo tree at that run's sha and the digest is the run's own, so anyone can
-            # rebuild it and check the same number - which a binary built in one sandbox is not.
+            # A CI-built APK, taken from the run that built it rather than from a release, and held to
+            # the digest that run printed. Not by rebuilding it: two dispatches of one commit on 10 Dec
+            # (d81812d, same inputs, 160 unit tests green in both) produced 12611e58246a6ad7... and
+            # 6ed7f6c11cf7b795..., so a rebuild does not reproduce a digest and the bytes have to travel.
+            # That is why the build uploads the APK at all, and why this step fetches it.
             rm -rf /tmp/ci-build; mkdir -p /tmp/ci-build
             gh run download "$RUNID" -R "${{ github.repository }}" -n "${{ inputs.build_artifact }}" -D /tmp/ci-build
             APK=$(find /tmp/ci-build -name '*.apk' | head -1)
@@ -125,6 +127,16 @@ jobs:
           else
             echo "NOT MEASURED: published asset $PUB_ID could not be fetched, so there was nothing to install first and the update question was not asked"
           fi
+
+      - name: Prove the icon checker across the widths a screen can show the icon at
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A checker proved on one size is proved for one size, and this one has already been wrong three
+          # times - twice about the grid and once about a threshold that only holds when the tail is more than
+          # two pixels wide. So it proves itself here, across 48 to 192 px, before the emulator boots and
+          # before an eighteen-minute run depends on its verdict.
+          python3 stash-android-gate/tests/icon-check-selftest.py
 
       - name: Install, launch, download and photograph on an emulator
         uses: ./.github/actions/android-emu
