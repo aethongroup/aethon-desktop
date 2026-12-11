@@ -41,6 +41,18 @@ for BUNDLE in $ORDER; do
   echo "  frameworks: $(ls -d "$BUNDLE/Contents/Frameworks/"*.framework 2>/dev/null | wc -l | tr -d ' ') found"
   ls -d "$BUNDLE/Contents/Frameworks/"*.framework 2>/dev/null | head -5
   codesign -dv "$BUNDLE" 2>&1 | head -3
+  # The page main.js actually loads: `win.loadFile(path.join(__dirname, 'www', 'index.html'))`, with
+  # __dirname inside the asar. A build whose web output sits one directory off, or whose file the packager
+  # renamed, opens no window, writes no log line and exits with nothing - the exact signature of the runs
+  # so far. So the artifact is asked directly whether the file main.js names is in it.
+  _asar="$BUNDLE/Contents/Resources/app.asar"
+  if [ -f "$_asar" ]; then
+    _list=$(npx --yes @electron/asar@3 list "$_asar" 2>/dev/null)
+    printf '%s\n' "$_list" | grep -qx '/www/index.html' && echo "  asar: /www/index.html present" || echo "  asar: /www/index.html MISSING - main.js would loadFile a page that is not in the package"
+    echo "  asar top level: $(printf '%s\n' "$_list" | awk -F/ 'NF>1{print $2}' | sort -u | head -12 | tr '\n' ' ')"
+  else
+    echo "  asar: no app.asar at $_asar"
+  fi
   # Run it in the FOREGROUND first, with a timeout, and print the exit code. A background launch that
   # writes nothing leaves two possibilities that look identical from outside - it died at once, or it is
   # sitting there doing nothing - and an exit code separates them in twenty seconds. 124 is the timeout,
