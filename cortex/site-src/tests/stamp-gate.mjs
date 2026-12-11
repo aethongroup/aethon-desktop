@@ -116,5 +116,24 @@ const tree = (mutate) => {
   rmSync(root, { recursive: true, force: true });
 }
 
+// 6. the portable gate itself: an id that its own bytes do not derive is refused, and a derive
+// command that prints nothing is unmeasurable rather than fine. Run without a guard, so the only
+// thing being measured is the id against the tree.
+{
+  const root = mkdtempSync('/tmp/stamp-gate-generic-');
+  const dir = join(root, 'public');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'version.json'), JSON.stringify({ build: 'vdeadbeef' }, null, 2));
+  const GENERIC = join(REPO, 'tools', 'release', 'assert-stamp.sh');
+  const mismatch = spawnSync('bash', [GENERIC, '--dir', root, '--id-file', 'public/version.json', '--derive', 'echo vabc1234'], { encoding: 'utf8' });
+  check(mismatch.status === 1, 'an id its bytes do not derive is refused', 'exit ' + mismatch.status);
+  check(/derive vabc1234/.test(mismatch.stdout + mismatch.stderr), 'the refusal names both ids', (mismatch.stdout + mismatch.stderr).trim().split('\n').pop());
+  const silent = spawnSync('bash', [GENERIC, '--dir', root, '--id-file', 'public/version.json', '--derive', 'true'], { encoding: 'utf8' });
+  check(silent.status === 3, 'a derive command that prints nothing is unmeasurable', 'exit ' + silent.status);
+  const match = spawnSync('bash', [GENERIC, '--dir', root, '--id-file', 'public/version.json', '--derive', 'echo vdeadbeef'], { encoding: 'utf8' });
+  check(match.status === 0, 'a tree whose id derives from its bytes passes', 'exit ' + match.status);
+  rmSync(root, { recursive: true, force: true });
+}
+
 console.log(fails.length ? `\n${fails.length} failed` : '\nall passed');
 process.exit(fails.length ? 1 : 0);
