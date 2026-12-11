@@ -3,10 +3,6 @@
   "measured_at": "2026-12-11",
   "silent": [
     {
-      "workflow": "alhayat-android-publish.yml",
-      "job": "android"
-    },
-    {
       "workflow": "cortex-android-build.yml",
       "job": "android"
     },
