@@ -249,7 +249,11 @@ function create() {
     setTimeout(() => {
       if (win.isDestroyed()) return;
       win.show();
-      setImmediate(dropSplash);
+      // Not on the next tick: the window has to reach the screen before the splash goes, and on a
+      // software-rendered display that took about seven frames (350ms) in run 48765347132 - the screen
+      // went splash, seven empty frames, page. The splash stays until the page has had time to appear
+      // underneath it.
+      setTimeout(dropSplash, 200);
     }, wait);
   };
   win.once('ready-to-show', () => {

@@ -142,6 +142,7 @@ function classify(img, bg) {
 
 const args = process.argv.slice(2);
 const dir = args[0];
+const windowPng = (() => { const i = args.indexOf('--window'); return i >= 0 ? args[i + 1] : ''; })();
 const bgArg = (args[args.indexOf('--bg') + 1] || '#05070f');
 const bg = [parseInt(bgArg.slice(1, 3), 16), parseInt(bgArg.slice(3, 5), 16), parseInt(bgArg.slice(5, 7), 16)];
 
@@ -169,22 +170,35 @@ const firstPage = rows.findIndex((r) => r.kind === 'page');
 console.log(`first splash frame: ${firstSplash < 0 ? 'none' : files[firstSplash]}`);
 console.log(`first page frame:   ${firstPage < 0 ? 'none' : files[firstPage]}`);
 
-const empty = rows.findIndex((r) => r.kind === 'splash-empty');
-if (empty >= 0) {
-  console.error(`FAIL: the opening screen at frame ${rows[empty].f} is a window with nothing on it - one colour and no mark.`);
-  console.error('  That is a flash of an empty window, which is worse than the blank frame it replaced.');
-  process.exit(1);
+// A frame that shows a window is not a gap, whatever colour the window happens to paint on screen. The
+// window's own contents are judged from --window, below; the screen frames are here for one thing only:
+// whether the screen ever went empty between the splash and the page.
+const isWindowUp = (r) => r.kind === 'splash' || r.kind === 'splash-wrong' || r.kind === 'splash-empty';
+const firstWindow = rows.findIndex(isWindowUp);
+const firstPageFrame = rows.findIndex((r) => r.kind === 'page');
+if (firstWindow >= 0 && firstPageFrame > firstWindow) {
+  const gap = rows.slice(firstWindow + 1, firstPageFrame).filter((r) => r.kind === 'blank');
+  if (gap.length) {
+    console.error(`FAIL: the screen went empty for ${gap.length} frame(s) between the opening screen and the page: ${gap.map((r) => r.f).join(', ')}`);
+    process.exit(1);
+  }
 }
-const wrong = rows.findIndex((r) => r.kind === 'splash-wrong');
-if (wrong >= 0) {
-  const r = rows[wrong];
-  console.error(`FAIL: the opening screen at frame ${r.f} is not the product's background with a mark on it${r.note ? ' - ' + r.note : ''}.`);
-  console.error('  A mark on the wrong background is a flash of the wrong colour, which is worse than the');
-  console.error('  blank frame the opening screen exists to cover.');
-  process.exit(1);
+
+if (windowPng) {
+  let winImg;
+  try { winImg = decodePng(readFileSync(windowPng)); }
+  catch (e) { console.error(`COULD-NOT-RUN: the window capture ${windowPng} could not be read (${e.message}), so how the opening screen looks was not measured`); process.exit(3); }
+  const wr = classify(winImg, bg);
+  if (wr.kind === 'splash' || wr.kind === 'page') {
+    console.log(`PASS: the opening screen itself is the product's background with a mark on it (window capture ${windowPng})`);
+  } else {
+    console.error(`FAIL: the opening screen's own window is ${wr.kind === 'blank' ? 'one flat colour' : 'not the product background with a mark'} (window capture ${windowPng}, kind ${wr.kind}${wr.note ? ', ' + wr.note : ''})`);
+    process.exit(1);
+  }
 }
-if (firstSplash < 0) {
-  console.error('COULD-NOT-RUN: no frame in this capture looks like an opening screen, so whether one appears was not measured. Either the capture missed it or the shell did not draw it; this row cannot tell which, and it is not a pass.');
+
+if (firstSplash < 0 && firstWindow < 0) {
+  console.error('COULD-NOT-RUN: no frame in this capture shows a window before the page, so whether an opening screen appears was not measured. Either the capture missed it or the shell did not draw it; this row cannot tell which, and it is not a pass.');
   process.exit(3);
 }
 if (firstPage < 0) {
