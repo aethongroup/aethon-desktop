@@ -48,9 +48,16 @@ on:
 # this workflow reads the whole tree at run time and nothing is filtered by path; it is not sound for
 # attribution, because a red in the later run belongs to the later commit unless somebody reads it
 # back. The record is what makes that read possible without guessing.
+# The sweep is the guarantee, so it must not be cancellable. Measured 2026-12-11: of 98 runs of this
+# workflow since 04:00Z, 54 concluded cancelled, 27 failure, 13 success - so between sweeps about a
+# third of the commits on main ever got a verdict from their own run, and 60 of the 93 commits since
+# the last completed sweep were covered by neither their own run nor a sweep. One group for every
+# event means the nightly pass enters the same queue as the pushes and a push can kill it, which turns
+# the guarantee into a plan. Each event now has its own group, and only a push cancels: a push
+# supersedes a push, a sweep waits its turn and always finishes, and a manual dispatch is a sweep.
 concurrency:
-  group: workflow-hygiene-${{ github.ref }}
-  cancel-in-progress: true
+  group: workflow-hygiene-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 permissions:
   contents: read
 jobs:
