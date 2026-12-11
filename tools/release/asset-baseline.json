@@ -1736,7 +1736,48 @@
   },
   "eon-desktop-v1.12.11": {
     "published": "2026-12-09T09:07:35Z",
-    "assets": {}
+    "assets": {
+      "EON-1.12.11-amd64.deb": {
+        "sha256": "811af994d599136a2c07665a79cefe8b18430bc653834d1374a45ba15e1f6eb9",
+        "size": 76179462,
+        "created": "2026-12-09T09:08:11Z"
+      },
+      "EON-1.12.11-arm64.dmg": {
+        "sha256": "3dbf52ee04ab36d1402df59c5bed6f8e1b59f39f0bd07c64ab90eef39b4e3948",
+        "size": 100806652,
+        "created": "2026-12-09T09:07:36Z"
+      },
+      "EON-1.12.11-linux.sha256": {
+        "sha256": "87e537282e2b352e34a01b6a4aa4fc0340de2821d1e71f20ee2cda7c8013769e",
+        "size": 182,
+        "created": "2026-12-09T09:08:11Z"
+      },
+      "EON-1.12.11-mac.sha256": {
+        "sha256": "2b18fca6c9689e4e09c9cf545a8cadf629468e9d6c6017605d2a9886eaa7e269",
+        "size": 174,
+        "created": "2026-12-09T09:07:36Z"
+      },
+      "EON-1.12.11-windows.sha256": {
+        "sha256": "c16f16dc5b6d071514305674d3e151ff2808ed333b54eabe953300e3ef31033d",
+        "size": 86,
+        "created": "2026-12-09T09:07:36Z"
+      },
+      "EON-1.12.11-x64.dmg": {
+        "sha256": "686c198d339bb28bdb4d05ca84874b0cdec27d66e72b1fe81876be7373316f4d",
+        "size": 105407257,
+        "created": "2026-12-09T09:07:36Z"
+      },
+      "EON-1.12.11-x64.exe": {
+        "sha256": "7854c06883d4aed9824c2c55b7074cb501f3830413392bf4493e5f7a3d9c9b4e",
+        "size": 82824585,
+        "created": "2026-12-09T09:07:36Z"
+      },
+      "EON-1.12.11-x86_64.AppImage": {
+        "sha256": "4b96382c06dfbcac9ee2d471756c8a5b01c416833792f21bdc21476c3ad9abc2",
+        "size": 110257972,
+        "created": "2026-12-09T09:08:11Z"
+      }
+    }
   },
   "eon-desktop-v1.12.12": {
     "published": "2026-12-09T13:00:43Z",

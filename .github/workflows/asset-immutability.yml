@@ -34,6 +34,12 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
 
+      # The rules are proved before they are pointed at the release history: the replacement shape, the
+      # empty record, the record that outlived its fact and the duplicate tag are all planted cases here.
+      - name: The rules themselves still behave
+        shell: bash
+        run: node tools/release/asset-baseline.mjs --self-test
+
       - name: Compare every published asset against the recorded baseline
         env:
           GH_TOKEN: ${{ github.token }}

@@ -23,8 +23,31 @@
  * A release that is not in the baseline at all is new: it is reported and does not fail, because a
  * release's first sighting is the normal case. Drafts are ignored entirely - a draft's assets are
  * meant to be replaced, which is what drafts are for.
+ *
+ * A replacement can be deliberate, and a rule that cannot say so would flag the one case we want to
+ * allow until people learned to skip the red. So one file records them, tools/release/
+ * asset-replacements.json, one line per transition, and the line has to name the bytes on both sides:
+ * what the baseline held and what the release holds now, with a date and a reason. A record that
+ * matches the baseline but not the release, or the release but not the baseline, is a FAILURE of its
+ * own - a record that outlives its fact is the same defect as a missing one. So is a record for an
+ * asset whose bytes never moved.
+ *
+ * One tag, one release. On 11 December this check was red every run for eon-desktop-v1.12.11, reporting
+ * its eight assets as having "appeared" on a published release. Nothing had appeared: the API holds TWO
+ * published releases with that tag - 474917758 with the eight assets, and 474917763 with none - created
+ * in the same second on 9 December with the same name, body, commit and timestamps, which is what a
+ * publish race leaves behind. The tag endpoint serves 474917758, so the files people download are the
+ * ones that were published, and their own .sha256 assets (uploaded at publication, untouched since)
+ * name exactly the digests the release still serves. What went wrong was this file: it keyed by tag and
+ * the last object in the listing won, so the empty twin was recorded and the real assets then looked
+ * new. Two things follow, and both are here now: a tag that names two published releases is a failure
+ * of its own, named with both ids, and --write refuses to record a tag that resolves to more than one
+ * release or to a published release with no assets at all.
+ *
+ *   node tools/release/asset-baseline.mjs --self-test   # prove the rules against planted cases
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,6 +56,7 @@ const BASELINE = path.join(root, 'tools', 'release', 'asset-baseline.json');
 const REPO = process.env.GITHUB_REPOSITORY || 'aethongroup/aethon-desktop';
 const TOKEN = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '';
 const WRITE = process.argv.includes('--write');
+const SELF_TEST = process.argv.includes('--self-test');
 const MAX_PAGES = Number(process.env.ASSET_BASELINE_PAGES || 20);
 
 const api = async (url) => {
@@ -44,7 +68,9 @@ const api = async (url) => {
 };
 
 const releases = [];
-for (let page = 1; page <= MAX_PAGES; page++) {
+/* --self-test holds the rules to planted cases and never touches the API: a check that can only be
+   exercised against live releases is a check nobody runs before changing it. */
+for (let page = 1; !SELF_TEST && page <= MAX_PAGES; page++) {
   const batch = await api(`https://api.github.com/repos/${REPO}/releases?per_page=100&page=${page}`);
   releases.push(...batch);
   if (batch.length < 100) break;
@@ -58,6 +84,7 @@ for (let page = 1; page <= MAX_PAGES; page++) {
 }
 
 const live = {};
+const duplicateTags = [];
 for (const rel of releases) {
   if (rel.draft) continue;
   const assets = {};
@@ -70,10 +97,205 @@ for (const rel of releases) {
       created: a.created_at
     };
   }
-  live[rel.tag_name] = { published: rel.published_at, assets };
+  if (live[rel.tag_name]) {
+    /* Two published releases under one tag. Do not pick one quietly - that is how the empty twin got
+       recorded on 9 December. The tag endpoint is the authority on which object the tag names, so it
+       is asked, and the comparison runs against the release a downloader would actually get. */
+    duplicateTags.push({ tag: rel.tag_name, ids: [live[rel.tag_name].id, rel.id],
+                         assetCounts: [Object.keys(live[rel.tag_name].assets).length, Object.keys(assets).length] });
+  }
+  live[rel.tag_name] = { published: rel.published_at, assets, id: rel.id };
+}
+for (const dup of duplicateTags) {
+  try {
+    const served = await api(`https://api.github.com/repos/${REPO}/releases/tags/${encodeURIComponent(dup.tag)}`);
+    const assets = {};
+    for (const a of served.assets || []) {
+      assets[a.name] = { sha256: (a.digest || '').replace(/^sha256:/, '') || null, size: a.size, created: a.created_at };
+    }
+    live[dup.tag] = { published: served.published_at, assets, id: served.id };
+    dup.served = served.id;
+  } catch (e) {
+    dup.served = null;
+    dup.error = e.message;
+  }
+}
+
+const REPLACEMENTS = path.join(root, 'tools', 'release', 'asset-replacements.json');
+
+/* A replacement record is a decision someone wrote down: these bytes were replaced on this date, for
+   this reason, and here is what each side was. It is keyed by (tag, asset) because that pair is the
+   identity a downloader relies on, and it carries both digests so neither side can drift unnoticed. */
+function loadReplacements(file = REPLACEMENTS) {
+  if (!fs.existsSync(file)) return { byKey: new Map(), problems: [] };
+  let data;
+  try {
+    data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) {
+    return { byKey: new Map(), problems: [`${path.relative(root, file)} is not JSON (${e.message}), so no replacement is being read`] };
+  }
+  const byKey = new Map();
+  const problems = [];
+  for (const r of data.replacements || []) {
+    const key = `${r.tag}\u0000${r.asset}`;
+    const label = `${r.tag} ${r.asset}`;
+    if (!r.tag || !r.asset) { problems.push('a replacement record names no tag or no asset, so it cannot cover anything'); continue; }
+    if (byKey.has(key)) { problems.push(`${label}: recorded twice, so which one is the record of the replacement?`); continue; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(r.on || '')) { problems.push(`${label}: the record's date is ${JSON.stringify(r.on)}, and a replacement without the day it happened cannot be weighed by anyone`); continue; }
+    if ((r.reason || '').trim().length < 12) { problems.push(`${label}: the record gives no reason (${JSON.stringify(r.reason || '')}), and an unexplained replacement is what the check exists to notice`); continue; }
+    if (!r.was || !r.now || !r.was.sha256 || !r.now.sha256) { problems.push(`${label}: the record does not name the bytes on both sides (was/now with a sha256 each), so it cannot prove the transition it claims`); continue; }
+    byKey.set(key, r);
+  }
+  return { byKey, problems };
+}
+
+/* The comparison, as a function of three plain objects, so --self-test can hold it to planted cases
+   instead of to the live API. */
+function compare(base, live, repl, duplicates = []) {
+  const fail = [];
+  const used = [];
+  let checked = 0;
+  const newTags = [];
+  for (const dup of duplicates) {
+    if (dup.served) {
+      fail.push(`${dup.tag} names ${dup.ids.length} published releases (ids ${dup.ids.join(' and ')}, ${dup.assetCounts.join(' and ')} assets). The tag endpoint serves ${dup.served}, so that is what this check compares - but a consumer that lists releases can get the other one, and on 11 December this file recorded the empty twin and then reported the real assets as new. One tag is one release: delete the release that is not served`);
+    } else {
+      fail.push(`${dup.tag} names ${dup.ids.length} published releases (ids ${dup.ids.join(' and ')}), and which one the tag serves could not be read (${dup.error}) - so nothing about this tag was compared`);
+    }
+  }
+  for (const [tag, now] of Object.entries(live)) {
+    const was = base[tag];
+    if (!was) { newTags.push(tag); continue; }
+    const emptyRecord = Object.keys(was.assets || {}).length === 0 && Object.keys(now.assets).length > 0;
+    for (const [name, a] of Object.entries(now.assets)) {
+      checked++;
+      const b = (was.assets || {})[name];
+      const rec = repl.byKey.get(`${tag}\u0000${name}`);
+      if (!b) {
+        if (emptyRecord) {
+          fail.push(`${tag} ${name} is on the release and the baseline records that release with NO assets at all - a published release never has none, so the recorded state was a read that failed, not a release that changed. Re-record that one entry from the release itself (its own .sha256 files are the evidence); do not re-baseline the tree`);
+        } else if (rec) {
+          fail.push(`${tag} ${name} is not in the baseline and a replacement record claims it was: a replacement is of a recorded asset, and a new file on a published release is a new tag`);
+        } else {
+          fail.push(`${tag} ${name} appeared on a published release after it was recorded (size ${a.size}, sha256 ${a.sha256 || 'not reported'}, created ${a.created}) - a published release's assets are immutable; a new file is a new version and a new tag`);
+        }
+        continue;
+      }
+      const moved = (b.sha256 && a.sha256 && b.sha256 !== a.sha256) || b.size !== a.size || !b.sha256 || !a.sha256;
+      if (rec) {
+        const coversBaseline = rec.was.sha256 === b.sha256 && Number(rec.was.size) === Number(b.size);
+        const coversRelease = rec.now.sha256 === a.sha256 && Number(rec.now.size) === Number(a.size);
+        if (coversBaseline && coversRelease) {
+          used.push(`${tag} ${name} was replaced on purpose on ${rec.on}: ${rec.reason}`);
+          continue;
+        }
+        if (!moved) {
+          fail.push(`${tag} ${name} still hashes to what the baseline recorded, and a replacement record says its bytes were replaced on ${rec.on} - the record outlived its fact, and a record nobody checks is a licence`);
+        } else if (!coversBaseline) {
+          fail.push(`${tag} ${name} moved, and the replacement record's "was" (${rec.was.sha256} / ${rec.was.size}) is not what the baseline recorded (${b.sha256} / ${b.size}) - the record describes a different transition`);
+        } else {
+          fail.push(`${tag} ${name} moved, and the replacement record's "now" (${rec.now.sha256} / ${rec.now.size}) is not what the release holds (${a.sha256} / ${a.size}) - the record describes a different transition`);
+        }
+        continue;
+      }
+      if (b.sha256 && a.sha256 && b.sha256 !== a.sha256) {
+        fail.push(`${tag} ${name} bytes changed under the same tag: recorded ${b.sha256} (${b.size} bytes), now ${a.sha256} (${a.size} bytes)`);
+      } else if (b.size !== a.size) {
+        fail.push(`${tag} ${name} size changed under the same tag: recorded ${b.size}, now ${a.size}`);
+      } else if (!b.sha256 || !a.sha256) {
+        fail.push(`${tag} ${name} has no sha256 to compare (recorded ${b.sha256}, now ${a.sha256}) - GitHub did not report a digest for it, so this asset cannot be proved unchanged`);
+      }
+    }
+    for (const name of Object.keys(was.assets || {})) {
+      if (!now.assets[name]) fail.push(`${tag} ${name} was recorded and is no longer on the release - an asset that disappears from a published release is the same defect as one that changes`);
+    }
+  }
+  for (const [key, rec] of repl.byKey) {
+    if (!used.some((u) => u.startsWith(`${rec.tag} ${rec.asset} `))) {
+      const covered = Object.entries(live).some(([tag, now]) => tag === rec.tag && now.assets[rec.asset]);
+      if (!covered) fail.push(`${rec.tag} ${rec.asset}: a replacement record names an asset that is not on that release any more - the record is about nothing`);
+    }
+  }
+  return { fail, used, checked, newTags };
+}
+
+function selfTest() {
+  const rel = (assets) => ({ published: '2026-12-01T00:00:00Z', assets });
+  const a = (sha, size, created = '2026-12-01T00:01:00Z') => ({ sha256: sha, size, created });
+  const rec = (over = {}) => Object.assign({
+    tag: 't1', asset: 'f.exe', on: '2026-12-11',
+    was: { sha256: 'aa', size: 10 }, now: { sha256: 'bb', size: 11 },
+    reason: 'the first build shipped a wrong icon and the file was replaced on purpose'
+  }, over);
+  const repl = (list) => ({ byKey: new Map(list.map((r) => [`${r.tag}\u0000${r.asset}`, r])), problems: [] });
+  const cases = [
+    ['an unchanged asset passes', { t1: rel({ 'f.exe': a('aa', 10) }) }, { t1: rel({ 'f.exe': a('aa', 10) }) }, repl([]), false],
+    ['bytes that moved with no record fail', { t1: rel({ 'f.exe': a('aa', 10) }) }, { t1: rel({ 'f.exe': a('bb', 11) }) }, repl([]), true],
+    ['bytes that moved with a record naming both sides pass', { t1: rel({ 'f.exe': a('aa', 10) }) }, { t1: rel({ 'f.exe': a('bb', 11) }) }, repl([rec()]), false],
+    ['a record whose "now" is not what the release holds fails', { t1: rel({ 'f.exe': a('aa', 10) }) }, { t1: rel({ 'f.exe': a('bb', 11) }) }, repl([rec({ now: { sha256: 'cc', size: 11 } })]), true],
+    ['a record whose "was" is not what the baseline held fails', { t1: rel({ 'f.exe': a('aa', 10) }) }, { t1: rel({ 'f.exe': a('bb', 11) }) }, repl([rec({ was: { sha256: 'zz', size: 10 } })]), true],
+    ['a record for bytes that never moved fails, because the record outlived its fact', { t1: rel({ 'f.exe': a('aa', 10) }) }, { t1: rel({ 'f.exe': a('aa', 10) }) }, repl([rec()]), true],
+    ['an asset that appeared with no record fails', { t1: rel({ 'f.exe': a('aa', 10) }) }, { t1: rel({ 'f.exe': a('aa', 10), 'g.exe': a('cc', 3) }) }, repl([]), true],
+    ['an asset that disappeared fails', { t1: rel({ 'f.exe': a('aa', 10) }) }, { t1: rel({}) }, repl([]), true],
+    ['a release recorded with no assets at all is named as a failed read, not a release that changed', { t1: rel({}) }, { t1: rel({ 'f.exe': a('aa', 10) }) }, repl([]), true],
+    ['a new release is not a failure', {}, { t9: rel({ 'f.exe': a('aa', 10) }) }, repl([]), false],
+    ['two published releases under one tag is a failure of its own', { t1: rel({ 'f.exe': a('aa', 10) }) }, { t1: rel({ 'f.exe': a('aa', 10) }) }, repl([]), true, [{ tag: 't1', ids: [1, 2], assetCounts: [1, 0], served: 1 }]]
+  ];
+  let bad = 0;
+  for (const [name, base, live, r, wantFail, dups] of cases) {
+    const got = compare(base, live, r, dups || []).fail.length > 0;
+    if (got === wantFail) {
+      console.log(`ok   ${name}`);
+    } else {
+      console.log(`FAIL ${name} - expected ${wantFail ? 'a failure' : 'no failure'}`);
+      bad++;
+    }
+  }
+  const emptyRecordNamed = compare({ t1: rel({}) }, { t1: rel({ 'f.exe': a('aa', 10) }) }, repl([])).fail.join(' ');
+  if (emptyRecordNamed.includes('NO assets at all')) {
+    console.log('ok   the empty-record failure says the recorded state was a read that failed');
+  } else {
+    console.log('FAIL the empty-record failure does not say what went wrong');
+    bad++;
+  }
+  const files = [
+    ['a record with no reason is not read', rec({ reason: 'x' }), true],
+    ['a record with no date is not read', rec({ on: '' }), true],
+    ['a record that names only one side is not read', rec({ now: null }), true],
+    ['a record with a date and a reason is read', rec(), false]
+  ];
+  for (const [name, record, wantProblem] of files) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'repl-'));
+    const f = path.join(dir, 'r.json');
+    fs.writeFileSync(f, JSON.stringify({ replacements: [record] }));
+    const got = loadReplacements(f).problems.length > 0;
+    fs.rmSync(dir, { recursive: true, force: true });
+    if (got === wantProblem) console.log(`ok   ${name}`);
+    else { console.log(`FAIL ${name}`); bad++; }
+  }
+  const total = cases.length + 1 + files.length;
+  console.log(`asset-baseline: ${total - bad} of ${total} planted cases behave`);
+  return bad ? 1 : 0;
+}
+
+if (SELF_TEST) {
+  process.exit(selfTest());
 }
 
 if (WRITE) {
+  /* A published release with no assets is a read that failed, not a release that has none: every
+     release in this repo is published by a workflow that uploads its files in the same run. Writing it
+     would record a state no release is ever in, and the check would then report the real assets as
+     having appeared - which is exactly the red on eon-desktop-v1.12.11 that this guard is for. */
+  if (duplicateTags.length) {
+    console.log(`REFUSED: ${duplicateTags.length} tag(s) name more than one published release (${duplicateTags.map((d) => `${d.tag}: ${d.ids.join(' + ')}`).join('; ')}). Recording one of them would be a guess about which object the tag means, and on 9 December that guess recorded the empty one. Nothing was written - delete the release that the tag does not serve, then run it again.`);
+    process.exit(3);
+  }
+  const empty = Object.entries(live).filter(([, r]) => Object.keys(r.assets).length === 0).map(([t]) => t);
+  if (empty.length) {
+    console.log(`REFUSED: ${empty.length} published release(s) came back with no assets at all (${empty.slice(0, 6).join(', ')}${empty.length > 6 ? ', ...' : ''}). A published release has files; an empty list is a read that failed. Nothing was written - run it again, and if it still comes back empty, that release needs looking at by hand.`);
+    process.exit(3);
+  }
   const ordered = Object.fromEntries(Object.entries(live).sort(([a], [b]) => a.localeCompare(b)));
   fs.writeFileSync(BASELINE, JSON.stringify(ordered, null, 2) + '\n');
   const n = Object.values(ordered).reduce((k, r) => k + Object.keys(r.assets).length, 0);
@@ -86,33 +308,14 @@ if (!fs.existsSync(BASELINE)) {
   process.exit(1);
 }
 const base = JSON.parse(fs.readFileSync(BASELINE, 'utf8'));
+const repl = loadReplacements();
 let bad = 0;
 const fail = (m) => { console.log('FAIL ' + m); bad++; };
-let checked = 0;
-const newTags = [];
+for (const p of repl.problems) fail(p);
 
-for (const [tag, now] of Object.entries(live)) {
-  const was = base[tag];
-  if (!was) { newTags.push(tag); continue; }
-  for (const [name, a] of Object.entries(now.assets)) {
-    checked++;
-    const b = was.assets[name];
-    if (!b) {
-      fail(`${tag} ${name} appeared on a published release after it was recorded (size ${a.size}, sha256 ${a.sha256 || 'not reported'}, created ${a.created}) - a published release's assets are immutable; a new file is a new version and a new tag`);
-      continue;
-    }
-    if (b.sha256 && a.sha256 && b.sha256 !== a.sha256) {
-      fail(`${tag} ${name} bytes changed under the same tag: recorded ${b.sha256} (${b.size} bytes), now ${a.sha256} (${a.size} bytes)`);
-    } else if (b.size !== a.size) {
-      fail(`${tag} ${name} size changed under the same tag: recorded ${b.size}, now ${a.size}`);
-    } else if (!b.sha256 || !a.sha256) {
-      fail(`${tag} ${name} has no sha256 to compare (recorded ${b.sha256}, now ${a.sha256}) - GitHub did not report a digest for it, so this asset cannot be proved unchanged`);
-    }
-  }
-  for (const name of Object.keys(was.assets)) {
-    if (!now.assets[name]) fail(`${tag} ${name} was recorded and is no longer on the release - an asset that disappears from a published release is the same defect as one that changes`);
-  }
-}
+const { fail: found, used, checked, newTags } = compare(base, live, repl, duplicateTags);
+for (const f of found) fail(f);
+for (const u of used) console.log('recorded replacement: ' + u);
 
 if (newTags.length) {
   console.log(`note: ${newTags.length} published release(s) are newer than the baseline (${newTags.slice(0, 6).join(', ')}${newTags.length > 6 ? ', ...' : ''}) - run with --write to record them; not a failure`);
@@ -121,7 +324,7 @@ const missing = Object.keys(base).filter((t) => !live[t]);
 if (missing.length) console.log(`note: ${missing.length} recorded release(s) are not in the API listing any more (${missing.slice(0, 4).join(', ')}${missing.length > 4 ? ', ...' : ''})`);
 
 if (bad) {
-  console.log(`FAIL: ${bad} published asset(s) no longer match the baseline; ${checked} asset(s) compared against ${Object.keys(base).length} recorded release(s)`);
+  console.log(`FAIL: ${bad} finding(s) - an asset or a tag that no longer matches the baseline; ${checked} asset(s) compared against ${Object.keys(base).length} recorded release(s)`);
   process.exit(1);
 }
 console.log(`OK: ${checked} asset(s) on ${Object.keys(base).length} published release(s) still hash to what was recorded; no bytes moved under a tag that did not`);
