@@ -16,12 +16,17 @@
 // exit 0: published, or replaced by a newer green generation that is live
 // exit 1: failed, or cancelled with nothing newer serving
 const RUN = process.argv[2];
-const SITE = process.env.SITE || 'https://datum-dl.pages.dev';
+const SITE = process.env.SITE || '';
 const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 const REPO = process.env.GITHUB_REPOSITORY || 'aethongroup/aethon-desktop';
 
 if (!RUN || !/^\d+$/.test(RUN)) {
   console.log('FAIL: no run id was given, so nothing can be said about what published');
+  process.exit(1);
+}
+
+if (!SITE) {
+  console.log('FAIL: SITE is not set, so which site\'s build.json says what published is unknown. The caller names it: SITE=https://<site> node tools/release/page-run-verdict.mjs <run-id>');
   process.exit(1);
 }
 
@@ -59,8 +64,25 @@ if (!live) {
   process.exit(1);
 }
 
-const list = await api('/actions/workflows/downloads-page.yml/runs?per_page=30');
-const newer = (list?.workflow_runs || []).filter((r) => r.id > Number(RUN) && r.conclusion === 'success' && r.head_sha === live);
+let newer = [];
+let pageFull = false;
+// pagination-cap-ok: the loop stops at the first short page, and a full tenth page is a loud failure
+// rather than a list read as the whole of it - the newest green run is always near the top.
+for (let page = 1; page <= 10; page++) {
+  const list = await api(`/actions/workflows/downloads-page.yml/runs?per_page=100&page=${page}`);
+  const runs = Array.isArray(list?.workflow_runs) ? list.workflow_runs : null;
+  if (!runs) {
+    console.log(`FAIL: the run list (page ${page}) could not be read (${list?.message || 'no workflow_runs'}), so whether a newer green run replaced ${RUN} cannot be said`);
+    process.exit(1);
+  }
+  newer = runs.filter((r) => r.id > Number(RUN) && r.conclusion === 'success' && r.head_sha === live);
+  pageFull = runs.length === 100;
+  if (newer.length || !pageFull) break;
+}
+if (!newer.length && pageFull) {
+  console.log(`FAIL: ten pages of 100 runs were all full and none carried a green run serving ${live}, so whether one replaced ${RUN} cannot be said from this listing`);
+  process.exit(1);
+}
 if (newer.length) {
   console.log(`REPLACED IN THE DEPLOY QUEUE: run ${RUN} was cancelled, and the generation that published is ${live} from run ${newer[0].id}. This is the queue working, not a failure.`);
   process.exit(0);

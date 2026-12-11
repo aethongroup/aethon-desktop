@@ -146,7 +146,7 @@ jobs:
             # is whether a newer generation published, and the edge answers it.
             echo "the publisher run did not end green; asking whether a newer generation replaced it in the deploy queue"
             gh run view "$id" --repo "$GITHUB_REPOSITORY" --log-failed 2>/dev/null | tail -20 || true
-            node tools/release/page-run-verdict.mjs "$id" || exit 1
+            SITE=https://datum-dl.pages.dev node tools/release/page-run-verdict.mjs "$id" || exit 1
           fi
           echo "the publisher run $id succeeded, so the feed this run asked for was published"
 
