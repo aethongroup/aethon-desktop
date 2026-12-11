@@ -661,6 +661,23 @@ html[data-theme=light] #tabBody input[type=text]{background:var(--panel2);border
 html[data-theme=light] #topbar .logo{-webkit-text-fill-color:#14080f;color:#14080f}
 /* ===== v52: fit audit + permission centre ===== */
 .tlabel button{width:24px;min-width:24px;min-height:24px;height:24px;padding:0!important;font-size:9px!important;line-height:1}
+/* The track gutter is one number, and this is it: --tlab draws the column and the timeline reads it to
+   place the ruler, the clips, the markers and the playhead. Two numbers had drifted apart - the column was
+   66px at 390 while the offset was 54 - so the first 12px of every clip lay under the column and 0:00 was
+   painted beneath it. The column is now wide enough for V1 plus its three toggles on one line, which is why
+   nothing wraps into the row below and gets cut, and the toggles are the size this file asks for instead of
+   the 28px (32px on touch) coarse-pointer default that was overriding it and spilling them over the clips. */
+:root{--tlab:104px}
+.tlabel{width:var(--tlab);min-width:var(--tlab);max-width:var(--tlab);flex-wrap:nowrap;justify-content:flex-start;
+  gap:2px;padding:0 4px 0 6px;box-sizing:border-box}
+/* #tlTracks is in the selector on purpose: the touch-target rule that sets 28px (32px on a coarse
+   pointer) is written as #tlTracks button, so a plain .trow .tlabel button lost to it on specificity and
+   the toggles stayed wide enough to spill over the clips whatever the column was set to. */
+#tlTracks .tlabel button{width:24px;min-width:24px;min-height:24px;height:24px;padding:0!important;margin:0!important;font-size:9px!important;line-height:1}
+@media (max-width:560px){
+  :root{--tlab:90px}
+  #tlTracks .tlabel button{width:20px;min-width:20px;min-height:20px;height:20px}
+}
 #topbar{min-width:0}
 #topbar .sp{flex:1;min-width:0}
 /* the brand never shrinks: when the toolbar runs out of room the toolbar gives way (it
@@ -3173,10 +3190,16 @@ $("btnPlay").onclick=()=>S.playing?pause():play();
 "use strict";
 /* ---------- Timeline UI ---------- */
 const tlInner=$("tlInner"),tlTracks=$("tlTracks"),ruler=$("ruler"),tlScroll=$("tlScroll");
-const TLAB=54; /* v52: left gutter wide enough for the 3 track toggles */
+/* The gutter is drawn by CSS and offset here, and the two must be the same number: the column measured
+   66px at 390 while this was 54, so the first 12px of every clip sat underneath the column and 0:00 was
+   painted beneath it. It reads the width the column was actually given, so the ruler, the clips, the
+   markers and the playhead cannot drift from the column again. */
+let TLAB=54;
+function tlabNow(){const v=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tlab"));return Number.isFinite(v)&&v>0?v:54;}
 tlInner.style.direction="ltr";
 function tlWidth(){return Math.max(tlScroll.clientWidth,projectEnd()*S.pps+240+TLAB);}
 function renderTimeline(){
+  TLAB=tlabNow();
   const W=tlWidth();tlInner.style.width=W+"px";
   // ruler
   ruler.innerHTML="";ruler.style.width=W+"px";
