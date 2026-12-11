@@ -1806,6 +1806,11 @@ body[data-ui="desktop"] .os-grid, body[data-ui="desktop"] .app-grid.os-grid {
    opaque enough that icons and labels behind a window never read through it. */
 body:not([data-ui="phone"]) .titlebar{padding-left:84px}
 body:not([data-ui="phone"]) .window{background:rgba(6,24,17,.95)}
+/* A window wears the theme's own surface. This rule above is one dark green for every theme, so in a
+   light theme the window stayed dark while the text followed the theme and went dark too - measured in
+   Light Frost on 2026-12-11: section headings and the window title at 1.08:1 against it, muted text at
+   2.51:1. The three themes the file already treats as light get their surface from their own token. */
+:is(body[data-theme="frost"], body[data-theme="lavender"], body[data-theme="arctic"]):not([data-ui="phone"]) .window{background:color-mix(in srgb, var(--panel-solid) 96%, transparent)}
 .dev-card h3{margin:0 0 6px}.dev-card .grid{margin:0 0 4px}.dev-card label{display:grid;gap:6px}
 html[data-desktop-signin="off"] .hs-account-row,html[data-desktop-signin="off"] .hs-account,html[data-desktop-signin="off"] #datumAccountBtn,html[data-desktop-signin="off"] .datum-account-btn{display:none!important}
 
