@@ -12,7 +12,6 @@
     "almahdy-android-src/gate/capture.sh|or-true|adb shell mkdir -p /sdcard/frames >/dev/null 2>&1 || true",
     "almahdy-android-src/gate/capture.sh|or-true|mkdir -p ev 2>/dev/null || true",
     "almahdy-android-src/gate/cutout.sh|or-true|CT=$(grep \"insets status=\" /tmp/cutout-log.txt | tail -1 | sed 's/.* cutoutTop=\\([0-9]*\\).*/\\1/' || true)",
-    "almahdy-android-src/gate/cutout.sh|or-true|PB=$(grep \"insets status=\" /tmp/cutout-log.txt | tail -1 | sed 's/.* padBottom=\\([0-9]*\\).*/\\1/' || true)",
     "almahdy-android-src/gate/opening.sh|or-true|DUMPSYS_A=$(adb shell dumpsys window 2>/dev/null | tr -d '\\r' || true)",
     "almahdy-android-src/gate/opening.sh|or-true|DUMPSYS_B=$(adb shell dumpsys window 2>/dev/null | tr -d '\\r' || true)",
     "almahdy-android-src/gate/opening.sh|or-true|SH=$(magick identify -format '%h' \"$EV/safe-full.png\" 2>/dev/null || true)",

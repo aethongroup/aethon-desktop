@@ -187,6 +187,7 @@ judge() { # version tag repo product
           | ( (try (capture("version (?<v>[0-9]+\\.[0-9]+\\.[0-9]+)").v) catch null)
               // (try (capture("Payload for [A-Za-z]+ (?<v>[0-9]+\\.[0-9]+\\.[0-9]+)").v) catch null)
               // "unknown" ) ) ] | @tsv ] | .[]')
+  # no-fail: grep -c exits 1 when the count is zero, and zero payload rows is the measurement, not a failure.
   pl_total=$(printf '%s' "$pl_rows" | grep -c . || true)
   while IFS=$'\t' read -r pl_tag pl_v; do
     [ -n "${pl_tag:-}" ] || continue

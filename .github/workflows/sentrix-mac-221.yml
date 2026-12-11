@@ -159,6 +159,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The release guard is a script in this repository, so this job has to have the repository: without a
+      # checkout the step fails on a missing file, which reads like a guard refusing when the guard is not
+      # even there. Pinned to the commit the run names.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - uses: actions/download-artifact@v4
         with:
           name: sentrix-mac-221

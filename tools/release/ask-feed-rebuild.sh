@@ -77,6 +77,7 @@ if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-
   deadline=$(( $(date +%s) + ${FEED_WAIT_SECONDS:-900} ))
   last=""
   while :; do
+    # no-fail: an unreachable feed is the loop's normal state; the wait retries to its deadline and then reports NOT MEASURED with what it last saw.
     last=$(curl -s -m 15 -H 'Cache-Control: no-cache' "$FEED_BASE/version/$FEED_PRODUCT/$FEED_OS" || true)
     got=$(printf '%s' "$last" | jq -r '.version // empty' 2>/dev/null)
     url=$(printf '%s' "$last" | jq -r '.url // empty' 2>/dev/null)

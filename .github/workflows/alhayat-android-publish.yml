@@ -152,10 +152,17 @@ jobs:
           set -euo pipefail
           ASSET=alhayat-android-src/app/build/outputs/apk/release/app-release.apk
           test -f "$ASSET" || { echo "COULD-NOT-RUN: no release APK at $ASSET to read a signer from"; exit 3; }
-          KS="${AH_KEYSTORE_PATH:-$GITHUB_WORKSPACE/alhayat-android-src/keystore/ah.keystore}"
+          KS="${AH_KEYSTORE_PATH:-}"
+          [ -n "$KS" ] || { echo "COULD-NOT-RUN: AH_KEYSTORE_PATH is not set, so there is no keystore to compare the APK's signer against"; exit 3; }
           test -s "$KS" || { echo "COULD-NOT-RUN: the decoded keystore is not at $KS, so there is nothing to compare the APK's signer against"; exit 3; }
-          WANT=$(keytool -list -v -keystore "$KS" -storepass "$AH_KEYSTORE_PASSWORD" -alias "${AH_KEY_ALIAS:-alhayat}" 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256: //')
-          [ -n "$WANT" ] || { echo "COULD-NOT-RUN: the keystore has no SHA256 fingerprint for alias ${AH_KEY_ALIAS:-alhayat}, so nothing was compared"; exit 3; }
+          # No default for the alias: a fallback name turns a missing secret into a plausible value, and this
+          # step exists to compare against the key the run was told to use, not the one it guessed.
+          if [ -z "${AH_KEY_ALIAS:-}" ]; then
+            echo "COULD-NOT-RUN: AH_KEY_ALIAS is not set, so which key the APK should carry is unknown"
+            exit 3
+          fi
+          WANT=$(keytool -list -v -keystore "$KS" -storepass "$AH_KEYSTORE_PASSWORD" -alias "$AH_KEY_ALIAS" 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256: //')
+          [ -n "$WANT" ] || { echo "COULD-NOT-RUN: the keystore has no SHA256 fingerprint for alias $AH_KEY_ALIAS, so nothing was compared"; exit 3; }
           GOT=$(keytool -printcert -jarfile "$ASSET" 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256: //')
           if [ -z "$GOT" ]; then
             echo "FAIL: the APK carries no readable signature certificate, so it is not signed with the app's key"
@@ -164,7 +171,7 @@ jobs:
           echo "apk signer sha256:  $GOT"
           echo "keystore sha256:    $WANT"
           if [ "$GOT" != "$WANT" ]; then
-            echo "FAIL: the APK is signed by a key that is not the one this run decoded (alias ${AH_KEY_ALIAS:-alhayat})."
+            echo "FAIL: the APK is signed by a key that is not the one this run decoded (alias $AH_KEY_ALIAS)."
             echo "      A build signed by any other key - a debug key above all - cannot install over the published app."
             echo "      Not publishing. Check that AH_KEYSTORE_B64, AH_KEYSTORE_PASSWORD and AH_KEY_ALIAS name the app's own key."
             exit 1
