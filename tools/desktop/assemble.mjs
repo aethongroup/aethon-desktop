@@ -38,7 +38,15 @@ const homepage = arg('homepage', false) || site;
 const updateFeed = arg('update-feed', false) || (slug ? `https://datum-dl.pages.dev/${slug}/latest.json` : '');
 const icon = arg('icon');
 const background = arg('background', false) || '#05070f';
-const description = arg('description', false) || `${product} by DATUM.`;
+// Who the app credits as its maker. Every DATUM product's menu entry and window title read
+// "<PRODUCT> by DATUM", and that is what the owner asked for, so it stays the default and nothing
+// changes for them. A product that is not DATUM's passes --credit none, and then no DATUM credit
+// appears anywhere a user sees it: not the description (electron-builder writes it into the .deb's
+// desktop entry as Comment=), not the copyright, not the package author. Al-Hayat and Al-Mahdi are
+// gifts to other people's centres and their owner said plainly that neither is a DATUM product.
+const creditArg = arg('credit', false);
+const credit = creditArg === undefined ? 'DATUM' : (creditArg === 'none' ? '' : creditArg);
+const description = arg('description', false) || (credit ? `${product} by ${credit}.` : `${product}.`);
 
 if (!/^\d+\.\d+\.\d+$/.test(version)) {
   console.error(`FAIL: --version ${version} is not x.y.z`);
@@ -63,8 +71,19 @@ const pkg = readFileSync(join(template, 'package.json.tmpl'), 'utf8')
   .replaceAll('__APPID__', appid)
   .replaceAll('__VERSION__', version)
   .replaceAll('__DESCRIPTION__', description)
+  .replaceAll('__AUTHOR__', credit || product)
+  .replaceAll('__COPYRIGHT__', credit ? `${credit} Technology Group` : product)
   .replaceAll('__SITE__', homepage);
 JSON.parse(pkg); // refuse to write a package.json that is not JSON
+// The choke point, not each caller: every fact a package manager or a menu shows comes through here, so
+// a product assembled with --credit none cannot carry a DATUM credit even if a template or a caller
+// puts one back. This is the check that would have caught "Comment=Al-Hayat by DATUM." in the published
+// 2.6.2 .deb, which nothing in this repository read.
+if (!credit && /DATUM/i.test(pkg)) {
+  const line = pkg.split('\n').find((l) => /DATUM/i.test(l)) || '';
+  console.error(`FAIL: this product is assembled with no credit, but its package.json still names DATUM: ${line.trim()}`);
+  process.exit(1);
+}
 writeFileSync(join(out, 'package.json'), pkg);
 
 // site here is the same provenance value. main.js reads product, background and serveScheme and nothing

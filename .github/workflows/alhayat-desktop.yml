@@ -33,6 +33,9 @@ jobs:
     with:
       product: Al-Hayat
       slug: alhayat
+      # Not a DATUM product: a gift to the Sheikh's centre, and he said it does not want anything from
+      # DATUM. "none" is what keeps that true in the menu entry and the package metadata.
+      credit: none
       app_id: com.aethon.alhayat
       site: https://alhayat-789.pages.dev
       tag: alhayat-desktop-v${{ inputs.version }}

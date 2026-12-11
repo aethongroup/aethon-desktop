@@ -2,9 +2,9 @@
   "name": "almahdy-desktop",
   "productName": "المهدي",
   "version": "1.0.0",
-  "description": "المهدي - حسابات تشوينة المهدي. A product of DATUM.",
+  "description": "المهدي - حسابات تشوينة المهدي.",
   "author": {
-    "name": "DATUM",
+    "name": "المهدي",
     "email": "hello@aethongroup.pages.dev"
   },
   "license": "UNLICENSED",
@@ -38,7 +38,7 @@
       ],
       "icon": "icon.png",
       "category": "Utility;",
-      "maintainer": "DATUM <hello@aethongroup.pages.dev>",
+      "maintainer": "المهدي <hello@aethongroup.pages.dev>",
       "synopsis": "المهدي store app",
       "description": "The Mahdy store in its own window: nothing bundled, the live site on every launch.",
       "executableName": "almahdy",
