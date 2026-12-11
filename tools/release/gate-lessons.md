@@ -707,3 +707,16 @@ run's log finds nothing while it is still running. Every lane that wants this ch
 has to add a follow-on job with `needs:` and the publish input as its condition - not a step at the end
 of the publish script. The wired example is the `provenance` job in `forge-android.yml`; the check itself
 is `tools/release/emulator-provenance-gate.sh`, and its reference case is run 48728965616.
+
+## An assertion between two derived values passes when both derivations fail
+
+11 December. The publisher resolved a sidecar's file with `[ "$(basename "$cand")" = "$(basename "$n")" ]`.
+Two empty names are equal to each other, so when the sidecar line named nothing and the upload argument
+was empty, the comparison was true, the loop resolved a path that does not exist, and the hash that
+followed verified a file against a line that described nothing. The empty-verdict gate found it on the
+head of main the same night, next to one carried finding of the same shape.
+
+The general form, because it will come back: a guard between two derived values is not a guard on
+either derivation. Both names are now read into variables, each asserted non-empty with its own
+message, and only then compared - so a failure in either derivation stops the check instead of making
+two failures look like agreement.
