@@ -55,6 +55,14 @@ const PRODUCTS = [
   ['CORTEX desk', fs.readdirSync(path.join(ROOT, 'cortex/desk-src/app/i18n')).filter((f) => f.endsWith('.json') && !['index.json', 'notice.json', 'origin.json'].includes(f)).map((f) => f.replace('.json', '')), jsonPacks('cortex/desk-src/app/i18n', ['index.json', 'notice.json', 'origin.json']), 'cortex/desk-src/app/i18n-origin.json'],
 ];
 
+/* A product whose packs are not in this tree is a row, not an absence. Leaving ORION out of this list made the
+   census report five products' worth of coverage with nothing saying a sixth existed: a reader concludes the
+   fleet is covered, which is a green about a tree this census never read. It answers NOT MEASURED, never 0,
+   and carries the same reason tools/i18n/source-gate.py gives for the same product. */
+const NOT_MEASURED = [
+  ['ORION', 'packs live in aethongroup/orion-web, not in this tree']
+];
+
 /* PRISM's ar and en live in the page's inline dictionaries, not in a file pack, so they are produced
    without a pack on disk. Named here rather than inferred from an absence. */
 const INLINE = { PRISM: new Set(['ar', 'en', 'fx', 'kf']) };
@@ -76,5 +84,8 @@ for (const [name, codes, packs, originFile] of PRODUCTS) {
   if (rows.declared.length) console.log(`             declared: ${rows.declared.join(' ')}`);
   if (rows.unreachable.length) console.log(`             unreachable: ${rows.unreachable.join(' ')}`);
 }
+for (const [name, why] of NOT_MEASURED) console.log(`${name.padEnd(12)} NOT MEASURED: ${why}`);
+console.log(`\nproducts: ${PRODUCTS.length + NOT_MEASURED.length}  measured here: ${PRODUCTS.length}  not measured here: ${NOT_MEASURED.length}`
+  + (NOT_MEASURED.length ? ' (' + NOT_MEASURED.map(([n]) => n).join(', ') + ')' : ''));
 console.log('\nlanguages unreachable in at least one product: ' + [...unionUnreachable].sort().join(' '));
 console.log(`route vocabulary: ${ROUTE.size} language codes (tools/release/translation-route-languages.json)`);
