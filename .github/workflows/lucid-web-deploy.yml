@@ -65,6 +65,12 @@ jobs:
   scope:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Read only, and declared here rather than inherited: this job reads the live site's commit and
+    # diffs it, and a job named for looking should not hold the workflow's write. It had the workflow's
+    # contents: write and actions: write until the job-permissions gate on e51e6b95 named it - write
+    # under a name that says it only reads is the shape nobody looks at again.
+    permissions:
+      contents: read
     outputs:
       deploy: ${{ steps.decide.outputs.deploy }}
       reason: ${{ steps.decide.outputs.reason }}
