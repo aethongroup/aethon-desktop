@@ -6,6 +6,12 @@ const HASH = process.argv.includes('--hash');
 const ONLY = (() => { const i = process.argv.indexOf('--only'); return i > -1 ? process.argv[i + 1] : null; })();
 const { createHash } = await import('node:crypto');
 const feed = await (await fetch(`${BASE}/versions.json`, { cache: 'no-store' })).json();
+/* The version route is the Worker's, not the static site's. Asking the Pages host for /version/<p>/<os>
+   answers the site's 404 page, and because the site's header rules label /version/* as JSON, that page
+   arrives as HTML under application/json - which I first reported as a router defect. The router answers
+   it correctly and always did: not_available, unknown_product, unknown_os, no_release, all JSON with a
+   status a client can branch on. Aim the instrument at the host the app calls. */
+const ROUTER = process.env.DL_ROUTER || 'https://aethon-dl.aethongroup.workers.dev';
 /* The reference is the release list, not the feed. A route that agrees with a stale feed is wrong in a
    way no consistency check can see: on 2026-12-11 the feed still named EON 1.12.16 while 1.12.17 had
    been public for half an hour, so route-against-feed passed on a day a person got the wrong bytes. */
@@ -17,9 +23,6 @@ const REL = [];
       headers: GH ? { authorization: `Bearer ${GH}` } : {}, cache: 'no-store'
     });
     if (!r.ok) {
-      /* The reference is the release list. Without it this check cannot tell a stale route from a fresh
-         one, and a fallback to the feed would answer "all fine" on exactly the day the feed is the thing
-         that is stale. So it refuses instead: could-not-run is a real answer, a guess is not. */
       console.log(`COULD-NOT-RUN: the release list could not be read (page ${page} answered ${r.status}), so no route was compared and nothing is claimed about the bytes being served`);
       process.exit(3);
     }
