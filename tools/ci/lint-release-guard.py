@@ -14,6 +14,13 @@ The rule: a release may only be created from a guard that can distinguish absent
 means tools/release/release-exists.sh (exit 0 exists, 4 absent, 3 could-not-read). Any line that creates
 a release in the same breath as a `gh release view` is a finding.
 
+KNOWN AND DEFERRED, so the next sweep finds them rather than rediscovering them: two reads in
+eon/desktop-release.yml use `gh release view` to decide whether to check for an existing asset name. They
+do not create a release, so they are not this rule's subject - but a blind read there skips the conflict
+check and uploads, which is the same blindness one step quieter, and the publisher refusing a changed
+byte on a published release is the only thing standing behind it. They are the next rule's subject, and
+they are not fixed here because that file was mid-cut when this sweep ran.
+
 Usage:
   python3 tools/ci/lint-release-guard.py              # report, exit 1 on findings
   python3 tools/ci/lint-release-guard.py --self-test
