@@ -12,14 +12,33 @@ name: Gate red reaches a person
 #
 # It reads the run, never a tree: no checkout, no local state, nothing that could disagree with the
 # run that failed.
+# Called by the gate that went red, not triggered by it.
+#
+# This used to watch `workflow_run: types: [completed]` for the three gates, which meant one run per gate
+# completion - green or red, because that event has no conclusion filter. Measured 2026-12-11 at 12:33Z:
+# 106 of the 218 queued runs in this repository were this workflow, one receipt for every gate run, so
+# the receipts outnumbered the work. A receipt does not need a runner of its own; the run that failed
+# can file it. So each gate calls this from a job that only exists when something went red.
 on:
-  workflow_run:
-    # The push path is its own workflow since 2026-12-11 (workflow-hygiene-push.yml), and a red there is
-    # the one most likely to be the only verdict a push ever gets - so it has to be watched. Without this
-    # line the split moved the fast path's reds somewhere nobody was told about, which is quieter than
-    # the queue it fixed and worse.
-    workflows: ["Workflow hygiene", "Workflow hygiene - the push path", "Gate rules"]
-    types: [completed]
+  workflow_call:
+    inputs:
+      run_id:
+        description: The gate run id being reported
+        required: true
+        type: string
+      workflow_name:
+        description: The gate's own name, which decides the issue tag
+        required: true
+        type: string
+      conclusion:
+        description: That run's conclusion as the caller saw it (failure, cancelled, skipped)
+        required: true
+        type: string
+      sha:
+        description: The commit the gate ran on
+        required: false
+        default: ''
+        type: string
   workflow_dispatch:
     inputs:
       run_id:
@@ -38,11 +57,13 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REPO: ${{ github.repository }}
-      RUN: ${{ github.event.workflow_run.id }}
-      WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+      # Every one of these now comes from the caller. There is no event to read them out of: a called
+      # workflow sees the caller's inputs, not the caller's `workflow_run` payload.
+      RUN: ${{ inputs.run_id }}
+      WORKFLOW_NAME: ${{ inputs.workflow_name }}
       INPUT_RUN_ID: ${{ inputs.run_id }}
-      CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-      SHA: ${{ github.event.workflow_run.head_sha }}
+      CONCLUSION: ${{ inputs.conclusion }}
+      SHA: ${{ inputs.sha }}
     steps:
       - name: Report a red, or close the issue on a green
         run: |
@@ -73,6 +94,10 @@ jobs:
               exit 1
             fi
             RUN="$INPUT_RUN_ID"
+          fi
+          # A hand-run dispatch supplies the id and nothing else; a called run supplies all four. Read
+          # the two the id can answer for rather than trusting a conclusion nobody passed.
+          if [ -z "${CONCLUSION:-}" ] || [ -z "${SHA:-}" ]; then
             CONCLUSION=$(gh api "repos/$REPO/actions/runs/$RUN" --jq .conclusion)
             SHA=$(gh api "repos/$REPO/actions/runs/$RUN" --jq .head_sha)
           fi
