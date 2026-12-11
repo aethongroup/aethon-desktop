@@ -59,7 +59,24 @@ if [ "${1:-}" = "--self-test" ]; then
   [ "$d2" = "1000" ] || { echo "self-test FAIL: a reserve larger than the budget gave '$d2', wanted the start itself"; st=1; }
   got="$(wait_expired 1000 "$d2")"
   [ "$got" = "1" ] || { echo "self-test FAIL: a reserve larger than the budget did not expire at once"; st=1; }
-  [ "$st" = "0" ] && echo "self-test: the wait stops itself before the job's own timeout (2400s budget, 120s reserve), and an unbounded wait never expires"
+  # The bound, measured rather than described. Everything above is arithmetic on deadline_for and
+  # wait_expired; none of it runs the loop. A wait that printed the right sentence and then ran out its
+  # --checks would satisfy every case above and still hang a job until its timeout. This runs the loop
+  # against a gh that never produces the asset, with a 3s budget and room for 8 checks at a 1s interval,
+  # and lets the clock decide.
+  tmpw=$(mktemp -d) || { echo "self-test FAIL: no temp dir"; st=1; }
+  mkdir -p "$tmpw/bin"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$tmpw/bin/gh"
+  chmod +x "$tmpw/bin/gh"
+  since_iso="$(date -u -d "@$(( $(date -u +%s) - 1 ))" +%Y-%m-%dT%H:%M:%SZ)"
+  t0=$(date -u +%s)
+  PATH="$tmpw/bin:$PATH" GITHUB_REPOSITORY=o/n bash "$0" --tag t --need x --checks 8 --interval 1 --since "$since_iso" --job-budget-seconds 3 --reserve-seconds 0 > "$tmpw/out.txt" 2>&1; wrc=$?
+  elapsed=$(( $(date -u +%s) - t0 ))
+  [ "$wrc" = "1" ] || { echo "self-test FAIL: a wait that never sees the asset exited $wrc, wanted 1"; st=1; }
+  grep -q 'out of time, not out of checks' "$tmpw/out.txt" || { echo "self-test FAIL: the bounded wait did not say it ran out of time: $(tail -1 "$tmpw/out.txt")"; st=1; }
+  [ "$elapsed" -le 4 ] || { echo "self-test FAIL: a 3s budget with --checks 8 at a 1s interval took ${elapsed}s to stop, so the check count was the bound and not the clock"; st=1; }
+  rm -rf "$tmpw"
+  [ "$st" = "0" ] && echo "self-test: the wait stops itself before the job's own timeout (2400s budget, 120s reserve), an unbounded wait never expires, and a 3s budget stops a loop that could have run 8s"
   exit "$st"
 fi
 
