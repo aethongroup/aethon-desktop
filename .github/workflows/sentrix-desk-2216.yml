@@ -285,7 +285,7 @@ jobs:
               # The wizard that waits for a state says so in its own log; the one that slept fixed constants said
               # nothing at all. Without this line a run cannot tell the two kits apart, because both end in an
               # install and both leave the same files behind.
-              if ($hlog -match 'ui ready' -and $hlog -notmatch 'auto wait ok after \d+ ms') { throw "run $i attempt $attempt: the UI came up but the wizard never logged waiting for a state - this build is not running the kit that waits" }
+              if ($hlog -match 'ui ready' -and $hlog -notmatch 'auto wait ok after \d+ ms') { throw "run $i attempt ${attempt}: the UI came up but the wizard never logged waiting for a state - this build is not running the kit that waits" }
               if (Test-Path "$env:TEMP\ident-hook.log") { Write-Host "--- hook log"; Get-Content "$env:TEMP\ident-hook.log" -Raw | Write-Host }
               if (Test-Path "$env:TEMP\ident-ps.log") { Write-Host "--- ps log"; Get-Content "$env:TEMP\ident-ps.log" -Raw | Write-Host }
               Write-Host "run $i attempt $attempt exit code: $($p.ExitCode)"
