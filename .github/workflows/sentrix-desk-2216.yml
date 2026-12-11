@@ -25,6 +25,10 @@ on:
         description: 'Only for proving the kit pin check: an asset id to try instead of the pinned kit. The head-of-line check still applies, so an old kit is refused by name - that is the point of the input. Run 48678164218 is the deliberate red run that proved it.'
         required: false
         default: ''
+      builder_override:
+        description: 'Only for proving the NSIS template guard: an electron-builder version to install instead of 26.18.0. 25.1.8 carries the fixed-size read that crashes a first install, so the guard refuses it by name - that is the point of the input.'
+        required: false
+        default: ''
 permissions:
   contents: write
 jobs:
@@ -103,8 +107,18 @@ jobs:
           cp -r sentrix-desk-src/. work/
           node work/scripts/stamp-build.js ${{ matrix.ver }}
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          # The builder is installed into work/ instead of run through npx so that this run can read the
+          # NSIS template the build will use. electron-builder 25.1.8 read the per-user Programs path with a
+          # fixed 16 KB copy from a string sized for the path, and a first install on a clean machine then
+          # faulted at System.dll+0x1581 (upstream #9769, fixed in 26.12.0). 26.18.0 carries the bounded
+          # lstrcpynW copy. The guard below reads that file and refuses a fixed-size read by name.
+          builder="${{ inputs.builder_override }}"
+          if [ -z "$builder" ]; then builder="26.18.0"; fi
+          echo "electron-builder this run installs: $builder"
+          (cd work && npm install --no-save --no-audit --no-fund "electron-builder@$builder" 2>&1 | tail -2)
+          bash gate-common/nsis-template-guard.sh work/node_modules/app-builder-lib/templates/nsis/multiUser.nsh
           ok=0
-          for a in 1 2 3; do if (cd work && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe); then ok=1; break; fi; echo "retry $a"; sleep 15; done
+          for a in 1 2 3; do if (cd work && npx --no-install electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe); then ok=1; break; fi; echo "retry $a"; sleep 15; done
           # A failed build used to pass here because any .exe in dist satisfied the check, and the
           # run then carried a stale payload to the install steps and reported their failure as the
           # fault. The build either produced the installer or this step fails.
