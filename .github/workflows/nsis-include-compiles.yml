@@ -1,0 +1,92 @@
+name: NSIS include compiles
+
+# A shared build script that does not compile breaks every product that uses it, and the failure lands
+# in lanes that never touched the file. Measured 2026-12-11: tools/desktop/shell/nsis/installer-check.nsh
+# gained a marker that interpolated ${Silent} into a string, makensis refused the whole script - "Error
+# in macro customInit on macroline 7" - and it sat on main for twelve minutes before a product build
+# said so. Nothing published from it, but that was luck, not design.
+#
+# So the include is compiled here, on its own, before anything else uses it: a harness that inserts the
+# macros the way electron-builder does. A macro body is only compiled when it is inserted, which is why
+# this harness inserts them rather than merely including the file.
+on:
+  push:
+    paths:
+      - 'tools/desktop/shell/nsis/**'
+      - '.github/workflows/nsis-include-compiles.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install makensis
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nsis
+          makensis -VERSION
+
+      - name: Compile a harness that inserts the shared macros
+        run: |
+          set -euo pipefail
+          W=$(mktemp -d)
+          INC="$PWD/tools/desktop/shell/nsis/installer-check.nsh"
+          test -f "$INC" || { echo "COULD-NOT-RUN: no include at $INC"; exit 3; }
+          cat > "$W/harness.nsi" <<NSI
+          !include "LogicLib.nsh"
+          !include "FileFunc.nsh"
+          !define APP_EXECUTABLE_FILENAME "ferry.exe"
+          Name "harness"
+          OutFile "$W/out.exe"
+          InstallDir "\$TEMP\\ferry-nsis-harness"
+          RequestExecutionLevel user
+          SilentInstall normal
+          Function .onInit
+            !insertmacro customInit
+          FunctionEnd
+          Section "install"
+            !insertmacro customInstall
+          SectionEnd
+          !include "$INC"
+          NSI
+          # -V4 prints the errors and nothing else; a macro that will not compile fails this step.
+          if makensis -V4 "$W/harness.nsi" > "$W/makensis.log" 2>&1; then
+            echo "PASS: the shared include compiles, and its macros compile when inserted"
+            tail -5 "$W/makensis.log" || true
+          else
+            echo "FAIL: the shared include does not compile. Every product that builds from it is broken until this is fixed."
+            cat "$W/makensis.log"
+            exit 1
+          fi
+
+      - name: The same for FERRY's own copy, when the branch carries it
+        run: |
+          set -euo pipefail
+          INC="ferry/desktop/build/installer-check.nsh"
+          if [ ! -f "$INC" ]; then echo "skip: this branch carries no ferry/desktop/build/installer-check.nsh"; exit 0; fi
+          W=$(mktemp -d)
+          cat > "$W/harness.nsi" <<NSI
+          !include "LogicLib.nsh"
+          !include "FileFunc.nsh"
+          !define APP_EXECUTABLE_FILENAME "ferry.exe"
+          Name "harness"
+          OutFile "$W/out.exe"
+          InstallDir "\$TEMP\\ferry-nsis-harness"
+          RequestExecutionLevel user
+          SilentInstall normal
+          Function .onInit
+            !insertmacro customInit
+          FunctionEnd
+          Section "install"
+            !insertmacro customInstall
+          SectionEnd
+          !include "$PWD/$INC"
+          NSI
+          makensis -V4 "$W/harness.nsi" > "$W/log" 2>&1 || { echo "FAIL: FERRY's copy does not compile"; cat "$W/log"; exit 1; }
+          echo "PASS: FERRY's copy compiles too"
