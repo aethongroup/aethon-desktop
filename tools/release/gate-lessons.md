@@ -844,3 +844,24 @@ The rule for every lane that reads a list: compare what you read against the tot
 when the page does not cover the whole list, say COULD-NOT-RUN naming both numbers. Never draw a
 conclusion from what fit. A pagination cap is not a safety limit on effort; it is a silent edit to the
 data.
+
+## A 404 from the one endpoint you asked is not the object's absence
+
+11 December. `deploy-version-has-release.sh` asked `releases/tags/lucid-desktop-v1.10.15` and got a
+404, so it refused the LUCID web deploy with "the tree says 1.10.15 and no release exists for it". The
+release exists. It is a draft, and that endpoint answers 404 for a draft - measured on the same tag
+within a minute: `releases/tags/...` returned 404 while `releases` listed the tag with `draft: true`,
+and the published `lucid-desktop-v1.10.13` returned 200 from the same endpoint. The refusal was right
+in effect, because nothing was deployed, and wrong in its reason. It sent the reader to "publish the
+release or move the tree back" when the state was "a drafted build is sitting there unpublished", and
+it hid the fact that the check cannot see the one state the lane is usually in.
+
+This is the same shape as the missing-`gh` refusal a week earlier: a source that cannot represent a
+state answered, and the answer read as a fact about the object. A draft, a private object and a
+rate-limited call all come back as a status the check was not written to interpret.
+
+The rule: a check that reports absence must name what it asked and what came back, and when the only
+source it asked cannot represent the state it is asking about, absence is not a finding. The honest
+line names both halves - "the tags endpoint answered 404 for `<tag>`; the release list shows it as a
+draft". Do not fix this by letting a draft pass: a draft is not a deploy, and the site must not serve
+ahead of a downloadable build. Fix it by making the refusal say which of the states it actually saw.
