@@ -465,6 +465,12 @@ jobs:
 
       - name: Verify the published APK bytes
         id: published
+        # Nothing was attached, so there is nothing published to verify. Without this the step waits its
+        # 30 attempts for a release that no step was going to create and answers COULD-NOT-RUN - which
+        # reads like a broken reader rather than what it is: a build that was kept as an artifact only
+        # (run 48679814496, dispatched without publish, spent five minutes finding that out).
+        if: inputs.publish == 'true' && steps.build.outputs.signed == 'release'
+
         # The release is a DRAFT at this point, and gh release download cannot read a draft's assets
         # without a token: run 48533761474 spent 30 attempts reporting the tag unreadable and exited 3.
         # The verifier gets the same token the upload used, so "could not read" means the release is
