@@ -456,5 +456,41 @@
     "_note_file": "The id-bearing field is the service worker's cache name, not version.json's fingerprint: the cache name is derived from that fingerprint and stamped into the tree, and version.json is excluded from the hash on the same grounds as everywhere else. The regex names EON's own prefix so the blanking pass in build-id.py cannot reach another product's sw.js and move an id that is already published under a tag."
    }
   }
+ },
+ "ident": {
+  "_note_owner": "IDENT's desktop and console trees live in this repository (sentrix-desk-src, ident-console); its Android tree does not, so no android.dir is declared and the parity check will not pretend to read one. The product was called SENTRIX, and the old name survives in tag prefixes and in some file names - both are listed below rather than silently renamed, because a tag family is what the download worker and the updater feed already serve.",
+  "_note_version": "One number for the product, read from sentrix-desk-src/package.json. On 11 December the three lanes carried 2.2.24 (windows and linux), 2.2.16 (macOS) and 2.2.31 (android) at once, because each lane typed its own: the desktop lane pinned a per-version workflow file, the macOS lane wrote the number into package.json instead of checking the tree carried it, and the Android lane took versionName as a dispatch default. A lane that types the number can disagree with the others and nothing notices until someone installs one version and is told they have another.",
+  "desktop": {
+   "dir": "sentrix-desk-src",
+   "files": [
+    "main.js",
+    "preload.js",
+    "package.json",
+    "src/index.js",
+    "src/tenants.js"
+   ],
+   "must_contain": {
+    "src/tenants.js": [
+     "autoResume: false"
+    ]
+   }
+  },
+  "version_from": "sentrix-desk-src/package.json",
+  "tags": {
+   "desktop": [
+    "ident-v",
+    "sentrix-v"
+   ],
+   "mac": [
+    "ident-mac-v",
+    "sentrix-mac-v"
+   ],
+   "android": [
+    "ident-android-v",
+    "sentrix-android-v"
+   ]
+  },
+  "_note_mac_prefix": "The macOS lane still publishes sentrix-mac-v*, the old product name. version-parity.mjs already accepts both prefixes, so the check passes; a person looking for an IDENT release on the releases page will not find one under sentrix-mac, and the next macOS cut should take ident-mac-v. Changing the prefix means the download worker's family map has to learn it in the same release, or the mac route goes dark.",
+  "_note_android": "The Android lane takes versionName and versionCode as dispatch defaults (ident-android.yml:26). Until it reads the product's number instead, its default is a hand-typed value that no other lane agrees with, and that is the counter most likely to be ahead of the others - 2.2.31 against the desktop's 2.2.24 on 11 December."
  }
 }
