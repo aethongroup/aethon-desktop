@@ -1690,6 +1690,7 @@ if [ -s /tmp/sf-splash.txt ]; then
   head -6 /tmp/sf-splash.txt | sed 's/^/sf: /' || true
   # The last frame it presented, in nanoseconds of the display clock, and the app's own fade line in
   # elapsedRealtime milliseconds: both count from boot, so the difference is the splash's own exit.
+  # no-fail: only used when it came back non-empty, and the row that reads it refuses without both it and the fade start
   SPLAST=$(awk 'NF==3 && $2+0 > 0 {t=$2} END{if (t) printf "%.0f", t/1000000}' /tmp/sf-splash.txt 2>/dev/null || true)
   echo "sf: the splash layer's last presented frame is ${SPLAST:-UNREADABLE} ms of the display clock; the fade line of the same launch is ${FADE_START_MS:-UNREADABLE} ms of elapsedRealtime"
   if [ -n "${SPLAST:-}" ] && [ -n "${FADE_START_MS:-}" ]; then
@@ -1722,6 +1723,7 @@ fi
 echo "--- second launch, permission already granted"
 rm -rf /tmp/frames-first
 mv /tmp/frames /tmp/frames-first 2>/dev/null || true
+# no-fail: a copy of the frames for the artifact; the strip judges /tmp/frames, and the count it prints says how many were kept
 mkdir -p ev/frames-first && cp /tmp/frames-first/*.png ev/frames-first/ 2>/dev/null || true
 echo "evidence: $(ls ev/frames-first/*.png 2>/dev/null | wc -l) first-launch frames kept in ev/frames-first"
 # The launch before this one is the burst's own, and a cold start asks for the camera and the
@@ -1756,7 +1758,15 @@ esac
 # no-fail: printed as ${STRIP2_T0:-UNREADABLE}; the second strip's window is reported, not compared
 STRIP2_T0=$(adb shell 'date +"%m-%d %H:%M:%S"' 2>/dev/null | tr -d '\r' || true)
 echo "strip: second capture window starts at ${STRIP2_T0:-UNREADABLE}"
-ACT="$ACT" PKG="$PKG" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || true
+# The second strip's capture, read the way the first one's is. capture.sh removes /tmp/frames only after
+# it has agreed to start, so a capture that refuses (a system window owned the screen, exit 3) leaves the
+# FIRST launch's frames in place - and the strip below would then judge the first launch's frames as the
+# second launch and print a verdict about the wrong thing. The status is kept and the strip refuses below.
+SECOND_CAP_RC=0
+ACT="$ACT" PKG="$PKG" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || SECOND_CAP_RC=$?
+if [ "$SECOND_CAP_RC" != 0 ]; then
+  echo "strip: the second capture exited $SECOND_CAP_RC, so /tmp/frames is not this launch's - the strip below will refuse rather than judge the first launch's frames twice"
+fi
 # no-fail: printed as ${STRIP2_T1:-UNREADABLE}; the second strip's window is reported, not compared
 STRIP2_T1=$(adb shell 'date +"%m-%d %H:%M:%S"' 2>/dev/null | tr -d '\r' || true)
 echo "strip: second capture window ends at ${STRIP2_T1:-UNREADABLE}"
@@ -1843,6 +1853,7 @@ if [ -z "${OPENING_DECLARED_DP:-}" ] && [ -n "${PAGE_COPY:-}" ] && [ -s "${PAGE_
   # declaration as could-not-measure (exit 3) instead of the run dying on it.
 # no-fail: an empty read falls to the elif below, which prints NOT READ and leaves the mark's row to say could-not-measure
   DECL_RULE=$(grep -o 'html\.inapp #spl \.splbox{[^}]*}' "$PAGE_COPY" 2>/dev/null || true)
+  # no-fail: an empty read falls to the elif below, which prints NOT READ and leaves the mark's row to say could-not-measure
   OPENING_DECLARED_DP=$(printf '%s' "$DECL_RULE" | sed -n 's/.*width:\([0-9][0-9.]*\)px.*/\1/p' | head -1 || true)
   echo "opening mark declaration: $(grep -o "BUILD='[^']*'" "$PAGE_COPY" 2>/dev/null | head -1) declares html.inapp #spl .splbox at ${OPENING_DECLARED_DP:-NO WIDTH FOUND IN THE RULE} px, read from $PAGE_COPY"
 elif [ -z "${OPENING_DECLARED_DP:-}" ]; then
@@ -1876,6 +1887,10 @@ set -e
 # the app failing when what failed was the gate. A traceback is a could-not-measure, named as one.
 if grep -q 'Traceback (most recent call last)' /tmp/second-strip.txt 2>/dev/null; then
   echo "COULD-NOT-MEASURE: the strip judge crashed on this strip's frames (traceback above), so nothing here is a finding about the app"
+  SECOND_VERDICT=3
+fi
+if [ "${SECOND_CAP_RC:-0}" != 0 ]; then
+  echo "COULD-NOT-RUN: the second launch's capture did not run (exit $SECOND_CAP_RC), so the frames it would have judged are the first launch's; this strip is not a verdict about the second launch"
   SECOND_VERDICT=3
 fi
 case "$SECOND_VERDICT" in
@@ -2279,7 +2294,9 @@ echo "--- the paper photo the camera has in front of it"
 # The workflow sets this sheet as the virtual scene's table poster, so the
 # camera's own shot is a photo of a paper. It is also pushed into the gallery,
 # so the phone holds the same photo as a normal picture.
+# no-fail: the sheet the camera photographs; the row prints the file it pushed, and the camera row's own evidence says whether the press landed
 adb shell mkdir -p /sdcard/Pictures >/dev/null 2>&1 || true
+# no-fail: the sheet the camera photographs; the row prints the file it pushed, and the camera row's own evidence says whether the press landed
 adb push "$(dirname "$0")/paper-photo.jpg" /sdcard/Pictures/paper.jpg >/dev/null 2>&1 || true
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/paper.jpg >/dev/null 2>&1 || true
 adb shell ls -l /sdcard/Pictures/paper.jpg || true
@@ -2630,6 +2647,7 @@ fi
 # no-fail: only used when non-empty, where the ANR row prints the stamps it has and the row that reads them refuses otherwise
 # No comparable box, and it stays unmeasured and stays in the way - it does not become a pass by
 # exhaustion.
+# no-fail: only used when non-empty, and the rows that read it print the stamps they have or refuse by name
 ANR_OUTSIDE=$(sort -u /tmp/gate-anr-outside.txt 2>/dev/null | tr '\n' ' ' | sed 's/ *$//' || true)
 ANR_RERUN_MAX_MS=${ANR_RERUN_MAX_MS:-1400}
 # How many consecutive clean re-runs an ANR row needs before it may be quarantined rather than block the
