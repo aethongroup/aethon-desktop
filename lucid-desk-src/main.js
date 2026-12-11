@@ -192,6 +192,24 @@ const UPD_DRYRUN = !UPD_PACKAGED && process.env.LUCID_UPDATE_DRYRUN === '1';
 const updOS = () => process.platform === 'win32' ? 'windows'
   : process.platform === 'darwin' ? (process.arch === 'arm64' ? 'mac' : 'mac-intel')
   : (process.env.APPIMAGE ? 'linux' : 'linux-deb');
+/* What the updater did, in the app's own words, in its own data directory.
+   An app that cannot say what it did when updating cannot be debugged from a user's machine: on
+   1.10.17 a Windows proof could only read the shared shell's update.log, which this product does not
+   write, and concluded "the app never reached the update code" from the absence of a file that was
+   never going to exist. This writes one line per step - which feed was asked, what it answered, what
+   was offered, the sha256 computed against the one the row named, and the handoff - and it is capped
+   so a long-lived install cannot grow it without bound. A log that cannot be written never changes
+   what the updater does. */
+const UPD_LOG_MAX = 200 * 1024;
+function updLog(line) {
+  try {
+    const fs = require('fs'), p = require('path');
+    const f = p.join(app.getPath('userData'), 'update.log');
+    try { if (fs.statSync(f).size > UPD_LOG_MAX) fs.renameSync(f, f + '.1'); } catch (e) {}
+    fs.appendFileSync(f, new Date().toISOString() + ' ' + line + '\n');
+  } catch (e) { /* a log that cannot be written must never change the update */ }
+}
+
 const upd = { app: 'lucid', os: null, current: null, status: 'idle', version: null, url: null,
   sha256Url: null, checks: 0, lastCheck: null, error: null, errorKind: null, target: null, file: null, sha256: null,
   verified: false, handed: false, progress: 0, base: UPD_BASE, packaged: UPD_PACKAGED, dryrun: UPD_DRYRUN };
@@ -230,17 +248,21 @@ function updReadRoute(j, current) {
 async function updCheck() {
   upd.checks++; upd.lastCheck = new Date().toISOString(); upd.status = 'checking'; upd.error = null; updPush();
   try {
+    updLog('check: asking ' + UPD_BASE + '/version/lucid/' + updOS() + ' as version ' + app.getVersion());
     const r = await net.fetch(UPD_BASE + '/version/lucid/' + updOS(), { signal: AbortSignal.timeout(8000) });
     if (!r.ok) throw new Error('route ' + r.status);
     const j = await r.json();
     upd.os = updOS(); upd.current = app.getVersion();
+    updLog('check: route answered ' + JSON.stringify({ version: j && j.version, state: j && j.state, url: j && j.url, sha256: j && j.sha256 }));
     const a = updReadRoute(j, upd.current);
+    updLog('check: ' + a.status + (a.version ? ' version ' + a.version : '') + (a.errorKind ? ' (' + a.errorKind + ': ' + a.error + ')' : ''));
     upd.status = a.status; upd.version = a.version; upd.url = a.url; upd.sha256Url = a.sha256Url;
     upd.errorKind = a.errorKind; upd.error = a.error;
   } catch (e) {
     /* The request never produced an answer: that is "could not check", not "nothing to install".
        error stays 'unknown' and the reason is named, so the card can say so instead of going quiet. */
     upd.status = 'unknown'; upd.errorKind = 'network'; upd.error = String((e && e.message) || e);
+    updLog('check: could not read the route: ' + upd.error);
   }
   updPush(); return Object.assign({}, upd);
 }
@@ -272,6 +294,7 @@ async function updDownload() {
     }
     upd.file = dest; upd.sha256 = got; upd.progress = 100;
     if (!want) fail('nochecksum', 'no published checksum for this artifact: not handing it to the OS');
+    updLog('download: computed sha256 ' + got + ', route named ' + (want || 'nothing'));
     if (want !== got) fail('checksum', 'checksum mismatch: route says ' + want.slice(0, 12) + ', file is ' + got.slice(0, 12));
     upd.verified = true;
     if (UPD_DRYRUN) { upd.status = 'ready'; updPush(); return Object.assign({}, upd); }
@@ -289,7 +312,12 @@ async function updDownload() {
       upd.file = appimg;
       require('child_process').spawn(appimg, [], { detached: true, stdio: 'ignore' }).unref(); upd.handed = true;
     }
-    else if (process.platform === 'win32') { require('child_process').spawn(dest, [], { detached: true, stdio: 'ignore' }).unref(); upd.handed = true; }
+    else if (process.platform === 'win32') {
+      updLog('handoff: starting the verified installer ' + dest);
+      require('child_process').spawn(dest, [], { detached: true, stdio: 'ignore' }).unref();
+      upd.handed = true;
+      updLog('handoff: the installer was started; this process is the old version until it exits');
+    }
     else {
       /* openPath returns an error string when nothing is registered to handle the file. Discarding
          it made a machine with no package handler look like a successful install. It can also never
