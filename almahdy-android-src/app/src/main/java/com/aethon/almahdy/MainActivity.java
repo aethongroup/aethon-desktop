@@ -1142,6 +1142,29 @@ public class MainActivity extends Activity {
                 }
             }, 4000);
         }
+        final boolean hitProbe = intent.getBooleanExtra("almahdy_hit_probe", false);
+        if (hitProbe) {
+            // What is actually at the point the gate is about to tap. Two failures look identical
+            // from a missing click: the tap landed somewhere else, or it landed right and the event
+            // was eaten. elementFromPoint at that exact point tells them apart, and when it names
+            // something other than the button it names what moved into the way.
+            final int hx = intent.getIntExtra("almahdy_hit_x", -1);
+            final int hy = intent.getIntExtra("almahdy_hit_y", -1);
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    web.evaluateJavascript(
+                            "(function(){try{var d=window.devicePixelRatio||1;"
+                          + "var x=Math.round(" + hx + "/d),y=Math.round(" + hy + "/d);"
+                          + "var e=document.elementFromPoint(x,y);"
+                          + "if(!e){AlmahdyProbe.report('hit none at='+x+','+y);return 'none';}"
+                          + "AlmahdyProbe.report('hit tag='+e.tagName+' cls='+(e.className||'')"
+                          + "+' text='+((e.textContent||'').trim().slice(0,40))+' at='+x+','+y);"
+                          + "return 'ok';}catch(e){AlmahdyProbe.report('hit err '+e);return 'err';}})()",
+                            null);
+                }
+            }, 1500);
+        }
         final boolean directClick = intent.getBooleanExtra("almahdy_directclick_probe", false);
         if (directClick) {
             // The third instrument: press the capture input from the app side, with
@@ -1311,6 +1334,11 @@ public class MainActivity extends Activity {
         if (intent != null && intent.getBooleanExtra("almahdy_back_probe", false) && web != null) {
             backProbePushed = false;
             runBackProbe(web.getUrl());
+        }
+        // The hit test asks the page what is at a point without disturbing it, so it arrives as a
+        // second intent on the running instance rather than as a new launch.
+        if (intent != null && intent.getBooleanExtra("almahdy_hit_probe", false) && web != null) {
+            runGateProbe();
         }
     }
 

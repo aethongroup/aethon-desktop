@@ -2418,8 +2418,26 @@ case "$DOM" in
 esac
 adb shell screencap -p /sdcard/almahdy-sheet.png || true
 adb pull /sdcard/almahdy-sheet.png ev/almahdy-11-capture-sheet.png || true
+# What is at the point we are about to tap, asked from the page at tap time. Two failures look
+# identical from a missing click - the tap landed somewhere else, or it landed right and the event
+# was eaten - and elementFromPoint at that exact point tells them apart, naming what moved in the way.
+# The immersive panel is cleared first for the same reason the back section clears it: this
+# environment eats presses when something holds focus.
+python3 almahdy-android-src/gate/dismiss-overlay.py >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez almahdy_hit_probe true --ei almahdy_hit_x "${X:-0}" --ei almahdy_hit_y "${Y:-0}" >/dev/null 2>&1 || true
+sleep 4
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-hit-log.txt 2>/dev/null || true
+HIT=$(grep -o 'probe=hit .*' /tmp/almahdy-hit-log.txt | tail -1 || true)
+echo "at the tap point the page says: ${HIT:-nothing logged}"
+case "$HIT" in
+  *"cls=capb cam"*) row PASS "$(inp "page hit test:read")" "the camera button is what sits at the tap point ($HIT)" ;;
+  "") fail "the page did not report what sits at the tap point, so a tap that misses cannot be told from a tap that is eaten" ;;
+  *) fail "the camera button is not what sits at the tap point ($HIT)" ;;
+esac
 if [ "$CAM_TAP_OK" = "1" ]; then
   adb shell input tap "$TX" "$TY"
+  adb shell screencap -p /sdcard/almahdy-tap.png || true
+  adb pull /sdcard/almahdy-tap.png ev/almahdy-11b-at-tap.png || true
 else
   echo "not tapping: there was no camera button to tap"
 fi
