@@ -959,3 +959,25 @@ the token.
 
 The rule: a refusal owes the evidence that names which of the two it is. An exit 3 that says "the quota"
 when the token was the problem sends the next person to wait for a reset that fixes nothing.
+
+## Writing the fixture that proves a rule can fail
+
+Two ways a fixture lies, both found on 11 December while adding the first fixtures to five gates that had none.
+
+**A fixture that fails for a second reason proves nothing about the first.** The NSIS guard refuses a template
+that carries the old fixed-size read, and it also refuses one that carries neither form. So a fixture built from
+a fixed-only template goes red whether or not the old-read rule itself fires - breaking that rule changed
+nothing. The fixture that isolates it is a template carrying *both* forms: with the rule working it is refused,
+with the rule broken it passes and the fixture fails. When a plant does not turn a case red, the case is not
+testing what its name says.
+
+**A fixture that passes because the code under it never ran is not a fixture.** The vendored-copy self-test was
+written above the function it tests, so two of its four cases "passed" with `compare_tree: command not found`
+and both counts zero. Nothing was compared and the harness reported agreement. A case that reads two zeroes
+cannot tell "they match" from "the comparison never happened" - assert the code ran, or check a count you know
+must be non-zero.
+
+Two smaller rules that follow from the same night: a fixture that needs a device, a token or the network is a
+fixture that will not run in CI, so extract the decision into a function and feed it values (probe-site.sh,
+console-gate.sh); and give every fixture step `if: always()`, because one red that silently skips the rest of the
+fixtures is the same shape as a self-test printing 15/15 green while a rule fails every night.
