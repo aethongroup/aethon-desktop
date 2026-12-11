@@ -22,6 +22,11 @@ LOG=/tmp/nur-gate.log
 # relative to the repository root, so standing there is also what makes them resolve.
 cd "${GITHUB_WORKSPACE:-$(pwd)}" || exit 1
 mkdir -p ev
+# in_front keeps every window dump it judged, and defaults to /tmp when this is unset - which is what run
+# 48775637939 did: the row that decided "the app never came to the front" said it kept its dumps as
+# artifacts and the artifact carried none of them. Set here, once, before any read.
+EV=ev
+export EV
 echo "--- evidence directory: $(pwd)/ev"
 # Whether the app left is decided in back-row.sh, from bounded reads rather than one read at the
 # worst moment, and it is proved against a planted instrument in back-row-test.sh.
@@ -884,7 +889,20 @@ core_pass() {  # <label> <audio: yes|no>; sets CORE_RESULT to pass, fail or nm
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   adb logcat -c >/dev/null 2>&1 || true
   adb shell am start -n "$ACT" --ez aethon_console_probe true --ez nur_audio_probe true --ez webdebug true >/dev/null 2>&1 || true
-  if ! in_front; then echo "    NOT MEASURED: the app never came to the front"; return; fi
+  # am start returns as soon as the launch is queued, so one read of the focused window taken right after
+  # it sees the launcher. Run 48775637939 decided "the app never came to the front" 455ms after the launch,
+  # on the story row and the audio row both, and its own dumps went to /tmp and were lost. Arrival is
+  # decided by the same bounded reads the back row uses, each one printed with the window it saw.
+  left_app "launch" 15; LAUNCH_RC=$?
+  if [ "$LAUNCH_RC" -eq 1 ] && [ -z "$(proc_pid || true)" ]; then
+    echo "    FAIL: the app's process was gone after the launch - it did not survive starting up."
+    echo "          The reads above are the evidence; this is a finding about the app, not a could-not-run."
+    fail "the app died on launch"
+  fi
+  if [ "$LAUNCH_RC" -ne 0 ]; then
+    echo "    NOT MEASURED: the app did not come to the front within the bounded reads printed above"
+    return
+  fi
   if ! dump_page "ev/core-$label-home.xml"; then
     echo "    NOT MEASURED: the home page did not draw, so there was no state to leave it in"; return
   fi

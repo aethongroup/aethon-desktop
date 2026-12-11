@@ -114,10 +114,16 @@ def main():
     page_lang = (data.get('lang') or '').split('-')[0].lower()
     print('page lang=%s title=%r chrome strings read=%d' % (page_lang or 'none', data.get('title', ''), len(chrome)))
 
+    # The document's lang attribute is not the switch. Run 48775637939: the control was pressed by the
+    # page's own code, Latin text nodes went 2 to 413, and this refusal fired because the page still
+    # declared lang=ar - so a row that could see the chrome turn English reported that it had nothing to
+    # judge. A stale lang attribute is a real defect, but it is a different one from "the chrome is still
+    # Arabic", and folding the two together left neither question answered. It is named here and the
+    # chrome below is judged on its own evidence.
     if page_lang and a.lang and page_lang != a.lang:
-        print('COULD-NOT-RUN: the page reports lang=%s, so it is not in %s mode and this row has nothing to judge'
-              % (page_lang, a.lang))
-        return 3
+        print('FINDING: the page reports lang=%s while its chrome reads %s - the switch changed the text but'
+              ' not the document language. That is an accessibility defect in the page, not a verdict on the'
+              ' chrome strings this row judges below.' % (page_lang, a.lang))
     if not chrome:
         print('COULD-NOT-RUN: no chrome strings were read at all, so "no Arabic in the chrome" would be')
         print('  a statement about an empty set. An empty page is not a clean page.')
