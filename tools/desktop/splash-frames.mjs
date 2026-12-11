@@ -102,8 +102,22 @@ function classify(img, bg) {
   const dominant = domCount / total;
   const domColour = domKey.split(',').map(Number);
   const domIsBg = dist(domColour, bg) <= TOL;
-  // The desktop is only a desktop when it is the majority and is not the product's own surface.
-  const desktop = (!domIsBg && dominant > 0.5) ? domColour : null;
+  // Is the product's own surface anywhere in this frame at all?
+  const bgSamples = samples.filter((s) => dist(s.c, bg) <= TOL).length;
+  const bgPresent = bgSamples / total >= BLANK_FLOOR;
+  // The desktop is only a desktop when it is the majority, it is not the product's own surface, and the
+  // product's surface is somewhere else in the frame. Without that last condition a window drawn in the
+  // wrong colour - the white rectangle on a dark product that cost three runs - is taken as the desktop
+  // itself, and everything around it is then read as a page (run 48766962465, LUCID light, frame 43: a
+  // #f6f5f4 window on a #f4efe8 product was reported as the page arriving).
+  // An empty X display is black, and black is not a window: it is the absence of one.
+  const domIsDark = domColour.every((v) => v < 24);
+  const desktop = (!domIsBg && dominant > 0.5 && (bgPresent || domIsDark)) ? domColour : null;
+  if (!domIsBg && dominant > 0.5 && !bgPresent && !domIsDark) {
+    // A flat window in a colour that is neither the product's background nor a desktop with the product
+    // in it: the window is drawn wrong, and saying so is the whole point of the row.
+    return { kind: 'splash-wrong', frac: dominant, dominant, innerColour: domColour };
+  }
 
   // Without a desktop the whole frame is the window, so what counts as drawn is whatever differs from
   // the window's own flat colour - otherwise a window showing nothing but its background would measure
@@ -190,6 +204,14 @@ if (args.includes('--self-test')) {
         const inPanel = x >= W * 0.10 && x < W * 0.90 && y >= H * 0.16 && y < H * 0.84;
         const onBorder = inPanel && (x < W * 0.10 + 3 || x >= W * 0.90 - 3 || y < H * 0.16 + 3 || y >= H * 0.84 - 3);
         const c = onBorder ? [238, 242, 255] : bg;
+        put(o, c[0], c[1], c[2]);
+      }) },
+    // A window drawn in the wrong colour: the white rectangle on a dark product that cost three runs.
+    // It must never come back as a page.
+    { name: 'window drawn in the wrong colour', want: 'splash-wrong',
+      img: frame((x, y, put, o) => {
+        const inWin = x >= 0 && x < W && y >= 40 && y < 40 + 820;
+        const c = inWin ? [246, 245, 244] : [0, 0, 0];
         put(o, c[0], c[1], c[2]);
       }) },
     // The splash on an empty display: a 360x240 window of the product's background with the mark on it,
