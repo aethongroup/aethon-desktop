@@ -43,7 +43,9 @@ judge() { # app pkg expect
   [ -n "$id" ] || { echo "COULD NOT MEASURE: the bundle's Info.plist carries no CFBundleIdentifier, so nothing was compared"; return 3; }
   want="$expect"
   if [ -z "$want" ] && [ -n "$pkg" ]; then
-    want=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('build',{}).get('appId',''))" "$pkg" 2>/dev/null)
+    command -v python3 >/dev/null 2>&1 || { echo "COULD NOT MEASURE: python3 is not on this machine, so the package's declared appId was not read and the bundle's identity was not compared"; return 3; }
+    want=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('build',{}).get('appId',''))" "$pkg") \
+      || { echo "COULD NOT MEASURE: $pkg could not be read for build.appId, so the bundle's identity was not compared"; return 3; }
   fi
   echo "bundle identifier: $id; executable: $exe; expected: ${want:-<not given>}"
   case "$id" in
