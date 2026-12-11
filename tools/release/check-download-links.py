@@ -39,6 +39,10 @@ DL_RULE = re.compile(r'^/dl/([^/]+)/([^/]+)$')
 # naming difference rather than a drift. The alias lives here because this is the file that has to
 # speak both names.
 OS_ALIAS = {'mac-arm64': 'mac', 'mac-x64': 'mac-intel', 'macos': 'mac', 'osx': 'mac', 'win': 'windows', 'win64': 'windows'}
+# The platform names the Worker answers. A name outside this set is not a disagreement to be read as
+# "the Worker says no" - it is this check not knowing the name, and it says so, because an alias table
+# that silently absorbs whatever it is given is how the next product's mac build gets called broken.
+KNOWN_OS = {'windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android', 'web'}
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -117,6 +121,10 @@ def main():
                 os_name = OS_ALIAS.get(d.group(2), d.group(2))
                 wurl = '%s/version/%s/%s' % (WORKER, d.group(1), os_name)
                 status, answer = ask_json(wurl)
+            asked_os = wurl.rsplit('/', 1)[-1]
+            if asked_os not in KNOWN_OS:
+                bad.append((src, dst, "this check does not know the platform '%s', so it asked the Worker for a name it does not answer - add it to OS_ALIAS rather than reading the 404 as drift" % asked_os))
+                continue
             if answer and shape(answer) == shape(dst):
                 allowed.append((src, dst, wurl, status))
             else:
