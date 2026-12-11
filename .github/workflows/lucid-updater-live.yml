@@ -85,7 +85,7 @@ jobs:
             exit 1
           fi
           echo "== case 1: the published build must be offered nothing"
-          LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.current }}" xvfb-run -a ./work/node_modules/.bin/electron work/qa/updater-e2e.js > /tmp/case1.log 2>&1 || true
+          LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.current }}" ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a ./work/node_modules/.bin/electron --no-sandbox work/qa/updater-e2e.js > /tmp/case1.log 2>&1 || true
           grep -E "app version under test|live route offers" /tmp/case1.log | head -3 || echo "no version or route lines in case1.log"
           # The harness is written for the older-build case, so it exits non-zero here by design.
           # The launch-check line is what this case reads, and it must say exactly "current":
@@ -93,10 +93,15 @@ jobs:
           S1=$(grep -oE "status=[a-z]+" /tmp/case1.log | head -1)
           V1=$(grep -oE "route version=[0-9.]+" /tmp/case1.log | head -1)
           echo "case1 $S1 $V1"
-          if [ "$S1" != "status=current" ]; then echo "FAIL: ${{ inputs.current }} did not report current against its own route ($S1)"; exit 1; fi
+          if [ "$S1" != "status=current" ]; then
+            echo "FAIL: ${{ inputs.current }} did not report current against its own route ($S1)"
+            echo "      the harness's own log, so a failure to start is not read as a wrong answer:"
+            tail -8 /tmp/case1.log
+            exit 1
+          fi
           echo "== case 2: the older build must be offered ${{ inputs.current }}"
           set +e
-          LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.previous }}" xvfb-run -a ./work/node_modules/.bin/electron work/qa/updater-e2e.js > /tmp/case2.log 2>&1
+          LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.previous }}" ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a ./work/node_modules/.bin/electron --no-sandbox work/qa/updater-e2e.js > /tmp/case2.log 2>&1
           C2=$?
           set -e
           echo "case2 harness exit: $C2"
