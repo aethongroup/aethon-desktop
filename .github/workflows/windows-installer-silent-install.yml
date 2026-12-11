@@ -251,7 +251,11 @@ jobs:
               $named = @(Get-ChildItem $target -Filter '*.exe' -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
               Write-Host ("     named folder: {0} exe(s) in {1}" -f $named.Count, $target)
               if ($named.Count -gt 0) { Write-Host ("     " + ($named -join '; ')) }
-              $r = [pscustomobject]@{ exit = $r.exit; count = $named.Count; exes = ($named -join '; ') }
+              # Keep the identity fields. The first version replaced the record with one carrying only
+              # exit/count/exes, so every shape C row in silent-C.json arrived at the join with no product
+              # and no shape - the join then had nothing to put in the /D-ok columns, and the table showed
+              # that measurement as blank while the job's own log had it (run 48795397621).
+              $r = [pscustomobject]@{ product = $k; version = $t.version; sha = $t.sha; shape = $shape; exit = $r.exit; count = $named.Count; exes = ($named -join '; ') }
               Remove-Item $target -Recurse -Force -ErrorAction SilentlyContinue
             }
             if ($r.count -gt 0) { Write-Host ("     " + $r.exes) }
