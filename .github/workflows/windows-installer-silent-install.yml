@@ -290,4 +290,11 @@ jobs:
           if ($onlyD.Count -gt 0) { Write-Host ("only /D (a silent no-op unless the caller names a folder): " + (($onlyD | ForEach-Object { "$($_.product) $($_.version)" }) -join ', ')) }
           if ($onlyS.Count -gt 0) { Write-Host ("only /S (installs unattended, leaves nothing when a folder is named): " + (($onlyS | ForEach-Object { "$($_.product) $($_.version)" }) -join ', ')) }
           if ($neither.Count -gt 0) { throw ("these installers leave nothing either way, each measured on a machine that had never seen them: " + (($neither | ForEach-Object { "$($_.product) $($_.version)" }) -join ', ')) }
-          Write-Host "every measured installer installs when its folder is named"
+          # "only /S" is the finding this file was built to name, and the first clean-machine run
+          # (48776214245) produced four of them. It must fail the run: the closing line used to say
+          # "every measured installer installs when its folder is named" while four of them did not, which
+          # is the same defect as a label contradicted by the column beside it.
+          if ($onlyS.Count -gt 0) {
+            throw ("these installers install with /S alone and leave nothing when the caller names a folder: " + (($onlyS | ForEach-Object { "$($_.product) $($_.version)" }) -join ', '))
+          }
+          Write-Host "every measured installer installs both with /S alone and when its folder is named"
