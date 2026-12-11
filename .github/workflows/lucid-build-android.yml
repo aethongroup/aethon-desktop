@@ -399,6 +399,49 @@ jobs:
       # contents: write. The second reason stands on its own: reading a draft release asset needs a
       # contents write, and a read-scoped token 403s on it. The token below is the one that already
       # pushes commits to this repository. It is used only on the release steps, and never printed.
+      - name: The APK about to be attached is signed with the key his phone trusts
+        if: inputs.publish == 'true'
+        shell: bash
+        run: |
+          set -e
+          # "Signed" and "signed with the key his phone trusts" are different questions, and only PRISM
+          # asked the second one. A run with an empty keystore secret builds a debug-signed APK; before
+          # this step nothing refused it, so it could attach to a release and the release would look
+          # fine while installing over the published app on nobody's phone.
+          SIGNED="${{ steps.build.outputs.signed }}"
+          if [ "$SIGNED" != "release" ]; then
+            echo "FAIL: this build is signed=$SIGNED, and a debug-signed APK cannot install over the published one."
+            echo "      Android refuses it as an update: the signature is the identity, and a different key is a different app."
+            echo "      Set LUCID_KEYSTORE_BASE64 (with KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) and rebuild. Nothing was attached."
+            exit 1
+          fi
+          APK=$(ls "$GITHUB_WORKSPACE"/*.apk | head -1)
+          # The build-tools directory holds several versions, so the binary is picked the way aapt2 is:
+          # newest first, one path. A bare glob hands apksigner extra arguments and it answers
+          # "Unsupported command", which reads like a bad signature when it is a bad call.
+          ASIGN=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)
+          if [ -z "$ASIGN" ] || [ ! -x "$ASIGN" ]; then
+            echo "COULD-NOT-RUN: no apksigner under $ANDROID_HOME/build-tools, so the signature was not read."
+            echo "               A publish that cannot read the signature must not claim it has one."
+            exit 3
+          fi
+          "$ASIGN" verify --print-certs "$APK" > /tmp/lucid-certs.txt 2>&1 || true
+          cat /tmp/lucid-certs.txt
+          # The digest read off lucid-android-v1.10.12, the certificate on his phone today.
+          WANT=e3ff8677e91b091af53be524363734a8daee037bd37e25e4d58c2935ad05245f
+          GOT=$(grep -i 'certificate SHA-256 digest' /tmp/lucid-certs.txt | head -1 | sed 's/.*digest:[[:space:]]*//' | tr -d ':\r' | tr 'A-F' 'a-f')
+          if [ -z "$GOT" ]; then
+            echo "FAIL: apksigner printed no certificate digest, so nothing was compared."
+            exit 1
+          fi
+          if [ "$GOT" != "$WANT" ]; then
+            echo "FAIL: the APK is signed with a key his phone does not trust, so it installs nowhere."
+            echo "      expected: $WANT  (read off lucid-android-v1.10.12)"
+            echo "      this APK: $GOT"
+            exit 1
+          fi
+          echo "signature ok: $GOT, the certificate on his phone"
+
       - name: Attach the APK to the release as a draft
         if: steps.build.outputs.signed == 'release' && inputs.publish == 'true'
         shell: bash
