@@ -95,14 +95,6 @@ jobs:
   assemble-windows:
     runs-on: windows-2022
     timeout-minutes: 15
-    env:
-      # One directory both shells agree on. Git Bash's /tmp is %TEMP%, while a Windows python reading
-      # '/tmp/x' means C:\tmp\x - so the mkdir and the write landed in two different places and the
-      # write is what raised. That is how this job failed six runs in a row between 12:49Z and 13:22Z
-      # on 2026-12-11, while the ubuntu job in the same workflow passed. $RUNNER_TEMP is the directory
-      # the runner guarantees, and it follows the image; mkdir-ing C:\tmp would work only until the
-      # image changed, which is the fix that comes back.
-      FXW: ${{ runner.temp }}/fx
     steps:
       - uses: actions/checkout@v4
         with:
@@ -113,8 +105,16 @@ jobs:
         shell: bash
         run: |
           set -e
-          # FX is the posix view for bash's own file operations; FXW is the windows path handed to the
-          # windows python and to node. Both point at the same directory.
+          # One directory both shells agree on. Git Bash's /tmp is %TEMP%, while a Windows python
+          # reading '/tmp/x' means C:\tmp\x - so the mkdir and the write landed in two different
+          # places and the write is what raised: six runs in a row, 12:49Z to 13:22Z on 2026-12-11,
+          # while the ubuntu job in this same workflow passed. RUNNER_TEMP is the directory the runner
+          # guarantees and it follows the image; mkdir-ing C:\tmp would work only until the image
+          # changed. FXW is the windows path for python and node, FX the posix view for bash, and
+          # FXW is exported because python reads it from the environment rather than from a spliced
+          # string - a windows path pasted into Python source turns \t and \a into escapes.
+          FXW="${RUNNER_TEMP}/fx"
+          export FXW
           FX=$(cygpath -u "$FXW")
           mkdir -p "$FX/renderer"
           printf '<html><head><meta name="build" content="fixture-web-v1"></head><body>fixture</body></html>' \
@@ -162,6 +162,8 @@ jobs:
         # reason this job is on windows-2022 and not on the runner above.
         run: |
           set -e
+          FXW="${RUNNER_TEMP}/fx"
+          export FXW
           FX=$(cygpath -u "$FXW")
           rm -rf "$FX/planted-shell" "$FXW/planted-app"
           mkdir -p "$FX/planted-shell"
