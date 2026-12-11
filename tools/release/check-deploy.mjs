@@ -91,17 +91,36 @@ if (opt.selfTest) {
   writeFileSync(ok, '<!doctype html><title>x</title>' + '<!-- pad -->'.repeat(200));
   writeFileSync(empty404, '');
   writeFileSync(small404, '<!doctype html><title>404</title>' + '<!-- pad -->'.repeat(60));
-  const quiet = console.error; console.error = () => {};
+  // The refusals are captured rather than silenced: the sentence a refusal prints carries the byte count
+  // the check read, and that count is the only evidence in the whole script that the file was read at all.
+  // "refused=1" says a rule fired; "REFUSED ... is 15 bytes" says the rule fired on these bytes.
+  const quietErr = console.error, quietOut = console.log;
+  const said = [];
+  console.error = (m) => said.push(String(m));
+  console.log = (m) => said.push(String(m));
   const rTiny = floorCheck([tiny]);
   const rOk = floorCheck([ok]);
   const rEmpty404 = nonEmptyCheck([empty404]);
   const rSmall404 = nonEmptyCheck([small404]);
-  console.error = quiet;
+  console.error = quietErr; console.log = quietOut;
+  const tinySaid = said.find((l) => l.includes('tiny.html')) || '';
+  const okSaid = said.find((l) => l.includes('ok.html')) || '';
+  const tinyBytes = statSync(tiny).size, okBytes = statSync(ok).size;
+  // The accepted page is the file read: the size in its line is the size on disk, not a constant and not
+  // the floor it was measured against. Then the same path, rewritten larger, is accepted - so the check
+  // reads the file each time rather than remembering a verdict about a name.
+  writeFileSync(tiny, '<!doctype html><title>grown</title>' + '<!-- pad -->'.repeat(200));
+  const quietErr2 = console.error, quietOut2 = console.log;
+  console.error = () => {}; console.log = () => {};
+  const rGrown = floorCheck([tiny]);
+  console.error = quietErr2; console.log = quietOut2;
   rmSync(dir, { recursive: true, force: true });
-  const okAll = rTiny === 1 && rOk === 0 && rEmpty404 === 1 && rSmall404 === 0;
+  const okAll = rTiny === 1 && rOk === 0 && rEmpty404 === 1 && rSmall404 === 0
+    && tinySaid.includes(`is ${tinyBytes} bytes`) && okSaid.includes(` ${okBytes} bytes ok`)
+    && rGrown === 0;
   console.log(okAll
-    ? 'check-deploy: self-test ok - a 15-byte entry page was refused and a 2,215-byte one was not, an empty 404 was refused and a 798-byte 404 was not, so the floor reads the file it was given and the non-entry rule reads only emptiness'
-    : `check-deploy: SELF-TEST FAILED - tiny refused=${rTiny} (want 1), ok refused=${rOk} (want 0), empty 404 refused=${rEmpty404} (want 1), 798-byte 404 refused=${rSmall404} (want 0)`);
+    ? 'check-deploy: self-test ok - a 15-byte entry page was refused and a 2,215-byte one was not, an empty 404 was refused and a 798-byte 404 was not, the byte count each line reports is the size on disk, and the same path rewritten larger is accepted, so the floor reads the file it was given and the non-entry rule reads only emptiness'
+    : `check-deploy: SELF-TEST FAILED - tiny refused=${rTiny} (want 1), ok refused=${rOk} (want 0), empty 404 refused=${rEmpty404} (want 1), 798-byte 404 refused=${rSmall404} (want 0), tiny line '${tinySaid}' should name ${tinyBytes} bytes, ok line '${okSaid}' should name ${okBytes} bytes, rewritten tiny refused=${rGrown} (want 0)`);
   process.exit(okAll ? 0 : 1);
 }
 
