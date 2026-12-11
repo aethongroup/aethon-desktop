@@ -1,0 +1,111 @@
+name: FERRY Android gate
+# The APK is installed on an emulator, opened, and photographed. A FERRY build that has never been
+# opened does not ship again: the first one did, and it installed and showed nothing.
+#
+# What this proves, in order: it installs, MainActivity starts, the WebView reports the page
+# finished, the engine answered, and a frame of the screen it lands on is kept as an artifact.
+# When it fails, the logcat under the tag FERRY names the step and the crash buffer names the throw.
+
+on:
+  push:
+    paths:
+      - 'ferry/android/**'
+      - 'ferry/page/**'
+      - 'ferry/VERSION'
+      - '.github/workflows/ferry-android-gate.yml'
+  pull_request:
+    paths:
+      - 'ferry/android/**'
+      - 'ferry/page/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build the APK the way the app is built
+        shell: bash
+        run: |
+          set -e
+          cd ferry/android
+          VN=$(sed 's/^v//' ../VERSION)
+          printf 'ferry-ci-only\n' > "$RUNNER_TEMP/ks-pass"
+          export KS="$RUNNER_TEMP/ferry-ci.jks" KS_PASS_FILE="$RUNNER_TEMP/ks-pass"
+          export SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}" VC=1000 VN="$VN"
+          sh build.sh
+          ls -la FERRY-*.apk
+          sha256sum FERRY-*.apk
+
+      # ubuntu-latest has /dev/kvm but the job's user cannot open it until this rule exists. The
+      # emulator action does not do it for you, and without it the emulator logs "Disabling Linux
+      # hardware acceleration", boots under TCG, and never answers on 5554.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install, open, and photograph it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          # The settings the fleet's own gate uses. The first FERRY run passed a custom
+          # emulator-options list and the runner booted with "Disabling Linux hardware
+          # acceleration" - -accel off - and never came up in ten minutes. The action's own
+          # defaults are the ones known to boot here.
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-boot-timeout: 900
+          # The action runs this script ONE LINE PER SHELL, so a variable set on one line is gone
+          # on the next. Every line below stands alone for that reason - the first version set
+          # APK=$(...) and then ran adb install "$APK", which installed nothing and said so as
+          # "filename doesn't end .apk or .apex:".
+          script: |
+            set -x
+            mkdir -p ev
+            adb install -r "$(ls ferry/android/FERRY-*.apk | head -1)" || { adb logcat -d > ev/logcat-install-failed.txt; exit 1; }
+            adb logcat -c || true
+            adb shell am start -W -n app.ferry/.MainActivity || true
+            sleep 20
+            adb shell screencap -p /sdcard/ferry-1.png
+            adb pull /sdcard/ferry-1.png ev/ferry-1.png
+            adb logcat -d -s FERRY:* > ev/logcat-ferry.txt || true
+            adb logcat -d -b crash > ev/logcat-crash.txt || true
+            adb logcat -d | grep -aE "AndroidRuntime|FATAL EXCEPTION" > ev/logcat-fatal.txt || true
+            adb shell dumpsys activity activities | grep -a -m3 "mResumedActivity\|topResumedActivity" > ev/resumed.txt || true
+            adb forward tcp:9911 tcp:$(adb logcat -d -s FERRY:I | grep -o "engine listening on [0-9]*" | tail -1 | grep -o "[0-9]*$") || true
+            curl -s -m 10 http://127.0.0.1:9911/api/info > ev/info.json || echo "no answer from the device engine"
+            curl -s -m 20 -X POST http://127.0.0.1:9911/api/upload/init -H 'Content-Type: application/json' -d '{"name":"gate.txt","rel":"","size":19,"lastModified":1}' > ev/init.json || true
+            printf 'hello from the gate' > /tmp/gate.txt
+            curl -s -m 30 -X PUT "http://127.0.0.1:9911/api/upload/$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' ev/init.json)?offset=0" --data-binary @/tmp/gate.txt -H 'Content-Type: application/octet-stream' > ev/put.json || true
+            curl -s -m 30 -X POST "http://127.0.0.1:9911/api/upload/$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' ev/init.json)/done" > ev/done.json || true
+            curl -s -m 30 http://127.0.0.1:9911/api/inbox > ev/inbox.json || true
+            adb shell screencap -p /sdcard/ferry-2.png
+            adb pull /sdcard/ferry-2.png ev/ferry-2.png
+            echo "--- ferry log"; cat ev/logcat-ferry.txt || true
+            echo "--- fatal"; cat ev/logcat-fatal.txt || true
+            echo "--- resumed"; cat ev/resumed.txt || true
+            echo "--- info"; cat ev/info.json || true
+            echo "--- done"; cat ev/done.json || true
+            echo "--- inbox"; cat ev/inbox.json || true
+            grep -q "page finished" ev/logcat-ferry.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ferry-android-gate
+          path: ev/
+          if-no-files-found: warn

@@ -114,6 +114,13 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onReceivedHttpError(WebView v, WebResourceRequest r, android.webkit.WebResourceResponse e) {
+                if (r != null && r.isForMainFrame()) {
+                    android.util.Log.e("FERRY", "page http error: " + e.getStatusCode() + " for " + r.getUrl());
+                }
+            }
+
+            @Override
             public void onPageFinished(WebView v, String url) {
                 android.util.Log.i("FERRY", "page finished: " + url);
                 hideSplash();

@@ -280,7 +280,7 @@ public final class FerryEngine {
             File base = inbox ? inboxDir : shareDir;
             File f = new File(base, rel);
             if (!isInside(base, f) || !f.isFile()) { json(out, 404, "{\"error\":\"not found\"}"); return; }
-            sendFile(out, method, f, h);
+            sendFile(out, method, f, h, true);
             return;
         }
 
@@ -288,7 +288,7 @@ public final class FerryEngine {
             String rel = path.equals("/") ? "index.html" : safeRel(path.substring(1));
             if (rel != null) {
                 File f = new File(pageDir, rel);
-                if (isInside(pageDir, f) && f.isFile()) { sendFile(out, method, f, h); return; }
+                if (isInside(pageDir, f) && f.isFile()) { sendFile(out, method, f, h, false); return; }
             }
         }
         json(out, 404, "{\"error\":\"not found\"}");
@@ -332,7 +332,7 @@ public final class FerryEngine {
         }
     }
 
-    private void sendFile(OutputStream out, String method, File f, Map<String, String> h) throws IOException {
+    private void sendFile(OutputStream out, String method, File f, Map<String, String> h, boolean download) throws IOException {
         long size = f.length();
         String etag = "\"" + Long.toHexString(size) + "-" + Long.toHexString(f.lastModified()) + "\"";
         String inm = h.get("if-none-match");
@@ -374,7 +374,12 @@ public final class FerryEngine {
         hs.add(new String[]{"ETag", etag});
         hs.add(new String[]{"Cache-Control", "no-cache"});
         hs.add(new String[]{"Last-Modified", httpDate(f.lastModified())});
-        hs.add(new String[]{"Content-Disposition", "attachment; filename=\"" + f.getName().replace("\"", "_") + "\"; filename*=UTF-8''" + urlEncode(f.getName())});
+        // Only a file the person is taking OFF the device gets Content-Disposition: attachment.
+        // The page's own files must render: with attachment on index.html a WebView downloads the
+        // page instead of drawing it, so the app sat on its splash with no error to show for it.
+        if (download) {
+            hs.add(new String[]{"Content-Disposition", "attachment; filename=\"" + f.getName().replace("\"", "_") + "\"; filename*=UTF-8''" + urlEncode(f.getName())});
+        }
         for (Map.Entry<String, String> e : extra.entrySet()) hs.add(new String[]{e.getKey(), e.getValue()});
         writeHead(out, code, code == 206 ? "Partial Content" : "OK", hs.toArray(new String[0][]), length);
         if (method.equals("HEAD")) return;
