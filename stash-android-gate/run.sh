@@ -1286,6 +1286,7 @@ PY
         # like a sheet the share had opened. When it cannot be read the delta is not judged at all, and
         # the row rests on the exact URL it sent, which needs no baseline.
         OPEN_BEFORE_SHARE=$(sheetlog | grep -c 'sheet open' || true)
+        # defaulted-input-ok: unset and empty both land in the unread arm below, which judges nothing
         case "${OPEN_BEFORE_SHARE:-}" in
           ''|*[!0-9]*) OPEN_BEFORE_SHARE_UNREAD=1; OPEN_BEFORE_SHARE="" ;;
           *) OPEN_BEFORE_SHARE_UNREAD=0 ;;
@@ -1298,7 +1299,7 @@ PY
           if sheetlog | grep -Fq "sheet open: $SECOND_URL"; then SHARED=1; SHARED_HOW="a sheet-open line carrying that exact URL"; break; fi
 # no-fail: the delta it feeds is judged only when the baseline was read, and an unread count falls to the row's unreadable arm
           OPEN_NOW=$(sheetlog | grep -c 'sheet open' || true)
-          if [ "${OPEN_BEFORE_SHARE_UNREAD:-0}" = 0 ] && [ "${OPEN_NOW:-0}" -gt "$OPEN_BEFORE_SHARE" ]; then SHARED=1; SHARED_HOW="a new sheet-open line, whose URL is not the one the gate sent"; break; fi
+          if [ "$OPEN_BEFORE_SHARE_UNREAD" = 0 ] && [ "${OPEN_NOW:-0}" -gt "$OPEN_BEFORE_SHARE" ]; then SHARED=1; SHARED_HOW="a new sheet-open line, whose URL is not the one the gate sent"; break; fi
         done
         # The app's own lines for this window, with their timestamps. For four builds "the sheet did not
         # open" and "the gate did not see it open" were the same line here, because the harness asked one
@@ -1713,6 +1714,7 @@ else
     MERGE_OPEN=''; MERGE_HOW=''
     # Same three states as the share path above: an unread baseline must not become 0.
     OPEN_BEFORE_MERGE=$(sheetlog | grep -c 'sheet open' || true)
+    # defaulted-input-ok: unset and empty both land in the unread arm below, which judges nothing
     case "${OPEN_BEFORE_MERGE:-}" in
       ''|*[!0-9]*) OPEN_BEFORE_MERGE_UNREAD=1; OPEN_BEFORE_MERGE="" ;;
       *) OPEN_BEFORE_MERGE_UNREAD=0 ;;
@@ -1722,7 +1724,7 @@ else
       if sheetlog | grep -Fq "sheet open: $MERGE_URL"; then MERGE_OPEN=1; MERGE_HOW="a sheet-open line carrying the fixture URL"; break; fi
 # no-fail: the delta it feeds is judged only when the baseline was read, and an unread count falls to the row's unmeasured arm
       OPEN_NOW_MERGE=$(sheetlog | grep -c 'sheet open' || true)
-      if [ "${OPEN_BEFORE_MERGE_UNREAD:-0}" = 0 ] && [ "${OPEN_NOW_MERGE:-0}" -gt "$OPEN_BEFORE_MERGE" ]; then MERGE_OPEN=1; MERGE_HOW="a new sheet-open line, whose URL is not the fixture's"; break; fi
+      if [ "$OPEN_BEFORE_MERGE_UNREAD" = 0 ] && [ "${OPEN_NOW_MERGE:-0}" -gt "$OPEN_BEFORE_MERGE" ]; then MERGE_OPEN=1; MERGE_HOW="a new sheet-open line, whose URL is not the fixture's"; break; fi
     done
     if [ -z "$MERGE_OPEN" ]; then
       # The app's own lines for this window, with timestamps. The share path reported "opened no sheet"

@@ -1889,7 +1889,7 @@ if grep -q 'Traceback (most recent call last)' /tmp/second-strip.txt 2>/dev/null
   echo "COULD-NOT-MEASURE: the strip judge crashed on this strip's frames (traceback above), so nothing here is a finding about the app"
   SECOND_VERDICT=3
 fi
-if [ "${SECOND_CAP_RC:-0}" != 0 ]; then
+if [ "$SECOND_CAP_RC" != 0 ]; then
   echo "COULD-NOT-RUN: the second launch's capture did not run (exit $SECOND_CAP_RC), so the frames it would have judged are the first launch's; this strip is not a verdict about the second launch"
   SECOND_VERDICT=3
 fi
@@ -2498,6 +2498,7 @@ echo "cutout reserved at the top: ${CT:-unread}px, reserved at the bottom: ${PB:
 # could not be opened, came out as "0 px reserved", which reads exactly like a launch where the app
 # reserved nothing. Unread and zero are different facts and this says which one it has.
 if [ -z "${CT:-}" ] || [ -z "${PB:-}" ]; then
+  # defaulted-input-ok: the -z test above decides this row; the default only names an empty read in the message
   row COULD-NOT-MEASURE "$(inp "insets line:refused")" "the safe area: this launch's log carried no insets line (top='${CT:-nothing}', bottom='${PB:-nothing}'), so whether the window reserves the emulated notch and the gesture bar was not measured. The crops are kept in ev/"
 elif [ "$CT" -gt 0 ] 2>/dev/null; then
   row PASS "$(inp "insets line:read")" "a ${CT}px notch is emulated and the window reserves it above the page, and the gesture bar area is reserved below it (${PB}px)"
