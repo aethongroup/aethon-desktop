@@ -64,12 +64,36 @@ function shortLabel(input, out) {
 }
 /* ---- end of the copied comparison ---- */
 
+/* Placeholders are the part of a string that is not language: {v1}, {n}, {0}, %s, %d, %1$s. A translation
+   may move them and may reorder the sentence around them, but it may not drop one, rename one, or add one,
+   because whatever fills them reads the name, not the sentence. This is the defect no coverage count can
+   see: the key is present, the value is not English, and the string is broken at runtime. So a cell whose
+   placeholder set changed is not proven, whatever its back-translation says, and it is reported as a drift
+   with its own reason so the record says which kind of refusal it was. */
+export function placeholders(text) {
+  const s = String(text == null ? '' : text);
+  const out = [];
+  for (const m of s.matchAll(/\{\{\s*([A-Za-z0-9_.]+)\s*\}\}|\{\s*([A-Za-z0-9_.]+)\s*\}|%(\d+\$)?[sdif]/g)) {
+    out.push((m[1] || m[2] || m[0]).trim());
+  }
+  return out.sort();
+}
+export function placeholdersKept(source, out) {
+  const a = placeholders(source), b = placeholders(out);
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
 /* One cell's verdict, from the answer and its back-translation. A rejection is checked before anything
    else, because that is the bug the first run had. */
 export function verdict(source, target, answer, back) {
   if (answer && answer.rejected) return { state: 'refused', why: answer.rejected, message: answer.message || '' };
   if (answer && (answer.out == null || String(answer.out).trim() === '')) return { state: 'refused', why: 'empty', message: answer.message || '' };
   const out = String(answer.out);
+  /* Before the sense check and before the short-label skip: a two-word source with a placeholder is exactly
+     the shape shortLabel lets through, and it is the shape a dropped placeholder hides in. */
+  if (!placeholdersKept(source, out)) {
+    return { state: 'drift', why: 'placeholder', out, placeholders: { source: placeholders(source), answer: placeholders(out) } };
+  }
   if (shortLabel(source, out)) return { state: 'skipped', why: 'short-label', out };
   if (!needsBackcheck(source)) return { state: 'skipped', why: 'too-short-to-backcheck', out };
   const b = back && back.out != null ? String(back.out) : '';
@@ -144,12 +168,24 @@ function selftest() {
   /* an empty answer is a refusal even when the route calls it a result */
   ok(verdict('Amount due', 'ja', { out: '   ' }, null).state === 'refused', 'an empty answer must classify as refused');
   /* the comparison itself: the worker's near() must not prove unrelated words */
+  /* Placeholders: a renamed one, a dropped one and an added one are broken strings, and the back-translation
+     can look perfect in every case because the placeholder is not language. Each case also has its
+     known-right twin, so the rule cannot pass by refusing everything. */
+  ok(placeholdersKept('Battery is {v1}.', 'Batterie ist {v1}.'), 'a placeholder kept in place must pass');
+  ok(!placeholdersKept('Battery is {v1}.', 'Batterie: {v2}.'), 'a renamed placeholder must not pass');
+  ok(!placeholdersKept('Battery is {v1}.', 'Batterie.'), 'a dropped placeholder must not pass');
+  ok(!placeholdersKept('Battery is {v1}.', 'Batterie {v1} {v2}.'), 'an added placeholder must not pass');
+  const renamed = verdict('Battery is {v1}.', 'de', { out: 'Batterie: {v2}.' }, { out: 'Battery is {v2}.' });
+  ok(renamed.state === 'drift' && renamed.why === 'placeholder', 'a renamed placeholder must be a drift with its own reason');
+  const keptPh = verdict('Calls left today: {n}', 'ja', { out: '本日の残り通話回数: {n}' }, { out: 'Calls left today: {n}' });
+  ok(keptPh.state === 'proven', 'a kept placeholder must still be proven');
+  ok(verdict('Photo {n}', 'ja', { out: '写真 {n}' }, null).state !== 'proven', 'a short label with a placeholder is never proven on the label rule');
   ok(!near('payment', 'payslip'), 'near() must not match unrelated words that share a prefix by accident of length');
   ok(senseKept('Total amount due', 'Total amount due'), 'an identical back-translation must keep sense');
   if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); return 1; }
   console.log('self-test passed: a faithful round trip is proven, a lost half is drift, a refusal is refused and never drift, '
     + 'a short label and a one-word source are skips rather than proofs, an empty answer is a refusal, and the comparison '
-    + 'does not prove an unrelated word');
+    + 'does not prove an unrelated word, and a placeholder that is renamed, dropped or added is a drift with its own reason');
   return 0;
 }
 
