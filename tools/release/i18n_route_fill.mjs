@@ -3,7 +3,7 @@ import { spawnSync } from 'child_process';
 import { check as fragmentCheck } from './i18n_fragment_lint.mjs';
 import { resolveRoute } from './i18n_route.mjs';
 import { verdict as proofVerdict } from './i18n_roundtrip_prover.mjs';
-import { spend, LEDGER } from './ai-spend.mjs';
+import { spend, LEDGER, LEDGER_IS_FLEET } from './ai-spend.mjs';
 const codes = "as dv eo eu haw ku ky la mi mt ny rw sm sn te tg tk ug".split(' ');
 const [,, name, dir, kind, budgetMin] = process.argv;
 // Usage: node i18n_route_fill.mjs <PRODUCT> <dir> <json|js> <budget-minutes>
@@ -109,10 +109,13 @@ const onlyKey = opt('key');
   } catch (e) { back = null; }
   if (!back || back.ts !== row.ts || back.route !== 'i18n-fill-preflight') {
     console.error('COULD-NOT-RUN: the spend ledger at ' + LEDGER + ' is not writable, so this fill would spend the account\'s shared allowance with no record of it');
-    console.error('  fix the path or its permissions, or set AI_SPEND_LEDGER; do not pass --no-spend-check to get past this');
+    console.error('  fix the path or its permissions, or set AI_SPEND_LEDGER to the fleet ledger:');
+    console.error('    AI_SPEND_LEDGER=<checkout of aethongroup/ai-spend>/ai-spend.jsonl');
+    console.error('  do not pass --no-spend-check to get past this');
     process.exit(3);
   }
 })();
+if (!LEDGER_IS_FLEET) console.error('WARNING: booking to ' + LEDGER + ', which is not the fleet ledger in aethongroup/ai-spend; set AI_SPEND_LEDGER or AI_SPEND_REPO before a real fill, or the row exists only on this machine');
 const provFile = opt('provenance');
 const prov = provFile ? JSON.parse(fs.readFileSync(provFile, 'utf8')) : null;
 if (provFile) console.log('provenance: ' + provFile);
