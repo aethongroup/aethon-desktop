@@ -94,21 +94,37 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          R=$(curl -sS -m 30 -X POST "$U/translate" -H 'content-type: application/json' \
-            --data '{"source":"en","target":"fr","strings":["Archive project"]}')
-          echo "translate: $R"
-          python3 - "$R" <<'PY'
+          R=$(curl -sS -m 30 -o /tmp/tr.json -w '%{http_code}' -X POST "$U/translate" -H 'content-type: application/json' \
+            --data '{"source":"en","target":"fr","strings":["Archive project"]}' || echo 000)
+          echo "translate: http $R $(cat /tmp/tr.json 2>/dev/null | head -c 400)"
+          python3 - "$R" /tmp/tr.json <<'PY'
           import json, sys
-          b = json.loads(sys.argv[1])
-          one = (b.get("results") or [{}])[0]
-          # Either an answer or the account's quota refusal is a pass: both prove the AI binding is
-          # intact and the request reached the model. A 400 or an exception is the deploy's fault.
-          if one.get("out"):
-              print("ok: the binding answered with a translation")
-          elif one.get("rejected") in ("account_quota", "model_error"):
-              print("ok: the binding answered with a quota refusal (%s), so the binding is intact" % one.get("rejected"))
+          status, path = sys.argv[1], sys.argv[2]
+          # A pass here means the request reached the model binding and came back with an answer from it.
+          # Exactly two answers prove that: a translation, or the account's own quota refusal. Everything
+          # else is the deploy's fault and must fail the readback, including a body that does not parse
+          # (a 500 page, a missing secret) and model_error - "invalid data for input" is the model being
+          # handed something it cannot use, which is what a broken binding or a bad model id looks like,
+          # and this step used to accept it as proof that the binding was intact.
+          try:
+              raw = open(path, encoding='utf-8', errors='replace').read()
+              b = json.loads(raw)
+          except Exception as e:
+              print("FAIL: the route did not answer with JSON (http %s): %s" % (status, e))
+              raise SystemExit(1)
+          if status != '200':
+              print("FAIL: the route answered http %s: %r" % (status, b))
+              raise SystemExit(1)
+          one = (b.get('results') or [{}])[0] if isinstance(b, dict) else {}
+          if one.get('out'):
+              print('ok: the binding answered with a translation')
+          elif one.get('rejected') == 'account_quota':
+              print('ok: the binding answered with the account quota refusal, so the binding is intact')
+          elif one.get('rejected') == 'model_error':
+              print('FAIL: the binding refused with model_error (%r), which is a model or input fault, not proof the binding works' % (one.get('message'),))
+              raise SystemExit(1)
           else:
-              print("FAIL: the request did not reach the model: %r" % (b,))
+              print('FAIL: the request did not reach the model: %r' % (b,))
               raise SystemExit(1)
           PY
 

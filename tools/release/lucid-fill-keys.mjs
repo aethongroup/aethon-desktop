@@ -19,7 +19,8 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const has = (k) => args.includes('--' + k);
 const DIR = opt('dir', 'lucid-web/i18n');
-const KEYS = JSON.parse(fs.readFileSync(opt('keys-file', '/tmp/keys.json'), 'utf8'));
+const REPAIR_EARLY = args.includes('--repair-names');
+const KEYS = REPAIR_EARLY ? [] : JSON.parse(fs.readFileSync(opt('keys-file', '/tmp/keys.json'), 'utf8'));
 const LIMIT = Number(opt('limit', '0')) || 0;
 /* Which locales this run may touch, and what code the route is asked for when it is not the pack's own.
    A pack code and a route code are different vocabularies: m2m100 has `tl` for fil-PH and `no` for
@@ -30,6 +31,7 @@ const ONLY = (opt('locales', '') || '').split(',').map(x => x.trim()).filter(Boo
 const CODE_MAP = Object.fromEntries((opt('code-map', '') || '').split(',').filter(Boolean)
   .map(pair => { const [from, to] = pair.split(':'); return [from.trim(), to.trim()]; }));
 const DRY = has('dry-run');
+const REPAIR = has('repair-names');
 const targetFor = (code) => CODE_MAP[code] || code.split('-')[0];
 /* Pack format. LUCID's packs are .js files wrapping a window.LUCIDTR object; PRISM's are plain JSON
    objects keyed by the English source string. --ext json reads and writes that shape instead, and the
@@ -56,6 +58,34 @@ const SCRIPTS = {
   si: /[\u0D80-\u0DFF]/, th: /[\u0E00-\u0E7F]/, lo: /[\u0E80-\u0EFF]/, my: /[\u1000-\u109F\uAA60-\uAA7F]/,
   km: /[\u1780-\u17FF]/, ja: /[\u3040-\u30FF\u4E00-\u9FFF]/, zh: /[\u4E00-\u9FFF]/, ko: /[\uAC00-\uD7AF\u1100-\u11FF]/,
 };
+
+/* The names a fill must never translate. Read from the repo's one list, the same file the sweep and
+   the worker's prompt are checked against, so a name protected in one place is protected everywhere. */
+const NAMES = (() => {
+  const f = 'tools/release/i18n-invariant-tokens.json';
+  if (!fs.existsSync(f)) return [];
+  const d = JSON.parse(fs.readFileSync(f, 'utf8'));
+  return [...(d.tokens || []), ...(d.product_names || [])].sort((a, b) => b.length - a.length);
+})();
+/* A value that dropped a name is not a translation of that string: it renamed the product on that
+   person's screen. 205 values in 71 LUCID packs came back that way on 2026-12-11 because this script
+   had no check for it and the m2m route has no prompt to carry the rule. */
+function lostName(src, out) {
+  for (const n of NAMES) {
+    const inSrc = new RegExp('(?<![\\p{L}])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}])', 'u').test(src);
+    if (inSrc && !String(out).includes(n)) return n;
+  }
+  return null;
+}
+/* Replace one entry's value in place. The packs are scripts with a header comment and a hand-kept
+   order, so re-serialising the object would rewrite every escape in the file and turn a one-cell
+   repair into a whole-file diff. */
+function replaceValue(src, key, value) {
+  const q = JSON.stringify(key).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp('(' + q + '\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"');
+  if (!re.test(src)) return null;
+  return src.replace(re, (_m, pre) => pre + JSON.stringify(value));
+}
 
 function parsePack(file) {
   const src = fs.readFileSync(file, 'utf8');
@@ -88,7 +118,13 @@ for (const f of files) {
   if (EXT === 'json' && code === 'en') continue;   // the reference pack, not a locale
   if (ONLY.length && !ONLY.includes(code)) continue;
   const p = EXT === 'json' ? parseJsonPack(path.join(DIR, f)) : parsePack(path.join(DIR, f));
-  const missing = KEYS.filter(k => !p.map.has(k));
+  /* --repair-names looks at what is already written: a key whose value lost a name has to be
+     re-translated, and only a value that comes back with the name intact may replace it. */
+  /* In repair mode the keys file is not the target list: the target is every value in the pack that
+     dropped an invariant name, whatever key carries it. */
+  const missing = REPAIR
+    ? [...p.map.keys()].filter(k => { const n = lostName(k, p.map.get(k)); return n && !String(p.map.get(k)).toLowerCase().includes(n.toLowerCase()); })
+    : KEYS.filter(k => !p.map.has(k));
   if (!missing.length) continue;
   const target = targetFor(code);
   if (DRY) { console.log('would  ' + code.padEnd(6) + 'target ' + target.padEnd(4) + ROUTE + '  ' + missing.length + ' key(s)  ' + missing.join(' | ').slice(0, 60)); continue; }
@@ -111,9 +147,17 @@ for (const f of files) {
     if (out === res.in) continue;
     const pat = SCRIPTS[code.split('-')[0]];
     if (pat && !pat.test(out)) continue;
+    const lost = lostName(res.in, out);
+    if (lost) { console.log('brand  ' + code.padEnd(6) + 'kept English: the reply dropped the name ' + JSON.stringify(lost)); continue; }
     got.set(res.in, out);
   }
   if (!got.size) { console.log('none ' + code + ' (worker returned ' + (j.translated || 0) + ' of ' + missing.length + ')'); continue; }
+  if (REPAIR) {
+    let src = p.src, wrote = 0;
+    for (const [k, v] of got) { const next = replaceValue(src, k, v); if (next) { src = next; wrote++; } }
+    if (wrote) { fs.writeFileSync(p.file, src); done += wrote; console.log('fix   ' + code.padEnd(6) + wrote + '/' + missing.length + '  ' + [...got.keys()].join(' | ').slice(0, 70)); }
+    continue;
+  }
   const at = p.src.slice(0, p.end).replace(/\s*$/, '');
   /* These packs end their last entry with a trailing comma, so a fixed ',\n' produced '",,"' and the
      whole file stopped parsing. Append only the comma that is missing. */
