@@ -3,7 +3,11 @@
 # measure what the running app actually gives the page. Every line below is a
 # reading from the device, not a claim about the source.
 set -uo pipefail
-: "${VERSION:?run.sh needs VERSION from the workflow; a default here would name a build nobody shipped}"
+# The window-classifier self-test below reads no device state and names no build, so it needs no
+# VERSION; every other path through this file does.
+if [ "${1:-}" != "--self-test-window" ]; then
+  : "${VERSION:?run.sh needs VERSION from the workflow; a default here would name a build nobody shipped}"
+fi
 
 # Every adb call is bounded. Before this, a device that went offline left `adb logcat -d` printing
 # "waiting for device" until the step's 35-minute timeout fired, so run 48251055667 read as a slow
@@ -66,6 +70,29 @@ hostmem() {
 
 mkdir -p ev
 PKG=dev.aethongroup.forge
+
+# Whether the window in front is this app's activity, read in one place because two readings depend on
+# it. On 2026-12-11 the gate printed "PASS: the page rendered on screen: 6 distinct text node(s), first:
+# text=\"Camera\"" while the launcher was on screen and its own line above said the app was not in
+# front: the text and frame readings did not ask which window they came from, so they passed on the home
+# screen. A reading of the screen is only a reading of the page when the page's window is the one in
+# front; otherwise it is NOT MEASURED, and it says which window it did read.
+window_is_app() {
+  case "$1" in
+    *"$PKG/$PKG.MainActivity"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+if [ "${1:-}" = "--self-test-window" ]; then
+  # Three cases, and the two that matter are the ones that must NOT be read as the app: the launcher,
+  # and an empty read (a dumpsys that answered nothing is not evidence of the app being in front).
+  fail=0
+  window_is_app "  mCurrentFocus=Window{69a7da3 u0 $PKG/$PKG.MainActivity}" || { echo "self-test FAIL: the app's own focused window was not recognised"; fail=1; }
+  window_is_app "  mCurrentFocus=Window{1a2b u0 com.android.launcher3/com.android.launcher3.Launcher}" && { echo "self-test FAIL: the launcher was read as the app"; fail=1; }
+  window_is_app "" && { echo "self-test FAIL: an empty reading was read as the app"; fail=1; }
+  [ "$fail" = 0 ] && echo "self-test: 3 cases - the app recognised, the launcher and an empty read not"
+  exit "$fail"
+fi
 FAILED=0
 hostmem "before the install"
 
@@ -124,10 +151,17 @@ for i in $(seq 1 15); do
 done
 echo "probe: $PROBE"
 
-if adb shell dumpsys window | grep -q "$PKG/$PKG.MainActivity"; then
+FOCUS=$(adb shell dumpsys window | grep -m1 "mCurrentFocus" || true)
+# The display's own state, because a screen that went to sleep puts the launcher on top and looks
+# exactly like an app that left: on 2026-12-11 the app was in front at 14:24:13 and the launcher's text
+# was on screen at 14:24:30, with nothing in the log between them. Wakefulness is what tells those apart.
+WAKE=$(adb shell dumpsys power 2>/dev/null | grep -m1 -i "mWakefulness=" || true)
+echo "--- window in front at the launch read: ${FOCUS:-unread}"
+echo "--- display: ${WAKE:-unread}"
+if window_is_app "$FOCUS"; then
   echo "PASS: the FORGE activity is the one in front"
 else
-  echo "FAIL: the FORGE activity is not in front"
+  echo "FAIL: the FORGE activity is not in front - the window in front was: ${FOCUS:-nothing readable}"
   FAILED=1
 fi
 
@@ -136,6 +170,11 @@ adb pull /sdcard/ui.xml ev/ui-at-launch.xml >/dev/null 2>&1 || true
 TEXTS=$(grep -o 'text="[^"]*"' ev/ui-at-launch.xml 2>/dev/null | grep -v 'text=""' | sort -u | head -10)
 echo "--- text on screen"
 echo "${TEXTS:-none}"
+# Which window those words came from. The dump is of the screen, not of the app, and the two are not the
+# same thing when the app has gone behind.
+FOCUS_TEXT=$(adb shell dumpsys window | grep -m1 "mCurrentFocus" || true)
+echo "--- window in front when the text was read: ${FOCUS_TEXT:-unread}"
+if window_is_app "$FOCUS_TEXT"; then APP_FRONT=1; else APP_FRONT=0; fi
 
 # The dump is not the screen. On this image uiautomator hands back one node with no text for a
 # WebView, so "no text nodes" says nothing about whether the page painted: on 9 Dec it reported a
@@ -177,7 +216,9 @@ if [ "$COLOURS" -lt 0 ] 2>/dev/null; then
   verdict "GATE: NOT RUN - the screenshot could not be read back ($COLOURS), so whether the page painted was never measured."
   exit 78
 fi
-if [ -z "$TEXTS" ]; then
+if [ "$APP_FRONT" = 0 ]; then
+  echo "NOT MEASURED: the screen was read, but the window in front was ${FOCUS_TEXT:-nothing readable}, not the app, so the text and the frame below are not readings of the page and neither is counted: text nodes read: $(printf '%s\n' "$TEXTS" | grep -c . || true), distinct colours in the frame: $COLOURS"
+elif [ -z "$TEXTS" ]; then
   echo "NOT MEASURED: the accessibility dump could not read inside the web view (no text nodes at all)"
   if [ "$COLOURS" -ge 200 ]; then
     if [ -n "$PROBE" ]; then
@@ -212,8 +253,16 @@ fi
 # The window is immersive, so the bars overlap the page: env() is the only thing
 # keeping content clear of them. If the probe never answered, the insets are
 # unmeasured, and the gate says so instead of passing on nothing.
-if [ -n "$PROBE" ]; then
+IW=$(printf '%s' "$PROBE" | sed -n 's/.* iw=\([0-9]*\).*/\1/p')
+IH=$(printf '%s' "$PROBE" | sed -n 's/.* ih=\([0-9]*\).*/\1/p')
+if [ -n "$PROBE" ] && [ "${IW:-0}" -gt 0 ] 2>/dev/null && [ "${IH:-0}" -gt 0 ] 2>/dev/null; then
   echo "PASS: insets and viewport read from the running page: $PROBE"
+elif [ -n "$PROBE" ]; then
+  # A page with no area is not a rendered page. On 2026-12-11 this line read "insets ... iw=0 ih=0" and
+  # the gate printed PASS over it, so the one number that said the web view had laid out to nothing was
+  # the number being called a pass.
+  echo "FAIL: the page answered the safe-area probe but reports a viewport of ${IW:-unread}x${IH:-unread}, so it has no area to paint in: $PROBE"
+  FAILED=1
 else
   # An unmeasured safe area is not a pass with a footnote: the gate's own summary line would say the
   # layout was checked when one of its readings never happened. (On 9 Dec the app had answered all along
