@@ -290,7 +290,7 @@ jobs:
           $d = "$env:RUNNER_TEMP\direct"
           $pl = Get-Item "$PWD\work\dist\IDENT-Payload.exe"
           Write-Host ("probe target: {0} bytes sha256 {1}" -f $pl.Length, (Get-FileHash $pl.FullName -Algorithm SHA256).Hash)
-          $p = Start-Process -FilePath "$PWD\work\dist\IDENT-Payload.exe" -ArgumentList "/S","/D=$d" -PassThru
+          $p = Start-Process -FilePath "$PWD\work\dist\IDENT-Payload.exe" -ArgumentList "/S","/D=`"$d`"" -PassThru
           if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "direct payload timed out" }
           Start-Sleep 3
           Write-Host "direct payload exit: $($p.ExitCode)"
@@ -497,7 +497,7 @@ jobs:
           $dir2 = "$env:RUNNER_TEMP\refuse2"
           Remove-Item $dir2 -Recurse -Force -ErrorAction SilentlyContinue
           Remove-Item "$env:TEMP\aethon-setup-log.txt" -ErrorAction SilentlyContinue
-          $p2 = Start-Process -FilePath (Resolve-Path $exe) -ArgumentList ('/S /D=' + $dir2) -PassThru
+          $p2 = Start-Process -FilePath (Resolve-Path $exe) -ArgumentList ('/S /D="' + $dir2 + '"') -PassThru
           if (-not $p2.WaitForExit(120000)) { $p2.Kill(); throw "the silent host never ended on a payload it cannot identify" }
           Write-Host ("silent refusal exit: {0}" -f $p2.ExitCode)
           if ($p2.ExitCode -ne 2) { throw "the silent host exited $($p2.ExitCode), not 2, on a payload it cannot identify" }
@@ -1069,7 +1069,7 @@ jobs:
           # an environment variable the silent path never reads, so "layout B: IDENT.exe missing in
           # D:\a\_temp\newB" (run 48698500498) was this line's own doing: the install went to
           # %LOCALAPPDATA%\Programs\IDENT and the check looked in the folder nobody installed into.
-          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -ArgumentList "/S","/D=$dirB" -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); Show-Hook $dirB; throw "layout B new setup timed out" }
+          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -ArgumentList "/S","/D=`"$dirB`"" -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); Show-Hook $dirB; throw "layout B new setup timed out" }
           if ($p.ExitCode -ne 0) { throw "layout B new setup exit code $($p.ExitCode)" }
           $bI = @(Entries "IDENT*"); $bS = @(Entries "Sentrix*")
           $bFolders = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "Sentrix" -or $_.Name -eq "IDENT" } | ForEach-Object { $_.Name })

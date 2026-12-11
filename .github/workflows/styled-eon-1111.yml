@@ -86,7 +86,7 @@ jobs:
         continue-on-error: true
         run: |
           $d = "$env:RUNNER_TEMP\direct"
-          $p = Start-Process -FilePath "$PWD\work\dist\EON-Payload.exe" -ArgumentList "/S","/D=$d" -PassThru -Wait
+          $p = Start-Process -FilePath "$PWD\work\dist\EON-Payload.exe" -ArgumentList "/S","/D=`"$d`"" -PassThru -Wait
           Write-Host "direct payload exit: $($p.ExitCode)"
           Get-ChildItem $d -ErrorAction SilentlyContinue | Select-Object -First 15 | ForEach-Object { Write-Host $_.Name }
           Get-ChildItem "$PWD\work\dist" | ForEach-Object { Write-Host "dist:" $_.Name $_.Length }

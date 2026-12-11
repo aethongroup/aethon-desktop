@@ -157,7 +157,7 @@ jobs:
         continue-on-error: true
         run: |
           $d = "$env:RUNNER_TEMP\direct"
-          $p = Start-Process -FilePath "$PWD\work\dist\FORGE-Payload.exe" -ArgumentList "/S","/D=$d" -PassThru -Wait
+          $p = Start-Process -FilePath "$PWD\work\dist\FORGE-Payload.exe" -ArgumentList "/S","/D=`"$d`"" -PassThru -Wait
           Write-Host "direct payload exit: $($p.ExitCode)"
           Get-ChildItem $d -ErrorAction SilentlyContinue | Select-Object -First 15 | ForEach-Object { Write-Host $_.Name }
           Get-ChildItem "$PWD\work\dist" | ForEach-Object { Write-Host "dist:" $_.Name $_.Length }
@@ -240,7 +240,7 @@ jobs:
         run: |
           $dir = "$env:RUNNER_TEMP\silent"
           Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
-          $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -ArgumentList "/S","/D=$dir" -PassThru
+          $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -ArgumentList "/S","/D=`"$dir`"" -PassThru
           if (-not $p.WaitForExit(240000)) { $p.Kill(); throw "silent install did not finish in 4 minutes: the host is waiting for a click" }
           Write-Host "silent install exit: $($p.ExitCode)"
           if ($p.ExitCode -ne 0) { throw "silent install exit $($p.ExitCode)" }
