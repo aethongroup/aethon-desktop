@@ -31,7 +31,13 @@ import org.json.JSONObject;
 final class Updater {
     private static final java.util.regex.Pattern RELEASE_ASSET = java.util.regex.Pattern.compile(
         "^https://(aethon-dl\\.aethongroup\\.workers\\.dev/gh/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/[^/]+" +
-        "|github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/releases/download/[A-Za-z0-9._-]+/[^/]+)$");
+        "|github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/releases/download/[A-Za-z0-9._-]+/[^/]+" +
+        // The product's own site, as an exact host and a single .apk at its root. The feed this app
+        // reads is served from that host and names a file there, so the installed builds were told
+        // "pointer names no published build" about a real, byte-identical build. Spelled out rather
+        // than loosened: a lookalike domain cannot match, a path into anything but a root .apk cannot
+        // match, and the HEAD plus the size comparison below still do the work a pattern cannot.
+        "|alhayat-789\\.pages\\.dev/[A-Za-z0-9._-]+\\.apk)$");
 
     static final int REQ_UNKNOWN = 602;
 
