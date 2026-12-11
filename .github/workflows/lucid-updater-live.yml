@@ -61,18 +61,11 @@ jobs:
           test -f qa/updater-e2e.js || { echo "FAIL: this checkout carries no qa/updater-e2e.js, so this run has no harness to run"; exit 1; }
           cp qa/updater-e2e.js work/qa/updater-e2e.js
           (cd work && npm install --no-audit --no-fund)
-      - name: The harness must report the version under test, not a pinned 0.0.1
-        run: |
-          set -e
-          python3 - <<'PY'
-          p = 'work/qa/updater-e2e.js'
-          s = open(p).read()
-          old = "let appVersion = LIVE ? '0.0.1' : (process.env.LUCID_TEST_VERSION || require(path.join(__dirname, '..', 'package.json')).version);"
-          new = "let appVersion = process.env.LUCID_TEST_VERSION || (LIVE ? '0.0.1' : require(path.join(__dirname, '..', 'package.json')).version);"
-          assert old in s, 'the harness no longer pins 0.0.1 in the shape this patch expects'
-          open(p, 'w').write(s.replace(old, new))
-          print('harness patched: the version under test comes from LUCID_TEST_VERSION in live mode too')
-          PY
+      # The step that used to sit here rewrote a pinned "let appVersion = LIVE ? '0.0.1' : ..." line in
+      # the harness. That harness was never committed, and qa/updater-e2e.js takes LUCID_TEST_VERSION from
+      # the environment in every mode, so there is nothing to pin and nothing to patch. A run that edits
+      # the file under test before testing it is also the shape that hides a harness which reports a
+      # version it was told rather than the one it ran as.
       - name: Warm the release cache, then run both cases against the real route
         run: |
           set -e

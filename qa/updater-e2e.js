@@ -65,9 +65,13 @@ app.whenReady().then(async () => {
 
   const got = (out && out.checked) || {};
   const now = (out && out.now) || {};
-  console.log('MEASURING build under test ' + UNDER_TEST + ' against ' + process.env.LUCID_UPDATE_BASE);
-  console.log('  route answered: version=' + String(got.version) + ' status=' + String(got.status) + ' url=' + String(got.url));
-  console.log('  state handler says: status=' + String(now.status) + ' version=' + String(now.version));
+  /* The labels are the workflow's contract: it reads "app version under test", "live route offers",
+     "route version=" and the first "status=" token out of this log, so they are printed in that shape
+     rather than as prose the step would have to parse by luck. */
+  console.log('app version under test ' + UNDER_TEST + ' against ' + process.env.LUCID_UPDATE_BASE);
+  console.log('route version=' + String(got.version) + ' status=' + String(got.status));
+  console.log('state handler says: status=' + String(now.status) + ' version=' + String(now.version));
+  if (got.status === 'available' && got.version) console.log('live route offers ' + got.version + ' url=' + String(got.url));
 
   if (got.status === 'unknown' || got.errorKind) {
     console.error('FAIL: the updater could not read the route: kind=' + String(got.errorKind) + ' error=' + String(got.error));
