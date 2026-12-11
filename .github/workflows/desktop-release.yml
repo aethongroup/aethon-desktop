@@ -461,9 +461,17 @@ jobs:
           set -e
           cd work/app
           npm install --no-audit --no-fund
-          npx electron-builder@25.1.8 --win --publish never
+          # 25.1.8 carries a fixed-size read of the per-user Programs path in templates/nsis/multiUser.nsh.
+          # That block runs only when HKCU has no InstallLocation, so only a first install can hit it, and what
+          # it does is die at 0xC0000005 in System.dll+0x1581 before the app is written. Upstream fixed it in
+          # 26.12.0. The guard reads the template this run actually resolved, not the version string.
+          npm install --no-save --no-audit --no-fund electron-builder@26.18.0
+          test -f "$GITHUB_WORKSPACE/gate-common/nsis-template-guard.sh" || { echo "FAIL: gate-common/nsis-template-guard.sh is not in the tree this run checked out, so the NSIS template is unguarded and this build must not proceed"; exit 1; }
+          bash "$GITHUB_WORKSPACE/gate-common/nsis-template-guard.sh" node_modules/app-builder-lib/templates/nsis/multiUser.nsh
+          npx --no-install electron-builder --win --publish never
           ls -la dist
           ls dist/*.exe >/dev/null || { echo 'FAIL: no installer was built'; exit 1; }
+          echo "installer sha256: $(sha256sum dist/*.exe | cut -d' ' -f1)"
       - name: Read the installer back and prove what shipped
         shell: bash
         run: |
@@ -533,6 +541,81 @@ jobs:
           grep -qE -- "^[[:space:]]+size: $SIZE\$" latest.yml || { echo "FAIL: latest.yml does not carry the installer's $SIZE bytes"; cat latest.yml; exit 1; }
           test "$(grep -c "sha512: $B64" latest.yml)" -eq 2 || { echo "FAIL: the file digest and the top-level digest in latest.yml are not the same value"; cat latest.yml; exit 1; }
           echo "latest.yml: version $VERSION, $EXE, $SIZE bytes, sha512 $B64"
+      # Nothing in this workflow ever installed the installer it published. A first install is the only kind
+      # that runs the block that crashed for new users, so this removes the install, the registry keys the
+      # installer wrote and its uninstall entry - by difference against a snapshot, never by guessing a GUID -
+      # and installs twenty times. A crash, or a clean exit that left no program, fails the job, so the publish
+      # step below cannot run on a red probe.
+      - name: Twenty first installs, each on a machine with nothing installed
+        shell: pwsh
+        run: |
+          $setup = @(Get-ChildItem "work/app/dist" -Filter *.exe | Where-Object { $_.Name -notlike "*uninstall*" })[0]
+          if (-not $setup) { Write-Host "FAIL: no installer to probe"; exit 1 }
+          Write-Host ("probe target: {0} {1} bytes sha256 {2}" -f $setup.Name, $setup.Length, (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower())
+          $programsRoot = "$env:LOCALAPPDATA\Programs"
+          $baselineHkcu = @(Get-ChildItem HKCU:\Software -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
+          $baselineHklm = @(Get-ChildItem HKLM:\Software -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
+          $baselinePrograms = @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+          $baselinePf = @(Get-ChildItem $env:ProgramFiles -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+          $uninstallRoots = @(
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
+            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
+            'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
+          )
+          function Clear-AppState {
+            foreach ($k in @(Get-ChildItem HKCU:\Software -ErrorAction SilentlyContinue)) {
+              if ($baselineHkcu -notcontains $k.PSChildName) { Remove-Item $k.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+            foreach ($k in @(Get-ChildItem HKLM:\Software -ErrorAction SilentlyContinue)) {
+              if ($baselineHklm -notcontains $k.PSChildName) { Remove-Item $k.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+            foreach ($root in $uninstallRoots) {
+              foreach ($e in @(Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue })) {
+                if (-not $e -or -not ($e.PSObject.Properties.Name -contains 'DisplayName') -or -not $e.DisplayName) { continue }
+                if ($e.DisplayName -like "*$env:PRODUCT*") { Remove-Item $e.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
+              }
+            }
+            foreach ($d in @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue)) {
+              if ($baselinePrograms -notcontains $d.Name) { Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+            foreach ($d in @(Get-ChildItem $env:ProgramFiles -ErrorAction SilentlyContinue)) {
+              if ($baselinePf -notcontains $d.Name) { Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+          }
+          $rows = @()
+          $unmeasured = $false
+          for ($n = 1; $n -le 20; $n++) {
+            Clear-AppState
+            Start-Sleep -Seconds 1
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -PassThru
+            if (-not $p.WaitForExit(180000)) {
+              $p.Kill()
+              Write-Host ("attempt {0}: still running after 180 s and was killed - unmeasured, not a pass" -f $n)
+              $unmeasured = $true
+              break
+            }
+            $sw.Stop()
+            Start-Sleep -Seconds 1
+            $code = $p.ExitCode
+            $newDirs = @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue | Where-Object { $baselinePrograms -notcontains $_.Name })
+            $newPf = @(Get-ChildItem $env:ProgramFiles -ErrorAction SilentlyContinue | Where-Object { $baselinePf -notcontains $_.Name })
+            $installed = (@($newDirs | ForEach-Object { @(Get-ChildItem $_.FullName -Recurse -Filter *.exe -ErrorAction SilentlyContinue) }).Count -gt 0) -or (@($newPf | ForEach-Object { @(Get-ChildItem $_.FullName -Recurse -Filter *.exe -ErrorAction SilentlyContinue) }).Count -gt 0)
+            $fault = ''
+            $ev = Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'; StartTime=(Get-Date).AddMinutes(-2)} -MaxEvents 3 -ErrorAction SilentlyContinue
+            if ($ev) { foreach ($x in $ev) { if ($x.Message -match 'Setup|Payload|installer') { $fault = ($x.Message -split "`n")[0]; break } } }
+            $crashed = ($code -ne 0) -or ($fault -ne '')
+            $rows += [pscustomobject]@{ attempt = $n; exit = $code; seconds = [math]::Round($sw.Elapsed.TotalSeconds,1); installed = $installed; fault = $fault; crashed = $crashed }
+            Write-Host ("attempt {0}: exit {1}, {2} s, installed {3}{4}" -f $n, $code, [math]::Round($sw.Elapsed.TotalSeconds,1), $installed, $(if ($fault) { ", fault $fault" } else { '' }))
+          }
+          Clear-AppState
+          $crashed = @($rows | Where-Object { $_.crashed })
+          $notInstalled = @($rows | Where-Object { -not $_.installed })
+          Write-Host ("attempts {0}, crashed {1}, did not install {2}" -f $rows.Count, $crashed.Count, $notInstalled.Count)
+          if ($unmeasured) { Write-Host "COULD-NOT-MEASURE: an attempt never finished, so these numbers are partial"; exit 3 }
+          if ($crashed.Count -gt 0) { Write-Host ("FAIL: {0} of {1} first installs failed; the first was attempt {2}" -f $crashed.Count, $rows.Count, $crashed[0].attempt); exit 1 }
+          if ($notInstalled.Count -gt 0) { Write-Host ("FAIL: {0} of {1} attempts exited cleanly but left no program - a green exit that installed nothing is not a pass" -f $notInstalled.Count, $rows.Count); exit 1 }
+
       - name: Publish the Windows installer
         shell: bash
         env:
