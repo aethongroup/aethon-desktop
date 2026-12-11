@@ -46,7 +46,7 @@ jobs:
           $env:FERRY_BUILD = $v
           npx electron-builder --win nsis --x64
           if ($LASTEXITCODE -ne 0) { throw "electron-builder exited $LASTEXITCODE" }
-          $exe = Get-ChildItem ferry/dist -Filter '*-win-x64.exe' | Select-Object -First 1
+          $exe = Get-ChildItem ../dist -Filter '*-win-x64.exe' | Select-Object -First 1
           if (-not $exe) { throw "no installer in dist" }
           "installer: $($exe.Name) $($exe.Length) bytes"
           "sha256: $((Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower())"
