@@ -1,0 +1,75 @@
+name: LUCID OCR diag - what the Windows reader prints
+# Run 48693385110 published nothing because the screenshot step's OCR call came back bad_json: the
+# PowerShell script ran, and its stdout did not parse. The row could name the reason and not one byte of
+# the text, because the string was dropped between the script and the log. This asks the engine the way
+# the product asks it - powershell.exe 5.1, the script under lucid-desk-agent-src/ps, spawned through
+# the same module main.js uses - and prints the answer with the bytes visible.
+#
+# It measures only. Nothing is published, nothing is installed, and a run that cannot ask says so.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ocr:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Which hosts this image has, and what the product spawns
+        shell: pwsh
+        run: |
+          "powershell.exe: " + (Get-Command powershell.exe -ErrorAction SilentlyContinue).Source
+          "pwsh.exe: " + (Get-Command pwsh.exe -ErrorAction SilentlyContinue).Source
+          & powershell.exe -NoProfile -Command '"powershell.exe version: " + $PSVersionTable.PSVersion.ToString(); "OutputEncoding: " + [Console]::OutputEncoding.WebName'
+          "pwsh version: " + $PSVersionTable.PSVersion.ToString() + " OutputEncoding: " + [Console]::OutputEncoding.WebName
+
+      - name: Draw a picture with English and Arabic on it, so the reader has something to read
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $bmp = New-Object System.Drawing.Bitmap 900, 260
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.Clear([System.Drawing.Color]::White)
+          $font = New-Object System.Drawing.Font('Segoe UI', 28)
+          $g.DrawString('Total amount 1250', $font, [System.Drawing.Brushes]::Black, 20, 20)
+          $g.DrawString('اسم العميل', $font, [System.Drawing.Brushes]::Black, 20, 120)
+          $path = Join-Path $env:RUNNER_TEMP 'shot.png'
+          $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+          "drew $path: $((Get-Item $path).Length) bytes"
+
+      - name: Ask the script through the product's own module, and print the result whole
+        # This is the faithful path: node spawns powershell.exe over pipes exactly as the packaged agent
+        # does, so whatever the app would have seen is what this prints - the raw string included.
+        shell: pwsh
+        run: |
+          $img = Join-Path $env:RUNNER_TEMP 'shot.png'
+          foreach ($lang in @('en', 'ar')) {
+            "== through ps.run, -Lang $lang"
+            node -e "const ps=require('./lucid-desk-agent-src/src/win/ps.js'); ps.run('ocr.ps1',{Path:process.argv[1],Lang:process.argv[2]}).then(r=>{console.log('parsed: '+JSON.stringify(r)); process.exit(0);}).catch(e=>{console.log('threw: '+e.message); process.exit(0);})" $img $lang
+          }
+          "== the -Languages probe the install step uses"
+          node -e "const ps=require('./lucid-desk-agent-src/src/win/ps.js'); ps.run('ocr.ps1',{Languages:true}).then(r=>{console.log('parsed: '+JSON.stringify(r)); process.exit(0);}).catch(e=>{console.log('threw: '+e.message); process.exit(0);})"
+
+      - name: Ask powershell.exe 5.1 directly, and show the bytes it wrote
+        # The same question with the output captured to a file, so a difference between the pipe and a
+        # file - an encoding chosen differently, a record written outside the object - is visible rather
+        # than inferred. Hex for the first bytes: a BOM, a NUL every other byte, or a stray prefix each
+        # show up there and nowhere else.
+        shell: pwsh
+        run: |
+          $img = Join-Path $env:RUNNER_TEMP 'shot.png'
+          foreach ($lang in @('en', 'ar')) {
+            $out = Join-Path $env:RUNNER_TEMP "ocr-$lang.out"
+            $err = Join-Path $env:RUNNER_TEMP "ocr-$lang.err"
+            $p = Start-Process -FilePath powershell.exe -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "$PWD\lucid-desk-agent-src\ps\ocr.ps1", '-Path', $img, '-Lang', $lang) -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow -Wait -PassThru
+            $bytes = [System.IO.File]::ReadAllBytes($out)
+            "== powershell.exe -Lang $lang exit=$($p.ExitCode) stdout=$($bytes.Length) bytes stderr=$((Get-Item $err).Length) bytes"
+            "first 160 bytes as hex: " + (($bytes | Select-Object -First 160 | ForEach-Object { $_.ToString('x2') }) -join ' ')
+            $text = [System.IO.File]::ReadAllText($out)
+            "stdout, JSON-quoted: " + (ConvertTo-Json -InputObject $text -Compress)
+            $etext = [System.IO.File]::ReadAllText($err)
+            if ($etext) { "stderr, JSON-quoted: " + (ConvertTo-Json -InputObject $etext -Compress) }
+          }
