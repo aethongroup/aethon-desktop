@@ -501,7 +501,15 @@ jobs:
           test -f win/CORTEX-Setup.exe
           cp win/CORTEX-Setup.exe "$ASSET"
           sha256sum "$ASSET" | tee "$ASSET.sha256"
-          if gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1; then
+          # "Does not exist" and "could not ask" are different facts, and this used to answer both the
+          # same way: the 403 on this read on 2026-12-11 was swallowed by `>/dev/null 2>&1`, so the step
+          # concluded the tag was free and went on to create it. A refusal is not a measurement.
+          if ! out=$(gh release view "$TAG" --repo ${{ github.repository }} 2>&1); then
+            case "$out" in
+              *"release not found"*|*"HTTP 404"*|*"Not Found"*) : ;;
+              *) echo "COULD-NOT-RUN: could not ask whether $TAG exists, so nothing is published: $(printf '%s' "$out" | head -1)"; exit 3 ;;
+            esac
+          else
             echo "FAIL: $TAG already exists; a build tag names one binary and is never reused"; exit 1
           fi
           # --target is the SHA this job checked out, not the branch name: a tag made at "main" lands on whatever main
