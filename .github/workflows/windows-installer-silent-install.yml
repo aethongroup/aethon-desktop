@@ -319,7 +319,11 @@ jobs:
                      elseif ($r.countA -eq 0 -and $r.countB -gt 0) { 'only /D' }
                      elseif ($r.countA -gt 0 -and $r.countB -eq 0) { 'only /S' }
                      else { 'neither' }
-            $out += [pscustomobject]@{ product = $r.product; version = $r.version; sha = $r.sha; state = $state; exitA = $r.exitA; countA = $r.countA; exitB = $r.exitB; countB = $r.countB }
+            # Every column the table prints has to be carried onto the output row. The shape C values were
+            # read, assigned and then dropped here - the third time in this harness that a measurement
+            # existed and never reached the table (run 48815524764 showed /D ok blank while the C job's own
+            # log said 3 exe(s) in the named folder).
+            $out += [pscustomobject]@{ product = $r.product; version = $r.version; sha = $r.sha; state = $state; exitA = $r.exitA; countA = $r.countA; exitB = $r.exitB; countB = $r.countB; exitC = $r.exitC; countC = $r.countC }
           }
           Write-Host ''
           Write-Host ("{0,-12} {1,-26} {2,-16} {3,-11} {4,-7} {5,-7} {6,-7} {7,-7} {8,-9} {9,-7}" -f 'product','version','sha256','state','/S exit','/S exe','/D! exit','/D! exe','/D ok exit','/D ok exe')
