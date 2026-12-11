@@ -958,12 +958,98 @@ function sniffOs(request) {
   return "";
 }
 
+
+/* ---- artifacts: build outputs on our own host ------------------------------------------------
+ * Why: the fleet was spending GitHub's API allowance pulling intermediate build artifacts out of
+ * runs, and one shared installation limit killed runs all day. A build publishes its APK here once,
+ * every consumer fetches a static URL, checks the hash, and never touches api.github.com.
+ *
+ * Read is public and streams like /dl does. Write needs a bearer token from repo secrets: without it
+ * the answer is 401 and nothing is stored, which is the first thing the test proves.
+ *
+ * Keys are immutable. A run's path is never overwritten by a later run - an upload to an existing key
+ * is refused with 409 rather than replaced, because "the artifact at this URL changed" is the one
+ * property every consumer's hash check depends on. R2 enforces it atomically with onlyIf, so two
+ * simultaneous uploads cannot both win.
+ */
+async function artifacts(request, env, runId, file) {
+  if (!env || !env.ARTIFACTS) {
+    return new Response("no artifact store is bound to this worker\n", {
+      status: 503, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+    });
+  }
+  const key = runId + "/" + file;
+  const isSha = /\.sha256$/.test(file);
+
+  if (request.method === "GET" || request.method === "HEAD") {
+    const head = await env.ARTIFACTS.head(key);
+    if (!head) return new Response("no artifact at " + key + "\n", {
+      status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+    });
+    const h = new Headers();
+    h.set("content-type", isSha ? "text/plain; charset=utf-8" : (head.httpMetadata && head.httpMetadata.contentType) || "application/octet-stream");
+    if (head.size) h.set("content-length", String(head.size));
+    h.set("accept-ranges", "bytes");
+    h.set("etag", head.etag);
+    h.set("content-disposition", "attachment; filename=\"" + file.replace(/[^A-Za-z0-9._+-]/g, "") + "\"");
+    /* Immutable keys are safe to cache forever; that is the point of refusing overwrites. */
+    h.set("cache-control", "public, max-age=31536000, immutable");
+    if (request.method === "HEAD") return new Response(null, { status: 200, headers: h });
+    const range = request.headers.get("range");
+    const obj = await env.ARTIFACTS.get(key, range ? { range } : undefined);
+    if (!obj) return new Response("no artifact at " + key + "\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+    if (range && obj.range) {
+      const off = obj.range.offset || 0;
+      const len = (obj.range.length != null ? obj.range.length : head.size - off);
+      h.set("content-length", String(len));
+      h.set("content-range", "bytes " + off + "-" + (off + len - 1) + "/" + head.size);
+      return new Response(obj.body, { status: 206, headers: h });
+    }
+    return new Response(obj.body, { status: 200, headers: h });
+  }
+
+  if (request.method === "PUT") {
+    const auth = request.headers.get("authorization") || "";
+    const want = "Bearer " + String(env.ARTIFACT_TOKEN || "");
+    if (!env.ARTIFACT_TOKEN || auth !== want) {
+      /* No token, or a token that is not the one this worker was given: refuse, and say nothing about
+         which of the two it was. */
+      return new Response("an upload needs a bearer token\n", {
+        status: 401, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+      });
+    }
+    const body = await request.arrayBuffer();
+    if (!body || !body.byteLength) return new Response("an upload carries no bytes\n", { status: 400, headers: { "content-type": "text/plain; charset=utf-8" } });
+    /* onlyIf makes the create-or-refuse atomic: if the key exists the put returns null and nothing is
+       replaced. A later run that wants to publish different bytes must use its own run id. */
+    const put = await env.ARTIFACTS.put(key, body, {
+      onlyIf: { etagDoesNotMatch: "*" },
+      httpMetadata: { contentType: isSha ? "text/plain; charset=utf-8" : (request.headers.get("content-type") || "application/octet-stream") },
+    });
+    if (!put) return new Response("an artifact already exists at " + key + ", and keys are immutable\n", {
+      status: 409, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+    });
+    return new Response(JSON.stringify({ key: key, size: body.byteLength, etag: put.etag }) + "\n", {
+      status: 201, headers: { "content-type": "application/json", "cache-control": "no-store" },
+    });
+  }
+
+  return new Response("use GET, HEAD or PUT\n", {
+    status: 405, headers: { "content-type": "text/plain; charset=utf-8", allow: "GET, HEAD, PUT" },
+  });
+}
+
 async function handle(request, env) {
     var url = new URL(request.url);
     var refresh = url.searchParams.get("refresh") === "1";
     var origin = url.origin;
     // /dl/version/... and /dl/sha256/... mean the same as /version/... and /sha256/...
     var path = url.pathname.replace(/^\/dl\/(?=(?:version|sha256)\/)/, "/");
+
+    /* Build artifacts, published once by a run and read by whoever needs them. Before the router,
+       because /artifacts is not a product route and must never be resolved as one. */
+    var am = url.pathname.match(/^\/artifacts\/([A-Za-z0-9._-]{1,80})\/([A-Za-z0-9._+-]{1,160})$/);
+    if (am) return artifacts(request, env, am[1], am[2]);
 
     var vm = path.match(/^\/version\/([a-z0-9-]+)\/?([a-z0-9-]*)$/);
     if (vm) {
