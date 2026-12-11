@@ -1058,11 +1058,26 @@ print(v if isinstance(v, str) else "")' 2>/dev/null
     echo "    theme reader: pixels only - the page did not answer over the devtools channel"
   fi
   DARK=""; LIGHT=""; TAPS=0; MEANS="$M0"
+  THEME_PRESSED_BY=""
   for i in 1 2 3; do
     TB=$(theme_button)
-    if [ -z "$TB" ]; then break; fi
-    set -- $TB
-    adb shell input tap "$1" "$2"
+    if [ -z "$TB" ]; then
+      # The tree has no theme control. Ask the page for its own, and say which reader pressed it: a row
+      # that pressed nothing must never report a product verdict about a switch it never touched.
+      TW=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" theme-switch 2>/dev/null); TWRC=$?
+      case $TW in
+        *'"clicked": true'*|*'"clicked":true'*)
+          THEME_PRESSED_BY="the page's own control"
+          echo "    pressed the theme control the page names: $(printf '%s' "$TW" | head -c 140)" ;;
+        *)
+          echo "    the tree has no theme control and the page named none (page-probe exit $TWRC): $(printf '%s' "$TW" | head -c 160)"
+          break ;;
+      esac
+    else
+      THEME_PRESSED_BY="the accessibility tree"
+      set -- $TB
+      adb shell input tap "$1" "$2"
+    fi
     sleep 3
     TAPS=$((TAPS + 1))
     shot "ev/theme-$TAPS.png"
@@ -1099,14 +1114,18 @@ print(v if isinstance(v, str) else "")' 2>/dev/null
       THEME_GONE="the app was killed while this row was reading it (a kill for $PKG is in this run's log)"
     fi
   fi
-  if [ -n "$THEME_GONE" ]; then
+  if [ "$TAPS" = 0 ]; then
+    echo "COULD-NOT-RUN: no theme control was found by either reader, so the switch was never pressed and"
+    echo "               nothing here says whether the themes are reachable. This is not a verdict about the app."
+    NM=1
+  elif [ -n "$THEME_GONE" ]; then
     echo "COULD-NOT-RUN: $THEME_GONE, so whether both themes are reachable was not measured"
     NM=1
   elif [ -z "$M0" ]; then
     echo "NOT MEASURED: no screenshot could be read (ImageMagick or the capture was missing), so the theme was not measured"
   elif [ -n "$DARK" ] && [ -n "$LIGHT" ]; then
     if [ -n "$T0" ]; then
-      echo "PASS: both themes are reachable - the app's own dataset.theme reached dark and light after $TAPS tap(s); the pixels agreed (mean grey $MEANS)"
+      echo "PASS: both themes are reachable - the app's own dataset.theme reached dark and light after $TAPS tap(s) by ${THEME_PRESSED_BY:-an unnamed control}; the pixels agreed (mean grey $MEANS)"
     else
       echo "PASS: both themes are reachable - a dark page (mean grey $DARK) and a light one (mean grey $LIGHT) after $TAPS tap(s)"
     fi

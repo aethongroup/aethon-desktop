@@ -18,6 +18,7 @@ Exit codes are the contract:
     page-probe.py --pkg com.aethon.nur open-story
     page-probe.py --pkg com.aethon.nur open-quran
     page-probe.py --pkg com.aethon.nur read
+    page-probe.py --pkg com.aethon.nur theme-switch
     page-probe.py --pkg com.aethon.nur lang-counts
     page-probe.py --pkg com.aethon.nur lang-switch
     page-probe.py --pkg com.aethon.nur eval "document.title"
@@ -217,6 +218,19 @@ LANG_SWITCH = r"""
 })()
 """
 
+THEME_SWITCH = r"""
+(() => {
+  const wanted = /^(المظهر|Theme)$/;
+  const el = Array.from(document.querySelectorAll('a,button'))
+    .filter(e => e.offsetParent !== null)
+    .find(e => wanted.test((e.innerText || '').trim()));
+  const theme = document.documentElement.dataset.theme || '';
+  if (!el) return { clicked: false, why: 'no theme control in the page under its own label', theme: theme };
+  el.click();
+  return { clicked: true, label: (el.innerText || '').trim().slice(0, 40), theme: theme };
+})()
+"""
+
 
 def main():
     args = sys.argv[1:]
@@ -226,7 +240,7 @@ def main():
         pkg = args[i + 1] if i + 1 < len(args) else ""
         del args[i:i + 2]
     if not pkg or not args:
-        print(__doc__.strip().splitlines()[-1] if False else "usage: page-probe.py --pkg PKG home|open-story|open-quran|read|lang-counts|lang-switch|eval JS")
+        print(__doc__.strip().splitlines()[-1] if False else "usage: page-probe.py --pkg PKG home|open-story|open-quran|read|theme-switch|lang-counts|lang-switch|eval JS")
         return 2
     ws, why = attach(pkg)
     if ws is None:
@@ -248,6 +262,8 @@ def main():
         out = page.ev(OPEN_QURAN)
     elif cmd == "read":
         out = page.ev(READ)
+    elif cmd == "theme-switch":
+        out = page.ev(THEME_SWITCH)
     elif cmd == "lang-counts":
         out = page.ev(LANG_COUNTS)
     elif cmd == "lang-switch":
