@@ -43,6 +43,8 @@ const cases = [
   ['a product release is newest', [{ tag_name: 'sentrix-v2.2.13', body: 'notes' }], { latest: '2.2.13' }],
   ['a non-product release is newest and a product release is second',
     [{ tag_name: 'audio-pack-2026', body: 'sounds' }, { tag_name: 'sentrix-v2.2.13', body: 'notes' }], { latest: '2.2.13' }],
+  ['a DRAFT product release is newest and a published one is second',
+    [{ tag_name: 'sentrix-v2.3.0', draft: true }, { tag_name: 'sentrix-v2.2.13' }], { latest: '2.2.13' }],
   ['no product release at all', [{ tag_name: 'audio-pack-2026' }], { error: /sentrix-v/ }],
 ];
 

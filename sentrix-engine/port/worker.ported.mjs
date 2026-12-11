@@ -4780,7 +4780,7 @@ async function checkUpdate(env, { force } = {}) {
     } else {
       if (!Array.isArray(body))
         throw new Error("the update feed did not return a release list");
-      j = body.find((r) => String(r.tag_name || "").startsWith(PREFIX));
+      j = body.find((r) => !r.draft && String(r.tag_name || "").startsWith(PREFIX));
       if (!j)
         throw new Error(`no release in ${repo} carries the ${PREFIX} prefix, so which version is newest was not measured`);
     }
