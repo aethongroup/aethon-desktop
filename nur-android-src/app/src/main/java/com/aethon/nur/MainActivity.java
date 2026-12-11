@@ -263,10 +263,14 @@ public class MainActivity extends Activity {
 
         // The page is the instrument for the rows that ask it what it is showing - which language its
         // chrome is in, where the recitation is being served from - and the devtools channel those rows
-        // read exists only when the app asks for it. It is asked for by the launching intent, the same
-        // way sentrix's app does it, so a shipped app opens with no debugging channel and a gate that
-        // wants one says so on the command line.
-        if (getIntent() != null && getIntent().getBooleanExtra("webdebug", false)) {
+        // read exists only when the app asks for it.
+        //
+        // BuildConfig.DEBUG is part of the condition on purpose. An intent extra is set by whoever
+        // launches the activity, so an extra alone is a switch the attacker's side of the fence
+        // controls: any app on the device could start Nur with webdebug=true and hold the WebView's
+        // devtools socket open, which is read the page's contents and run script in it. A release
+        // build therefore never opens the channel, whatever it is launched with.
+        if (BuildConfig.DEBUG && getIntent() != null && getIntent().getBooleanExtra("webdebug", false)) {
             try {
                 android.webkit.WebView.setWebContentsDebuggingEnabled(true);
                 Log.i(TAG, "webview devtools channel open, asked for by the launching intent");
