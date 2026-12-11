@@ -407,3 +407,29 @@ draft that no Linux route serves and no download link reaches.
 
 Still unknown: why the Linux build failed at step 5 in those two runs. Not investigated here.
 
+
+## ORION's plural form sets cannot say what 17 languages require
+
+Found 2026-12-11 in orion-web, before any further fill work, because every fill written against the
+current shape bakes the defect in. The packs are keyed `_zero`/`_one`/`_other` only, so a language that
+distinguishes more categories has nowhere to put them: Arabic needs `two`, `few` and `many`, and be, cs,
+cy, ga, lt, pl, ru, sk and uk need `few` and `many`. With one/other/zero, Arabic is served the `other`
+form for 2 and for 3 to 10, which is wrong grammar in the language the product is most likely to be
+read in.
+
+This is a source-shape defect, not a translation gap: no amount of filling fixes it, and a fill written
+now has to be rewritten when the shape changes. The reshape is ICU plural templates with
+zero/one/two/few/many/other, chosen per language from the categories that language actually has, with
+the page selecting by the CLDR rule rather than by a count test.
+
+Rules for whoever takes it:
+- do not hand-write the Arabic (or any other) plural forms as part of the reshape. The language lane is
+  putting those behind a native check, and a reshape that fills them in passing would put unreviewed
+  grammar into the packs under cover of a structural change.
+- the reshape lands with the existing ratchets re-taken deliberately in the same commit, and with
+  check-packs' key-space record re-recorded (`--record-keys`), because every key changes.
+- the singular of each form set is worth a check while it is open: `sr pl_cores_one` carried "jezgara",
+  the genitive plural, where the singular is "jezgro". That one cell is fixed in orion-web (lang/sr.json
+  and its provenance mark moved to `agent`); the class of defect is what this entry is for.
+
+Order: ahead of any further fill work. Fill against the current shape is work that will be thrown away.
