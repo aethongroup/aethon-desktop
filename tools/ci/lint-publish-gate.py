@@ -25,8 +25,17 @@ What counts as publishing: `gh release create`, `gh release upload`, `gh api` wi
 path, `softprops/action-gh-release`, `ncipollo/release-action`, `actions/upload-release-asset`,
 `gh workflow run` of a publish workflow, or a job whose name begins with publish/release/deploy.
 
-Exit 0 when clean, 1 with the list otherwise. It prints what it examined on every run, so a green says
-what it looked at.
+Exit 0 when clean, 1 with the list otherwise. It prints what it examined on every run, and it prints
+which reader produced the answer, so a green says what it looked at and how it looked.
+
+The reader matters as much as the rule. A page that reloads after an edit can serve the service worker's
+precached copy, and ignoreCache does not bypass a worker, so a check that reads a deployed surface can
+measure the previous deployment and call it green or red on bytes it never fetched. A package that
+registers sw.js and precaches its data - Nur's carries adhan.json and its four recitations that way - is
+safe only while the package is fixed at build time, and wrong the moment a probe compares a packaged page
+against a freshly deployed one. So: a check that reads a deployed surface says which reader it used and
+fetches with the worker unregistered; a gate that cannot name its reader has not measured anything and
+ends as a 3, not a 0. This check reads both sides as files, which is why it can name its reader.
 
 Usage:
   python3 tools/ci/lint-publish-gate.py              # check the repo
