@@ -73,10 +73,20 @@ clear_system_dialog() {
   local seen answer
   seen=$(dialog_in_front) && return 0
   info "something other than our page is in front ($seen); answering it before reading the page"
+  # Exact first: the dialog's own title contains "Allow", and a substring match tapped the title while the
+  # dialog stayed up, so the row after it still read the dialog (run 48758208983).
+  for answer in "Allow" "While using the app" "OK" "Got it" "Don’t allow" "Don't allow" "Cancel"; do
+    if python3 "$HERE/find.py" "$EV/ui.xml" "$answer" --exact >/dev/null 2>&1; then
+      tap_node "$answer" --exact >/dev/null 2>&1 || true
+      info "answered the dialog with '$answer' (exact match)"
+      sleep 1
+      return 0
+    fi
+  done
   for answer in "Allow" "While using the app" "OK" "Got it" "Don’t allow" "Don't allow" "Cancel"; do
     if python3 "$HERE/find.py" "$EV/ui.xml" "$answer" >/dev/null 2>&1; then
       tap_node "$answer" >/dev/null 2>&1 || true
-      info "answered the dialog with '$answer'"
+      info "answered the dialog with '$answer' (substring match, no exact button found)"
       sleep 1
       return 0
     fi

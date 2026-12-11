@@ -19,6 +19,11 @@ def main(argv):
     attr = 'any'
     below = None
     print_all = '--print-all' in argv
+    # Exact matching exists because a substring answers "found" for the wrong node: a dialog whose title
+    # reads "Allow LUCID Island to send you notifications?" contains "Allow", so a substring search for the
+    # button tapped the title and the dialog stayed up (run 48758208983, row 8). The gate's dialog answers
+    # ask for --exact first and only fall back to a substring.
+    exact = '--exact' in argv
     if '--attr' in argv:
         attr = argv[argv.index('--attr') + 1]
     if '--below' in argv:
@@ -38,7 +43,10 @@ def main(argv):
         if desc.strip():
             seen.append('[' + desc.strip() + ']')
         hay = {'text': text, 'desc': desc, 'any': text + ' ' + desc}[attr].lower()
-        if needle not in hay:
+        if exact:
+            if hay.strip() != needle:
+                continue
+        elif needle not in hay:
             continue
         b = node.get('bounds') or ''
         try:
