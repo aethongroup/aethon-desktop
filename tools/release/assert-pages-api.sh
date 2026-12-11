@@ -20,7 +20,16 @@ EXPECT_JSON=${3:-}
 URL="${BASE%/}/${APIPATH#/}"
 hdr=$(mktemp); body=$(mktemp)
 trap 'rm -f "$hdr" "$body"' EXIT
-code=$(curl -sS -D "$hdr" -o "$body" -w '%{http_code}' --retry 3 --retry-all-errors "$URL" 2>/dev/null) || code=000
+# Redirects are followed, and the body that is judged is the one at the end of the chain. The mirror
+# answers /version/* and /sha256/* with a 302 to the Worker on purpose - it stopped being a second source
+# of truth on 2026-12-11 - so a check that refused a 302 was asserting the thing that had just been
+# decided against. What this gate cares about is unchanged: the path ends somewhere that answers data,
+# not the shell page. On 2026-12-11 a 302 with a 78-byte text/plain body was reported as "the API path
+# did not return JSON", which named a content problem where the answer was a deliberate redirect.
+res=$(curl -sS -L --max-redirs 5 -D "$hdr" -o "$body" -w '%{http_code} %{num_redirects} %{url_effective}' --retry 3 --retry-all-errors "$URL" 2>/dev/null) || res="000 0 $URL"
+code=$(printf '%s' "$res" | cut -d' ' -f1)
+hops=$(printf '%s' "$res" | cut -d' ' -f2)
+final=$(printf '%s' "$res" | cut -d' ' -f3-)
 # curl prints its -w string even when the transfer failed, so `|| echo 000` appended a second 000 and the
 # sentinel below never matched: an unreachable site was reported as "did not return JSON" and sent the
 # next reader after a content-type problem that did not exist. The code is assigned once, and empty means
@@ -31,7 +40,8 @@ code=${code:-000}
 ctype=$(grep -i '^content-type:' "$hdr" 2>/dev/null | tail -1 | tr -d '\r' | sed 's/^[^:]*:[[:space:]]*//' || true)
 bytes=$(stat -c%s "$body" 2>/dev/null || echo 0)
 head512=$(head -c 512 "$body" 2>/dev/null | tr -d '\000' || true)
-echo "  $URL -> $code, content-type '${ctype:-none}', $bytes bytes"
+if [ "${hops:-0}" -gt 0 ]; then echo "  $URL -> $code after $hops redirect(s), landing on ${final:-?}"; else echo "  $URL -> $code"; fi
+echo "    content-type '${ctype:-none}', $bytes bytes"
 
 fail() { echo "FAIL: $1"; exit 1; }
 [ "$code" = "000" ] && fail "the site did not answer at all, so nothing about its API was measured"
