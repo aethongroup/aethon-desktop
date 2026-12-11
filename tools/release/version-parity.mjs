@@ -77,6 +77,41 @@ const cmp = (a, b) => {
 /* The answer, from a release list the caller already has. Pure on purpose: the feed generator passes
    the releases it fetched for the feed itself, so this can never be measuring a different list, and
    the same function answers the command line. */
+/* A rename is finished when a cut lands under the new prefix - and until it does, both families resolve,
+   which is right for installs already in the field and is also what lets a lane keep cutting under the old
+   name while every check stays green. On 11 December the mac lane cut sentrix-mac-v2.2.16 and the router
+   answered from ident-mac-v*, and this file accepted both, so the half-finished rename was invisible.
+   So: the newest release for a renamed platform must use the CURRENT prefix, and the retired one is
+   tolerated only at or below the version that finished the rename (or forever, when doneAt is null because
+   the rename has not finished yet - those are the ones this rule is here to force). */
+export const RENAMES = [
+  { product: 'ident', plat: 'mac', current: 'ident-mac-v', retired: 'sentrix-mac-v', doneAt: '2.2.31' },
+  { product: 'ident', plat: 'desk', current: 'ident-v', retired: 'sentrix-v', doneAt: '2.2.31' },
+  { product: 'ident', plat: 'android', current: 'ident-android-v', retired: 'sentrix-android-v', doneAt: null },
+];
+
+export function renameFindings(releases, renames = RENAMES, products = PRODUCTS) {
+  const out = [];
+  for (const rn of renames) {
+    const prefixes = (products[rn.product] || {})[rn.plat];
+    if (!prefixes) continue;
+    let best = null;
+    for (const r of releases) {
+      if (r.draft) continue;
+      const v = verOf(r.tag_name, prefixes);
+      if (!v) continue;
+      if (!(r.assets || []).some((a) => fits(a.name, rn.plat))) continue;
+      if (!best || cmp(v, best.v) > 0) best = { v, tag: r.tag_name };
+    }
+    if (!best || !best.tag.startsWith(rn.retired)) continue;
+    if (rn.doneAt && cmp(best.v, rn.doneAt) <= 0) continue; // inside the migration window
+    out.push(`${rn.product}/${rn.plat}: the newest release is ${best.tag}, which uses the retired prefix ${rn.retired}` +
+      (rn.doneAt ? `, after ${rn.current}${rn.doneAt} had already been cut` : '') +
+      ' - a lane is still cutting under the old name, and every other check passes because both families resolve');
+  }
+  return out;
+}
+
 export function parityReport(releases, products = PRODUCTS, only = null) {
   const rows = [];
   const problems = [];
@@ -252,11 +287,21 @@ if (!isMain) {
     failures.push('a revision suffix was not ordered numerically, or the behind row was not named: ' + JSON.stringify(cortexRows.problems));
   }
 
+  // The rename rule, both directions. A cut under the retired prefix at the version that finished the
+  // rename is the window and is tolerated; the same prefix above it is the failure this rule exists for.
+  const macRels = (tag, v) => [{ tag_name: tag, draft: false, published_at: '2026-12-11T00:00:00Z', assets: [{ name: `IDENT-macOS-arm64-${v}.dmg` }, { name: `IDENT-macOS-x64-${v}.dmg` }] }];
+  const insideWindow = renameFindings(macRels('sentrix-mac-v2.2.16', '2.2.16'));
+  if (insideWindow.length) failures.push('a cut at the version that finished the rename was reported as a rename failure: ' + JSON.stringify(insideWindow));
+  const afterWindow = renameFindings(macRels('sentrix-mac-v2.2.32', '2.2.32'));
+  if (afterWindow.length !== 1 || !afterWindow[0].includes('sentrix-mac-v2.2.32')) failures.push('a cut under the retired prefix above the rename was not reported: ' + JSON.stringify(afterWindow));
+  const current = renameFindings(macRels('ident-mac-v2.2.32', '2.2.32'));
+  if (current.length) failures.push('a cut under the current prefix was reported as a failure: ' + JSON.stringify(current));
+
   if (failures.length) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('version-parity self-test: EON macOS is read from the desktop tag that carries it; at the row level a product at three versions is one problem naming all three, the web build id is context and not a version, a held row is explained and an unheld one is not, a product that agrees is not drift, and a revision suffix orders numerically');
+  console.log('version-parity self-test: EON macOS is read from the desktop tag that carries it; at the row level a product at three versions is one problem naming all three, the web build id is context and not a version, a held row is explained and an unheld one is not, a product that agrees is not drift, a revision suffix orders numerically, and a cut under a retired prefix is a failure only above the version that finished the rename');
 } else {
   const REPO = arg('repo', 'aethongroup/aethon-desktop');
   const ONLY = arg('product', null);
@@ -293,15 +338,19 @@ if (!isMain) {
     process.exitCode = 1;
   }
 
+  const renameRows = renameFindings(releases());
+  if (renameRows.length) process.exitCode = 1;
   if (process.argv.includes('--json')) {
-    console.log(JSON.stringify({ rows: report.rows, problems: report.problems, android_versioncode_floor: floor }, null, 2));
+    console.log(JSON.stringify({ rows: report.rows, problems: report.problems, renames: renameRows, android_versioncode_floor: floor }, null, 2));
   } else {
     const w = (s, n) => String(s).padEnd(n);
     console.log(w('product', 10) + w('platform', 9) + w('version', 14) + 'tag');
     for (const r of report.rows) console.log(w(r.product, 10) + w(r.platform, 9) + w(r.version, 14) + r.tag);
     console.log('');
     if (floor) console.log(`android versionCode floor: ${floor} (tools/published-versioncode.txt) - the next Android cut needs a versionName whose derived code clears it; check-versioncode.py enforces both halves.`);
-    if (!report.count) console.log('version-parity: every product carries one version across its platforms');
+    const renames = renameRows;
+    for (const f of renames) console.log('RENAME: ' + f);
+    if (!report.count && !renames.length) console.log('version-parity: every product carries one version across its platforms, and every renamed platform cuts under its current prefix');
     else {
       for (const p of report.problems) console.log(`version-parity: ${p.product} carries ${p.versions.length} versions: ${p.versions.join(', ')}`);
       process.exitCode = 1;
