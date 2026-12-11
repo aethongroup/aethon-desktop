@@ -31,7 +31,13 @@ LINK="https://github.com/$REPO/actions/runs/$RUN"
 
 api() { gh api "$@"; }
 
-cancelled=$(api "repos/$REPO/actions/workflows/workflow-hygiene.yml/runs?branch=$BRANCH&per_page=40" \
+# pagination-cap-ok: one page of the 100 most recent runs on purpose, not the whole history - this
+# workflow runs on every push (199 runs in eight hours on 2026-12-10), and a cancelled run older than
+# the last 100 is left unrecorded rather than recorded wrongly. The error is one-way: a truncated list
+# can only leave a commit without a record, never put a record on a commit this run did not cover,
+# because every candidate is checked for ancestry before anything is written. In practice the run this
+# one supersedes is the first or second entry.
+cancelled=$(api "repos/$REPO/actions/workflows/workflow-hygiene.yml/runs?branch=$BRANCH&per_page=100" \
   --jq '.workflow_runs[] | select(.conclusion=="cancelled") | "\(.id) \(.head_sha)"') || {
   echo "FAIL: could not read this workflow's runs, so no supersession could be recorded"; exit 1; }
 
