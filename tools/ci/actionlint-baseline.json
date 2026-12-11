@@ -8,22 +8,10 @@
       "why": "read 2026-12-11: that job's matrix include declares p and ver and no tag, so `--tag ${{ matrix.tag }}` and `gh release create ${{ matrix.tag }}` receive an empty string. The gate is pinned to one build and rarely dispatched, which is why it has not shown. Not fixed here: adding a tag to a pinned gate changes what it publishes, and that is its lane's decision."
     },
     {
-      "file": ".github/workflows/forge-main-source-check.yml",
-      "kind": "expression",
-      "message": "property \"expected_index_md5\" is not defined in object type {}",
-      "why": "read 2026-12-11: the workflow declares `on: workflow_dispatch:` with no inputs, so inputs.expected_index_md5 is always empty and the md5 pin never applies. The step guards with `if ($pin -and ...)`, so an empty pin is treated as no pin - benign today, and it means the pin is off rather than satisfied. Either declare the input or drop the check; its lane's call."
-    },
-    {
       "file": ".github/workflows/orion-android.yml",
       "kind": "syntax-check",
       "message": "env should not be empty. please remove this section if it's unnecessary",
       "why": "an `env: {}` block on one job. It parses and GitHub accepts it; removing it is that lane's call."
-    },
-    {
-      "file": ".github/workflows/prism-main-source-check.yml",
-      "kind": "expression",
-      "message": "property \"expected_index_md5\" is not defined in object type {}",
-      "why": "read 2026-12-11: the same shape as forge-main-source-check.yml - no workflow_dispatch inputs declared, so the pin is always empty and the check never applies."
     }
   ]
 }
