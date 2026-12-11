@@ -27,7 +27,11 @@ mkdir -p ev
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 echo '--- the app this gate built from android/sentrix'
-adb install -r apk/sentrix.apk
+# The emulator image can arrive carrying app.sentrix already, at a versionCode this lane did not build: on 11
+# December run 48798041942 refused here with INSTALL_FAILED_VERSION_DOWNGRADE (18 over 20) and measured
+# nothing. tools/ci/install-apk.sh removes whatever the image carries, names it in the log, and refuses to
+# continue if it will not come off - the build this gate built is the one that has to run.
+bash tools/ci/install-apk.sh --apk apk/sentrix.apk --package app.sentrix
 # A probe reports; it does not judge. || true keeps a missing version line from killing
 # the step at the assignment, before this line can say what it found and what it expected.
 V=$(adb shell dumpsys package app.sentrix | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r' || true); [ -n "$V" ] || { echo "FAIL: nothing was compared: the installed package reports no versionName"; exit 1; }

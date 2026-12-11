@@ -274,8 +274,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bytes=$(stat -c%s ident-console/dist/worker.mjs)
-          sha=$(sha256sum ident-console/dist/worker.mjs | cut -d' ' -f1)
+          # The record holds the BUNDLE Cloudflare serves, and step 6 measured this run's bundle. Comparing the
+          # join here (1,277,822 / befa1d5b) against a record that names the bundle (1,284,109 / 2ce891e6) is
+          # two different artifacts, and it failed every run for exactly that reason - the last step of the
+          # chain was asking a question whose answer could not be yes.
+          bytes="${BUNDLE_BYTES}"; sha="${BUNDLE_SHA}"
+          test -n "$bytes" && test -n "$sha" || { echo "FAIL: the bundle step did not record BUNDLE_BYTES/BUNDLE_SHA"; exit 1; }
           # The record is written by a dispatched run, so this wait is for another run's job to finish: it
           # needs a checkout, a read of the API and a push, about a minute. Five attempts five seconds apart
           # could only ever confirm the case where nothing needed recording, and would call a healthy dispatch
