@@ -161,3 +161,66 @@ jobs:
           echo "PASS: the release serves the exact bytes that were built"
           echo "release: $URL"
           echo "asset:   https://github.com/${{ github.repository }}/releases/download/$TAG/$(basename "$APK_PATH")"
+
+      # The updater an installed STASH already carries reads a pointer release tagged stash-channel and
+      # nothing else: releases/tags/stash-channel answered 404 on 2026-12-11, the git ref answered 404,
+      # and no step in this file ever created one. So every installed STASH reported "channel pointer
+      # missing" and none could update - and the fix cannot be in the app, because an app that cannot
+      # update can never receive a fixed updater. The pointer the phones already know how to read has to
+      # be published.
+      - name: Point the channel at the build just published
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VNAME='${{ inputs.version_name }}'
+          VCODE='${{ inputs.version_code }}'
+          TAG="stash-android-v$VNAME"
+
+          # The code the pointer carries is the one the APK's own manifest states. A guessed code is a
+          # phone that never updates, because the pointer then looks older than what is installed.
+          MANIFEST_CODE=$(python3 tools/release/apk-version.py "$APK_PATH" | awk '{for(i=1;i<=NF;i++) if($i=="versionCode") print $(i+1)}' | head -1)
+          [ -n "$MANIFEST_CODE" ] || { echo "FAIL: the APK manifest states no versionCode, so the pointer would carry a guess"; exit 1; }
+          test "$MANIFEST_CODE" = "$VCODE" || { echo "FAIL: the APK states versionCode $MANIFEST_CODE, this run says $VCODE"; exit 1; }
+
+          # Size and digest come from the published asset, read back from the API - the step above has
+          # just proved the served bytes hash to the same value, so this describes what a phone downloads
+          # rather than what sits in the workspace.
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > rel.json
+          APK_NAME=$(basename "$APK_PATH")
+          URL=$(jq -r --arg n "$APK_NAME" '.assets[] | select(.name==$n) | .browser_download_url' rel.json)
+          SIZE=$(jq -r --arg n "$APK_NAME" '.assets[] | select(.name==$n) | .size' rel.json)
+          SHA=$(jq -r --arg n "$APK_NAME" '.assets[] | select(.name==$n) | .digest // empty' rel.json | sed 's/^sha256://')
+          if [ -z "$SHA" ]; then
+            # An asset published before the API carried .digest has none; the readback above hashed the
+            # served bytes already, so that value is the published digest.
+            SHA=$(cut -d' ' -f1 /tmp/apk.sha256)
+            echo "the release API reported no digest for $APK_NAME; using the digest of the bytes served back"
+          fi
+          test -n "$URL" && test "$URL" != "null" && test -n "$SHA" && test "$SHA" != "null" || { echo "FAIL: the published release does not name $APK_NAME with a digest, so no pointer can describe it"; exit 1; }
+
+          jq -n --arg tag "$TAG" --argjson code "$VCODE" --arg name "$VNAME" \
+                --arg url "$URL" --arg sha "$SHA" --argjson size "$SIZE" \
+                '{tag_name:$tag, versionCode:$code, versionName:$name, url:$url, sha256:$sha, size:$size, body:""}' \
+                > update.json
+
+          # Create the channel release once, then replace only its update.json asset. --latest=false is
+          # not cosmetic: without it GitHub marks the pointer as STASH's newest release, and the download
+          # page and the feed generator both read "newest release" for this product.
+          if ! gh release view stash-channel -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create stash-channel -R "$GITHUB_REPOSITORY" --title "STASH update channel" \
+              --notes "Pointer release. The STASH updater reads update.json here by tag." --latest=false
+          fi
+          gh release delete-asset stash-channel update.json -R "$GITHUB_REPOSITORY" --yes || true
+          gh release upload stash-channel update.json -R "$GITHUB_REPOSITORY"
+
+          # Read it back the way the app reads it - by tag, through the API, then the asset itself - and
+          # fail the run if it does not name this build.
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/stash-channel" > chan.json
+          CHAN=$(jq -r '.assets[] | select(.name=="update.json") | .browser_download_url' chan.json)
+          curl -fsSL "$CHAN" | jq -e --arg tag "$TAG" --argjson code "$VCODE" --arg sha "$SHA" \
+            '.tag_name==$tag and .versionCode==$code and (.sha256|length)==64 and .sha256==$sha and .size>0' >/dev/null \
+            || { echo "FAIL: stash-channel does not carry this build - the phones still read a pointer that names nothing"; exit 1; }
+          echo "PASS: stash-channel names $TAG versionCode $VCODE, sha256 $SHA, $SIZE bytes"
