@@ -105,7 +105,11 @@ tap_node() {
 }
 
 shot() { adb exec-out screencap -p > "$EV/$1.png" 2>/dev/null; echo "  screenshot: $EV/$1.png ($(stat -c%s "$EV/$1.png" 2>/dev/null || echo 0) bytes)"; }
-fg() { adb shell dumpsys activity activities 2>/dev/null | grep -m1 -oE 'mResumedActivity[^}]*|ResumedActivity: [^ ]+ [^ ]+' | head -1; }
+# The whole ActivityRecord, component included. The old pattern took two space-separated tokens, so it
+# printed 'ActivityRecord{fcd1458 u0' and stopped before the package name: row 2a matches on
+# DrawOverlay/Settings in that string and could never match, so it failed on every run whatever the app
+# did (run 48760634693, before and after both truncated the same way).
+fg() { adb shell dumpsys activity activities 2>/dev/null | grep -m1 -oE 'ResumedActivity: ActivityRecord\{[^}]*\}' | head -1; }
 . "$HERE/policy-classify.sh"
 windows_dump() { adb shell dumpsys window windows > "$EV/windows.txt" 2>/dev/null; }
 # The overlay rows measure the OVERLAY window, not any window that names the package: on 10 Dec row 2b
@@ -292,6 +296,12 @@ case "$appeared" in
     fail 2b "no overlay window existed 6s after the grant and no relaunch happened, so the service did not start on a permission it did not have when the app started"
     ;;
 esac
+# The status line lives on our page, so our page has to be in front before it is read. After the grant the
+# foreground is Settings or whatever the grant returned to, and the old row dumped that instead and reported
+# the status line missing (run 48760634693, row 2c).
+adb shell am start -n "$ACT" >/dev/null 2>&1
+sleep 2
+clear_system_dialog
 dump_ui
 if [ -f "$EV/ui.xml" ]; then
   if python3 "$HERE/find.py" "$EV/ui.xml" "on screen over other apps" >/dev/null 2>&1; then
