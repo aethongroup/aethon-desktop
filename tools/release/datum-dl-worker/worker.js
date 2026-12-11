@@ -893,11 +893,10 @@ function describe(product, os, env, origin, refresh, memo, light) {
       tag: r.rel.tag,
       repo: repo,
       file: r.asset,
-      // The tag and file come from the versions.json feed the generator publishes, not from GitHub
-      // directly: a release can be public while nobody is offered it until a regeneration lands, and
-      // ?refresh=1 re-reads the feed rather than the release list. What this row adds is the address
-      // of the bytes, which is the release asset, so the download costs GitHub's bandwidth and not
-      // this Worker's.
+      // The tag and file come from the releases API through releases(), cached at the edge for 60s;
+      // ?refresh=1 bypasses that cache and re-reads the list. What this row adds is the address of the
+      // bytes, which is the release asset, so the download costs GitHub's bandwidth and not this
+      // Worker's.
       url: githubAssetUrl(repo, r.rel.tag, r.asset),
       sha256: hex,
       sha256_url: hs ? origin + "/sha256/" + product + "/" + os : null,

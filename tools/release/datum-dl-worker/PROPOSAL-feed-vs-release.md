@@ -1,5 +1,16 @@
 # Proposal: /version when the feed is older than the release it would serve
 
+> **Correction, 11 December 2026, before any code was written.** This proposal rests on the premise
+> that `/version` answers from `versions.json`. It does not. `releases()` fetches
+> `api.github.com/repos/<repo>/releases` and caches the list at the edge for 60 s, and `?refresh=1`
+> bypasses that cache and re-reads the list; `versions.json` appears nowhere in the worker. So there
+> is no "feed is older than the release" window on this route at all. What remains true and useful
+> below is the fallback question: what the route answers when the releases API cannot be read. That
+> part is not hypothetical - a 403 became a 502 on the route-family test on 11 December - and the
+> worker already keeps a last-known-good cache that answers with `x-dl-stale: 1`. Read the rest of
+> this document with the premise struck out; the timestamps-versus-version-order argument below is
+> about a comparison this route never makes.
+
 Status: proposal, not code. Written 2026-12-11 after the router's `url` field moved to the release
 asset. Owner to be decided: this is a change to a live route, and it touches a file another lane
 reads (tools/release/derive-downloads.mjs builds the feed's own rows).
