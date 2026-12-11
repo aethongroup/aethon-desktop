@@ -116,7 +116,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      PREVIEW: ${{ inputs.preview }}
+      # The event is where "not a preview" belongs: a dispatch always carries inputs.preview (it has a
+      # default), and a push carries no inputs at all - so an empty value here means a push, and a push
+      # deploys production. Saying that once, here, is what lets every step below read $PREVIEW as a
+      # value rather than each one inventing a fallback. A step that finds it empty now sees an empty
+      # value instead of a quiet 0 that reads as a decision nobody made.
+      PREVIEW: ${{ inputs.preview || '0' }}
     steps:
       # Pinned to the commit this run was created for. Without the pin, actions/checkout takes the
       # branch head when the JOB STARTS, which on a busy repository is a later commit than the one the
@@ -302,7 +307,7 @@ jobs:
           # judge the API, and this says so instead of reading that 404 as a broken deploy. It is a
           # declared not-measured, not a pass: the production deploy still runs this check, and the
           # preview's job is the layout, which is static.
-          if [ "${PREVIEW:-0}" = 1 ]; then echo "NOT CHECKED (preview): /api/health is served by the production deployment's Functions bundle, and this alias answers 404 for it by platform design, so this run cannot judge the API"; exit 0; fi
+          if [ "${PREVIEW}" = 1 ]; then echo "NOT CHECKED (preview): /api/health is served by the production deployment's Functions bundle, and this alias answers 404 for it by platform design, so this run cannot judge the API"; exit 0; fi
           # Known-bad case first: the shell page must FAIL this check, or the check proves nothing.
           if bash tools/release/assert-pages-api.sh "$SITE" / >/tmp/api-bad.txt 2>&1; then
             cat /tmp/api-bad.txt; echo 'FAIL: the API check passed on the shell page, so it cannot be trusted'; exit 1
@@ -395,7 +400,7 @@ jobs:
           # PREVIEW MUST NOT PUBLISH. This step is entered by a preview run on purpose: the protection
           # is the refusal below, not a skipped `if:`, because absence of a flag is how this class of
           # mistake happens. A preview that reaches here exits non-zero and names itself.
-          if [ "${PREVIEW:-0}" = 1 ]; then echo "::error::PREVIEW RUN REACHED A PUBLISH STEP - a preview must never publish; a guard was removed from this workflow"; exit 1; fi
+          if [ "${PREVIEW}" = 1 ]; then echo "::error::PREVIEW RUN REACHED A PUBLISH STEP - a preview must never publish; a guard was removed from this workflow"; exit 1; fi
           # A tag names one build, so the same content must produce the same bytes. zip records each
           # file's mtime and walks the directory in its own order, and two checkouts of one tree have
           # different mtimes: the same build then collides with its own tag. Fixed timestamps and a
@@ -453,7 +458,7 @@ jobs:
           # PREVIEW MUST NOT PUBLISH. This step is entered by a preview run on purpose: the protection
           # is the refusal below, not a skipped `if:`, because absence of a flag is how this class of
           # mistake happens. A preview that reaches here exits non-zero and names itself.
-          if [ "${PREVIEW:-0}" = 1 ]; then echo "::error::PREVIEW RUN REACHED A PUBLISH STEP - a preview must never publish; a guard was removed from this workflow"; exit 1; fi
+          if [ "${PREVIEW}" = 1 ]; then echo "::error::PREVIEW RUN REACHED A PUBLISH STEP - a preview must never publish; a guard was removed from this workflow"; exit 1; fi
           # ROUTER FIRST, THEN THE FEED, with a wait between them. The static /latest rules are generated
           # by the router deploy and a static rule wins over the Worker, so the rules have to be
           # regenerated from the release that now names this tag - and the page job that runs next reads
@@ -500,7 +505,7 @@ jobs:
           # PREVIEW MUST NOT PUBLISH. This step is entered by a preview run on purpose: the protection
           # is the refusal below, not a skipped `if:`, because absence of a flag is how this class of
           # mistake happens. A preview that reaches here exits non-zero and names itself.
-          if [ "${PREVIEW:-0}" = 1 ]; then echo "::error::PREVIEW RUN REACHED A PUBLISH STEP - a preview must never publish; a guard was removed from this workflow"; exit 1; fi
+          if [ "${PREVIEW}" = 1 ]; then echo "::error::PREVIEW RUN REACHED A PUBLISH STEP - a preview must never publish; a guard was removed from this workflow"; exit 1; fi
           # COULD-NOT-MEASURE, NOT FAIL (10 Dec, main). The routes are not read live from the release
           # list: they come from a generated table rebuilt by its own workflow, and that rebuild waits in
           # a queue behind a busy runner pool. So a router that has not caught up inside this window is
@@ -570,7 +575,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ "${PREVIEW:-0}" = 1 ]; then
+          if [ "${PREVIEW}" = 1 ]; then
             echo "NOT CHECKED (preview): the site gate's health, handler and backend legs are facts about the production deployment's Functions bundle, which a preview alias does not serve. The static legs are proved by the per-file comparison above."
             exit 0
           fi
@@ -596,5 +601,5 @@ jobs:
           # PREVIEW MUST NOT PUBLISH. This step is entered by a preview run on purpose: the protection
           # is the refusal below, not a skipped `if:`, because absence of a flag is how this class of
           # mistake happens. A preview that reaches here exits non-zero and names itself.
-          if [ "${PREVIEW:-0}" = 1 ]; then echo "::error::PREVIEW RUN REACHED A PUBLISH STEP - a preview must never publish; a guard was removed from this workflow"; exit 1; fi
+          if [ "${PREVIEW}" = 1 ]; then echo "::error::PREVIEW RUN REACHED A PUBLISH STEP - a preview must never publish; a guard was removed from this workflow"; exit 1; fi
           node tests/lucid-tts-stream-gate.mjs
