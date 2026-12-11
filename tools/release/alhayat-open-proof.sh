@@ -279,6 +279,22 @@ adb shell am start -n "$ACT" >/dev/null 2>&1
 sleep 4
 assert_case "returned"
 capture "returned"
+# Back in the document is not enough: the pill has to read Connected again. A socket frozen in the
+# background is the expected failure, and "it reconnects" is the thing to assert rather than to hope -
+# so this waits for the page to say it, and a page that never says it fails.
+CONN=0
+for i in $(seq 1 15); do
+  ST=$(ask '(() => JSON.stringify({connected: /Connected|متصل/.test(document.body.textContent || "")}))()')
+  case "$ST" in
+    *'"connected":true'*) CONN=1; break ;;
+  esac
+  sleep 2
+done
+if [ "$CONN" = 1 ]; then
+  echo "PASS: the pill reads Connected again after coming back from the background"
+else
+  fail "the pill never read Connected again after returning from the background (last read: ${ST:-nothing})"
+fi
 
 echo
 if [ "$FAILS" -ne 0 ]; then echo "FAILED: $FAILS row(s) went red"; exit 1; fi
