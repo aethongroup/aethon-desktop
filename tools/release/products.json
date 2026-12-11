@@ -1,375 +1,457 @@
 {
-  "_note_assets": "Every asset a payload release carries is named after the payload's own tag ({tag}-web.zip, {tag}-desktop.tar.gz, {tag}-android.tar.gz), not after the build. Two payloads can pack the same build, and the web deploy publishes <product>-v<build>-web.zip for the route, so a build-named payload file is a second different file under one asset name: that made 'which file is the build' unanswerable from the release page, and the duplicate-name watch climbed by one every payload. A payload's files are read from its manifest, which names them, so the shape is never guessed.",
-  "_note": "Per-product facts for tools/release/make-payload.mjs. Adding a product is a new entry here, not a new script: the script has no product name in it. A product entry says how the build names itself, which desktop shell carries it, how its android tree is shaped, and what the published files are called. web.required names only the files the page does not name itself (index.html, the worker, the headers, the manifest): every script and style the page loads is derived from its own tags on each pack, because a hand-kept list of those went stale and blocked every LUCID payload.",
-  "identity": {
-    "_note": "Where each release family writes what it was built from, inside the published asset: the file tools/release/verify-release-exact.sh reads to bind the bytes a person downloads to the commit they were built from. It is declared here, not in the check, because a path the check carried would be a hand-kept list that goes stale the way the mirror list did. Keyed by the tag family (everything before -v<version>). A family declared here whose asset does not carry the file FAILS the provenance check loudly: a missing identity is not a reason to skip reading it. A family not named here falls back to `default`, and a missing default is reported as COULD NOT LOOK, which is the state every family was in before this entry existed.",
-    "default": "assets/build-identity.json",
-    "nur-android": "assets/build-identity.json"
+ "_note_assets": "Every asset a payload release carries is named after the payload's own tag ({tag}-web.zip, {tag}-desktop.tar.gz, {tag}-android.tar.gz), not after the build. Two payloads can pack the same build, and the web deploy publishes <product>-v<build>-web.zip for the route, so a build-named payload file is a second different file under one asset name: that made 'which file is the build' unanswerable from the release page, and the duplicate-name watch climbed by one every payload. A payload's files are read from its manifest, which names them, so the shape is never guessed.",
+ "_note": "Per-product facts for tools/release/make-payload.mjs. Adding a product is a new entry here, not a new script: the script has no product name in it. A product entry says how the build names itself, which desktop shell carries it, how its android tree is shaped, and what the published files are called. web.required names only the files the page does not name itself (index.html, the worker, the headers, the manifest): every script and style the page loads is derived from its own tags on each pack, because a hand-kept list of those went stale and blocked every LUCID payload.",
+ "identity": {
+  "_note": "Where each release family writes what it was built from, inside the published asset: the file tools/release/verify-release-exact.sh reads to bind the bytes a person downloads to the commit they were built from. It is declared here, not in the check, because a path the check carried would be a hand-kept list that goes stale the way the mirror list did. Keyed by the tag family (everything before -v<version>). A family declared here whose asset does not carry the file FAILS the provenance check loudly: a missing identity is not a reason to skip reading it. A family not named here falls back to `default`, and a missing default is reported as COULD NOT LOOK, which is the state every family was in before this entry existed.",
+  "default": "assets/build-identity.json",
+  "nur-android": "assets/build-identity.json"
+ },
+ "lucid": {
+  "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
+  "owner": "aethongroup/lucid",
+  "manifest": "lucid-payload-manifest.json",
+  "web": {
+   "required": [
+    "index.html",
+    "sw.js",
+    "_worker.js"
+   ],
+   "build": {
+    "file": "sw.js",
+    "regex": "const C = \"([^\"]+)\"",
+    "content_addressed": true,
+    "served": [
+     "lucid-web"
+    ],
+    "worker": [
+     "lucid-web"
+    ],
+    "worker_include": [
+     "_*"
+    ],
+    "excluded": [
+     "version.json",
+     "manifest-files.json",
+     "_*"
+    ],
+    "meta": "lucid-build",
+    "id_def": 2,
+    "owner": "aethon-desktop"
+   },
+   "min_files": 50,
+   "dir": "lucid-web"
   },
-  "lucid": {
-    "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
-    "owner": "aethongroup/lucid",
-    "manifest": "lucid-payload-manifest.json",
-    "web": {
-      "required": [
-        "index.html",
-        "sw.js",
-        "_worker.js"
-      ],
-      "build": {
-        "file": "sw.js",
-        "regex": "const C = \"([^\"]+)\"",
-        "content_addressed": true,
-        "served": [
-          "lucid-web"
-        ],
-        "worker": [
-          "lucid-web"
-        ],
-        "worker_include": [
-          "_*"
-        ],
-        "excluded": [
-          "version.json",
-          "manifest-files.json",
-          "_*"
-        ],
-        "meta": "lucid-build",
-        "id_def": 2,
-        "owner": "aethon-desktop"
-      },
-      "min_files": 50,
-      "dir": "lucid-web"
-    },
-    "desktop": {
-      "dir": "lucid-desk-src",
-      "files": [
-        "main.js",
-        "preload.js",
-        "package.json",
-        "agent-client.js"
-      ],
-      "web_dir": "www",
-      "must_contain": {
-        "main.js": [
-          "app.isPackaged"
-        ]
-      }
-    },
-    "android": {
-      "dir": "lucid-android-src",
-      "layout": "tree",
-      "tar_root": [
-        "android",
-        "package.json",
-        "www"
-      ],
-      "web_dir": "www",
-      "extra": [],
-      "mirror": {
-        "dir": "www",
-        "allow": [
-          "native.js"
-        ]
-      },
-      "required": [
-        "android/app/build.gradle",
-        "www/native.js"
-      ]
-    },
-    "assets": {
-      "web": "{tag}-web",
-      "desktop": "{tag}-desktop",
-      "android": "{tag}-android"
-    },
-    "site": "https://lucid-aethon.pages.dev"
+  "desktop": {
+   "dir": "lucid-desk-src",
+   "files": [
+    "main.js",
+    "preload.js",
+    "package.json",
+    "agent-client.js"
+   ],
+   "web_dir": "www",
+   "must_contain": {
+    "main.js": [
+     "app.isPackaged"
+    ]
+   }
   },
-  "prism": {
-    "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
-    "owner": "aethongroup/prism",
-    "manifest": "prism-payload-manifest.json",
-    "web": {
-      "required": [
-        "index.html",
-        "sw.js",
-        "aethon-splash.js",
-        "_worker.js",
-        "_headers",
-        "manifest.webmanifest"
-      ],
-      "build": {
-        "file": "sw.js",
-        "regex": "CACHE=\"prism-static-([^\"]+)\"",
-        "content_addressed": true,
-        "stamped_in_tree": false,
-        "served": [
-          "prism/desk-src/app"
-        ],
-        "worker": [
-          "prism/desk-src/app"
-        ],
-        "worker_include": [
-          "_*"
-        ],
-        "excluded": [
-          "version.json",
-          "manifest-files.json",
-          "i18n/*.js",
-          "_*"
-        ],
-        "id_def": 2,
-        "owner": "aethon-desktop"
-      },
-      "min_files": 100,
-      "dir": "prism/desk-src/app"
-    },
-    "desktop": {
-      "dir": "prism/desk-src",
-      "files": [
-        "main.js",
-        "preload.js",
-        "package.json"
-      ],
-      "web_dir": "app",
-      "must_contain": {
-        "app/index.html": [
-          "https://datumhq.pages.dev/datum-account.js",
-          "data-datum-account"
-        ],
-        "main.js": [
-          "UPDATE_BASE",
-          "ipcMain.handle('update:check'",
-          "ipcMain.handle('update:apply'"
-        ]
-      }
-    },
-    "android": {
-      "dir": "prism-android-src",
-      "layout": "assets",
-      "tar_root": null,
-      "web_dir": "app/src/main/assets",
-      "required": [
-        "app/build.gradle",
-        "app/src/main/AndroidManifest.xml"
-      ]
-    },
-    "assets": {
-      "web": "{tag}-web",
-      "desktop": "{tag}-desktop"
-    },
-    "site": "https://prism-axd.pages.dev"
+  "android": {
+   "dir": "lucid-android-src",
+   "layout": "tree",
+   "tar_root": [
+    "android",
+    "package.json",
+    "www"
+   ],
+   "web_dir": "www",
+   "extra": [],
+   "mirror": {
+    "dir": "www",
+    "allow": [
+     "native.js"
+    ]
+   },
+   "required": [
+    "android/app/build.gradle",
+    "www/native.js"
+   ]
   },
-  "cortex": {
-    "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
-    "owner": "aethongroup/cortex",
-    "manifest": "cortex-payload-manifest.json",
-    "web": {
-      "required": [
-        "index.html",
-        "sw.js",
-        "version.json",
-        "_headers"
-      ],
-      "build": {
-        "file": "sw.js",
-        "regex": "const CACHE = 'cortex-([^']+)'",
-        "content_addressed": true,
-        "stamped_in_tree": true,
-        "served": [
-          "cortex/site-src/public"
-        ],
-        "worker": [
-          "cortex/site-src/public"
-        ],
-        "worker_include": [
-          "_*"
-        ],
-        "excluded": [
-          "version.json",
-          "manifest-files.json",
-          "i18n/*.js",
-          "_*"
-        ],
-        "id_def": 2,
-        "owner": "aethon-desktop"
-      },
-      "published_pointer": {
-        "file": "version.json",
-        "json_field": "build",
-        "pattern": "^v[0-9a-f]{7}$",
-        "derived": [
-          {"file": "sw.js", "regex": "\\bconst\\s+CACHE\\s*=\\s*['\"]([^'\"]+)['\"]", "prefix": "cortex-"},
-          {"file": "index.html", "regex": "<meta\\s+name=['\"]build['\"]\\s+content=['\"]([^'\"]+)['\"]"},
-          {"file": "manifest-files.json", "json_field": "build"}
-        ]
-      },
-      "min_files": 100,
-      "dir": "cortex/site-src/public"
-    },
-    "desktop": {
-      "dir": "cortex/desk-src",
-      "files": [
-        "main.js",
-        "preload.js",
-        "package.json"
-      ],
-      "web_dir": "app",
-      "must_contain": {
-        "main.js": [
-          "app://omniverse/index.html",
-          "protocol.handle('app'"
-        ]
-      }
-    },
-    "android": {
-      "dir": "cortex-android-src",
-      "layout": "assets",
-      "tar_root": null,
-      "web_dir": "app/src/main/assets",
-      "required": [
-        "app/build.gradle",
-        "app/src/main/AndroidManifest.xml"
-      ]
-    },
-    "assets": {
-      "web": "{tag}-web",
-      "desktop": "{tag}-desktop"
-    },
-    "site": "https://cortex-datum.pages.dev"
+  "assets": {
+   "web": "{tag}-web",
+   "desktop": "{tag}-desktop",
+   "android": "{tag}-android"
   },
-  "_note_build": "web.build.content_addressed says the product's id is derived from the bytes of its tree (build-id.py --from-tree), so a check may derive it rather than read the field the deploy wrote. LUCID has been since 1.9.97 and PRISM since 6be918f3. CORTEX's own build (cortex/site-src/build.mjs) derives its id from the tree and its guard (cortex/site-src/tools/guard-build-stamp.mjs) fails the build unless the page, the cache name, version.json and the manifest agree with a fresh derivation; the flag is true from 11 Dec 2026, so the fleet check derives it too. Definition 2 of the derivation (build-id.py ID_DEF, 0e8a4b68) leaves out _-prefixed files, and ids written under definition 1 are not comparable with a fresh derivation - which is why tree-drift asks both and the stamp records id_def. CORTEX's flag was false from 10 Dec 2026 (8b3aee01) because the shared stamp tool then knew PRISM's field only and refused a CORTEX tree. That reason is gone: tools/release/stamp-build.mjs now reads each product's web.build.file and regex from this file and stamps a CORTEX tree cleanly; its one remaining refusal was cortex/site-src/package.json carrying 5.161 instead of an x.y.z version, fixed the same day, so /version.json publishes a version beside the build.",
-  "almahdy": {
-    "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
-    "owner": "aethongroup/almahdy",
-    "_note": "The yard app (المهدي), the one product that updates itself in place on a phone someone uses for work. It has no desktop shell and its web tree is not in this repository (it is built by build.py in aethongroup/almahdy), so there is no dir here to point at, and the tree checks skip it by design. What it has is a payload boundary: mkmanifest.py writes almahdy-payload-manifest.json beside a deterministic almahdy-<tag>-web.tar.gz before every deploy, naming all 25 deployed files with their sha256, and payload-provenance.sh record reads it (proved 2026-12-10: payload digest d5b0808c..., one byte changed moved it to d2e86cad...). Its build id is no longer the tag: buildstamp.py derives it at build time from the built tree with build-id.py pinned at d688c8f1e03d4755af7d2368854fcb4046d0cf67 and verified by its sha256 a922363a..., writes it into version.json, and re-derives to prove the id does not hash itself (proved 2026-12-10: vcef9835, unchanged when written into version.json, v43d5e50 after one byte moved in index.html). So content_addressed is true; stamped_in_tree is false because the id is written into the built tree, never into this repository, and the id is the label's replacement only for identity - payload_tag and version stay the tag build.py was given.",
-    "web": {
-      "required": [
-        "index.html",
-        "sw.js",
-        "_worker.js",
-        "_routes.json",
-        "manifest.webmanifest",
-        "version.json"
-      ],
-      "build": {
-        "file": "version.json",
-        "regex": "\"id\"\\s*:\\s*\"(v[0-9a-f]{7})\"",
-        "content_addressed": true,
-        "stamped_in_tree": false
-      },
-      "published_pointer": {
-        "file": "version.json",
-        "json_field": "b",
-        "derived": [
-          {"file": "sw.js", "regex": "\\bconst\\s+C\\s*=\\s*['\"]([^'\"]+)['\"]", "prefix": "mahdy-"},
-          {"file": "index.html", "regex": "\\bBUILD\\s*=\\s*['\"]([^'\"]+)['\"]"}
-        ]
-      },
-      "min_files": 20
-    },
-    "site": "https://almahdy-store.pages.dev",
-    "manifest": "almahdy-payload-manifest.json",
-    "assets": {
-      "web": "{tag}-web"
-    }
+  "site": "https://lucid-aethon.pages.dev"
+ },
+ "prism": {
+  "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
+  "owner": "aethongroup/prism",
+  "manifest": "prism-payload-manifest.json",
+  "web": {
+   "required": [
+    "index.html",
+    "sw.js",
+    "aethon-splash.js",
+    "_worker.js",
+    "_headers",
+    "manifest.webmanifest"
+   ],
+   "build": {
+    "file": "sw.js",
+    "regex": "CACHE=\"prism-static-([^\"]+)\"",
+    "content_addressed": true,
+    "stamped_in_tree": false,
+    "served": [
+     "prism/desk-src/app"
+    ],
+    "worker": [
+     "prism/desk-src/app"
+    ],
+    "worker_include": [
+     "_*"
+    ],
+    "excluded": [
+     "version.json",
+     "manifest-files.json",
+     "i18n/*.js",
+     "_*"
+    ],
+    "id_def": 2,
+    "owner": "aethon-desktop"
+   },
+   "min_files": 100,
+   "dir": "prism/desk-src/app"
   },
-  "datumhq": {
-    "owner": "aethongroup/datumhq",
-    "site": "https://datumhq.pages.dev",
-    "web": {
-      "published_pointer": {
-        "file": "version.json",
-        "json_field": "fingerprint",
-        "pattern": "^[0-9a-f]{12}$",
-        "derived": [
-          {"file": "version.json", "json_field": "build"},
-          {"file": "version.json", "json_field": "cache", "prefix": "datum-site-"},
-          {"file": "sw.js", "regex": "\\bconst\\s+V\\s*=\\s*['\"]([^'\"]+)['\"]", "prefix": "datum-site-"},
-          {"file": "index.html", "regex": "<meta\\s+name=['\"]build['\"]\\s+content=['\"]([^'\"]+)['\"]"}
-        ]
-      }
-    }
+  "desktop": {
+   "dir": "prism/desk-src",
+   "files": [
+    "main.js",
+    "preload.js",
+    "package.json"
+   ],
+   "web_dir": "app",
+   "must_contain": {
+    "app/index.html": [
+     "https://datumhq.pages.dev/datum-account.js",
+     "data-datum-account"
+    ],
+    "main.js": [
+     "UPDATE_BASE",
+     "ipcMain.handle('update:check'",
+     "ipcMain.handle('update:apply'"
+    ]
+   }
   },
-  "forge": {
-    "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
-    "owner": "aethongroup/forge",
-    "manifest": "forge-payload-manifest.json",
-    "_note_packs_release": "The language-pack release this product builds with. Packs are versioned on their own - a translation lands without an app release - so this number moves independently of the app version and is deliberately not derived from it. It lives here, once, because it used to be a literal in three workflows: a pack bump was three edits, and a wrong pin was a 404 in the middle of a build instead of a sentence saying which release does not exist.",
-    "packs_release": "packs-forge-1.0.17",
-    "web": {
-      "required": [
-        "index.html",
-        "sw.js",
-        "manifest.webmanifest",
-        "_headers",
-        "icons"
-      ],
-      "build": {
-        "file": "sw.js",
-        "regex": "const C=\"(forge-v[0-9a-z]+)\"",
-        "content_addressed": false,
-        "stamped_in_tree": true,
-        "excluded": [
-          "version.json",
-          "manifest-files.json",
-          "i18n/*.js",
-          "_*"
-        ],
-        "meta": "build",
-        "id_def": 2,
-        "served": [
-          "public"
-        ],
-        "worker": [
-          "functions",
-          "wrangler.toml"
-        ],
-        "owner": "aethongroup/forge"
-      },
-      "published_pointer": {
-        "file": "sw.js",
-        "regex": "\\bconst\\s+C\\s*=\\s*['\"]([^'\"]+)['\"]",
-        "pattern": "^forge-v[0-9a-f]{7}$",
-        "derived": [
-          {"file": "version.json", "json_field": "build"},
-          {"file": "index.html", "regex": "<meta\\s+name=['\"]build['\"]\\s+content=['\"]([^'\"]+)['\"]"},
-          {"file": "api/health", "json_field": "build", "strip_pointer_prefix": "forge-", "live_only": true}
-        ]
-      },
-      "min_files": 16,
-      "dir": "forge-payload-src/app"
-    },
-    "desktop": {
-      "dir": "forge-desk-src",
-      "files": [
-        "main.js",
-        "preload.js",
-        "package.json"
-      ],
-      "web_dir": "app",
-      "must_contain": {
-        "main.js": [
-          "UPDATE_BASE",
-          "update:check",
-          "update:apply"
-        ]
-      }
-    },
-    "android": {
-      "dir": "forge-android-src",
-      "layout": "assets",
-      "tar_root": null,
-      "web_dir": "assets",
-      "required": [
-        "AndroidManifest.xml",
-        "build.sh"
-      ]
-    },
-    "assets": {
-      "web": "{tag}-web",
-      "desktop": "{tag}-desktop",
-      "android": "{tag}-android"
-    },
-    "site": "https://aethonforge.pages.dev"
+  "android": {
+   "dir": "prism-android-src",
+   "layout": "assets",
+   "tar_root": null,
+   "web_dir": "app/src/main/assets",
+   "required": [
+    "app/build.gradle",
+    "app/src/main/AndroidManifest.xml"
+   ]
+  },
+  "assets": {
+   "web": "{tag}-web",
+   "desktop": "{tag}-desktop"
+  },
+  "site": "https://prism-axd.pages.dev"
+ },
+ "cortex": {
+  "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
+  "owner": "aethongroup/cortex",
+  "manifest": "cortex-payload-manifest.json",
+  "web": {
+   "required": [
+    "index.html",
+    "sw.js",
+    "version.json",
+    "_headers"
+   ],
+   "build": {
+    "file": "sw.js",
+    "regex": "const CACHE = 'cortex-([^']+)'",
+    "content_addressed": true,
+    "stamped_in_tree": true,
+    "served": [
+     "cortex/site-src/public"
+    ],
+    "worker": [
+     "cortex/site-src/public"
+    ],
+    "worker_include": [
+     "_*"
+    ],
+    "excluded": [
+     "version.json",
+     "manifest-files.json",
+     "i18n/*.js",
+     "_*"
+    ],
+    "id_def": 2,
+    "owner": "aethon-desktop"
+   },
+   "published_pointer": {
+    "file": "version.json",
+    "json_field": "build",
+    "pattern": "^v[0-9a-f]{7}$",
+    "derived": [
+     {
+      "file": "sw.js",
+      "regex": "\\bconst\\s+CACHE\\s*=\\s*['\"]([^'\"]+)['\"]",
+      "prefix": "cortex-"
+     },
+     {
+      "file": "index.html",
+      "regex": "<meta\\s+name=['\"]build['\"]\\s+content=['\"]([^'\"]+)['\"]"
+     },
+     {
+      "file": "manifest-files.json",
+      "json_field": "build"
+     }
+    ]
+   },
+   "min_files": 100,
+   "dir": "cortex/site-src/public"
+  },
+  "desktop": {
+   "dir": "cortex/desk-src",
+   "files": [
+    "main.js",
+    "preload.js",
+    "package.json"
+   ],
+   "web_dir": "app",
+   "must_contain": {
+    "main.js": [
+     "app://omniverse/index.html",
+     "protocol.handle('app'"
+    ]
+   }
+  },
+  "android": {
+   "dir": "cortex-android-src",
+   "layout": "assets",
+   "tar_root": null,
+   "web_dir": "app/src/main/assets",
+   "required": [
+    "app/build.gradle",
+    "app/src/main/AndroidManifest.xml"
+   ]
+  },
+  "assets": {
+   "web": "{tag}-web",
+   "desktop": "{tag}-desktop"
+  },
+  "site": "https://cortex-datum.pages.dev"
+ },
+ "_note_build": "web.build.content_addressed says the product's id is derived from the bytes of its tree (build-id.py --from-tree), so a check may derive it rather than read the field the deploy wrote. LUCID has been since 1.9.97 and PRISM since 6be918f3. CORTEX's own build (cortex/site-src/build.mjs) derives its id from the tree and its guard (cortex/site-src/tools/guard-build-stamp.mjs) fails the build unless the page, the cache name, version.json and the manifest agree with a fresh derivation; the flag is true from 11 Dec 2026, so the fleet check derives it too. Definition 2 of the derivation (build-id.py ID_DEF, 0e8a4b68) leaves out _-prefixed files, and ids written under definition 1 are not comparable with a fresh derivation - which is why tree-drift asks both and the stamp records id_def. CORTEX's flag was false from 10 Dec 2026 (8b3aee01) because the shared stamp tool then knew PRISM's field only and refused a CORTEX tree. That reason is gone: tools/release/stamp-build.mjs now reads each product's web.build.file and regex from this file and stamps a CORTEX tree cleanly; its one remaining refusal was cortex/site-src/package.json carrying 5.161 instead of an x.y.z version, fixed the same day, so /version.json publishes a version beside the build.",
+ "almahdy": {
+  "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
+  "owner": "aethongroup/almahdy",
+  "_note": "The yard app (المهدي), the one product that updates itself in place on a phone someone uses for work. It has no desktop shell and its web tree is not in this repository (it is built by build.py in aethongroup/almahdy), so there is no dir here to point at, and the tree checks skip it by design. What it has is a payload boundary: mkmanifest.py writes almahdy-payload-manifest.json beside a deterministic almahdy-<tag>-web.tar.gz before every deploy, naming all 25 deployed files with their sha256, and payload-provenance.sh record reads it (proved 2026-12-10: payload digest d5b0808c..., one byte changed moved it to d2e86cad...). Its build id is no longer the tag: buildstamp.py derives it at build time from the built tree with build-id.py pinned at d688c8f1e03d4755af7d2368854fcb4046d0cf67 and verified by its sha256 a922363a..., writes it into version.json, and re-derives to prove the id does not hash itself (proved 2026-12-10: vcef9835, unchanged when written into version.json, v43d5e50 after one byte moved in index.html). So content_addressed is true; stamped_in_tree is false because the id is written into the built tree, never into this repository, and the id is the label's replacement only for identity - payload_tag and version stay the tag build.py was given.",
+  "web": {
+   "required": [
+    "index.html",
+    "sw.js",
+    "_worker.js",
+    "_routes.json",
+    "manifest.webmanifest",
+    "version.json"
+   ],
+   "build": {
+    "file": "version.json",
+    "regex": "\"id\"\\s*:\\s*\"(v[0-9a-f]{7})\"",
+    "content_addressed": true,
+    "stamped_in_tree": false
+   },
+   "published_pointer": {
+    "file": "version.json",
+    "json_field": "b",
+    "derived": [
+     {
+      "file": "sw.js",
+      "regex": "\\bconst\\s+C\\s*=\\s*['\"]([^'\"]+)['\"]",
+      "prefix": "mahdy-"
+     },
+     {
+      "file": "index.html",
+      "regex": "\\bBUILD\\s*=\\s*['\"]([^'\"]+)['\"]"
+     }
+    ]
+   },
+   "min_files": 20
+  },
+  "site": "https://almahdy-store.pages.dev",
+  "manifest": "almahdy-payload-manifest.json",
+  "assets": {
+   "web": "{tag}-web"
   }
+ },
+ "datumhq": {
+  "owner": "aethongroup/datumhq",
+  "site": "https://datumhq.pages.dev",
+  "web": {
+   "published_pointer": {
+    "file": "version.json",
+    "json_field": "fingerprint",
+    "pattern": "^[0-9a-f]{12}$",
+    "derived": [
+     {
+      "file": "version.json",
+      "json_field": "build"
+     },
+     {
+      "file": "version.json",
+      "json_field": "cache",
+      "prefix": "datum-site-"
+     },
+     {
+      "file": "sw.js",
+      "regex": "\\bconst\\s+V\\s*=\\s*['\"]([^'\"]+)['\"]",
+      "prefix": "datum-site-"
+     },
+     {
+      "file": "index.html",
+      "regex": "<meta\\s+name=['\"]build['\"]\\s+content=['\"]([^'\"]+)['\"]"
+     }
+    ]
+   }
+  }
+ },
+ "forge": {
+  "_note_owner": "The repository that owns this product's tree. Declared because the paths below are relative to a root that lives in that repo, and a declaration that names paths without an owner leaves two repos claiming the same tree - which is how a copy in one of them went stale unnoticed.",
+  "owner": "aethongroup/forge",
+  "manifest": "forge-payload-manifest.json",
+  "_note_packs_release": "The language-pack release this product builds with. Packs are versioned on their own - a translation lands without an app release - so this number moves independently of the app version and is deliberately not derived from it. It lives here, once, because it used to be a literal in three workflows: a pack bump was three edits, and a wrong pin was a 404 in the middle of a build instead of a sentence saying which release does not exist.",
+  "packs_release": "packs-forge-1.0.17",
+  "web": {
+   "required": [
+    "index.html",
+    "sw.js",
+    "manifest.webmanifest",
+    "_headers",
+    "icons"
+   ],
+   "build": {
+    "file": "sw.js",
+    "regex": "const C=\"(forge-v[0-9a-z]+)\"",
+    "content_addressed": false,
+    "stamped_in_tree": true,
+    "excluded": [
+     "version.json",
+     "manifest-files.json",
+     "i18n/*.js",
+     "_*"
+    ],
+    "meta": "build",
+    "id_def": 2,
+    "served": [
+     "public"
+    ],
+    "worker": [
+     "functions",
+     "wrangler.toml"
+    ],
+    "owner": "aethongroup/forge"
+   },
+   "published_pointer": {
+    "file": "sw.js",
+    "regex": "\\bconst\\s+C\\s*=\\s*['\"]([^'\"]+)['\"]",
+    "pattern": "^forge-v[0-9a-f]{7}$",
+    "derived": [
+     {
+      "file": "version.json",
+      "json_field": "build"
+     },
+     {
+      "file": "index.html",
+      "regex": "<meta\\s+name=['\"]build['\"]\\s+content=['\"]([^'\"]+)['\"]"
+     },
+     {
+      "file": "api/health",
+      "json_field": "build",
+      "strip_pointer_prefix": "forge-",
+      "live_only": true
+     }
+    ]
+   },
+   "min_files": 16,
+   "dir": "forge-payload-src/app"
+  },
+  "desktop": {
+   "dir": "forge-desk-src",
+   "files": [
+    "main.js",
+    "preload.js",
+    "package.json"
+   ],
+   "web_dir": "app",
+   "must_contain": {
+    "main.js": [
+     "UPDATE_BASE",
+     "update:check",
+     "update:apply"
+    ]
+   }
+  },
+  "android": {
+   "dir": "forge-android-src",
+   "layout": "assets",
+   "tar_root": null,
+   "web_dir": "assets",
+   "required": [
+    "AndroidManifest.xml",
+    "build.sh"
+   ]
+  },
+  "assets": {
+   "web": "{tag}-web",
+   "desktop": "{tag}-desktop",
+   "android": "{tag}-android"
+  },
+  "site": "https://aethonforge.pages.dev"
+ },
+ "eon": {
+  "_note_owner": "EON's site lives in aethongroup/eon, which is why the paths below are relative to that repo's root and not this one. Declared here rather than in a file beside the tree because this is the one table the tools that need an id read.",
+  "owner": "aethongroup/eon",
+  "site": "https://aethon-eon.pages.dev",
+  "web": {
+   "dir": "web/public",
+   "required": [
+    "index.html",
+    "sw.js",
+    "version.json",
+    "_headers",
+    "_routes.json",
+    "manifest.webmanifest"
+   ],
+   "build": {
+    "file": "sw.js",
+    "regex": "var CACHE = 'eon-([^']+)'",
+    "content_addressed": true,
+    "stamped_in_tree": true,
+    "excluded": [
+     "version.json",
+     "i18n/*",
+     "_*"
+    ],
+    "meta": "build",
+    "id_def": 2,
+    "served": [
+     "web/public"
+    ],
+    "worker": [
+     "web/functions"
+    ],
+    "worker_include": [
+     "_*"
+    ],
+    "owner": "aethongroup/eon",
+    "_note_file": "The id-bearing field is the service worker's cache name, not version.json's fingerprint: the cache name is derived from that fingerprint and stamped into the tree, and version.json is excluded from the hash on the same grounds as everywhere else. The regex names EON's own prefix so the blanking pass in build-id.py cannot reach another product's sw.js and move an id that is already published under a tag."
+   }
+  }
+ }
 }

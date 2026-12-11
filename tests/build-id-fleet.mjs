@@ -15,7 +15,7 @@
  *   node tests/build-id-fleet.mjs --product lucid
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, cpSync, rmSync, readFileSync, appendFileSync, statSync, readdirSync } from 'node:fs';
+import { mkdtempSync, cpSync, rmSync, readFileSync, appendFileSync, statSync, readdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 
@@ -57,6 +57,18 @@ for (const [name, spec] of Object.entries(products)) {
   const web = spec.web || {};
   if (!web.dir || (only && only !== name)) continue;
   const src = join(root, web.dir);
+  /* A product whose tree lives in another repository is not in this checkout, and this check cannot copy
+     what it cannot see. Saying that is different from calling the product's id broken: the first is a fact
+     about this run, the second is a claim about the product, and on 11 December EON's entry made this check
+     report "claims a content-addressed id and does not have one" for a tree it had never looked at. So the
+     tree's own repository decides it - products.json web.build.owner, and only when it names a repository
+     other than this one. A tree that is supposed to be here and is not is still a failure. */
+  const owner = String((spec.web && spec.web.build && spec.web.build.owner) || spec.owner || '');
+  const elsewhere = owner && owner !== 'aethongroup/aethon-desktop';
+  if (!existsSync(src) && elsewhere) {
+    rows.push({ product: name, id: '', idempotent: 'not run', moves: 'not run', away: `the tree ${web.dir} lives in ${owner}, which is not in this checkout`, why: '' });
+    continue;
+  }
   const work = mkdtempSync(join(tmpdir(), `fleet-id-${name}-`));
   let row = { product: name, id: '', idempotent: 'not run', moves: 'not run', why: '' };
   try {
@@ -107,8 +119,13 @@ for (const [name, spec] of Object.entries(products)) {
 /* products.json says which products claim a content-addressed id. The others are reported, not failed:
    a product whose id is typed into sw.js fails this check by construction, and a check that is red for a
    known reason every day stops being read. Flipping web.build.content_addressed is the migration. */
-let failed = 0, typed = 0;
+let failed = 0, typed = 0, away = 0;
 for (const r of rows) {
+  if (r.away) {
+    away++;
+    console.log(`away  ${r.product.padEnd(10)} id ${''.padEnd(12)} not tested here: ${r.away}`);
+    continue;
+  }
   const claims = !!(products[r.product]?.web?.build?.content_addressed);
   const ok = r.idempotent === 'yes' && r.moves === 'yes';
   if (!ok && claims) failed++;
@@ -117,5 +134,6 @@ for (const r of rows) {
   console.log(`${label}  ${r.product.padEnd(10)} id ${String(r.id).padEnd(12)} stamp twice: ${r.idempotent}   id moves with content: ${r.moves}${r.why ? '   ' + r.why : ''}`);
 }
 if (typed) console.log(`\n${typed} product(s) carry an id typed into their tree and are not yet content-addressed; see web.build.content_addressed in products.json`);
+if (away) console.log(`\n${away} product(s) declare a web tree in another repository (products.json web.build.owner); this checkout cannot see them, so their id was not tested here`);
 if (failed) console.log(`${failed} product(s) claim a content-addressed id and do not have one`);
 process.exit(failed ? 1 : 0);
