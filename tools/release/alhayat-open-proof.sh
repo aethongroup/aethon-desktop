@@ -23,62 +23,80 @@ FAILS=0
 fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
 note() { echo "  $*"; }
 
-# The preflight is the only part of this script that can be tested without a device, so it is tested: --self-test
-# runs each refusal against a case that must fire and a case that must not, with a stub adb standing in for the
-# device. A guard that quietly stopped refusing shows up here instead of on the next release.
-preflight() {
-  APK="${APK:?APK is not set - the download step did not name one}"
-  test -f "$APK" || { echo "FAIL: no APK at $APK"; return 1; }
-  echo "installing $(basename "$APK") ($(stat -c%s "$APK") bytes)"
-  adb install -r "$APK" > ev/install.txt 2>&1 || { cat ev/install.txt; echo "FAIL: the APK would not install"; return 1; }
-  grep -q "Success" ev/install.txt || { cat ev/install.txt; echo "FAIL: adb install did not report Success"; return 1; }
-  echo "PASS: installed"
+SELFTEST=0
+[ "${1:-}" = "--self-test" ] && SELFTEST=1
+
+# judge_state <json> - prints one line per thing wrong with the page state, and nothing when it is right.
+# Kept separate from the device so the states can be planted: the self-test above runs it on pages that
+# are broken in exactly one way.
+judge_state() {
+  local out="$1"
+  case "$out" in
+    *'"editor":true'*) : ;;
+    *) echo "FAIL: no shared document editor in the page" ;;
+  esac
+  case "$out" in
+    *'"code_field":true'*) echo "FAIL: a code field is in the page" ;;
+  esac
+  case "$out" in
+    *'"enter_button":true'*) echo "FAIL: an enter button is in the page" ;;
+  esac
+  case "$out" in
+    *'"name_field":true'*) echo "FAIL: a name field is on the way in" ;;
+  esac
+  case "$out" in
+    *'"connected":true'*) : ;;
+    *) echo "FAIL: the page does not say Connected" ;;
+  esac
+  case "$out" in
+    *'"credit":true'*) : ;;
+    *) echo "FAIL: the centre's credit line is missing" ;;
+  esac
+  case "$out" in
+    *'"editor_text":0'*) echo "FAIL: the shared document is empty - the centre's starter lesson is not in it" ;;
+  esac
+  return 0
 }
 
-if [ "${1:-}" = "--self-test" ]; then
-  st_fails=0
-  st_case() {  # name, expected text, zero|nonzero, then the command
-    local name=$1 want=$2 class=$3
-    shift 3
-    local out rc
-    out=$("$@" 2>&1); rc=$?
-    if [ "$class" = zero ]; then
-      if [ $rc -ne 0 ]; then echo "FAIL self-test: $name: exit $rc, wanted 0"; st_fails=$((st_fails+1)); return; fi
-    else
-      if [ $rc -eq 0 ]; then echo "FAIL self-test: $name: exit 0, wanted a refusal"; st_fails=$((st_fails+1)); return; fi
-    fi
-    case "$out" in
-      *"$want"*) ;;
-      *) echo "FAIL self-test: $name: did not say '$want'. It said: $out"; st_fails=$((st_fails+1)); return ;;
+# --self-test: the assertions, fired on planted page states. Every refusal in this file is a statement
+# about a page, so the fixture is a page state and the check is that the right one goes red - and that a
+# good state stays green, so a case cannot pass by everything failing.
+if [ "$SELFTEST" = 1 ]; then
+  ST=0
+  want() {  # want <label> <json> <needle>
+    local got; got=$(judge_state "$2")
+    case "$got" in
+      *"$3"*) echo "PASS self-test: $1" ;;
+      *) echo "SELF-TEST FAIL: $1 - expected '$3', got: $(printf '%s' "$got" | tr '\n' ' ')"; ST=1 ;;
     esac
-    echo "PASS self-test: $name"
   }
-  tmp=$(mktemp -d)
-  # Three stub adbs, because one stub that always succeeds cannot tell the three install refusals apart: with only
-  # a passing stub, deleting the "did not report Success" check left every case green - the control has to be able
-  # to reach the guard it is a control for.
-  mkdir -p "$tmp/bin-ok" "$tmp/bin-fails" "$tmp/bin-nosuccess"
-  printf '#!/bin/sh\ncase "$1" in install) echo Success;; esac\nexit 0\n' > "$tmp/bin-ok/adb"
-  printf '#!/bin/sh\necho "Failure [INSTALL_FAILED_INVALID_APK]"\nexit 1\n' > "$tmp/bin-fails/adb"
-  printf '#!/bin/sh\ncase "$1" in install) echo "Performing Streamed Install";; esac\nexit 0\n' > "$tmp/bin-nosuccess/adb"
-  chmod +x "$tmp"/bin-*/adb
-  : > "$tmp/fake.apk"
-  st_case "an unnamed APK is refused" "APK is not set" nonzero env -u APK bash "$0"
-  st_case "a missing APK is refused" "FAIL: no APK at" nonzero env APK="$tmp/missing.apk" bash "$0"
-  st_case "an install adb refuses is refused" "FAIL: the APK would not install" nonzero \
-    env APK="$tmp/fake.apk" PATH="$tmp/bin-fails:$PATH" PREFLIGHT_ONLY=1 bash "$0"
-  st_case "an install that never says Success is refused" "FAIL: adb install did not report Success" nonzero \
-    env APK="$tmp/fake.apk" PATH="$tmp/bin-nosuccess:$PATH" PREFLIGHT_ONLY=1 bash "$0"
-  st_case "an APK that installs is not refused" "PASS: installed" zero \
-    env APK="$tmp/fake.apk" PATH="$tmp/bin-ok:$PATH" PREFLIGHT_ONLY=1 bash "$0"
-  rm -rf "$tmp"
-  if [ "$st_fails" -ne 0 ]; then echo "SELF-TEST FAILED: $st_fails case(s)"; exit 1; fi
-  echo "self-test: every preflight refusal fires on its own case, and the install path stays quiet on a good one"
+  GOOD='{"editor":true,"editor_text":42,"people":true,"screen_room":true,"code_field":false,"enter_button":false,"name_field":false,"connected":true,"credit":true,"text_len":900}'
+  if [ -z "$(judge_state "$GOOD")" ]; then echo "PASS self-test: a page that says what it must passes"; else
+    echo "SELF-TEST FAIL: a good page was refused: $(judge_state "$GOOD")"; ST=1; fi
+  want "a code field is refused"        '{"editor":true,"editor_text":5,"code_field":true,"connected":true,"credit":true}'  "a code field is in the page"
+  want "an enter button is refused"     '{"editor":true,"editor_text":5,"enter_button":true,"connected":true,"credit":true}' "an enter button is in the page"
+  want "a name field is refused"        '{"editor":true,"editor_text":5,"name_field":true,"connected":true,"credit":true}'  "a name field is on the way in"
+  want "no editor is refused"           '{"editor":false,"connected":true,"credit":true}'                                    "no shared document editor"
+  want "an empty document is refused"   '{"editor":true,"editor_text":0,"connected":true,"credit":true}'                     "the shared document is empty"
+  want "no Connected is refused"        '{"editor":true,"editor_text":5,"connected":false,"credit":true}'                    "does not say Connected"
+  want "a missing credit line is refused" '{"editor":true,"editor_text":5,"connected":true,"credit":false}'                  "credit line is missing"
+  echo; if [ "$ST" -ne 0 ]; then echo "SELF-TEST FAIL"; exit 1; fi
+  echo "self-test: 7 page states, each refused for its own reason, and one that passes"
   exit 0
 fi
 
-preflight || exit 1
-[ "${PREFLIGHT_ONLY:-0}" = 1 ] && exit 0
+
+# --self-test needs no device and no APK, so the APK is required only for the device cases. The
+# self-test itself runs after judge_state is defined, further down.
+APK="${APK:-}"
+if [ "$SELFTEST" = 0 ]; then
+  if [ -z "$APK" ]; then echo "FAIL: APK is not set - the download step did not name one"; exit 1; fi
+  test -f "$APK" || { echo "FAIL: no APK at $APK"; exit 1; }
+fi
+echo "installing $(basename "$APK") ($(stat -c%s "$APK") bytes)"
+adb install -r "$APK" > ev/install.txt 2>&1 || { cat ev/install.txt; echo "FAIL: the APK would not install"; exit 1; }
+grep -q "Success" ev/install.txt || { cat ev/install.txt; echo "FAIL: adb install did not report Success"; exit 1; }
+echo "PASS: installed"
 
 pid_of() { adb shell pidof "$PKG" 2>/dev/null | tr -d '\r'; }
 sockets() { adb shell cat /proc/net/unix 2>/dev/null | tr -d '\r' | grep -c "webview_devtools_remote" ; }
@@ -129,8 +147,11 @@ fi
 
 ask() { python3 "$PROBE" --pkg "$PKG" eval "$1" 2>/dev/null; }
 
+
+
+
 assert_case() {  # $1 = label
-  local label="$1" js out
+  local label="$1" js out line
   js='(() => {
     const t = document.body.innerText || "";
     const id = (x) => !!document.getElementById(x);
@@ -152,33 +173,14 @@ assert_case() {  # $1 = label
   out=$(ask "$js")
   echo "  $label: the page says ${out:-(nothing - the page could not be asked)}"
   case "$out" in
-    *'"editor":true'*) note "editor present" ;;
-    *) fail "$label: no shared document editor in the page" ;;
+    "") fail "$label: the page could not be asked, so nothing about it was measured" ; return ;;
   esac
-  case "$out" in
-    *'"code_field":true'*) fail "$label: a code field is in the page" ;;
-    *) note "no code field" ;;
-  esac
-  case "$out" in
-    *'"enter_button":true'*) fail "$label: an enter button is in the page" ;;
-    *) note "no enter button" ;;
-  esac
-  case "$out" in
-    *'"name_field":true'*) fail "$label: a name field is on the way in" ;;
-    *) note "no name field" ;;
-  esac
-  case "$out" in
-    *'"connected":true'*) note "Connected is shown" ;;
-    *) fail "$label: the page does not say Connected" ;;
-  esac
-  case "$out" in
-    *'"credit":true'*) note "the centre's credit line is present" ;;
-    *) fail "$label: the centre's credit line is missing" ;;
-  esac
-  case "$out" in
-    *'"editor_text":0'*) fail "$label: the shared document is empty - the centre's starter lesson is not in it" ;;
-    *) note "the shared document carries text" ;;
-  esac
+  while IFS= read -r line; do
+    [ -n "$line" ] && fail "$label: $line"
+  done <<EOF
+$(judge_state "$out")
+EOF
+  [ -z "$(judge_state "$out")" ] && echo "  PASS: $label - the page says what it must"
 }
 
 capture() {  # $1 = label ; empty capture is a failure

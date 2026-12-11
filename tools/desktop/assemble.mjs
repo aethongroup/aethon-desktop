@@ -5,8 +5,113 @@
 // shell in tools/desktop/shell carries the window, the window bar and the navigation rules,
 // and this writes the few facts that differ - product name, app id, version, icon, site -
 // into the assembled app. Nothing here knows what ORION or EON is.
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, mkdtempSync, rmSync } from 'fs';
 import { join } from 'path';
+import { tmpdir } from 'os';
+import { spawnSync } from 'child_process';
+
+// --self-test: every refusal in this file, fired. A refusal nobody has watched fail is a refusal that
+// may never have worked, and this file had seven of them with no case at all until 12 December. Each
+// case assembles from a tree that is broken in exactly one way and requires that exact message back.
+if (process.argv.includes('--self-test')) {
+  const root = mkdtempSync(join(tmpdir(), 'assemble-selftest-'));
+  let fails = 0;
+  const pass = (what) => console.log(`PASS self-test: ${what}`);
+  const bad = (what, why) => { console.log(`SELF-TEST FAIL: ${what} - ${why}`); fails += 1; };
+  const tree = (name, opts = {}) => {
+    const d = join(root, name);
+    mkdirSync(join(d, 'template', 'nsis'), { recursive: true });
+    mkdirSync(join(d, 'renderer'), { recursive: true });
+    mkdirSync(join(d, 'out'), { recursive: true });
+    for (const f of ['main.js', 'preload.js', 'splash.html']) writeFileSync(join(d, 'template', f), '// shell\n');
+    writeFileSync(join(d, 'template', 'nsis', 'installer-check.nsh'), '; nsis\n');
+    writeFileSync(join(d, 'renderer', 'index.html'), '<html><meta name="build" content="selftest"></html>');
+    writeFileSync(join(d, 'icon.png'), 'not-really-a-png');
+    const pkg = opts.pkg === undefined
+      ? { name: 'x', version: '1.0.0', author: { name: 'X', email: 'x@example.com' }, build: {} }
+      : opts.pkg;
+    writeFileSync(join(d, 'template', 'package.json.tmpl'), opts.rawPkg !== undefined ? opts.rawPkg : JSON.stringify(pkg, null, 1));
+    return d;
+  };
+  const run = (d, extra = [], drop = []) => {
+    const args = [join(d, 'template'), join(d, 'out'), join(d, 'renderer'), 'X', 'x', 'com.x.y', '1.2.3', 'https://x.example', join(d, 'icon.png'), ...extra]
+      .filter((_, i) => !drop.includes(i));
+    const r = spawnSync(process.execPath, [process.argv[1], '--template', args[0], '--out', args[1], '--renderer', args[2],
+      '--product', args[3], '--slug', args[4], '--appid', args[5], '--version', args[6], '--site', args[7], '--icon', args[8], ...extra], { encoding: 'utf8' });
+    return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
+  };
+  const expectFail = (what, r, needle) => {
+    if (r.code === 0) return bad(what, 'it exited 0');
+    if (!r.out.includes(needle)) return bad(what, `it failed without saying "${needle}": ${r.out.trim().split('\n')[0]}`);
+    pass(what);
+  };
+
+  // 1. a required argument missing
+  {
+    const d = tree('missing-arg');
+    const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out')], { encoding: 'utf8' });
+    expectFail('a missing --renderer is refused by name', { code: r.status, out: (r.stdout || '') + (r.stderr || '') }, 'FAIL: --renderer is required');
+  }
+  // 2. a version that is not x.y.z
+  {
+    const d = tree('bad-version');
+    const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
+      '--renderer', join(d, 'renderer'), '--product', 'X', '--slug', 'x', '--appid', 'com.x.y', '--version', '1.2',
+      '--site', 'https://x.example', '--icon', join(d, 'icon.png')], { encoding: 'utf8' });
+    expectFail('a version that is not x.y.z is refused', { code: r.status, out: (r.stdout || '') + (r.stderr || '') }, 'is not x.y.z');
+  }
+  // 3. a fetched shell with no index.html
+  {
+    const d = tree('no-index');
+    rmSync(join(d, 'renderer', 'index.html'));
+    expectFail('a shell with no index.html is refused', run(d), 'has no index.html');
+  }
+  // 4. no icon
+  {
+    const d = tree('no-icon');
+    rmSync(join(d, 'icon.png'));
+    expectFail('a missing icon is refused', run(d), 'FAIL: no icon at');
+  }
+  // 5. a template that is not JSON
+  {
+    const d = tree('bad-json', { rawPkg: '{ not json' });
+    expectFail('a template that is not JSON is refused with the file named', run(d), 'is not JSON');
+  }
+  // 6. the sentinel reaching the package
+  {
+    const d = tree('sentinel');
+    const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
+      '--renderer', join(d, 'renderer'), '--product', 'X', '--slug', 'x', '--appid', 'com.x.y', '--version', '1.2.3',
+      '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--credit', 'none'], { encoding: 'utf8' });
+    // "none" is translated to no credit, so the sentinel is only refused if it survives in a field; drive
+    // it through the description instead, which the caller can set to the word itself.
+    const r2 = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
+      '--renderer', join(d, 'renderer'), '--product', 'X', '--slug', 'x', '--appid', 'com.x.y', '--version', '1.2.3',
+      '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--credit', 'none', '--description', 'none'], { encoding: 'utf8' });
+    expectFail('the word "none" in a shown field is refused', { code: r2.status, out: (r2.stdout || '') + (r2.stderr || '') }, 'contains the word "none"');
+    void r;
+  }
+  // 7. a package that still names DATUM while assembled with no credit
+  {
+    const d = tree('datum-leak', { pkg: { name: 'x', version: '1.0.0', description: 'X by DATUM.', author: { name: 'X' }, build: {} } });
+    const r = spawnSync(process.execPath, [process.argv[1], '--template', join(d, 'template'), '--out', join(d, 'out'),
+      '--renderer', join(d, 'renderer'), '--product', 'X', '--slug', 'x', '--appid', 'com.x.y', '--version', '1.2.3',
+      '--site', 'https://x.example', '--icon', join(d, 'icon.png'), '--credit', 'none'], { encoding: 'utf8' });
+    expectFail('a no-credit package that still names DATUM is refused', { code: r.status, out: (r.stdout || '') + (r.stderr || '') }, 'still names DATUM');
+  }
+  // and the control: a good tree assembles, so the cases above are failing for their own reasons
+  {
+    const d = tree('good');
+    const r = run(d);
+    if (r.code === 0 && r.out.includes('assembled X 1.2.3')) pass('a good tree still assembles');
+    else bad('a good tree still assembles', `it exited ${r.code}: ${r.out.trim().split('\n')[0]}`);
+  }
+
+  rmSync(root, { recursive: true, force: true });
+  if (fails) { console.log(`SELF-TEST FAIL: ${fails} case(s)`); process.exit(1); }
+  console.log('self-test: 7 refusals and 1 control, all as expected');
+  process.exit(0);
+}
 
 function arg(name, required = true) {
   const i = process.argv.indexOf('--' + name);

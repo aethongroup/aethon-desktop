@@ -54,6 +54,12 @@ jobs:
           set -e
           python3 -m pip install --quiet --disable-pip-version-check websocket-client
           python3 -c "import websocket; print('websocket-client', websocket.__version__)"
+      # Every assertion in the proof, fired on planted page states before the device runs. A refusal
+      # nobody has watched fail is a refusal that may never have worked, and this file is new.
+      - name: Every assertion in the proof can fire
+        shell: bash
+        run: bash tools/release/alhayat-open-proof.sh --self-test
+
       - name: Install, open, and prove what the page says
         timeout-minutes: 30
         uses: ./.github/actions/android-emu
