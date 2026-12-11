@@ -149,6 +149,7 @@ jobs:
           SHA=$(cut -d' ' -f1 "$F.sha256")
           {
             printf 'IDENT for Android %s (versionCode %s) - the AppGallery submission.\n\n' "$VN" "$VC"
+            printf 'What a person notices: the app opens as IDENT again - its own screens, not the console page - an automation runs with no connection, and the build line below names the page inside this APK.\n'
             printf 'Package id app.sentrix is unchanged, so this installs over the build already on phones, and it is signed with the same release key (CN=Sentrix, O=Aethon Group).\n\n'
             printf 'Store build: launcher label IDENT, window title and header IDENT, no user-visible "Sentrix" in the bundled page. Permissions are exactly INTERNET and ACCESS_NETWORK_STATE. minSdk 23, targetSdk 34, one activity, no services or receivers.\n\n'
             printf 'The in-app updater is off in this build. AppGallery review guidelines 3.9 require apps to update through AppGallery own update components, so this build makes no update check, downloads nothing and installs nothing. The store delivers updates.\n\n'
@@ -181,6 +182,7 @@ jobs:
           SHA=$(cut -d' ' -f1 "$F.sha256")
           {
             printf 'IDENT for Android %s (versionCode %s) - the build that updates itself.\n\n' "$VN" "$VC"
+            printf 'What a person notices: the app opens as IDENT again - its own screens, not the console page - an automation runs with no connection, and the build line below names the page inside this APK.\n'
             printf 'Same package id app.sentrix and the same release key as the store build, one versionCode above it, so the two never collide and either installs over the other.\n\n'
             printf 'This build keeps REQUEST_INSTALL_PACKAGES and a live in-app updater: it asks the download router for the newest Android build and installs it after checking its sha256. It is the build for phones that installed from GitHub, not the store submission.\n\n'
             printf 'Web build inside the app: %s\n' "$(sed -n 's/^build=//p' android/sentrix/assets/build.txt)"
