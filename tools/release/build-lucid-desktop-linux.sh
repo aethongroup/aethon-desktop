@@ -144,7 +144,22 @@ echo "PASS: the packaged app carries its desk agent at resources/agent/src/index
 # the build directory and then left out of the package is exactly what "no app window" looked like.
 npx --yes asar list work/dist/linux-unpacked/resources/app.asar 2>/dev/null | grep -qx '/agent-client.js' || { echo "FAIL: the packaged app.asar has no agent-client.js, so main.js would die at require('./agent-client') before any window exists"; exit 1; }
 echo "PASS: the packaged app.asar carries agent-client.js, the module main.js requires"
-sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils libfuse2 openbox || true
+# `|| true` on this line used to swallow a missing package into a FAIL much later: run 48677315979
+# printed "E: Unable to locate package openbox" here and then "FAIL: no window manager is running, so
+# the window cannot be maximized" 22 seconds later, which reads like a defect in the app. It is the
+# harness failing to install its own tool, so it is measured as such and said out loud.
+sudo apt-get update -qq || true
+sudo apt-get install -y -qq xvfb x11-utils libfuse2 || true
+_WM=""
+for _cand in openbox fluxbox icewm metacity; do
+  command -v "$_cand" >/dev/null 2>&1 || sudo apt-get install -y -qq "$_cand" >/dev/null 2>&1 || true
+  if command -v "$_cand" >/dev/null 2>&1; then _WM="$_cand"; break; fi
+done
+if [ -z "$_WM" ]; then
+  echo "COULD NOT MEASURE: no window manager could be installed on this runner (tried openbox, fluxbox, icewm, metacity), so the maximize and minimize rows have nothing to measure. This is the harness, not a verdict about the app."
+  exit 3
+fi
+echo "window manager available: $_WM at $(command -v "$_WM")"
 Xvfb :99 -screen 0 1280x800x24 > /tmp/xvfb.log 2>&1 &
 export DISPLAY=:99
 for i in $(seq 1 20); do xdpyinfo > /dev/null 2>&1 && break; sleep 1; done
@@ -153,8 +168,12 @@ for i in $(seq 1 20); do xdpyinfo > /dev/null 2>&1 && break; sleep 1; done
 # When the app shows no window the next person must not have to guess why: print what the app itself said,
 # what was running, and the display it was given, on any non-zero exit from here on.
 trap 'rc=$?; if [ $rc -ne 0 ]; then echo "=== DIAG summary: app.log=$([ -s /tmp/app.log ] && echo "has $(wc -c < /tmp/app.log) bytes" || echo EMPTY-or-missing); app processes=$(ps aux | grep -iE "LUCID-.*AppImage|/lucid|electron" | grep -vc grep) running; crash reports=$(ls /tmp/*.core /var/crash 2>/dev/null | wc -l)"; echo "=== DIAG app.log:"; tail -60 /tmp/app.log 2>/dev/null; echo "=== DIAG processes:"; ps aux | grep -iE "lucid|electron|Xvfb|openbox" | grep -v grep | cut -c1-200 | head -15; echo "=== DIAG DISPLAY=$DISPLAY"; fi' EXIT
-(openbox > /tmp/openbox.log 2>&1 &) ; sleep 2
-ps aux | grep -c '[o]penbox' | grep -q 1 || { echo 'FAIL: no window manager is running, so the window cannot be maximized'; exit 1; }
+("$_WM" > /tmp/openbox.log 2>&1 &) ; sleep 3
+if [ "$(ps aux | grep -cE '[o]penbox|[f]luxbox|[i]cewm|[m]etacity')" -eq 0 ]; then
+  echo "COULD NOT MEASURE: $_WM is installed but no window manager is running, so the window has nothing to maximize it. This is the harness, not a verdict about the app."
+  exit 3
+fi
+echo "window manager running: $(ps aux | grep -E '[o]penbox|[f]luxbox|[i]cewm|[m]etacity' | head -1 | cut -c1-120)"
 APP=$(ls "$PWD"/work/dist/*.AppImage | head -1); chmod +x "$APP"; echo "app: $APP"
 mkdir -p ev
 # Software GL, forced. Xvfb has no GPU, and Electron exits its GPU process on this image with
