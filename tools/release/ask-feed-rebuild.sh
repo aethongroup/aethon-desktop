@@ -35,7 +35,10 @@ if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -z "${FEED_VERSION:-
 fi
 if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-}" ]; then
   : "${FEED_BASE:=https://aethon-dl.aethongroup.workers.dev}"
-  deadline=$(( $(date +%s) + ${FEED_WAIT_SECONDS:-420} ))
+  # Fifteen minutes: the route has been converging in about six, and the sweep lane is removing the
+  # window that caused the lag in the first place. A ceiling that a healthy route can reach is a false
+  # red; one that a broken route can never reach is not a guard.
+  deadline=$(( $(date +%s) + ${FEED_WAIT_SECONDS:-900} ))
   last=""
   while :; do
     last=$(curl -s -m 15 -H 'Cache-Control: no-cache' "$FEED_BASE/version/$FEED_PRODUCT/$FEED_OS" || true)
@@ -47,9 +50,19 @@ if [ -n "${FEED_PRODUCT:-}" ] && [ -n "${FEED_OS:-}" ] && [ -n "${FEED_VERSION:-
       exit 0
     fi
     if [ "$(date +%s)" -ge "$deadline" ]; then
-      echo "FAIL: the release is public and the rebuild was dispatched, but $FEED_BASE/version/$FEED_PRODUCT/$FEED_OS never answered $FEED_VERSION with a url and a sha256."
-      echo "      Last answer: $(printf '%s' "$last" | head -c 300)"
-      echo "      Until it does, a device on the previous version cannot see this one. Re-run downloads-page.yml, then check the route."
+      # Which failure it is, said in the red itself: a route still naming the previous version is slow,
+      # and a route naming anything else - or a version with no url or sha256 - is a broken pointer. The
+      # reader of the red should not have to open the log to know which one they are looking at.
+      if [ -n "$got" ] && [ -n "$url" ] && [ -n "$sha" ] \
+         && [ "$(printf '%s\n%s\n' "$got" "$FEED_VERSION" | sort -V | tail -1)" = "$FEED_VERSION" ]; then
+        echo "FAIL: NO-ANSWER-YET - the route answers $FEED_PRODUCT/$FEED_OS $got and this publish released $FEED_VERSION,"
+        echo "      with a url and a sha256, so the pointer is behind rather than wrong. Nothing on the previous version can see this one yet."
+        echo "      Re-run downloads-page.yml, then check $FEED_BASE/version/$FEED_PRODUCT/$FEED_OS."
+      else
+        echo "FAIL: WRONG-ANSWER - the route answers $FEED_PRODUCT/$FEED_OS $(printf '%s' "$got" | head -c 40), and this publish released $FEED_VERSION"
+        echo "      with a url and a sha256 expected alongside it. That is a broken pointer, not a slow one: the version the route names is not the one released,"
+        echo "      or it names a version without a file behind it. Last answer: $(printf '%s' "$last" | head -c 300)"
+      fi
       exit 1
     fi
     sleep 20
