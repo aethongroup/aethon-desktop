@@ -553,7 +553,7 @@ html.theme-light .btn:not(.ghost) { color: #fff; }
  * the one block that can lose its illustration and its second line without losing a way to send a
  * file. Measured 2026-12-11: Arabic at 320x568 was 638px of content in a 568px screen with the
  * footer entirely below the fold, which is the same silent overflow as the original complaint. */
-@media (max-height: 600px) {
+@media (max-height: 600px) and (max-width: 900px) {
   .wrap, main { gap: 8px; }
   .addr-card { padding: 8px 10px; }
   .drop-icon { display: none; }
@@ -579,7 +579,7 @@ html.theme-light .btn:not(.ghost) { color: #fff; }
  * vertical rhythm gives way first, then the QR, so the address, the tabs and both buttons stay on
  * screen. Nothing is hidden: the footer still follows the content, the page still scrolls if a
  * person's own font size pushes it over. */
-@media (max-height: 720px) {
+@media (max-height: 720px) and (max-width: 900px) {
   .wrap, main { gap: 10px; }
   .addr-card { padding: 12px 14px; gap: 8px; }
   .addr-qr { width: 72px; height: 72px; padding: 5px; }
@@ -600,12 +600,17 @@ html.theme-light .btn:not(.ghost) { color: #fff; }
 /* The inline QR gives way first, on one plain rule that does not depend on the language: under
  * 800px of height it is not drawn, and the "QR code" button still opens it full size. Arabic runs
  * taller than English in every block below it, so a threshold tuned on English alone left an
- * Arabic screen 59px over at 360x780 with the footer silently gone. */
-@media (max-height: 800px) {
+ * Arabic screen 59px over at 360x780 with the footer silently gone.
+ *
+ * The short-screen rules below are bounded by width as well as height, because height alone was the
+ * wrong question on a computer: a 1280x800 window is 800px tall and has room to spare, since the QR
+ * sits beside the address instead of under it. Height-only rules took the QR off a desktop and
+ * tightened a layout that was not tight. Narrow and short is a phone; wide is a computer. */
+@media (max-height: 800px) and (max-width: 900px) {
   .addr-qr { display: none; }
 }
 
-@media (max-height: 700px) {
+@media (max-height: 700px) and (max-width: 900px) {
   .addr-hint { display: none; }
   .addr-card { padding: 10px 12px; gap: 6px; }
   .addr-actions { margin-top: 6px; }
