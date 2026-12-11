@@ -918,3 +918,36 @@ jobs:
         run: python3 tools/ci/lint-workflow-keys.py --self-test
       - name: No workflow file or composite action carries a repeated key
         run: python3 tools/ci/gate-vs-base.py workflow-keys/lint-workflow-keys.py python3 tools/ci/lint-workflow-keys.py
+
+  brand-terms-parity:
+    name: The brand list is the same in both repositories
+    # Two copies of one list, in two repos, with nothing holding them together agree today and diverge on
+    # the first edit. aethon-desktop carries the names that gate the product packs; orion-web carries the
+    # same names with a kind and a note for its own check-tree gate. This reads both and fails on any name
+    # that is in one and not the other, so a divergence is red on whichever side changed - which is the
+    # side that has to justify it. Forms this tree prints that are not names of their own (the compound
+    # company line, APK) are listed in the script with their reasons.
+    #
+    # Not run through gate-vs-base: it reads a second repository over the network, so it is not a scan of
+    # this tree and there is nothing here to compare with a base. An unreachable other side is exit 3,
+    # could-not-run, never a pass.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The check still catches a name on one side only, and still allows a listed form
+        run: node tools/release/brand-terms-parity.mjs --selftest
+      - name: aethon-desktop's brand list and orion-web's hold the same names
+        run: node tools/release/brand-terms-parity.mjs
