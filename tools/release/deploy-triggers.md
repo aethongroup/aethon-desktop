@@ -1,5 +1,14 @@
 # Which deploys fire themselves, and which wait for a person
 
+**Next: generate this file instead of maintaining it.** A hand-kept map of something that changes
+automatically is a map that is wrong within a week, and this one was written by hand twice in one night
+because four workflows changed under it. The table should be an output: a script that reads `on:` from
+every workflow in every repository this fleet ships from, asks the Actions API for the last
+push-started run per workflow, and writes the sections below. Then "how to re-measure" is a command
+rather than a paragraph of instructions, and the file cannot disagree with the workflows because it was
+made from them. Not built as of 2026-12-11 05:57 EET; the measurements below are hand reads and say so
+where they were corrected.
+
 Measured 2026-12-11 between 03:25 and 03:40 EET, from the workflow files at main, the runs API
 (event-filtered per workflow) and the Cloudflare Pages projects API. Not from memory, and not from
 the names of the workflows. Re-read and corrected at 05:43 EET the same morning: the deploy side of
