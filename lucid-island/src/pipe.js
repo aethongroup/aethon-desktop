@@ -2,7 +2,7 @@
 // Newline-delimited JSON over a Windows named pipe (a unix socket on other
 // platforms, same protocol, so the shell side can be tested anywhere).
 //
-//   server -> client   {"v":1,"app":"lucid-island","version":"1.0.0","caps":[...]}
+//   server -> client   {"v":1,"app":"lucid-island","version":"1.0.0","caps":[...],"pid":1234}
 //   client -> server   {"v":1,"id":"1","op":"state"}
 //   server -> client   {"v":1,"id":"1","ok":true,"result":{...}}
 //   server -> client   {"v":1,"event":"media","data":{...}}
@@ -81,7 +81,11 @@ class Pipe {
     this.clients.add(sock);
     Paths.appendDiag(`connect ${this.clients.size} client(s)`);
     sock.setEncoding('utf8');
-    this._send(sock, { v: 1, app: 'lucid-island', version: VERSION, caps: CAPS });
+    // The pid is in the banner so a harness can prove it is talking to the process it started. Without it,
+    // a client that connected to an older instance left listening on the same name reads as an app that
+    // does not answer: on 2026-12-11 the diag showed a connect arriving before the launched process had
+    // even logged its listen, and every row after the handshake said the app had stopped answering.
+    this._send(sock, { v: 1, app: 'lucid-island', version: VERSION, caps: CAPS, pid: process.pid });
     this._send(sock, { v: 1, event: 'state', data: this.island.snapshot() });
 
     let buf = '';

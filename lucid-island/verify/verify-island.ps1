@@ -560,11 +560,22 @@ try {
     if ($msg.app) { $hello = $msg; break }
   }
   $handshakeMs = [int]((Get-Date) - $t0).TotalMilliseconds
-  if ($hello -and $hello.app -eq 'lucid-island' -and $hello.v -eq 1 -and $hello.caps -contains 'notify') {
-    $appSays = if ($hello.pid) { " the app reports pid $($hello.pid)" } else { '' }
-    Add-Check 'pipe.handshake' 'pass' ("app={0} version={1} caps={2} in {3}ms; harness pid {4}, app pid {5}, others {6}.{7}" -f $hello.app, $hello.version, ($hello.caps -join ','), $handshakeMs, $PID, $app.Id, $otherIds, $appSays) ''
+  # The banner must name the process that sent it, and that process must be the one this check started.
+  # The diag from run 48728969533 shows a connect landing on a pipe before the launched instance had
+  # logged its listen, and every row after that handshake said "the app stopped answering" - which is
+  # what a client talking to an older instance left on the same name looks like. A pass now requires the
+  # pid to match; a banner with no pid cannot prove which process answered, so it is could-not-run and
+  # not a pass.
+  if (-not $hello) {
+    Add-Check 'pipe.handshake' 'fail' "no handshake object on \\.\pipe\$pipeName within 5s" ''
+  } elseif (-not $hello.pid) {
+    Add-Check 'pipe.handshake' 'could-not-run' ("the banner on \\.\pipe\$pipeName carries no pid, so which process answered cannot be proved (app={0} version={1})" -f $hello.app, $hello.version) ''
+  } elseif ([int]$hello.pid -ne [int]$app.Id) {
+    Add-Check 'pipe.handshake' 'could-not-run' ("\\.\pipe\{0} was answered by pid {1}, not the pid {2} this check started; other 'LUCID Island' processes: {3}. The silence after this handshake is the wrong process's, not the product's" -f $pipeName, $hello.pid, $app.Id, $otherIds) ''
+  } elseif ($hello.app -eq 'lucid-island' -and $hello.v -eq 1 -and $hello.caps -contains 'notify') {
+    Add-Check 'pipe.handshake' 'pass' ("app={0} version={1} caps={2} pid={3} (the process this check started) in {4}ms; harness pid {5}, others {6}" -f $hello.app, $hello.version, ($hello.caps -join ','), $hello.pid, $handshakeMs, $PID, $otherIds) ''
   } else {
-    Add-Check 'pipe.handshake' 'fail' "no handshake object on \\\\.\\pipe\\$pipeName within 5s" ''
+    Add-Check 'pipe.handshake' 'fail' ("the banner from pid {0} is not a lucid-island v1 banner with the notify cap: app={1} v={2} caps={3}" -f $hello.pid, $hello.app, $hello.v, ($hello.caps -join ',')) ''
   }
 
   $st = Invoke-Pipe $client $reader ([ordered]@{ v = 1; id = 'verify-state'; op = 'state' })
