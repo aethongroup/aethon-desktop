@@ -45,6 +45,17 @@ version_of() {  # version_of <tree>: the version.json the deploy would serve, or
   jq -r '.version // empty' "$1/version.json" 2>/dev/null | head -1
 }
 
+# judge_state <state> <version> <tag>; the three answers, in one place so the fixture path and the live path
+# cannot drift apart. A draft is refused because a draft is not downloadable: the site must never serve ahead
+# of a build a person can actually fetch.
+judge_state() {
+  case "$1" in
+    published) echo "the tree would serve $2, and $3 is published"; return 0 ;;
+    draft) die3 "the tree says $2 and $3 exists as a draft and is not published, so its download links would 404 for anyone who tapped them - publish the complete release, then deploy" ;;
+    *) die3 "the tree says $2 and no release exists for it ($3), so nothing is deployed. The site must never serve a version ahead of a build that exists: cut the payload, build it, publish it, then deploy." ;;
+  esac
+}
+
 self_test() {
   local d fails=0 rc out
   d=$(mktemp -d) || { echo "self-test: no temp dir"; return 3; }
@@ -52,12 +63,19 @@ self_test() {
   printf '{"product":"lucid","version":"1.10.15","build":"vd1af17a"}\n' > "$d/tree/version.json"
   # A release list with the tag in it, and one without: the lookup is a directory of tag names, so the
   # self-test exercises the same code path the workflow does without touching the network.
-  printf '%s\n' lucid-desktop-v1.10.14 lucid-desktop-v1.10.15 > "$d/fixtures/has"
-  printf '%s\n' lucid-desktop-v1.10.14 > "$d/fixtures/lacks"
+  # One line per release, "tag state": printf with two arguments and one %s repeats the format, which wrote
+  # two lines and made the draft fixture read as a published tag with no state beside it.
+  printf '%s %s\n' lucid-desktop-v1.10.15 published > "$d/fixtures/has"
+  printf '%s %s\n' lucid-desktop-v1.10.15 draft > "$d/fixtures/draft"
+  printf '%s %s\n' lucid-desktop-v1.10.14 published > "$d/fixtures/lacks"
 
   out=$(RELEASES_FILE="$d/fixtures/has" check "$d/tree"); rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: a version with a release behind it was refused (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q '1.10.15' || { echo "self-test FAILED: the pass does not name the version"; fails=$((fails+1)); }
+
+  out=$(RELEASES_FILE="$d/fixtures/draft" check "$d/tree"); rc=$?
+  [ $rc -eq 3 ] || { echo "self-test FAILED: a version whose release is only a draft was not stopped (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'exists as a draft and is not published' || { echo "self-test FAILED: the draft refusal does not say it is a draft, which is a different sentence from no release"; fails=$((fails+1)); }
 
   out=$(RELEASES_FILE="$d/fixtures/lacks" check "$d/tree"); rc=$?
   [ $rc -eq 3 ] || { echo "self-test FAILED: a version with no release behind it was not stopped (rc=$rc)"; fails=$((fails+1)); }
@@ -74,7 +92,7 @@ self_test() {
 
   rm -rf "$d"
   if [ $fails -ne 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
-  echo "self-test passed: a version with a release passes and names it; a version with no release is stopped naming both; an unreadable release list is could-not-measure; a tree that does not say its version is stopped"
+  echo "self-test passed: a published release passes and names it; a draft is refused as a draft, naming the 404 its links would give; a version with no release is stopped naming both; an unreadable release list is could-not-measure; a tree that does not say its version is stopped"
   return 0
 }
 
@@ -85,9 +103,8 @@ check() {  # check <tree>; 0 or 3
   tag="$PREFIX$v"
   if [ -n "${RELEASES_FILE:-}" ]; then
     [ -r "$RELEASES_FILE" ] || die3 "the release list could not be read ($RELEASES_FILE), so whether $tag exists was not measured - nothing is deployed on a guess"
-    if ! grep -qx "$tag" "$RELEASES_FILE"; then
-      die3 "the tree says $v and no release exists for it ($tag), so nothing is deployed. The site must never serve a version ahead of a build that exists: cut the payload, build it, and deploy after the draft release exists."
-    fi
+    STATE=$(awk -v t="$tag" '$1 == t { print ($2 == "draft" ? "draft" : "published"); found = 1 } END { if (!found) print "absent" }' "$RELEASES_FILE" | head -1)
+    judge_state "$STATE" "$v" "$tag"
   else
     command -v gh >/dev/null 2>&1 || die3 "no gh here, so whether $tag exists could not be asked - nothing is deployed on a guess"
     # The release LIST, not the by-tag endpoint: a draft is a release that exists, and the ship order puts
@@ -98,11 +115,13 @@ check() {  # check <tree>; 0 or 3
       die3 "the release list could not be read ($(tail -1 /tmp/.dvr.err 2>/dev/null)), so whether $tag exists was not measured - nothing is deployed on a guess"
     fi
     jq -e . /tmp/.dvr.json >/dev/null 2>&1 || die3 "the release list did not come back as JSON, so whether $tag exists was not measured - nothing is deployed on a guess"
-    if ! jq -e --arg t "$tag" 'any(.[]; .tag_name == $t)' /tmp/.dvr.json >/dev/null; then
-      die3 "the tree says $v and no release exists for it ($tag), so nothing is deployed. The site must never serve a version ahead of a build that exists: cut the payload, build it, and deploy after the draft release exists."
-    fi
+    # Three states, three answers. A draft is not a downloadable build: if the site served 1.10.15 while its
+    # release was a draft, every download link on the page would 404 for the person who tapped it, which is
+    # the failure this gate exists to prevent. So a draft is refused and named as what it is, which is a
+    # different sentence from "no release exists" and tells the reader what to do next.
+    STATE=$(jq -r --arg t "$tag" '([.[] | select(.tag_name == $t)] | if length == 0 then "absent" elif (.[0].draft) then "draft" else "published" end)' /tmp/.dvr.json)
+    judge_state "$STATE" "$v" "$tag"
   fi
-  echo "the tree would serve $v, and a release exists for it: $tag"
   return 0
 }
 
