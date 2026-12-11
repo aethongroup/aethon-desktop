@@ -79,6 +79,7 @@ settled_read() {  # settled_read <tries> <what this reading is for> <command...>
     i=0
     while [ "$i" -lt "$tries" ]; do
       i=$((i + 1))
+# no-fail: inside settled_read's retry loop, which only accepts an answer that came back non-empty and prints the attempt count when it never did
       cur=$("$@" 2>/dev/null | tr -d '\r' || true)
       echo "settled read, attempt $a of $attempts, reading $i of $tries: ${cur:-<empty>}" >&2
       if [ "$i" -gt 1 ] && [ "$cur" = "$prev" ]; then
@@ -142,6 +143,7 @@ for s in window_animation_scale transition_animation_scale animator_duration_sca
 done
 echo "--- animation scales: run mode $ANIM_SCALES, set to $WANT_SCALE"
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do
+# no-fail: printed as ${v:-UNREADABLE}, so a settings read that failed names itself rather than showing a value
   v=$(adb shell settings get global "$s" 2>/dev/null | tr -d '\r' || true)
   echo "  $s = ${v:-UNREADABLE}"
 done
@@ -580,10 +582,13 @@ echo "first launch: package data cleared, nothing carried over from the install 
 # writing into it on this image works, but the write is checked and printed rather than assumed. If it
 # did not take, the app says so by never logging that it armed, and the rows below say COULD-NOT-RUN.
 arm_instruments() {
+# no-fail: an instrument that did not arm is visible in the app's own log, and the rows that need it come back COULD-NOT-RUN
   adb shell mkdir -p "/sdcard/Android/data/$PKG/files" >/dev/null 2>&1 || true
+# no-fail: an instrument that did not arm is visible in the app's own log, and the rows that need it come back COULD-NOT-RUN
   adb shell chmod 777 "/sdcard/Android/data/$PKG/files" >/dev/null 2>&1 || true
   adb shell "echo 1 > /sdcard/Android/data/$PKG/files/fade-enabled" >/dev/null 2>&1 || true
   adb shell "echo 1 > /sdcard/Android/data/$PKG/files/stall-enabled" >/dev/null 2>&1 || true
+# no-fail: an instrument that did not arm is visible in the app's own log, and the rows that need it come back COULD-NOT-RUN
   adb shell chmod 666 "/sdcard/Android/data/$PKG/files/fade-enabled" "/sdcard/Android/data/$PKG/files/stall-enabled" >/dev/null 2>&1 || true
   adb shell ls -l "/sdcard/Android/data/$PKG/files" 2>/dev/null | tr -d '\r' | sed 's/^/instruments: /' || true
 }
@@ -707,6 +712,7 @@ save_strip() {
   local rc=$?
   mkdir -p ev
   if ls /tmp/frames/*.png >/dev/null 2>&1; then
+# no-fail: a copy of the frames for the artifact; the strip judges /tmp/frames, so a failed copy changes no row
     mkdir -p ev/frames; cp /tmp/frames/*.png ev/frames/ 2>/dev/null || true
     echo "evidence: $(ls ev/frames/*.png | wc -l) frames saved to ev/frames" | tee -a ev/verdict.txt
   else
@@ -752,6 +758,7 @@ FIRSTFRAME_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-c
 # cannot tell a skeleton card on a dark ground from a dark window with nothing on it, and run
 # 48510797012 called the second launch's shell "almost nothing on it (163 colours)" without being able
 # to say which of the two it had.
+# no-fail: printed as ${SHELL_CARD:-not printed by this page} and passed on empty, which frames.py reports as no card box rather than a card at 0,0
 SHELL_CARD=$(sed -n 's/.*shell card at \([-0-9][0-9-]*,[0-9-]*,[0-9-]*,[0-9-]*\) vw=\([0-9][0-9]*\) vh=\([0-9][0-9]*\).*/\1 \2 \3/p' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 || true)
 echo "the page's own card box, for the ink probe: ${SHELL_CARD:-not printed by this page}"
 # The density the frames were TAKEN at, not the one the device is back to now. capture.sh sets
@@ -1042,6 +1049,7 @@ for i in $(seq 1 30); do
     GRANTED=unsettled
     break
   fi
+# no-fail: read inside a retry loop that requires both grants and otherwise leaves GRANTED=unsettled
   GRANTS=$(printf '%s\n' "$GRANT_DUMP" | grep -E 'android\.permission\.(CAMERA|RECORD_AUDIO): granted=true' || true)
   if echo "$GRANTS" | grep -q 'CAMERA: granted=true' && echo "$GRANTS" | grep -q 'RECORD_AUDIO: granted=true'; then
     GRANTED=yes
@@ -1270,6 +1278,7 @@ echo "content-ready cap: the signal arrived and was suppressed at ${CP_IGNORED_S
 # its own bound" can be replaced by which of the three things happened. Run 48467613655 printed
 # "page shown at the cap, after 2500 ms" (the constant) and "reveal ... ms=5117" (the app's own
 # reveal) and nothing that said when the cap was due, so a 2497 ms lateness read as a tight bound.
+# no-fail: an empty reading falls to the case's own refusal arm, which prints capstate's own words as COULD-NOT-MEASURE
 CAP_READING=$(bash almahdy-android-src/gate/capstate.sh /tmp/cr-cap-log.txt 2>/dev/null || true)
 CAP_STATE=${CAP_READING%% *}
 # An ANR inside the judged window voids this row too: the cap's lateness is the main thread's own
@@ -1352,10 +1361,15 @@ while [ "$DIST_I" -lt "$DIST_N" ]; do
   sleep 1
   DIST_LOG="/tmp/cr-dist-$DIST_I.txt"
   adb logcat -d -s "$CR_TAG" > "$DIST_LOG" 2>/dev/null || true
+# no-fail: appended to the distribution only when it came back non-empty, and the row below refuses with COULD-NOT-MEASURE when the set is short of the launches
   D_P=$(grep -m1 -oE 'pagepaint ms=[0-9]+' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
+# no-fail: appended to the distribution only when it came back non-empty, and the row below refuses with COULD-NOT-MEASURE when the set is short of the launches
   D_R=$(grep -m1 -oE 'shell ready ms=[0-9]+' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
+# no-fail: appended to the distribution only when it came back non-empty, and the row below refuses with COULD-NOT-MEASURE when the set is short of the launches
   D_D=$(grep -m1 -oE 'data ready ms=[0-9]+' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
+# no-fail: appended to the distribution only when it came back non-empty, and the row below refuses with COULD-NOT-MEASURE when the set is short of the launches
   D_V=$(grep -m1 -oE '(platform splash is released|cover fade starts) ms=[0-9]+' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
+# no-fail: kept only when it came back non-empty, and printed as 'not logged by this build' otherwise
   D_C=$(grep -m1 -oE 'capped at [0-9]+ ms' "$DIST_LOG" 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)
   DIST_P[$DIST_I]="$D_P"
   DIST_R[$DIST_I]="$D_R"
@@ -1393,10 +1407,15 @@ for DIST_K in 1 2 3 4 5; do
   printf '  %-7s %-10s %-10s %-10s %-10s %-14s %s\n' "$DIST_K" "$(dist_cell "${DIST_P[$DIST_K]}")" \
     "$(dist_cell "${DIST_R[$DIST_K]}")" "$(dist_cell "${DIST_D[$DIST_K]}")" "$(dist_cell "${DIST_V[$DIST_K]}")" "$GAP_PR" "$GAP_RV"
 done
+# no-fail: a count of the readings that are whole numbers, compared against the launch count below, which refuses when it falls short
 DIST_PAINT_N=$(printf '%s\n' $DIST_PAINT | grep -cE '^[0-9]+$' || true)
+# no-fail: a count of the readings that are whole numbers, compared against the launch count below, which refuses when it falls short
 DIST_READY_N=$(printf '%s\n' $DIST_READY | grep -cE '^[0-9]+$' || true)
+# no-fail: a count of the readings that are whole numbers, compared against the launch count below, which refuses when it falls short
 DIST_REVEAL_N=$(printf '%s\n' $DIST_REVEAL | grep -cE '^[0-9]+$' || true)
+# no-fail: an empty set leaves this empty and the row below refuses with COULD-NOT-MEASURE naming the readings it did get
 DIST_PAINT_MAX=$(printf '%s\n' $DIST_PAINT | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
+# no-fail: an empty set leaves this empty and the row below refuses with COULD-NOT-MEASURE naming the readings it did get
 DIST_READY_MAX=$(printf '%s\n' $DIST_READY | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
 # What each set is called when it is empty, written out in both directions rather than as a shell
 # fallback: a fallback prints a word that reads like a reading, and the whole point of this row is
@@ -1453,6 +1472,7 @@ if [ -z "${RECORD_SECONDS:-}" ]; then
 fi
 echo "--- the launch recorded at the device's own rate"
 arm_instruments
+# no-fail: the recorder is pushed before it is started, and the row waits for its file and then reports the bytes and frames it got, so a push that failed is a COULD-NOT-RUN row
 adb push "$(dirname "$0")/screenrecord-start.sh" /sdcard/screenrecord-start.sh >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell "rm -f /sdcard/start.mp4 /sdcard/sr.txt" >/dev/null 2>&1 || true
@@ -1543,6 +1563,7 @@ if [ -s /tmp/start.mp4 ]; then
       # and still reported could-not-run. The row is retired here as a row that does not describe
       # this device: named, counted and printed, not deleted, and the strip's own frames carry the
       # launch. Below API 31 nothing changes.
+# no-fail: an unreadable SDK level fails the -n test and falls to the row that refuses, which names what it could not read
       REC_SDK=$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r' || true)
       if [ -n "$REC_SDK" ] && [ "$REC_SDK" -ge 31 ] 2>/dev/null \
          && grep -q 'reveal: no cover on this API level' /tmp/almahdy-rec-log.txt 2>/dev/null; then
@@ -1589,6 +1610,7 @@ else
   row COULD-NOT-RUN "$(inp "launch log:read", "stall lines:refused")" "the app logged no main-thread stall on this launch, so what holds the thread - and with it the fade - was not named on this run"
 fi
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+# no-fail: the burst script is pushed before it runs, and the rows read its own output, so a push that failed leaves them with nothing to read and they say so
 adb push "$(dirname "$0")/fadeburst.sh" /sdcard/fadeburst.sh >/dev/null 2>&1 || true
 # Bounded from the outside as well as from inside the script: run 48302628976 hung here for
 # twenty-two minutes and had to be cancelled, which costs a run and teaches nothing.
