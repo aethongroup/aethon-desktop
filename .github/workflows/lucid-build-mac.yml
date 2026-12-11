@@ -98,18 +98,10 @@ jobs:
           [ -n "${_got_work_preload_js}" ] || { echo "FAIL: nothing was compared: work/preload.js gave no hash (it was missing or unreadable)"; exit 1; }
           [ -n "${_want_work_preload_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for work/preload.js"; exit 1; }
           test "$_got_work_preload_js" = "$_want_work_preload_js" || { echo "FAIL: work/preload.js is not the payload preload"; exit 1; }
-          # agent-client.js is required by main.js, and the mac leg never copied it: the payload carries it,
-          # the manifest records its hash, and the dmg built for 1.10.12 shipped an asar whose top level was
-          # "main.js package.json preload.js www" with no agent-client.js in it. main.js died at
-          # require('./agent-client') inside node::LoadEnvironment, Electron put the stack in a modal, and the
-          # app looked exactly like a hang (runs 48693391983, 48700017198, 48702755760). The Windows leg has
-          # had this copy and this hash check since 48569826387; this leg had neither.
-          cp /tmp/p/agent-client.js work/agent-client.js || { echo "FAIL: the payload carries no agent-client.js, so the shell would require a file that is not there"; exit 1; }
-          _got_work_agent_client_js="$(shasum -a 256 work/agent-client.js | cut -d' ' -f1 || true)"
-          _want_work_agent_client_js="$(jq -r '.desktop_files["agent-client.js"] // empty' /tmp/manifest.json | tr -d '\r')"
-          [ -n "${_got_work_agent_client_js}" ] || { echo "FAIL: nothing was compared: work/agent-client.js gave no hash (it was missing or unreadable)"; exit 1; }
-          [ -n "${_want_work_agent_client_js}" ] || { echo "FAIL: nothing was compared: the manifest carries no hash for agent-client.js"; exit 1; }
-          test "$_got_work_agent_client_js" = "$_want_work_agent_client_js" || { echo "FAIL: work/agent-client.js is not the payload's agent-client.js"; exit 1; }
+          # agent-client.js is required by main.js, and this leg never copied it: 1.10.12 shipped a dmg that
+          # died at require('./agent-client') with no window (48702755760, 48700017198). The copy and its
+          # hash check live in a script because this step is at GitHub's 21000-character dispatch limit.
+          bash tools/release/payload-file-guard.sh --payload /tmp/p --manifest /tmp/manifest.json --dest work --file agent-client.js
           grep -q "app.isPackaged === true" work/main.js || { echo "FAIL: the shell carries no isPackaged gate"; exit 1; }
           _got_work_www_index_html="$(shasum -a 256 work/www/index.html | cut -d' ' -f1 || true)"
           _want_work_www_index_html="$(jq -r '.desktop_files["www/index.html"]' /tmp/manifest.json || true)"
@@ -177,16 +169,9 @@ jobs:
           # app at all, as on an x64 runner asked to run the arm64 bundle) and 1 is a real failure. The
           # run before this one printed "MAC LAUNCH NOT MEASURED" and then completed with exit 1, so the
           # one code that says "nothing was measured" was reported as "the app is broken".
-          # The package has to be inspected before the app is launched: when a module is missing, the launch
-          # probe can only report "no window", and that is the reading that cost three runs on 1.10.12. This
-          # check runs on the built asar, which is what ships, so it cannot pass on a work/ tree that is
-          # packaged differently afterwards.
-          for EARLY in $(find work/dist -name app.asar -path '*LUCID.app*'); do
-            rm -rf eguard && npx --yes @electron/asar@3 extract "$EARLY" eguard || { echo "FAIL: asar extract failed"; exit 1; }
-            echo "pre-launch guard on $EARLY"
-            node tools/release/requires-guard.mjs --main eguard/main.js --root eguard || { echo "FAIL: the packaged main.js loads a file that is not in the package ($EARLY)"; exit 1; }
-            test -f eguard/agent-client.js || { echo "FAIL: agent-client.js is not in the package ($EARLY)"; exit 1; }
-          done
+          # Inspect the package before launching it: a missing module reads at the probe as "no window", and
+          # the module check that used to run after the probe never got a turn (1.10.12, three runs).
+          bash ../tools/release/package-requires-guard.sh --dist dist --expect agent-client.js
           rc=0; bash ../tools/release/mac-launch-check.sh || rc=$?; [ "$rc" = 0 ] || exit "$rc"
           npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
           export EXPECT_WEB=$WEB
