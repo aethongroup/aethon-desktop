@@ -46,6 +46,9 @@ on:
         type: string
 jobs:
   android:
+    # The MISHKAT signing keystore lives in the `signing` environment: a job that has not declared it cannot read
+    # a keystore. Branch policy is main only, no required reviewer, so a dispatch still signs without a person.
+    environment: signing
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
