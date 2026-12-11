@@ -204,7 +204,7 @@ jobs:
             echo "the body already names the Windows image"
           else
             printf '%s\n\nWindows: installer tested on %s (install, launch, uninstaller, and the app reads its own version).\n' "$BODY" "$IMG" > /tmp/body.txt
-            gh release edit "$TAG" --repo aethongroup/aethon-desktop --body-file /tmp/body.txt
+            gh release edit "$TAG" --repo aethongroup/aethon-desktop --notes-file /tmp/body.txt
             echo "the body now names $IMG"
           fi
           gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=false
