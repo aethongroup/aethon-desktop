@@ -617,3 +617,25 @@ FAIL line, so the only record of why the run ended is the platform's generic can
 budget has to fit inside the job that contains it, with room left to say what happened, or the reason
 dies with the run. The fix is in known-issues.md, "A publish that waits for the other platform can only
 end as cancelled".
+
+## A tag that resolves to two releases is a key that is not unique
+
+11 December. The asset immutability check reported eight new assets on `eon-desktop-v1.12.11` - a
+published release whose bytes had not moved - and one finding it had never printed before: the tag
+carried two releases. Ids 474917758 and 474917763, five apart, same name, body, commit and author,
+both published at 09:07:35Z, both created at 09:05:32Z. The first holds the eight files; the second
+is empty. Two jobs had asked whether the release existed, both were told no, and both created it: the
+window between asking and creating is the whole defect, and nothing in the path counted afterwards.
+
+The check was right and its key was wrong. It keyed by tag, the tag answered with the empty twin, and
+the eight files it had already recorded then looked like they had appeared on a published release. A
+key that is not unique records a guess.
+
+Fix: `publish-release-asset.sh` counts every release carrying the tag before it uploads - drafts
+included, because the tag endpoint hides drafts and a duplicate draft is the same second row - and
+refuses unless there is exactly one, naming both ids and which one the tag endpoint serves. Zero
+releases fails too, and an unreadable listing is COULD-NOT-RUN rather than a count of zero. The empty
+twin was deleted, having held no assets, so no download and no link depended on it.
+
+The reading rule: `GET /releases/tags/<tag>` answers about one release and cannot see a twin, so
+anything that reasons about "the release for this tag" has to list and count, not resolve and trust.

@@ -1,6 +1,6 @@
 {
   "carried": {
-    "empty-verdict-empty-read/lint-empty-verdict.py": "One finding, and which line it names depends on the tree: on 11 December the run reported tools/release/publish-release-asset.sh:224 and the same tree here reported tools/release/publish-wait.sh:47. Both are a comparison that an empty read can decide. Owner: the publish/release lane, which owns tools/release. This gate's findings could not be attributed to the base until 11 December. The count comes out in the same push that keeps the reason."
+    "empty-verdict-empty-read/lint-empty-verdict.py": "One finding, and which file it names depends on the tree: on 11 December the run named a comparison in tools/release/publish-release-asset.sh and the same tree here named one in tools/release/publish-wait.sh. Both are a comparison that an empty read can decide. Owner: the publish/release lane, which owns tools/release. This gate's findings could not be attributed to the base until 11 December. The count comes out in the same push that keeps the reason."
   },
   "entries": {
     "empty-verdict-empty-read/lint-empty-verdict.py": 1

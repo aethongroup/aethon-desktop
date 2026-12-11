@@ -19,6 +19,62 @@
 # replaced freely - that is what drafts are for.
 set -euo pipefail
 
+# One tag is one release.
+#
+# On 2026-12-09 two jobs created eon-desktop-v1.12.11 in the same second (ids 474917758 and 474917763).
+# One took the eight uploaded files and the other stayed empty. The tag endpoint served 474917758, so
+# every download was right - but a consumer that lists releases could be handed either object, and a day
+# later the immutability baseline was handed the empty twin, recorded it, and then reported the eight
+# real files as having appeared on a published release. Both jobs had asked whether the release existed,
+# both were told no, and both created it: nothing in the path counted afterwards.
+#
+# So the count is asserted here, after every caller's `gh release create` and before a byte goes up,
+# because a duplicate found after publication is a duplicate with files on it. Drafts count: the tag
+# endpoint hides them and a duplicate draft is the same second row. Exactly one release per tag is the
+# only answer that can be right - zero means the create never happened, two means a race left a copy.
+#
+# It reads the releases listing, not the tag endpoint, because the tag endpoint answers for one release
+# and cannot see a twin. Prints one line and returns 0 (one release, its id on the line), 1 (zero or two,
+# naming what it found) or 3 (the listing could not be read, which is not a count of zero).
+assert_one_release() { # <tag> <repo>
+  local t=$1 r=$2 d page f n_here cap served summary count
+  cap="${ONE_RELEASE_PAGES:-20}"
+  d=$(mktemp -d) || { echo "COULD-NOT-RUN [one-release]: no temp dir, so the releases carrying $t were not counted"; return 3; }
+  page=1
+  while :; do
+    f="$d/page$page.json"
+    if ! gh api "repos/$r/releases?per_page=100&page=$page" > "$f" 2>/dev/null; then
+      rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: could not read page $page of the releases in $r, so the number of releases carrying $t is unknown"; return 3
+    fi
+    if ! n_here=$(jq 'length' "$f" 2>/dev/null); then
+      rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: page $page of the releases in $r is not a JSON array, so nothing about $t was counted"; return 3
+    fi
+    [ "$n_here" -lt 100 ] && break
+    page=$((page + 1))
+    if [ "$page" -gt "$cap" ]; then
+      rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: the listing reached the $cap-page cap with a full page, so this would be a count of part of the releases (raise ONE_RELEASE_PAGES)"; return 3
+    fi
+  done
+  if ! summary=$(jq -s --arg t "$t" '[add[] | select(.tag_name == $t) | {id, draft, assets: ((.assets // []) | length)}]' "$d"/page*.json 2>/dev/null); then
+    rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: the releases in $r could not be filtered by tag, so nothing about $t was counted"; return 3
+  fi
+  rm -rf "$d"
+  count=$(printf '%s' "$summary" | jq 'length')
+  if [ "$count" -eq 0 ]; then
+    echo "FAIL [one-release]: no release carries the tag $t in $r, so there is nothing to publish onto"; return 1
+  fi
+  if [ "$count" -eq 1 ]; then
+    printf '%s' "$summary" | jq -r --arg t "$t" '.[0] | "one-release: \(.id) is the only release tagged \($t) (\(if .draft then "draft" else "published" end), \(.assets) asset(s))"'
+    return 0
+  fi
+  # More than one. Name every id, so the deletion is a decision about a named object, and say which one
+  # the tag endpoint serves - that is the release a downloader gets, so it is the one that has to stay.
+  served=$(gh api "repos/$r/releases/tags/$t" --jq '.id' 2>/dev/null) || served='unknown'
+  echo "FAIL [one-release]: $count releases carry the tag $t: $(printf '%s' "$summary" | jq -r 'map("\(.id) (\(if .draft then "draft" else "published" end), \(.assets) asset(s))") | join(" and ")'). One tag is one release: the tag endpoint serves $served, so that is the one downloads come from, and the other has to be deleted before anything is published onto this tag - a consumer that lists releases can be handed either object."
+  return 1
+}
+
+
 # --self-test: both states, on purpose, with a stub gh. The fault this file was fixed for is one that
 # only shows up when a draft's binary and its sidecar change together, so the draft case is here in its
 # own right and the published case is here to prove it did not move.
@@ -29,7 +85,22 @@ if [ "${1:-}" = "--self-test" ]; then
   cat > "$st/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 set -u
-if [ "${1:-}" = "api" ]; then cat "${RELJSON:?}"; exit 0; fi
+if [ "${1:-}" = "api" ]; then
+  case "${2:-}" in
+    # the releases listing the one-release assertion reads. RELDUP=1 answers with the twin that
+    # eon-desktop-v1.12.11 had on 2026-12-09, so the refusal is exercised and not just written down.
+    *"releases?"*)
+      if [ -n "${LISTJSON:-}" ]; then cat "$LISTJSON"; exit 0; fi
+      if [ "${RELDUP:-}" = "1" ]; then
+        printf '[{"id":4242,"tag_name":"v9","draft":false,"assets":[]},{"id":4243,"tag_name":"v9","draft":false,"assets":[]}]\n'
+      else
+        printf '[{"id":4242,"tag_name":"v9","draft":false,"assets":[]}]\n'
+      fi
+      exit 0 ;;
+    *"/releases/tags/"*) printf '{"id":4242}\n'; exit 0 ;;
+  esac
+  cat "${RELJSON:?}"; exit 0
+fi
 if [ "${1:-}" = "release" ] && [ "${2:-}" = "view" ]; then printf '4242\n'; exit 0; fi
 if [ "${1:-}" = "release" ] && [ "${2:-}" = "upload" ]; then shift 2; for a in "$@"; do case "$a" in --*) ;; *) printf '%s\n' "$a" >> "${UPLOADS:?}";; esac; done; exit 0; fi
 echo "stub gh: unhandled: $*" >&2; exit 1
@@ -51,7 +122,7 @@ STUB
     local d="$st/$name"; mkdir -p "$d"
     cp "$rel" "$d/rel.json"; : > "$d/uploads"
     local out rc
-    out=$(RELJSON="$d/rel.json" UPLOADS="$d/uploads" bash "$0" v9 "$@" 2>&1) && rc=0 || rc=$?
+    out=$(RELDUP="${RELDUP:-}" RELJSON="$d/rel.json" UPLOADS="$d/uploads" bash "$0" v9 "$@" 2>&1) && rc=0 || rc=$?
     n=$((n+1))
     if [ "$rc" != "$want_rc" ]; then
       bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
@@ -151,8 +222,48 @@ STUB
     bad=$((bad+1)); echo "SELF-TEST FAIL mac-sidecar-in-parent: exited 0 without uploading the file it verified"
   fi
 
+  # the count itself, on the shapes a full publish cannot be put into: the assertion is one line of the
+  # script's work, but "zero releases" and "two releases, one a draft" are states a stub publish cannot
+  # reach, and an assertion that only ever meets one release is not proved.
+  one_case() { # <name> <listing json, or - for a listing that is not JSON> <expect rc> <expect text>
+    local name=$1 body=$2 want_rc=$3 want_text=$4 f out rc
+    f="$st/$name.listing.json"
+    if [ "$body" = '-' ]; then printf 'not json\n' > "$f"; else printf '%s\n' "$body" > "$f"; fi
+    out=$(LISTJSON="$f" assert_one_release v9 aethongroup/aethon-desktop 2>&1) && rc=0 || rc=$?
+    n=$((n+1))
+    if [ "$rc" != "$want_rc" ]; then
+      bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif ! printf '%s' "$out" | grep -qF "$want_text"; then
+      bad=$((bad+1)); echo "SELF-TEST FAIL $name: the output does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
+    else
+      echo "PASS self-test: $name -> exit $rc, and it said why"
+    fi
+  }
+  one_case one-release \
+    '[{"id":474917758,"tag_name":"v9","draft":false,"assets":[{"name":"a"},{"name":"b"}]}]' \
+    0 "one-release: 474917758 is the only release tagged v9 (published, 2 asset(s))"
+  one_case no-release '[]' 1 "no release carries the tag v9"
+  one_case other-tags-only '[{"id":1,"tag_name":"v8","draft":false,"assets":[{"name":"z"}]}]' 1 "no release carries the tag v9"
+  one_case duplicate-published \
+    '[{"id":474917758,"tag_name":"v9","draft":false,"assets":[{"name":"a"}]},{"id":474917763,"tag_name":"v9","draft":false,"assets":[]}]' \
+    1 "2 releases carry the tag v9"
+  one_case duplicate-draft \
+    '[{"id":474917758,"tag_name":"v9","draft":false,"assets":[{"name":"a"}]},{"id":474917763,"tag_name":"v9","draft":true,"assets":[]}]' \
+    1 "474917763 (draft, 0 asset(s))"
+  one_case unreadable-listing - 3 "COULD-NOT-RUN"
+  # 8. two releases carry the tag: the id this script resolved is only one of them, so the publish
+  #    refuses before uploading and names both, which is the state eon-desktop-v1.12.11 was in.
+  mk dup-upload B "$newbin"
+  RELDUP=1 case_run duplicate-release "$st/rel-draft-sidecar.json" 1 "2 releases carry the tag v9" \
+    "$st/dup-upload/app.bin" "$st/dup-upload/app.bin.sha256"
+  n=$((n+1))
+  if [ -s "$st/duplicate-release/uploads" ]; then
+    bad=$((bad+1)); echo "SELF-TEST FAIL duplicate-release: it refused but still uploaded $(wc -l < "$st/duplicate-release/uploads") file(s)"
+  else
+    echo "PASS self-test: duplicate-release -> refused before a single byte went up"
+  fi
   if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; fi
-  echo "SELF-TEST PASS: $n cases - a draft's rebuilt pair lands, a draft's stale sidecar does not, a sidecar naming nothing is refused, a published release still refuses a changed binary and a lying sidecar while allowing a repair, and a release created published and empty takes its first pair"
+  echo "SELF-TEST PASS: $n cases - the count itself answers one release, no release, other tags, a duplicate draft and an unreadable listing; a draft's rebuilt pair lands, a draft's stale sidecar does not, a sidecar naming nothing is refused, a published release still refuses a changed binary and a lying sidecar while allowing a repair, a release created published and empty takes its first pair, and a tag carrying two releases is refused before anything is uploaded"
   exit 0
 fi
 
@@ -179,6 +290,20 @@ relid=$(gh release view "$tag" --repo "$repo" --json databaseId --jq '.databaseI
 release=$(gh api "repos/$repo/releases/$relid" 2>/dev/null) || {
   echo "FAIL [publish-asset]: could not read release $relid ($tag) in $repo"; exit 1; }
 draft=$(printf '%s' "$release" | jq -r '.draft')
+
+# One tag is one release. On 2026-12-09 two jobs created eon-desktop-v1.12.11 in the same second (ids
+# 474917758 and 474917763): one took the eight uploaded files and the other stayed empty, so the tag
+# endpoint served the real release while a listing could hand a consumer the twin. The resolution above
+# takes the release the tag names, which cannot see a second one, so the count is asserted here - right
+# after every caller's `gh release create` and before a byte goes up, because a duplicate found after
+# publication is a duplicate with files on it.
+one=$(assert_one_release "$tag" "$repo") || {
+  printf '%s\n' "$one"
+  echo "FAIL [publish-asset]: nothing was uploaded onto $tag, because the release it names is not the only one carrying that tag"; exit 1; }
+printf '%s\n' "$one"
+sole=$(printf '%s' "$one" | sed -n 's/^one-release: \([0-9][0-9]*\) is the only release.*/\1/p')
+[ "$sole" = "$relid" ] || {
+  echo "FAIL [publish-asset]: $repo resolved $tag to release $relid, but the only release carrying that tag is ${sole:-<not said>}, so nothing was uploaded onto either"; exit 1; }
 
 for f in "$@"; do
   [ -f "$f" ] || { echo "FAIL [publish-asset]: $f does not exist"; exit 1; }
