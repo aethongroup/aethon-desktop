@@ -57,8 +57,17 @@ for BUNDLE in $ORDER; do
   # writes nothing leaves two possibilities that look identical from outside - it died at once, or it is
   # sitting there doing nothing - and an exit code separates them in twenty seconds. 124 is the timeout,
   # which means it was alive and silent; anything else is the app's own ending.
-  _probe_out=$(timeout 20 "$BUNDLE/Contents/MacOS/LUCID" --no-sandbox --disable-gpu --enable-logging=stderr 2>&1)
-  _probe_rc=$?
+  # No `timeout`: macOS does not ship GNU timeout, and the first attempt at this probe answered
+  # "timeout: command not found" with exit 127 - which reads exactly like an app that died at load. A
+  # background run with a wait loop does the same job with nothing that has to be installed.
+  _probe_log="$ROOT/app-probe.log"
+  : > "$_probe_log"
+  "$BUNDLE/Contents/MacOS/LUCID" --no-sandbox --disable-gpu --enable-logging=stderr > "$_probe_log" 2>&1 &
+  _probe_pid=$!
+  _probe_rc=124
+  for i in $(seq 1 20); do kill -0 "$_probe_pid" 2>/dev/null || { wait "$_probe_pid"; _probe_rc=$?; break; }; sleep 1; done
+  if kill -0 "$_probe_pid" 2>/dev/null; then kill -9 "$_probe_pid" 2>/dev/null; echo "  (still alive after 20s: silent, not dead)"; fi
+  _probe_out=$(cat "$_probe_log" 2>/dev/null)
   echo "FOREGROUND PROBE $BUNDLE: exit=$_probe_rc, $(printf '%s' "$_probe_out" | wc -c | tr -d ' ') bytes of output"
   printf '%s\n' "$_probe_out" | head -20
   # A lock left behind by a previous attempt is one way an app exits instantly and silently: main.js
