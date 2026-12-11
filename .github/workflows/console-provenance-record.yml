@@ -36,7 +36,10 @@ jobs:
       - name: Read the deployed script
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          # The account id lives under two names in this repo: CLOUDFLARE_ACCOUNT_ID (used by the deploy lane
+          # and wrangler) and CF_ACCOUNT_ID (used by the drift check). Neither is the only one, so read
+          # whichever exists instead of failing on the one this file happens to name.
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           # A guard that tests one variable and not the other turns a missing secret into a request with no
