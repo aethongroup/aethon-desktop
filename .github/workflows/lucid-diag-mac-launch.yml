@@ -97,3 +97,44 @@ jobs:
           kill -9 "$pid" 2>/dev/null || true
           echo "--- hang.log ($(wc -c < /tmp/hang.log) bytes)"
           head -40 /tmp/hang.log || true
+
+      - name: Wrap the shipped main.js so the throw names itself
+        # The sample said the process sits in Electron's "a JavaScript error occurred in the main process"
+        # alert, so main.js threw at load and the stack is inside a modal nobody can read. Wrapping the
+        # SHIPPED main.js in a try/catch that writes the stack to a file, and running the same bundle
+        # again, turns that modal into a line in this log. The artifact under test is the one that was
+        # built; only the reporting changes, and the run says so.
+        run: |
+          set -uo pipefail
+          APP=/tmp/b11012/dist/mac/LUCID.app
+          ASAR="$APP/Contents/Resources/app.asar"
+          rm -rf /tmp/asar && mkdir -p /tmp/asar
+          npx --yes @electron/asar@3 extract "$ASAR" /tmp/asar
+          echo "asar top level: $(ls /tmp/asar | tr '\n' ' ')"
+          cp /tmp/asar/main.js /tmp/main.orig.js
+          {
+            echo 'try {'
+            cat /tmp/main.orig.js
+            echo '} catch (e) { try { require("fs").writeFileSync("/tmp/main-throw.txt", String((e && e.stack) || e)); } catch (_) {} try { process.stderr.write("[wrapped] threw: " + ((e && e.stack) || e) + "\n"); } catch (_) {} process.exit(1); }'
+          } > /tmp/asar/main.js
+          if ! node --check /tmp/asar/main.js; then
+            echo "COULD-NOT-MEASURE: the wrapped main.js does not parse, so nothing about the throw was measured"
+            exit 0
+          fi
+          npx --yes @electron/asar@3 pack /tmp/asar /tmp/app.asar
+          cp /tmp/app.asar "$ASAR"
+          rm -f /tmp/main-throw.txt /tmp/crash.log
+          LUCID_CRASH_LOG=/tmp/crash.log "$APP/Contents/MacOS/LUCID" --no-sandbox --disable-gpu > /tmp/wrapped.log 2>&1 &
+          pid=$!
+          sleep 10
+          kill -9 "$pid" 2>/dev/null || true
+          if [ -s /tmp/main-throw.txt ]; then
+            echo "--- the throw, from the shipped main.js:"
+            cat /tmp/main-throw.txt
+          else
+            echo "NOT MEASURED: the wrapped main.js wrote no throw within 10 s, so this experiment named none"
+          fi
+          echo "--- wrapped.log ($(wc -c < /tmp/wrapped.log) bytes)"
+          head -30 /tmp/wrapped.log || true
+          echo "--- crash log from the uncaughtException handler (1.10.12 predates it, so expect none):"
+          ls -l /tmp/crash.log 2>/dev/null || echo "not written"
