@@ -298,6 +298,17 @@ html[data-theme=dark] .abdmkl{display:inline-block}
 #tlHead{display:flex;align-items:center;gap:6px;padding:5px 10px}
 #tlHead button{padding:4px 10px;min-height:30px;font-size:12px}
 #tlHead .tt{font-size:11px;color:var(--dim);margin-inline-start:auto}
+/* The header wrapped into three rows of five, six and two, because a 40px icon and an 86px word sat in the
+   same run: the row you got depended on how long the words were. Every icon is one cell now - the same
+   40px square, so the grid is regular - and the two words are their own run in their own container, which
+   keeps them together and out of the icon flow. The time readout is pinned to the top of the header
+   instead of floating beside whichever row happens to be in the middle. */
+#tlHeadBtns{gap:4px;row-gap:4px}
+#tlHeadBtns button{width:40px;min-width:40px;height:40px;min-height:40px;padding:0;font-size:12px}
+#tlHeadText{display:flex;flex:0 0 auto;gap:4px}
+#tlHeadText button{width:auto;min-width:0;padding:0 12px}
+#tlHead{align-items:flex-start}
+#tlHead .tt{align-self:flex-start;padding-top:4px}
 /* The two readouts never leave the screen. On a 390px phone the transport row is 475px wide in
    English and 434px in Arabic, and the timeline header 714/690, so the current time and the
    project end were sitting entirely outside the box. They pin to the end edge the way #btnExport
@@ -537,12 +548,20 @@ html[data-theme=light] button.on{color:var(--txt);border-color:var(--acc1)}
 #pmLegal a:hover,#pmLegal a:focus-visible{text-decoration:underline}
 #pmLegal[hidden]{display:none}
 #btnMore{min-width:36px}
-#tlOverPop{position:fixed;display:none;flex-direction:column;gap:8px;padding:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;z-index:70;min-width:190px}
+/* Nine tools at 60px a row made a menu taller than the preview it covered. The rows are the same 40px
+   cells the header uses, so the menu reads as the same toolbar opened up rather than a wall. */
+#tlOverPop{position:fixed;display:none;flex-direction:column;gap:4px;padding:8px;background:var(--panel2);border:1px solid var(--line);border-radius:2px;z-index:70;min-width:190px}
+#tlOverPop button{min-height:40px;font-size:11px}
 #tlOverPop.open{display:flex}
 #tlOverPop button{width:100%;text-align:start}
 /* v257: below 381px the timeline header cannot carry all thirteen tools on one row, so the secondary
-   tools live behind its own ⋯ rather than wrapping onto a second row that costs the track area. */
-@media (max-width:380px){
+   tools live behind its own ⋯ rather than wrapping onto a second row that costs the track area.
+   The breakpoint was 380 and the header carried thirteen tools at 390 - five in one row, six in the next,
+   two in the third, 142px of a 390px phone spent above the timeline on a pile of icons. Nine of the
+   thirteen are the tools the ⋯ menu already carries, so the same rule now runs to the whole phone layout:
+   the two words, the two zoom controls and ⋯ are one row, and the header is 48px. */
+@media (max-width:560px){
+  #tlHeadText{order:-2}
   #tlHeadBtns #btnWave,#tlHeadBtns #btnFit,#tlHeadBtns #btnMSel,#tlHeadBtns #addShape,#tlHeadBtns #addDesign,#tlHeadBtns #addCaptions,#tlHeadBtns #btnVO,#tlHeadBtns #btnMusic,#tlHeadBtns #btnSfx{display:none}
   /* The row still overran by 20px at 320 with the overflow button on it, which put the button itself
      past the edge. Tighter padding and gaps buy the 20px back instead of hiding another control. */
@@ -653,6 +672,10 @@ html[data-theme=light] button{background:#fff;border-color:#bdb0b8}
    plain light button surface, which is both later and more specific. Restored inside the panel, which is
    where a new project asks its first question. */
 html[data-theme=light] #tabBody button.on,html[data-theme=light] #tabBody button.accent{background:var(--acc1);background-image:linear-gradient(90deg,var(--acc1),var(--acc2));color:#fff;border:0}
+/* White chips on a pale page read as raised, so the chosen one - the only flat one, because its fill is
+   the accent - looked like the one thing missing its surface rather than the one thing selected. The
+   unselected chips sit on the panel's own surface now and the accent fill is the only difference. */
+html[data-theme=light] #tabBody .chips button:not(.on){background:var(--panel2);border-color:var(--line)}
 /* The name field kept the dark theme's border (#3a2e3d) on a light page - a pale fill inside a hard dark
    outline, which is what a native text box looks like. It takes the theme's own line colour now, and the
    accent on focus, the way the app marks everything else that is chosen. */
@@ -675,8 +698,9 @@ html[data-theme=light] #topbar .logo{-webkit-text-fill-color:#14080f;color:#1408
    the toggles stayed wide enough to spill over the clips whatever the column was set to. */
 #tlTracks .tlabel button{width:24px;min-width:24px;min-height:24px;height:24px;padding:0!important;margin:0!important;font-size:9px!important;line-height:1}
 @media (max-width:560px){
-  :root{--tlab:90px}
-  #tlTracks .tlabel button{width:20px;min-width:20px;min-height:20px;height:20px}
+  /* 20px read as three blobs that could not be told apart: an eye, a crossed circle and a lock all
+     collapsed to the same smudge. 24px, and the column widened by the 10px it costs. */
+  :root{--tlab:100px}
 }
 #topbar{min-width:0}
 #topbar .sp{flex:1;min-width:0}
@@ -881,8 +905,10 @@ setTimeout(function(){var b=document.getElementById("prismOpenBoot");if(b&&b.par
       <button id="btnWave" title="Waveform zoom">〜</button>
       <button id="btnFit" title="Fit timeline">⤢</button>
       <button id="btnMSel" title="Multi-select">☑</button>
+      <span id="tlHeadText">
       <button id="addTrack" data-i="addTrack">+ Track</button>
       <button id="addText" class="teal" aria-label="Text"><span aria-hidden="true" style="font-weight:800;margin-inline-end:5px">T</span><span data-i="text">Text</span></button>
+      </span>
       <button id="addShape" title="Sticker">✦</button>
       <button id="addDesign" title="Design">✏</button>
       <button id="addCaptions" title="Captions">CC</button>
