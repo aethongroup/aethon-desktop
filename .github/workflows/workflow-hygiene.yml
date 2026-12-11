@@ -1351,6 +1351,8 @@ jobs:
           ref: ${{ github.sha }}
       - name: The shared helper answers three ways, and a 403 is not "absent"
         run: bash tools/release/release-exists.sh --self-test
+      - name: Two legs creating at once leave one release and no empty twin
+        run: bash tools/release/ensure-release.sh --self-test
       - name: The rule still catches a planted two-state guard
         run: python3 tools/ci/lint-release-guard.py --self-test
       - name: No release is created from a guard that cannot tell absent from unreadable

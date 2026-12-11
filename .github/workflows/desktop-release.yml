@@ -401,12 +401,11 @@ jobs:
           esac
           # Three states, not two: a 403 reads exactly like "no such release", and creating on a
           # blind read makes a second release carrying this tag.
-          bash "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
-          if [ "$rel" = 4 ]; then
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
-          elif [ "$rel" != 0 ]; then
-            echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
-          fi
+          # Idempotent creation: the legs run together, so a create that loses the race must not
+          # fail and must not make a second release carrying this tag.
+          bash "$GITHUB_WORKSPACE/tools/release/ensure-release.sh" "$TAG" "$GITHUB_REPOSITORY" -- \
+            --draft --title "$PRODUCT Desktop $VERSION" \
+            || { echo "COULD-NOT-RUN: could not establish or create $TAG, so nothing was uploaded"; exit 3; }
           # Through the shared publisher: a published release's assets are immutable, so a file whose
           # bytes changed is a new version, not a replacement under an existing tag.
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" *.AppImage *.deb "$PRODUCT-$VERSION-linux.sha256"
@@ -724,12 +723,11 @@ jobs:
           esac
           # Three states, not two: a 403 reads exactly like "no such release", and creating on a
           # blind read makes a second release carrying this tag.
-          bash "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
-          if [ "$rel" = 4 ]; then
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
-          elif [ "$rel" != 0 ]; then
-            echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
-          fi
+          # Idempotent creation: the legs run together, so a create that loses the race must not
+          # fail and must not make a second release carrying this tag.
+          bash "$GITHUB_WORKSPACE/tools/release/ensure-release.sh" "$TAG" "$GITHUB_REPOSITORY" -- \
+            --draft --title "$PRODUCT Desktop $VERSION" \
+            || { echo "COULD-NOT-RUN: could not establish or create $TAG, so nothing was uploaded"; exit 3; }
           # Through the shared publisher: a published release's assets are immutable, so a file whose
           # bytes changed is a new version, not a replacement under an existing tag.
           # The probe's own log goes on the release beside the installer. It is the evidence a person can read
@@ -999,12 +997,11 @@ jobs:
           esac
           # Three states, not two: a 403 reads exactly like "no such release", and creating on a
           # blind read makes a second release carrying this tag.
-          bash "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
-          if [ "$rel" = 4 ]; then
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
-          elif [ "$rel" != 0 ]; then
-            echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
-          fi
+          # Idempotent creation: the legs run together, so a create that loses the race must not
+          # fail and must not make a second release carrying this tag.
+          bash "$GITHUB_WORKSPACE/tools/release/ensure-release.sh" "$TAG" "$GITHUB_REPOSITORY" -- \
+            --draft --title "$PRODUCT Desktop $VERSION" \
+            || { echo "COULD-NOT-RUN: could not establish or create $TAG, so nothing was uploaded"; exit 3; }
           # Through the shared publisher: a published release's assets are immutable, so a file whose
           # bytes changed is a new version, not a replacement under an existing tag.
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" *.dmg "$PRODUCT-$VERSION-mac.sha256"

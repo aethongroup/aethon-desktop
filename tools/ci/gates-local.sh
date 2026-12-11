@@ -92,6 +92,7 @@ rule "run-verdict.sh self-test" bash tools/ci/run-verdict.sh --self-test
 rule "workflow-readers self-test" python3 tools/ci/lint-workflow-readers.py --self-test
 rule "build-checkout-pin self-test" python3 tools/ci/lint-build-checkout-pin.py --self-test
 rule "release-guard self-test" bash tools/release/release-exists.sh --self-test
+rule "ensure-release self-test" bash tools/release/ensure-release.sh --self-test
 rule "release-guard lint self-test" python3 tools/ci/lint-release-guard.py --self-test
 rule "android_insets_assert.py self-test" python3 tools/release/android_insets_assert.py --self-test
 rule "pre-push-consistency.sh self-test" bash tools/ci/pre-push-consistency.sh --self-test
