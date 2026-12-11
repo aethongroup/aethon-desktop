@@ -1198,3 +1198,31 @@ the coverage it is supposed to protect gets worse.
 
 Write one outcome per line, with the verdict word at the start, so both the human reading the log and the counter
 reading the file see the same number of assertions.
+
+## A percentage read out of computed styles is not a measurement of what renders (12 Dec 2026)
+
+CORTEX's phone sheet is `color-mix(in srgb, var(--panel-solid) 78%, transparent)` with `blur(30px)`, and its
+desktop window is `rgba(6,24,17,.95)`. Read off `getComputedStyle`, that looks like a defect: the phone panel
+is 78% where the desktop is 95%, so the page behind must read through it. It was reported as the reason letter
+shapes were visible through the sheet in a 360x800 capture. Every part of that was wrong except the two numbers.
+
+Measured properly - a 26px text block planted at a fixed rect behind the sheet, then the same capture with the
+text removed, so the difference is exactly how much the backdrop contributes:
+
+- at 78%: edge energy 1.917 with the text behind, 1.915 without. Delta 0.002.
+- at 96%: 1.976 with, 1.977 without. Delta -0.001.
+- the same text with no sheet over it: 4.039.
+
+The sheet is opaque at 78%; raising it to 96% buys nothing, and a change was written, measured, and reverted.
+The letters in the capture were the home screen in the 44px top and 42px bottom bands the sheet does not cover -
+which is the safe-area allowance, the same rule that says no app draws under the status bar or the nav bar. In a
+browser there is no real status bar, so those bands show the page, and a browser artefact was read as a product
+defect.
+
+Two rules:
+- A value out of `getComputedStyle` describes a declaration. Whether the panel is see-through is a property of the
+  rendered composite - the panel's own children, its stacking context and the backdrop all decide it. Measure the
+  pixels, and measure them against a control with the thing behind it removed.
+- Do not raise the phone sheet's opacity later on the theory that it will help. It is already opaque, and the
+  measurement above is what that claim rests on. The phone inset (`inset: 44px 0 42px`) is the safe area, not a
+  floating-panel choice, so it must not be full-bled.

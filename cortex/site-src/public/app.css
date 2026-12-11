@@ -1557,6 +1557,12 @@ body[data-ui="phone"] .window.sheet .titlebar{position:relative;left:0;right:0;w
    app on the phone was an opaque card while the desktop was glass. Same rule everywhere now:
    translucent panel, real backdrop blur, the border defines the shape. */
 body[data-ui="phone"] .window.sheet {
+  /* Do not raise this on the theory that the page behind is reading through it. Measured 2026-12-12 at
+     360x800 in Light Frost: a text block behind the sheet changes the rendered edge energy by 0.002 at 78%
+     and by -0.001 at 96%, so the sheet is opaque as it stands and a higher percentage buys nothing. The
+     letters once seen "through" it were the home screen in the 44px/42px bands this inset leaves free, which
+     is the safe area and not a floating-panel choice: do not full-bleed it either. Full measurement and the
+     pair of frames: tools/release/gate-lessons.md, 12 Dec 2026. */
   background: color-mix(in srgb, var(--panel-solid, #06180f) 78%, transparent);
   -webkit-backdrop-filter: blur(30px) saturate(1.35);
   backdrop-filter: blur(30px) saturate(1.35);
