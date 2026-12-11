@@ -85,11 +85,13 @@ if (!existsSync(icon)) {
 
 mkdirSync(join(out, 'build'), { recursive: true });
 // The NSIS include that makes a silent install say when it could not write where it was told. It is copied
-// into the package's build resources and named by an absolute path, because electron-builder resolves
-// nsis.include against build resources and then against the project dir, and a path that works from one of
-// those two is a path that stops working when the other moves.
-const nsisInclude = join(out, 'build', 'installer-check.nsh');
-copyFileSync(join(template, 'nsis', 'installer-check.nsh'), nsisInclude);
+// into the package's build resources and named RELATIVE to the project, not by an absolute path: this
+// template is JSON, and a Windows absolute path substituted into it is an invalid escape sequence, which is
+// how the first attempt failed (alhayat 2.6.14, run 48781100614 - "Bad escaped character in JSON").
+// electron-builder resolves nsis.include against build resources first and the project dir second
+// (app-builder-lib 26.18.0, platformPackager.getResource), so "build/installer-check.nsh" lands on the copy
+// written here.
+copyFileSync(join(template, 'nsis', 'installer-check.nsh'), join(out, 'build', 'installer-check.nsh'));
 // splash.html is part of the shell, not of any product: it is the opening screen every product that
 // uses this template gets. It was left out of this list, so the splash window loaded nothing and showed
 // as a white rectangle on a dark product (run 48762711168).
@@ -107,7 +109,7 @@ const pkg = readFileSync(join(template, 'package.json.tmpl'), 'utf8')
   .replaceAll('__MAINTAINER__', maintainer)
   .replaceAll('__COPYRIGHT__', credit ? `${credit} Technology Group` : product)
   .replaceAll('__SITE__', homepage)
-  .replaceAll('__NSIS_INCLUDE__', nsisInclude);
+  .replaceAll('__NSIS_INCLUDE__', 'build/installer-check.nsh');
 const pkgJson = JSON.parse(pkg); // refuse to write a package.json that is not JSON
 if (pkgJson.author && !pkgJson.author.email) {
   // No address published, so no address written. electron-builder needs one for a .deb unless

@@ -88,7 +88,7 @@ jobs:
             $rels = gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName,isDraft,createdAt | ConvertFrom-Json
             foreach ($r in ($rels | Sort-Object createdAt -Descending)) {
               $assets = gh release view $r.tagName --repo $env:GITHUB_REPOSITORY --json assets | ConvertFrom-Json
-              $exe = @($assets.assets | Where-Object { $_.name -like '*Setup.exe' -or $_.name -like '*-Setup.exe' })
+              $exe = @($assets.assets | Where-Object { $_.name -like '*.exe' -and $_.name -notlike '*.blockmap' })
               if ($exe.Count -eq 0) { continue }
               Write-Host ("  {0,-28} draft={1}  {2}  {3} bytes" -f $r.tagName, $r.isDraft, $exe[0].name, $exe[0].size)
             }
@@ -141,8 +141,12 @@ jobs:
               if ($only.Count -gt 0 -and $only -notcontains $product) { continue }
               Write-Host ("  measuring {0} from {1} at {2}" -f $product, $repo, $tag)
               $assets = gh release view $tag --repo $repo --json assets 2>$null | ConvertFrom-Json
-              $exe = @($assets.assets | Where-Object { $_.name -like '*Setup.exe' } | Select-Object -First 1)
-              if ($exe.Count -eq 0) { Write-Host ("  NOT MEASURED: $tag in $repo carries no *Setup.exe"); $unmeasured += $t; continue }
+              # Any executable asset, not only one named *Setup.exe. Measured 11 Dec: alhayat, nur and
+              # orion publish "Al-Hayat-2.6.13-x64.exe", "Nur-0.1.5-x64.exe" and "ORION-0.5.3-x64.exe", so
+              # the *Setup.exe pattern found nothing and the run reported NOT MEASURED for all three - the
+              # right answer to the wrong question. A blockmap is not an installer.
+              $exe = @($assets.assets | Where-Object { $_.name -like '*.exe' -and $_.name -notlike '*.blockmap' } | Select-Object -First 1)
+              if ($exe.Count -eq 0) { Write-Host ("  NOT MEASURED: $tag in $repo carries no *.exe asset"); $unmeasured += $t; continue }
               $path = Join-Path $work "$product-tag.exe"
               try {
                 gh release download $tag --repo $repo --pattern $exe[0].name --dir $work --clobber
