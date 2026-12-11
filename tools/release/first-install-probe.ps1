@@ -14,7 +14,9 @@
 # Endings, house rule: 0 every attempt installed and none crashed; 1 at least one attempt crashed or left no
 # program (named, with its attempt number); 3 an attempt never finished, so the numbers are partial.
 param(
-  [Parameter(Mandatory=$true)][string]$Installer,
+  # Not Mandatory, because -SelfTest drives the loop with fixtures and needs no installer. A run without one
+  # says so and exits 3 rather than prompting.
+  [Parameter(Mandatory=$false)][string]$Installer = '',
   # The installed program's file name. Empty means "any new .exe in a new program folder", for a lane whose
   # product name is not the executable's name - a check that guessed the name would call a good install a
   # failure, which is worse than not naming the file at all.
@@ -25,15 +27,80 @@ param(
   # The version the installed app must report, read from <install>/resources/app/package.json. An exit code
   # says the installer returned; it does not say what it installed. Empty skips the check.
   [string]$ExpectVersion = '',
+  # How long to keep looking for the install after the installer's process exits. Bounded, and its expiry
+  # is its own outcome - see the three states below. A slow install and a broken install must not produce
+  # one sentence: on 11 December EON's 87.7 MB installer exited 0 in 5.7 s twenty times and this probe
+  # looked once, a second later, and called it twenty installs that installed nothing.
+  [int]$SettleSec = 12,
   # A styled setup host (kit v9) does not install from /S alone: it needs to know where to install, and with
   # no /D it does nothing and exits 0 - twenty green exits that installed nothing, which is what run
   # 48725726332 measured. This switch drives the host the way a person drives it, through its wizard, with
   # the automation variables the three-run wizard check already uses.
-  [switch]$HostWizard
+  [switch]$HostWizard,
+  [switch]$SelfTest
 )
 $ErrorActionPreference = 'Continue'
 function Say($s) { Write-Host $s }
 
+# The settle loop, as a function so the planted cases below drive the real loop and not a copy of its logic.
+# Evidence answers {Found, What, FoundPath, NewDirs}; Activity answers a string naming installer processes
+# still alive, or ''. Both are injected so the self-test can time them.
+function Wait-Evidence {
+  param(
+    [Parameter(Mandatory=$true)][scriptblock]$Evidence,
+    [Parameter(Mandatory=$true)][scriptblock]$Activity,
+    [int]$SettleSec = 12,
+    [int]$StepSec = 1
+  )
+  $waited = 0
+  while ($true) {
+    $e = & $Evidence
+    if ($e -and $e.Found) { return [pscustomobject]@{ State = 'installed'; Waited = $waited; Evidence = $e; Alive = '' } }
+    if ($waited -ge $SettleSec) {
+      $alive = & $Activity
+      if ($alive) { return [pscustomobject]@{ State = 'unmeasured'; Waited = $waited; Evidence = $e; Alive = $alive } }
+      return [pscustomobject]@{ State = 'absent'; Waited = $waited; Evidence = $e; Alive = '' }
+    }
+    Start-Sleep -Seconds $StepSec
+    $waited += $StepSec
+  }
+}
+
+# The planted cases. They drive Wait-Evidence, so what is proved is the loop the real run uses.
+function Invoke-SelfTest {
+  $script:bad = 0
+  function Case($name, $want, $evidence, $activity, $settle) {
+    $r = Wait-Evidence -Evidence $evidence -Activity $activity -SettleSec $settle -StepSec 1
+    if ($r.State -eq $want) { Say ("  ok   {0} -> {1} after {2} s" -f $name, $r.State, $r.Waited) }
+    else { $script:bad++; Say ("  WRONG {0}: wanted {1}, got {2}" -f $name, $want, $r.State) }
+  }
+
+  # 1. A stub that exits 0 and writes nothing. The window had time to see it, so this is a FAIL: the product
+  #    installed nothing, and that is a fact about the product rather than an unmeasured number.
+  Case 'a stub that exits 0 and writes nothing' 'absent' { [pscustomobject]@{ Found = $false; What = 'nothing new' } } { '' } 3
+
+  # 2. A stub that writes its folder late. The same loop has to call that a pass and say how long it took,
+  #    and the case fails unless it really waited: a pass at zero seconds would be the old one-second check
+  #    wearing a new sentence.
+  $script:lateTicks = 0
+  $late = Wait-Evidence -SettleSec 12 -StepSec 1 -Activity { '' } -Evidence {
+    $script:lateTicks++
+    [pscustomobject]@{ Found = ($script:lateTicks -ge 5); What = 'new folder %LOCALAPPDATA%\Programs\stub'; FoundPath = 'C:\stub.exe'; NewDirs = @() }
+  }
+  if ($late.State -eq 'installed' -and $late.Waited -ge 4) { Say ("  ok   a stub that writes its folder late -> installed after {0} s" -f $late.Waited) }
+  else { $script:bad++; Say ("  WRONG a stub that writes its folder late: wanted installed after at least 4 s, got {0} after {1} s" -f $late.State, $late.Waited) }
+
+  # 3. The window expires with the installer's own process still alive: unmeasured, exit 3, never a fail.
+  Case 'a window that expires with the installer still running' 'unmeasured' { [pscustomobject]@{ Found = $false; What = 'nothing new' } } { 'pid 4242 (stub-setup.exe)' } 3
+
+  if ($script:bad) { Say ("self-test: 3 planted case(s), {0} wrong" -f $script:bad); return 1 }
+  Say 'self-test: 3 planted case(s), 0 wrong'
+  return 0
+}
+
+if ($SelfTest) { exit (Invoke-SelfTest) }
+
+if (-not $Installer) { Say 'COULD NOT MEASURE: no installer path was given, so nothing was installed'; exit 3 }
 if (-not (Test-Path $Installer)) { Say "COULD NOT MEASURE: no installer at $Installer"; exit 3 }
 $installer = (Resolve-Path $Installer).Path
 Say ("probe target: " + (Split-Path $installer -Leaf) + " " + (Get-Item $installer).Length + " bytes sha256 " + (Get-FileHash $installer -Algorithm SHA256).Hash.ToLower())
@@ -51,6 +118,46 @@ $uninstallRoots = @(
   'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
   'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
 )
+
+# What appeared since the baseline, named. This is the "what it saw" half of the report: an empty diff is
+# evidence too, and "nothing installed" and "I did not look where it went" are different sentences.
+function Get-InstallDiff {
+  $newPrograms = @(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue | Where-Object { $baselinePrograms -notcontains $_.Name })
+  $newPf = @(Get-ChildItem $env:ProgramFiles -ErrorAction SilentlyContinue | Where-Object { $baselinePf -notcontains $_.Name })
+  $newDirs = @(@($newPrograms | ForEach-Object { Join-Path $programsRoot $_.Name }) + @($newPf | ForEach-Object { Join-Path $env:ProgramFiles $_.Name }))
+  $exes = @($newDirs | ForEach-Object { @(Get-ChildItem $_ -Recurse -Filter *.exe -ErrorAction SilentlyContinue) })
+  $found = $null
+  if ($ExeName) { $found = $exes | Where-Object { $_.Name -eq $ExeName } | Select-Object -First 1 }
+  if (-not $found -and $exes.Count -gt 0) { $found = $exes[0] }
+  $newHkcu = @(Get-ChildItem HKCU:\Software -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName } | Where-Object { $baselineHkcu -notcontains $_ })
+  $newHklm = @(Get-ChildItem HKLM:\Software -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName } | Where-Object { $baselineHklm -notcontains $_ })
+  $namedKeys = @(@($newHkcu | ForEach-Object { "HKCU\Software\$_" }) + @($newHklm | ForEach-Object { "HKLM\Software\$_" }) | Where-Object { $k = $_; ($labels.Count -eq 0) -or (@($labels | Where-Object { $k -like "*$_*" }).Count -gt 0) })
+  $newUninst = @()
+  foreach ($root in $uninstallRoots) {
+    foreach ($e in @(Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue })) {
+      if (-not $e -or -not ($e.PSObject.Properties.Name -contains 'DisplayName') -or -not $e.DisplayName) { continue }
+      foreach ($lab in $labels) { if ($e.DisplayName -like "*$lab*") { $newUninst += $e.DisplayName; break } }
+    }
+  }
+  $what = @()
+  if ($newPrograms.Count) { $what += "new folder(s) under Programs: $($newPrograms.Name -join ', ')" }
+  if ($newPf.Count) { $what += "new folder(s) under Program Files: $($newPf.Name -join ', ')" }
+  if ($exes.Count) { $what += "new .exe: $($exes.Name -join ', ')" }
+  if ($namedKeys.Count) { $what += "new registry key: $($namedKeys -join ', ')" }
+  if ($newUninst.Count) { $what += "uninstall entry naming the product: $($newUninst -join ', ')" }
+  if (-not $what.Count) { $what += "nothing new under $($programsRoot) or $env:ProgramFiles, no new Software key naming the product, no uninstall entry naming it" }
+  [pscustomobject]@{ Found = ($null -ne $found); What = ($what -join '; '); FoundPath = $(if ($found) { $found.FullName } else { '' }); NewDirs = $newDirs }
+}
+
+function Get-AliveInstallerProcess {
+  param([int[]]$Pids)
+  $alive = @()
+  foreach ($procId in $Pids) {
+    $p = Get-Process -Id $procId -ErrorAction SilentlyContinue
+    if ($p) { $alive += ("pid {0} ({1})" -f $p.Id, $p.ProcessName) }
+  }
+  return ($alive -join ', ')
+}
 
 function Clear-AppState {
   foreach ($k in @(Get-ChildItem HKCU:\Software -ErrorAction SilentlyContinue)) {
@@ -82,6 +189,7 @@ for ($n = 1; $n -le $Attempts; $n++) {
   Start-Sleep -Seconds 1
   $versionUnreadable = $false
   $dumpsBefore = @(Get-ChildItem C:\dumps -ErrorAction SilentlyContinue).Count
+  $pidsBefore = @(Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
   $sw = [Diagnostics.Stopwatch]::StartNew()
   if ($HostWizard) {
     $env:AETHON_SETUP_AUTO = 'en'
@@ -98,21 +206,24 @@ for ($n = 1; $n -le $Attempts; $n++) {
     break
   }
   $sw.Stop()
-  Start-Sleep -Seconds 1
   $code = $p.ExitCode
-  if ($ExeName) {
-    $found = Get-ChildItem @($programsRoot, $env:ProgramFiles) -Filter $ExeName -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-    $installed = ($null -ne $found)
-  } else {
-    $newDirs = @(@(Get-ChildItem $programsRoot -ErrorAction SilentlyContinue | Where-Object { $baselinePrograms -notcontains $_.Name }) + @(Get-ChildItem $env:ProgramFiles -ErrorAction SilentlyContinue | Where-Object { $baselinePf -notcontains $_.Name }))
-    $installed = (@($newDirs | ForEach-Object { @(Get-ChildItem $_.FullName -Recurse -Filter *.exe -ErrorAction SilentlyContinue) }).Count -gt 0)
+
+  # Wait, bounded, for the install to appear, and classify the wait rather than the exit code. A window that
+  # expires with the installer's own process still alive is COULD-NOT-RUN; one that expires with nothing
+  # running and nothing written is a FAIL, because the window had time to see it.
+  $settled = Wait-Evidence -SettleSec $SettleSec -StepSec 1 `
+    -Evidence { Get-InstallDiff } `
+    -Activity { Get-AliveInstallerProcess -Pids (@(@(Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })) | Where-Object { $pidsBefore -notcontains $_ }) }
+  if ($settled.State -eq 'unmeasured') {
+    Say ("attempt {0}: exit {1}, {2} s, the {3} s settle window expired with {4} still alive - COULD-NOT-RUN, not a pass and not a fail" -f $n, $code, [Math]::Round($sw.Elapsed.TotalSeconds,1), $SettleSec, $settled.Alive)
+    Say ("  what was seen: " + $settled.Evidence.What)
+    $unmeasured = $true
+    break
   }
+  $installed = ($settled.State -eq 'installed')
+  $foundPath = $settled.Evidence.FoundPath
+  $newDirs = $settled.Evidence.NewDirs
   $gotVersion = ''
-  $foundPath = ''
-  if ($installed) {
-    if ($ExeName) { $foundPath = $found.FullName }
-    else { $first = @($newDirs | ForEach-Object { @(Get-ChildItem $_.FullName -Recurse -Filter *.exe -ErrorAction SilentlyContinue) }); if ($first.Count -gt 0) { $foundPath = $first[0].FullName } }
-  }
   if ($installed -and $ExpectVersion) {
     $pkg = Get-ChildItem @($programsRoot, $env:ProgramFiles) -Filter package.json -Recurse -ErrorAction SilentlyContinue |
       Where-Object { $_.FullName -match 'resources[\\/]app[\\/]package\.json$' } | Select-Object -First 1
@@ -147,7 +258,12 @@ for ($n = 1; $n -le $Attempts; $n++) {
     }
   }
   $fault = ''
-  $ev = Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'; StartTime=(Get-Date).AddMinutes(-2)} -MaxEvents 3 -ErrorAction SilentlyContinue
+  # Guarded so a machine without the event-log cmdlet reports "no crash evidence" instead of a traceback: the
+  # crash signal is one of three, and its absence must not look like a fault of the probe.
+  $ev = $null
+  if (Get-Command Get-WinEvent -ErrorAction SilentlyContinue) {
+    $ev = Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'; StartTime=(Get-Date).AddMinutes(-2)} -MaxEvents 3 -ErrorAction SilentlyContinue
+  }
   if ($ev) {
     foreach ($x in $ev) {
       foreach ($lab in $labels) { if ($x.Message -like "*$lab*") { $fault = ($x.Message -split "`n")[0]; break } }
@@ -156,8 +272,9 @@ for ($n = 1; $n -le $Attempts; $n++) {
   }
   $dumps = @(Get-ChildItem C:\dumps -ErrorAction SilentlyContinue).Count - $dumpsBefore
   $crashed = ($code -ne 0) -or ($fault -ne '') -or ($dumps -gt 0)
-  $rows += [pscustomobject]@{ attempt = $n; exit = $code; seconds = [Math]::Round($sw.Elapsed.TotalSeconds,1); installed = $installed; version = $gotVersion; versionUnreadable = $versionUnreadable; found = $foundPath; dumps = $dumps; fault = $fault; crashed = $crashed }
-  Say ("attempt {0}: exit {1}, {2} s, installed {3}{4}, new dumps {5}{6}" -f $n, $code, [Math]::Round($sw.Elapsed.TotalSeconds,1), $installed, $(if ($ExpectVersion) { " (version '$gotVersion', wanted '$ExpectVersion')" } else { '' }), $dumps, $(if ($fault) { ", fault $fault" } else { '' }))
+  $rows += [pscustomobject]@{ attempt = $n; exit = $code; seconds = [Math]::Round($sw.Elapsed.TotalSeconds,1); installed = $installed; settle = $settled.Waited; version = $gotVersion; versionUnreadable = $versionUnreadable; found = $foundPath; dumps = $dumps; fault = $fault; crashed = $crashed }
+  Say ("attempt {0}: exit {1}, {2} s, installed {3} after {4} s{5}, new dumps {6}{7}" -f $n, $code, [Math]::Round($sw.Elapsed.TotalSeconds,1), $installed, $settled.Waited, $(if ($ExpectVersion) { " (version '$gotVersion', wanted '$ExpectVersion')" } else { '' }), $dumps, $(if ($fault) { ", fault $fault" } else { '' }))
+  if (-not $installed) { Say ("  what was seen: " + $settled.Evidence.What) }
 }
 Clear-AppState
 
@@ -181,8 +298,9 @@ if ($notInstalled.Count -gt 0) {
   # An empty -ExeName means "any new .exe in a new program folder", so the message has to say that rather
   # than print a gap. On 2026-12-11 ORION's probe failed with "left no  - a green exit", and the missing word
   # was the whole answer: it was looking for any executable at all and found none.
-  $want = if ([string]::IsNullOrEmpty($ExeName)) { "any new executable in a new program folder" } else { $ExeName }
-  Say ("FAIL: {0} of {1} attempts exited cleanly but left no {2} - a green exit that installed nothing is not a pass" -f $notInstalled.Count, $rows.Count, $want)
+  $want = if ([string]::IsNullOrEmpty($ExeName)) { "new executable in a new program folder" } else { $ExeName }
+  Say ("FAIL: {0} of {1} attempts exited cleanly and left no {2} after the {3} s settle window - a green exit that installed nothing is not a pass" -f $notInstalled.Count, $rows.Count, $want, $SettleSec)
+  Say ("      searched: {0} | {1}; uninstall roots: {2}" -f $programsRoot, $env:ProgramFiles, ($uninstallRoots -join ' | '))
   exit 1
 }
 exit 0

@@ -534,6 +534,15 @@ jobs:
         run: python3 tools/ci/lint-publish-gate.py --self-test
       - name: No publish sits behind a gate that cannot stop it, beyond the frozen list
         run: python3 tools/ci/gate-vs-base.py publish-gate/lint-publish-gate.py python3 tools/ci/lint-publish-gate.py
+      - name: The first-install probe keeps its three states apart
+        # The probe decides whether a built installer actually installs, and it failed closed on EON's
+        # 1.12.17 cut with a sentence nobody could act on ("left no  -"). The three planted cases below
+        # prove the states stay apart: a stub that installs nothing is a FAIL, a stub that installs late
+        # is a PASS after the settle, and a window that expires with the installer still running is
+        # COULD-NOT-RUN. pwsh is on the runner, and the probe's event-log read is guarded, so this runs
+        # here without a Windows machine.
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/release/first-install-probe.ps1 -SelfTest
       - name: The English-word baseline has one home
         # Two files held this record until 11 December: the one the reader reads, and a copy nothing read
         # which still carried a word the shared list had deliberately dropped. The guard refuses a second
