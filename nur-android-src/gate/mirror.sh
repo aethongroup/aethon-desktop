@@ -140,6 +140,11 @@ if [ -z "$AUDIO_BASE" ] || [ -z "$RECITER" ]; then
   exit 1
 fi
 echo "bundling the default reciter's set from ${AUDIO_BASE}${RECITER}/"
+# The app answers a verse from the bundle only for the reciter it actually carries, so it has to be
+# told which one that is. Written beside the audio list, which the build already hands to the stamp
+# step, and never as a constant in the shell: a constant drifts from the site's DEFAULT_REC and then
+# the app streams the one voice it already holds on the device.
+printf '%s\n' "$RECITER" > "${AUDIO_LIST}.reciter"
 mkdir -p "$DEST/audio"
 BUNDLED=0; BAD=0; NETFAILED=0
 # The set above is a set: the story data implies N DISTINCT verses and each is fetched exactly once, so

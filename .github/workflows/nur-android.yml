@@ -279,8 +279,13 @@ jobs:
               print("FAIL: the package is not the tree the manifest describes, so it is not signed")
               sys.exit(1)
           PYCHECK
+          # The reciter the bundle holds is a fact this build measured, so the stamp carries it and the
+          # shell reads it from there. A constant in the app cannot know what the site's DEFAULT_REC
+          # was on the day of the build, and a stale one streams the voice the device already has.
+          BUNDLED_RECITER=$(cat "$GITHUB_WORKSPACE/bundled-audio.txt.reciter" 2>/dev/null || true)
+          test -n "$BUNDLED_RECITER" || { echo "FAIL: the build did not record which reciter it bundled, so the app could not tell the bundled voice from a streamed one"; exit 1; }
           cat > "$WWW/build-stamp.json" <<JSON
-          {"stamp":"$STAMP","build":"$(jq -r '.build.build' "$M")","files":$FILES,"bytes":$BYTES,"digest":"$DIGEST","manifest_files":$(jq -r '.build.files' "$M"),"manifest_digest":"$(jq -r '.build.digest' "$M")","deployment":"$MDEP","entry":"$ENTRY_SITE","apk_version":"$VERSION","version_code":"$VCODE"}
+          {"stamp":"$STAMP","build":"$(jq -r '.build.build' "$M")","files":$FILES,"bytes":$BYTES,"digest":"$DIGEST","manifest_files":$(jq -r '.build.files' "$M"),"manifest_digest":"$(jq -r '.build.digest' "$M")","deployment":"$MDEP","entry":"$ENTRY_SITE","apk_version":"$VERSION","version_code":"$VCODE","bundled_reciter":"$BUNDLED_RECITER"}
           JSON
           echo "the package now carries:"; cat "$WWW/build-stamp.json"
 

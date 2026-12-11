@@ -61,7 +61,10 @@ public class MainActivity extends Activity {
     // reciter the person picked, and the bundled files are named only by their six-digit verse id,
     // so a name test alone answered every reciter with this folder's verse (reported 2026-12-11:
     // the picker changed the label and the same voice played).
-    static final String BUNDLED_RECITER = "Alafasy_64kbps";
+    // Which reciter the APK actually carries, read from the build's own stamp at startup. Empty when
+    // the build did not record one, and then nothing is answered from the bundle: streaming a voice is
+    // recoverable, playing the wrong voice while the person asked for another is not.
+    volatile String bundledReciter = "";
     /**
      * aapt strips a ".gz" extension from an asset and stores the decompressed bytes under the
      * stem, so the package cannot carry the eight hadith packs under their real names. It carries
@@ -239,7 +242,9 @@ public class MainActivity extends Activity {
             org.json.JSONObject o = new org.json.JSONObject(bo.toString("UTF-8"));
             bundleStamp = o.optString("stamp", "none");
             bundleDeployment = o.optString("deployment", "none");
+            bundledReciter = o.optString("bundled_reciter", "");
             Log.i(TAG, "apk build stamp=" + bundleStamp + " deployment=" + bundleDeployment
+                    + " bundled_reciter=" + bundledReciter
                     + " apk=" + o.optString("apk_version", "none")
                     + " code=" + o.optString("version_code", "none")
                     + " bundle_build=" + o.optString("build", "none")
@@ -397,10 +402,11 @@ public class MainActivity extends Activity {
                     // in the request is the one thing that tells two reciters apart, because the
                     // file name is the same verse id under every folder. Any other folder goes to
                     // the network, which is what the page already says for a streamed voice.
-                    boolean bundledReciter = path != null
-                            && path.startsWith("/" + BUNDLED_RECITER + "/");
+                    String reciter = bundledReciter;
+                    boolean isBundledReciter = path != null && !reciter.isEmpty()
+                            && path.startsWith("/" + reciter + "/");
                     int slash = path == null ? -1 : path.lastIndexOf('/');
-                    if (bundledReciter && slash >= 0 && slash < path.length() - 1) {
+                    if (isBundledReciter && slash >= 0 && slash < path.length() - 1) {
                         String name = path.substring(slash + 1);
                         if (name.matches("[0-9]{6}\\.mp3")) {
                             try {
