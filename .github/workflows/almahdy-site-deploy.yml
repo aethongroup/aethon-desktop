@@ -139,36 +139,6 @@ jobs:
           python3 site/mkmanifest.py --dir "$D" --tag "$TAG" --out /tmp/dist-payload \
             || { echo "FAIL: the payload manifest was not written, so this deploy would release an unnamed payload"; exit 1; }
 
-      - name: Deploy a preview
-        shell: bash
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -euo pipefail
-          test -n "${CLOUDFLARE_API_TOKEN:-}" || { echo "FAIL: no CLOUDFLARE_API_TOKEN in this repository's secrets, so nothing can be uploaded"; exit 1; }
-          test -n "${CLOUDFLARE_ACCOUNT_ID:-}" || { echo "FAIL: no CLOUDFLARE_ACCOUNT_ID in this repository's secrets"; exit 1; }
-          npx -y wrangler@3 pages deploy /tmp/dist --project-name "$PROJ" --branch "preview-$TAG" \
-            --commit-hash "$SITE_SHA" --commit-message "preview $TAG from site $SITE_SHA" 2>&1 | tee /tmp/preview-out.txt | tail -5
-          URL=$(grep -oE 'https://[a-z0-9-]+\.'"$PROJ"'\.pages\.dev' /tmp/preview-out.txt | tail -1)
-          test -n "$URL" || { echo "FAIL: the preview URL was not in wrangler's output, so the preview was never checked"; exit 1; }
-          echo "PREVIEW_URL=$URL" >> "$GITHUB_ENV"
-          echo "preview: $URL"
-
-      - name: Prove the preview before production sees it
-        shell: bash
-        run: |
-          set -euo pipefail
-          # The preview is the same bytes a promote would upload, served by Cloudflare. A page that
-          # cannot render its login here is not promoted, and nothing in production changes.
-          node site/gate/smoke.mjs --url "$PREVIEW_URL" \
-            || { echo "FAIL: the preview does not render a login, so it is not promoted. Nothing in production changed."; exit 1; }
-          GOT_ID=$(curl -s "$PREVIEW_URL/version.json?cb=$RANDOM" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' || true)
-          test "$GOT_ID" = "$BUILT_ID" || { echo "FAIL: the preview serves id ${GOT_ID:-none}, the build is $BUILT_ID"; exit 1; }
-          bash rel/tools/release/assert-pages-api.sh "$PREVIEW_URL" /api/health --expect-json \
-            || { echo "FAIL: the preview answers an API path as the shell page, so the worker is not in the upload"; exit 1; }
-          echo "PREVIEW OK: $PREVIEW_URL serves $BUILT_ID and its API answers as an API"
-
       - name: What production would get, and whether it may have it
         id: live
         shell: bash
@@ -204,6 +174,38 @@ jobs:
             exit 1
           fi
           echo "PRODUCTION WOULD RECEIVE: tag $TAG, id $BUILT_ID (the store serves ${LIVE_TAG:-none} / ${LIVE_ID:-none})"
+
+      - name: Deploy a preview
+        if: steps.live.outputs.skip != 'true'
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "${CLOUDFLARE_API_TOKEN:-}" || { echo "FAIL: no CLOUDFLARE_API_TOKEN in this repository's secrets, so nothing can be uploaded"; exit 1; }
+          test -n "${CLOUDFLARE_ACCOUNT_ID:-}" || { echo "FAIL: no CLOUDFLARE_ACCOUNT_ID in this repository's secrets"; exit 1; }
+          npx -y wrangler@3 pages deploy /tmp/dist --project-name "$PROJ" --branch "preview-$TAG" \
+            --commit-hash "$SITE_SHA" --commit-message "preview $TAG from site $SITE_SHA" 2>&1 | tee /tmp/preview-out.txt | tail -5
+          URL=$(grep -oE 'https://[a-z0-9-]+\.'"$PROJ"'\.pages\.dev' /tmp/preview-out.txt | tail -1)
+          test -n "$URL" || { echo "FAIL: the preview URL was not in wrangler's output, so the preview was never checked"; exit 1; }
+          echo "PREVIEW_URL=$URL" >> "$GITHUB_ENV"
+          echo "preview: $URL"
+
+      - name: Prove the preview before production sees it
+        if: steps.live.outputs.skip != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The preview is the same bytes a promote would upload, served by Cloudflare. A page that
+          # cannot render its login here is not promoted, and nothing in production changes.
+          node site/gate/smoke.mjs --url "$PREVIEW_URL" \
+            || { echo "FAIL: the preview does not render a login, so it is not promoted. Nothing in production changed."; exit 1; }
+          GOT_ID=$(curl -s "$PREVIEW_URL/version.json?cb=$RANDOM" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' || true)
+          test "$GOT_ID" = "$BUILT_ID" || { echo "FAIL: the preview serves id ${GOT_ID:-none}, the build is $BUILT_ID"; exit 1; }
+          bash rel/tools/release/assert-pages-api.sh "$PREVIEW_URL" /api/health --expect-json \
+            || { echo "FAIL: the preview answers an API path as the shell page, so the worker is not in the upload"; exit 1; }
+          echo "PREVIEW OK: $PREVIEW_URL serves $BUILT_ID and its API answers as an API"
 
       - name: Promote to production
         id: promote
