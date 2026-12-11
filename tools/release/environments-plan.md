@@ -1,8 +1,40 @@
 # Environments: migration plan
 
-Status: PLAN ONLY. Nothing in this document has been executed. Written 2026-12-11 around 00:40 EET, after the
-audit of this repository's 29 secrets. Every number here was measured through the GitHub API or read out of the
-workflow files in this repo; nothing is estimated.
+Status: PARTLY EXECUTED on 2026-12-11. Section 0 records what was done and where the rest of this document is now
+out of date. Written 2026-12-11 around 00:40 EET, after the audit of this repository's 29 secrets. Every number in
+sections 1 to 8 was measured through the GitHub API or read out of the workflow files at that time; nothing is
+estimated.
+
+## 0. What was executed, and where this plan is now wrong
+
+Measured on the evening of 2026-12-11:
+
+- **One environment exists, called `signing`**, not the two this plan proposed. Its deployment branch policy
+  allows `main` only, it has no required reviewers, and it holds 21 secrets verified name for name against the
+  repository's signing names, with none missing and none extra. `CF_API_TOKEN` was not moved, so the
+  `cloudflare-deploy` environment in section 4 was never created.
+- **13 jobs declare `environment: signing`**: the eleven build workflows listed in section 5, plus
+  `keystore-check.yml` and `keyid.yml`. The repository now holds 33 secrets and 426 workflow files. Section 1's
+  numbers are the ones measured at 00:40 and are left as written.
+- **The repository-level copies were kept**, so section 6 step 4 is not done and should not be. A secret value
+  cannot be read back, so a keystore lost that way is a product re-keyed and every installed copy handed over
+  again. The forgetting case is covered by a push gate instead, `tools/ci/lint-keystore-environment.py`, which
+  refuses a job that names a keystore secret without declaring the environment. It reads 13 jobs, all 13
+  declaring, none carried.
+- **The environment is proved.** `keystore-check.yml` run 48800642692 declares the environment and does nothing
+  but decode `FORGE_KEYSTORE_B64`; it read keystore sha256 `cc14c8ae...` and certificate
+  `FA:3E:A5:0E:...:4E:76`, the same values `tools/release/SIGNING-KEY.md` records for the shipping key.
+- **A lane proved it signs from the environment.** ALMAHDY run 48798379080 declared it and produced an APK with
+  `V2 Signer: certificate DN: CN=AlMahdy, O=Al-Mahdy Yard, L=Cairo, C=EG`, v1 and v2 both verified. Its gate
+  then stopped with exit 3 and named four rows this machine could not measure, rather than failing the product.
+
+### The one consequence a lane will hit and not expect
+
+The branch policy is real, so **a dispatch from any branch other than `main` fails at job setup** with
+`Branch <name> is not allowed to deploy to signing due to environment protection rules`. That message appears in
+the check-run annotations and not in the run's log, so the run reads as a mystery to whoever hits it. It is the
+policy working: a branch can edit its own workflow, so accepting a branch means accepting that branch's copy of
+the signing step. Dispatch from `main`.
 
 ## 1. Measured state
 
@@ -64,6 +96,9 @@ nine copies of one value on nine environments or nine separate tokens. That is a
 should be split, not a mechanical migration, and it should be taken on its own.
 
 ## 4. Proposed environments
+
+> Built instead: one environment, `signing`, holding the 21 signing secrets. `CF_API_TOKEN` was not moved and no
+> `cloudflare-deploy` environment exists; see section 0.
 
 Two environments, because no job in this repo needs a Cloudflare key and a signing key at the same time:
 
@@ -166,6 +201,10 @@ holds it. So the migration must be arranged so that no moment depends on a value
    second workflow still reads the same secret at repository level, it keeps working, which is why step 4 is per
    secret and not per workflow.
 5. Repeat 3 and 4 per workflow.
+
+Step 4 was declined on 11 Dec and is not to be done: the repository copies stay, and the protection against a job
+that forgets the declaration is a push gate rather than a deletion (section 0). That makes the whole sequence
+reversible, which is the property this plan wanted and could not get from step 4.
 
 Rollback at any point before step 4 is a one-line commit removing the `environment:` declaration: the
 repository-level secret is still there, so the job reads it again and nothing was lost. After step 4, rollback
