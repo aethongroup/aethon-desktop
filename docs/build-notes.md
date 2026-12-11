@@ -639,6 +639,36 @@ Rule: name a row after the measurement it took, not the feature it sits near. Th
 kept with the run's evidence, because pid alive plus focus naming our window is what let the two
 readings be told apart at all.
 
+## The package's own credit is checked in front of the publish (11 Dec)
+
+The Al-Hayat 2.6.12 package passed every check the desktop release workflow had - its body agreed with
+its assets and with the site - and still carried "Published by DATUM" inside its privacy screen,
+because that page is the site's and nothing opened the package. It was found by hand, and the publish
+had to be stopped by a person. That is the check on the wrong side of the irreversible step, and it is
+the third lane to hit that shape in one night (FORGE's mac leg published its dmgs then failed a
+build-number check eight minutes later; the Al-Hayat deploy reported red about a probe that finished
+after the deploy had succeeded).
+
+So the workflow now runs `tools/release/read-package-credit.mjs` inside the finalize step, immediately
+before the publish line, with `set -e` in front of it:
+
+- it downloads the release's own .deb, unpacks it, reads the asar, and reads the facts a user or a
+  package manager sees: the .deb Maintainer and Description fields, and the package.json description
+  and author;
+- and it opens the two screens a user actually opens from the menu - the privacy page and the terms
+  page - and reads them line by line;
+- with `--credit none` (or an empty credit) it refuses DATUM and the retired address
+  `aethontechgroup@gmail.com`; with a name it requires that name;
+- exit 0 PASS, exit 1 FAIL naming the file and the line, exit 3 NOT MEASURED - and 3 fails the step,
+  because a check that never ran must not publish anything.
+
+Proved able to go red: run against the 2.6.12 .deb it exits 1 and names eight lines across the privacy
+and terms screens.
+
+**Record of a mistake:** the code for this landed inside commit 5686b1920, whose message describes only
+the Nur theme row, because a `git add -A` swept it in. Main's history is not rewritten for a commit
+message, so this section is the record instead. Read 5686b1920 as two changes, not one.
+
 ## A running GitHub job has no log to read (11 Dec)
 
 While a job is in progress its log is not served: the logs endpoint answers BlobNotFound with an XML
