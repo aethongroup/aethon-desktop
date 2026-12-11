@@ -238,6 +238,46 @@ jobs:
             echo "PREVIEW OK: $PREVIEW_URL serves $BUILT_ID and its API answers as data (HTTP $S, $BODY). The preview has no production bindings, so 401 is proven after the promote, not here."
           fi
 
+      - name: The release checklist is clear
+        if: steps.live.outputs.skip != 'true' && inputs.preview_only != true
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A fix that waits for the next tag is a fix nobody remembers. site/docs/PENDING-RELEASE.md
+          # lists the branches that must be in the tree before a NEW tag goes out, and this refuses the
+          # promote while one of them is not. An entry whose commit is already in the tree is ignored,
+          # so a stale line cannot block a release forever.
+          P=site/docs/PENDING-RELEASE.md
+          if [ ! -f "$P" ]; then
+            echo "no $P in the site tree, so there is no pending list to check"
+            exit 0
+          fi
+          LIVE_TAG=$(curl -s "$BASE/version.json?cb=$RANDOM" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("b",""))' || true)
+          if [ "$LIVE_TAG" = "$TAG" ]; then
+            echo "this is not a new tag ($TAG is already live), so the pending list does not gate it"
+            exit 0
+          fi
+          ENTRIES=$(awk '/^ *- *branch: *[^ ]+/{b=$0; sub(/^ *- *branch: */,"",b)}
+                          /^ *commit: *[^ ]+/{c=$0; sub(/^ *commit: */,"",c); if(b!=""){print b" "c; b=""}}' "$P")
+          if [ -z "$ENTRIES" ]; then
+            echo "the pending list is empty: nothing is waiting for this tag"
+            exit 0
+          fi
+          BLOCK=""
+          while read -r b c; do
+            [ -n "$b" ] || continue
+            if git -C site merge-base --is-ancestor "$c" HEAD 2>/dev/null; then
+              echo "ok: $b ($c) is already in this tree"
+            else
+              echo "WAITING: $b ($c) is listed in $P and is not in the tree being deployed"
+              BLOCK="$BLOCK $b($c)"
+            fi
+          done <<< "$ENTRIES"
+          if [ -n "$BLOCK" ]; then
+            echo "FAIL: this is a new tag and the release checklist is not clear:$BLOCK. Merge the branch, or delete its line from $P if it is not going out."
+            exit 1
+          fi
+
       - name: Promote to production
         id: promote
         if: steps.live.outputs.skip != 'true' && inputs.preview_only != true
