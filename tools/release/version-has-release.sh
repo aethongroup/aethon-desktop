@@ -141,11 +141,20 @@ judge() { # version tag repo product
   # gh release list has no --json field for assets, and whether an APK is attached is half the fact:
   # a published release with no asset is a tag, not a build. The API returns both in one page.
   if ! list=$(gh api --paginate "repos/$repo/releases?per_page=100" 2>&1); then
-    echo "COULD NOT LOOK: the release list could not be read ($(printf '%s' "$list" | head -1)), so whether $tag is published was not measured"
+    # Say what came back, not one character of it. gh writes an error body to stdout as pretty JSON, so
+    # head -1 printed "{" and the next reader had to run the job again to learn why: a rate limit, a
+    # permissions error and a truncated response all looked identical. The message now carries the HTTP
+    # status gh reports and the error's own message line, and falls back to the first line of whatever
+    # came back when there is no JSON message in it.
+    _why=$(printf '%s' "$list" | jq -r '.message // empty' 2>/dev/null | head -1)
+    [ -n "$_why" ] || _why=$(printf '%s' "$list" | head -1)
+    _http=$(printf '%s' "$list" | grep -oE '\(HTTP [0-9]+\)' | head -1)
+    echo "COULD NOT LOOK: the release list could not be read (${_http:-no HTTP status reported}: ${_why:-empty response}), so whether $tag is published was not measured"
     return 3
   fi
   if ! printf '%s' "$list" | jq -e . >/dev/null 2>&1; then
-    echo "COULD NOT LOOK: the release list did not come back as JSON, so whether $tag is published was not measured"
+    _http=$(printf '%s' "$list" | grep -oE '\(HTTP [0-9]+\)' | head -1)
+    echo "COULD NOT LOOK: the release list did not come back as JSON (${_http:-no HTTP status reported}: $(printf '%s' "$list" | head -1 | cut -c1-120)), so whether $tag is published was not measured"
     return 3
   fi
   local published draft latest

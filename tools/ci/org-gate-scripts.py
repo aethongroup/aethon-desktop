@@ -32,8 +32,11 @@ CANON = 'aethongroup/aethon-desktop'
 SHARED_DIRS = ('tools/ci/', 'tools/release/', 'gate-common/')
 SHARED_EXT = ('.sh', '.py', '.mjs')
 EXT = SHARED_EXT
+# Helpers whose own body ends in exit 3. A guard that calls one is a guard that exits 3, and the
+# rule has to know the helper by name or it reads correct code as a guard that carries on. 'cannot' is
+# the one in tools/release/emulator-provenance-gate.sh, and leaving it out made a correct guard a finding.
 CNR_HELPERS = ('stop', 'not_measured', 'gate_could_not_run', 'could_not_run', 'unmeasured', 'couldnot',
-               'harness_missing')
+               'harness_missing', 'cannot')
 GATE_MARKS = ('COULD-NOT-RUN', 'FAIL:', 'GATE:')
 
 
@@ -122,6 +125,12 @@ def absent_tool(path, text):
             continue
         elif not re.search(r'command -v [^|]*', s):
             continue
+        # A command -v inside a message is not a guard. build-lucid-desktop-linux.sh prints "$_WM is
+        # installed at $(command -v "$_WM")" in its could-not-measure line, and the rule read that
+        # sentence as a missing-tool branch. Two shapes: the line is an echo/printf, or the call sits in
+        # a command substitution. A real guard never looks like either.
+        if re.match(r'(echo|printf)\b', s) or re.search(r'\$\(\s*command -v', s):
+            continue
         if not re.search(r'no\s+\w|not (found|installed)|missing|cannot measure|could not', s, re.I):
             continue
         window = ' '.join([s] + [x.strip().rstrip('\\').strip() for x in lines[n:n + 3]])
@@ -184,6 +193,12 @@ def self_test():
         'aethongroup/copied': {'tools/release/assert-pages-api.sh': '#!/bin/sh\nset -eu\ncurl "$1"\n'},
         'aethongroup/exit1': {'tools/gate.sh': '#!/bin/sh\ncommand -v magick >/dev/null || { echo "FAIL: no ImageMagick"; exit 1; }\n'},
         'aethongroup/exit3': {'tools/gate.sh': '#!/bin/sh\ncommand -v magick >/dev/null || { echo "COULD-NOT-RUN: no ImageMagick"; exit 3; }\n'},
+        # A guard that exits 3 by calling a helper is a guard that exits 3. Until 'cannot' was in
+        # CNR_HELPERS this was reported as absent-tool-no-exit.
+        'aethongroup/cannothelper': {'tools/gate.sh': '#!/bin/sh\ncannot() { echo "CANNOT MEASURE: $*"; exit 3; }\ncommand -v gh >/dev/null 2>&1 || cannot "gh is not on this machine"\n'},
+        # A command -v inside a message is prose, not a guard: this is the line from
+        # build-lucid-desktop-linux.sh that the rule used to report.
+        'aethongroup/inmessage': {'tools/gate.sh': '#!/bin/sh\n_WM=openbox\necho "COULD NOT MEASURE: $_WM is installed at $(command -v "$_WM") but no window manager is running"\nexit 3\n'},
     }
     findings, unreadable, scanned = scan(Fixture(org))
     got = sorted((f['repo'].split('/')[-1], f['rule']) for f in findings)
@@ -191,7 +206,7 @@ def self_test():
     ok = got == want and not unreadable and scanned == len(org)
     print('  planted org  %s  %s' % (got, 'ok' if ok else 'FAILED (wanted %s)' % want))
     print('')
-    print('self-test: %s' % ('the copy and the exit 1 are found, and the clean and exit-3 trees are not'
+    print('self-test: %s' % ('the copy and the exit 1 are found, and the clean, exit-3, helper-exit-3 and message-only trees are not'
                              if ok else 'FAILED'))
     return 0 if ok else 1
 
