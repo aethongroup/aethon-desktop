@@ -598,3 +598,12 @@ if 'lang-bundle.js' in page:
     raise SystemExit('FAIL: the packaged page still asks for lang-bundle.js, which is no longer built - '
                      'a blocking five-megabyte script before the first paint is what this changed')
 print('the page loads its packs on demand through langLoad(); no language bundle is injected')
+
+# The fetch record the desktop readback checks a package against. The site publishes no immutable
+# deployment address - build.json and version.json name a build and a digest, and the commit-hash
+# subdomain Cloudflare would serve it at answers 404 - so this records the alias it actually read and
+# says so. The tree identity is the per-file sha256 list in the record itself, which is stronger than
+# any digest the site could publish about it.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'tools', 'release'))
+from fetch_record import write_record  # noqa: E402
+write_record(DEST, 'ORION', SITE_MANIFEST.get('build'), SITE, extra={'addressKind': 'alias'})
