@@ -857,3 +857,22 @@ committed blob.
 
 A pack change is only ever the second question. Checking it against `build.json`, or against the build id,
 comes back clean on a deploy that changed nothing in the packs and clean on one that did.
+
+**A test that reports success without testing.** Two rules, written down after both were broken on
+2026-12-11 in `tools/release/i18n_route_fill.mjs` and fixed in `caf420ce7`.
+
+Rule: a module that a command line imports must not run its own command line on import. `i18n_plural_forms.mjs`
+was imported by the fill and executed its self-test on the way in, then exited 0 - so the fill's `--selftest`
+printed the plural module's message and passed without running a single case of its own. The fix is a
+main-module guard (`import.meta.url` against the real path of `process.argv[1]`), and the symptom to recognise
+is a self-test whose closing message belongs to a different file.
+
+Rule: a self-test must prove it ran the case it names, not that it exited 0. Two of the fill's cases had been
+passing `"x"` as the answer since before the prover started refusing a changed placeholder set (`140ae8eee`).
+Once that rule landed, both cases hit the drift branch and failed - correctly, because the answer really did
+drop the placeholder - and nobody saw it, because the file was never re-run after the prover changed. A case
+that names a branch and lands on another one passes while proving nothing; the repair is to give each case the
+answer that reaches the branch it names, and to add the case for the rule that broke it.
+
+Both are the same defect as a gate that cannot start: it is not the check being wrong, it is the check
+reporting a verdict it never reached.
