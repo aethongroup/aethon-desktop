@@ -315,7 +315,14 @@ jobs:
         # the registry keys it wrote and its uninstall entry removed between attempts. The loop lives in
         # tools/release/first-install-probe.ps1 because three lanes need exactly it.
         run: |
-          pwsh -NoProfile -ExecutionPolicy Bypass -File "$env:GITHUB_WORKSPACE/tools/release/first-install-probe.ps1" -Installer "$PWD\CORTEX-Setup.exe" -ExeName CORTEX.exe -ProductName CORTEX -Attempts 20
+          # -HostWizard, because this product's setup is the kit's styled host: with /S and no /D it does
+          # nothing and exits 0. Run 48725726332 measured exactly that - twenty attempts, every one exit 0 in
+          # 5.8 s, no CORTEX.exe anywhere. The wizard path is the one a person takes and the one the three-run
+          # step above already proves works, so the probe drives that and the installer gets no say in
+          # whether it counts as having installed.
+          $ver = (Get-Content "$PWD\work\package.json" -Raw | ConvertFrom-Json).version
+          if (-not $ver) { Write-Host "FAIL: the payload carries no version, so the probe could not check what was installed"; exit 1 }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File "$env:GITHUB_WORKSPACE/tools/release/first-install-probe.ps1" -Installer "$PWD\CORTEX-Setup.exe" -ExeName CORTEX.exe -ProductName CORTEX -ExpectVersion $ver -HostWizard -Attempts 20
           exit $LASTEXITCODE
       - name: GPU rescue (a dead GPU process restarts the app in software mode)
         uses: ./.github/actions/gpu-rescue
