@@ -1,0 +1,98 @@
+{
+  "product": "orion",
+  "label": "ORION",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "staleAfter": "2026-12-11T10:01:47.862Z",
+  "generator": "5dca293df474",
+  "platforms": {
+    "windows": {
+      "state": "build",
+      "version": "0.5.3",
+      "tag": "orion-desktop-v0.5.3",
+      "file": "ORION-0.5.3-x64.exe",
+      "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/orion-desktop-v0.5.3/ORION-0.5.3-x64.exe",
+      "size": 94133245,
+      "published": "2026-12-09T02:45:18Z",
+      "sha256": "6af44c98a0fd1c7a96948e2aa601c6f16b52383c937ee6788e8ab90d6c151818",
+      "notes": "ORION desktop 0.5.3, built from the shell orion-web-v331 that https://orion-2t5.pages.dev was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn.",
+      "checkedAt": "2026-12-11T08:32:46.746Z",
+      "checkedSha256": "6af44c98a0fd1c7a96948e2aa601c6f16b52383c937ee6788e8ab90d6c151818"
+    },
+    "linux": {
+      "state": "build",
+      "version": "0.5.3",
+      "tag": "orion-desktop-v0.5.3",
+      "file": "ORION-0.5.3-x86_64.AppImage",
+      "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/orion-desktop-v0.5.3/ORION-0.5.3-x86_64.AppImage",
+      "size": 121283791,
+      "published": "2026-12-09T02:45:18Z",
+      "sha256": "c81628b9e8bfe31417d258c0eb17bfeb712a8b37f03c2d95e584064c6131f172",
+      "notes": "ORION desktop 0.5.3, built from the shell orion-web-v331 that https://orion-2t5.pages.dev was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn.",
+      "checkedAt": "2026-12-11T08:32:48.333Z",
+      "checkedSha256": "c81628b9e8bfe31417d258c0eb17bfeb712a8b37f03c2d95e584064c6131f172"
+    },
+    "linux-deb": {
+      "state": "build",
+      "version": "0.5.3",
+      "tag": "orion-desktop-v0.5.3",
+      "file": "ORION-0.5.3-amd64.deb",
+      "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/orion-desktop-v0.5.3/ORION-0.5.3-amd64.deb",
+      "size": 86913984,
+      "published": "2026-12-09T02:45:18Z",
+      "sha256": "a6c5904848d656a3a941f4d02b3ae8d09b9a387476303310fa350d16820b4e9e",
+      "notes": "ORION desktop 0.5.3, built from the shell orion-web-v331 that https://orion-2t5.pages.dev was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn.",
+      "checkedAt": "2026-12-11T08:32:49.050Z",
+      "checkedSha256": "a6c5904848d656a3a941f4d02b3ae8d09b9a387476303310fa350d16820b4e9e"
+    },
+    "mac": {
+      "state": "build",
+      "version": "0.5.3",
+      "tag": "orion-desktop-v0.5.3",
+      "file": "ORION-0.5.3-arm64.dmg",
+      "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/orion-desktop-v0.5.3/ORION-0.5.3-arm64.dmg",
+      "size": 112098634,
+      "published": "2026-12-09T02:45:18Z",
+      "sha256": "5099456c0e11453a1f6e2fd532f395d6c072d7d1c065e1b6a7ca058382c7407b",
+      "notes": "ORION desktop 0.5.3, built from the shell orion-web-v331 that https://orion-2t5.pages.dev was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn.",
+      "checkedAt": "2026-12-11T08:32:49.987Z",
+      "checkedSha256": "5099456c0e11453a1f6e2fd532f395d6c072d7d1c065e1b6a7ca058382c7407b"
+    },
+    "mac-intel": {
+      "state": "build",
+      "version": "0.5.3",
+      "tag": "orion-desktop-v0.5.3",
+      "file": "ORION-0.5.3-x64.dmg",
+      "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/orion-desktop-v0.5.3/ORION-0.5.3-x64.dmg",
+      "size": 116701720,
+      "published": "2026-12-09T02:45:18Z",
+      "sha256": "0c52f7c344236d59d2663be8ff1643fd814b518cb5e669e061e8a446f7bcccd4",
+      "notes": "ORION desktop 0.5.3, built from the shell orion-web-v331 that https://orion-2t5.pages.dev was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn.",
+      "checkedAt": "2026-12-11T08:32:51.054Z",
+      "checkedSha256": "0c52f7c344236d59d2663be8ff1643fd814b518cb5e669e061e8a446f7bcccd4"
+    },
+    "android": {
+      "state": "build",
+      "version": "0.5.1",
+      "tag": "orion-android-v0.5.1",
+      "file": "ORION-Android-0.5.1-release.apk",
+      "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/orion-android-v0.5.1/ORION-Android-0.5.1-release.apk",
+      "size": 18364025,
+      "published": "2026-12-08T01:27:22Z",
+      "sha256": "83fd32ac690f739d030c6ed989ef91ad62fefcf1272f4e40bef6cfd7e010e658",
+      "notes": "ORION for Android 0.5.1. The ORION shell is bundled inside the APK and laid out at the phone's own portrait width, so the app runs the phone layout: portrait only, no sideways scrolling at 360 or 390 px. It opens with no network. The app...",
+      "checkedAt": "2026-12-11T08:32:51.340Z",
+      "checkedSha256": "83fd32ac690f739d030c6ed989ef91ad62fefcf1272f4e40bef6cfd7e010e658"
+    }
+  },
+  "unavailable": {
+    "web": {
+      "state": "withheld",
+      "status": "not_available",
+      "code": "simulator_only",
+      "kind": "product_decision",
+      "reason": "ORION is an operating system. Its browser surface is a simulator preview, not a downloadable web build.",
+      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/orion/web",
+      "route_error": "not_available"
+    }
+  }
+}

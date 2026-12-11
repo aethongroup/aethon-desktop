@@ -1,0 +1,17 @@
+{
+  "product": "forge",
+  "os": "mac-intel",
+  "state": "build",
+  "version": "1.0.18",
+  "tag": "forge-mac-v1.0.18",
+  "file": "FORGE-macOS-x64.dmg",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/forge-mac-v1.0.18/FORGE-macOS-x64.dmg",
+  "size": 114646520,
+  "published": "2026-12-09T07:59:31Z",
+  "sha256": "b2bafa6cda8083055a62bf80764374cd1519ecc5ec4bdf6a5d71c9e8c6bdb334",
+  "notes": "FORGE for macOS, Apple silicon and Intel, carrying the live DATUM web app. The window draws its own three dots - red, yellow, green, close first - and shows no glyph on them in any state. The updater asks aethon-dl. Not notarized, so mac...",
+  "checkedAt": "2026-12-11T08:31:53.201Z",
+  "checkedSha256": "b2bafa6cda8083055a62bf80764374cd1519ecc5ec4bdf6a5d71c9e8c6bdb334",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

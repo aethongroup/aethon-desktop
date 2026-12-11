@@ -1,0 +1,17 @@
+{
+  "product": "ident",
+  "os": "linux",
+  "state": "build",
+  "version": "2.2.24",
+  "tag": "ident-v2.2.24",
+  "file": "IDENT-Linux-x64.AppImage",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/ident-v2.2.24/IDENT-Linux-x64.AppImage",
+  "size": 117731910,
+  "published": "2026-12-11T04:49:41Z",
+  "sha256": "6bd5788c1495c651f0e6b156ee1ce59b132c8e0798620b2a9b8801c087b36425",
+  "notes": "IDENT desktop app v2.2.24: the full automation engine on your computer, with its own database - it works offline. This is the Sentrix desktop app renamed: the window, the taskbar, the shortcut, the installer and the published files all s...",
+  "checkedAt": "2026-12-11T08:32:05.645Z",
+  "checkedSha256": "6bd5788c1495c651f0e6b156ee1ce59b132c8e0798620b2a9b8801c087b36425",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

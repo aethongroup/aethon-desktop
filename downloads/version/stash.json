@@ -1,0 +1,78 @@
+{
+  "product": "stash",
+  "label": "STASH",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "staleAfter": "2026-12-11T10:01:47.862Z",
+  "generator": "5dca293df474",
+  "platforms": {
+    "android": {
+      "state": "build",
+      "version": "1.0.13",
+      "tag": "stash-android-v1.0.13",
+      "file": "stash.apk",
+      "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/stash-android-v1.0.13/stash.apk",
+      "size": 99191731,
+      "published": "2026-12-10T23:08:16Z",
+      "sha256": "8924b1e381c76e0ca7d2570a996e5e6e10a45bad9bb886395fa3cb90b5cd2c12",
+      "notes": "STASH 1.0.13 (versionCode 15). Release-signed APK, arm64-v8a and armeabi-v7a, minSdk 26, targetSdk 34. Installs over the app already on the phone: signed with the shipping certificate. What the emulator gate measured on the build this re...",
+      "checkedAt": "2026-12-11T08:32:31.996Z",
+      "checkedSha256": "8924b1e381c76e0ca7d2570a996e5e6e10a45bad9bb886395fa3cb90b5cd2c12"
+    }
+  },
+  "unavailable": {
+    "windows": {
+      "state": "withheld",
+      "status": "not_available",
+      "code": "not_published",
+      "kind": "product_decision",
+      "reason": "No build is published for this platform.",
+      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/windows",
+      "route_error": "not_available"
+    },
+    "linux": {
+      "state": "withheld",
+      "status": "not_available",
+      "code": "not_published",
+      "kind": "product_decision",
+      "reason": "No build is published for this platform.",
+      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/linux",
+      "route_error": "not_available"
+    },
+    "linux-deb": {
+      "state": "withheld",
+      "status": "not_available",
+      "code": "not_published",
+      "kind": "product_decision",
+      "reason": "No build is published for this platform.",
+      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/linux-deb",
+      "route_error": "not_available"
+    },
+    "mac": {
+      "state": "withheld",
+      "status": "not_available",
+      "code": "not_published",
+      "kind": "product_decision",
+      "reason": "No build is published for this platform.",
+      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/mac",
+      "route_error": "no_release"
+    },
+    "mac-intel": {
+      "state": "withheld",
+      "status": "not_available",
+      "code": "not_published",
+      "kind": "product_decision",
+      "reason": "No build is published for this platform.",
+      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/mac-intel",
+      "route_error": "no_release"
+    },
+    "web": {
+      "state": "withheld",
+      "status": "not_available",
+      "code": "not_published",
+      "kind": "product_decision",
+      "reason": "No build is published for this platform.",
+      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/web",
+      "route_error": "not_available"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "product": "eon",
+  "os": "mac",
+  "state": "build",
+  "version": "1.12.14",
+  "tag": "eon-desktop-v1.12.14",
+  "file": "EON-1.12.14-arm64.dmg",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/eon-desktop-v1.12.14/EON-1.12.14-arm64.dmg",
+  "size": 98970820,
+  "published": "2026-12-10T09:16:37Z",
+  "sha256": "3338837915abf6f0b0e27fbe75bec7e91bcf3b4b8ed9601d52aa4db2e4f577f0",
+  "notes": "EON desktop 1.12.14, built from the shell 0.87 that https://aethon-eon.pages.dev was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn.",
+  "held": {
+    "version": "1.12.16",
+    "reason": "The macOS build for 1.12.16 did not publish, so macOS stays on 1.12.14."
+  },
+  "checkedAt": "2026-12-11T08:31:57.781Z",
+  "checkedSha256": "3338837915abf6f0b0e27fbe75bec7e91bcf3b4b8ed9601d52aa4db2e4f577f0",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

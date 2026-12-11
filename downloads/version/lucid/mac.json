@@ -1,0 +1,17 @@
+{
+  "product": "lucid",
+  "os": "mac",
+  "state": "build",
+  "version": "1.10.15",
+  "tag": "lucid-desktop-v1.10.15",
+  "file": "LUCID-1.10.15-arm64.dmg",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/lucid-desktop-v1.10.15/LUCID-1.10.15-arm64.dmg",
+  "size": 100410727,
+  "published": "2026-12-11T07:10:04Z",
+  "sha256": "4f690b6961e0580afc2c9ee188eb7ca552e1a8f495a6e8f2bb5845bf39764166",
+  "notes": "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time. Windows: installer tested on win25-vs2026/20261129.326.1 (install, launch...",
+  "checkedAt": "2026-12-11T08:32:02.557Z",
+  "checkedSha256": "4f690b6961e0580afc2c9ee188eb7ca552e1a8f495a6e8f2bb5845bf39764166",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

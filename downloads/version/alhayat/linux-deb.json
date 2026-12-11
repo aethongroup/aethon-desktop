@@ -1,0 +1,17 @@
+{
+  "product": "alhayat",
+  "os": "linux-deb",
+  "state": "build",
+  "version": "2.6.13",
+  "tag": "alhayat-desktop-v2.6.13",
+  "file": "Al-Hayat-2.6.13-amd64.deb",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/alhayat-desktop-v2.6.13/Al-Hayat-2.6.13-amd64.deb",
+  "size": 75192868,
+  "published": "2026-12-11T03:54:22Z",
+  "sha256": "a16d311a1832b8f0f6aa765e12b2999ae5273fb1006d7c92c8b48442c15a3556",
+  "notes": "Al-Hayat desktop 2.6.13, built from the shell alhayat-web-2.6.13 that https://alhayat-789.pages.dev/ was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn. Note on the tag: it points at b7c1a3b6, the tip...",
+  "checkedAt": "2026-12-11T08:32:41.365Z",
+  "checkedSha256": "a16d311a1832b8f0f6aa765e12b2999ae5273fb1006d7c92c8b48442c15a3556",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

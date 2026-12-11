@@ -84,7 +84,7 @@ const R = await import(pathToFileURL(shimPath).href);
 // The retired tag families are generator data, not part of the router's program: they live in their
 // own module so the deployed bundle and worker.js can be compared literal for literal (see the header
 // of tag-families.js for what that cost).
-const { RETIRED_TAG_FAMILIES } = await import(pathToFileURL(resolve(HERE, 'datum-dl-worker/tag-families.mjs')).href);
+const { RETIRED_TAG_FAMILIES, UNROUTED_TAG_FAMILIES } = await import(pathToFileURL(resolve(HERE, 'datum-dl-worker/tag-families.mjs')).href);
 rmSync(shimPath, { force: true });
 
 // ---- publish time is not version order: the monotonic publish guard --------------------------------
@@ -690,12 +690,18 @@ for (const repo of repos) feeds[repo] = await feed(repo);
 // A desktop release that no router family claims is a public package with no route: the feed cannot serve
 // it and nothing fails, which is how Nur's first desktop package would have shipped - published, and
 // unreachable from every /dl and /latest URL. Every published release carrying a desktop artifact must be
-// claimed by some product's desk or mac family, or be a family the router has retired on purpose.
+// claimed by some product's desk or mac family, be a family the router has retired on purpose, or be a
+// family that ships with no route yet by a recorded decision. The last two are different claims and are
+// counted and named separately: retired is history, unrouted is a live product waiting on a listing
+// decision, and a line that called FERRY "retired" would be the kind of true-looking sentence this file
+// exists to avoid.
 {
   const DESKTOP_ASSET = /\.(exe|dmg|AppImage|deb)$/i;
   const retired = (tag) => (RETIRED_TAG_FAMILIES || []).some((f) => f.match.test(String(tag)));
+  const unrouted = (tag) => (UNROUTED_TAG_FAMILIES || []).some((f) => f.match.test(String(tag)));
   const unclaimed = [];
   const skippedRetired = [];
+  const skippedUnrouted = [];
   for (const [repo, rels] of Object.entries(feeds)) {
     for (const r of rels) {
       const assets = (r.assets || []).map((a) => a.name).filter((n) => DESKTOP_ASSET.test(n));
@@ -707,12 +713,21 @@ for (const repo of repos) feeds[repo] = await feed(repo);
           (R.prefixesFor(p, os) || []).some((pre) => String(r.tag_name).startsWith(pre)));
       });
       if (claimed) continue;
+      if (unrouted(r.tag_name)) { skippedUnrouted.push(`${r.tag_name} carries ${assets.slice(0, 3).join(', ')}`); continue; }
       if (retired(r.tag_name)) { skippedRetired.push(r.tag_name); continue; }
       unclaimed.push(`${repo} ${r.tag_name} carries ${assets.slice(0, 3).join(', ')}`);
     }
   }
   if (skippedRetired.length) {
     console.log(`retired tag families, not routes: ${skippedRetired.length} release(s) - ${skippedRetired.slice(0, 3).join(', ')}${skippedRetired.length > 3 ? ', ...' : ''}`);
+  }
+  // Named on every run, not only when something is wrong: an absence nobody can explain later is the cost
+  // this list exists to prevent.
+  if (skippedUnrouted.length) {
+    for (const f of UNROUTED_TAG_FAMILIES) {
+      const hits = skippedUnrouted.filter((l) => f.match.test(l.split(' ')[0]));
+      if (hits.length) console.log(`ships with no route yet, by decision: ${hits.join('; ')} - ${f.why}`);
+    }
   }
   if (unclaimed.length) {
     console.error('FAIL: these releases carry a desktop package that no product family in the download router claims, so no /dl or /latest route can serve them:');

@@ -1,0 +1,17 @@
+{
+  "product": "almahdy",
+  "os": "windows",
+  "state": "withheld",
+  "available": false,
+  "unavailable": {
+    "state": "withheld",
+    "status": "not_available",
+    "code": "android_only",
+    "kind": "product_decision",
+    "reason": "The yard app is available only for Android.",
+    "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/windows",
+    "route_error": "not_available"
+  },
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

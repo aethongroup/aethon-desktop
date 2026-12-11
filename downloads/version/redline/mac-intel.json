@@ -1,0 +1,17 @@
+{
+  "product": "redline",
+  "os": "mac-intel",
+  "state": "build",
+  "version": "0.8.41",
+  "tag": "v0.8.41",
+  "file": "REDLINE-0.8.41-mac-x64.dmg",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/redline-downloads/v0.8.41/REDLINE-0.8.41-mac-x64.dmg",
+  "size": 103230214,
+  "published": "2026-12-08T17:17:05Z",
+  "sha256": "850d757c66c49c5b27fc7090cfaba8c6ff2843df02d75698a12c14938eaebeb6",
+  "notes": "0.8.41 - fewer permissions, the same signature, one fewer warning Added - Profiles and Games are real tabs on the phone. Profiles saves the things a phone can actually change under a name: the overlay style, how often the overlay refresh...",
+  "checkedAt": "2026-12-11T08:32:30.875Z",
+  "checkedSha256": "850d757c66c49c5b27fc7090cfaba8c6ff2843df02d75698a12c14938eaebeb6",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

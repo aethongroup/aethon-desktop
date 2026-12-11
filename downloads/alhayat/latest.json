@@ -1,0 +1,98 @@
+{
+  "product": "alhayat",
+  "label": "alhayat",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "staleAfter": "2026-12-11T10:01:47.862Z",
+  "generator": "5dca293df474",
+  "platforms": {
+    "windows": {
+      "state": "build",
+      "version": "2.6.13",
+      "tag": "alhayat-desktop-v2.6.13",
+      "file": "Al-Hayat-2.6.13-x64.exe",
+      "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/alhayat-desktop-v2.6.13/Al-Hayat-2.6.13-x64.exe",
+      "size": 81968935,
+      "published": "2026-12-11T03:54:22Z",
+      "sha256": "85fe65f5b2a214b9ddaaa8b6168bfcb50c948e9a2c09c30aee00e706a4a4259e",
+      "notes": "Al-Hayat desktop 2.6.13, built from the shell alhayat-web-2.6.13 that https://alhayat-789.pages.dev/ was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn. Note on the tag: it points at b7c1a3b6, the tip...",
+      "checkedAt": "2026-12-11T08:32:39.829Z",
+      "checkedSha256": "85fe65f5b2a214b9ddaaa8b6168bfcb50c948e9a2c09c30aee00e706a4a4259e"
+    },
+    "linux": {
+      "state": "build",
+      "version": "2.6.13",
+      "tag": "alhayat-desktop-v2.6.13",
+      "file": "Al-Hayat-2.6.13-x86_64.AppImage",
+      "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/alhayat-desktop-v2.6.13/Al-Hayat-2.6.13-x86_64.AppImage",
+      "size": 108417143,
+      "published": "2026-12-11T03:54:22Z",
+      "sha256": "328d3f5a4f0357beb30cfa3314160d52935a623b1f8ea60f59c35b9830073ffa",
+      "notes": "Al-Hayat desktop 2.6.13, built from the shell alhayat-web-2.6.13 that https://alhayat-789.pages.dev/ was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn. Note on the tag: it points at b7c1a3b6, the tip...",
+      "checkedAt": "2026-12-11T08:32:40.734Z",
+      "checkedSha256": "328d3f5a4f0357beb30cfa3314160d52935a623b1f8ea60f59c35b9830073ffa"
+    },
+    "linux-deb": {
+      "state": "build",
+      "version": "2.6.13",
+      "tag": "alhayat-desktop-v2.6.13",
+      "file": "Al-Hayat-2.6.13-amd64.deb",
+      "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/alhayat-desktop-v2.6.13/Al-Hayat-2.6.13-amd64.deb",
+      "size": 75192868,
+      "published": "2026-12-11T03:54:22Z",
+      "sha256": "a16d311a1832b8f0f6aa765e12b2999ae5273fb1006d7c92c8b48442c15a3556",
+      "notes": "Al-Hayat desktop 2.6.13, built from the shell alhayat-web-2.6.13 that https://alhayat-789.pages.dev/ was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn. Note on the tag: it points at b7c1a3b6, the tip...",
+      "checkedAt": "2026-12-11T08:32:41.365Z",
+      "checkedSha256": "a16d311a1832b8f0f6aa765e12b2999ae5273fb1006d7c92c8b48442c15a3556"
+    },
+    "mac": {
+      "state": "build",
+      "version": "2.6.13",
+      "tag": "alhayat-desktop-v2.6.13",
+      "file": "Al-Hayat-2.6.13-arm64.dmg",
+      "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/alhayat-desktop-v2.6.13/Al-Hayat-2.6.13-arm64.dmg",
+      "size": 98643095,
+      "published": "2026-12-11T03:54:22Z",
+      "sha256": "e5534fc04b0cebd1d97e005c438ada3b3bfa9df9439e3cbd73193688cc86fc8a",
+      "notes": "Al-Hayat desktop 2.6.13, built from the shell alhayat-web-2.6.13 that https://alhayat-789.pages.dev/ was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn. Note on the tag: it points at b7c1a3b6, the tip...",
+      "checkedAt": "2026-12-11T08:32:43.122Z",
+      "checkedSha256": "e5534fc04b0cebd1d97e005c438ada3b3bfa9df9439e3cbd73193688cc86fc8a"
+    },
+    "mac-intel": {
+      "state": "build",
+      "version": "2.6.13",
+      "tag": "alhayat-desktop-v2.6.13",
+      "file": "Al-Hayat-2.6.13-x64.dmg",
+      "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/alhayat-desktop-v2.6.13/Al-Hayat-2.6.13-x64.dmg",
+      "size": 103234089,
+      "published": "2026-12-11T03:54:22Z",
+      "sha256": "168f562beb4f470038cdb7ce06235a4e775e02b8aad93b3f106c108fc167305d",
+      "notes": "Al-Hayat desktop 2.6.13, built from the shell alhayat-web-2.6.13 that https://alhayat-789.pages.dev/ was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn. Note on the tag: it points at b7c1a3b6, the tip...",
+      "checkedAt": "2026-12-11T08:32:45.805Z",
+      "checkedSha256": "168f562beb4f470038cdb7ce06235a4e775e02b8aad93b3f106c108fc167305d"
+    },
+    "android": {
+      "state": "build",
+      "version": "2.5.0",
+      "tag": "alhayat-android-v2.5.0",
+      "file": "AlHayat-2.5.0.apk",
+      "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/alhayat-android-v2.5.0/AlHayat-2.5.0.apk",
+      "size": 1254303,
+      "published": "2026-12-10T07:41:55Z",
+      "sha256": "b88c2b76c7bce322f2abdf4b6ec936c4d88ad53d8274caf96d7c4773a9efd201",
+      "notes": "Al-Hayat 2.5.0 for Android. Package com.datum.alhayat, versionCode 16, versionName 2.5. Installed bytes measured on the device: 1,254,303 bytes, sha256 b88c2b76c7bce322f2abdf4b6ec936c4d88ad53d8274caf96d7c4773a9efd201 Page inside the APK...",
+      "checkedAt": "2026-12-11T08:32:45.958Z",
+      "checkedSha256": "b88c2b76c7bce322f2abdf4b6ec936c4d88ad53d8274caf96d7c4773a9efd201"
+    }
+  },
+  "unavailable": {
+    "web": {
+      "state": "withheld",
+      "status": "not_available",
+      "code": "served_at_its_own_site",
+      "kind": "product_decision",
+      "reason": "The Al-Hayat course runs on its own site. There is no separate web package.",
+      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat/web",
+      "route_error": "not_available"
+    }
+  }
+}

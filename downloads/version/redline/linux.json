@@ -1,0 +1,17 @@
+{
+  "product": "redline",
+  "os": "linux",
+  "state": "build",
+  "version": "0.8.41",
+  "tag": "v0.8.41",
+  "file": "REDLINE-0.8.41-linux.AppImage",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/redline-downloads/v0.8.41/REDLINE-0.8.41-linux.AppImage",
+  "size": 108437677,
+  "published": "2026-12-08T17:17:05Z",
+  "sha256": "c1f51611e56b8b3139ff56dec55ad22c85be929f6ac5684f4038344d53f5525d",
+  "notes": "0.8.41 - fewer permissions, the same signature, one fewer warning Added - Profiles and Games are real tabs on the phone. Profiles saves the things a phone can actually change under a name: the overlay style, how often the overlay refresh...",
+  "checkedAt": "2026-12-11T08:32:28.370Z",
+  "checkedSha256": "c1f51611e56b8b3139ff56dec55ad22c85be929f6ac5684f4038344d53f5525d",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

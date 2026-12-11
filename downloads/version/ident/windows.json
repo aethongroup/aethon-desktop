@@ -1,0 +1,17 @@
+{
+  "product": "ident",
+  "os": "windows",
+  "state": "build",
+  "version": "2.2.24",
+  "tag": "ident-v2.2.24",
+  "file": "IDENT-Setup.exe",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/ident-v2.2.24/IDENT-Setup.exe",
+  "size": 103250944,
+  "published": "2026-12-11T04:49:41Z",
+  "sha256": "fa738797e894ac2f5c2cee34b5a1a32a64e854eb7771d0ee42901f443900fa56",
+  "notes": "IDENT desktop app v2.2.24: the full automation engine on your computer, with its own database - it works offline. This is the Sentrix desktop app renamed: the window, the taskbar, the shortcut, the installer and the published files all s...",
+  "checkedAt": "2026-12-11T08:32:04.566Z",
+  "checkedSha256": "fa738797e894ac2f5c2cee34b5a1a32a64e854eb7771d0ee42901f443900fa56",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

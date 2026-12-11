@@ -1,0 +1,17 @@
+{
+  "product": "nur",
+  "os": "mac-intel",
+  "state": "build",
+  "version": "0.1.4",
+  "tag": "nur-desktop-v0.1.4",
+  "file": "Nur-0.1.4-x64.dmg",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/nur-desktop-v0.1.4/Nur-0.1.4-x64.dmg",
+  "size": 111320579,
+  "published": "2026-12-09T05:17:56Z",
+  "sha256": "1211286019d217f4dfc9fe84b7221c1753ff916ac07d94452616d21b080cea02",
+  "notes": "Nur desktop 0.1.4, built from the shell nur-web-v91 that https://ab059450.nur-bpc.pages.dev was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn.",
+  "checkedAt": "2026-12-11T08:32:38.198Z",
+  "checkedSha256": "1211286019d217f4dfc9fe84b7221c1753ff916ac07d94452616d21b080cea02",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

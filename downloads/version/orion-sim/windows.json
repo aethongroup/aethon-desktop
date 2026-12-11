@@ -1,0 +1,19 @@
+{
+  "product": "orion-sim",
+  "os": "windows",
+  "state": "withheld",
+  "available": false,
+  "unavailable": {
+    "state": "withheld",
+    "status": "not_available",
+    "code": "prerelease_only",
+    "kind": "release_policy",
+    "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
+  },
+  "no_builds": {
+    "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads",
+    "platforms_checked": 7
+  },
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

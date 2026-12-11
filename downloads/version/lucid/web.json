@@ -1,0 +1,21 @@
+{
+  "product": "lucid",
+  "os": "web",
+  "state": "build",
+  "version": "1.10.15",
+  "tag": "lucid-web-vb7a31e3-s8d9f8da",
+  "file": "lucid-vb7a31e3-web.zip",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/lucid-web-vb7a31e3-s8d9f8da/lucid-vb7a31e3-web.zip",
+  "size": 3355955,
+  "published": "2026-12-11T07:53:32Z",
+  "sha256": "f0fb67686ef4e900efc4a66c8982308b9f75c48a711f6a95b5dd2b77232af2c9",
+  "notes": "lucid web build vb7a31e3, server v8d9f8da, version 1.10.15. Published by the product's web deploy so the download router resolves /latest/lucid/web to a file instead of answering 404.",
+  "checkedAt": "2026-12-11T08:32:03.738Z",
+  "checkedSha256": "f0fb67686ef4e900efc4a66c8982308b9f75c48a711f6a95b5dd2b77232af2c9",
+  "compare": "unparsed",
+  "build": "vb7a31e3",
+  "versionSource": "asset:lucid-vb7a31e3-web.zip",
+  "versionNote": "Read from the asset when its tag was published; the tag has not moved since, so the asset was not downloaded again.",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

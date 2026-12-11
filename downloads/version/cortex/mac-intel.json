@@ -1,0 +1,17 @@
+{
+  "product": "cortex",
+  "os": "mac-intel",
+  "state": "build",
+  "version": "5.87.1",
+  "tag": "cortex-desktop-v5.87.1",
+  "file": "CORTEX-macOS-x64.dmg",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/cortex-desktop-v5.87.1/CORTEX-macOS-x64.dmg",
+  "size": 117698516,
+  "published": "2026-12-10T16:52:06Z",
+  "sha256": "5f7daa610b2c78214b9d0e1b25ee5308b91aaa42f9f19b5be7b789c097e4dd40",
+  "notes": "CORTEX 5.87.1 for Linux (AppImage and deb), by DATUM. Unsigned packages: your desktop may ask you to allow running them. Tested on a CI runner that renders in software, not on a machine with a graphics card. The macOS build for 5.87.1 di...",
+  "checkedAt": "2026-12-11T08:32:26.365Z",
+  "checkedSha256": "5f7daa610b2c78214b9d0e1b25ee5308b91aaa42f9f19b5be7b789c097e4dd40",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

@@ -1,0 +1,17 @@
+{
+  "product": "orion",
+  "os": "android",
+  "state": "build",
+  "version": "0.5.1",
+  "tag": "orion-android-v0.5.1",
+  "file": "ORION-Android-0.5.1-release.apk",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/orion-android-v0.5.1/ORION-Android-0.5.1-release.apk",
+  "size": 18364025,
+  "published": "2026-12-08T01:27:22Z",
+  "sha256": "83fd32ac690f739d030c6ed989ef91ad62fefcf1272f4e40bef6cfd7e010e658",
+  "notes": "ORION for Android 0.5.1. The ORION shell is bundled inside the APK and laid out at the phone's own portrait width, so the app runs the phone layout: portrait only, no sideways scrolling at 360 or 390 px. It opens with no network. The app...",
+  "checkedAt": "2026-12-11T08:32:51.340Z",
+  "checkedSha256": "83fd32ac690f739d030c6ed989ef91ad62fefcf1272f4e40bef6cfd7e010e658",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

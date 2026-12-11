@@ -1,0 +1,17 @@
+{
+  "product": "eon",
+  "os": "android",
+  "state": "build",
+  "version": "1.12.17",
+  "tag": "eon-android-v1.12.17",
+  "file": "EON-Android-1.12.17.apk",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/eon-android-v1.12.17/EON-Android-1.12.17.apk",
+  "size": 5622311,
+  "published": "2026-12-11T00:06:12Z",
+  "sha256": "2aa28c807d57c81489b1ead26f96f2b16328cb6a261081b75b629f07e19b7a2a",
+  "notes": "EON for Android, carrying the bundled web app 0.90.",
+  "checkedAt": "2026-12-11T08:31:58.879Z",
+  "checkedSha256": "2aa28c807d57c81489b1ead26f96f2b16328cb6a261081b75b629f07e19b7a2a",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

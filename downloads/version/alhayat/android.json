@@ -1,0 +1,17 @@
+{
+  "product": "alhayat",
+  "os": "android",
+  "state": "build",
+  "version": "2.5.0",
+  "tag": "alhayat-android-v2.5.0",
+  "file": "AlHayat-2.5.0.apk",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/alhayat-android-v2.5.0/AlHayat-2.5.0.apk",
+  "size": 1254303,
+  "published": "2026-12-10T07:41:55Z",
+  "sha256": "b88c2b76c7bce322f2abdf4b6ec936c4d88ad53d8274caf96d7c4773a9efd201",
+  "notes": "Al-Hayat 2.5.0 for Android. Package com.datum.alhayat, versionCode 16, versionName 2.5. Installed bytes measured on the device: 1,254,303 bytes, sha256 b88c2b76c7bce322f2abdf4b6ec936c4d88ad53d8274caf96d7c4773a9efd201 Page inside the APK...",
+  "checkedAt": "2026-12-11T08:32:45.958Z",
+  "checkedSha256": "b88c2b76c7bce322f2abdf4b6ec936c4d88ad53d8274caf96d7c4773a9efd201",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

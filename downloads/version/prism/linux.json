@@ -1,0 +1,17 @@
+{
+  "product": "prism",
+  "os": "linux",
+  "state": "build",
+  "version": "1.0.122",
+  "tag": "prism-desktop-v1.0.122",
+  "file": "PRISM-Linux-x86_64-1.0.122.AppImage",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/prism-desktop-v1.0.122/PRISM-Linux-x86_64-1.0.122.AppImage",
+  "size": 129266554,
+  "published": "2026-12-11T00:20:06Z",
+  "sha256": "28928ac6f8158eb04e21e640c68698dc8fea91a38e52894584cb396204b09b66",
+  "notes": "PRISM 1.0.122 desktop, built from prism-payload-v161 (web build v2f67070).",
+  "checkedAt": "2026-12-11T08:32:14.755Z",
+  "checkedSha256": "28928ac6f8158eb04e21e640c68698dc8fea91a38e52894584cb396204b09b66",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

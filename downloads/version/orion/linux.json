@@ -1,0 +1,17 @@
+{
+  "product": "orion",
+  "os": "linux",
+  "state": "build",
+  "version": "0.5.3",
+  "tag": "orion-desktop-v0.5.3",
+  "file": "ORION-0.5.3-x86_64.AppImage",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/orion-desktop-v0.5.3/ORION-0.5.3-x86_64.AppImage",
+  "size": 121283791,
+  "published": "2026-12-09T02:45:18Z",
+  "sha256": "c81628b9e8bfe31417d258c0eb17bfeb712a8b37f03c2d95e584064c6131f172",
+  "notes": "ORION desktop 0.5.3, built from the shell orion-web-v331 that https://orion-2t5.pages.dev was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn.",
+  "checkedAt": "2026-12-11T08:32:48.333Z",
+  "checkedSha256": "c81628b9e8bfe31417d258c0eb17bfeb712a8b37f03c2d95e584064c6131f172",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

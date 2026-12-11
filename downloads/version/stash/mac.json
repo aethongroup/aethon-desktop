@@ -1,0 +1,17 @@
+{
+  "product": "stash",
+  "os": "mac",
+  "state": "withheld",
+  "available": false,
+  "unavailable": {
+    "state": "withheld",
+    "status": "not_available",
+    "code": "not_published",
+    "kind": "product_decision",
+    "reason": "No build is published for this platform.",
+    "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/mac",
+    "route_error": "no_release"
+  },
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

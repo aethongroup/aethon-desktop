@@ -1,0 +1,17 @@
+{
+  "product": "nur",
+  "os": "windows",
+  "state": "build",
+  "version": "0.1.5",
+  "tag": "nur-desktop-v0.1.5",
+  "file": "Nur-0.1.5-x64.exe",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/nur-desktop-v0.1.5/Nur-0.1.5-x64.exe",
+  "size": 90125915,
+  "published": "2026-12-10T17:25:24Z",
+  "sha256": "75c46dab1679af3b2cf5298846ebed63aa37f4ceb3ba2af47e84377711c09fed",
+  "notes": "Nur desktop 0.1.5, built from the shell nur-web-v191 that https://e44b4193.nur-bpc.pages.dev was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn. The macOS build for 0.1.5 did not publish, so macOS sta...",
+  "checkedAt": "2026-12-11T08:32:33.282Z",
+  "checkedSha256": "75c46dab1679af3b2cf5298846ebed63aa37f4ceb3ba2af47e84377711c09fed",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

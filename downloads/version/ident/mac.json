@@ -1,0 +1,17 @@
+{
+  "product": "ident",
+  "os": "mac",
+  "state": "build",
+  "version": "2.2.16",
+  "tag": "sentrix-mac-v2.2.16",
+  "file": "IDENT-macOS-arm64.dmg",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/sentrix-mac-v2.2.16/IDENT-macOS-arm64.dmg",
+  "size": 111021278,
+  "published": "2026-12-08T11:04:06Z",
+  "sha256": "88b39c13831b053dc5d6c61517488333d4630e8621c2e240d0010579ebb9d0b0",
+  "notes": "IDENT for macOS 2.2.16, Apple silicon and Intel: the Sentrix desktop app renamed, with the same console work as the Windows and Linux builds. Closing the window hides it and the dock brings it back. Built and opened on a CI macOS runner...",
+  "checkedAt": "2026-12-11T08:32:11.583Z",
+  "checkedSha256": "88b39c13831b053dc5d6c61517488333d4630e8621c2e240d0010579ebb9d0b0",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

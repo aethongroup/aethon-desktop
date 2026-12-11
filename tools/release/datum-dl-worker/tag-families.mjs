@@ -10,6 +10,24 @@
 // dropped the array from the bundle, and dl-worker-readback compared the bundle's string literals to
 // worker.js and reported drift on every run. The list is a generator's data, so it lives with the
 // generator, and worker.js stays a file whose every literal reaches the deployed script.
+// Families that are built and released and have no route yet, by a decision rather than by history.
+//
+// The list above is the past: tags nothing will ever serve again. This one is the present: a product that
+// ships today and is deliberately not listed, so the orphan check must not read its missing route as a bug
+// and must not be quiet about it either - each entry is named in the generator's own output on every run.
+//
+// An entry leaves when the family gains a route. Adding a route is not a rebuild and not a re-release: the
+// same artifact the entry names starts answering at /dl and /latest. Until then the package is reachable
+// only from its own GitHub release.
+export const UNROUTED_TAG_FAMILIES = [
+  {
+    match: /^ferry-v/,
+    why: 'FERRY is built and released; whether it is listed on the company site is his decision and has not '
+      + 'been given. Written for ferry-v29ed374 carrying FERRY-v29ed374-linux-x86_64.AppImage and '
+      + 'FERRY-29ed374.apk; when the family gains a route, this entry leaves.'
+  }
+];
+
 export const RETIRED_TAG_FAMILIES = [
   { match: /^v\d+\.\d+\.\d+$/, why: 'the AETHON-branded desktop packages before the products were named' },
   { match: /^aethon(-hub)?-v/, why: 'the AETHON hub and desktop tags from before the DATUM rename' },

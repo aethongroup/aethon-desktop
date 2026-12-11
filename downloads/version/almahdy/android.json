@@ -1,0 +1,17 @@
+{
+  "product": "almahdy",
+  "os": "android",
+  "state": "build",
+  "version": "1.0.23",
+  "tag": "almahdy-android-v1.0.23",
+  "file": "Almahdy-Android-1.0.23-release.apk",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/almahdy-android-v1.0.23/Almahdy-Android-1.0.23-release.apk",
+  "size": 1270209,
+  "published": "2026-12-09T12:09:31Z",
+  "sha256": "c2b8f67e8d599346164cdd34f5cf85f695ba1069afcdf0cd4425f2f46ac6178b",
+  "notes": "المهدي 1.0.23 for Android. The store at almahdy-store.pages.dev as an app: full screen, no browser bar, back button, and it updates itself inside the app. signing: V2 Signer: certificate SHA-256 digest: c7b197270ca95800f522f544436aaed56c...",
+  "checkedAt": "2026-12-11T08:32:31.199Z",
+  "checkedSha256": "c2b8f67e8d599346164cdd34f5cf85f695ba1069afcdf0cd4425f2f46ac6178b",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

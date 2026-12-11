@@ -1,0 +1,17 @@
+{
+  "product": "orion",
+  "os": "mac-intel",
+  "state": "build",
+  "version": "0.5.3",
+  "tag": "orion-desktop-v0.5.3",
+  "file": "ORION-0.5.3-x64.dmg",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/orion-desktop-v0.5.3/ORION-0.5.3-x64.dmg",
+  "size": 116701720,
+  "published": "2026-12-09T02:45:18Z",
+  "sha256": "0c52f7c344236d59d2663be8ff1643fd814b518cb5e669e061e8a446f7bcccd4",
+  "notes": "ORION desktop 0.5.3, built from the shell orion-web-v331 that https://orion-2t5.pages.dev was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn.",
+  "checkedAt": "2026-12-11T08:32:51.054Z",
+  "checkedSha256": "0c52f7c344236d59d2663be8ff1643fd814b518cb5e669e061e8a446f7bcccd4",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

@@ -1,0 +1,18 @@
+{
+  "product": "forge",
+  "os": "web",
+  "state": "withheld",
+  "available": false,
+  "unavailable": {
+    "state": "withheld",
+    "status": "not_available",
+    "code": "release_tag_without_web_asset",
+    "kind": "release_defect",
+    "reason": "Published release forge-web-vab8b440 does not provide an eligible web download asset.",
+    "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/forge/web",
+    "route_error": "no_asset",
+    "product_policy_confirmed": false
+  },
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

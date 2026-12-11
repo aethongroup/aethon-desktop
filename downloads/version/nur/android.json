@@ -1,0 +1,17 @@
+{
+  "product": "nur",
+  "os": "android",
+  "state": "build",
+  "version": "1.0.6",
+  "tag": "nur-android-v1.0.6",
+  "file": "Nour.apk",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/nur-android-v1.0.6/Nour.apk",
+  "size": 96473808,
+  "published": "2026-12-10T22:39:13Z",
+  "sha256": "2c7a18c5e43460f26da39f9a3fb5360199ff818ad3624f2f41692b64c64cf0d7",
+  "notes": "قصص الأنبياء من القرآن، داخل التطبيق، بلا شبكة. signing: V2 Signer: certificate SHA-256 digest: a79789081692efbf81ddc22fe735a14ee3638f2635b47d6729169ffbba191c8d Provenance: NOT ESTABLISHED by the automated step, and here is exactly what...",
+  "checkedAt": "2026-12-11T08:32:39.094Z",
+  "checkedSha256": "2c7a18c5e43460f26da39f9a3fb5360199ff818ad3624f2f41692b64c64cf0d7",
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}

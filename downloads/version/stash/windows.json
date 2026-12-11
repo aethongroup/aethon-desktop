@@ -1,0 +1,17 @@
+{
+  "product": "stash",
+  "os": "windows",
+  "state": "withheld",
+  "available": false,
+  "unavailable": {
+    "state": "withheld",
+    "status": "not_available",
+    "code": "not_published",
+    "kind": "product_decision",
+    "reason": "No build is published for this platform.",
+    "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/windows",
+    "route_error": "not_available"
+  },
+  "generated": "2026-12-11T08:31:47.862Z",
+  "generator": "5dca293df474"
+}
