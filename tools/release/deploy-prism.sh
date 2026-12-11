@@ -231,6 +231,17 @@ done
 # the bundle shipped, not that the site is up.
 bash tools/release/assert-pages-api.sh "https://${PROJECT}-axd.pages.dev" /api/health --expect-json
 
+echo "== 4a/6 what the host actually serves is what was built"
+# check-cache-version.mjs --post compares the SERVED bytes - the page, the worker and one pack - against
+# the bytes on disk, plus the served cache name against the build's. The step above proves the alias
+# serves this index.html; this proves the rest of the app came with it, and that the host is not serving
+# an older tree under a newer page. It existed and nothing in the repo ever called it, which is how a page
+# whose first 512 bytes were raw CSS shipped tonight: every gate read the tree, none read the host.
+# It runs here, after the deploy and before the release, so a deploy that shipped half a tree stops with
+# the site live and the download unpublished rather than after both.
+node tools/release/check-cache-version.mjs --post "$OUT" "https://${PROJECT}-axd.pages.dev" \
+  || { echo "FAIL: the host does not serve the bytes this deploy built; the site is live and the download behind it is not published"; exit 4; }
+
 echo "== 4b/6 /version.json answers JSON, and the page agrees with it"
 # A drift check reads /version.json and expects JSON. Without the file the site's fallback serves the
 # page: a 200 with 640 KB of HTML, which looks like a hit and parses as nothing. So this reads the live
