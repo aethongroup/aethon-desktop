@@ -21,6 +21,31 @@ if ! out=$(gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" 2>&1);
 fi
 echo "download feed rebuild dispatched${out:+: $out}"
 
+# Dispatching is not deploying. On 2026-12-11 1.12.19 published at 11:03:01Z, the rebuild was dispatched
+# at 11:03:03, /version answered 1.12.19 at 11:03:10 - and verify-routes, which started at 11:03:26, read
+# the PREVIOUS build's bytes off /latest, because the static rules that answer /latest are written by the
+# rebuild's own deploy and it had not finished. A publish that checks a route while the thing that writes
+# the route is still running is checking the last deploy, not this release.
+#
+# So the rebuild run this step dispatched has to finish, and finish green, before anything downstream reads
+# a route. The durable fix is the other way round - have /version read the releases itself when the feed is
+# older than the release it would serve - and that removes this ordering entirely. Until then, wait.
+run_url=$(printf '%s' "$out" | grep -oE 'https://github\.com/[^[:space:]]+/actions/runs/[0-9]+' | tail -1 || true)
+if [ -z "$run_url" ]; then
+  echo "FAIL: the rebuild was dispatched but gh did not say which run it is, so whether it finished cannot be known."
+  echo "      A publish may not read a route while the deploy that writes it is unaccounted for."
+  exit 1
+fi
+run_id=${run_url##*/}
+echo "waiting for the feed rebuild to finish: $run_url"
+if ! timeout "${FEED_REBUILD_WAIT_SECONDS:-1500}" gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 15 >/dev/null 2>&1; then
+  echo "FAIL: the feed rebuild run $run_url did not finish green within ${FEED_REBUILD_WAIT_SECONDS:-1500}s,"
+  echo "      so the routes still answer the last deploy. This release is public and the feed does not carry it."
+  gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json conclusion,status,url 2>/dev/null | head -c 400 || true
+  exit 1
+fi
+echo "the feed rebuild finished green: $run_url"
+
 # Dispatching is not the same as the feed agreeing. The rebuild publishes two layers - the JSON feed on
 # Pages and the Worker's own redirect table - and derive-downloads withholds a row when the Worker still
 # answers the previous tag, which is what the updater sweep read at 08:01:53Z on 2026-12-11 for FORGE
