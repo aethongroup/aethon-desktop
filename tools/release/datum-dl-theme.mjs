@@ -15,7 +15,11 @@
  *
  * Usage: node tools/release/datum-dl-theme.mjs --dir downloads [--check]
  */
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdtempSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import path from 'node:path';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -128,25 +132,77 @@ function darkPairs(html) {
   return pairs.filter(([, b, f]) => b && f);
 }
 
-function check(html) {
+export function measure(html) {
   const rows = [];
-  for (const [name, bg, fg] of darkPairs(html)) rows.push({ theme: 'dark', name, bg, fg, r: ratio(bg, fg) });
+  const darkRows = darkPairs(html);
+  for (const [name, bg, fg] of darkRows) rows.push({ theme: 'dark', name, bg, fg, r: ratio(bg, fg) });
   for (const [name, [bg, fg]] of Object.entries(LIGHT)) rows.push({ theme: 'light', name, bg, fg, r: ratio(bg, fg) });
   /* 4.5:1 for text a person reads; 3:1 for the large or bold pieces the page sets above 18.66px bold
      or 24px. Nothing on this page is that large except h2, which is not in the list because it uses the
      body colour, so every pair below is judged at 4.5. */
   const MIN = 4.5;
   let bad = 0;
-  for (const r of rows) {
-    const ok = r.r >= MIN;
-    if (!ok) bad++;
+  for (const r of rows) if (r.r < MIN) bad++;
+  return { rows, bad, min: MIN, dark: darkRows.length };
+}
+
+function report(v) {
+  for (const r of v.rows) {
+    const ok = r.r >= v.min;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${r.theme.padEnd(5)} ${r.name.padEnd(20)} ${r.fg} on ${r.bg}  ${r.r.toFixed(2)}:1`);
   }
-  console.log(`\n${rows.length} pair(s) measured in both themes, ${bad} below ${MIN}:1`);
-  if (bad) { console.error('FAIL: a theme that misses the ratio does not ship'); process.exit(1); }
+  console.log(`\n${v.rows.length} pair(s) measured in both themes, ${v.bad} below ${v.min}:1`);
+}
+
+function check(html) {
+  const v = measure(html);
+  report(v);
+  if (!v.dark) { console.error('FAIL: no stylesheet was found in the page, so the generator has not run and there is nothing to measure'); process.exit(1); }
+  if (v.bad) { console.error('FAIL: a theme that misses the ratio does not ship'); process.exit(1); }
+}
+
+/* ---- the case ---------------------------------------------------------------------------------
+ * The hygiene lane is right that a refusal nobody has seen fire may not fire at all. Four refusals,
+ * four assertions, no network: a page that passes, a page that fails its ratio, a page that does not
+ * exist, and a page with no stylesheet because the generator has not run.
+ */
+function selfTest() {
+  let n = 0;
+  const ok = (c, what) => { if (!c) { console.error('FAIL: ' + what); process.exit(1); } console.log('  ok ' + what); n++; };
+  const good = '<html><head><style>' + readFileSync(new URL(import.meta.url), 'utf8') + '</style></head><body></body></html>';
+  /* A page whose own stylesheet is the dark palette the generator writes, so the fixture measures the
+     real selectors rather than a shape invented for the test. */
+  const sheet = ':root{color-scheme:dark}body{background:#08090c;color:#e8eaf0}h1{color:#8f95a6}' +
+    '.meta,.file{color:#7d8496}.held{color:#fbbf24}.stale{color:#fca5a5}footer{color:#7a8194}footer a{color:#8f95a6}';
+  const page = (css) => '<html><head><style>' + css + '</style></head><body><button id="dlt">Light</button></body></html>';
+
+  const pass = measure(page(sheet));
+  ok(pass.bad === 0 && pass.rows.length >= 14, 'a page in the shipped palette passes every pair (' + pass.rows.length + ' measured)');
+
+  const broken = sheet.replace('.meta,.file{color:#7d8496}', '.meta,.file{color:#2a2d36}');
+  const fail = measure(page(broken));
+  ok(fail.bad === 1, 'a page with one dimmed colour fails exactly one pair, so the refusal has a cause');
+
+  const empty = measure(page(''));
+  ok(empty.dark === 0, 'a page with no stylesheet yields no dark pair, which is the ungenerated case');
+
+  /* The two file-level refusals run the real CLI, because an exit code is the thing that fires. */
+  const dir = mkdtempSync(join(tmpdir(), 'dl-theme-'));
+  const run = (args) => { const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...args], { encoding: 'utf8' }); return r.status; };
+  ok(run(['--dir', dir, '--check']) === 3, 'a page that does not exist exits 3, not 1');
+  writeFileSync(join(dir, 'index.html'), '<html><body>nothing generated here</body></html>');
+  ok(run(['--dir', dir, '--check']) === 1, 'a page with no stylesheet exits 1 and says the generator has not run');
+  writeFileSync(join(dir, 'index.html'), page(sheet));
+  ok(run(['--dir', dir, '--check']) === 0, 'the same page with a stylesheet passes the check');
+  ok(run(['--dir', dir]) === 0 && readFileSync(join(dir, 'index.html'), 'utf8').includes('id="dl-theme"'), 'injecting writes the block');
+  const once = readFileSync(join(dir, 'index.html'), 'utf8');
+  run(['--dir', dir]);
+  ok(readFileSync(join(dir, 'index.html'), 'utf8') === once, 'injecting twice changes nothing');
+  console.log(`\nself-test: ${n} checks passed`);
 }
 
 const html = existsSync(file) ? readFileSync(file, 'utf8') : null;
+if (process.argv.includes('--self-test')) { selfTest(); process.exit(0); }
 if (process.argv.includes('--check')) {
   if (!html) { console.error('FAIL: ' + file + ' does not exist, so there is nothing to measure'); process.exit(3); }
   check(html); process.exit(0);
