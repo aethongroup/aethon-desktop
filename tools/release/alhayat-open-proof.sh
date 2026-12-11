@@ -14,6 +14,19 @@
 #
 # Two device cases, portrait: the emulator's own screen and a short 720x1280. Every case that cannot
 # capture or cannot ask fails the run; nothing here passes by default.
+#
+# Two mistakes this file made on its first device run (48899549771), written here so the next person
+# does not make them again:
+#
+#   A socket's NAME is not the gate. Chromium creates webview_devtools_remote_<pid> whatever the
+#   debugging flag says; the flag decides whether the endpoint behind it ANSWERS. And "it did not
+#   answer" is three different things - refused, timed out, never reached - so the closed case
+#   requires a REFUSED connection specifically and fails on the other two. An unmeasurable closed case
+#   is not a closed case.
+#
+#   innerText is what is painted; textContent is what is there. A row reading innerText went red on a
+#   page that carried the string twice, because the credit line sits below the fold and innerText drops
+#   what is not rendered. Assertions about what a page contains read textContent.
 set -uo pipefail
 PKG=com.datum.alhayat
 ACT="$PKG/.MainActivity"
@@ -128,19 +141,35 @@ test -n "$PID" || fail "the app is not running after a plain launch"
 # The first version of this check grepped /proc/net/unix and reported "the gate is open in a release
 # build" off a socket name on run 48899549771 - a verdict from the wrong signal, which is the same
 # disease as every other reader tonight. The check now asks the endpoint.
-endpoint_answers() {  # <port> -> prints the page targets it lists, or nothing
+# "No page targets" is also what a timeout, a refused forward and a dead port look like, so the three
+# states are separated rather than collapsed into "closed":
+#   connection refused (curl 7)  - the socket is not listening: the gate is closed. PASS.
+#   a page target (curl 0)       - the endpoint answers: the gate is open. FAIL.
+#   anything else                - the proof did not measure the gate. FAIL, never a pass.
+endpoint_probe() {  # <port>; sets PROBE_RC and PROBE_TARGETS
+  PROBE_RC=99; PROBE_TARGETS=0
   adb forward --remove "tcp:$1" >/dev/null 2>&1
-  adb forward "tcp:$1" "localabstract:webview_devtools_remote_$PID" >/dev/null 2>&1 || return 1
-  curl -s -m 6 "http://127.0.0.1:$1/json" 2>/dev/null | grep -c '"type": *"page"' || true
+  if ! adb forward "tcp:$1" "localabstract:webview_devtools_remote_$PID" >/dev/null 2>&1; then
+    PROBE_RC=98; return
+  fi
+  local body
+  body=$(curl -sS -m 6 "http://127.0.0.1:$1/json" 2>/dev/null); PROBE_RC=$?
+  PROBE_TARGETS=$(printf '%s' "$body" | grep -c '"type": *"page"' || true)
 }
-CLOSED=$(endpoint_answers 9223)
-if [ "${CLOSED:-0}" -eq 0 ]; then
-  echo "PASS: the devtools endpoint answers nothing on a plain launch (pid ${PID:-none}) - the gate is closed"
-else
-  echo "    the endpoint listed ${CLOSED} page target(s) with no extra passed"
-  curl -s -m 6 "http://127.0.0.1:9223/json" | head -5 | sed 's/^/    /' >&2
-  fail "the devtools endpoint answers on a plain launch: the gate is open in a release build"
-fi
+endpoint_probe 9223
+case "$PROBE_RC" in
+  7) echo "PASS: the devtools endpoint refused the connection on a plain launch (pid ${PID:-none}) - the gate is closed" ;;
+  0) if [ "${PROBE_TARGETS:-0}" -ge 1 ]; then
+       echo "    the endpoint listed ${PROBE_TARGETS} page target(s) with no extra passed"
+       curl -sS -m 6 "http://127.0.0.1:9223/json" | head -5 | sed 's/^/    /' >&2
+       fail "the devtools endpoint answers on a plain launch: the gate is open in a release build"
+     else
+       fail "the endpoint answered but listed no page target, which is neither open nor closed - the closed case was not measured"
+     fi ;;
+  28) fail "the endpoint timed out: that is the network, not the gate, so the closed case was not measured" ;;
+  98) fail "the forward to the devtools socket could not be made, so the closed case was not measured" ;;
+  *)  fail "the endpoint probe ended with curl $PROBE_RC, which says nothing about the gate - the closed case was not measured" ;;
+esac
 adb forward --remove tcp:9223 >/dev/null 2>&1 || true
 adb exec-out screencap -p > ev/closed.png 2>/dev/null
 note "closed frame: $(stat -c%s ev/closed.png 2>/dev/null || echo 0) bytes"
@@ -150,11 +179,11 @@ echo "--- open case: launched with --ez webdebug true"
 launch webdebug || fail "the app never reported its layout in the open case"
 PID=$(pid_of)
 test -n "$PID" || fail "the app is not running after the debug launch"
-OPENED=$(endpoint_answers 9224)
-if [ "${OPENED:-0}" -ge 1 ]; then
-  echo "PASS: the devtools endpoint lists ${OPENED} page target(s) when the launcher asks for it (pid ${PID:-none})"
+endpoint_probe 9224
+if [ "$PROBE_RC" = 0 ] && [ "${PROBE_TARGETS:-0}" -ge 1 ]; then
+  echo "PASS: the devtools endpoint lists ${PROBE_TARGETS} page target(s) when the launcher asks for it (pid ${PID:-none})"
 else
-  fail "the devtools endpoint lists no page target with --ez webdebug true: the gate did not open, so the page cannot be asked"
+  fail "with --ez webdebug true the endpoint answered curl $PROBE_RC with ${PROBE_TARGETS:-0} page target(s): the gate did not open, so the page cannot be asked"
 fi
 adb forward --remove tcp:9224 >/dev/null 2>&1 || true
 
