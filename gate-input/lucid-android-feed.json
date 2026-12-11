@@ -14,5 +14,8 @@
   "assets": [
     "LUCID-1.10.12-release.apk",
     "LUCID-1.10.12-release.apk.sha256"
-  ]
+  ],
+  "versionCode": 20012,
+  "size": 7803237,
+  "apk": "http://10.0.2.2:8799/LUCID-1.10.12-release.apk"
 }
