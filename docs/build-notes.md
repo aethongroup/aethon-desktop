@@ -639,6 +639,16 @@ Rule: name a row after the measurement it took, not the feature it sits near. Th
 kept with the run's evidence, because pid alive plus focus naming our window is what let the two
 readings be told apart at all.
 
+## The desktop finalize's NOTE path is unexercised on a live run as of 2.6.12
+
+The finalize step used to refuse a release whose note named a different shell than the site serves.
+Since 06c65f58a it prints a NOTE that names the mismatch and the reason it is acceptable: every
+desktop package runs the shell embedded in it (tools/desktop/shell/main.js loads the packaged
+renderer, never the live site), so a site that has moved on cannot change what an installed build
+shows. Al-Hayat 2.6.12 (run 48707369445) published its finalize clean, but the page and the package
+agreed, so the NOTE branch never ran. It is code no live run has exercised; the first person to see
+it fire should read it as new.
+
 ## Which keys exist, and where they can actually be used (10 Dec, for the next person)
 
 A keystore without its password is a file, not a held key. Recorded that way so nobody later reads this
