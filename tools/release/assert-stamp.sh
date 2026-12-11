@@ -39,6 +39,7 @@ cannot() { echo "CANNOT MEASURE: $*"; exit 3; }
 [ -n "$DERIVE" ] || cannot "no --derive command given, so there is no way to know what this tree's id is"
 [ -f "$DIR/$IDFILE" ] || cannot "there is no $DIR/$IDFILE to read a build id from"
 
+command -v python3 >/dev/null 2>&1 || cannot "python3 is not on this machine, so the build id in $DIR/$IDFILE could not be read"
 ID=$(python3 - "$DIR/$IDFILE" "$FIELD" <<'PY' 2>/dev/null
 import json,sys
 try:

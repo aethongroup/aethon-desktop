@@ -44,15 +44,28 @@ if [ "${1:-}" = "--self-test" ]; then
   st=0
   d="$(deadline_for 1000 2400 120)"
   [ "$d" = "3280" ] || { echo "self-test FAIL: deadline_for 1000 2400 120 gave '$d', wanted 3280"; st=1; }
-  [ "$(wait_expired 3279 "$d")" = "0" ] || { echo "self-test FAIL: one second before the deadline was treated as expired"; st=1; }
-  [ "$(wait_expired 3280 "$d")" = "1" ] || { echo "self-test FAIL: the deadline itself was not treated as expired"; st=1; }
-  [ "$(wait_expired 999999 "$(deadline_for 1000 "" 120)")" = "0" ] || { echo "self-test FAIL: no budget given, and the wait still expired"; st=1; }
+  # Captured, then compared. A comparison whose operand is the substitution itself is decided by an
+  # empty read: wait_expired prints nothing only when awk could not run, and "" = "0" is false, so the
+  # case would report a FAIL for the wrong reason. The value is asserted first and compared second.
+  got="$(wait_expired 3279 "$d")"
+  [ -n "$got" ] || { echo "self-test FAIL: wait_expired printed nothing for a bounded wait"; st=1; }
+  [ "$got" = "0" ] || { echo "self-test FAIL: one second before the deadline was treated as expired"; st=1; }
+  got="$(wait_expired 3280 "$d")"
+  [ "$got" = "1" ] || { echo "self-test FAIL: the deadline itself was not treated as expired"; st=1; }
+  unbounded="$(deadline_for 1000 "" 120)"
+  got="$(wait_expired 999999 "$unbounded")"
+  [ "$got" = "0" ] || { echo "self-test FAIL: no budget given, and the wait still expired"; st=1; }
   d2="$(deadline_for 1000 60 120)"
   [ "$d2" = "1000" ] || { echo "self-test FAIL: a reserve larger than the budget gave '$d2', wanted the start itself"; st=1; }
-  [ "$(wait_expired 1000 "$d2")" = "1" ] || { echo "self-test FAIL: a reserve larger than the budget did not expire at once"; st=1; }
+  got="$(wait_expired 1000 "$d2")"
+  [ "$got" = "1" ] || { echo "self-test FAIL: a reserve larger than the budget did not expire at once"; st=1; }
   [ "$st" = "0" ] && echo "self-test: the wait stops itself before the job's own timeout (2400s budget, 120s reserve), and an unbounded wait never expires"
   exit "$st"
 fi
+
+# gh is how this reads the release and every sibling run, and a machine without it would report an
+# empty asset list - which is the same output as a release that is not there. Asserted, not assumed.
+command -v gh >/dev/null 2>&1 || { echo "FAIL: publish-wait reads the release with gh, and gh is not on this machine, so nothing was measured"; exit 1; }
 
 
 tag=""; need=""; checks=90; interval=30; siblings=""; since=""; budget=""; reserve=120""
@@ -141,7 +154,9 @@ for i in $(seq 1 "$checks"); do
 
   if [ -n "$deadline" ]; then
     now="$(date -u +%s)"
-    if [ "$(wait_expired "$now" "$deadline")" = "1" ]; then
+    expired="$(wait_expired "$now" "$deadline")"
+    [ -n "$expired" ] || { echo "FAIL: the deadline could not be compared (wait_expired printed nothing for deadline '$deadline'), so this wait has no bound and will not stop itself"; exit 1; }
+    if [ "$expired" = "1" ]; then
       echo "FAIL: out of time, not out of checks. Still missing:${missing} after $(( now - start_epoch ))s of the job's ${budget}s budget."
       echo "      Stopping here so this line exists: the job's own timeout would have cut the log off mid-wait and said nothing."
       echo "      The release is left as a draft so nothing half-served is published."
