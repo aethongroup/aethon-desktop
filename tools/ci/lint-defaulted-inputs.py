@@ -41,7 +41,18 @@ as a comparison, nor a test that compares another variable on a line where this 
 
 An exception is a decision someone wrote down, not a marker someone typed: a comment on the line or
 within three lines above it that starts `defaulted-input-ok:` and gives a reason. A marker with nothing
-after it is itself reported.
+after it is itself reported, and the number of markers in the tree is printed on every run beside the
+NOT JUDGED count. A per-line exemption that is invisible is the thing the rule was meant to stop, so the
+count is what makes the tenth one have to be argued in front of whoever reads the log.
+
+A word that says the input was absent is not an exemption by itself. On 11 December the CORTEX lane read
+the five files that relied on that rule and found `case "${v:-absent}" in` at
+gate/fullscreen.sh:243, where bar_visible prints nothing when dumpsys produced nothing and "absent" is the
+arm that PASSES the fullscreen gate. So a sentinel is exempt where it is printed - an argument to note,
+echo, fail, printf, unmeasured, unreadable - and is a finding where it is the answer: a case subject, a
+test, or an exit code. That rule was right in four of the five files it was written for and wrong in the
+only one that decided anything, which is the sentence to remember: a sentinel is safe when it cannot
+choose, and the word alone does not tell you which it is.
 
 A scope change shows as a red for exactly one run, and that is the wrapper's design, not a defect here:
 gate-vs-base runs the BASE's own copy of a gate against the base tree, so a check that begins reading files
@@ -390,11 +401,29 @@ EMBEDDED = re.compile(r'(?:^|[\s;&|(])(?:node|nodejs)\s+(?:-e|--eval)\s|'
                       r'(?:^|[\s;&|(])perl\s+-e\s|'
                       r'(?:^|[\s;&|(])ruby\s+-e\s')
 HEREDOC = re.compile(r"<<-?\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?")
-# A sentinel whose own text says the input is absent. It cannot pass a comparison by looking like a value.
+# A sentinel whose own text says the input is absent - the word a script writes when the value never came.
 ABSENT = re.compile(r'^(?:missing|none(?:\s+recorded)?|nothing|absent|unknown|not\s+set|unreadable)$', re.I)
+# A command whose arguments are printed rather than decided on. A sentinel is safe here and nowhere else:
+# printed it tells a person the read failed, and it cannot choose a branch. The list is this tree's own
+# message helpers as well as the shell's, because a reason printed by `unmeasured "..."` is as much a
+# message as one printed by `echo`.
+MESSAGE_WORD = re.compile(r'(?:^|[;&|(){}\s])(?:echo|printf|fail|pass|note|warn|say|log|error|'
+                          r'unmeasured|unreadable|notmeasured|row|ok|bad|info|die|err)\s')
+# A construct whose answer is the value written into it. The prefix has to reach the expansion without a `;`
+# in between: `if [ -z "$V" ]; then V=absent; fi` puts the word on the then-side of an absence test, which is
+# not the test's answer.
+DECIDES = re.compile(r'(?:\bcase\b|\bif\b|\belif\b|\bwhile\b|\buntil\b|\bexit\b|'
+                     r'(?:^|[\s;&|(){])\[\[?(?=[\s"\'$]))[^;]*$')
 # A plain reference to another variable: the value is not written down here, so there is nothing to be
 # plausible about. A command substitution is NOT this - it invents a value, and that is a finding.
 REFERENCE = re.compile(r'^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$')
+# The objection a sentinel earns when it is not printed. One text for every line of it in a file, because
+# the attributor counts (file, objection) and these lines are one defect: the word cannot decide anything.
+BARE_MARKER = ('a %s marker with nothing behind it - write down what was decided and why, or take the '
+               'marker out: an exemption nobody can read is the same as no rule at all' % MARKER)
+DECIDING_SENTINEL = ('and the word decides here - a case arm, a test or an exit code - so a read that '
+                     'produced nothing and a read that answered are the same answer: print that it was '
+                     'not read, do not invent a state')
 
 
 def embedded_lines(lines):
@@ -419,11 +448,59 @@ def embedded_lines(lines):
 
 
 def exemption_rule(default):
-    """The rule that exempts this default, or '' when it is this check's defect."""
+    """The rule that exempts this default, or '' when it is this check's defect.
+
+    A sentinel is no longer exempt here. On 11 December this function exempted every default whose text
+    said the input was absent, and the CORTEX lane read the five files that relied on it instead of the
+    rule: four were a message, a dead default and a redundant one, and the fifth was
+    `case "${v:-absent}" in` at cortex-android-src/gate/fullscreen.sh:243, where "absent" is the PASSING
+    arm of a fullscreen gate and bar_visible prints nothing when dumpsys produced nothing. The word turned
+    an unmeasurable read into a pass, which is the defect this check exists to find, and the rule as
+    written waved it through. So the exemption is not the word any more: it is where the word goes, and
+    printed_only() below decides that from the line. A sentinel that decides is a finding, and a written
+    reason does not quiet it - whether an arm passes is a fact about the gate's verdicts, not about the
+    line, so the place to argue it is the ledger entry with an owner and a date.
+    """
     if REFERENCE.match(default):
         return 'another variable, so the value is not written down here'
-    if ABSENT.match(default):
-        return 'a sentinel that says the input is absent'
+    return ''
+
+
+def decided_by(line, var):
+    """Whether this line makes the variable the answer: a case subject, a test, or an exit code.
+
+    compared() reads the inside of a test and a `case` subject, which is where a shell puts the value it
+    is about to branch on. A call - `is_id "$live"` - is not one: what the callee does with it is not on
+    the line, and the sentinel rule is about what the line shows.
+    """
+    if compared(line, var):
+        return True
+    return bool(re.search(r'\bexit\b[^;]*\$\{?' + re.escape(var) + r'\b', line))
+
+
+def sentinel_position(lines, idx, var, line, pos):
+    """Where a sentinel ends up: 'printed', 'decides', or '' when nothing decides with it.
+
+    printed - an argument to a message on the line that writes it: `note "the bar: ${v:-no window}"`,
+              `unmeasured "... (uiautomator said [${UI_DUMP_ERROR:-nothing}])"`. The word tells a person the
+              read failed and cannot choose a branch, so it is exempt.
+    decides - a case subject, a test, or an exit code, on this line or wherever the variable is used. That
+              second half is not a detail: `case "${v:-absent}" in` is a finding, and moving the same word
+              onto its own line - `v=${v:-absent}` above the same case - would not make it one if the rule
+              only read the line the word was written on.
+    ''      - anywhere else, an assignment whose value is only printed later included. The sentinel keeps the
+              exemption it had, because nothing compares it.
+    """
+    if MESSAGE_WORD.search(line[:pos]):
+        return 'printed'
+    uses = re.compile(r'\$\{?' + re.escape(var) + r'\b')
+    for j, other in enumerate(lines):
+        if other.lstrip().startswith('#') or other.lstrip().startswith('//'):
+            continue
+        if not uses.search(other):
+            continue
+        if decided_by(other, var):
+            return 'decides'
     return ''
 
 
@@ -432,9 +509,21 @@ def scan(path):
     try:
         lines = open(path, encoding='utf-8', errors='replace').read().split('\n')
     except OSError:
-        return [], {'exempt': 0, 'out_of_scope': 0}
+        return [], {'exempt': 0, 'out_of_scope': 0, 'markers': 0}
     hits = []
-    stats = {'exempt': 0, 'out_of_scope': 0}
+    stats = {'exempt': 0, 'out_of_scope': 0, 'markers': 0}
+    # A per-line exemption, counted on every run. The CORTEX lane earned one on publish-gate-corpus.sh with
+    # a reason worth reading: a missing corpus makes that script exit 3, so the default fails closed. That is
+    # a fair use and it stays. What does not stay is it being invisible: the count is printed beside NOT
+    # JUDGED on every run, so the tenth annotation has to be argued in front of whoever reads the log, and
+    # one with nothing behind it is a finding on its own line.
+    for j, line in enumerate(lines):
+        pos = line.find(MARKER)
+        if pos < 0:
+            continue
+        stats['markers'] += 1
+        if len(line[pos + len(MARKER):].strip()) < MARKER_REASON:
+            hits.append((rel, j + 1, '', '', BARE_MARKER, False))
     guarded = emptiness_tested(lines)
     embedded = embedded_lines(lines)
     for i, line in enumerate(lines):
@@ -470,6 +559,23 @@ def scan(path):
             rule = exemption_rule(default)
             if rule:
                 stats['exempt'] += 1
+                continue
+            if ABSENT.match(default):
+                # The word says the input did not arrive. Printed, or written into a value that is printed
+                # later, it tells a person and decides nothing, so it keeps its exemption. In the three
+                # positions where it is the answer - a case arm, a test, an exit code - it decides, and
+                # `case "${v:-absent}" in` is where that was found: a dumpsys that produced nothing and a
+                # phone with no status bar both answer "absent", and "absent" was the arm that passed the
+                # gate. A written reason still excuses it, because only a person can say which arm the word
+                # lands in and whether that arm stops the run: the sentinel is the symptom, and the arm is
+                # the contract.
+                if sentinel_position(lines, i, var, line, m.start()) != 'decides':
+                    stats['exempt'] += 1
+                    continue
+                reason = excused(lines, i)
+                if reason:
+                    continue
+                hits.append((rel, i + 1, var, default[:40], DECIDING_SENTINEL, reason == ''))
                 continue
             host = host_of(default)
             if host == 'local':
@@ -527,6 +633,16 @@ def scan(path):
             if rule:
                 stats['exempt'] += 1
                 continue
+            if ABSENT.match(val):
+                if sentinel_position(lines, i, var, line,
+                                     line.find(val) if val in line else len(line)) != 'decides':
+                    stats['exempt'] += 1
+                    continue
+                reason = excused(lines, i)
+                if reason:
+                    continue
+                hits.append((rel, i + 1, var, val[:40], DECIDING_SENTINEL, reason == ''))
+                continue
             host = host_of(val)
             if host == 'local':
                 continue
@@ -551,6 +667,11 @@ def scan(path):
 
 def report(hits, stream=sys.stdout):
     for rel, line, var, default, why, bare in hits:
+        if var == '':
+            # a bare defaulted-input-ok: marker, which is about the line's annotation and not about a
+            # default on it
+            print('%s:%d: %s' % (rel, line, why), file=stream)
+            continue
         note = '  [the marker above carries no reason]' if bare else ''
         print('%s:%d: %s defaulted to %r, %s%s' % (rel, line, var, default, why, note), file=stream)
 
@@ -559,17 +680,39 @@ def self_test():
     import tempfile
     cases = [
         # The three outcomes, each planted: a literal that can pass a comparison is a finding, another
-        # variable and a sentinel that says absent are exempt by rule, and a program in another language
-        # is not judged at all. These are the rules added on 11 December, after 36 findings in .github
-        # turned out to be 1 defect and 35 cases this scanner could not honestly call either way.
+        # variable and a sentinel that is only printed are exempt by rule, and a program in another
+        # language is not judged at all. These are the rules added on 11 December, after 36 findings in
+        # .github turned out to be 1 defect and 35 cases this scanner could not honestly call either way.
         ('a literal that can pass a comparison is still a finding', '''LIMIT=${LIMIT:-45}
 if [ "$ACTUAL" -gt "$LIMIT" ]; then exit 1; fi
 ''', True),
         ('a default that is another variable is exempt by rule', '''SITE=${SITE:-$PROD_SITE}
 curl -fsS "$SITE/version.json"
 ''', False),
-        ('a sentinel that says the input is absent is exempt by rule', '''LAST=${LAST:-missing}
+        # The rule the CORTEX lane argued for, planted three ways: printed is exempt, decided is a finding,
+        # and the same word one line away from its case is the same finding.
+        ('a sentinel that is only printed is exempt by rule', '''LAST=${LAST:-missing}
+note "the last run was ${LAST}"
+''', False),
+        ('a sentinel that a test decides on is a finding', '''LAST=${LAST:-missing}
 if [ "$LAST" = "missing" ]; then echo "NOT MEASURED: no run"; exit 3; fi
+''', True),
+        ('a sentinel that a case arm decides on is a finding', '''v=$(bar_visible StatusBar)
+case "${v:-absent}" in
+  false|absent) note "StatusBar: ${v:-no window}" ;;
+  true) fail "StatusBar is visible while the app is in front" ;;
+esac
+''', True),
+        ('the same word on its own line above the case is the same finding', '''v=$(bar_visible StatusBar)
+v=${v:-absent}
+case "$v" in
+  false|absent) note "StatusBar: ${v:-no window}" ;;
+  true) fail "StatusBar is visible while the app is in front" ;;
+esac
+''', True),
+        ('a written reason still excuses a sentinel that decides', '''# defaulted-input-ok: 'unknown' cannot satisfy any of the compared outcomes below
+IDENT="sdk=${SDK:-unknown} wifi=${WIFI_OUTCOME:-unknown}"
+if [ "$WIFI_OUTCOME" = "joined" ]; then echo ok; fi
 ''', False),
         ('a default inside a node -e program is out of scope, not judged', '''node -e "const u=process.env.BASE||'https://prod.example';fetch(u)"
 ''', False),
@@ -611,6 +754,12 @@ grep -v "^${NS}" x
         ('a marker with no reason is not', '''# defaulted-input-ok:
 NS=${NS:-com.aethon.eon.}
 grep -v "^${NS}" x
+''', True),
+        # The annotation is countable and it has to say something, whether or not the line under it was a
+        # finding: a marker on a line this check would have left alone is still a per-line exemption.
+        ('a marker with no reason on a line that is not a finding is still a finding', '''# defaulted-input-ok:
+SECS=${SECS:-20}
+timeout "$SECS" adb shell true
 ''', True),
         ('an optional input the file tests for absence keeps its empty default', '''set -u
 EXPECT_VNAME=${EXPECT_VNAME:-}
@@ -701,7 +850,48 @@ echo "$NOTE"
     else:
         print('FAIL the planted fallback for the frozen cases did not scan as a hit at all')
     bad += (2 - frozen_ok)
-    print('defaulted-inputs: %d of %d planted cases behave' % (len(cases) + 2 - bad, len(cases) + 2))
+    # The list's own record: an entry that leaves has to say whether it was fixed or whether this check
+    # stopped looking, and it cannot be both a live exemption and a removal at once.
+    record_ok = 0
+    def records(name, entries):
+        p = os.path.join(tmp, 'exc-%s.json' % name)
+        json.dump({'why': 'planted', 'entries': entries}, open(p, 'w'))
+        got = bool(record_problems(p))
+        return got, p
+    try:
+        got, p = records('ok', [
+            {'file': 'a.sh', 'var': 'A', 'reason': 'frozen 2026-12-09: a owns this file and decides'},
+            {'file': 'b.sh', 'var': 'B', 'reason': 'frozen 2026-12-09: b owns this file and decides',
+             'removed': {'why': 'fixed', 'on': '2026-12-11'}},
+            {'file': 'c.sh', 'var': 'C', 'reason': 'frozen 2026-12-09: c owns this file and decides',
+             'removed': {'why': 'rule changed: a sentinel that is printed', 'on': '2026-12-11'}}])
+        if not got:
+            record_ok += 1
+            print('ok   a removal that says fixed, or names the rule that changed, is read and accepted')
+        else:
+            print('FAIL the two reasons a line leaves were rejected: %s' % record_problems(p))
+        got, p = records('vague', [
+            {'file': 'b.sh', 'var': 'B', 'reason': 'frozen 2026-12-09: b owns this file and decides',
+             'removed': {'why': 'we felt like it', 'on': '2026-12-11'}}])
+        if got:
+            record_ok += 1
+            print('ok   a removal with a reason nobody can read backwards is reported')
+        else:
+            print('FAIL a removal saying "we felt like it" passed as a record')
+        got, p = records('both', [
+            {'file': 'a.sh', 'var': 'A', 'reason': 'frozen 2026-12-09: a owns this file and decides'},
+            {'file': 'a.sh', 'var': 'A', 'reason': 'frozen 2026-12-09: a owns this file and decides',
+             'removed': {'why': 'fixed', 'on': '2026-12-11'}}])
+        if got:
+            record_ok += 1
+            print('ok   an entry that is both frozen and removed is reported')
+        else:
+            print('FAIL an entry that was frozen and removed at once passed')
+    finally:
+        pass
+    bad += (3 - record_ok)
+    total = len(cases) + 5
+    print('defaulted-inputs: %d of %d planted cases behave' % (total - bad, total))
     return 1 if bad else 0
 
 
@@ -737,36 +927,88 @@ def prove():
     return 1 if bad else 0
 
 
-def load_exceptions():
-    if not os.path.exists(EXC_PATH):
+def load_exceptions(path=None):
+    """The entries that still exempt a line. A removed entry is a record, not an exemption."""
+    path = path or EXC_PATH
+    if not os.path.exists(path):
         return {}
-    data = json.load(open(EXC_PATH))
-    return {(e['file'], e['var']): e.get('reason', '') for e in data.get('entries', [])}
+    data = json.load(open(path))
+    return {(e['file'], e['var']): e.get('reason', '') for e in data.get('entries', [])
+            if not e.get('removed')}
+
+
+# Two ways a line leaves the frozen list, and they are not the same fact to the next reader. "fixed" says
+# the tree stopped doing it. "rule changed: ..." says this check stopped looking for it, and the shape may
+# be sitting there still. On 11 December five entries left because the rule changed and the file said so in
+# one paragraph about all five; the LUCID lane pointed out that a reader going backwards cannot tell which
+# line left for which reason, so the reason is now a field on the entry itself.
+LEFT_FIXED = 'fixed'
+LEFT_RULE = 'rule changed: '
+
+def record_problems(path=None):
+    """What is wrong with the list's own bookkeeping: a removal with no reason, or an entry both ways."""
+    path = path or EXC_PATH
+    if not os.path.exists(path):
+        return []
+    try:
+        data = json.load(open(path))
+    except ValueError as e:
+        return ['%s is not JSON (%s), so no frozen entry in it is being read' % (os.path.relpath(path, ROOT), e)]
+    problems, live, seen = [], set(), set()
+    for e in data.get('entries', []):
+        key = (e.get('file', ''), e.get('var', ''))
+        gone = e.get('removed')
+        if gone:
+            why = str((gone or {}).get('why', '')).strip() if isinstance(gone, dict) else str(gone).strip()
+            if not (why == LEFT_FIXED or why.startswith(LEFT_RULE) and len(why) > len(LEFT_RULE)):
+                problems.append('%s %s: the removal says %r, and a line leaves the list for one of two '
+                                'reasons - "%s" or "%s<the rule that changed>". Anything else is a note '
+                                'nobody can read backwards.'
+                                % (key[0], key[1], why, LEFT_FIXED, LEFT_RULE))
+            if key in seen:
+                problems.append('%s %s: recorded twice, so which removal is the record of?' % key)
+            seen.add(key)
+            continue
+        live.add(key)
+    for key in sorted(live & seen):
+        problems.append('%s %s: the list says this line is frozen and also that it left. An entry is one '
+                        'or the other; delete the live one if it left.' % key)
+    return problems
 
 
 def write_exceptions(hits):
     """Freeze what is there now, one entry per file and variable, each naming the owner.
 
     The list can only shrink: an entry that stops matching fails the check, so a tree that gets fixed
-    loses its line instead of carrying a licence forever.
+    loses its line instead of carrying a licence forever. A record of an entry that already left the list
+    is kept, because it is the only place the reason it left is written down.
     """
     entries = {}
     for rel, _line, var, _default, why, _bare in hits:
         if why.startswith('defaults to a live host'):
             continue        # never frozen: a host default is fixed, not held
         entries.setdefault((rel, var), (rel.split('/')[0], why))
+    old = []
+    if os.path.exists(EXC_PATH):
+        try:
+            old = json.load(open(EXC_PATH)).get('entries', [])
+        except ValueError:
+            old = []
+    kept = [e for e in old if e.get('removed') and (e['file'], e['var']) not in entries]
     data = {
         'why': ('Fallbacks that were already in the tree when this check landed on 2026-12-09. Each one '
                 'is a decision still owed by the tree that owns it: stop and say the input is missing, '
                 'or write a defaulted-input-ok: reason. The list can only shrink - the check fails on an '
-                'entry that no longer matches anything.'),
-        'entries': [{'file': f, 'var': v,
-                     'reason': 'frozen 2026-12-09: %s owns this file and decides' % owner}
-                    for (f, v), (owner, why) in sorted(entries.items())],
+                'entry that no longer matches anything. An entry that has left carries "removed": why it '
+                'left, either "fixed" or "rule changed: <the rule>", because a line that stopped being a '
+                'finding and a line that stopped being a defect look identical to the next reader.'),
+        'entries': kept + [{'file': f, 'var': v,
+                            'reason': 'frozen 2026-12-09: %s owns this file and decides' % owner}
+                           for (f, v), (owner, why) in sorted(entries.items())],
     }
     json.dump(data, open(EXC_PATH, 'w'), indent=1)
     open(EXC_PATH, 'a').write('\n')
-    return len(data['entries'])
+    return len(entries)
 
 
 # A lint that reports on a tree it did not read is worse than no lint. On 2026-12-10 this check was
@@ -830,32 +1072,36 @@ def main(argv):
     if tree_rc == 3:
         return 3
     hits = []
-    exempt = out_of_scope = 0
+    exempt = out_of_scope = markers = 0
     for path in paths:
         got, stats = scan(path)
         hits.extend(got)
         exempt += stats['exempt']
         out_of_scope += stats['out_of_scope']
-    print('defaulted-inputs: %d default(s) exempt by rule (another variable, a sentinel that says the input '
-          'is absent, an empty default the file asks about), %d inside an embedded program (node -e, '
+        markers += stats['markers']
+    print('defaulted-inputs: %d default(s) exempt by rule (another variable, a sentinel that is only '
+          'printed, an empty default the file asks about), %d inside an embedded program (node -e, '
           'python -c, a heredoc body) and NOT JUDGED - out of scope by rule, counted so the number stays '
-          'visible and cannot grow quietly' % (exempt, out_of_scope))
+          'visible and cannot grow quietly, %d defaulted-input-ok: annotation(s) - a per-line exemption, '
+          'counted on every run so the next one is argued in front of whoever reads this log and not '
+          'written quietly into a file' % (exempt, out_of_scope, markers))
     if '--freeze' in argv:
         n = write_exceptions(hits)
         print('defaulted-inputs: %d entr%s frozen in %s'
               % (n, 'y' if n == 1 else 'ies', os.path.relpath(EXC_PATH, ROOT)))
         return 0
     carried_line()
-    fallback_rc = judge(hits, load_exceptions(), len(paths))
+    fallback_rc = judge(hits, load_exceptions(), len(paths), record_problems())
     return 1 if (tree_rc or fallback_rc) else 0
 
 
-def judge(hits, frozen, walked):
+def judge(hits, frozen, walked, records=()):
     """The frozen list, which is this check's only exemption, in one place so a test can hold it.
 
     It had no case behind it until 10 December: the self-test plants marker cases, and every one of
     them runs in a stub tree where the exceptions file does not exist, so nothing proved that a frozen
-    entry is exempt or that a stale one is reported. A list that can only shrink needs both.
+    entry is exempt or that a stale one is reported. A list that can only shrink needs both, and it
+    needs a third thing now that entries leave it: the reason each one left, recorded on the entry.
     """
     fresh = [h for h in hits
              if h[4].startswith('defaults to a live host') or (h[0], h[2]) not in frozen]
@@ -863,8 +1109,12 @@ def judge(hits, frozen, walked):
     stale = [k for k in frozen if k not in seen]
     report(fresh)
     for f, v in sorted(stale):
-        print('%s: the frozen entry for %s no longer matches anything - delete it, the list only shrinks'
-              % (f, v))
+        print('%s: the frozen entry for %s no longer matches anything - it leaves the list, and the entry '
+              'says why it left: "%s" or "%s<the rule that changed>". A line that stopped being a defect '
+              'and a line this check stopped looking for are not the same fact to the next reader.'
+              % (f, v, LEFT_FIXED, LEFT_RULE))
+    for problem in records:
+        print('defaulted-inputs: %s' % problem)
     # Two findings with two verdict lines, because they need two different repairs: a new fallback is a
     # line to fix or a decision to record, a stale entry is a decision recorded against a line that is
     # gone. One combined FAIL line let a tree with one of each read as a single problem.
@@ -877,12 +1127,17 @@ def judge(hits, frozen, walked):
               'turning a missing input into a plausible value.' % len(hits))
     if stale:
         print('defaulted-inputs: %d stale frozen entr%s - FAIL: the list may only shrink, and an entry that '
-              'matches nothing is a decision recorded against a line that is gone. Delete it in the commit '
-              'that removed the line.' % (len(stale), 'y' if len(stale) == 1 else 'ies'))
+              'matches nothing is a decision recorded against a line that is gone. Take it out in the commit '
+              'that removed the line, and say on the entry whether it left because it was "%s" or because '
+              'the rule changed.' % (len(stale), 'y' if len(stale) == 1 else 'ies', LEFT_FIXED))
     else:
         print('defaulted-inputs: 0 stale frozen entries - ok: every one of the %d frozen entr%s still '
               'matches a line.' % (len(frozen), 'y' if len(frozen) == 1 else 'ies'))
-    return 1 if (fresh or stale) else 0
+    if records:
+        print('defaulted-inputs: %d problem(s) with the frozen list\'s own record - FAIL: the list has to '
+              'say, per line, whether it left because it was fixed or because this check stopped looking.'
+              % len(records))
+    return 1 if (fresh or stale or records) else 0
 
 
 if __name__ == '__main__':

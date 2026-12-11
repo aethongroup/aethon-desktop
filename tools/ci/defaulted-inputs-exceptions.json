@@ -1,5 +1,5 @@
 {
- "why": "Fallbacks that were already in the tree when this check landed on 2026-12-09. Each one is a decision still owed by the tree that owns it: stop and say the input is missing, or write a defaulted-input-ok: reason. The list can only shrink - the check fails on an entry that no longer matches anything. On 11 December five entries were deleted because the rule changed, not because the defect went: almahdy-android-src/gate/run.sh PAD, cortex-android-src/gate/fullscreen.sh one, cortex-android-src/gate/perms.sh RS, and lucid-android-src/gate/control-gate.sh FG and TXT. Their defaults were sentinels whose own text says the input is absent ('nothing', 'absent', 'none'), and a sentinel that cannot pass a comparison by looking like a value is now exempt by rule, in the scanner, with the rule written down. Owners of those four files: the tree still owns the behaviour; the entry is gone because the shape is no longer this check's business. The list went from 42 entries to 37 in the same push.",
+ "why": "Fallbacks that were already in the tree when this check landed on 2026-12-09. Each one is a decision still owed by the tree that owns it: stop and say the input is missing, or write a defaulted-input-ok: reason. The list can only shrink - the check fails on an entry that no longer matches anything - and an entry that has left keeps its place with a \"removed\" field saying which of two things took it out: \"fixed\" for a line the tree stopped doing, or \"rule changed: <the rule>\" for a line this check stopped looking for. They are not the same fact to the next reader, and a list that cannot be read backwards grows again by accident.",
  "entries": [
   {
    "file": "almahdy-android-src/gate/capture.sh",
@@ -185,6 +185,56 @@
    "file": "orion-android-src/gate/run.sh",
    "var": "D",
    "reason": "frozen 2026-12-09: orion-android-src owns this file and decides"
+  },
+  {
+   "file": "almahdy-android-src/gate/run.sh",
+   "var": "PAD",
+   "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides",
+   "removed": {
+    "why": "rule changed: a sentinel that is printed is exempt",
+    "on": "2026-12-11",
+    "note": "the word is printed inside the fail message that says the app reported no padding (run.sh:2174), so it cannot pass anything the check compares."
+   }
+  },
+  {
+   "file": "cortex-android-src/gate/fullscreen.sh",
+   "var": "one",
+   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides",
+   "removed": {
+    "why": "rule changed: a sentinel that decides is a finding",
+    "on": "2026-12-11",
+    "note": "this one came back. 'absent' is the passing arm of the fullscreen gate (fullscreen.sh:264 and :279), which is the case the CORTEX lane read and the reason the rule was narrowed; the line is a finding again and is carried in tools/ci/pre-existing-gates.json with the CORTEX lane as owner and a deadline."
+   }
+  },
+  {
+   "file": "cortex-android-src/gate/perms.sh",
+   "var": "RS",
+   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides",
+   "removed": {
+    "why": "rule changed: a sentinel that is printed is exempt",
+    "on": "2026-12-11",
+    "note": "the word is printed in the note that records the app-op before the walk (perms.sh:345)."
+   }
+  },
+  {
+   "file": "lucid-android-src/gate/control-gate.sh",
+   "var": "FG",
+   "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides",
+   "removed": {
+    "why": "rule changed: a sentinel that is printed is exempt",
+    "on": "2026-12-11",
+    "note": "the word is printed in the note that says which window was focused (control-gate.sh:571), and FG is reset to empty above the loop that fills it. The LUCID lane read this line and confirmed it is a placeholder inside a message string."
+   }
+  },
+  {
+   "file": "lucid-android-src/gate/control-gate.sh",
+   "var": "TXT",
+   "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides",
+   "removed": {
+    "why": "rule changed: a sentinel that is printed is exempt",
+    "on": "2026-12-11",
+    "note": "the word is printed inside the fail message that quotes what the panel reported (control-gate.sh:388). The LUCID lane read this line and confirmed it is a placeholder inside a message string."
+   }
   }
  ]
 }
