@@ -1060,3 +1060,30 @@ another day. `lint-workflow-shape.py` now fails on a `<workflow>:<job>` token wh
 define, which catches both the half-done rename and the plain typo. Its self-test carries the two directions - a
 token that resolves passes, the same token with the job removed fails - because a rule that flags every such token
 would pass a fixture that only ever sees the failing one.
+
+## A trigger change does not apply retroactively to runs already queued (11 Dec 2026)
+
+Cutting the "Gate red reaches a person" fan-out from `workflow_run` to a job in the failing run took the
+queue from 218 runs to 235 in the thirty-five minutes after the push, and the reporter's own queued runs
+from 90 to 132. Every push triggers the gates, every gate completion under the *old* file still spawned a
+receipt, and a run created before the change runs the file as it was when it was created. So a fan-out fix
+always costs one more wave of the thing it fixes. Expect it, measure it, and say so when you make one -
+otherwise the next reader sees the queue grow after the fix and concludes the fix failed.
+
+## A receipt is not the record (11 Dec 2026)
+
+132 queued receipt runs were cancelled in one pass, unsorted, because what a receipt would have said is
+"some gate went red at some point in the last hour" - and that is not lost: the gate run is still in
+Actions with its own red conclusion and its own log, and the new reporter files from the failing run
+directly. Cancelling is only safe because the red exists somewhere else. If a reporting mechanism is the
+only place a red is visible, losing the receipt loses the red; check which of the two you are looking at
+before clearing a queue.
+
+## A green push is not evidence that a file changed (11 Dec 2026)
+
+`tools/ci` sat outside one clone's sparse-checkout. `git add tools/ci/check-reporter-needs.mjs` matched
+nothing, the commit was created without the file, the push succeeded, and the report said "pushed". The
+file existed on one machine and in no branch. `tools/ci/check-push-landed.mjs` closes it: name the paths
+you meant to change, and it checks each one exists in the commit you pushed and differs from that commit's
+parent. One line, and it catches a sparse-checkout exclusion, a mistyped path, a `.gitignore` that staged
+nothing, and a "commit" that re-recorded identical bytes.
