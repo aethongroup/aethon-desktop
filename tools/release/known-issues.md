@@ -511,3 +511,43 @@ Rules for whoever takes it:
   and its provenance mark moved to `agent`); the class of defect is what this entry is for.
 
 Order: ahead of any further fill work. Fill against the current shape is work that will be thrown away.
+
+### The family the page reads, and the two defects under it (2026-12-11, measured)
+
+The entry above describes the shape from the packs' side. The page's side is different, and the
+difference is the more useful fact.
+
+`cph()` in `index.html` reads `plf_<family>_<band>` - base `plf_cores`, suffix `_one` - with
+`plf_<family>_two_p` for the Arabic dual, falling back to `_other` then `_one`, and then to the bare
+numeral. Fourteen families: apps, boots, chars, cores, files, folders, items, langs, lines, mins, secs,
+strings, windows, words. Seven bands, so 98 `plf_` keys per pack.
+
+Measured on 2026-12-11:
+
+- 1 pack of 97 carries any `plf_` key: `ar`, 98 of them.
+- 96 of 97 carry none. They carry `pl_cores`, `pl_f_items`, `pl_n_chars`, `pl_ws_windows` instead, a
+  second family in a shape the page never asks for.
+- 83 of those 96 already carry the matching `pl_` nouns, so the words exist and the lookup does not
+  reach them.
+- 13 families are reachable from a call site. `strings` (211 cells) is not: nothing asks for it.
+- Of the 18 `CNT` entries: 17 have a call site and `lng_total` has none; 16 are reached through
+  `cnts`/`tf`/`tn` so a form is selected; `languages` is rendered with `t()` plus a replace in the
+  picker, so its family is never consulted.
+
+**Defect A - the noun comes from the family cell.** `st_count`, `arc_created` and `arc_extracted` take
+their noun from the family cell, and the family cell is absent in 96 packs. A search count renders as
+"12"; an archive line as "Wrote x with 3". These are the `plf_` cases, and because the nouns already
+exist under `pl_` in 83 packs this is a lookup repair rather than a translation job.
+
+**Defect B - the noun is inside the sentence.** The other 14 of the 17 carry the noun in their own
+sentence, `cores`, `secs` and `windows` among them. A bare "2" on the System Monitor line therefore comes
+from the pack's sentence, not from a missing key. This one is a content fix across 96 packs and needs
+native review; no key added anywhere will fix it.
+
+Plural project's starting counts: 14 families, 7 bands, 98 keys per pack, 2,743 reachable cells over 13
+families.
+
+One route is already refused: aliasing `plf_<family>_<band>` to its `pl_` equivalent was tried on real
+packs and produces a doubled noun in 83 locales - de "Kern Kerne", ru "ядро ядер", sr "jezgara jezgara" -
+because those sentences already carry the noun, so the phrase is substituted into a slot that has one.
+The alias reads as the cheap fix and is not one.
