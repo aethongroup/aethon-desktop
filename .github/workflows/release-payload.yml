@@ -288,11 +288,13 @@ jobs:
         if: env.WEBDIR != ''
         run: |
           rc=0
-          bash tools/release/payload-freshness.sh --product "$PRODUCT" --site "$SITE" --tree "$WEBDIR" || rc=$?
+          AHEAD=""
+          [ -n "$(jq -r --arg p "$PRODUCT" '.[$p].web.from.repo // empty' tools/release/products.json)" ] && AHEAD="--pack-ahead"
+          bash tools/release/payload-freshness.sh --product "$PRODUCT" --site "$SITE" --tree "$WEBDIR" $AHEAD || rc=$?
           case "$rc" in
             0) ;;
             1) echo "::error::refusing to pack: what this tree would pack is not what the site serves (above, both hashes)"; exit 1 ;;
-            3) echo "::warning::NOT MEASURED: the deployment could not be read, so this payload is not checked against it (reason above). Publishing unmeasured." ;;
+            3) echo "::warning::NOT MEASURED: this payload is not checked against the live site (reason above). Publishing unmeasured, and the reason goes into the manifest so it can be read later."; echo "FRESHNESS=unmeasured" >> "$GITHUB_ENV" ;;
             *) echo "::error::payload-freshness.sh exited $rc, which is not one of its three endings"; exit 1 ;;
           esac
 
@@ -303,7 +305,8 @@ jobs:
           node tools/release/make-payload.mjs --product "$PRODUCT" --web "$WEBDIR" --desktop "$DESKDIR" \
             --version "${{ inputs.version }}" --tag "${{ inputs.tag }}" --out dist/payload \
             ${PAGE_COMMIT:+--page-commit "$PAGE_COMMIT"} ${PAGE_DIGEST:+--page-digest "$PAGE_DIGEST"}
-          jq --arg site "$SITE_BUILD_AT_PACK" --arg url "$SITE" '. + {site_build_at_pack: $site, site_url_at_pack: $url}' \
+          jq --arg site "$SITE_BUILD_AT_PACK" --arg url "$SITE" --arg fresh "${FRESHNESS:-measured}" \
+             '. + {site_build_at_pack: $site, site_url_at_pack: $url, freshness_at_pack: $fresh}' \
             "dist/payload/$MANIFEST" > /tmp/manifest.json
           mv /tmp/manifest.json "dist/payload/$MANIFEST"
           jq '{payload_tag, version, web_build, site_build_at_pack, assets: (.assets|map_values(.name))}' "dist/payload/$MANIFEST"

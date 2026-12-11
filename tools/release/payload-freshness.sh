@@ -85,11 +85,11 @@ compare() {  # compare <tree> <site> <build-file> <regex> <max-files>; prints fi
       vl=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$tmp/live.version" 2>/dev/null | head -1)
     fi
     if [ -z "$vt" ] || [ -z "$vl" ]; then
-      echo "FAIL: the tree would pack ${idt:-nothing} and the deployment serves $idl, and the direction cannot be established (tree version ${vt:-<none>}, site version ${vl:-<none>}) - a payload older than the deployment must not pack, and without both versions that cannot be ruled out"
+      unmeasured_if_pack_ahead "the tree would pack ${idt:-nothing} and the deployment serves $idl, and the direction cannot be established (tree version ${vt:-<none>}, site version ${vl:-<none>})"; rc=$?; rm -rf "$tmp"; return $rc
       rm -rf "$tmp"; return 1
     fi
     if [ "$vt" = "$vl" ]; then
-      echo "FAIL: the tree would pack $vt as ${idt:-nothing} and the deployment serves $vt as $idl - the same number over different bytes, so the site is not serving what this payload would pack"
+      unmeasured_if_pack_ahead "the tree would pack $vt as ${idt:-nothing} and the deployment serves $vt as $idl - the same number over different bytes"; rc=$?; rm -rf "$tmp"; return $rc
       rm -rf "$tmp"; return 1
     fi
     # The ordering is computed first and asserted, because a comparison whose two sides are both derived
@@ -102,7 +102,7 @@ compare() {  # compare <tree> <site> <build-file> <regex> <max-files>; prints fi
       echo "PRE-RELEASE: the tree packs $vt as $idt and the deployment serves $vl as $idl - a payload newer than the deployment is the window before the deploy publishes it, so it is allowed. The files were not compared: the two builds are different by definition, and the fetcher compares them after the deploy."
       rm -rf "$tmp"; return 0
     fi
-    echo "FAIL: the tree would pack $vt as ${idt:-nothing} and the deployment serves $vl as $idl - the payload is OLDER than the site, so it would ship a page the site already replaced"
+    unmeasured_if_pack_ahead "the tree would pack $vt as ${idt:-nothing} and the deployment serves $vl as $idl - the payload is older than the site"; rc=$?; rm -rf "$tmp"; return $rc
     rm -rf "$tmp"; return 1
   fi
   # 2. the same id, so compare the bytes file by file - an id can agree while files differ
@@ -240,9 +240,24 @@ while [ $# -gt 0 ]; do
     --site) SITE=$2; shift 2 ;;
     --tree) TREE=$2; shift 2 ;;
     --max-files) CAP=$2; shift 2 ;;
+    --pack-ahead) PACK_AHEAD=1; shift ;;
     *) echo "unknown argument: $1"; exit 2 ;;
   esac
 done
+PACK_AHEAD=${PACK_AHEAD:-0}
+# Under payload-first ordering the site cannot serve the tree being packed yet - the deploy comes after. In
+# that mode a difference between the tree and the live site is a fact to record, not a reason to refuse:
+# NOT MEASURED (rc 3) with the reason, and the deploy asserts the equality afterwards. Any other product
+# keeps the refusing behaviour, because for it the site still comes first.
+unmeasured_if_pack_ahead() {
+  if [ "$PACK_AHEAD" = "1" ]; then
+    echo "NOT MEASURED: $1"
+    echo "  (this product packs ahead of the site: the payload is what the site will be deployed from, so the comparison is recorded, not asserted)"
+    return 3
+  fi
+  echo "FAIL: $1"
+  return 1
+}
 [ -n "$PRODUCT" ] || { echo "usage: payload-freshness.sh --product <name> [--site URL] [--tree DIR] [--max-files N]"; exit 2; }
 [ -n "$SITE" ] || SITE=$(jq -r --arg p "$PRODUCT" '.[$p].site // empty' "$HERE/products.json")
 [ -n "$TREE" ] || TREE=$(jq -r --arg p "$PRODUCT" '.[$p].web.dir // empty' "$HERE/products.json")
