@@ -12,6 +12,7 @@ is the shape that silently kills a workflow. An upload step that forgot its rete
 printed as a warning: it wastes storage rather than breaking anything, and this lint is not
 allowed to become the reason somebody switches it off.
 """
+import os
 import re
 import subprocess
 import sys
@@ -105,6 +106,27 @@ def self_test():
     problems = []
     if not joined_fatal:
         problems.append("a job name joined onto the jobs: line was not caught")
+    # The cross-reference rule, both directions, in a tree written here: a token naming a job that exists passes,
+    # the same token naming a job that does not fails. Without the second case the rule could be satisfied by
+    # flagging every <workflow>:<job> token.
+    import tempfile as _tf
+    cwd = os.getcwd()
+    try:
+        with _tf.TemporaryDirectory() as td:
+            os.makedirs(os.path.join(td, ".github/workflows"), exist_ok=True)
+            os.makedirs(os.path.join(td, "tools"), exist_ok=True)
+            open(os.path.join(td, ".github/workflows/w.yml"), "w").write(
+                "name: w\non: workflow_dispatch\njobs:\n  build:\n    runs-on: ubuntu-latest\n"
+                "    steps:\n      - run: echo hi\n")
+            open(os.path.join(td, "tools/note.txt"), "w").write("w.yml:build is fine\n")
+            os.chdir(td)
+            if referenced_jobs():
+                problems.append("a <workflow>:<job> token that resolves was reported")
+            open(os.path.join(td, "tools/note.txt"), "w").write("w.yml:gone is not fine\n")
+            if not referenced_jobs():
+                problems.append("a <workflow>:<job> token naming a job the file does not define was not caught")
+    finally:
+        os.chdir(cwd)
     if split_fatal or split_warn:
         problems.append(f"the same file with the newline intact was flagged: {split_fatal + split_warn}")
     if ok_fatal or ok_warn:
@@ -120,8 +142,9 @@ def self_test():
         for p in problems:
             print("  " + p)
         return 1
-    print("self-test: clean file passes, planted top-level key is caught, missing retention warns, and a job "
-          "name joined onto the jobs: line is caught while the same file split across two lines passes")
+    print("self-test: clean file passes, planted top-level key is caught, missing retention warns, a job name "
+          "joined onto the jobs: line is caught while the same file split across two lines passes, and a "
+          "<workflow>:<job> reference is caught only when the job is gone")
     return 0
 
 
@@ -156,6 +179,42 @@ def prove():
     return 0
 
 
+# A job id is part of a caller's contract. Renaming one in a shared workflow breaks anything that names it -
+# `needs:`, a baseline entry, a script that reads a run's job names - and the break reads as a pipeline defect
+# rather than as a rename. On 11 December the LUCID lane had a cut building across three legs while `legs` became
+# `dispatch-legs`; it survived only because the dispatch lived inside that job.
+REFERENCE = re.compile(r'([A-Za-z0-9_.\-]+\.ya?ml):([A-Za-z][A-Za-z0-9_\-]*)')
+
+
+def referenced_jobs():
+    """[(file, workflow, job)] for every <workflow>:<job> token whose job that workflow does not define."""
+    defined = {}
+    for p in sorted(WF.glob("*.yml")) + sorted(WF.glob("*.yaml")):
+        try:
+            doc = parse(p.read_text(encoding="utf-8"))
+        except (yaml.YAMLError, OSError):
+            continue
+        if isinstance(doc, dict):
+            defined[p.name] = set((doc.get("jobs") or {}))
+    out = []
+    roots = [Path("tools"), Path("gate-common"), WF]
+    files = [Path("README.md")]
+    for r in roots:
+        if r.exists():
+            files += [p for p in r.rglob("*") if p.is_file()
+                      and p.suffix in (".sh", ".py", ".mjs", ".txt", ".md", ".json", ".yml", ".yaml")]
+    for p in files:
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for m in REFERENCE.finditer(text):
+            wf, job = m.group(1), m.group(2)
+            if wf in defined and job not in defined[wf]:
+                out.append((str(p), wf, job))
+    return out
+
+
 def main():
     if "--self-test" in sys.argv:
         return self_test()
@@ -169,11 +228,16 @@ def main():
         warnings += w
     for w in warnings:
         print("warning: " + w)
+    for path, wf, job in referenced_jobs():
+        fatal.append(findings.format_finding(
+            path, None, "names %s:%s, and %s does not define a job called %s. A job id is part of a caller's "
+            "contract: rename it here in the same commit, or do not rename it" % (wf, job, wf, job)))
     for f in fatal:
         print(f)
     if fatal:
-        print('FAIL: %d workflow file(s) would be rejected by GitHub as written, or carry a key the schema '
-              'does not have - each line above names the file, the line and the reason' % len(fatal))
+        print('FAIL: %d problem(s) - a workflow GitHub would reject as written, a key the schema does not have, '
+              'or a <workflow>:<job> reference to a job that file does not define. Each line above names the file '
+              'and the reason' % len(fatal))
     print(f"workflow-shape: {len(files)} files, {len(fatal)} fatal, {len(warnings)} warnings")
     return 1 if fatal else 0
 

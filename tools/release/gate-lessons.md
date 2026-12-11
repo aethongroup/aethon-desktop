@@ -1046,3 +1046,17 @@ and the check stayed green. That green was indistinguishable from the check work
 The fix is mechanical and cheap: after planting the fault, read it back - grep for the line, print the count - and
 only then run the check. If the plant is not there, the result says nothing about the check in either direction.
 The same rule covers a plant that applies somewhere the rule does not look.
+
+## A job id is part of a caller's contract
+
+Renaming a job in a shared workflow is not an internal detail. Anything that names it breaks: `needs:` in another
+job of the same file, a `<workflow>:<job>` row in a baseline, a script that reads a run's job names, a dispatch
+payload. On 11 December the LUCID lane had a cut building across three legs while `legs` became `dispatch-legs`,
+and it survived only because the dispatch step lived inside that job. Had it moved, a run mid-build would have
+failed on a name nobody recognised, and it would have read as a pipeline defect rather than a rename.
+
+So before renaming: grep for the old id, and change every reference in the same commit or leave the rename for
+another day. `lint-workflow-shape.py` now fails on a `<workflow>:<job>` token whose job that workflow does not
+define, which catches both the half-done rename and the plain typo. Its self-test carries the two directions - a
+token that resolves passes, the same token with the job removed fails - because a rule that flags every such token
+would pass a fixture that only ever sees the failing one.
