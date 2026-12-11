@@ -1,9 +1,14 @@
-# IDENT in Arabic: same three screens as the English walk, tapped by the labels the device shows.
+# IDENT in Arabic: the discovery pass printed the whole home in Arabic, and its nav reads سير العمل / يجري /
+# الموافقات / مزامنة / نسخ احتياطي. Same three frames as the English walk, and the graph editor is left out
+# for the same reason.
 shot ident-ar-01|سير العمل الخاص بك|الصفحة الرئيسية في IDENT: سير العمل والتشغيل والموافقات على الجهاز
 tap إنشاء سير عمل مبدئي
 sleep 6
 ensure
 shot ident-ar-02|سير العمل|سير العمل اللي التطبيق عمله، على صفه، بعدد خطواته
-tap تحرير
+tap تشغيل
+sleep 10
+ensure
+tapexact يجري
 sleep 4
-shot ident-ar-03|سير العمل|خطوات سير العمل على اللوحة، مفتوحة للتعديل
+shot ident-ar-03|اكتمل|تشغيل سير العمل ونتيجته، من التطبيق نفسه

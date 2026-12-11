@@ -1,11 +1,15 @@
-# IDENT 2.2.31 opens on a local-first home. Run 22 kept the home and then photographed the phone's launcher:
-# after the create tap the app was gone, so the next shot was not the app at all. `ensure` brings it back, and
-# the canvas is reached by Edit.
+# IDENT 2.2.31 opens on a local-first home: Workflows, Runs, Approvals, Sync, Backup, and "Local data ready.
+# Server sync is optional." Three frames that show the product doing its job, and deliberately not the graph
+# editor: a store listing is read in three seconds, and a JSON graph says "developer tool" before a word is
+# read. What replaces it is a run of the workflow the app built itself.
 shot ident-01|Your workflows|IDENT's home: workflows, runs and approvals, all on the device
 tap Create a starter workflow
 sleep 6
 ensure
 shot ident-02|My first workflow|The workflow the app built, on its own row, with its step count
-tap Edit
+tap Run
+sleep 10
+ensure
+tapexact Runs
 sleep 4
-shot ident-03|trigger|The workflow's steps on the canvas, opened for editing
+shot ident-03|Completed|A workflow run and its result, from the app itself
