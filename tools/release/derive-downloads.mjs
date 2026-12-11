@@ -507,13 +507,14 @@ if (token) headers.authorization = 'Bearer ' + token;
 // A 403 from the releases API used to end the run with one number and no reason. On 2026-12-11 that
 // killed the publisher's decide job before it generated anything, so the feed kept its old content and
 // served a sha256 for a file that no longer existed - a dead publisher does not fail loudly, it goes
-// quiet and keeps lying. A refusal now carries the rate-limit headers and the body, and the two that can
-// be waited out (secondary rate limit, 429, 5xx) are retried with backoff before anything is reported.
+// quiet and keeps lying. A refusal now carries the rate-limit headers and the body, and the refusals that
+// can be waited out (a quota that resets within a minute, 429, 5xx) are retried with backoff before
+// anything is reported. A spent hourly quota is not one of them: see the exit below.
 // That is not a softening: the run still fails, it just fails with the cause in the log instead of a
 // number that could be a permission, a limit or a proxy.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// Which refusal is this? A 403 with the quota spent is the rate limit and waiting fixes it; a 403 with
-// quota left is a permission and waiting never will. Before 2026-12-11 both arrived as "answered 403",
+// Which refusal is this? A 403 with the quota spent is the rate limit, and the reset time says when it
+// comes back; a 403 with quota left is a permission and no amount of waiting changes it. Before 2026-12-11 both arrived as "answered 403",
 // which is why a publisher that died before generating anything left the feed serving a hash for a file
 // that no longer existed: the log could not tell anyone what to do about it.
 //
@@ -528,7 +529,15 @@ function classifyRefusal(status, getHeader) {
   const retryAfter = getHeader('retry-after');
   if (status === 401) return 'bad credentials: the token was rejected, so this is not about the repository or the quota';
   if (status === 403) {
-    if (remaining === '0') return 'the rate limit: x-ratelimit-remaining=0, so the quota is spent and waiting is the fix';
+    if (remaining === '0') {
+      // On 2026-12-11 this said "waiting is the fix" while the loop waited fourteen seconds against a
+      // quota that resets in tens of minutes. The reset time is in the same headers, so say it.
+      const reset = Number(getHeader('x-ratelimit-reset'));
+      const when = Number.isFinite(reset) && reset > 0
+        ? `, and it resets at ${new Date(reset * 1000).toISOString()}`
+        : ', and the response named no reset time';
+      return `the rate limit: x-ratelimit-remaining=0, so the quota is spent${when}`;
+    }
     if (remaining === null || remaining === undefined) return 'a permission: 403 with no rate-limit headers, so the token cannot do this at all';
     return `a permission: 403 with x-ratelimit-remaining=${remaining}, so the quota is not the reason`;
   }
@@ -557,6 +566,20 @@ async function feed(repo) {
         + `; x-ratelimit-reset=${reset === null ? 'none' : reset}`
         + `; retry-after=${retryAfter === null ? 'none' : retryAfter}`
         + `; body=${body}`;
+      // A spent quota is not retried out. If the reset is more than a minute away, nothing this run can
+      // do will change the answer, so three requests that cannot succeed are three requests wasted and
+      // the red that follows reads like a route problem rather than a budget. Say what could not be read
+      // and exit 3, which is could-not-measure, not a verdict about the releases.
+      if (res.status === 403 && remaining === '0') {
+        const resetAt = reset === null ? NaN : Number(reset);
+        const seconds = Number.isFinite(resetAt) ? Math.max(0, resetAt - Math.floor(Date.now() / 1000)) : null;
+        if (seconds === null || seconds > 60) {
+          console.log(`COULD-NOT-RUN: the release feed for ${repo} could not be read because the account's API quota is spent`
+            + (seconds === null ? ' and the response named no reset time' : ` and it resets at ${new Date(resetAt * 1000).toISOString()} (${seconds}s away)`)
+            + `. Nothing was generated and nothing was said about the releases: ${why}`);
+          process.exit(3);
+        }
+      }
       const waitable = res.status === 429 || res.status === 403 || res.status >= 500;
       if (!waitable || attempt === 4) break;
       const pause = retryAfter ? Number(retryAfter) * 1000 : Math.min(30000, 2000 * Math.pow(2, attempt - 1));
