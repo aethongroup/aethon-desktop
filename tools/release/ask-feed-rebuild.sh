@@ -42,7 +42,14 @@ if ! timeout "${FEED_REBUILD_WAIT_SECONDS:-1500}" gh run watch "$run_id" --repo 
   # Which failure it is, said in the red. A rebuild that finished red and a rebuild that never finished are
   # different problems with different fixes, and a message that says "did not finish within N" about a run
   # that concluded in two minutes sends the reader to the wrong one. It happened on 1.12.20 at 11:20:59Z.
-  state=$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\\(.status)/\\(.conclusion // \"none\")"' 2>/dev/null || echo "unknown/unknown")
+  # The read keeps its stderr: a run that cannot be read is a third state, and "unknown/unknown" with no
+  # reason reads like a status the API gave us rather than like a read that failed.
+  if state=$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\\(.status)/\\(.conclusion // \"none\")"' 2>"$RUNNER_TEMP/run-view.err"); then
+    :
+  else
+    echo "  (the run could not be read: $(head -1 "$RUNNER_TEMP/run-view.err" 2>/dev/null || echo 'no stderr'))"
+    state="unknown/unknown"
+  fi
   case "$state" in
     completed/failure|completed/cancelled|completed/timed_out|completed/*)
       echo "FAIL: the feed rebuild run $run_url finished $state, so the routes still answer the last deploy."
