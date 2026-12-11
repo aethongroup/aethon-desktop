@@ -141,9 +141,12 @@ jobs:
           fi
           echo "the run this dispatch created is $id"
           if ! gh run watch "$id" --repo "$GITHUB_REPOSITORY" --interval 15 --exit-status; then
-            echo "FAIL: the publisher this run asked for failed - run $id"
-            gh run view "$id" --repo "$GITHUB_REPOSITORY" --log-failed 2>/dev/null | tail -40 || true
-            exit 1
+            # Since the deploy became a job behind the `edge-deploy` concurrency group, a run whose deploy
+            # is still waiting when a newer run queues is cancelled by the queue, not failed. The question
+            # is whether a newer generation published, and the edge answers it.
+            echo "the publisher run did not end green; asking whether a newer generation replaced it in the deploy queue"
+            gh run view "$id" --repo "$GITHUB_REPOSITORY" --log-failed 2>/dev/null | tail -20 || true
+            node tools/release/page-run-verdict.mjs "$id" || exit 1
           fi
           echo "the publisher run $id succeeded, so the feed this run asked for was published"
 

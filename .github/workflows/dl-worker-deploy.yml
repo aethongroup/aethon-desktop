@@ -220,7 +220,10 @@ jobs:
             s=$(gh run view "$id" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"')
             case "$s" in
               completed/success) break;;
-              completed/*) echo "FAIL: the page and feed regeneration did not succeed ($s)"; exit 1;;
+              completed/*)
+                echo "the page and feed regeneration did not end green ($s); asking whether a newer generation replaced it in the deploy queue"
+                node tools/release/page-run-verdict.mjs "$id" || exit 1
+                break;;
             esac
             sleep 15
           done

@@ -455,6 +455,8 @@ jobs:
             echo "deployed=yes" >> "$GITHUB_OUTPUT"
             echo "this generation is handed to the deploy job, which the edge-deploy concurrency group serialises:"
             echo "one deploy runs, one waits, and a newly queued deploy replaces the waiting one"
+            echo "if this run's deploy job ends cancelled, a newer run replaced it in that queue and nothing failed:"
+            echo "the generation that published is named in the deploy job summary of the run that deployed"
           fi
 
       - name: What the edge serves when this run did not deploy
@@ -655,6 +657,24 @@ jobs:
           LOC=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/dl/cortex/android")
           echo "/dl/cortex/android -> $LOC"
           case "$LOC" in 302\ https://aethon-dl.aethongroup.workers.dev/gh/*) ;; *) echo "FAIL: /dl/cortex/android did not redirect to a download link of ours"; exit 1;; esac
+
+      - name: Which generation published
+        run: |
+          set -euo pipefail
+          # A run replaced in the queue ends cancelled and its deploy job has no log at all, so the run
+          # that did publish has to say so plainly enough that the cancelled one is unambiguous to whoever
+          # reads the list next: this is the generation the edge serves, from this run.
+          live=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null \
+            | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+          echo "PUBLISHED GENERATION ${live:-unreadable} from run ${GITHUB_RUN_ID} at $(date -u +%FT%TZ)"
+          {
+            echo "### Published"
+            echo ""
+            echo "The edge serves generation \`${live:-unreadable}\`, deployed by run ${GITHUB_RUN_ID}."
+            echo ""
+            echo "A run whose deploy job shows **cancelled** was replaced in the \`edge-deploy\` queue by a"
+            echo "newer run: nothing failed, and the generation that published is named above."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: What is now published
         run: |
