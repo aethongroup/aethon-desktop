@@ -318,6 +318,7 @@ const DICT = {
     you: 'You', saved: 'Saved', deleted: 'Deleted', rename: 'Rename', del: 'Delete',
     pin: 'Pin', unpin: 'Unpin', folder: 'Folder', moveTo: 'Move to',
     noFolder: 'No folder', exportChat: 'Export chat', micDenied: 'Microphone permission needed',
+    newFolder: 'New folder', folderName: 'Folder name', deleteFolder: 'Delete folder', undo: 'Undo', save: 'Save',
     voiceUnsupported: 'Voice is not supported in this browser. Try Chrome.',
     listening: 'Listening…', speaking: 'Speaking…', waitReply: 'Thinking…'
   }
@@ -731,6 +732,61 @@ function relDay(n) {
    follows the interface language. A chip the person named carries their word and is painted as
    written. The invariant that keeps the two apart: a rename writes name and deletes seed. */
 function folderLabel(f) { return (f && f.seed) ? t(f.seed) : ((f && f.name) || ''); }
+/* A toast that carries an action. Deletion of a folder is undone here rather than behind a confirm dialog:
+   a folder is one tap to recreate, so the confirmation belongs after the fact, where the person still has
+   the thing in front of them. Eight seconds is long enough to notice, short enough not to linger. */
+function toastAction(msg, label, fn, ms) {
+  const box = $('#toasts');
+  const n = el('div', 'toast toast-act');
+  n.appendChild(el('span', '', esc(msg)));
+  const b = el('button', 'toast-btn', esc(label));
+  b.onclick = () => { try { fn(); } finally { n.remove(); } };
+  n.appendChild(b);
+  box.appendChild(n);
+  setTimeout(() => { n.style.opacity = '0'; n.style.transition = 'opacity .3s'; setTimeout(() => n.remove(), 320); }, ms || 8000);
+}
+
+/* Creating a folder: one field, one button. A folder holds chats that already exist, so there is nothing
+   else to ask for here. */
+function openFolderSheet() {
+  const sheet = el('div', 'sheet');
+  sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2>${esc(t('newFolder'))}</h2><button class="icon-btn" data-x aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <label class="row"><span>${esc(t('folderName'))}</span><input id="folderName" type="text" maxlength="40" autocomplete="off"></label>
+    <div class="row"><button class="ghost-btn" id="folderSave">${esc(t('save'))}</button></div></div>`;
+  const input = sheet.querySelector('#folderName');
+  const close = () => sheet.remove();
+  const commit = () => {
+    const name = (input.value || '').trim().slice(0, 40);
+    if (!name) { input.focus(); return; }
+    S.folders.push({ id: uid(), name });
+    save(); renderAll(); close();
+  };
+  sheet.querySelector('#folderSave').onclick = commit;
+  input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } };
+  sheet.querySelector('[data-x]').onclick = close;
+  sheet.onclick = (e) => { if (e.target === sheet) close(); };
+  document.body.appendChild(sheet);
+  setTimeout(() => input.focus(), 30);
+}
+
+/* Deleting a folder never deletes a chat: its chats go to All, and the whole thing comes back on Undo -
+   the folder, its name, and which chats were in it. */
+function deleteFolder(f) {
+  const idx = S.folders.findIndex(x => x.id === f.id);
+  if (idx < 0) return;
+  const snapshot = Object.assign({}, f);
+  const moved = S.chats.filter(c => c.folder === f.id).map(c => c.id);
+  const label = folderLabel(f);
+  S.folders.splice(idx, 1);
+  moved.forEach(id => { const c = S.chats.find(x => x.id === id); if (c) c.folder = null; });
+  if (filterFolder === f.id) filterFolder = null;
+  save(); renderAll();
+  toastAction(trText(t('deleteFolder')) + ' · ' + label, trText(t('undo')), () => {
+    S.folders.splice(Math.min(idx, S.folders.length), 0, snapshot);
+    moved.forEach(id => { const c = S.chats.find(x => x.id === id); if (c) c.folder = snapshot.id; });
+    save(); renderAll();
+  });
+}
 function renderChats() {
   const q = ($('#chatSearch').value || '').trim().toLowerCase();
   const list = $('#chatList'); list.innerHTML = '';
@@ -739,6 +795,12 @@ function renderChats() {
   for (const f of S.folders) {
     folders.appendChild(Object.assign(el('button', 'folder-chip' + (filterFolder === f.id ? ' on' : ''), esc(trText(folderLabel(f)))), { onclick: () => { filterFolder = filterFolder === f.id ? null : f.id; renderChats(); } }));
   }
+  /* The add control sits at the end of the row, as a chip, so it is found by the same look that finds the
+     folders. No long-press: a hidden gesture is a feature nobody finds. */
+  folders.appendChild(Object.assign(el('button', 'folder-chip folder-add', '+'), {
+    title: t('newFolder'), 'aria-label': t('newFolder'),
+    onclick: () => openFolderSheet()
+  }));
 
   let chats = S.chats.slice();
   if (filterFolder) chats = chats.filter(c => c.folder === filterFolder);
@@ -1590,7 +1652,7 @@ function openChatMenu(id) {
   ];
   const sheet = el('div', 'sheet');
   sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2>${esc(c.title)}</h2><button class="icon-btn" data-x aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="model-list"></div>
-    <p class="hint">${trText(t('moveTo'))}: ${['<button class="folder-chip" data-f="">' + trText(t('noFolder')) + '</button>'].concat(S.folders.map(f => `<button class="folder-chip${c.folder === f.id ? ' on' : ''}" data-f="${f.id}">${esc(trText(folderLabel(f)))}</button>`)).join(' ')}</p></div>`;
+    <p class="hint">${trText(t('moveTo'))}: ${['<button class="folder-chip" data-f="">' + trText(t('noFolder')) + '</button>'].concat(S.folders.map(f => `<span class="folder-edit"><button class="folder-chip${c.folder === f.id ? ' on' : ''}" data-f="${f.id}">${esc(trText(folderLabel(f)))}</button><button class="icon-btn xs" data-rn="${f.id}" title="${esc(t('rename'))}" aria-label="${esc(t('rename'))}">✎</button><button class="icon-btn xs" data-df="${f.id}" title="${esc(t('deleteFolder'))}" aria-label="${esc(t('deleteFolder'))}">✕</button></span>`)).join(' ')}</p></div>`;
   const list = sheet.querySelector('.model-list');
   items.forEach(([label, fn, danger]) => {
     const b = el('button', 'model-row', `<span class="m-t"><b style="${danger ? 'color:var(--danger)' : ''}">${esc(label)}</b></span>`);
@@ -1600,6 +1662,20 @@ function openChatMenu(id) {
   sheet.querySelector('[data-x]').onclick = () => sheet.remove();
   sheet.onclick = (e) => { if (e.target === sheet) sheet.remove(); };
   sheet.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { c.folder = b.dataset.f || null; save(); renderAll(); sheet.remove(); });
+  /* Renaming keeps the chip's id, so every chat already in it stays in it. A seeded chip loses its seed
+     the moment it is renamed: from then on the word is the person's, not the pack's. */
+  sheet.querySelectorAll('[data-rn]').forEach(b => b.onclick = () => {
+    const f = S.folders.find(x => x.id === b.dataset.rn); if (!f) return;
+    const v = prompt(t('rename'), folderLabel(f));
+    if (v === null) return;
+    const name = v.trim().slice(0, 40);
+    if (!name) return;
+    f.name = name; delete f.seed; save(); renderAll(); sheet.remove();
+  });
+  sheet.querySelectorAll('[data-df]').forEach(b => b.onclick = () => {
+    const f = S.folders.find(x => x.id === b.dataset.df); if (!f) return;
+    sheet.remove(); deleteFolder(f);
+  });
   document.body.appendChild(sheet);
 }
 
