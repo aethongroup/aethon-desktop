@@ -48,31 +48,11 @@ jobs:
       - name: Install, open, and photograph the screen between two scrolls
         uses: ./.github/actions/android-emu
         with:
-          script: |
-            set -uo pipefail
-            mkdir -p ev
-            adb install -r nur.apk || { echo "COULD-NOT-RUN: the APK would not install, so nothing was opened"; exit 3; }
-            adb shell am start -n com.aethon.nur/.MainActivity >/dev/null 2>&1 || true
-            sleep 8
-            shot() {
-              adb exec-out screencap -p > "ev/$1.png" || echo "NOTE: the screenshot $1 failed"
-              echo "=== $1" >> ev/focus.txt
-              adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | head -2 >> ev/focus.txt \
-                || echo "NOTE: the window manager would not say what was focused" >> ev/focus.txt
-              echo "text nodes on the screen, as the gate counts them:" >> ev/focus.txt
-              adb shell uiautomator dump /sdcard/w.xml >/dev/null 2>&1 \
-                && adb shell cat /sdcard/w.xml 2>/dev/null | grep -o 'text="[^"]*"' | grep -vc 'text=""' >> ev/focus.txt \
-                || echo "  (the dump could not be read)" >> ev/focus.txt
-            }
-            shot 00-home
-            # One swipe up the screen, the way a person scrolls: from two thirds down to one third.
-            adb shell input swipe 540 1500 540 700 250 || echo "NOTE: the first swipe did not register"
-            sleep 3
-            shot 01-after-one-scroll
-            adb shell input swipe 540 1500 540 700 250 || echo "NOTE: the second swipe did not register"
-            sleep 3
-            shot 02-after-two-scrolls
-            ls -l ev
+          # One line, because reactivecircus runs each line of a script: block as its own sh -c, so a
+          # function defined across lines never becomes a function - the first attempt died with
+          # "Syntax error: end of file unexpected" before the app was even installed. The work lives in a
+          # file the lane owns, and this line calls it.
+          script: bash nur-android-src/gate/scroll-frames.sh
       - name: Keep the frames and the focus record
         if: always()
         uses: actions/upload-artifact@v4
