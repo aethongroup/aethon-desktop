@@ -117,6 +117,30 @@ STUB
   case_run mac-sidecar-in-parent "$st/rel-pub-empty.json" 0 "goes up with them" \
     "$st/mac-shape/dist/CORTEX-macOS-arm64.dmg" "$st/mac-shape/CORTEX-5.87.1-mac.sha256"
 
+  # 10. a sidecar that carries prose beside its checksums: CORTEX's mac file also records a
+  #     "bundle <hash>  CORTEX.app (arm64)" line for the app inside the dmg. Reading its second field as
+  #     a file name made the gate refuse both dmgs for naming a file called 5a2882b3...
+  mkdir -p "$st/mac-prose/dist"
+  printf 'B' > "$st/mac-prose/dist/CORTEX-macOS-arm64.dmg"
+  {
+    echo "# CORTEX 5.87.1 for macOS"
+    echo "# bundle = the .app inside it"
+    printf '%s  CORTEX-macOS-arm64.dmg\n' "$newbin"
+    echo "bundle 5a2882b3eaa5ee773722ff9beb0f905d7fae6c10502eb2003f84fc71f7fd2f67  CORTEX.app (arm64)"
+  } > "$st/mac-prose/CORTEX-5.87.1-mac.sha256"
+  case_run mac-sidecar-with-prose "$st/rel-pub-empty.json" 0 "goes up with them" \
+    "$st/mac-prose/dist/CORTEX-macOS-arm64.dmg" "$st/mac-prose/CORTEX-5.87.1-mac.sha256"
+  if grep -q 'CORTEX-macOS-arm64.dmg' "$st/mac-sidecar-with-prose/uploads" 2>/dev/null; then
+    echo "PASS self-test: the prose case uploaded the dmg too"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL mac-sidecar-with-prose: exited 0 without uploading the file it verified"
+  fi
+
+  # 11. a sidecar made only of prose describes nothing, and must not pass by skipping every line
+  printf 'bundle %s  CORTEX.app (arm64)\n' "$newbin" > "$st/mac-prose/only-prose.sha256"
+  case_run sidecar-only-prose "$st/rel-pub-empty.json" 1 "carries no checksum line" \
+    "$st/mac-prose/only-prose.sha256"
+
   # A gate that only ever refuses is indistinguishable from a gate that cannot allow anything. Exit 0
   # is not enough: this asserts the positive case actually uploaded the file it verified, read back from
   # the stub's own record of the gh calls. An exit code says the gate was satisfied; the upload says it
@@ -186,14 +210,23 @@ for f in "$@"; do
   case "$name" in
     *.sha256|SHA256SUMS|SHA256SUMS.txt)
       derived=ok
+      seen=0
       while read -r h n; do
         # A sidecar may carry a header line. The Windows one opens with "# built on <image> at commit <sha>"
         # so the machine travels with the file; a reader that took its first word for a hash looked for an
         # asset called "on" and refused EON's 1.12.16 Windows installer for describing nothing.
         case "${h:-}" in '#'*|'') continue ;; esac
         [ -n "${h:-}" ] || continue
+        # Only a line whose first field is a sha256 can be a checksum. CORTEX's mac sidecar also records
+        # a "bundle <hash>  CORTEX.app (arm64)" line for the app inside the dmg, and this reader took its
+        # second field for a file name - so the gate refused both dmgs for naming a file called
+        # 5a2882b3... (2026-12-11, the third refusal in that publish step in one night, each one real and
+        # each one behind the last). Prose in a sidecar is allowed; it is simply not a checksum.
+        case "${h:-}" in *[!0-9a-fA-F]*) continue ;; esac
+        [ ${#h} -eq 64 ] || continue
         [ -n "${n:-}" ] || continue
         n=${n#\*}
+        seen=$((seen + 1))
         # What the sidecar must agree with depends on the state of the release, and there are three
         # states, not two - each asking a different question:
         #   a draft                  - the pair goes up together, so the truth is the file in this same
@@ -249,6 +282,10 @@ for f in "$@"; do
           exit 1
         fi
       done < "$f"
+      # A sidecar with no checksum line in it checksums nothing, and passing it silently is the same
+      # defect in the other direction: a reader that skips everything it does not understand reports a
+      # pass about nothing at all.
+      [ "$seen" -gt 0 ] || { echo "FAIL [publish-asset]: $name carries no checksum line, so it describes nothing"; exit 1; }
       if [ -z "$there" ]; then
         echo "publish-asset: $name is new on $tag and agrees with every file it names in this upload, so it goes up with them"
       elif [ "$draft" = "false" ]; then
