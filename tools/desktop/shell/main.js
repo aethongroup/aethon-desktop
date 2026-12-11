@@ -183,10 +183,14 @@ function create() {
   // 'ready-to-show' is fired by Chromium after the first paint is ready, which is the gap a splash
   // exists to cover; showing the window first and closing the splash after would leave the blank
   // frame visible between the two.
-  win.once('ready-to-show', () => { dropSplash(); if (!win.isDestroyed()) win.show(); });
+  // Show first, drop second. The other order leaves one frame in which neither window is mapped, and
+  // the capture caught it: run 48760159605 read the sequence splash x9, one blank, then page. Showing
+  // the already-painted window before destroying the splash means the screen goes from the mark to the
+  // page with nothing between them.
+  win.once('ready-to-show', () => { if (!win.isDestroyed()) win.show(); setImmediate(dropSplash); });
   // The cap. A page that never paints still gets a window, because a splash that waits forever is a
   // product that never opens.
-  const cap = setTimeout(() => { dropSplash(); if (!win.isDestroyed() && !win.isVisible()) win.show(); }, SPLASH_CAP_MS);
+  const cap = setTimeout(() => { if (!win.isDestroyed() && !win.isVisible()) win.show(); setImmediate(dropSplash); }, SPLASH_CAP_MS);
   win.on('closed', () => { clearTimeout(cap); dropSplash(); });
   win.on('maximize', () => win.webContents.send('win:state', true));
   win.on('unmaximize', () => win.webContents.send('win:state', false));
