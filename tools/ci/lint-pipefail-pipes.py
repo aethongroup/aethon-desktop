@@ -48,7 +48,12 @@ def scan(paths):
                     # A pipeline whose status is explicitly discarded (`... | head -1 || true`) cannot
                     # fail the step on SIGPIPE, so it is not a defect of this class. A fallback that
                     # *says something* (`|| echo "no match"`) is not safe: it reports a miss on a hit.
-                    if re.search(r'\|\s*(grep\s+-q[^|]*|head[^|]*)\s*\|\|\s*true', line):
+                    # `|| true` may sit after further stages of the same pipeline (`... | head -1 |
+                    # awk ... || true`), which guards the whole chain; what must not happen is a `;`
+                    # ending the statement before it.
+                    m0 = PAT.search(line)
+                    tail = line[m0.start():].split(';')[0] if m0 else ''
+                    if re.search(r'\|\|\s*true', tail):
                         continue
                     out.append((f, i, stripped))
                     continue
