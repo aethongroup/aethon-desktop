@@ -857,5 +857,7 @@
    "refusals": 5
   }
  },
- "note": "refusals and self-test assertions per gate file, from tools/ci/lint-fixture-coverage.py; a ratio that may only improve. Both numbers are counts of text, not proof of coverage: a refusal in a shared helper is counted at the helper, and one assertion can exercise several rules. What this record catches is a change that adds a refusal without adding a case."
+ "note": "refusals and self-test assertions per gate file, from tools/ci/lint-fixture-coverage.py; a ratio that may only improve. Both numbers are counts of text, not proof of coverage: a refusal in a shared helper is counted at the helper, and one assertion can exercise several rules. What this record catches is a change that adds a refusal without adding a case.",
+ "recorded_at": "2026-12-11",
+ "recorded_commit": "cc92d2be2"
 }
