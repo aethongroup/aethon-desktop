@@ -19,9 +19,11 @@
  * A project with no entry in PRODUCTS is refused with 3: an unmapped project has no recorded
  * deploy source, so there is nothing to check the tree against. Add the entry rather than pass.
  */
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // One row per product project. `dir` is the directory that project's deploy publishes, `stamp` is
 // the file inside it that names the version. Every row was read off the product's own repo, not
@@ -171,6 +173,35 @@ function selfTest() {
   eq('an ssh url names the repo', repoNameFromUrl('git@github.com:aethongroup/eon.git') === 'aethongroup/eon');
   eq('a stamp with no identity keys is rejected', (() => { try { parseStamp('{"notes":"x"}', 'f'); return false; } catch { return true; } })());
   eq('a stamp that is not JSON is rejected', (() => { try { parseStamp('<html>', 'f'); return false; } catch { return true; } })());
+
+  // The guard's own path, end to end. Every case above is a helper: compareStamps, repoNameFromUrl,
+  // parseStamp. None of them runs checkDir, so nothing proved that the stamp the guard accepts is the one
+  // written in the tree - a guard that compared two stamps it had assembled itself, or accepted any stamp
+  // at all, would pass all of them. This builds a checkout whose committed stamp is known, gives it an
+  // origin/main that carries it, and reads what the guard says.
+  {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'deploy-guard-'));
+    const repo = path.join(tmp, 'repo');
+    mkdirSync(path.join(repo, 'web', 'public'), { recursive: true });
+    const git = (...a) => spawnSync('git', a, { cwd: repo, encoding: 'utf8' });
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.email', 'self-test@example.invalid');
+    git('config', 'user.name', 'self-test');
+    git('remote', 'add', 'origin', 'git@github.com:aethongroup/eon.git');
+    const stampFile = path.join(repo, 'web', 'public', 'version.json');
+    writeFileSync(stampFile, JSON.stringify({ version: '1.12.16', build: '0.89' }));
+    git('add', '-A');
+    git('commit', '-qm', 'the stamp');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    const runGuard = () => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--project', 'aethon-eon', '--dir', path.join(repo, 'web', 'public')], { encoding: 'utf8' });
+    const ok = runGuard();
+    eq('the guard accepts a tree whose stamp is the one committed, and says which stamp',
+      ok.status === 0 && /PASS aethon-eon/.test(ok.stdout) && ok.stdout.includes('"version":"1.12.16"') && ok.stdout.includes('"build":"0.89"'));
+    writeFileSync(stampFile, JSON.stringify({ version: '1.12.17', build: '0.89' }));
+    const bad = runGuard();
+    eq('a stamp the repo does not commit is refused, naming the key and both values',
+      bad.status === 1 && /version: the tree says 1\.12\.17/.test(bad.stderr) && /the repo at HEAD says 1\.12\.16/.test(bad.stderr));
+  }
 
   let failed = 0;
   for (const [name, ok] of cases) {
