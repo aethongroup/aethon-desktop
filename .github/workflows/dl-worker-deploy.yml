@@ -7,6 +7,18 @@ name: Download router deploy and proof
 # one that worked.
 on:
   workflow_dispatch:
+  # The reconciliation loop, and the guarantee. A dispatch per release is a hope: it is a run in a
+  # concurrency group, so a newer arrival cancels it while it is pending, and it fails when the deploy
+  # fails. Measured on 2026-12-11: between 15:43Z and 22:14Z this workflow ran 19 times and did not
+  # succeed once, and eight releases published in that window were served by the build before them for
+  # hours with nothing red anywhere. A cron run cannot be cancelled by a newer arrival, and if this one
+  # is replaced in the queue the next one is five minutes away.
+  #
+  # It only deploys when the Worker is not already serving what the release feed resolves, so a quiet
+  # run costs one generation and 94 HEADs and changes nothing. The decide job prints both digests, so a
+  # green line is evidence rather than silence.
+  schedule:
+    - cron: '*/5 * * * *'
 # The same group the push deploy uses, so a hand dispatch cannot race a push deploy of the same worker.
 # Two runs deploying one script name and proving routes against each other is how a rollback and a deploy
 # end up interleaved; queued is the right answer, cancelled is not.
@@ -25,7 +37,42 @@ env:
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
   WORKER: aethon-dl
 jobs:
+  decide:
+    # Whether the Worker is serving what the release feed resolves, measured rather than assumed. A
+    # schedule run deploys only when the two disagree; a dispatch always deploys, because a person who
+    # asked for a deploy gets one. Either way the digests are printed.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      differs: ${{ steps.digest.outputs.differs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Is the Worker serving what the release feed resolves
+        id: digest
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          rc=0
+          python3 tools/release/dl-route-digest.py --github-output "$GITHUB_OUTPUT" | tee /tmp/digest.txt || rc=$?
+          # 0 agree, 1 differ, 3 could not be measured. A read that did not answer is never an answer, so
+          # 3 stops here instead of being read as agreement (a green nobody measured) or as a difference
+          # (a deploy on no evidence).
+          case "$rc" in
+            0|1) echo "digest exit $rc" ;;
+            *) echo "FAIL: the loop could not measure the two tables (exit $rc); see the line above for which read failed"; exit 1 ;;
+          esac
+          grep -q '^differs=' "$GITHUB_OUTPUT" || { echo "FAIL: the loop produced no verdict, so the deploy job would have nothing to decide on"; exit 1; }
+
   deploy:
+    needs: decide
+    # A schedule run is the loop: it deploys only when the two tables disagree. Every other trigger is
+    # somebody asking, and asking gets a deploy.
+    if: ${{ github.event_name != 'schedule' || needs.decide.outputs.differs == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
