@@ -91,12 +91,20 @@ const sizeEnv = process.env.AETHON_WINDOW_SIZE || '';
 const sizeMatch = /^(\d{2,5})x(\d{2,5})$/.exec(sizeEnv.trim());
 const winW = sizeMatch ? Math.max(900, Number(sizeMatch[1])) : 1280;
 const winH = sizeMatch ? Math.max(600, Number(sizeMatch[2])) : 800;
-// Window chrome follows the OS. macOS gets the frameless window and our three dots; Windows and
-// Linux get the system's own caption buttons drawn over our bar by titleBarOverlay, because a Mac
-// window on Windows reads as a mistake and because only the native controls bring Snap Layouts and
-// the system menu with them. The bar itself stays ours in both cases.
+// Window chrome, one bar on every platform. The window is frameless everywhere and our own three dots
+// are the controls, so the bar looks and behaves the same on macOS, Windows and Linux and the name sits
+// in the middle of a bar we own.
+//
+// It used to be `frame: isMac`, which gave macOS a native title bar - the OS traffic lights - while this
+// same bar also drew our three dots underneath it. Two sets of controls on one window, on the only
+// platform where it could happen. The comment above the line already said macOS was the frameless window
+// with our dots; the code said otherwise. Now both say the same thing.
+//
+// Windows and Linux keep titleBarOverlay: the system draws its own caption buttons over the right end of
+// our bar, which is what brings Snap Layouts and the window menu, and the bar reserves that corner for
+// them. macOS has no overlay, so the dots in the bar are the only controls there and they are drawn by us.
 const isMac = process.platform === 'darwin';
-const winOpts = {width: winW, height: winH, minWidth: 900, minHeight: 600, backgroundColor: '#070b16', title: 'CORTEX', icon: path.join(__dirname, 'icon.png'), frame: isMac};
+const winOpts = {width: winW, height: winH, minWidth: 900, minHeight: 600, backgroundColor: '#070b16', title: 'CORTEX', icon: path.join(__dirname, 'icon.png'), frame: false};
 if (!isMac) {
   winOpts.titleBarStyle = 'hidden';
   winOpts.titleBarOverlay = {color: '#070b16', symbolColor: '#dbeeff', height: TB};
