@@ -24,7 +24,13 @@ import hashlib, json, os, re, subprocess, sys, urllib.request
 # 0e8a4b68 changed it on 2026-12-09, which silently made every id stored before that - in a tree, on a live
 # site, in a release body - incomparable with a fresh derivation, while both still looked like ids. So the
 # number travels with the id: the stamp records it, and a comparison across two of them is not a drift.
-ID_DEF = 2
+# Definition 3 hashes the product version into the id as well as the bytes. On 2026-12-11 LUCID's newest web
+# release and its live site carried one build id under two versions (1.10.15 in the zip, 1.10.16 served),
+# because version.json is excluded from the tree hash and a version bump therefore moved nothing - so "the
+# label moved and no release was cut" was the only thing that could happen. With the version in the id a
+# bump changes the id, changes the tag, and forces a new release; the circularity that excluded version.json
+# stays solved because the id is derived from the hash and the version, not written into the file first.
+ID_DEF = 3
 
 # Every product's id-bearing field, straight from products.json: {file, regex}. Read once, here, so the
 # derivation and the stamp cannot disagree about where a product keeps its build id.
@@ -107,7 +113,22 @@ def tree_id(webdir, definition=None, product=None):
     files = _walk_roots([webdir], ".", excl)
     if not files:
         sys.exit("FAIL: the web tree %s holds no files, so it has no id" % webdir)
-    return _hash_files(files, spec)
+    base = _hash_files(files, spec)
+    d = definition or spec.get("id_def") or ID_DEF
+    if d >= 3:
+        # The version is read from the tree's own version.json, the file the hash deliberately excludes, and
+        # it is required: an id under this definition that cannot name the version is not a smaller id, it is
+        # an unanswerable one, so it stops rather than deriving an id that means something else.
+        vpath = os.path.join(webdir, "version.json")
+        try:
+            ver = str((json.load(open(vpath, encoding="utf-8")) or {}).get("version") or "").strip()
+        except Exception:
+            ver = ""
+        if not ver:
+            sys.exit("FAIL: %s carries no readable version, so its definition-%d id cannot be derived" % (vpath, d))
+        mixed = hashlib.sha256((base + "\0" + ver).encode("utf-8")).hexdigest()
+        return "v" + mixed[:7]
+    return base
 
 
 def server_id(webdir, product=None):
