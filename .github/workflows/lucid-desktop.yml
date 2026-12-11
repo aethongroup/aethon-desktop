@@ -23,12 +23,12 @@ on:
       version:
         description: Version every leg must carry (must equal the live site's version)
         required: true
-        default: '1.10.15'
+        default: '1.10.16'
         type: string
       payload_tag:
-        description: Payload release to build from (for example lucide-payload-v889)
+        description: Payload release to build from (for example lucide-payload-v890)
         required: true
-        default: 'lucide-payload-v889'
+        default: 'lucide-payload-v890'
         type: string
       platforms:
         description: 'Build all legs, one leg, or only run the guard'

@@ -73,7 +73,17 @@ jobs:
           curl -sf "$B/version/lucid/linux?refresh=1" | head -c 200; echo
           ROUTE=$(curl -sf "$B/version/lucid/linux")
           echo "route: $ROUTE"
-          echo "$ROUTE" | grep -q "\"version\":\"${{ inputs.current }}\"" || { echo "FAIL: the route does not answer ${{ inputs.current }} yet"; exit 1; }
+          # The route prints its JSON with a space after the colon, and this grep demanded none: on
+          # 48775144822 it answered "the route does not answer 1.10.16 yet" while the body printed above
+          # it carried 1.10.16 and every 1.10.16 asset. A check that cannot read must not report the
+          # words of a fact it never established, so the pattern allows the space and the failure prints
+          # what it compared.
+          if ! echo "$ROUTE" | grep -qE "\"version\": *\"${{ inputs.current }}\""; then
+            echo "FAIL: the route does not answer ${{ inputs.current }} yet"
+            echo "      wanted: \"version\": *\"${{ inputs.current }}\""
+            echo "      route:  $ROUTE"
+            exit 1
+          fi
           echo "== case 1: the published build must be offered nothing"
           LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.current }}" xvfb-run -a ./work/node_modules/.bin/electron work/qa/updater-e2e.js > /tmp/case1.log 2>&1 || true
           grep -E "app version under test|live route offers" /tmp/case1.log | head -3 || echo "no version or route lines in case1.log"
