@@ -319,7 +319,11 @@ jobs:
           sha256sum *.AppImage *.deb > "$PRODUCT-$VERSION-linux.sha256"
           cat "$PRODUCT-$VERSION-linux.sha256"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
+            # --target pins the tag to the commit the package was built from. Without it the draft
+            # names the default branch, and the tag is created at whatever the tip of main is on the
+            # day someone publishes - which is not the tree this installer came from. Al-Hayat 2.6.13
+            # was built from c160477a and its tag landed on b7c1a3b6, five commits later.
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "$PRODUCT Desktop $VERSION"
           # Through the shared publisher: a published release's assets are immutable, so a file whose
           # bytes changed is a new version, not a replacement under an existing tag.
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" *.AppImage *.deb "$PRODUCT-$VERSION-linux.sha256"
@@ -534,7 +538,11 @@ jobs:
             > "$PRODUCT-$VERSION-windows.build.txt"
           cat "$PRODUCT-$VERSION-windows.build.txt"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
+            # --target pins the tag to the commit the package was built from. Without it the draft
+            # names the default branch, and the tag is created at whatever the tip of main is on the
+            # day someone publishes - which is not the tree this installer came from. Al-Hayat 2.6.13
+            # was built from c160477a and its tag landed on b7c1a3b6, five commits later.
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "$PRODUCT Desktop $VERSION"
           # Through the shared publisher: a published release's assets are immutable, so a file whose
           # bytes changed is a new version, not a replacement under an existing tag.
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" *.exe latest.yml "$PRODUCT-$VERSION-windows.sha256" "$PRODUCT-$VERSION-windows.build.txt"
@@ -717,7 +725,11 @@ jobs:
           sha256sum *.dmg > "$PRODUCT-$VERSION-mac.sha256"
           cat "$PRODUCT-$VERSION-mac.sha256"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
+            # --target pins the tag to the commit the package was built from. Without it the draft
+            # names the default branch, and the tag is created at whatever the tip of main is on the
+            # day someone publishes - which is not the tree this installer came from. Al-Hayat 2.6.13
+            # was built from c160477a and its tag landed on b7c1a3b6, five commits later.
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "$PRODUCT Desktop $VERSION"
           # Through the shared publisher: a published release's assets are immutable, so a file whose
           # bytes changed is a new version, not a replacement under an existing tag.
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" *.dmg "$PRODUCT-$VERSION-mac.sha256"
