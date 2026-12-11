@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+/* Back-translate the values a person wrote by hand, and record what came back beside them.
+ *
+ * Why: a hand-written translation is the one kind of value in these packs that no route recorded, and the
+ * failure that matters most is not clumsy grammar - it is a sentence that says something different from what
+ * the English meant. Running it back through the same worker to English catches that class. It proves nothing
+ * about quality; it shows whether the meaning survived, and it is recorded next to the value rather than
+ * replacing the evidence.
+ *
+ * Run from the repo root: node tools/release/i18n-backtranslate.mjs
+ * Exit: 0 every cell answered or was recorded as unanswered, 3 the worker did not answer at all.
+ */
+import fs from 'node:fs';
+const WORKER = 'https://datum-tr-aethongroup.workers.dev';
+const dir = 'prism/desk-src/app/i18n';
+const cells = {
+  my: ["Account / Sign in","PRISM asks when a feature needs access, and your browser remembers your answer.","PRISM asks when a feature needs access. Status below is what the device reports right now."],
+  kn: ["Open your browser or device settings, allow it for PRISM, then come back here.","Follow the phone"],
+  ky: ["Title intro"],
+};
+const provPath = 'tools/release/prism-i18n-provenance.json';
+const prov = JSON.parse(fs.readFileSync(provPath, 'utf8'));
+for (const [code, keys] of Object.entries(cells)) {
+  const pack = JSON.parse(fs.readFileSync(`${dir}/${code}.json`, 'utf8'));
+  const strings = keys.map(k => pack[k]);
+  let out = {}, model = null, err = null;
+  try {
+    const r = await fetch(WORKER, { method:'POST', headers:{'content-type':'application/json',accept:'application/json'},
+      body: JSON.stringify({ source: code, target: 'en', strings }), signal: AbortSignal.timeout(30000) });
+    if (!r.ok) err = 'http ' + r.status;
+    else { const j = await r.json(); model = j.model || null;
+      (j.results || []).forEach((res, i) => { const v = res && typeof res.out === 'string' ? res.out.trim() : ''; if (v) out[strings[i]] = v; else err = (res && res.rejected) || 'empty'; }); }
+  } catch (e) { err = String(e.message || e); }
+  for (const k of keys) {
+    const rec = prov[code][k];
+    if (!rec) continue;
+    rec.back_translation = out[pack[k]] || null;
+    rec.back_translation_model = model;
+    rec.back_translation_at = new Date().toISOString().slice(0,10);
+    if (!rec.back_translation) rec.back_translation_note = 'back-translation attempted ' + new Date().toISOString().slice(0,10) + ' and not made: the translation worker did not answer (' + (err || 'empty') + ')';
+    console.log(`${code} ${JSON.stringify(k)} -> ${JSON.stringify(rec.back_translation)}${rec.back_translation ? '' : '  [' + (err||'empty') + ']'}`);
+  }
+}
+fs.writeFileSync(provPath, JSON.stringify(prov, null, 1) + '\n');
+
+/* The run's own verdict: a cell with no answer is a fact worth an exit code, because the next run should know
+   whether it is looking at a measurement or at a worker that was down. */
+const unanswered = Object.entries(prov).flatMap(([code, keys]) => Object.entries(keys).filter(([, r]) => r && r.source === 'hand' && !r.back_translation));
+if (unanswered.length) { console.error(`COULD NOT MEASURE: ${unanswered.length} hand-written cell(s) got no back-translation`); process.exit(3); }
