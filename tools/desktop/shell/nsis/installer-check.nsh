@@ -37,7 +37,7 @@
   ClearErrors
   FileOpen $R8 "$TEMP\datum-installer-check.txt" w
   ${IfNot} ${Errors}
-    FileWrite $R8 "customInit ran: INSTDIR=$INSTDIR silent=${Silent}$\r$\n"
+    FileWrite $R8 "customInit ran: INSTDIR=$INSTDIR$\r$\n"
     FileClose $R8
   ${EndIf}
   ${If} ${Silent}
