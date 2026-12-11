@@ -193,6 +193,50 @@ to: eon's i18n-gate (20), bench-alhayat's alhayat-deploy (12), and aethon-deskto
 (5). The rest are either a single repo nobody has touched since 2026-12-10 (overdrive accounts for
 six of the nineteen) or a dispatch-only workflow that only goes red when somebody asks it to.
 
+## Never green, and red since a given afternoon
+
+A red is two different things depending on whether the check has ever passed. One that has never
+passed has no evidence it can pass, and its red says nothing about the product; one that passed
+until a specific afternoon points at that afternoon. Counted once here instead of carried as a red
+on every push. Measured 2026-12-11 06:4xZ: every aethon-desktop workflow that had at least one
+failure since midnight (23 of 435 workflows, 800 runs), then its whole run history, up to 500 runs
+each, counting conclusions.
+
+Never green, zero successes in its entire history:
+
+    111 runs   lucid-island-verify                    0 success, 85 failure, 15 cancelled
+      2 runs   Published assets are immutable          0 success (asset-immutability.yml)
+      2 runs   Published Windows installers sweep      0 success (diagnostic)
+
+The first is the one that matters: 111 attempts and no green is either impossible or testing
+nothing, and either way it is not a red. The two-run diagnostics are listed so the count is honest,
+not because they are wrong yet.
+
+Red since an afternoon, was green and then stopped, same cause on every run since:
+
+    The deployed console is the one in the repo   .github/workflows/console-drift.yml
+      last green  2026-12-08T10:44:14Z  run 48042750840  lucid-web-v806
+      first red   2026-12-08T11:13:19Z  run 48047591444  prism 1.0.100: payload v138 on web v267
+      121 runs since, none green:
+        "DRIFT: the deployed sentrix script is 1276214 bytes and
+         sentrix-engine/deployed/worker.mjs is 1137500 bytes"
+      The pair of run ids is the lead: something happened to the live sentrix script or to the
+      committed bundle between those two runs on 8 December, and the committed baseline's own
+      PROVENANCE.md still describes the 979,227-byte script fetched on 7 December.
+
+    Refresh the feeds when a release is published   .github/workflows/feed-on-release.yml
+      42 failures of 73 runs today, 123 green in its history: a release hook that flaps, not
+      scenery, and the reason it is reported as a standing red rather than counted here.
+
+The other twenty workflows that were red today have all been green at some point in the history
+scanned, so each is a state change about a product, not a fact about a check.
+
+To recount: `GET /repos/<owner>/<repo>/actions/runs?created=>=YYYY-MM-DDT00:00:00Z&per_page=100`
+grouped by `workflow_id` gives the red-today set; then
+`GET /repos/<owner>/<repo>/actions/workflows/<id>/runs?per_page=100&page=N` over the whole history
+gives the conclusion counts. A workflow whose success count is zero across every page is the
+never-green set.
+
 ## What would make this file wrong
 
 A workflow added or retriggered after 2026-12-11 05:43 EET. Re-run the two reads this file is made
