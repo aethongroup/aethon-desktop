@@ -207,15 +207,22 @@ jobs:
           # download: run 48731088116 failed exactly that way, on the tag it had just read out of the list.
           # Three attempts with a pause, and if all three fail the run says which tag and why, rather than
           # reporting a missing payload for what may be a moment of lag.
+          # gh release download answered "release not found" for a release that the public API serves to an
+          # unauthenticated GET and to a PAT (runs 48731088116 and 48731378910, both on forge-payload-v1.0.29).
+          # So the bytes are fetched from the API directly, the way every other read in this repo does it, and
+          # a failure prints the status and the body instead of a sentence that names neither.
+          API="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          AUTH="Authorization: Bearer $GH_TOKEN"
+          REL=$(curl -sSL -H "$AUTH" -H 'Accept: application/vnd.github+json' "$API/releases/tags/$TAG")
+          echo "$REL" | jq -e .id >/dev/null || { echo "FAIL: could not read release $TAG: $(echo "$REL" | head -c 300)"; exit 1; }
           fetch_asset() {
-            local pat="$1" i
-            for i in 1 2 3; do
-              if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$pat" --dir "$RUNNER_TEMP/payload" --clobber 2>/tmp/ghdl.err; then return 0; fi
-              echo "download of $pat from $TAG did not answer (attempt $i): $(tr '\n' ' ' < /tmp/ghdl.err)"
-              sleep 8
-            done
-            echo "FAIL: could not download $pat from release $TAG after three attempts. The tag was read from gh release list a moment earlier, so this is either lag or a permissions problem, not a missing payload."
-            return 1
+            local name="$1" url code
+            url=$(echo "$REL" | jq -r --arg n "$name" '.assets[] | select(.name==$n) | .url')
+            test -n "$url" || { echo "FAIL: release $TAG carries no asset named $name; it carries: $(echo "$REL" | jq -r '[.assets[].name] | join(", ")')"; return 1; }
+            code=$(curl -sSL -H "$AUTH" -H 'Accept: application/octet-stream' -o "$RUNNER_TEMP/payload/$name" -w '%{http_code}' "$url")
+            test "$code" = "200" || { echo "FAIL: downloading $name from $TAG answered HTTP $code"; return 1; }
+            test -s "$RUNNER_TEMP/payload/$name" || { echo "FAIL: $name downloaded empty from $TAG"; return 1; }
+            echo "downloaded $name from $TAG ($(stat -c%s "$RUNNER_TEMP/payload/$name") bytes)"
           }
           fetch_asset payload.json
           PJ="$RUNNER_TEMP/payload/payload.json"
