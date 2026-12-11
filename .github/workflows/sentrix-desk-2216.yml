@@ -112,6 +112,9 @@ jobs:
           # fixed 16 KB copy from a string sized for the path, and a first install on a clean machine then
           # faulted at System.dll+0x1581 (upstream #9769, fixed in 26.12.0). 26.18.0 carries the bounded
           # lstrcpynW copy. The guard below reads that file and refuses a fixed-size read by name.
+          # Only the Windows lanes move: the linux and mac pins stay at 25.1.8 because NSIS is the only
+          # place this code runs. gate-common/nsis-template-guard.sh records why, and the two conditions
+          # that would unify the fleet - so the split is a decision, not drift for the next sweep to undo.
           builder="${{ inputs.builder_override }}"
           if [ -z "$builder" ]; then builder="26.18.0"; fi
           echo "electron-builder this run installs: $builder"
