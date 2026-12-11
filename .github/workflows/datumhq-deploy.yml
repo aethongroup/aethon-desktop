@@ -48,6 +48,10 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           DEPLOY_LOG_DIR: ${{ runner.temp }}/deploy-logs
+          # tools/deploy.sh runs two gates that read aethongroup/aethon-desktop's releases, drafts
+          # included. Without a token that can see them the gate exits 3, "could not ask", and the
+          # script turns that into DEPLOY FAILED - so this step has to hand it one.
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: sh tools/deploy.sh
       - name: the served pins are the versions the feed publishes
         working-directory: datumhq
