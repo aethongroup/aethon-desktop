@@ -25,6 +25,13 @@
 # commit that never reached main is not covered by a run on main, and saying it was would be worse than
 # silence.
 #
+# A candidate cap applied newest-first starved the oldest commits: with 87 cancelled runs and a cap of 25,
+# the newest dozen are always uncovered and burned the budget, so a commit from twenty minutes earlier was
+# never looked at - the record that named a cancelled run on c3f9220a6 survived two completed runs because
+# of it. So there is no candidate cap now. Every cancelled run on the page is examined, each for the price
+# of one status read, and the work that costs API calls - compares and writes - happens only for commits
+# that are unsettled. Writes are capped instead, and a commit left over says so.
+#
 # Usage: bash tools/ci/record-superseded-runs.sh [--dry]
 # Exit: 0 recorded, or nothing to record, 1 a record could not be written.
 set -uo pipefail
@@ -37,8 +44,8 @@ SHA=${GITHUB_SHA:?GITHUB_SHA is required}
 RUN=${GITHUB_RUN_ID:?GITHUB_RUN_ID is required}
 BRANCH=${GITHUB_REF_NAME:-main}
 CONTEXT=hygiene/superseded
-MAX_CANDIDATES=25      # a bound on API calls, printed when it bites
-MAX_COVER_SEARCH=5     # how many completed runs back to look for one that covers a commit
+MAX_WRITES=40          # a bound on writes per run, printed when it bites; reads are not capped
+MAX_COVER_SEARCH=3     # how many completed runs back to look for one that covers a commit
 
 api() { gh api "$@"; }
 
@@ -49,12 +56,14 @@ api() { gh api "$@"; }
 # checked before anything is written. In practice the run this one supersedes is the first or second.
 # pagination-cap-ok: a hundred runs is the bound, and a commit past it keeps no record rather than a wrong one.
 runs=$(api "repos/$REPO/actions/workflows/workflow-hygiene.yml/runs?branch=$BRANCH&per_page=100" \
-  --jq '.workflow_runs[] | "\(.id) \(.head_sha) \(.conclusion // "running")"') || {
+  --jq '.workflow_runs[] | "\(.id) \(.head_sha) \(.conclusion // "running") \(.created_at)"') || {
   echo "FAIL: could not read this workflow's runs, so no supersession could be recorded"; exit 1; }
 
 # A conclusion is a verdict; anything else, including cancelled, timed_out and a run still going, is not.
 completed=$(printf '%s\n' "$runs" | awk '$3=="success" || $3=="failure"')
-cancelled=$(printf '%s\n' "$runs" | awk '$3=="cancelled"')
+# Oldest first, deliberately. The newest commits are the ones whose covering run will change again in a
+# minute; the oldest are settled, and under a write cap they are the ones that would starve.
+cancelled=$(printf '%s\n' "$runs" | awk '$3=="cancelled"' | tac)
 # Counted with awk because `grep -c .` exits 1 when it counts zero, and the `|| true` that used to sit
 # there turned a count into a value that is zero whether nothing matched or the grep itself failed. A
 # record that says "no cancelled runs" when it means "the count did not happen" is the same silence this
@@ -64,18 +73,15 @@ n_completed=$(printf '%s\n' "$completed" | count_lines)
 n_cancelled=$(printf '%s\n' "$cancelled" | count_lines)
 echo "supersession record: $n_completed completed run(s) to name, $n_cancelled cancelled run(s) to look at"
 
-written=0; already=0; uncovered=0; considered=0
-while read -r cid csha _cancelled_conclusion; do
+written=0; already=0; uncovered=0; considered=0; left_over=0
+while read -r cid csha _cancelled_conclusion ccreated; do
   if [ -z "${cid:-}" ] || [ -z "${csha:-}" ]; then continue; fi
   if [ "$csha" = "$SHA" ]; then continue; fi
   considered=$((considered + 1))
-  if [ "$considered" -gt "$MAX_CANDIDATES" ]; then
-    echo "stopping at $MAX_CANDIDATES candidates: older cancelled runs are left for a later run rather than skipped quietly"
-    break
-  fi
 
-  # A record that already names a run which has concluded is left alone: the older completed run still
-  # covers this commit, and rewriting it every run would put fifty writes on every push for no new fact.
+  # One read decides whether this commit needs anything at all. A record that already names a run which
+  # has concluded is left alone: the older completed run still covers this commit, and rewriting it on
+  # every push would put dozens of writes on the run for no new fact.
   existing=""
   if ! existing=$(api "repos/$REPO/commits/$csha/statuses?per_page=100" \
        --jq "[.[] | select(.context==\"$CONTEXT\")] | first | .description // \"\"" 2>/dev/null); then
@@ -88,10 +94,13 @@ while read -r cid csha _cancelled_conclusion; do
     already=$((already + 1)); continue
   fi
 
-  # The newest completed run whose head descends from this commit.
+  # The newest completed run that could cover this commit: one created after the cancelled run, whose
+  # head descends from the commit. A completed run created before the cancelled run cannot contain it, so
+  # it is not worth a compare - that check is what keeps an uncovered commit from costing five calls.
   cover=""; conclusion=""; cover_sha=""; searched=0
-  while read -r rid rsha rcon; do
+  while read -r rid rsha rcon rcreated; do
     if [ -z "${rsha:-}" ]; then continue; fi
+    if [ "${rcreated:-}" \< "${ccreated:-}" ]; then continue; fi
     searched=$((searched + 1))
     if [ "$searched" -gt "$MAX_COVER_SEARCH" ]; then break; fi
     status=""
@@ -105,6 +114,11 @@ while read -r cid csha _cancelled_conclusion; do
   if [ -z "$cover" ]; then
     echo "uncovered ${csha:0:7}: run $cid was cancelled and no completed run in the last 100 covers it yet - this commit still has no verdict"
     uncovered=$((uncovered + 1)); continue
+  fi
+
+  if [ "$written" -ge "$MAX_WRITES" ]; then
+    echo "left over ${csha:0:7}: needs a record ($cover concluded $conclusion) but this run has already written $written - the next completed run writes it"
+    left_over=$((left_over + 1)); continue
   fi
 
   desc="covered by run $cover on ${cover_sha:0:7}, which concluded $conclusion"
@@ -122,7 +136,10 @@ while read -r cid csha _cancelled_conclusion; do
   fi
 done <<< "$cancelled"
 
-echo "supersession record: $written written, $already already right, $uncovered with no completed run covering them yet"
+echo "supersession record: $considered cancelled commit(s) examined, $written written, $already already right, $uncovered with no completed run covering them yet, $left_over left over"
 if [ "$uncovered" -gt 0 ]; then
   echo "note: $uncovered commit(s) above are still without a verdict. That is the honest state - no completed run has covered their tree - and a later completed run will record them."
+fi
+if [ "$left_over" -gt 0 ]; then
+  echo "note: $left_over commit(s) have a completed run covering them and no record yet. They are named above and the next completed run writes them."
 fi
