@@ -72,6 +72,18 @@ per-language work - Russian puts the counted noun before the number in `items_he
 ("Элементов здесь: {v1}"), Welsh mutates a noun after a numeral, Arabic already reads correctly - and it
 belongs in the same native pass as the cells it unblocks.
 
+Count the keys from the call sites, not from the map. The map has 18 entries; 16 of them are rendered
+through the plural path. Two are inert, and they are the two a reader of the map would count:
+
+  - `languages` is rendered with `t('languages').replace('{n}', numF(...))` in the language picker, so its
+    family is never consulted and its sentence keeps its noun. Correct as it stands.
+  - `lng_total` has no call site at all: the picker renders `lng_total2` and `lng_cover`. The string is
+    dead, and so is its map entry.
+
+So a rewrite or a fill driven by the map's 18 would touch one string that needs nothing and one that
+renders nowhere. Driven by the 16 that reach a call site, it touches exactly the sentences that can be
+wrong.
+
 One more thing to check before relying on an alias: 14 of the 97 packs carry no legacy values at all
 (bn es fr fy haw ht ig ku la lb mg mt my zh-TW), so a legacy-prefix fallback changes nothing in them, and
 Spanish and French are among the 14.
