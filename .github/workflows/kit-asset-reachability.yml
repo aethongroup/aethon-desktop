@@ -1,0 +1,62 @@
+name: Setup kit assets - what a read-only token can actually fetch
+# Why this exists: six workflows (styled-eon-191/192, prism-desk-1043/1044, styled-sentrix-210/211)
+# fetch aethon-setup-kit-v3.tgz, asset 824802027, by id with the workflow's own GITHUB_TOKEN and
+# contents: read. That asset lives in the `build-sources` release, which is a draft, and a draft
+# release is documented as visible only to users with push access. If that holds for a read-only
+# token then those six cannot fetch their kit at all and their builds are dead, whatever the kit
+# contains.
+#
+# So this asks the API the same question those workflows ask, with the same permission, and prints
+# the status code for a draft asset and for a published control. Three outcomes, per the house rule:
+# 0 both fetched; 1 the draft asset was refused, which is the finding; 3 the control could not be
+# fetched either, so this check cannot tell a draft-only refusal from a broken token and says so
+# instead of reporting a pass.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Ask for a draft asset and a published one with the same token
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          base="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets"
+          ask() {
+            local id="$1" label="$2" code size
+            code=$(curl -sS -o /tmp/asset.bin -w '%{http_code}' \
+                     -H "Authorization: Bearer ${GH_TOKEN}" \
+                     -H "Accept: application/octet-stream" \
+                     "${base}/${id}") || code="000"
+            size=$(stat -c%s /tmp/asset.bin 2>/dev/null || echo 0)
+            printf '%-52s asset %-10s HTTP %-4s %s bytes\n' "$label" "$id" "$code" "$size"
+            ASKED=$code
+          }
+          ask 824802027 'aethon-setup-kit-v3.tgz, in the draft build-sources release'
+          draft=$ASKED
+          ask 839052604 'kit.tgz, in the published setup-kit-v2 release (control)'
+          control=$ASKED
+          {
+            echo "| asset | release | HTTP |"
+            echo "| --- | --- | --- |"
+            echo "| 824802027 aethon-setup-kit-v3.tgz | build-sources (draft) | $draft |"
+            echo "| 839052604 kit.tgz | setup-kit-v2 (published) | $control |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$control" != "200" ]; then
+            echo "COULD-NOT-RUN: the published control answered HTTP $control, so this check cannot"
+            echo "tell a draft-only refusal from a token problem. Nothing is claimed about the draft asset."
+            exit 3
+          fi
+          if [ "$draft" = "200" ]; then
+            echo "PASS: a read-only token fetches the draft asset too, so the six workflows that use it"
+            echo "are not blocked by its draft state - the draft-release rule does not apply to this token."
+            exit 0
+          fi
+          echo "FAIL: the draft asset answered HTTP $draft to a read-only token while the published"
+          echo "control answered 200, so the six workflows that fetch it cannot get their kit."
+          exit 1
