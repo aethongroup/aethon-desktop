@@ -1012,12 +1012,42 @@ const trTally = (s, re) => { const m = String(s == null ? '' : s).match(re) || [
    A route that spends the second key calls aiBudgetTake(env, day, '<its route name>') once per model
    call and stops when ok is false. A route name with no cap is refused rather than allowed. */
 const AI_CALLS_PER_DAY = { translate: 450, vision: 40 };
+/* The route caps above are one row per day for the whole route, so without this a single caller could
+   spend the day's allowance for everybody and the fill and the paper reader would both get a cap error
+   for the rest of the day: a denial of service with a tidy message. These are per caller, keyed on the
+   same hashed cf-connecting-ip the chat limit uses, and they sit inside the route cap rather than
+   replacing it. */
+const AI_CALLER_PER_DAY = { translate: 60, vision: 20 };
 const AI_ALLOWANCE_PER_DAY = 500;   /* the free tier's own number, so the caps can be checked against it */
 let budgetReady = false;
 async function aiBudgetEnsure(env) {
   if (budgetReady) return;
   await env.LUCID_DB.prepare('CREATE TABLE IF NOT EXISTS aibudget (d TEXT NOT NULL, route TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (d, route))').run();
+  await env.LUCID_DB.prepare('CREATE TABLE IF NOT EXISTS ipday (d TEXT NOT NULL, route TEXT NOT NULL, ip TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (d, route, ip))').run();
   budgetReady = true;
+}
+/* Who is calling, when there is no cf-connecting-ip to say so. A Worker calling this Worker carries no
+   cf-connecting-ip, so hashing the header's absence would put every one of that caller's requests in
+   one bucket shared with every other Worker caller - and a per-caller cap that silently collapses into
+   a per-yard cap is the thing it was built to prevent. Cloudflare still tells us the network and the
+   colo the request came through, so a caller without an IP is bucketed by ASN and colo and the code
+   says so in the key itself, where it can be seen in the table. */
+async function aiCallerKey(req) {
+  const ip = req.headers.get('cf-connecting-ip');
+  if (ip) return 'ip:' + await limitKey(req);
+  const cf = (req && req.cf) || {};
+  const asn = cf.asn != null ? String(cf.asn) : 'noasn';
+  const colo = cf.colo || 'nocolo';
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lucid-caller|' + asn + '|' + colo));
+  return 'asncolo:' + asn + ':' + colo + ':' + Array.from(new Uint8Array(d)).slice(0, 8).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function aiCallerTake(env, day, route, ip) {
+  const cap = AI_CALLER_PER_DAY[route];
+  if (!cap) return { ok: false, used: null, cap: 0, error: 'unknown_route' };
+  const row = await env.LUCID_DB.prepare('INSERT INTO ipday (d, route, ip, n) VALUES (?1, ?2, ?3, 1) ON CONFLICT(d, route, ip) DO UPDATE SET n = n + 1 RETURNING n').bind(day, route, ip).first();
+  const n = row && typeof row.n === 'number' ? row.n : null;
+  if (n == null) return { ok: false, used: null, cap, error: 'unavailable' };
+  return { ok: n <= cap, used: n, cap, error: null };
 }
 async function aiBudgetTake(env, day, route) {
   const cap = AI_CALLS_PER_DAY[route];
@@ -1099,8 +1129,14 @@ async function handleTranslate(req, env) {
   try { await trEnsure(env); used = await trTake(env, day); } catch (e) { return out({ error: 'unavailable' }, 503); }
   if (used == null) return out({ error: 'unavailable' }, 503);
   if (used > TRANSLATE_REQUESTS_PER_DAY) {
-    return out({ error: 'translate_cap', limit: TRANSLATE_REQUESTS_PER_DAY, used: used - 1, resets: 'midnight Cairo', key: 'second' }, 429);
+    return out({ error: 'translate_cap', scope: 'route', limit: TRANSLATE_REQUESTS_PER_DAY, used: used - 1, resets: 'midnight Cairo', key: 'second', advice: 'the whole route has spent its day; no caller can translate again until midnight Cairo, and retrying today will not help' }, 429);
   }
+  const caller = await aiCallerKey(req);
+  const ipr = await aiCallerTake(env, day, 'translate', caller);
+  /* Two different refusals, named as two: this caller has spent its own share (try tomorrow, others are
+     unaffected) or the route's whole day is gone (retrying cannot help anyone). A caller that cannot
+     tell them apart retries the wrong one. */
+  if (!ipr.ok) return out({ error: 'caller_cap', scope: 'caller', route: 'translate', limit: ipr.cap, used: ipr.used == null ? null : ipr.used - 1, resets: 'midnight Cairo', advice: 'this caller has used its own share of the day; other callers are unaffected and retrying today will not help' }, 429);
   /* One answer per distinct source string: the same English twice in a batch is one cell asked. */
   const uniq = new Map();
   for (const cell of cells) if (cell.s.trim() && !uniq.has(cell.s)) uniq.set(cell.s, { s: cell.s, h: null, t: null, cached: false, error: null });
@@ -1237,7 +1273,11 @@ async function handleTranslate(req, env) {
      502 model_failed - the model answered something else, or answered nothing usable. A real failure.
    It uses GEMINI_API_KEY_2 only, and its model calls draw from the same aibudget row the translate
    route shares, so the two together stay inside the free allowance instead of each believing it
-   owns the whole thing. */
+   owns the whole thing.
+   Contract note for callers: send a User-Agent. Cloudflare answers a request without one with 403
+   and the body "error code: 1010", which reads like a permission problem and is not - a Worker's
+   fetch sends no User-Agent by default, so the Al-Mahdi lane's first deploy would have failed every
+   scan. A caller that gets 403 with 1010 in it should set one and retry. */
 const VISION_REQUESTS_PER_DAY = 40;
 const VISION_MAX_B64 = 8 * 1024 * 1024;
 const VISION_MODELS = {
@@ -1283,7 +1323,10 @@ async function handleVisionRead(req, env) {
   let used;
   try { await visEnsure(env); used = await visTake(env, day); } catch (e) { return out({ error: 'unavailable' }, 503); }
   if (used == null) return out({ error: 'unavailable' }, 503);
-  if (used > VISION_REQUESTS_PER_DAY) return out({ error: 'vision_cap', detail: 'requests', limit: VISION_REQUESTS_PER_DAY, used: used - 1, resets: 'midnight Cairo' }, 429);
+  if (used > VISION_REQUESTS_PER_DAY) return out({ error: 'vision_cap', scope: 'route', detail: 'requests', limit: VISION_REQUESTS_PER_DAY, used: used - 1, resets: 'midnight Cairo', advice: 'the whole route has spent its day; no caller can read again until midnight Cairo, and retrying today will not help' }, 429);
+  const caller = await aiCallerKey(req);
+  const ipr = await aiCallerTake(env, day, 'vision', caller);
+  if (!ipr.ok) return out({ error: 'caller_cap', scope: 'caller', route: 'vision', limit: ipr.cap, used: ipr.used == null ? null : ipr.used - 1, resets: 'midnight Cairo', advice: 'this caller has used its own share of the day; other callers are unaffected and retrying today will not help' }, 429);
   const spent = [];
   for (const model of chain) {
     const bud = await aiBudgetTake(env, day, 'vision');

@@ -32,6 +32,8 @@ function fakeDb(seed) {
   /* aibudget is keyed by day + route, shared with the vision route: 'translate' and 'vision' are two
      rows, and a seed names them that way. */
   const aibudget = new Map(Object.entries((seed && seed.aibudget) || {}));
+  /* per caller, keyed day:route:ip - the cap that stops one caller spending the route's day */
+  const ipday = new Map(Object.entries((seed && seed.ipday) || {}));
   const trcache = new Map(Object.entries((seed && seed.trcache) || {}));
   const log = [];
   const st = (sql) => ({
@@ -45,6 +47,7 @@ function fakeDb(seed) {
         async first() {
           if (/INSERT INTO trday/.test(sql)) { const n = (trday.get(args[0]) || 0) + 1; trday.set(args[0], n); return { n }; }
           if (/INSERT INTO aibudget/.test(sql)) { const k = args[0] + ':' + args[1]; const n = (aibudget.get(k) || 0) + 1; aibudget.set(k, n); return { n }; }
+          if (/INSERT INTO ipday/.test(sql)) { const k = args[0] + ':' + args[1] + ':' + args[2]; const n = (ipday.get(k) || 0) + 1; ipday.set(k, n); return { n }; }
           return null;
         },
         async run() {
@@ -80,7 +83,7 @@ async function drive(modPath, { cells, locale = 'ar-EG', env = {}, db, reply, de
   try {
     const mod = await import(modPath + '?v=' + Math.random());
     const req = new Request('https://x/api/translate', {
-      method, headers: { 'content-type': 'application/json' },
+      method, headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.9' },
       body: method === 'POST' ? JSON.stringify({ locale, cells }) : undefined
     });
     const res = await mod.default.fetch(req, e, { waitUntil() {} });
@@ -153,6 +156,15 @@ async function run(label, modPath, { planted }) {
   if (!(r5.status === 503 && r5.json && r5.json.error === 'no_translate_key')) bad(`[${label}] without the second key the route must refuse: ${r5.status} ${r5.text.slice(0, 120)}`);
   else if (r5.calls.length) bad(`[${label}] without the second key it still called ${r5.calls.length} model(s)`);
   else ok(`[${label}] no second key is no request, not a borrow of the chat key`);
+
+  /* 14: one caller cannot spend the route's whole day */
+  const { createHash } = await import('node:crypto');
+  const callerKey = 'ip:' + createHash('sha256').update('lucid-limit|203.0.113.9').digest('hex').slice(0, 24);
+  const dbIp = fakeDb({ ipday: { [day + ':translate:' + callerKey]: 60 } });
+  const rIp = await drive(modPath, { db: dbIp, cells: [{ k: 'a', s: 'Save' }], reply: jreply([{ i: 1, t: 'حفظ' }]) });
+  if (!(rIp.status === 429 && rIp.json && rIp.json.error === 'caller_cap')) bad(`[${label}] a caller that spent its own day must be caller_cap, not a route refusal; got ${rIp.status} ${rIp.text.slice(0, 160)}`);
+  else if (rIp.calls.length) bad(`[${label}] the caller cap refused after ${rIp.calls.length} model call(s)`);
+  else ok(`[${label}] a caller that spent its own ${rIp.json.limit} requests is refused without a model call`);
 
   /* 11: an answer that is a top-level array is an answer, not an unreadable one */
   const arrReply = new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify([{ i: 1, t: 'حفظ التغييرات' }]) }] } }] }), { status: 200, headers: { 'content-type': 'application/json' } });

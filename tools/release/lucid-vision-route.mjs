@@ -34,6 +34,8 @@ const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: '
 function fakeDb(seed) {
   const visreq = new Map(Object.entries((seed && seed.visreq) || {}));
   const aibudget = new Map(Object.entries((seed && seed.aibudget) || {}));
+  /* per caller, keyed day:route:ip - the cap that stops one caller spending the route's day */
+  const ipday = new Map(Object.entries((seed && seed.ipday) || {}));
   const sqls = [];
   const st = (sql) => ({
     async run() { sqls.push(sql); return {}; },
@@ -45,6 +47,7 @@ function fakeDb(seed) {
           sqls.push(sql);
           if (/INSERT INTO visreq/.test(sql)) { const n = (visreq.get(args[0]) || 0) + 1; visreq.set(args[0], n); return { n }; }
           if (/INSERT INTO aibudget/.test(sql)) { const k = args[0] + ':' + args[1]; const n = (aibudget.get(k) || 0) + 1; aibudget.set(k, n); return { n }; }
+          if (/INSERT INTO ipday/.test(sql)) { const k = args[0] + ':' + args[1] + ':' + args[2]; const n = (ipday.get(k) || 0) + 1; ipday.set(k, n); return { n }; }
           return null;
         },
         async run() { sqls.push(sql); return {}; },
