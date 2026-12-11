@@ -1087,3 +1087,15 @@ file existed on one machine and in no branch. `tools/ci/check-push-landed.mjs` c
 you meant to change, and it checks each one exists in the commit you pushed and differs from that commit's
 parent. One line, and it catches a sparse-checkout exclusion, a mistyped path, a `.gitignore` that staged
 nothing, and a "commit" that re-recorded identical bytes.
+
+## "It works when I run it by hand" and "the step is red" is usually the invocation, not the machine
+
+The kit-downloads step read `node tools/ci/gate-vs-base.py ...` - node reading a Python file. It died on line 2 with
+`SyntaxError: Invalid or unexpected token` on every run since it landed, and I read that as a runner hiccup because
+the lint it was meant to run is fine and runs clean by hand. Both halves were true and the conclusion was wrong:
+the interpreter was the defect, and the file I ran by hand used the right one.
+
+The general shape: when a step is red and the same command is green in my shell, compare the two invocations before
+the machine. The interpreter, the working directory, the environment variable that only exists in CI, the shell.
+`lint-workflow-shape.py` now fails a step that runs a file with an interpreter that cannot read it, in both
+directions in its self-test, because this one survived a month of runs looking like an infrastructure problem.

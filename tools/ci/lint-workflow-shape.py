@@ -106,6 +106,25 @@ def self_test():
     problems = []
     if not joined_fatal:
         problems.append("a job name joined onto the jobs: line was not caught")
+    # The interpreter rule, both directions, in a tree written here.
+    import tempfile as _tf2
+    _cwd = os.getcwd()
+    try:
+        with _tf2.TemporaryDirectory() as td2:
+            os.makedirs(os.path.join(td2, ".github/workflows"), exist_ok=True)
+            os.chdir(td2)
+            def _wf(body):
+                open(os.path.join(td2, ".github/workflows/i.yml"), "w").write(body)
+            _wf("name: i\non: workflow_dispatch\njobs:\n  j:\n    runs-on: ubuntu-latest\n"
+                "    steps:\n      - run: python3 tools/ci/x.py\n")
+            if interpreter_mismatches():
+                problems.append("a step running a python file with python3 was reported")
+            _wf("name: i\non: workflow_dispatch\njobs:\n  j:\n    runs-on: ubuntu-latest\n"
+                "    steps:\n      - run: node tools/ci/x.py\n")
+            if not interpreter_mismatches():
+                problems.append("a step running a python file with node was not caught")
+    finally:
+        os.chdir(_cwd)
     # The cross-reference rule, both directions, in a tree written here: a token naming a job that exists passes,
     # the same token naming a job that does not fails. Without the second case the rule could be satisfied by
     # flagging every <workflow>:<job> token.
@@ -144,7 +163,8 @@ def self_test():
         return 1
     print("self-test: clean file passes, planted top-level key is caught, missing retention warns, a job name "
           "joined onto the jobs: line is caught while the same file split across two lines passes, and a "
-          "<workflow>:<job> reference is caught only when the job is gone")
+          "<workflow>:<job> reference is caught only when the job is gone, and a step running a python file "
+          "with node is caught while the same step with python3 is not")
     return 0
 
 
@@ -215,6 +235,38 @@ def referenced_jobs():
     return out
 
 
+# The interpreter has to be the one the file is written in. On 11 December the kit-downloads step ran
+# `node tools/ci/gate-vs-base.py` - node reading a Python docstring - and died on line 2 with "Invalid or
+# unexpected token" on every run since it landed. The lint it was meant to run was fine, and the file ran by hand
+# with the right interpreter, so the red looked like a machine problem. It was the invocation.
+INTERP = re.compile(r'(?:^|[;&|]\s*)(node|python3?|bash|sh)\s+([^\s;&|]+\.(py|mjs|js|sh))\b')
+MISMATCH = {('node', '.py'), ('python', '.mjs'), ('python', '.js'), ('python3', '.mjs'), ('python3', '.js'),
+            ('bash', '.py'), ('bash', '.mjs'), ('bash', '.js'), ('sh', '.py'), ('sh', '.mjs'), ('sh', '.js'),
+            ('node', '.sh')}
+
+
+def interpreter_mismatches():
+    """[(workflow, job, interpreter, path)] where a step runs a file with an interpreter that cannot read it."""
+    out = []
+    for p in sorted(WF.glob("*.yml")) + sorted(WF.glob("*.yaml")):
+        try:
+            doc = parse(p.read_text(encoding="utf-8"))
+        except (yaml.YAMLError, OSError):
+            continue
+        jobs = (doc or {}).get("jobs") if isinstance(doc, dict) else {}
+        for jid, job in (jobs or {}).items():
+            if not isinstance(job, dict):
+                continue
+            for step in job.get("steps") or []:
+                for line in (step.get("run") or "").split("\n"):
+                    for m in INTERP.finditer(line):
+                        interp, path = m.group(1), m.group(2)
+                        ext = "." + path.rsplit(".", 1)[-1]
+                        if (interp, ext) in MISMATCH:
+                            out.append((p.name, jid, interp, path))
+    return out
+
+
 def main():
     if "--self-test" in sys.argv:
         return self_test()
@@ -228,6 +280,11 @@ def main():
         warnings += w
     for w in warnings:
         print("warning: " + w)
+    for wf, jid, interp, path in interpreter_mismatches():
+        fatal.append(findings.format_finding(
+            wf, None, "job %s runs `%s %s`, and %s cannot read a %s file - the step dies at the first line of the "
+            "file that is not in its syntax, which reads as a broken machine and is a broken invocation"
+            % (jid, interp, path, interp, path.rsplit(".", 1)[-1])))
     for path, wf, job in referenced_jobs():
         fatal.append(findings.format_finding(
             path, None, "names %s:%s, and %s does not define a job called %s. A job id is part of a caller's "
@@ -235,9 +292,9 @@ def main():
     for f in fatal:
         print(f)
     if fatal:
-        print('FAIL: %d problem(s) - a workflow GitHub would reject as written, a key the schema does not have, '
-              'or a <workflow>:<job> reference to a job that file does not define. Each line above names the file '
-              'and the reason' % len(fatal))
+        print('FAIL: %d problem(s) - a workflow GitHub would reject as written, a key the schema does not have, a '
+              '<workflow>:<job> reference to a job that file does not define, or a step running a file with an '
+              'interpreter that cannot read it. Each line above names the file and the reason' % len(fatal))
     print(f"workflow-shape: {len(files)} files, {len(fatal)} fatal, {len(warnings)} warnings")
     return 1 if fatal else 0
 
