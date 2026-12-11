@@ -43,9 +43,27 @@ proof() {
   echo "apk: $apk"
   echo "package read from the APK's own manifest: $pkg  versionName $vname  versionCode $vcode"
 
+  # The image can arrive with the app already on it, at a build this lane did not make: the signing proof's
+  # emulator carried versionCode 20, so installing the artifact under test (18) was refused with
+  # INSTALL_FAILED_VERSION_DOWNGRADE - the gate was installing over a newer build than the one it was proving.
+  # Testing the artifact means the device starts without it, so whatever is there is removed first, by name.
+  # The refusal itself stays: a downgrade reported after this is a conflict between two builds in the lane.
+  local pre_path pre_ver
+  pre_path=$($ADB shell pm path "$pkg" 2>/dev/null | tr -d '\r')
+  if [ -n "$pre_path" ]; then
+    pre_ver=$($ADB shell dumpsys package "$pkg" 2>/dev/null | tr -d '\r' | awk -F= '/^[[:space:]]*versionCode=/{split($2,a," "); print a[1]; exit}')
+    echo "the device already carries $pkg${pre_ver:+ at versionCode $pre_ver} ($pre_path) - removing it, so the build under test is the one that runs"
+    $ADB uninstall "$pkg" 2>&1 | tail -1
+    pre_path=$($ADB shell pm path "$pkg" 2>/dev/null | tr -d '\r')
+    [ -z "$pre_path" ] || fail "the build already on the device could not be removed ($pre_path), so an install would test that build and not this one"
+  fi
+
   local out
   out=$($ADB install -r "$apk" 2>&1)
   echo "$out" | tail -3
+  if echo "$out" | grep -q "INSTALL_FAILED_VERSION_DOWNGRADE"; then
+    fail "adb refused $apk as a version downgrade: the device still carries a newer build of $pkg ($(echo "$out" | grep -o 'current [0-9]*' | head -1)). That is two builds of this lane disagreeing, not a device state to clear, and the artifact was not tested"
+  fi
   echo "$out" | grep -q "Success" || fail "adb install did not report Success for $apk: $(echo "$out" | tail -1)"
 
   local act
@@ -83,13 +101,14 @@ EOF
   local ok=0 total=0
   run() { # name expect_exit fake_adb_body
     local name="$1" want="$2" body="$3"
+    rm -f "$dir/init"
     cat > "$dir/adb" <<EOF
 #!/usr/bin/env bash
 $body
 EOF
     chmod +x "$dir/adb"
     touch "$dir/app.apk"
-    ADB="$dir/adb" MANIFEST_TOOL="$dir/manifest" bash "${BASH_SOURCE[0]}" --apk "$dir/app.apk" --settle 0 >"$dir/out" 2>&1
+    STATEDIR="$dir" ADB="$dir/adb" MANIFEST_TOOL="$dir/manifest" bash "${BASH_SOURCE[0]}" --apk "$dir/app.apk" --settle 0 >"$dir/out" 2>&1
     local got=$?
     total=$((total+1))
     if [ "$got" = "$want" ]; then ok=$((ok+1)); echo "PASS $name (exit $got)"; else echo "FAIL $name: exit $got, wanted $want"; sed -n '1,6p' "$dir/out"; fi
@@ -117,6 +136,36 @@ esac'
            cmd) echo "app.sentrix/.MainActivity" ;;
            am) echo "Error: Activity not started" ;;
            dumpsys) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;;
+         esac ;;
+esac'
+  # The signing proof's case: the image ships versionCode 20, the artifact under test is 18, and `install -r`
+  # refuses the downgrade. The gate has to remove the preinstalled build by name and then prove the artifact,
+  # and the log has to say it did - a silent uninstall is how a gate ends up testing the image's build.
+  run "the image already carries a newer build, so it is removed and the artifact is proven" 0 'state="$STATEDIR/installed"
+# the build on the image is present from the first call, and not recreated once removed
+if [ ! -f "$STATEDIR/init" ]; then echo 20 > "$state"; : > "$STATEDIR/init"; fi
+case "$1" in
+  install) if [ -s "$state" ]; then echo "Performing Streamed Install"; echo "adb: failed to install app.apk: Failure [INSTALL_FAILED_VERSION_DOWNGRADE: Update version code 18 is older than current 20]"; exit 1; fi
+           echo "Performing Streamed Install"; echo "Success" ;;
+  uninstall) rm -f "$state"; echo "Success" ;;
+  shell) case "$2" in
+           pm) [ -s "$state" ] && echo "package:/data/app/~~x/app.sentrix-y/base.apk" ;;
+           cmd) echo "app.sentrix/.MainActivity" ;;
+           am) echo "Status: ok"; echo "Activity: app.sentrix/.MainActivity" ;;
+           dumpsys) case "$3" in
+                      package) [ -s "$state" ] && echo "    versionCode=20 minSdk=24 targetSdk=34" ;;
+                      *) echo "  mCurrentFocus=Window{1 u0 app.sentrix/app.sentrix.MainActivity}" ;;
+                    esac ;;
+         esac ;;
+esac'
+  # The other half of that case: an uninstall that does not take must stop the run, not be papered over.
+  run "the preinstalled build will not come off, so the artifact is not tested" 1 'state="$STATEDIR/installed"
+if [ ! -f "$STATEDIR/init" ]; then echo 20 > "$state"; : > "$STATEDIR/init"; fi
+case "$1" in
+  uninstall) echo "Success" ;;
+  shell) case "$2" in
+           pm) echo "package:/data/app/~~x/app.sentrix-y/base.apk" ;;
+           dumpsys) case "$3" in package) echo "    versionCode=20" ;; esac ;;
          esac ;;
 esac'
   echo "self-test: $ok/$total"
