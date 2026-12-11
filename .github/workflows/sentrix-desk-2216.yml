@@ -45,8 +45,8 @@ jobs:
       PYTHONUTF8: '1'
       # The kit this release builds its setup host from. The id and the hash are pinned, and the step
       # "The kit this run pins is the newest kit" refuses a pin that is no longer the head of the kit line.
-      KIT_ASSET_PIN: '863158430'
-      KIT_SHA_PIN: '3498c9fc369a98d5b963830b9fc59bbf5a876ca3a21ab9323a9bed2afc0035cf'
+      KIT_ASSET_PIN: '863448804'
+      KIT_SHA_PIN: '6400dc2837fe51a2f0e185739dd6a8b01bcc18538b8784d9bfccd4b606d936be'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -455,6 +455,17 @@ jobs:
           if ($hlog -notmatch 'refuse payload-form-unknown') { throw "the host did not refuse by name: the log has no 'refuse payload-form-unknown' line" }
           if ($p.ExitCode -ne 1) { throw "the refusal exited $($p.ExitCode), not 1" }
           if (Test-Path $dir) { throw "the host refused and still created $dir" }
+          # The refusal writes its own sentence, so the string a person reads is proved from the runner
+          # without needing the screenshot: the same line the silent path leaves, naming the code, the form
+          # the payload declared, the folder that was asked for and that nothing was installed.
+          $wizLog = "$env:LOCALAPPDATA\AETHON\setup-refused.log"
+          if (-not (Test-Path $wizLog)) { throw "the wizard refusal left no $wizLog" }
+          $wl = Get-Content $wizLog -Raw
+          Write-Host $wl
+          if ($wl -notmatch 'payload-form-unknown') { throw "the refusal record does not name payload-form-unknown" }
+          if ($wl -notmatch [regex]::Escape($dir)) { throw "the refusal record does not name the folder it was asked for ($dir)" }
+          if ($wl -notmatch 'unchanged') { throw "the refusal record does not say the installed version is unchanged" }
+          Remove-Item $wizLog -Force -ErrorAction SilentlyContinue
           Get-ChildItem "$PWD\evidence\refuse" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("refusal screenshot: {0} {1} bytes" -f $_.Name, $_.Length) }
           Write-Host "refused by name, exit 1, nothing written"
 
