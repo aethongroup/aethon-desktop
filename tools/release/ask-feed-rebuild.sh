@@ -39,9 +39,20 @@ fi
 run_id=${run_url##*/}
 echo "waiting for the feed rebuild to finish: $run_url"
 if ! timeout "${FEED_REBUILD_WAIT_SECONDS:-1500}" gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 15 >/dev/null 2>&1; then
-  echo "FAIL: the feed rebuild run $run_url did not finish green within ${FEED_REBUILD_WAIT_SECONDS:-1500}s,"
-  echo "      so the routes still answer the last deploy. This release is public and the feed does not carry it."
-  gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json conclusion,status,url 2>/dev/null | head -c 400 || true
+  # Which failure it is, said in the red. A rebuild that finished red and a rebuild that never finished are
+  # different problems with different fixes, and a message that says "did not finish within N" about a run
+  # that concluded in two minutes sends the reader to the wrong one. It happened on 1.12.20 at 11:20:59Z.
+  state=$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\\(.status)/\\(.conclusion // \"none\")"' 2>/dev/null || echo "unknown/unknown")
+  case "$state" in
+    completed/failure|completed/cancelled|completed/timed_out|completed/*)
+      echo "FAIL: the feed rebuild run $run_url finished $state, so the routes still answer the last deploy."
+      echo "      Read that run: this is its failure, not a timeout waiting for it."
+      ;;
+    *)
+      echo "FAIL: the feed rebuild run $run_url was still $state after ${FEED_REBUILD_WAIT_SECONDS:-1500}s, so the routes"
+      echo "      still answer the last deploy. This release is public and the feed does not carry it."
+      ;;
+  esac
   exit 1
 fi
 echo "the feed rebuild finished green: $run_url"
