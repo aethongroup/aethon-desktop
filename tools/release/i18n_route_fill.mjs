@@ -4,6 +4,7 @@ import { check as fragmentCheck } from './i18n_fragment_lint.mjs';
 import { resolveRoute } from './i18n_route.mjs';
 import { verdict as proofVerdict } from './i18n_roundtrip_prover.mjs';
 import { spend, LEDGER, LEDGER_IS_FLEET } from './ai-spend.mjs';
+import { fillRefusal } from './i18n_plural_forms.mjs';
 const codes = "as dv eo eu haw ku ky la mi mt ny rw sm sn te tg tk ug".split(' ');
 const [,, name, dir, kind, budgetMin] = process.argv;
 // Usage: node i18n_route_fill.mjs <PRODUCT> <dir> <json|js> <budget-minutes>
@@ -55,8 +56,13 @@ if (process.argv.includes('--selftest')) {
   ok(admit('No iOS build yet - see all platforms', 'x', 'see all platforms').state === 'drift', 'a lost half must keep the English');
   ok(admit('The call limit could not be checked, so nothing was sent. Try again in a moment.', 'x', null, 'account_quota').state === 'refused', 'a quota refusal must keep the English');
   ok(admit('Amount due', 'x', null, 'model_error').state === 'refused', 'a model error must keep the English');
-  ok(admit('Calls left today: {n}', 'x', null).state === 'refused', 'an answer with no back-translation must keep the English');
-  ok(admit('Calls left today: {n}', 'x', 'Calls left today: {n}').state === 'proven', 'a faithful round trip must be writable');
+  /* These two cases used 'x' as the answer, which is a placeholder the answer dropped: since the prover
+     started refusing a changed placeholder set (140ae8eee) they were hitting the drift branch and failing
+     while the fill's own self-test said nothing, because this file was never re-run after that commit. The
+     answer now keeps the placeholder, so each case hits the branch it names. */
+  ok(admit('Calls left today: {n}', 'Anrufe heute: {n}', null).state === 'refused', 'an answer with no back-translation must keep the English');
+  ok(admit('Calls left today: {n}', 'Anrufe heute: {n}', 'Calls left today: {n}').state === 'proven', 'a faithful round trip must be writable');
+  ok(admit('Calls left today: {n}', 'Anrufe heute', 'Calls left today: {n}').state === 'drift', 'an answer that dropped the placeholder must be a drift, not a fill');
   ok(admit('Photo', 'x', 'Photo').state === 'short-label', 'a short label is written but never recorded as proven');
   ok(admit('Paid', 'x', 'Paid').state === 'short-label', 'a one-word source is written but never recorded as proven');
   /* And it is left out of the proof request: asking for a back-translation that the prover will skip
@@ -64,9 +70,19 @@ if (process.argv.includes('--selftest')) {
   const preOf = (src, out) => proofVerdict(src, 'x', { out }, null);
   ok(preOf('Photo', 'Photo').why === 'short-label', 'a short label must be recognisable before the proof request is built');
   ok(preOf('Calls left today: {n}', 'Heutige Anrufe: {n}').why !== 'short-label', 'a sentence must still be sent for proof');
+  /* The door itself: a cell that cannot be right alone is not in the batch, and a sentence is. */
+  const srcList = ['{n} chats', '{n} files', 'Model', '0 tokens', '1 tokens', 'chats.one', 'chats.other'];
+  const ru = splitFillable(srcList, srcList, 'ru');
+  ok(!ru.fillable.includes('{n} chats'), 'a bare count template must not reach a Russian batch');
+  ok(ru.fillable.includes('Model'), 'a plain sentence must still be filled');
+  ok(ru.fillable.includes('0 tokens'), 'a literal count sentence is fillable: translating it as written is right');
+  ok(ru.refused.some((r) => r.why === 'form-set'), 'a form set member must be refused');
+  const de = splitFillable(srcList, srcList, 'de');
+  ok(de.fillable.includes('{n} chats'), 'German has two categories and may take one form');
   if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); process.exit(1); }
   console.log('self-test passed: drift, a quota refusal, a model error and a missing back-translation all keep the English; '
-    + 'a proven cell is the only one written as proven; a short label is written and never claimed as proven');
+    + 'a proven cell is the only one written as proven; a short label is written and never claimed as proven; '
+    + 'a count cell that cannot be right on its own never reaches a batch');
   process.exit(0);
 }
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -152,6 +168,21 @@ const skip = new Set(skipFile ? JSON.parse(fs.readFileSync(skipFile, 'utf8')) : 
    would leave whole locales English - they are translated and then checked for the name. */
 const brandCheck = (k, out) => { for (const b of k.match(/[A-Z]{3,}/g) || []) if (!out.includes(b)) return true; return false; };
 const refuses = (k, out) => k.length < 2 || !/[A-Za-z]/.test(k) || (k.length <= 3 && out.length > Math.max(6, k.length * 3));
+/* A count string is not one cell to fill. Filled on its own it produces a value that is right for the number
+   in it and wrong for every other number the language distinguishes, and neither a key count nor a
+   back-translation sees it: "2 ядер" round-trips to "2 cores" perfectly. So the refusal is asked per cell
+   before any request is built, and a refused cell keeps its English and is counted with the reason and the
+   shape the source needs. The rule lives in i18n_plural_forms.mjs, which owns it; this is the door.
+   A whole form set is refused the same way rather than filled in one request: the request would carry the
+   English shapes of the forms, and the categories a language has are not in the source to carry. */
+function splitFillable(keys, allSources, code) {
+  const fillable = [], refused = [];
+  for (const k of keys) {
+    const r = fillRefusal(k, allSources, code);
+    if (r) refused.push({ key: k, ...r }); else fillable.push(k);
+  }
+  return { fillable, refused };
+}
 /* How many strings go in one request. The worker takes up to 200 per call and answers them at its own
    concurrency, so batch size is purely how many Worker requests a fill costs: at 10 a full pack run was
    thousands of requests, about a quarter of the account's daily quota on 2026-12-10. 40 is the default
@@ -180,8 +211,16 @@ for (const code of (list.length ? list : codes)) {
     ? [...allow].filter((k) => !skip.has(k) && (!onlyKey || k === onlyKey) && (typeof pack[k] === 'string' || enHas(k)) && !(prov && prov[code] && prov[code][k]))
     : Object.entries(pack).filter(([k, v]) => typeof v === 'string' && v === k && !skip.has(k) && (!onlyKey || k === onlyKey)).map(([k]) => k);
   if (!keys.length) continue;
+  /* Every string this product asks for, so a count string can see its siblings. The English pack is that
+     list; when a product keeps no English pack (EON), the keys in hand are all there is, which still catches
+     a form set whose members are both in this run. */
+  const allSources = Object.keys(enPack).length ? Object.keys(enPack) : keys;
+  const split = splitFillable(keys, allSources, code);
+  keys.length = 0; keys.push(...split.fillable);
   let text = fs.readFileSync(p, 'utf8');
   let filled = 0; const slp = []; const kept = [];
+  for (const r of split.refused) kept.push({ key: r.key, why: 'plural: ' + r.why, note: r.note });
+  if (split.refused.length) console.log(`${code}: ${split.refused.length} count cell(s) kept English - ${split.refused.map((r) => r.key + ' (' + r.why + ')').join(', ')}`);
   for (let i = 0; i < keys.length; i += BATCH) {
     if (Date.now() > deadline) { console.log(`STOPPED at budget in ${code} after ${filled} fills`); break; }
     const batch = keys.slice(i, i + BATCH);

@@ -1,0 +1,25 @@
+{
+ "why": "Cells that are wrong in a way only a native speaker can settle. A hand fix by inference turns a wrong form into a confident wrong form, so these wait here instead of being filled or edited.",
+ "queue": [
+  {
+   "product": "LUCID",
+   "locale": "ar-EG",
+   "key": "0 tokens",
+   "carries": "0 وحدة",
+   "reads_as": "0 unit",
+   "observed": "2026-12-11",
+   "source_shape": "literal count sentence",
+   "status": "awaiting-native-check"
+  },
+  {
+   "product": "LUCID",
+   "locale": "ar-EG",
+   "key": "50 files",
+   "carries": "50 ملف",
+   "reads_as": "50 file (singular)",
+   "observed": "2026-12-11",
+   "source_shape": "literal count sentence; the 3 and 10 cells carry ملفات",
+   "status": "awaiting-native-check"
+  }
+ ]
+}
