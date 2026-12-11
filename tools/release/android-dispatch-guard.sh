@@ -11,6 +11,13 @@
 # refuses when it cannot read the published version too: a guard that passes because it could not check is
 # the same fault wearing a green tick.
 #
+# The two refusals are not the same refusal, and they carry different codes. A dispatch that must not go out
+# (equal, below, a version that is not numbers) exits 1: something was measured and it was wrong. A guard
+# that could not read the feed at all exits 3 with a COULD NOT MEASURE line naming what happened - no curl
+# here, the feed did not answer, the feed answered with no version. That distinction was missing until the
+# tool-absence gate caught this script reading a version out of a curl it never checked was there, and it is
+# the same one tools/gate/codes.json uses everywhere else.
+#
 # Usage:
 #   android-dispatch-guard.sh --wanted 2.2.30 [--feed https://datum-dl.pages.dev] [--product sentrix]
 #   android-dispatch-guard.sh --wanted 2.2.30 --published 2.2.29      # the comparison alone, no read
@@ -66,9 +73,18 @@ PY
 read_published() {
   local url body
   url="${FEED%/}/version/${PRODUCT}/android"
+  # The tool first, then the read. A version read out of a command nobody checked was there is a number with
+  # no provenance, which is what the tool-absence gate exists to catch.
+  command -v curl >/dev/null 2>&1 || {
+    echo "COULD NOT MEASURE: no curl here, so ${url} was not read and this dispatch cannot be checked against what shipped" >&2
+    return 3; }
   # One read, with the refresh hint the route honours, and no retry loop: a feed that does not answer is a
-  # fact to refuse on, not something to wait out inside a guard.
-  body=$(curl -fsS --max-time 20 "$url?refresh=1" 2>/dev/null) || return 1
+  # fact to refuse on, not something to wait out inside a guard. The error is kept and printed, because "the
+  # feed did not answer" and "the feed 404d" send a person to different places.
+  if ! body=$(curl -fsS --max-time 20 "$url?refresh=1" 2>&1); then
+    echo "COULD NOT MEASURE: ${url} did not answer: $(printf '%s' "$body" | tr '\n' ' ' | cut -c1-200)" >&2
+    return 3
+  fi
   python3 - "$body" <<'PY'
 import json, sys
 try:
@@ -145,18 +161,38 @@ STUBEOF
   read_case 'a feed with no version' '{"product":"sentrix"}' 0 refuse
   read_case 'a feed that fails' '' 22 refuse
   read_case 'a feed that answers junk' 'not json' 0 refuse
+
+  # The code is part of the answer. 1 is a dispatch that must not go out; 3 is a guard that could not
+  # measure, and it has to be distinguishable in a log or it reads as a product refusal that never happened.
+  code_case() {
+    local name="$1" expect="$2" got out
+    shift 2
+    out=$(PATH="$STUB:$PATH" "$0" "$@" 2>&1); got=$?
+    if [ "$got" -ne "$expect" ]; then echo "self-test FAIL ($name): wanted exit $expect, got $got: $out" >&2; fails=$((fails+1)); fi
+    printf '  %-28s exit %s: %s\n' "$name" "$got" "$(printf '%s' "$out" | head -1 | cut -c1-90)"
+  }
+  echo 'the exit code:'
+  FAKE_FEED_RC=22 code_case 'a feed that does not answer' 3 --wanted 2.2.30 --feed http://stub
+  FAKE_FEED_BODY='{"product":"sentrix"}' code_case 'a feed with no version' 3 --wanted 2.2.30 --feed http://stub
+  code_case 'a dispatch at the published version' 1 --wanted 2.2.29 --published 2.2.29
+  code_case 'a dispatch above the published' 0 --wanted 2.2.30 --published 2.2.29
   rm -rf "$STUB"
 
   if [ "$fails" -ne 0 ]; then echo "self-test: $fails case(s) failed" >&2; exit 1; fi
-  echo 'dispatch guard self-test: above passes; equal, below, a non-numeric version, an unreadable feed and a feed with no version each refuse'
+  echo 'dispatch guard self-test: above passes; equal, below and a non-numeric version exit 1; an unreadable feed and a feed with no version exit 3 with COULD NOT MEASURE'
   exit 0
 fi
 
 [ -n "$WANTED" ] || { echo "FAIL: the guard was not told which version this dispatch means to publish (--wanted)" >&2; exit 2; }
 if [ -z "$PUBLISHED" ]; then
-  PUBLISHED=$(read_published) || {
-    echo "FAIL: the published $PRODUCT Android version could not be read from ${FEED%/}/version/$PRODUCT/android, so this dispatch cannot be checked against it - nothing is built" >&2
-    exit 1; }
+  PUBLISHED=$(read_published)
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    # 3, not 1: nothing was measured, and the line above says which nothing. A 1 here would read as a
+    # dispatch that was judged and refused, which is a different thing to whoever opens the log.
+    [ "$rc" -eq 3 ] || echo "COULD NOT MEASURE: the published $PRODUCT Android version was not read from ${FEED%/}/version/$PRODUCT/android, so this dispatch cannot be checked against it - nothing is built" >&2
+    exit 3
+  fi
 fi
-[ -n "$PUBLISHED" ] || { echo "FAIL: the feed answered with no version, so this dispatch cannot be checked against what shipped - nothing is built" >&2; exit 1; }
+[ -n "$PUBLISHED" ] || { echo "COULD NOT MEASURE: the feed answered with no version, so this dispatch cannot be checked against what shipped - nothing is built" >&2; exit 3; }
 judge "$WANTED" "$PUBLISHED"
