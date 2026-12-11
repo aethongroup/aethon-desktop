@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Ask the page what it is showing, over the WebView debugging channel.
+
+A WebView is one node to uiautomator. On the 1.0.8 run the gate reported "no story card came under
+the stories heading after 8 scroll(s)" while the page's own probe was printing
+`probe home-painted ms=226 cards=90 build=nur-web-v193` on the same screen. Every row built on the
+accessibility tree will keep reporting NOT MEASURED for as long as this app exists, so the rows that
+are about the page ask the page.
+
+Exit codes are the contract:
+  0  the page answered, and its answer is on stdout as one JSON object
+  3  the page could not be asked at all (no process, no devtools socket, no page target). This is
+     COULD-NOT-RUN: nothing on the row is a verdict about the app, and the caller must say so rather
+     than turning it into a product failure.
+  2  bad usage
+
+    page-probe.py --pkg com.aethon.nur home
+    page-probe.py --pkg com.aethon.nur open-story
+    page-probe.py --pkg com.aethon.nur open-quran
+    page-probe.py --pkg com.aethon.nur read
+    page-probe.py --pkg com.aethon.nur eval "document.title"
+"""
+import json
+import subprocess
+import sys
+import time
+import urllib.request
+
+COULD_NOT_ASK = 3
+
+
+def adb(*args):
+    # A missing adb is could-not-ask, not a crash: an instrument that cannot look must never be
+    # reported as a product defect, and a traceback here would read as one.
+    try:
+        return subprocess.run(("adb",) + args, capture_output=True, text=True)
+    except OSError as e:
+        return subprocess.CompletedProcess(("adb",) + args, 127, "", "adb could not be run: " + str(e))
+
+
+def pid_of(pkg, tries=12, pause=1.5):
+    for _ in range(tries):
+        out = adb("shell", "ps", "-A").stdout
+        for line in out.splitlines():
+            parts = line.split()
+            if len(parts) >= 9 and parts[-1] == pkg:
+                return parts[1]
+        time.sleep(pause)
+    return ""
+
+
+def attach(pkg):
+    """Return (socket, page) or (None, reason). Every failure here is could-not-ask, never a verdict."""
+    pid = pid_of(pkg)
+    if not pid:
+        return None, "the process for %s is not running, so there is no page to ask" % pkg
+    last = ""
+    for _ in range(6):
+        r = adb("forward", "tcp:9222", "localabstract:webview_devtools_remote_" + pid)
+        if r.returncode != 0:
+            last = (r.stderr or r.stdout).strip()[:160]
+            time.sleep(2)
+            continue
+        try:
+            tabs = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=10))
+        except Exception as e:
+            last = str(e)[:160]
+            time.sleep(2)
+            continue
+        pages = [t for t in tabs if t.get("type") == "page"]
+        if not pages:
+            last = "the devtools socket lists no page target (%d target(s) total)" % len(tabs)
+            time.sleep(2)
+            continue
+        try:
+            import websocket  # websocket-client
+            ws = websocket.create_connection(pages[0]["webSocketDebuggerUrl"], suppress_origin=True, timeout=60)
+        except Exception as e:
+            last = "the page target refused a connection: " + str(e)[:120]
+            time.sleep(2)
+            continue
+        return ws, pages[0].get("url", "")
+    return None, last or "the WebView debugging channel did not attach"
+
+
+class Page:
+    def __init__(self, ws):
+        self.ws = ws
+        self.n = 0
+
+    def ev(self, js):
+        self.n += 1
+        self.ws.send(json.dumps({
+            "id": self.n, "method": "Runtime.evaluate",
+            "params": {"expression": js, "awaitPromise": True, "returnByValue": True, "userGesture": True},
+        }))
+        while True:
+            m = json.loads(self.ws.recv())
+            if m.get("id") == self.n:
+                res = m.get("result", {})
+                if "exceptionDetails" in res:
+                    return {"__error": str(res["exceptionDetails"].get("text") or "")[:200]}
+                return res.get("result", {}).get("value")
+
+
+# The page's own vocabulary, not ours: a card is what the page calls a story card, and the Quran tile
+# is the one element that opens the index. Both are found by what they say, because the class names
+# are the site's to change.
+FIND_CARDS = r"""
+(() => {
+  const pick = (re) => Array.from(document.querySelectorAll('a,button,article,li,div'))
+    .filter(el => el.offsetParent !== null && re.test((el.innerText||'').trim().slice(0,80)));
+  const cards = pick(/^(قصة|قصة\s|سيرة)/);
+  const quran = pick(/^(القرآن|المصحف)/);
+  return { cards: cards.length, quran: quran.length,
+           heading: !!Array.from(document.querySelectorAll('*')).find(el => /قصص/.test(el.innerText||'') && el.children.length === 0),
+           title: document.title, bg: getComputedStyle(document.body).backgroundColor };
+})()
+"""
+
+OPEN_STORY = r"""
+(() => {
+  const el = Array.from(document.querySelectorAll('a,button,article,li,div'))
+    .filter(e => e.offsetParent !== null && /^(قصة|قصة\s|سيرة)/.test((e.innerText||'').trim().slice(0,80)))[0];
+  if (!el) return { opened: false, why: 'no story card is in the page right now' };
+  const label = (el.innerText||'').trim().slice(0,60);
+  el.scrollIntoView({block:'center'});
+  el.click();
+  return { opened: true, label: label };
+})()
+"""
+
+OPEN_QURAN = r"""
+(() => {
+  const el = Array.from(document.querySelectorAll('a,button,article,li,div'))
+    .filter(e => e.offsetParent !== null && /^(القرآن|المصحف)/.test((e.innerText||'').trim().slice(0,60)))[0];
+  if (!el) return { opened: false, why: 'no Quran tile is in the page right now' };
+  el.scrollIntoView({block:'center'});
+  el.click();
+  return { opened: true, label: (el.innerText||'').trim().slice(0,60) };
+})()
+"""
+
+READ = r"""
+(() => ({
+  text: (document.body.innerText || '').replace(/\s+/g,' ').trim().slice(0, 900),
+  verse: (document.body.innerText || '').match(/\d{1,3}\s*[:：]\s*\d{2}|آية\s*\d+/),
+  clock: (document.body.innerText || '').match(/\d{1,2}\s*[:：]\s*\d{2}/),
+  pause: !!Array.from(document.querySelectorAll('*')).find(e => e.offsetParent !== null && /^(إيقاف|Pause)$/.test((e.innerText||'').trim())),
+  bg: getComputedStyle(document.body).backgroundColor,
+  cards: document.querySelectorAll('a,button,article,li,div').length
+}))()
+"""
+
+
+def main():
+    args = sys.argv[1:]
+    pkg = ""
+    if "--pkg" in args:
+        i = args.index("--pkg")
+        pkg = args[i + 1] if i + 1 < len(args) else ""
+        del args[i:i + 2]
+    if not pkg or not args:
+        print(__doc__.strip().splitlines()[-1] if False else "usage: page-probe.py --pkg PKG home|open-story|open-quran|read|eval JS")
+        return 2
+    ws, why = attach(pkg)
+    if ws is None:
+        print("COULD-NOT-ASK: " + why)
+        return COULD_NOT_ASK
+    page = Page(ws)
+    cmd = args[0]
+    if cmd == "home":
+        out = page.ev(FIND_CARDS)
+    elif cmd == "open-story":
+        out = page.ev(OPEN_STORY)
+    elif cmd == "open-quran":
+        out = page.ev(OPEN_QURAN)
+    elif cmd == "read":
+        out = page.ev(READ)
+    elif cmd == "eval":
+        out = page.ev(" ".join(args[1:]))
+    else:
+        print("unknown command: " + cmd)
+        return 2
+    print(json.dumps(out, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
