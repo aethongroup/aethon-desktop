@@ -52,6 +52,27 @@ def workflow_offends(text):
         and 'PYTHONUTF8' not in text
 
 
+def guard_uses_sys_too_early(text):
+    """True when the stdout guard names sys before anything imported it.
+
+    On 11 December this sweep put the two reconfigure lines above the imports in 43 files. Every one of
+    them compiled - py_compile checks syntax, not names - and the Nur gate died at its first line with
+    `NameError: name 'sys' is not defined`, which stopped a 1.0.7 publish. A guard is code, and code that
+    cannot run is not a guard.
+    """
+    m = re.search(r'reconfigure\(encoding=', text)
+    if not m:
+        return False
+    g = text.rfind('for _', 0, m.start())
+    if g == -1:
+        return False
+    guard = text[g:m.end()]
+    if 'sys.' not in guard:
+        return False
+    imports = [mm.start() for mm in re.finditer(r'^\s*import sys\b', text, re.M)]
+    return not imports or min(imports) > g
+
+
 def file_check():
     findings = []
     examined = 0
@@ -67,6 +88,9 @@ def file_check():
         examined += 1
         if file_offends(text):
             findings.append('%s: prints non-ASCII text with no stdout guard' % path)
+        if guard_uses_sys_too_early(text):
+            findings.append('%s: the stdout guard names sys before it is imported, so the guard itself '
+                            'raises NameError' % path)
     print('files: %d tracked .py file(s) print non-ASCII text and were checked for the guard' % examined)
     return findings
 
@@ -101,6 +125,15 @@ def self_test():
                            "        _s.reconfigure(encoding='utf-8', errors='backslashreplace')\n"
                            "    except Exception:\n        pass\n")
     via_module = 'import utf8stdio  # noqa\n' + unguarded
+    guard_early = ('for _stream in (sys.stdout, sys.stderr):\n    try:\n'
+                   "        _stream.reconfigure(encoding='utf-8', errors='backslashreplace')\n"
+                   '    except Exception:\n        pass\nimport sys\nprint("ok")\n')
+    guard_late = ('import sys\nfor _stream in (sys.stdout, sys.stderr):\n    try:\n'
+                  "        _stream.reconfigure(encoding='utf-8', errors='backslashreplace')\n"
+                  '    except Exception:\n        pass\nprint("ok")\n')
+    guard_own_import = ('import sys as _sys\nfor _stream in (_sys.stdout, _sys.stderr):\n    try:\n'
+                        "        _stream.reconfigure(encoding='utf-8', errors='backslashreplace')\n"
+                        '    except Exception:\n        pass\nprint("ok")\n')
     cases = [
         ('a file that prints Arabic with no guard is flagged', file_offends(unguarded), True),
         ('the same file with the reconfigure passes', file_offends(guarded), False),
@@ -110,6 +143,9 @@ def self_test():
          workflow_offends('runs-on: windows-latest\n  steps:\n    - run: python3 x.py\n'), True),
         ('the same job with PYTHONUTF8 passes',
          workflow_offends("runs-on: windows-latest\n  env:\n    PYTHONUTF8: '1'\n  steps:\n    - run: python3 x.py\n"), False),
+        ('a guard that names sys before importing it is flagged', guard_uses_sys_too_early(guard_early), True),
+        ('the same guard after the import passes', guard_uses_sys_too_early(guard_late), False),
+        ('a guard that imports sys itself passes', guard_uses_sys_too_early(guard_own_import), False),
         ('a linux job running python is not flagged',
          workflow_offends('runs-on: ubuntu-latest\n  steps:\n    - run: python3 x.py\n'), False),
     ]
@@ -137,7 +173,8 @@ def main():
         print('      A tool: import tools/ci/utf8stdio, or reconfigure sys.stdout and sys.stderr to')
         print('      utf-8 with backslashreplace at the top. A Windows workflow: set PYTHONUTF8: "1".')
         return 1
-    print('every Python tool that prints non-ASCII text carries the guard, and every Windows job that runs Python sets PYTHONUTF8')
+    print('every Python tool that prints non-ASCII text carries the guard and imports what the guard names, '
+          'and every Windows job that runs Python sets PYTHONUTF8')
     return 0
 
 
