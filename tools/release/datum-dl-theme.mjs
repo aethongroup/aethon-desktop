@@ -125,13 +125,13 @@ const LANG_PAIRS = [
  * patterns and the captured part is put back in place. */
 const LANG_PATTERNS = [
   [/^Every link below is the newest published build for that platform, read from the release feed when this page was generated \((.+)\)\. Nothing here is typed by hand\.$/,
-   (m) => 'كل رابط أدناه هو أحدث بناء منشور لهذه المنصة، مقروء من تغذية الإصدارات عند إنشاء هذه الصفحة (' + m[1] + '). لا شيء هنا مكتوب يدويًا.'],
+   'كل رابط أدناه هو أحدث بناء منشور لهذه المنصة، مقروء من تغذية الإصدارات عند إنشاء هذه الصفحة ($1). لا شيء هنا مكتوب يدويًا.'],
   [/^Generated from the release feed \. A product with no release says so rather than showing an older one\.(.*)$/,
-   (m) => 'مُنشأة من تغذية الإصدارات. المنتج الذي لا إصدار له يُقال ذلك عنه بدلًا من عرض نسخة أقدم.' + (m[1] || '')],
+   'مُنشأة من تغذية الإصدارات. المنتج الذي لا إصدار له يُقال ذلك عنه بدلًا من عرض نسخة أقدم.$1'],
   [/^This list was last rebuilt on (.+?)\. It is meant to be rebuilt every half hour, so a build published since then may be missing here\.(.*)$/,
-   (m) => 'آخر إعادة بناء لهذه القائمة كانت في ' + m[1] + '. يُفترض أن تُعاد كل نصف ساعة، لذا قد يكون بناء نُشر بعد ذلك غائبًا هنا.' + (m[2] || '')],
+   'آخر إعادة بناء لهذه القائمة كانت في $1. يُفترض أن تُعاد كل نصف ساعة، لذا قد يكون بناء نُشر بعد ذلك غائبًا هنا.$2'],
   [/^The download router is not answering\. Every link below points at it, so none of them will work right now\.(.*)$/,
-   (m) => 'موجّه التنزيل لا يستجيب. كل رابط أدناه يشير إليه، لذا لن يعمل أي منها الآن.' + (m[1] || '')]
+   'موجّه التنزيل لا يستجيب. كل رابط أدناه يشير إليه، لذا لن يعمل أي منها الآن.$1']
 ];
 
 const LANG_BUTTON = `<button class="dlt" id="dll" type="button" aria-pressed="false" aria-label="Switch language">العربية</button>`;
@@ -321,6 +321,24 @@ function selfTest() {
   const once = readFileSync(join(dir, 'index.html'), 'utf8');
   run(['--dir', dir]);
   ok(readFileSync(join(dir, 'index.html'), 'utf8') === once, 'injecting twice changes nothing');
+  /* The Arabic's replacements are serialized into the page as source text and run there, so a
+     replacement that is a function reaches the browser as the function's own body and paints as code.
+     That shipped once, on 2026-12-11: the intro sentence rendered as "(m) => 'كل رابط ...' + m[1] + ..."
+     on the live page. Nothing here read the replacements, only the stylesheet, which is why nine checks
+     passed over it. These two run the same serialization the page runs and read the result. */
+  const serialized = LANG_PATTERNS.map((p) => [p[0].source, String(p[1])]);
+  const asPage = (text) => {
+    for (const [src, repl] of serialized) {
+      const m = new RegExp(src).exec(text.trim());
+      if (m) return repl.replace(/\$(\d)/g, (_, d) => m[+d] || '');
+    }
+    return null;
+  };
+  const intro = 'Every link below is the newest published build for that platform, read from the release feed when this page was generated (2026-12-11 15:09 UTC). Nothing here is typed by hand.';
+  const introOut = asPage(intro);
+  ok(introOut !== null && introOut.includes('2026-12-11 15:09 UTC'), 'the intro sentence keeps the date it captured, in the page');
+  ok(!serialized.some(([, r]) => /=>|function\s*\(/.test(r)), 'no replacement reaches the page as code instead of words');
+
   console.log(`\nself-test: ${n} checks passed`);
 }
 
