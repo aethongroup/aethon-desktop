@@ -407,7 +407,11 @@ jobs:
           fi
           test -f probe/probe.log || { echo "no probe result: the forge-probe artifact has no probe.log"; exit 3; }
           cat probe/probe.log
-          grep -qE '^attempts [0-9]+, crashed 0, did not install 0$' probe/probe.log \
+          # The log is written on Windows, so its lines end CRLF and `$` never matches the final line
+          # without the carriage return stripped. That is what failed run 48746980915: the probe printed
+          # "attempts 20, crashed 0, did not install 0" and the grep for it said it had not.
+          tr -d '\r' < probe/probe.log > probe/probe.lf || { echo "no probe result: probe.log could not be normalised"; exit 3; }
+          grep -qE '^attempts [0-9]+, crashed 0, did not install 0$' probe/probe.lf \
             || { echo "FAIL: the probe for these bytes did not finish 0 crashed and 0 not installed - nothing is published"; exit 1; }
           echo "probe result held: every one of the attempts installed and none crashed"
       - name: Publish release
