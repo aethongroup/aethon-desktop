@@ -122,25 +122,18 @@ const SPLASH_CAP_MS = 2500;
 let splash = null;
 
 function showSplash() {
-  let icon;
-  try { icon = fs.readFileSync(path.join(__dirname, 'icon.png')).toString('base64'); } catch (e) {
-    // No icon in the package is not a reason to fail to open: the window opens on its background,
-    // which is exactly what every product did before this existed.
-    return;
-  }
+  // A packaged page, not a data: URL. The data URL did not render at all - run 48760922632 captured a
+  // plain white rectangle with no mark - and a file with a relative <img src="icon.png"> cannot fail
+  // that way, because it is the same icon the window and the installer already use.
+  try { fs.accessSync(path.join(__dirname, 'icon.png')); } catch (e) { return; }
   const W = 360, H = 240;
-  const mark = Math.round(Math.min(W, H) * 0.296);
-  const html = '<!doctype html><html><head><meta charset="utf-8"><style>' +
-    'html,body{margin:0;height:100%;overflow:hidden;background:' + BACKGROUND + '}' +
-    '.w{height:100%;display:flex;align-items:center;justify-content:center}' +
-    'img{width:' + mark + 'px;height:' + mark + 'px}</style></head><body>' +
-    '<div class="w"><img src="data:image/png;base64,' + icon + '"></div></body></html>';
   splash = new BrowserWindow({
     width: W, height: H, frame: false, resizable: false, movable: true, show: true,
     center: true, skipTaskbar: true, backgroundColor: BACKGROUND, title: PRODUCT,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
-  splash.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html)).catch(() => {});
+  splash.loadFile(path.join(__dirname, 'splash.html'), { query: { bg: BACKGROUND } })
+    .catch(() => { /* a splash that cannot load is dropped by the handover below */ });
 }
 
 function dropSplash() {
