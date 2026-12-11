@@ -360,26 +360,45 @@ jobs:
           # the tip answers 201 - so a release created with --target after a long build is refused whenever
           # main has moved, which in this fleet is always. The tag names the commit that was built, and the
           # release is created against it with no --target.
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
-            # The tag exists. That is normal for the second and third legs of one run, and for a run that
-            # finishes a platform another run started. It is not normal for a tag to point at a different
-            # commit than the one this run built: that is a release finished by a run that did not build
-            # it, and it is refused by name rather than published quietly.
-            EXISTING=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
-            EXISTING_TYPE=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type')
-            if [ "$EXISTING_TYPE" = "tag" ]; then
-              EXISTING=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$EXISTING" --jq '.object.sha')
-            fi
-            if [ "$EXISTING" != "$GITHUB_SHA" ]; then
-              echo "FAIL: tag $TAG already points at $EXISTING and this run is building $GITHUB_SHA."
-              echo "      A release may only be finished by a run that built it. Re-dispatch at $EXISTING, or cut a new version."
-              exit 1
-            fi
-            echo "tag $TAG already exists at $GITHUB_SHA, the commit this run built"
-          else
-            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" >/dev/null
-            echo "tag $TAG created at $GITHUB_SHA, the commit this run built"
-          fi
+          #
+          # The read names its status, because "the tag is not there" and "this token may not ask" are
+          # different facts: `if ! gh api ... 2>&1` folded 401 and 403 into the first, which is how a
+          # refused read looked exactly like an absent tag, and how the create that followed died with its
+          # stderr thrown away.
+          API="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          code=$(curl -sS -o /tmp/tag.json -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" "$API/git/ref/tags/$TAG") || code=000
+          case "$code" in
+            200)
+              EXISTING=$(jq -r '.object.sha // ""' /tmp/tag.json)
+              EXISTING_TYPE=$(jq -r '.object.type // ""' /tmp/tag.json)
+              if [ "$EXISTING_TYPE" = "tag" ]; then
+                EXISTING=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                  "$API/git/tags/$EXISTING" | jq -r '.object.sha // ""')
+              fi
+              if [ "$EXISTING" != "$GITHUB_SHA" ]; then
+                echo "FAIL: tag $TAG already points at $EXISTING and this run is building $GITHUB_SHA."
+                echo "      A release may only be finished by a run that built it. Re-dispatch at $EXISTING, or cut a new version."
+                exit 1
+              fi
+              echo "tag $TAG already exists at $GITHUB_SHA, the commit this run built" ;;
+            404)
+              ccode=$(curl -sS -o /tmp/cref.json -w '%{http_code}' -X POST \
+                -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                -H "X-GitHub-Api-Version: 2022-11-28" \
+                -d "{\"ref\":\"refs/tags/$TAG\",\"sha\":\"$GITHUB_SHA\"}" "$API/git/refs") || ccode=000
+              if [ "$ccode" != "201" ]; then
+                echo "FAIL: creating tag $TAG at $GITHUB_SHA answered $ccode: $(head -c 300 /tmp/cref.json)"
+                exit 1
+              fi
+              echo "tag $TAG created at $GITHUB_SHA, the commit this run built" ;;
+            401|403)
+              echo "COULD-NOT-RUN: reading tag $TAG was refused with $code, so whether it exists was not measured and nothing is created: $(head -c 300 /tmp/tag.json)"
+              exit 3 ;;
+            *)
+              echo "COULD-NOT-RUN: reading tag $TAG answered $code, so whether it exists was not measured: $(head -c 300 /tmp/tag.json)"
+              exit 3 ;;
+          esac
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
           fi
@@ -659,26 +678,45 @@ jobs:
           # the tip answers 201 - so a release created with --target after a long build is refused whenever
           # main has moved, which in this fleet is always. The tag names the commit that was built, and the
           # release is created against it with no --target.
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
-            # The tag exists. That is normal for the second and third legs of one run, and for a run that
-            # finishes a platform another run started. It is not normal for a tag to point at a different
-            # commit than the one this run built: that is a release finished by a run that did not build
-            # it, and it is refused by name rather than published quietly.
-            EXISTING=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
-            EXISTING_TYPE=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type')
-            if [ "$EXISTING_TYPE" = "tag" ]; then
-              EXISTING=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$EXISTING" --jq '.object.sha')
-            fi
-            if [ "$EXISTING" != "$GITHUB_SHA" ]; then
-              echo "FAIL: tag $TAG already points at $EXISTING and this run is building $GITHUB_SHA."
-              echo "      A release may only be finished by a run that built it. Re-dispatch at $EXISTING, or cut a new version."
-              exit 1
-            fi
-            echo "tag $TAG already exists at $GITHUB_SHA, the commit this run built"
-          else
-            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" >/dev/null
-            echo "tag $TAG created at $GITHUB_SHA, the commit this run built"
-          fi
+          #
+          # The read names its status, because "the tag is not there" and "this token may not ask" are
+          # different facts: `if ! gh api ... 2>&1` folded 401 and 403 into the first, which is how a
+          # refused read looked exactly like an absent tag, and how the create that followed died with its
+          # stderr thrown away.
+          API="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          code=$(curl -sS -o /tmp/tag.json -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" "$API/git/ref/tags/$TAG") || code=000
+          case "$code" in
+            200)
+              EXISTING=$(jq -r '.object.sha // ""' /tmp/tag.json)
+              EXISTING_TYPE=$(jq -r '.object.type // ""' /tmp/tag.json)
+              if [ "$EXISTING_TYPE" = "tag" ]; then
+                EXISTING=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                  "$API/git/tags/$EXISTING" | jq -r '.object.sha // ""')
+              fi
+              if [ "$EXISTING" != "$GITHUB_SHA" ]; then
+                echo "FAIL: tag $TAG already points at $EXISTING and this run is building $GITHUB_SHA."
+                echo "      A release may only be finished by a run that built it. Re-dispatch at $EXISTING, or cut a new version."
+                exit 1
+              fi
+              echo "tag $TAG already exists at $GITHUB_SHA, the commit this run built" ;;
+            404)
+              ccode=$(curl -sS -o /tmp/cref.json -w '%{http_code}' -X POST \
+                -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                -H "X-GitHub-Api-Version: 2022-11-28" \
+                -d "{\"ref\":\"refs/tags/$TAG\",\"sha\":\"$GITHUB_SHA\"}" "$API/git/refs") || ccode=000
+              if [ "$ccode" != "201" ]; then
+                echo "FAIL: creating tag $TAG at $GITHUB_SHA answered $ccode: $(head -c 300 /tmp/cref.json)"
+                exit 1
+              fi
+              echo "tag $TAG created at $GITHUB_SHA, the commit this run built" ;;
+            401|403)
+              echo "COULD-NOT-RUN: reading tag $TAG was refused with $code, so whether it exists was not measured and nothing is created: $(head -c 300 /tmp/tag.json)"
+              exit 3 ;;
+            *)
+              echo "COULD-NOT-RUN: reading tag $TAG answered $code, so whether it exists was not measured: $(head -c 300 /tmp/tag.json)"
+              exit 3 ;;
+          esac
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
           fi
@@ -910,26 +948,45 @@ jobs:
           # the tip answers 201 - so a release created with --target after a long build is refused whenever
           # main has moved, which in this fleet is always. The tag names the commit that was built, and the
           # release is created against it with no --target.
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
-            # The tag exists. That is normal for the second and third legs of one run, and for a run that
-            # finishes a platform another run started. It is not normal for a tag to point at a different
-            # commit than the one this run built: that is a release finished by a run that did not build
-            # it, and it is refused by name rather than published quietly.
-            EXISTING=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
-            EXISTING_TYPE=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type')
-            if [ "$EXISTING_TYPE" = "tag" ]; then
-              EXISTING=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$EXISTING" --jq '.object.sha')
-            fi
-            if [ "$EXISTING" != "$GITHUB_SHA" ]; then
-              echo "FAIL: tag $TAG already points at $EXISTING and this run is building $GITHUB_SHA."
-              echo "      A release may only be finished by a run that built it. Re-dispatch at $EXISTING, or cut a new version."
-              exit 1
-            fi
-            echo "tag $TAG already exists at $GITHUB_SHA, the commit this run built"
-          else
-            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" >/dev/null
-            echo "tag $TAG created at $GITHUB_SHA, the commit this run built"
-          fi
+          #
+          # The read names its status, because "the tag is not there" and "this token may not ask" are
+          # different facts: `if ! gh api ... 2>&1` folded 401 and 403 into the first, which is how a
+          # refused read looked exactly like an absent tag, and how the create that followed died with its
+          # stderr thrown away.
+          API="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          code=$(curl -sS -o /tmp/tag.json -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" "$API/git/ref/tags/$TAG") || code=000
+          case "$code" in
+            200)
+              EXISTING=$(jq -r '.object.sha // ""' /tmp/tag.json)
+              EXISTING_TYPE=$(jq -r '.object.type // ""' /tmp/tag.json)
+              if [ "$EXISTING_TYPE" = "tag" ]; then
+                EXISTING=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                  "$API/git/tags/$EXISTING" | jq -r '.object.sha // ""')
+              fi
+              if [ "$EXISTING" != "$GITHUB_SHA" ]; then
+                echo "FAIL: tag $TAG already points at $EXISTING and this run is building $GITHUB_SHA."
+                echo "      A release may only be finished by a run that built it. Re-dispatch at $EXISTING, or cut a new version."
+                exit 1
+              fi
+              echo "tag $TAG already exists at $GITHUB_SHA, the commit this run built" ;;
+            404)
+              ccode=$(curl -sS -o /tmp/cref.json -w '%{http_code}' -X POST \
+                -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                -H "X-GitHub-Api-Version: 2022-11-28" \
+                -d "{\"ref\":\"refs/tags/$TAG\",\"sha\":\"$GITHUB_SHA\"}" "$API/git/refs") || ccode=000
+              if [ "$ccode" != "201" ]; then
+                echo "FAIL: creating tag $TAG at $GITHUB_SHA answered $ccode: $(head -c 300 /tmp/cref.json)"
+                exit 1
+              fi
+              echo "tag $TAG created at $GITHUB_SHA, the commit this run built" ;;
+            401|403)
+              echo "COULD-NOT-RUN: reading tag $TAG was refused with $code, so whether it exists was not measured and nothing is created: $(head -c 300 /tmp/tag.json)"
+              exit 3 ;;
+            *)
+              echo "COULD-NOT-RUN: reading tag $TAG answered $code, so whether it exists was not measured: $(head -c 300 /tmp/tag.json)"
+              exit 3 ;;
+          esac
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
           fi
