@@ -12,7 +12,8 @@
 # backstop: it reads the body, reads every asset, and fails the release if they disagree.
 #
 # Usage:
-#   release-notes.sh stamp FILE                 print the shell stamp inside FILE's app.asar
+#   release-notes.sh stamp FILE [HOST]          print the shell stamp inside FILE's app.asar, and, when
+#                                               HOST is given, how many times the payload records it
 #   release-notes.sh write TAG PRODUCT VERSION SITE PATTERN...
 #                                               download the uploaded assets matching PATTERN,
 #                                               read their stamps, write the body from that
@@ -129,7 +130,10 @@ ensure_release() {
   gh release create "$tag" --draft --title "$product Desktop $version"
 }
 
-cmd_stamp() { stamp_of "$1"; }
+# The second argument is the address a package must record, and it is forwarded: the write path always
+# passed it, this subcommand used to accept it and drop it, so `stamp FILE HOST` answered about the stamp
+# and said nothing about the host while looking as if it had.
+cmd_stamp() { stamp_of "${1:?stamp needs a file}" "${2:-}"; }
 
 # The shell a release's body names. One definition, used by check and by the comparison below, so the
 # two cannot disagree about where in the sentence the number is.
@@ -408,8 +412,45 @@ if [ "${1:-}" = "--self-test" ]; then
   if [ "$rc" != 2 ] || ! printf '%s' "$out" | grep -qF 'FEED_BASE is not set'; then
     bad=$((bad+1)); echo "SELF-TEST FAIL feed-base-required: exit $rc, wanted 2"; printf '%s\n' "$out" | sed 's/^/    /'
   else echo "PASS self-test: feed-base-required -> exit 2, and it said why"; fi
+  # The stamp reader, which is the half of this file that reads the bytes rather than the feed. Every
+  # refusal in it was reachable only by shipping a broken archive: a file it has no reader for, a package
+  # with no app.asar inside, a page with no build stamp, a page with two. A .deb is the archive this can
+  # build here with ar and tar, and the reader greps the asar's bytes, so the fixture is a package whose
+  # payload carries the meta tag and nothing else.
+  mkdeb() { # <name> <asar content or -> ; '-' builds a package with no app.asar at all
+    local name=$1 content=$2
+    mkdir -p "$st/$name/root/opt/app"
+    [ "$content" = "-" ] || printf '%s' "$content" > "$st/$name/root/opt/app/app.asar"
+    ( cd "$st/$name/root" && tar czf ../data.tar.gz opt ) || return 1
+    printf '2.0\n' > "$st/$name/debian-binary"
+    ( cd "$st/$name" && ar rc pkg.deb debian-binary data.tar.gz ) || return 1
+    printf '%s' "$st/$name/pkg.deb"
+  }
+  printf 'not an archive\n' > "$st/plain.txt"
+  mkdeb noasar - >/dev/null
+  mkdeb nostamp 'nothing to see here' >/dev/null
+  mkdeb two 'name="build" content="v1" name="build" content="v2"' >/dev/null
+  mkdeb good 'name="build" content="v123" https://eon.example/download' >/dev/null
+  stamp_run() { # <name> <file> <expect rc> <expect text> [host]
+    local name=$1 file=$2 want_rc=$3 want_text=$4 host=${5:-} out rc
+    out=$(bash "$0" stamp "$file" ${host:+"$host"} 2>&1) && rc=0 || rc=$?
+    n=$((n+1))
+    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
+    else echo "PASS self-test: $name -> exit $rc, and it said why"; fi
+  }
+  stamp_run stamp-no-reader-for-this-file "$st/plain.txt" 1 'no reader for'
+  stamp_run stamp-package-with-no-app-asar "$st/noasar/pkg.deb" 1 'no app.asar inside'
+  stamp_run stamp-page-with-no-build-stamp "$st/nostamp/pkg.deb" 1 'no build stamp inside'
+  stamp_run stamp-page-with-two-build-stamps "$st/two/pkg.deb" 1 'more than one build stamp'
+  stamp_run stamp-reads-the-one-stamp "$st/good/pkg.deb" 0 'v123'
+  # A host the payload does not record is a count of zero, not a failed read: the caller has a line for
+  # zero and none for "could not tell", and conflating them makes a package that names no address look
+  # like a package whose stamp could not be read.
+  stamp_run stamp-host-present "$st/good/pkg.deb" 0 'sitehits=1' 'eon.example'
+  stamp_run stamp-host-absent-is-zero "$st/good/pkg.deb" 0 'sitehits=0' 'other.example'
   [ "$bad" -eq 0 ] || { echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; }
-  echo "SELF-TEST PASS: $n cases - the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, a platform with no sentence is refused, the feed address is required rather than defaulted, and the site's shell for a version is read once: refused when the site cannot answer, reported with its reason when the site serves a different version (the package carries its own copy of the shell), read from the page's build meta when version.json names no build (which is how a site carrying an app updater's version file and a web stamp in the page is measured), and refused when neither surface names one"
+  echo "SELF-TEST PASS: $n cases - the stamp reader refuses a file it has no reader for, a package with no app.asar, a page with no build stamp and a page with two, reads the one stamp when there is one, and reports a host the payload does not record as zero rather than as a failed read; the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, a platform with no sentence is refused, the feed address is required rather than defaulted, and the site's shell for a version is read once: refused when the site cannot answer, reported with its reason when the site serves a different version (the package carries its own copy of the shell), read from the page's build meta when version.json names no build (which is how a site carrying an app updater's version file and a web stamp in the page is measured), and refused when neither surface names one"
   exit 0
 fi
 
@@ -420,5 +461,5 @@ case "${1:-}" in
   missing) shift; cmd_missing "$@" ;;
   body-shell) shift; body_shell_of "${1:-}" ;;
   site-shell) shift; site_shell "$@" ;;
-  *) echo "usage: $0 stamp FILE | write TAG PRODUCT VERSION SITE PATTERN... | check TAG | missing PRODUCT VERSION PLATFORM | body-shell TAG | site-shell VERSION SITE" >&2; exit 2 ;;
+  *) echo "usage: $0 stamp FILE [HOST] | write TAG PRODUCT VERSION SITE PATTERN... | check TAG | missing PRODUCT VERSION PLATFORM | body-shell TAG | site-shell VERSION SITE" >&2; exit 2 ;;
 esac
