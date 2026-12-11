@@ -175,13 +175,23 @@ function pixelContrast(img, box, fg) {
 const COLLECT = fs.readFileSync(path.join(HERE, 'contrast-sweep-collect.js'), 'utf8');
 
 async function measure(send, ev) {
-  const dpr = await ev('window.devicePixelRatio || 1');
   const candidates = await ev(COLLECT);
-  const shot = await send('Page.captureScreenshot', { format: 'png' });
+  if (!candidates.length) return { checked: 0, failures: [] };
+  // One capture for the whole surface. Per-element clips sound cheaper and are not: a headless capture
+  // costs ~2s of software raster on a page full of backdrop filters, so 300 clips would be ten minutes.
+  // optimizeForSpeed is the difference between 7s and 2.3s per capture on this page.
+  // Wait for the page's own animations to stop before reading pixels. An app-open overture fades a title
+  // over the window for ~1.4s, and a frame taken during it measures a ghost layer: the first pixel run
+  // reported the Settings title at 1.22:1 against the surface behind a half-transparent copy of itself.
+  for (let i = 0; i < 24; i++) {
+    const running = await ev('(document.getAnimations ? document.getAnimations().length : 0)');
+    if (!running) break;
+    await sleep(150);
+  }
+  await sleep(250);
+  const shot = await send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });
   const img = decodePng(Buffer.from(shot.data, 'base64'));
-  if (process.env.DEBUG_PIXELS) console.error(`debug: ${candidates.length} candidates, image ${img.width}x${img.height}, dpr ${dpr}, ` +
-    `ui=${await ev('document.body.dataset.ui')}, cls=${await ev('document.body.className')}, ` +
-    `texts=${await ev(`(() => { let n=0, vis=0; for (const el of document.querySelectorAll('body *')) { if (![...el.childNodes].some(x=>x.nodeType===3&&x.textContent.trim().length>1)) continue; n++; const r=el.getBoundingClientRect(); if (r.width>=6&&r.height>=6) vis++; } return n + '/' + vis; })()`)}`);
+  const dpr = await ev('window.devicePixelRatio || 1');
   const failures = [];
   let checked = 0;
   for (const c of candidates) {
@@ -222,7 +232,8 @@ async function sweepTheme(send, ev, url, theme, rows) {
   await ev(`(() => { localStorage.setItem('omni.theme', JSON.stringify(${JSON.stringify(theme)})); document.dispatchEvent(new CustomEvent('omni:theme')); })()`);
   await sleep(900);
   await ev(CLICK_TILE);
-  for (const s of SURFACES) {
+  const list = SELF_TEST ? SURFACES.filter(s => ['home', 'notification shade', 'Settings'].includes(s.name)) : SURFACES;
+  for (const s of list) {
     if (s.open) { await ev(s.open); await sleep(s.settled); }
     if (s.visible) {
       const ok = await ev(s.visible);
