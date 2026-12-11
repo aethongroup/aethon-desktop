@@ -1,0 +1,150 @@
+name: The console's routes, version by version
+# Read-only, and it deploys nothing. It asks Cloudflare for every version of the `sentrix` worker, then asks
+# each version's own preview URL for a route and for a path that cannot exist. The pair of answers is the
+# point: a route that answers something while a nonsense path answers 404 is a route that version served; a
+# route answering 404 beside a 404 control is a route that version did not have.
+#
+# Why this exists: on 9 December the public app catalogue was read at /apps on the console's host - 524 apps,
+# 62,094 operations - and on 11 December /apps answers 404 while the live script contains no such route. A
+# console deploy replaces the whole worker script, so a route the previous script had disappears with it and
+# nothing compares route lists before and after. This run names the version that had it and the version that
+# stopped, which is the difference between "the page moved" and "a deploy deleted it".
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: 'Worker script name'
+        required: false
+        default: 'sentrix'
+      route:
+        description: 'Route to look for on each version'
+        required: false
+        default: '/apps'
+permissions:
+  contents: read
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          [ "$HEAD_SHA" = "$GITHUB_SHA" ] || { echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"; exit 1; }
+          echo "reading from $GITHUB_SHA"
+      - name: Every version of the worker, and which ones served the route
+        shell: bash
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SCRIPT: ${{ inputs.script }}
+          ROUTE: ${{ inputs.route }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CF_API_TOKEN:-}" ]; then
+            echo "NOT MEASURED: this repository has no CF_API_TOKEN secret, so nothing was listed and nothing was probed."
+            exit 3
+          fi
+          if [ -z "${CF_ACCOUNT_ID:-}" ]; then
+            echo "NOT MEASURED: no account id secret, so the request had no account to name."
+            exit 3
+          fi
+          python3 - "$SCRIPT" "$ROUTE" <<'PY'
+          import hashlib, json, os, sys, urllib.error, urllib.request
+
+          script, route = sys.argv[1], sys.argv[2]
+          account = os.environ['CF_ACCOUNT_ID']
+          token = os.environ['CF_API_TOKEN']
+          base = 'https://api.cloudflare.com/client/v4'
+
+          def api(path):
+              req = urllib.request.Request(base + path, headers={'Authorization': 'Bearer ' + token})
+              with urllib.request.urlopen(req, timeout=45) as r:
+                  return json.loads(r.read().decode())
+
+          def status(url):
+              # A status, not a body: what a route answers is the question, and 401 here is the console's
+              # catch-all for /api/*, so a control path is always probed beside it.
+              try:
+                  req = urllib.request.Request(url, headers={'User-Agent': 'ident-route-history'})
+                  with urllib.request.urlopen(req, timeout=30) as r:
+                      return r.status, len(r.read())
+              except urllib.error.HTTPError as e:
+                  return e.code, len(e.read() or b'')
+              except Exception as e:
+                  return 'unreachable(%s)' % type(e).__name__, 0
+
+          def script_bytes(version_id):
+              # The version's own script, read the way the drift gate reads the live one: by part name, never
+              # by taking everything after the first blank line, which drags the closing boundary in.
+              url = '%s/accounts/%s/workers/scripts/%s/versions/%s' % (base, account, script, version_id)
+              req = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + token})
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as r:
+                      raw = r.read()
+              except Exception:
+                  return None
+              text = raw.decode('utf-8', 'replace')
+              first = text.split('\n', 1)[0].strip()
+              if not first.startswith('--'):
+                  return None
+              body = None
+              for part in text.split(first):
+                  if 'filename=' in part and '.map' in part.split('\r\n\r\n')[0]:
+                      continue
+                  if 'name="' in part or 'filename=' in part:
+                      cut = part.find('\r\n\r\n')
+                      if cut == -1:
+                          continue
+                      candidate = part[cut + 4:]
+                      candidate = candidate[:candidate.rfind('\r\n--')] if '\r\n--' in candidate else candidate
+                      if body is None or len(candidate) > len(body):
+                          body = candidate
+              return None if body is None else body.encode()
+
+          sub = api('/accounts/%s/workers/subdomain' % account)['result']['subdomain']
+          versions = api('/accounts/%s/workers/scripts/%s/versions?per_page=50' % (account, script))['result']
+          print('account subdomain: %s; %d version(s) of %s' % (sub, len(versions), script))
+          print()
+          print('%-6s %-22s %-12s %-10s %-10s %s' % ('ver', 'created', 'script', 'route', 'control', 'verdict'))
+          rows = []
+          for v in sorted(versions, key=lambda x: x.get('created_on', '')):
+              vid = v['id']
+              created = v.get('created_on', '?')
+              body = script_bytes(vid)
+              size = '%d/%s' % (len(body), hashlib.sha256(body).hexdigest()[:12]) if body else 'unread'
+              host = 'https://%s-%s.%s.workers.dev' % (vid[:8], script, sub)
+              rs, rb = status(host + route)
+              cs, cb = status(host + '/this-path-cannot-exist-9f3a')
+              if rs == cs:
+                  verdict = 'NOT DISTINGUISHED (route answers like a missing path)'
+              elif rs == 404:
+                  verdict = 'route absent'
+              else:
+                  verdict = 'route answers %s' % rs
+              rows.append((v.get('number'), created, size, rs, cs, verdict))
+              print('%-6s %-22s %-12s %-10s %-10s %s' % (v.get('number', '?'), created, size, rs, cs, verdict))
+          print()
+          served = [r for r in rows if isinstance(r[3], int) and r[3] != 404]
+          print('%d of %d version(s) answered %s with something other than 404' % (len(served), len(rows), route))
+          if not served:
+              print('NOT MEASURED: no version answered %s, so this run cannot say which one served it. Preview URLs can be disabled per account, and a NOT DISTINGUISHED row means the preview host answered the same way for a path that cannot exist.' % route)
+          PY
+      - name: The live script, as the control
+        shell: bash
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ROUTE: ${{ inputs.route }}
+        run: |
+          set -euo pipefail
+          node tools/release/console-drift.mjs --write /tmp/live.mjs
+          echo "live script: $(stat -c%s /tmp/live.mjs) bytes, sha256 $(sha256sum /tmp/live.mjs | cut -d' ' -f1)"
+          SITE=https://sentrix.aethongroup.workers.dev
+          printf 'live %-28s ' "$ROUTE"; curl -sS -o /dev/null -w 'http %{http_code} bytes %{size_download}\n' --max-time 20 "$SITE$ROUTE" || true
+          printf 'live %-28s ' "/this-path-cannot-exist-9f3a"; curl -sS -o /dev/null -w 'http %{http_code} bytes %{size_download}\n' --max-time 20 "$SITE/this-path-cannot-exist-9f3a" || true
+          echo "A 404 for the route beside a 404 for the control is the route not being in the live script."
