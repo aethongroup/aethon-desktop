@@ -37,6 +37,10 @@ permissions:
   contents: read
 jobs:
   build:
+    # The signing keystore lives in the `signing` environment now, not in repository scope: a job that has not
+    # declared it cannot read a keystore, which is the whole gain. The environment's branch policy allows main
+    # only and has no required reviewer, so a dispatch still signs without a person in the loop.
+    environment: signing
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
