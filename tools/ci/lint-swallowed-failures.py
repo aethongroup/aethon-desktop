@@ -111,7 +111,7 @@ def teardown_class(line):
 
 ASSIGN = re.compile(r'^\s*(?:local\s+|export\s+|readonly\s+)?([A-Za-z_][A-Za-z0-9_]*)=')
 # Close enough to be the next thing that reads the value, not a guard about something else entirely.
-GUARD_WINDOW = 12
+GUARD_WINDOW = 40
 
 
 def guarded_read(lines, i):
@@ -120,7 +120,8 @@ def guarded_read(lines, i):
     `X="$(grep -c ... || true)"` followed by `if [ -z "$X" ]; then ... NOT MEASURED / exit 3` is not a
     swallow. The exit code was never the signal there; the value is, and an unreadable file comes back as
     a named refusal instead of a 0. The guard has to name the same variable and sit within the window
-    below, so this excuses a read the script actually checks, not any read followed by any test.
+    below (a summary can read seven counts and refuse them all in one test 30 lines later), so
+    this excuses a read the script actually checks, not any read followed by any test.
     """
     m = ASSIGN.match(lines[i])
     if not m:
