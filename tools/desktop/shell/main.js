@@ -1,4 +1,25 @@
 'use strict';
+/* An uncaught exception in the main process is a modal alert by default: Electron shows "A JavaScript
+   error occurred in the main process" and waits for a click. On a person's machine that is visible, if
+   useless; on any headless runner it is invisible and indistinguishable from a hang. Run 48700017198
+   is the evidence - a main thread sampled sitting in -[NSAlert runModal], process alive, no window, no
+   debug port and 0 bytes on stderr, so telling a throw from a hang took a sample of a live process.
+   This writes the stack to a file first and then exits non-zero, so the same defect reports itself.
+   fs, os and path only, and above the Electron import, so a throw in that import is caught too. The
+   same block is in every Electron app we ship; lucid-desk-src/main.js carries the original, 9848c9be. */
+try {
+  const _fs0 = require('fs'), _os0 = require('os'), _path0 = require('path');
+  const _crashLog = process.env.DATUM_CRASH_LOG || _path0.join(_os0.tmpdir(), '__PRODUCT__-main-crash.log');
+  process.on('uncaughtException', (e) => {
+    const line = JSON.stringify({
+      at: new Date().toISOString(), pid: process.pid, platform: process.platform, arch: process.arch,
+      argv: process.argv.slice(1), message: String((e && e.message) || e), stack: String((e && e.stack) || '')
+    }) + '\n';
+    try { _fs0.appendFileSync(_crashLog, line); } catch (_) { /* a crash log that cannot be written must not change the crash */ }
+    try { process.stderr.write('[__PRODUCT__] main process threw: ' + line); } catch (_) {}
+    process.exit(1);
+  });
+} catch (e) { /* nothing here may stop the app from starting */ }
 // One desktop shell for every DATUM product.
 //
 // EON, CORTEX, LUCID, FORGE and PRISM each grew their own Electron project, and each one
