@@ -16,6 +16,11 @@ The rule this holds, from that night's ruling:
   until the entry is lowered in the commit that fixed it, because otherwise the record is a licence for
   the next regression to fill the space quietly.
 
+A recorded count carries its reason in the same file, under "carried", and the reason names the owner: the
+lane that has to fix it. A count with no written reason is red on its own, because a number somebody typed
+is not a decision, and the reason is printed on every run that uses the record - a debt whose owner lives
+only in a commit message is a debt nobody picks up.
+
 A gate that fails on the head and passed on the base is red, and says how many findings this push
 introduced. A gate that could not run (exit 3) is never excused by the base: nothing was measured.
 
@@ -74,6 +79,15 @@ def load_baseline(path=BASELINE):
     except (OSError, ValueError):
         return {}
     return {k: int(v) for k, v in (data.get('entries') or {}).items()}
+
+
+def load_carried(path=BASELINE):
+    """The written reason, and owner, for each recorded count: {label: text}."""
+    try:
+        data = json.load(open(path))
+    except (OSError, ValueError):
+        return {}
+    return {str(k): str(v) for k, v in (data.get('carried') or {}).items()}
 
 
 def base_sha():
@@ -159,6 +173,13 @@ def main(argv):
     label, cmd = argv[0], argv[1:]
     baseline_path = os.environ.get('GATE_BASELINE', BASELINE)
     recorded = load_baseline(baseline_path).get(label, 0)
+    carried = load_carried(baseline_path).get(label, '')
+    if recorded and not carried.strip():
+        print('FAIL: %s records %d pre-existing finding(s) and carries no reason for them. Write why the '
+              'debt is being carried, and whose file it is, under "carried" in '
+              'tools/ci/pre-existing-gates.json: a recorded count with no reason written down is a number '
+              'somebody typed, and nobody can tell whether it is still the same defect.' % (label, recorded))
+        return 1
 
     rc, out = run(cmd, TREE)
     print(out, end='' if out.endswith('\n') else '\n')
@@ -225,6 +246,8 @@ def main(argv):
     for path, why in pre:
         print('  %s  %s  [last changed in %s]' % (path, why, last_change(path)))
     print('pre-existing count for %s: %d, recorded: %d' % (label, len(pre), recorded))
+    if carried.strip():
+        print('  carried because: %s' % ' '.join(carried.split()))
 
     if len(pre) > recorded:
         print('FAIL: %d pre-existing finding(s) and %d recorded. A finding that is pre-existing and not '
@@ -266,9 +289,10 @@ def self_test():
 
         env = dict(os.environ, GATE_BASE=base, GATE_BASELINE=os.path.join(tmp, 'baseline.json'))
 
-        def case(name, head_text, baseline, want):
+        def case(name, head_text, baseline, want, carried=None):
             open(os.path.join(tmp, 'findings.txt'), 'w').write(head_text)
-            open(os.path.join(tmp, 'baseline.json'), 'w').write(json.dumps({'entries': baseline}))
+            open(os.path.join(tmp, 'baseline.json'), 'w').write(
+                json.dumps({'entries': baseline, 'carried': carried or {}}))
             r = subprocess.run([sys.executable, os.path.abspath(__file__), 'probe', 'sh',
                                 os.path.join(tmp, 'gate.sh')], env=env, cwd=tmp,
                                capture_output=True, text=True)
@@ -278,11 +302,14 @@ def self_test():
 
         case('a finding this push introduced',
              'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red')
+        reason = {'probe': 'the self-test carries this one, and says so, which is the point'}
         case('the same finding the base already had, recorded',
-             'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'green')
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'green', reason)
+        case('the same finding the base already had, recorded with no reason written down',
+             'tools/x.sh:4  per_page=NN reads part of a list\n', {'probe': 1}, 'red')
         case('the same finding the base already had, not recorded',
              'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red')
-        case('a clean gate with a record left behind', '', {'probe': 1}, 'red')
+        case('a clean gate with a record left behind', '', {'probe': 1}, 'red', reason)
         case('a clean gate with nothing recorded', '', {}, 'green')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -293,7 +320,8 @@ def self_test():
             print('  ' + p)
         return 1
     print('SELF-TEST PASS: a finding the base did not have is red, the same finding on both sides is green '
-          'only when it is recorded, an unrecorded one is red, and a record left behind after a fix is red')
+          'only when it is recorded with a reason written down, an unrecorded one is red, a recorded one '
+          'with no reason is red, and a record left behind after a fix is red')
     return 0
 
 
