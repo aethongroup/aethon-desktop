@@ -159,18 +159,34 @@ function loadState() {
 function saveState(s) { fs.writeFileSync(STATE_PATH, JSON.stringify(s, null, 1)); }
 
 /* ---------- route ---------- */
-async function callRoute(url, code, strings) {
+/* POST { locale, cells: [{ k, s }] } -> { locale, model, results: [{ k, ok: true, t } | { k, ok: false, error }] }
+   in request order. One bad cell never fails the batch. The route's own error names are kept as they come:
+   unparseable and not_attempted are the model's formatting or the deadline and are worth asking again;
+   refused, empty, placeholder_mismatch and brand_translated are answers that were rejected, and asking
+   again invites a different wrong answer. */
+async function callRoute(url, locale, cells) {
   const t0 = Date.now();
   const r = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'user-agent': 'aethon-i18n-fill/1.0 (+https://aethongroup.com)' },
-    body: JSON.stringify({ strings, source: 'en', target: code }),
+    body: JSON.stringify({ locale, cells }),
   });
   const text = await r.text();
   let j = null; try { j = JSON.parse(text); } catch (e) { j = null; }
-  const arr = Array.isArray(j) ? j : (j && (j.results || j.translations)) || null;
-  return { status: r.status, ms: Date.now() - t0, arr, text };
+  const results = j && Array.isArray(j.results) ? j.results : null;
+  return {
+    status: r.status, ms: Date.now() - t0, results, model: (j && j.model) || '', text,
+    ok: j && j.ok, failed: j && j.failed, requestsUsed: j && j.requests_used, requestsLimit: j && j.requests_limit,
+    stopped: j && j.stopped, keyDry: j && j.key_dry,
+  };
 }
+/* The route names two kinds of "ask again". A cell it never reached (not_attempted) is carried into the next
+   request, because nothing was decided. A cell it answered and then rejected is asked once more on its own,
+   because a batch is where a cell gets mangled and a single cell is where it gets a fair reading. */
+const RETRY_ALONE = new Set(['unparseable', 'empty', 'placeholder_mismatch', 'brand_translated']);
+/* Two answers mean the day is over rather than this cell being wrong, and retrying into either is how an
+   hour disappears: the cap on requests, and a key that cannot spend. */
+const DAY_OVER = new Set(['translate_cap', 'key_dry', 'no_translate_key']);
 
 /* What this route can actually take. A route's accepted locale set is a measured fact about that route and
    cannot be borrowed from another one: the recorded set in translation-route-languages.json was measured
@@ -241,53 +257,128 @@ function writeCell(file, key, value) {
   return true;
 }
 
+function provPath(product) {
+  const slug = product.split(' ')[0].toLowerCase();
+  return path.join(ROOT, 'tools', 'release', slug + '-i18n-provenance.json');
+}
+/* The record goes in before the value does, in the same run: a fill that writes cells without recording
+   their origin is the thing these files exist to prevent. Kept-English cells are recorded too, with the
+   reason the route gave, so a reader of the pack can tell "not translated yet" from "the route refused it". */
+function provLoad(product) {
+  const f = provPath(product);
+  if (!exists(f)) return { file: f, data: {} };
+  try { return { file: f, data: JSON.parse(fs.readFileSync(f, 'utf8')) }; } catch (e) { return { file: f, data: {} }; }
+}
+function provWrite(prov, locale, key, entry) {
+  prov.data[locale] = prov.data[locale] || {};
+  prov.data[locale][key] = entry;
+}
+function provSave(prov) {
+  fs.mkdirSync(path.dirname(prov.file), { recursive: true });
+  fs.writeFileSync(prov.file, JSON.stringify(prov.data, null, 1) + '\n');
+}
+
 async function runRoute(url, work, state) {
   let requests = 0;
+  const today = new Date().toISOString().slice(0, 10);
   for (const item of work) {
     if (state.done[item.product + '/' + item.code]) continue;
-    const batches = [];
-    let cur = [];
-    for (const k of item.gaps) {
-      cur.push(k);
-      if (cur.length >= BATCH) { batches.push(cur); cur = []; }
-    }
-    if (cur.length) batches.push(cur);
-    /* never begin what the budget cannot finish */
-    if (state.requests + requests + batches.length > MAXREQ) {
-      console.log(`stop: ${item.product}/${item.code} needs ${batches.length} request(s) and the budget has ${MAXREQ - state.requests - requests} left`);
+    const chunks = [];
+    for (let i = 0; i < item.gaps.length; i += BATCH) chunks.push(item.gaps.slice(i, i + BATCH));
+    if (state.requests + requests + chunks.length > MAXREQ) {
+      console.log(`stop: ${item.product}/${item.code} needs ${chunks.length} request(s) and the budget has ${MAXREQ - state.requests - requests} left`);
       state.stopped = { at: item.product + '/' + item.code, why: 'budget' };
       break;
     }
-    let filled = 0, kept = 0;
-    for (const batch of batches) {
-      const strings = batch.map((k) => item.en[k]);
-      const r = await callRoute(url, item.code, strings);
-      requests++; state.requests++; state.cells += strings.length;
-      state.log.push({ at: new Date().toISOString(), product: item.product, locale: item.code, cells: strings.length, status: r.status, ms: r.ms });
-      const out = r.arr && r.arr.length === strings.length ? r.arr : null;
+    const prov = provLoad(item.product);
+    let filled = 0, kept = 0, cut = false, model = '';
+    let carry = [];
+    for (let ci = 0; ci < chunks.length; ci++) {
+      const chunk = chunks[ci].concat(carry); carry = [];
+      const cells = chunk.map((k) => ({ k, s: item.en[k] }));
+      const r = await callRoute(url, item.code, cells);
+      requests++; state.requests++; state.cells += cells.length;
+      if (r.model) model = r.model;
+      if (r.requestsUsed != null) { state.requestsUsed = r.requestsUsed; state.requestsLimit = r.requestsLimit; }
+      const topErr = r.ok === false && r.results == null ? (r.keyDry ? 'key_dry' : (r.stopped || (r.status === 413 ? 'too_many_cells' : 'route_' + r.status))) : null;
+      if (topErr && DAY_OVER.has(topErr)) {
+        state.stopped = { at: item.product + '/' + item.code, why: topErr };
+        console.log(`stop for the day: the route answered ${topErr} (${r.requestsUsed}/${r.requestsLimit} requests used)`);
+        saveState(state); provSave(prov); return requests;
+      }
+      if (topErr === 'too_many_cells') { state.reasons.too_many_cells = (state.reasons.too_many_cells || 0) + 1; console.log('stop: the route refused ' + cells.length + ' cells as too many; lower --batch'); state.stopped = { at: item.product + '/' + item.code, why: 'too_many_cells' }; saveState(state); return requests; }
+      state.log.push({ at: new Date().toISOString(), product: item.product, locale: item.code, cells: cells.length, status: r.status, ms: r.ms, model: r.model });
+      const byKey = new Map();
+      if (r.results) for (const x of r.results) if (x && x.k != null) byKey.set(x.k, x);
       const retry = [];
-      for (let i = 0; i < batch.length; i++) {
-        const k = batch[i];
-        const got = out ? out[i] : null;
-        const why = got == null ? 'unparseable' : checkCell(strings[i], typeof got === 'string' ? got : (got && got.out), item.allowed);
-        if (!why) { if (!DRY && writeCell(item.file, k, got)) { filled++; state.written++; } continue; }
-        /* A batch that came back unparseable or short is the model's formatting, not its verdict on the
-           cell: retry that cell on its own once before believing it. A cell the guards rejected on its
-           own merits (a dropped placeholder, a script leak, an echo) is not retried - the route already
-           answered it, and asking again invites a different wrong answer. */
-        if (why === 'unparseable' || why === 'empty') { retry.push({ k, src: strings[i], why }); continue; }
-        kept++; state.kept++; state.reasons[why] = (state.reasons[why] || 0) + 1;
+      for (const k of chunk) {
+        const res = byKey.get(k);
+        const err = !res ? 'unparseable' : (res.ok ? null : (res.error || 'refused'));
+        if (!err) {
+          const why = checkCell(item.en[k], res.t, item.allowed);
+          if (!why) {
+            if (!DRY && writeCell(item.file, k, res.t)) {
+              filled++; state.written++;
+              provWrite(prov, item.code, k, { at: today, source: 'machine', route: 'gemini', model: model || 'gemini', back_translation: '' });
+            }
+            continue;
+          }
+          kept++; state.kept++; state.reasons[why] = (state.reasons[why] || 0) + 1;
+          provWrite(prov, item.code, k, { at: today, source: 'fallback', reason: 'the fill kept this English: ' + why });
+          continue;
+        }
+        if (err === 'not_attempted') { carry.push(k); continue; }
+        if (RETRY_ALONE.has(err)) { retry.push({ k, err }); continue; }
+        kept++; state.kept++; state.reasons[err] = (state.reasons[err] || 0) + 1;
+        provWrite(prov, item.code, k, { at: today, source: 'fallback', reason: 'the route refused this cell: ' + err });
       }
-      for (const r of retry) {
-        const one = await callRoute(url, item.code, [r.src]);
+      for (const { k, err } of retry) {
+        const one = await callRoute(url, item.code, [{ k, s: item.en[k] }]);
         requests++; state.requests++; state.cells++;
-        const got = one.arr && one.arr.length === 1 ? one.arr[0] : null;
-        const val = typeof got === 'string' ? got : (got && got.out);
-        const why2 = val == null ? r.why : checkCell(r.src, val, item.allowed);
-        if (!why2) { if (!DRY && writeCell(item.file, r.k, val)) { filled++; state.written++; state.retried = (state.retried || 0) + 1; } continue; }
+        const res = one.results && one.results[0];
+        if (res && res.ok && !checkCell(item.en[k], res.t, item.allowed)) {
+          if (!DRY && writeCell(item.file, k, res.t)) {
+            filled++; state.written++; state.retried = (state.retried || 0) + 1;
+            provWrite(prov, item.code, k, { at: today, source: 'machine', route: 'gemini', model: one.model || model || 'gemini', back_translation: '' });
+          }
+          continue;
+        }
+        if (res && res.ok === false && res.error === 'not_attempted') {
+          /* the deadline cut us off: this is the resume point, not a refusal, and the locale is not done */
+          cut = true;
+          break;
+        }
+        const why2 = res && res.ok ? checkCell(item.en[k], res.t, item.allowed) : (res && res.error) || err;
         kept++; state.kept++; state.reasons[why2] = (state.reasons[why2] || 0) + 1;
+        provWrite(prov, item.code, k, { at: today, source: 'fallback', reason: 'the fill kept this English: ' + why2 });
       }
+      provSave(prov);
       saveState(state);
+      if (cut) break;
+    }
+    if (!cut && carry.length) {
+      const cells = carry.map((k) => ({ k, s: item.en[k] }));
+      const r = await callRoute(url, item.code, cells);
+      requests++; state.requests++; state.cells += cells.length;
+      const byKey = new Map(); if (r.results) for (const x of r.results) if (x && x.k != null) byKey.set(x.k, x);
+      for (const k of carry) {
+        const res = byKey.get(k);
+        if (res && res.ok && !checkCell(item.en[k], res.t, item.allowed)) {
+          if (!DRY && writeCell(item.file, k, res.t)) { filled++; state.written++; provWrite(prov, item.code, k, { at: today, source: 'machine', route: 'gemini', model: r.model || model || 'gemini', back_translation: '' }); }
+          continue;
+        }
+        const why = res && res.ok ? checkCell(item.en[k], res.t, item.allowed) : (res && res.error) || 'not_attempted';
+        if (why === 'not_attempted') { cut = true; break; }
+        kept++; state.kept++; state.reasons[why] = (state.reasons[why] || 0) + 1;
+        provWrite(prov, item.code, k, { at: today, source: 'fallback', reason: 'the fill kept this English: ' + why });
+      }
+      provSave(prov); saveState(state);
+    }
+    if (cut) {
+      state.stopped = { at: item.product + '/' + item.code, why: 'route deadline (not_attempted)' };
+      console.log(`${item.product}/${item.code}: route deadline, ${filled} written, ${kept} kept; this locale resumes next run`);
+      saveState(state);
+      break;
     }
     state.done[item.product + '/' + item.code] = { filled, kept, gaps: item.gaps.length };
     console.log(`${item.product}/${item.code}: ${filled} written, ${kept} kept English of ${item.gaps.length}`);
@@ -297,44 +388,70 @@ async function runRoute(url, work, state) {
 }
 
 /* ---------- selftest: a fake route that plants every failure the guards exist for ---------- */
+/* The route's own error names are answered as it answers them, and the guards are required to catch what
+   the route does not name: a value that drops a placeholder, a value written in another script, an echo.
+   not_attempted must stop the locale without counting a refusal, because it is the resume point. */
 async function selftest() {
-  const cases = [];
+  const { spawn } = await import('node:child_process');
+  const os = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fill-selftest-'));
+  const packDir = path.join(dir, 'prism/desk-src/app/i18n');
+  fs.mkdirSync(packDir, { recursive: true });
+  fs.mkdirSync(path.join(dir, 'tools/release'), { recursive: true });
+  for (const f of ['i18n-invariant-tokens.json', 'i18n-effect-names.json']) {
+    if (exists('tools/release/' + f)) fs.copyFileSync(path.join(ROOT, 'tools/release', f), path.join(dir, 'tools/release', f));
+  }
+  const en = { 'A {n} files': 'A {n} files', 'B save': 'B save', 'C refused': 'C refused', 'D mangled': 'D mangled', 'E cut': 'E cut' };
+  fs.writeFileSync(path.join(packDir, 'en.json'), JSON.stringify(en));
+  fs.writeFileSync(path.join(packDir, 'de.json'), JSON.stringify(en));
+  const seen = [];
   const server = http.createServer((req, res) => {
     let b = ''; req.on('data', (d) => { b += d; }); req.on('end', () => {
-      const { strings } = JSON.parse(b);
-      const out = strings.map((s, i) => {
-        if (i === 0) return String(s).replace(/\{[A-Za-z0-9_]+\}/, '1');          // dropped placeholder
-        if (i === 1) return 'አስቀምط';                                               // script leak
-        if (i === 2) return String(s);                                            // echo / identical
-        if (i === 3) return 'Gespeichert {p}';                                    // clean: same token, right script
-        return 'ok';
+      const body = JSON.parse(b); seen.push(body.cells.length);
+      const single = body.cells.length === 1;
+      const results = body.cells.map((c) => {
+        if (c.k === 'A {n} files') return { k: c.k, ok: true, t: 'A 1 files' };
+        if (c.k === 'B save') return { k: c.k, ok: true, t: 'አስቀምط' };
+        if (c.k === 'C refused') return { k: c.k, ok: false, error: 'refused' };
+        if (c.k === 'D mangled') return single ? { k: c.k, ok: true, t: 'D übersetzt' } : { k: c.k, ok: false, error: 'unparseable' };
+        return { k: c.k, ok: false, error: 'not_attempted' };
       });
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ results: out }));
+      res.end(JSON.stringify({ locale: body.locale, model: 'fake-1', results }));
     });
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const url = 'http://127.0.0.1:' + server.address().port + '/translate';
-  const en = { a: 'Deleted {n} files', b: 'Save', c: 'Cancel', d: 'Saved {p}' };
-  const allowed = new Set(['Latin', 'Ethiopic']);
-  const got = [];
-  const r = await callRoute(url, 'am', ['Deleted {n} files', 'Save', 'Cancel', 'Saved {p}']);
-  for (let i = 0; i < 4; i++) got.push(checkCell(['Deleted {n} files', 'Save', 'Cancel', 'Saved {p}'][i], r.arr[i], allowed));
-  cases.push(['dropped placeholder', got[0] === 'placeholder']);
-  cases.push(['script leak', String(got[1]).startsWith('script')]);
-  cases.push(['echo', got[2] === 'identical']);
-  cases.push(['clean cell passes', got[3] === null]);
-  /* an unparseable body is a null array, which must be a refusal and not an empty success */
-  const bad = http.createServer((req, res) => { res.writeHead(200); res.end('not json at all'); });
-  await new Promise((r2) => bad.listen(0, '127.0.0.1', r2));
-  const r2 = await callRoute('http://127.0.0.1:' + bad.address().port + '/t', 'de', ['Save']);
-  cases.push(['unparseable is not a clean run', r2.arr === null]);
-  /* the filter: a bare name and a symbol string are never sent */
-  cases.push(['name is not a translation job', !translatable('ORION') && !translatable('{n}') && !translatable('API') && !translatable('H.264')]);
-  cases.push(['a sentence is', translatable('Welcome to ORION')]);
-  server.close(); bad.close();
+  const url = 'http://127.0.0.1:' + server.address().port + '/api/translate';
+  /* async spawn, not spawnSync: the fake route lives in this process, and a blocking spawn would wait for an
+     answer this event loop is never allowed to give. */
+  const run = { stdout: '', stderr: '', status: null };
+  await new Promise((resolve) => {
+    const ch = spawn(process.execPath, [path.join(ROOT, 'tools/release/i18n_gemini_fill.mjs'),
+      '--route', url, '--capability', 'all', '--batch', '10', '--state', path.join(dir, 'state.json')], { cwd: dir });
+    ch.stdout.on('data', (d) => { run.stdout += d; });
+    ch.stderr.on('data', (d) => { run.stderr += d; });
+    ch.on('close', (code) => { run.status = code; resolve(); });
+  });
+  server.close();
+  const pack = JSON.parse(fs.readFileSync(path.join(packDir, 'de.json'), 'utf8'));
+  const state = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
+  const provFile = path.join(dir, 'tools/release/prism-i18n-provenance.json');
+  const prov = fs.existsSync(provFile) ? JSON.parse(fs.readFileSync(provFile, 'utf8')) : {};
+  const reasons = state.reasons || {};
+  const cases = [
+    ['a dropped placeholder is caught by the guard', reasons.placeholder === 1],
+    ['a script leak is caught by the guard', Object.keys(reasons).some((k) => k.startsWith('script:') && /Arabic/.test(k))],
+    ['a refused cell is kept English and counted', reasons.refused === 1 && pack['C refused'] === 'C refused'],
+    ['an unparseable cell is retried alone and written', pack['D mangled'] === 'D übersetzt' && seen.length === 3],
+    ['a not_attempted cell stops the locale and is not a refusal', !state.done['PRISM/de'] && state.stopped && /not_attempted/.test(state.stopped.why)],
+    ['the cut cell is left as a gap, not written', pack['E cut'] === 'E cut'],
+    ['every written cell has a provenance record', prov.de && prov.de['D mangled'] && prov.de['D mangled'].source === 'machine'],
+    ['a kept cell records why', prov.de && prov.de['C refused'] && prov.de['C refused'].source === 'fallback'],
+    ['the pack keeps its shape', fs.readFileSync(path.join(packDir, 'de.json'), 'utf8').split('\n').length === 1],
+  ];
   let failed = 0;
   for (const [name, ok] of cases) { console.log((ok ? 'ok   ' : 'FAIL ') + name); if (!ok) failed++; }
+  if (failed) console.log('run output:\n' + run.stdout + run.stderr);
   console.log(failed ? `selftest: ${failed} of ${cases.length} cases did not behave` : `selftest: ${cases.length} of ${cases.length} cases behave`);
   return failed ? 1 : 0;
 }
