@@ -1,0 +1,8 @@
+# CORTEX 5.87.1 for macOS
+# container = the .dmg file itself. A rebuild of the same commit gives a DIFFERENT container hash.
+# bundle    = the .app inside it, hashed over every file. A rebuild of the same commit gives
+#             the SAME bundle hash. To compare two builds, compare the bundle line.
+c434c046274d1f9b3efa93605cf7dd762d7768aa831aa1d40ab854902d93f447  CORTEX-macOS-arm64.dmg
+5f7daa610b2c78214b9d0e1b25ee5308b91aaa42f9f19b5be7b789c097e4dd40  CORTEX-macOS-x64.dmg
+bundle 5a2882b3eaa5ee773722ff9beb0f905d7fae6c10502eb2003f84fc71f7fd2f67  CORTEX.app (arm64)
+bundle 027f62df603ff0f8105929b9f105930b76a0cd0fe2957c7e0aaeb32f38c84c16  CORTEX.app (x64)
