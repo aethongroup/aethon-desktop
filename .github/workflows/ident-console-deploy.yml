@@ -29,6 +29,7 @@ on:
         default: ''
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: sentrix-console-dl
   cancel-in-progress: false
@@ -175,6 +176,12 @@ jobs:
 
       - name: The record names the bytes this run deployed
         shell: bash
+        # gh needs a token in the environment and the job needs actions:write to dispatch. It had neither on
+        # 11 December: the deploy succeeded, this step printed "moving the record from [...] to [...]" and then
+        # gh exited 4 with "set the GH_TOKEN environment variable" - so the console shipped and the record
+        # stayed on the old bytes, which is drift with the deploy already done.
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
           bytes=$(stat -c%s ident-console/dist/worker.mjs)
