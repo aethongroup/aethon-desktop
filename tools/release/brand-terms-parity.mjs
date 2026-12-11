@@ -40,10 +40,17 @@ const FORMS = {
   'APK': 'a file format, not a brand: it stays APK in every language',
 };
 
+/* Either file may be read on either side: aethon-desktop's list is a flat tokens array, orion-web's is
+ * terms with a kind and a note. One script, two repositories, both directions. */
+function readNames(text, what) {
+  const d = JSON.parse(text);
+  const list = Array.isArray(d.tokens) ? d.tokens : Array.isArray(d.terms) ? d.terms : null;
+  if (!list || !list.length) throw new Error(`${what} carries no tokens and no terms array`);
+  return list.map((t) => (typeof t === 'string' ? t : t && t.name)).filter(Boolean);
+}
+
 function readLocal(file) {
-  const d = JSON.parse(fs.readFileSync(file, 'utf8'));
-  if (!Array.isArray(d.tokens) || !d.tokens.length) throw new Error(`${file} carries no tokens array`);
-  return d.tokens;
+  return readNames(fs.readFileSync(file, 'utf8'), file);
 }
 
 async function readRemote() {
@@ -56,14 +63,14 @@ async function readRemote() {
 function readRemoteFile(file) { return readRemoteText(fs.readFileSync(file, 'utf8')); }
 
 function readRemoteText(text) {
-  const d = JSON.parse(text);
-  if (!Array.isArray(d.terms) || !d.terms.length) throw new Error('orion-web\'s brand list carries no terms array');
-  return d.terms.map((t) => (typeof t === 'string' ? t : t.name)).filter(Boolean);
+  return readNames(text, "the other repository's brand list");
 }
 
+/* The five forms are allowed on whichever side carries them, so this one file runs in both repositories
+ * with the roles swapped and neither copy needs editing to match the other. */
 function compare(here, there) {
   const hereSet = new Set(here), thereSet = new Set(there);
-  const missingHere = there.filter((t) => !hereSet.has(t));
+  const missingHere = there.filter((t) => !hereSet.has(t) && !FORMS[t]);
   const extraHere = here.filter((t) => !thereSet.has(t) && !FORMS[t]);
   return { missingHere, extraHere };
 }
@@ -75,20 +82,21 @@ async function main() {
   try { there = await readRemote(); } catch (e) { console.log(`COULD NOT RUN: the other repo's brand list could not be read: ${e.message}`); return 3; }
 
   const { missingHere, extraHere } = compare(here, there);
-  console.log(`brand-terms parity: ${here.length} name(s) here, ${there.length} on the other side`);
+  const otherLabel = REMOTE || REMOTE_URL;
+  console.log(`brand-terms parity: ${here.length} name(s) in ${LOCAL}, ${there.length} in ${otherLabel}`);
   if (missingHere.length) {
-    for (const n of missingHere) console.log(`  on orion-web and not here: ${n}`);
+    for (const n of missingHere) console.log(`  in ${otherLabel} and not in ${LOCAL}: ${n}`);
   }
   if (extraHere.length) {
-    for (const n of extraHere) console.log(`  here and not on orion-web, and not a listed form: ${n}`);
+    for (const n of extraHere) console.log(`  in ${LOCAL} and not in ${otherLabel}, and not a listed form: ${n}`);
   }
   if (missingHere.length || extraHere.length) {
-    console.log(`\nFAIL: ${missingHere.length + extraHere.length} name(s) differ between tools/release/i18n-invariant-tokens.json and orion-web's tools/brand-terms.json.`);
+    console.log(`\nFAIL: ${missingHere.length + extraHere.length} name(s) differ between ${LOCAL} and ${otherLabel}.`);
     console.log('      The side that changed is the side that has to justify it: add the name to both, or record the form and its reason in FORMS here.');
     return 1;
   }
-  const forms = here.filter((t) => FORMS[t]).length;
-  console.log(`PASS: the two lists agree, with ${forms} form(s) this tree prints that are not names of their own`);
+  const forms = here.filter((t) => FORMS[t]).length + there.filter((t) => FORMS[t]).length;
+  console.log(`PASS: the two lists agree, with ${forms} form(s) that are not names of their own`);
   return 0;
 }
 
