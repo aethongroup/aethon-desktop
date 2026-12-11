@@ -488,14 +488,43 @@ if (!token && TOKEN_FILE) {
 const headers = { accept: 'application/vnd.github+json', 'user-agent': 'datum-downloads-page' };
 if (token) headers.authorization = 'Bearer ' + token;
 
+// A 403 from the releases API used to end the run with one number and no reason. On 2026-12-11 that
+// killed the publisher's decide job before it generated anything, so the feed kept its old content and
+// served a sha256 for a file that no longer existed - a dead publisher does not fail loudly, it goes
+// quiet and keeps lying. A refusal now carries the rate-limit headers and the body, and the two that can
+// be waited out (secondary rate limit, 429, 5xx) are retried with backoff before anything is reported.
+// That is not a softening: the run still fails, it just fails with the cause in the log instead of a
+// number that could be a permission, a limit or a proxy.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function feed(repo) {
   // Page until a short page rather than for a fixed number of pages, and make hitting the cap an error:
   // a feed built from part of the release list looks complete and is not.
   const CAP = 50;
   const all = [];
   for (let page = 1; page <= CAP; page++) {
-    const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`, { headers });
-    if (!res.ok) throw new Error(`release feed for ${repo} answered ${res.status}`);
+    const url = `https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`;
+    let res = null, why = '';
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      res = await fetch(url, { headers });
+      if (res.ok) break;
+      let body = '';
+      try { body = (await res.text()).replace(/\s+/g, ' ').slice(0, 200); } catch { body = '(no body)'; }
+      const reset = res.headers.get('x-ratelimit-reset');
+      const remaining = res.headers.get('x-ratelimit-remaining');
+      const retryAfter = res.headers.get('retry-after');
+      why = `HTTP ${res.status}; x-ratelimit-remaining=${remaining === null ? 'none' : remaining}`
+        + `; x-ratelimit-reset=${reset === null ? 'none' : reset}`
+        + `; retry-after=${retryAfter === null ? 'none' : retryAfter}`
+        + `; body=${body}`;
+      const waitable = res.status === 429 || res.status === 403 || res.status >= 500;
+      if (!waitable || attempt === 4) break;
+      const pause = retryAfter ? Number(retryAfter) * 1000 : Math.min(30000, 2000 * Math.pow(2, attempt - 1));
+      console.error(`release feed for ${repo} answered ${res.status} on attempt ${attempt}, waiting ${Math.round(pause / 1000)}s: ${why}`);
+      await sleep(pause);
+    }
+    if (!res || !res.ok) {
+      throw new Error(`release feed for ${repo} answered ${res ? res.status : 'nothing'}: ${why}. A 403 with x-ratelimit-remaining=0 is the rate limit; a 403 with remaining left is a permission, and the token this run holds is ${token ? 'set' : 'EMPTY'}`);
+    }
     const batch = await res.json();
     all.push(...batch);
     if (batch.length < 100) break;
@@ -895,6 +924,12 @@ function esc(s) {
 }
 
 const generated = new Date().toISOString();
+// When this feed should have been replaced. The publisher runs at least every 30 minutes (the sweep) and
+// rebuilds daily whatever happens; three missed sweeps is the point at which "nothing changed" stops
+// being a plausible reason for the same answers. The page reads this and says so when the moment passes,
+// because a stale feed does not fail: every link on it still resolves, to an older build.
+const STALE_AFTER_MINUTES = 90;
+const staleAfter = new Date(Date.parse(generated) + STALE_AFTER_MINUTES * 60 * 1000).toISOString();
 // The commit these files were generated from. Served on /build.json and embedded in the page, so an
 // assertion after a deploy can wait for the edge to serve THIS build instead of hoping it has. Two
 // assertions tonight read the previous deployment and reported it as a defect in the code.
@@ -986,11 +1021,17 @@ footer a{display:inline;border:0;padding:0;color:#8f95a6;min-width:0}
 html.router-down #routerdown{display:block}
 html.router-down li a{opacity:.4;pointer-events:none}
 html.router-down li a .ver::after{content:" · not answering";color:#fca5a5;font-weight:400}
+/* Same shape for the other quiet failure: the page is a list of the newest published builds, and it is
+   only as new as the last time the publisher ran. Nothing on it looks wrong when that was yesterday. */
+#feedstale{display:none;margin:0 0 28px;padding:14px 16px;border:1px solid #78350f;background:#2a1a08;border-radius:10px;color:#fbbf24;font-size:14px;line-height:1.5}
+#feedstale strong{display:block;color:#fcd34d;margin-bottom:4px}
+html.feed-stale #feedstale{display:block}
 </style>
 </head>
 <body>
 <main>
 <h1>DATUM downloads</h1>
+<div id="feedstale" role="alert"><strong>This list was last rebuilt on <span id="feedstale-at">an unknown date</span>.</strong> It is meant to be rebuilt every half hour, so a build published since then may be missing here. The links below still work; they just may not be the newest.</div>
 <div id="routerdown" role="alert"><strong>The download router is not answering.</strong> Every link below points at it, so none of them will work right now. This page is the list, not the files, and there is no mirror behind it. Try again in a few minutes.</div>
 <p class="lead">Every link below is the newest published build for that platform, read from the release feed when this page was generated (${esc(generatedHuman)}). Nothing here is typed by hand.</p>
 ${visible.map(productSection).join('\n')}
@@ -1015,6 +1056,25 @@ ${hidden.length ? `<section><h2>Reachable, not advertised</h2><ul>${hidden.map((
       if(!j||!j.product) throw new Error('not a feed');
     }).catch(down);
   }catch(e){down();}
+})();
+/* The other quiet failure: this page is only as new as the last time the publisher ran, and a stale feed
+   does not look broken - every link on it still resolves. The feed carries the moment it should have been
+   replaced; past that, the page says so with the date instead of looking current. */
+(function(){
+  try{
+    fetch('versions.json',{cache:'no-store'}).then(function(r){
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return r.json();
+    }).then(function(j){
+      if(!j||!j.staleAfter) return;
+      var due=Date.parse(j.staleAfter);
+      if(isFinite(due)&&due<Date.now()){
+        var el=document.getElementById('feedstale-at');
+        if(el) el.textContent=String(j.generated||'').slice(0,16).replace('T',' ')+' UTC';
+        document.documentElement.className+=' feed-stale';
+      }
+    }).catch(function(){});
+  }catch(e){}
 })();
 </script>
 </body>
@@ -1378,7 +1438,7 @@ for (const product of Object.keys(PRODUCTS)) {
   }
   const body = {
     product, label: LABEL[product] || product,
-    generated, generator: GENERATOR,
+    generated, staleAfter, generator: GENERATOR,
     platforms
   };
   if (Object.keys(unavailable).length) body.unavailable = unavailable;
@@ -1649,7 +1709,7 @@ const duplicateBody = {
   newest,
   duplicate_names: dupes.duplicate_names
 };
-const versionsBody = JSON.stringify({ generated, generator: GENERATOR, version_parity: parity, products: all }, null, 2) + '\n';
+const versionsBody = JSON.stringify({ generated, staleAfter, generator: GENERATOR, version_parity: parity, products: all }, null, 2) + '\n';
 writeFeedPair(OUT, versionsBody, JSON.stringify(duplicateBody, null, 2) + '\n');
 console.log(summaryLine(dupes));
 
@@ -1990,7 +2050,7 @@ if (ASSETS_OUT) {
     // moved, because the edge read is the last thing that can change a row and the earlier write is
     // what the dropped-field guard compared; the two carry the same `generated`, so the pair stays
     // one generation.
-    writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, generator: GENERATOR, version_parity: parity, products: all }, null, 2) + '\n');
+    writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, staleAfter, generator: GENERATOR, version_parity: parity, products: all }, null, 2) + '\n');
   }
   const byRoute = new Map(edge.rules.map((r) => [r.split(' ')[0], r]));
   const kept = [];
