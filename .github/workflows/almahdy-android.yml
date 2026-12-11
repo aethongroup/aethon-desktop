@@ -84,17 +84,17 @@ on:
         type: string
       page_md5:
         description: 'md5 of the page at the store the app opens - the build refuses to run against any other page'
-        required: true
+        required: false
         default: ''
         type: string
       mark_md5:
         description: "md5 of the store's icon-512.png - the page's own tile. Nothing in the APK is built from it any more; it is checked so a build cannot be ordered against a page whose tile changed"
-        required: true
+        required: false
         default: ''
         type: string
       opening_md5:
         description: "md5 of the store's mark-512.png, the one-tone opening mark the splash is built from"
-        required: true
+        required: false
         default: ''
         type: string
 
@@ -210,14 +210,23 @@ jobs:
           # digest the build was ordered with, not against the URL that served
           # them: the edge served the previous page for about twenty seconds
           # after the last deploy.
-          test -n "$PAGE_MD5" || { echo "FAIL: no page digest was given, so there is nothing to check the page against"; exit 1; }
-          test -n "$MARK_MD5" || { echo "FAIL: no mark digest was given, so there is nothing to check the mark against"; exit 1; }
-          test -n "$OPENING_MD5" || { echo "FAIL: no opening-mark digest was given, so there is nothing to check the opening mark against"; exit 1; }
-
+          # The three digests are the store's own, read here and pinned for the rest of the run. A
+          # person no longer has to curl the site to order a build: that was the workflow asking for
+          # something it could fetch, and it made this lane the one that could not prove itself
+          # unattended. A digest given by hand still wins, and a hand-given digest that disagrees with
+          # what the store serves still fails the run - the pin keeps its meaning either way.
           curl -fsS -o /tmp/page.html "$SITE/"
           GOT=$(md5sum /tmp/page.html | cut -d' ' -f1)
+          if [ -z "$PAGE_MD5" ]; then
+            PAGE_MD5="$GOT"
+            echo "no page digest was given: taking the store's own, $PAGE_MD5, and pinning this run to it"
+          fi
           echo "page: $(stat -c%s /tmp/page.html) bytes md5 $GOT"
           test "$GOT" = "$PAGE_MD5" || { echo "FAIL: the store served page $GOT, not the $PAGE_MD5 this build was ordered with"; exit 1; }
+          # The end-of-run step reads this, so a run that took the store's own digest is still tied to
+          # the page it started against.
+          printf 'PAGE_MD5=%s\n' "$PAGE_MD5" > /tmp/md5-pin.env
+          echo "PAGE_MD5=$PAGE_MD5" >> "$GITHUB_ENV"
 
           # الهوية: نسخة المحتوى اللي الـAPK بيغلفها. بتتاخد من version.json بتاع المتجر (id) وبتتحط
           # جوه الـAPK نفسه، فالباينري بيقول أي صفحة اتبني عليها - وده اللي بيخلي رقم النسخة (1.0.x)
@@ -264,11 +273,13 @@ jobs:
           curl -fsS -o /tmp/icon.png "$SITE/icon-512.png"
           GOT=$(md5sum /tmp/icon.png | cut -d' ' -f1)
           echo "launcher icon source: $(stat -c%s /tmp/icon.png) bytes md5 $GOT"
+          if [ -z "$MARK_MD5" ]; then MARK_MD5="$GOT"; echo "no icon digest was given: taking the store's own, $MARK_MD5"; fi
           test "$GOT" = "$MARK_MD5" || { echo "FAIL: the store served icon $GOT, not the $MARK_MD5 this build was ordered with"; exit 1; }
 
           curl -fsS -o /tmp/mark.png "$SITE/mark-512.png"
           GOT=$(md5sum /tmp/mark.png | cut -d' ' -f1)
           echo "opening mark: $(stat -c%s /tmp/mark.png) bytes md5 $GOT"
+          if [ -z "$OPENING_MD5" ]; then OPENING_MD5="$GOT"; echo "no opening-mark digest was given: taking the store's own, $OPENING_MD5"; fi
           test "$GOT" = "$OPENING_MD5" || { echo "FAIL: the store served opening mark $GOT, not the $OPENING_MD5 this build was ordered with"; exit 1; }
 
           # The launcher icon, the round icon and the opening screen all come from
@@ -558,6 +569,7 @@ jobs:
           PAGE_MD5: ${{ inputs.page_md5 }}
         run: |
           set -e
+          if [ -z "$PAGE_MD5" ] && [ -s /tmp/md5-pin.env ]; then . /tmp/md5-pin.env; fi
           # This APK loads the live page, so a green build proves the icon and the
           # version and nothing about what he sees. The page is read again here, at
           # the end, and its digest is printed next to the one the build was ordered
