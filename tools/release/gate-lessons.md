@@ -1099,3 +1099,19 @@ The general shape: when a step is red and the same command is green in my shell,
 the machine. The interpreter, the working directory, the environment variable that only exists in CI, the shell.
 `lint-workflow-shape.py` now fails a step that runs a file with an interpreter that cannot read it, in both
 directions in its self-test, because this one survived a month of runs looking like an infrastructure problem.
+
+## A job that outlasts its timeout is reported as CANCELLED, not failed
+
+GitHub reports a job that exceeds `timeout-minutes` as `cancelled`. So a cancelled release leg has two causes - a
+person stopped it, or a clock did - and the only way to tell them apart is `started_at`/`completed_at` against the
+job's own `timeout-minutes`. LUCID's leg on 11 December was 40m15s against a 40-minute timeout, and three lanes
+went looking for somebody who had intervened. Nobody had: the wait script had silently discarded its own budget.
+
+Read a cancelled job as "this ran out of time" until the timestamps say otherwise, and never as "somebody stopped
+it". `lint-workflow-shape.py` now fails a job whose literal waits and counted loops can run past its own
+`timeout-minutes`, which is the shape that turns a good publish into a cancellation.
+
+Its own first version measured nothing: the job block was matched with a `$`-anchored pattern and no `re.M`, so it
+could never match and the rule was quietly clean on every file. The self-test's second case caught it - a planted
+400-second wait against a five-minute timeout went unreported - which is the whole reason a rule carries a fixture
+that must fail it.
