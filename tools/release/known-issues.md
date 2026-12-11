@@ -807,3 +807,32 @@ The lesson is about the marker's shape, not about NSIS: a change to a shared bui
 compile of one product before it is pushed, because the blast radius is every product and the failure
 shows up in lanes that never touched the file. A cheap local `makensis` compile of one product's script
 would have caught this before the push.
+
+## A silent install that cannot write its folder exits 0, removes the existing install, and leaves nothing
+
+2026-12-11, FERRY, run 48795164857 on windows-2022. Measured with the app already installed:
+
+- `/S` alone: exit 0, installed to %LOCALAPPDATA%\Programs\FERRY, ferry.exe present, page hash identical
+  to the repo, app launched, window title "FERRY by DATUM", engine listening, /api/info answering.
+- `/S /D=<writable temp folder>`: exit 0, ferry.exe there.
+- `/S /D=C:\Program Files\FERRY-silent-check`: **exit 0**, and ferry.exe at none of the five locations
+  checked - not the named folder, not the default, not Program Files, no uninstaller anywhere. The
+  install that the first run had just made was gone as well.
+
+So an unattended install that cannot write the folder it was given reports success, and the machine is
+left with no app at all. A deployment tool reads exit 0 as success. This is the failure the shared
+installer-check.nsh exists to prevent, and it did not prevent it.
+
+Two rules that follow, and they belong in the include rather than in each product:
+
+1. **Never remove before you have proved you can write.** If the target cannot be created or written,
+   the installer must exit non-zero and leave the existing installation exactly as it was. An upgrade
+   that fails is a no-op, not an uninstall.
+2. **Exit 0 means installed and launchable.** A post-install check that cannot find the executable is a
+   failure with a code, never a silent success.
+
+What is known about why the include did not stop it: NSIS consumes `/D` itself before any script code
+runs, so a customInit that parses "/D=" out of the command line finds nothing - the branch written for
+exactly this case could never fire. Whether $INSTDIR already holds the requested folder at customInit is
+the open measurement; the include now writes a marker with mode and INSTDIR at customInit, and the
+shapes step prints it for this run, which answers it.
