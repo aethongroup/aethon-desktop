@@ -27,6 +27,34 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
+
+    // The self_update capability: the app may fetch a newer APK, verify it and hand it to the system
+    // installer itself. It is ON for a build a person installs directly from us and OFF for any build that
+    // ships through a store, because the store owns updates there and an app that installs packages from
+    // outside the store is a policy problem. One flag, two flavours, and the gate in
+    // lucid-android-gate/self-update-capability.sh fails BOTH directions: a store build with it on, and a
+    // direct build with it off. An app that silently stops updating is as bad as one that installs what it
+    // should not.
+    flavorDimensions "distribution"
+    productFlavors {
+        direct {
+            dimension "distribution"
+            buildConfigField "boolean", "SELF_UPDATE", "true"
+            // Where the updater reads the newer APK's versionCode, url and sha256. One place, so the feed
+            // moves without a code change.
+            buildConfigField "String", "SELF_UPDATE_FEED", '"https://datumhq.pages.dev/install/lucid-apk.json"'
+        }
+        store {
+            dimension "distribution"
+            buildConfigField "boolean", "SELF_UPDATE", "false"
+            buildConfigField "String", "SELF_UPDATE_FEED", '""'
+        }
+    }
+    buildFeatures {
+        // AGP 8 defaults this off, and a buildConfigField that is silently absent is the same defect as a
+        // capability nobody checks: the updater would compile against a flag that is not there.
+        buildConfig true
+    }
 }
 
 repositories {
