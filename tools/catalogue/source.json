@@ -2853,7 +2853,9 @@
    "operations": [
     {
      "id": "airtable.create",
-     "name": "Creates a record in an Airtable table"
+     "name": "Creates a record in an Airtable table",
+     "kind": "native",
+     "node": "airtable.create"
     }
    ]
   },
@@ -3841,7 +3843,9 @@
    "operations": [
     {
      "id": "anthropic.chat",
-     "name": "Asks a Claude model a question and returns the answer"
+     "name": "Asks a Claude model a question and returns the answer",
+     "kind": "native",
+     "node": "anthropic.chat"
     }
    ]
   },
@@ -9009,7 +9013,9 @@
    "operations": [
     {
      "id": "discord.webhook",
-     "name": "Posts a message to a Discord channel webhook"
+     "name": "Posts a message to a Discord channel webhook",
+     "kind": "native",
+     "node": "discord.webhook"
     }
    ]
   },
@@ -9024,7 +9030,9 @@
    "operations": [
     {
      "id": "email.smtp",
-     "name": "Sends an email through an SMTP server (text and optional HTML)"
+     "name": "Sends an email through an SMTP server (text and optional HTML)",
+     "kind": "native",
+     "node": "email.smtp"
     }
    ]
   },
@@ -9039,7 +9047,9 @@
    "operations": [
     {
      "id": "github.createIssue",
-     "name": "Opens an issue in a GitHub repository"
+     "name": "Opens an issue in a GitHub repository",
+     "kind": "native",
+     "node": "github.createIssue"
     }
    ]
   },
@@ -9267,11 +9277,15 @@
    "operations": [
     {
      "id": "gmail.send",
-     "name": "Sends an email from Gmail through the Gmail API"
+     "name": "Sends an email from Gmail through the Gmail API",
+     "kind": "native",
+     "node": "gmail.send"
     },
     {
      "id": "gmail.list",
-     "name": "Lists message ids from Gmail, with an optional search like is:unread"
+     "name": "Lists message ids from Gmail, with an optional search like is:unread",
+     "kind": "native",
+     "node": "gmail.list"
     }
    ]
   },
@@ -26445,7 +26459,9 @@
    "operations": [
     {
      "id": "graphql.request",
-     "name": "Sends a GraphQL query to an endpoint"
+     "name": "Sends a GraphQL query to an endpoint",
+     "kind": "native",
+     "node": "graphql.request"
     }
    ]
   },
@@ -26460,7 +26476,9 @@
    "operations": [
     {
      "id": "http.request",
-     "name": "Calls any web address (GET, POST and more) and returns the response"
+     "name": "Calls any web address (GET, POST and more) and returns the response",
+     "kind": "native",
+     "node": "http.request"
     }
    ]
   },
@@ -27949,7 +27967,9 @@
    "operations": [
     {
      "id": "notion.createPage",
-     "name": "Creates a page in a Notion database"
+     "name": "Creates a page in a Notion database",
+     "kind": "native",
+     "node": "notion.createPage"
     }
    ]
   },
@@ -27964,7 +27984,9 @@
    "operations": [
     {
      "id": "ntfy.push",
-     "name": "Sends a push notification to an ntfy topic"
+     "name": "Sends a push notification to an ntfy topic",
+     "kind": "native",
+     "node": "ntfy.push"
     }
    ]
   },
@@ -27979,7 +28001,9 @@
    "operations": [
     {
      "id": "openai.chat",
-     "name": "Asks an OpenAI chat model a question and returns the answer"
+     "name": "Asks an OpenAI chat model a question and returns the answer",
+     "kind": "native",
+     "node": "openai.chat"
     }
    ]
   },
@@ -27994,7 +28018,9 @@
    "operations": [
     {
      "id": "resend.email",
-     "name": "Sends an email through Resend"
+     "name": "Sends an email through Resend",
+     "kind": "native",
+     "node": "resend.email"
     }
    ]
   },
@@ -28009,7 +28035,9 @@
    "operations": [
     {
      "id": "rss.read",
-     "name": "Reads an RSS or Atom feed and returns its latest items"
+     "name": "Reads an RSS or Atom feed and returns its latest items",
+     "kind": "native",
+     "node": "rss.read"
     }
    ]
   },
@@ -28024,7 +28052,9 @@
    "operations": [
     {
      "id": "sendgrid.email",
-     "name": "Sends an email through SendGrid"
+     "name": "Sends an email through SendGrid",
+     "kind": "native",
+     "node": "sendgrid.email"
     }
    ]
   },
@@ -28039,11 +28069,3532 @@
    "operations": [
     {
      "id": "sheets.appendRow",
-     "name": "Adds a row to a Google Sheet"
+     "name": "Adds a row to a Google Sheet",
+     "kind": "native",
+     "node": "sheets.appendRow"
     },
     {
      "id": "sheets.readRange",
-     "name": "Reads cells from a Google Sheet; rows come back keyed by the header row"
+     "name": "Reads cells from a Google Sheet; rows come back keyed by the header row",
+     "kind": "native",
+     "node": "sheets.readRange"
+    }
+   ]
+  },
+  {
+   "id": "shopify",
+   "name": "Shopify",
+   "category": "",
+   "auth": "oauth2",
+   "licence": {
+    "declared": false
+   },
+   "from": "graphql introspection https://shopify.dev/admin-graphql-direct-proxy/2026-10",
+   "specs": 1,
+   "operations": [
+    {
+     "id": "shopify.query.abandonedcheckouts",
+     "name": "Query: abandonedCheckouts",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: AbandonedCheckoutSortKeys, $query: String, $savedSearchId: ID) { abandonedCheckouts(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query, savedSearchId: $savedSearchId) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "AbandonedCheckoutSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "savedSearchId",
+        "type": "ID"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.abandonedcheckoutscount",
+     "name": "Query: abandonedCheckoutsCount",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($query: String, $savedSearchId: ID, $limit: Int) { abandonedCheckoutsCount(query: $query, savedSearchId: $savedSearchId, limit: $limit) { __typename } }",
+      "variables": [
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "savedSearchId",
+        "type": "ID"
+       },
+       {
+        "name": "limit",
+        "type": "Int"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.abandonment",
+     "name": "Query: abandonment",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { abandonment(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.abandonmentbyabandonedcheckoutid",
+     "name": "Query: abandonmentByAbandonedCheckoutId",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($abandonedCheckoutId: ID!) { abandonmentByAbandonedCheckoutId(abandonedCheckoutId: $abandonedCheckoutId) { __typename } }",
+      "variables": [
+       {
+        "name": "abandonedCheckoutId",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.analyticstargets",
+     "name": "Query: analyticsTargets",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: AnalyticsTargetSortKeys, $query: String) { analyticsTargets(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "AnalyticsTargetSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.app",
+     "name": "Query: app",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID) { app(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.appbyhandle",
+     "name": "Query: appByHandle",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($handle: String!) { appByHandle(handle: $handle) { __typename } }",
+      "variables": [
+       {
+        "name": "handle",
+        "type": "String!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.appbykey",
+     "name": "Query: appByKey",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($apiKey: String!) { appByKey(apiKey: $apiKey) { __typename } }",
+      "variables": [
+       {
+        "name": "apiKey",
+        "type": "String!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.appdiscounttype",
+     "name": "Query: appDiscountType",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($functionId: String!) { appDiscountType(functionId: $functionId) { __typename } }",
+      "variables": [
+       {
+        "name": "functionId",
+        "type": "String!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.appdiscounttypes",
+     "name": "Query: appDiscountTypes",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { appDiscountTypes { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.appdiscounttypesnodes",
+     "name": "Query: appDiscountTypesNodes",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { appDiscountTypesNodes(first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.appinstallation",
+     "name": "Query: appInstallation",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID) { appInstallation(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.appinstallations",
+     "name": "Query: appInstallations",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: AppInstallationSortKeys, $category: AppInstallationCategory, $privacy: AppInstallationPrivacy) { appInstallations(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, category: $category, privacy: $privacy) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "AppInstallationSortKeys"
+       },
+       {
+        "name": "category",
+        "type": "AppInstallationCategory"
+       },
+       {
+        "name": "privacy",
+        "type": "AppInstallationPrivacy"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.article",
+     "name": "Query: article",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { article(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.articleauthors",
+     "name": "Query: articleAuthors",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { articleAuthors(first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.articletags",
+     "name": "Query: articleTags",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($sort: ArticleTagSort, $limit: Int!) { articleTags(sort: $sort, limit: $limit) { __typename } }",
+      "variables": [
+       {
+        "name": "sort",
+        "type": "ArticleTagSort"
+       },
+       {
+        "name": "limit",
+        "type": "Int!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.articles",
+     "name": "Query: articles",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: ArticleSortKeys, $query: String) { articles(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "ArticleSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.assignedfulfillmentorders",
+     "name": "Query: assignedFulfillmentOrders",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($assignmentStatus: FulfillmentOrderAssignmentStatus, $locationIds: ID!, $first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: FulfillmentOrderSortKeys) { assignedFulfillmentOrders(assignmentStatus: $assignmentStatus, locationIds: $locationIds, first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey) { __typename } }",
+      "variables": [
+       {
+        "name": "assignmentStatus",
+        "type": "FulfillmentOrderAssignmentStatus"
+       },
+       {
+        "name": "locationIds",
+        "type": "ID!"
+       },
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "FulfillmentOrderSortKeys"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.automaticdiscountsavedsearches",
+     "name": "Query: automaticDiscountSavedSearches",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { automaticDiscountSavedSearches(first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.availablebackupregions",
+     "name": "Query: availableBackupRegions",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { availableBackupRegions { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.availablecarrierservices",
+     "name": "Query: availableCarrierServices",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { availableCarrierServices { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.availablelocales",
+     "name": "Query: availableLocales",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { availableLocales { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.backupregion",
+     "name": "Query: backupRegion",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { backupRegion { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.blog",
+     "name": "Query: blog",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { blog(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.blogs",
+     "name": "Query: blogs",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: BlogSortKeys, $query: String) { blogs(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "BlogSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.blogscount",
+     "name": "Query: blogsCount",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($query: String, $limit: Int) { blogsCount(query: $query, limit: $limit) { __typename } }",
+      "variables": [
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "limit",
+        "type": "Int"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.bulkoperation",
+     "name": "Query: bulkOperation",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { bulkOperation(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.bulkoperations",
+     "name": "Query: bulkOperations",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: BulkOperationsSortKeys, $query: String) { bulkOperations(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "BulkOperationsSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.businessentities",
+     "name": "Query: businessEntities",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { businessEntities { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.businessentity",
+     "name": "Query: businessEntity",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID) { businessEntity(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.carrierservice",
+     "name": "Query: carrierService",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { carrierService(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.carrierservices",
+     "name": "Query: carrierServices",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: CarrierServiceSortKeys, $query: String) { carrierServices(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "CarrierServiceSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.carttransforms",
+     "name": "Query: cartTransforms",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { cartTransforms(first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.cashdrawer",
+     "name": "Query: cashDrawer",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { cashDrawer(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.cashdrawers",
+     "name": "Query: cashDrawers",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $query: String) { cashDrawers(first: $first, after: $after, last: $last, before: $before, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.cashmanagementlocationsummary",
+     "name": "Query: cashManagementLocationSummary",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($locationId: ID!, $startDate: Date!, $endDate: Date!) { cashManagementLocationSummary(locationId: $locationId, startDate: $startDate, endDate: $endDate) { __typename } }",
+      "variables": [
+       {
+        "name": "locationId",
+        "type": "ID!"
+       },
+       {
+        "name": "startDate",
+        "type": "Date!"
+       },
+       {
+        "name": "endDate",
+        "type": "Date!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.cashmanagementreasoncodes",
+     "name": "Query: cashManagementReasonCodes",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { cashManagementReasonCodes(first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.cashmanagementshopsummary",
+     "name": "Query: cashManagementShopSummary",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($currencyCode: CurrencyCode!, $startDate: Date!, $endDate: Date!) { cashManagementShopSummary(currencyCode: $currencyCode, startDate: $startDate, endDate: $endDate) { __typename } }",
+      "variables": [
+       {
+        "name": "currencyCode",
+        "type": "CurrencyCode!"
+       },
+       {
+        "name": "startDate",
+        "type": "Date!"
+       },
+       {
+        "name": "endDate",
+        "type": "Date!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.cashtrackingsession",
+     "name": "Query: cashTrackingSession",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { cashTrackingSession(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.cashtrackingsessions",
+     "name": "Query: cashTrackingSessions",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: CashTrackingSessionsSortKeys, $query: String) { cashTrackingSessions(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "CashTrackingSessionsSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.catalog",
+     "name": "Query: catalog",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { catalog(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.catalogoperations",
+     "name": "Query: catalogOperations",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { catalogOperations { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.catalogs",
+     "name": "Query: catalogs",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($type: CatalogType, $first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: CatalogSortKeys, $query: String) { catalogs(type: $type, first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "type",
+        "type": "CatalogType"
+       },
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "CatalogSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.catalogscount",
+     "name": "Query: catalogsCount",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($type: CatalogType, $query: String, $limit: Int) { catalogsCount(type: $type, query: $query, limit: $limit) { __typename } }",
+      "variables": [
+       {
+        "name": "type",
+        "type": "CatalogType"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "limit",
+        "type": "Int"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.channel",
+     "name": "Query: channel",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { channel(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.channelbyhandle",
+     "name": "Query: channelByHandle",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($handle: String!) { channelByHandle(handle: $handle) { __typename } }",
+      "variables": [
+       {
+        "name": "handle",
+        "type": "String!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.channels",
+     "name": "Query: channels",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { channels(first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.checkoutandaccountsconfiguration",
+     "name": "Query: checkoutAndAccountsConfiguration",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { checkoutAndAccountsConfiguration(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.checkoutandaccountsconfigurations",
+     "name": "Query: checkoutAndAccountsConfigurations",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: CheckoutAndAccountsConfigurationsGraphQLSortKeys, $query: String) { checkoutAndAccountsConfigurations(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "CheckoutAndAccountsConfigurationsGraphQLSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.codediscountnodebycode",
+     "name": "Query: codeDiscountNodeByCode",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($code: String!) { codeDiscountNodeByCode(code: $code) { __typename } }",
+      "variables": [
+       {
+        "name": "code",
+        "type": "String!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.codediscountsavedsearches",
+     "name": "Query: codeDiscountSavedSearches",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { codeDiscountSavedSearches(first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.collection",
+     "name": "Query: collection",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { collection(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.collectionbyidentifier",
+     "name": "Query: collectionByIdentifier",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($identifier: CollectionIdentifierInput!) { collectionByIdentifier(identifier: $identifier) { __typename } }",
+      "variables": [
+       {
+        "name": "identifier",
+        "type": "CollectionIdentifierInput!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.collectionconditionmetafielddefinitions",
+     "name": "Query: collectionConditionMetafieldDefinitions",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { collectionConditionMetafieldDefinitions { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.collectionconditionssources",
+     "name": "Query: collectionConditionsSources",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($appId: ID!, $first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { collectionConditionsSources(appId: $appId, first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "appId",
+        "type": "ID!"
+       },
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.collectionconditionssourcesbyapp",
+     "name": "Query: collectionConditionsSourcesByApp",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { collectionConditionsSourcesByApp(first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.collectionsavedsearches",
+     "name": "Query: collectionSavedSearches",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { collectionSavedSearches(first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.collections",
+     "name": "Query: collections",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: CollectionSortKeys, $query: String, $savedSearchId: ID) { collections(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query, savedSearchId: $savedSearchId) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "CollectionSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "savedSearchId",
+        "type": "ID"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.collectionscount",
+     "name": "Query: collectionsCount",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($query: String, $savedSearchId: ID, $limit: Int) { collectionsCount(query: $query, savedSearchId: $savedSearchId, limit: $limit) { __typename } }",
+      "variables": [
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "savedSearchId",
+        "type": "ID"
+       },
+       {
+        "name": "limit",
+        "type": "Int"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.comment",
+     "name": "Query: comment",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { comment(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.comments",
+     "name": "Query: comments",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: CommentSortKeys, $query: String) { comments(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "CommentSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.companies",
+     "name": "Query: companies",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: CompanySortKeys, $query: String) { companies(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "CompanySortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.companiescount",
+     "name": "Query: companiesCount",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($limit: Int) { companiesCount(limit: $limit) { __typename } }",
+      "variables": [
+       {
+        "name": "limit",
+        "type": "Int"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.company",
+     "name": "Query: company",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { company(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.companycontact",
+     "name": "Query: companyContact",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { companyContact(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.companycontactrole",
+     "name": "Query: companyContactRole",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { companyContactRole(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.companylocation",
+     "name": "Query: companyLocation",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { companyLocation(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.companylocations",
+     "name": "Query: companyLocations",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: CompanyLocationSortKeys, $query: String) { companyLocations(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "CompanyLocationSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.consentpolicy",
+     "name": "Query: consentPolicy",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID, $countryCode: PrivacyCountryCode, $regionCode: String, $consentRequired: Boolean, $dataSaleOptOutRequired: Boolean) { consentPolicy(id: $id, countryCode: $countryCode, regionCode: $regionCode, consentRequired: $consentRequired, dataSaleOptOutRequired: $dataSaleOptOutRequired) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID"
+       },
+       {
+        "name": "countryCode",
+        "type": "PrivacyCountryCode"
+       },
+       {
+        "name": "regionCode",
+        "type": "String"
+       },
+       {
+        "name": "consentRequired",
+        "type": "Boolean"
+       },
+       {
+        "name": "dataSaleOptOutRequired",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.consentpolicyregions",
+     "name": "Query: consentPolicyRegions",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { consentPolicyRegions { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.currentappinstallation",
+     "name": "Query: currentAppInstallation",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { currentAppInstallation { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.currentstaffmember",
+     "name": "Query: currentStaffMember",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { currentStaffMember { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.customer",
+     "name": "Query: customer",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { customer(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.customeraccountpage",
+     "name": "Query: customerAccountPage",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { customerAccountPage(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.customeraccountpages",
+     "name": "Query: customerAccountPages",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { customerAccountPages(first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.customerbyidentifier",
+     "name": "Query: customerByIdentifier",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($identifier: CustomerIdentifierInput!) { customerByIdentifier(identifier: $identifier) { __typename } }",
+      "variables": [
+       {
+        "name": "identifier",
+        "type": "CustomerIdentifierInput!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.customermergejobstatus",
+     "name": "Query: customerMergeJobStatus",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($jobId: ID!) { customerMergeJobStatus(jobId: $jobId) { __typename } }",
+      "variables": [
+       {
+        "name": "jobId",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.customermergepreview",
+     "name": "Query: customerMergePreview",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($customerOneId: ID!, $customerTwoId: ID!, $overrideFields: CustomerMergeOverrideFields) { customerMergePreview(customerOneId: $customerOneId, customerTwoId: $customerTwoId, overrideFields: $overrideFields) { __typename } }",
+      "variables": [
+       {
+        "name": "customerOneId",
+        "type": "ID!"
+       },
+       {
+        "name": "customerTwoId",
+        "type": "ID!"
+       },
+       {
+        "name": "overrideFields",
+        "type": "CustomerMergeOverrideFields"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.customerpaymentmethod",
+     "name": "Query: customerPaymentMethod",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!, $showRevoked: Boolean) { customerPaymentMethod(id: $id, showRevoked: $showRevoked) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       },
+       {
+        "name": "showRevoked",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.customersegmentmembers",
+     "name": "Query: customerSegmentMembers",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($segmentId: ID, $query: String, $queryId: ID, $timezone: String, $reverse: Boolean, $sortKey: String, $first: Int, $after: String, $last: Int, $before: String) { customerSegmentMembers(segmentId: $segmentId, query: $query, queryId: $queryId, timezone: $timezone, reverse: $reverse, sortKey: $sortKey, first: $first, after: $after, last: $last, before: $before) { __typename } }",
+      "variables": [
+       {
+        "name": "segmentId",
+        "type": "ID"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "queryId",
+        "type": "ID"
+       },
+       {
+        "name": "timezone",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "String"
+       },
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.customersegmentmembersquery",
+     "name": "Query: customerSegmentMembersQuery",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { customerSegmentMembersQuery(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.customersegmentmembership",
+     "name": "Query: customerSegmentMembership",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($segmentIds: String, $customerId: ID!) { customerSegmentMembership(segmentIds: $segmentIds, customerId: $customerId) { __typename } }",
+      "variables": [
+       {
+        "name": "segmentIds",
+        "type": "String"
+       },
+       {
+        "name": "customerId",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.customers",
+     "name": "Query: customers",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: CustomerSortKeys, $query: String) { customers(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "CustomerSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.customerscount",
+     "name": "Query: customersCount",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($query: String, $limit: Int) { customersCount(query: $query, limit: $limit) { __typename } }",
+      "variables": [
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "limit",
+        "type": "Int"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.deliverycustomization",
+     "name": "Query: deliveryCustomization",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { deliveryCustomization(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.deliverycustomizations",
+     "name": "Query: deliveryCustomizations",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $query: String) { deliveryCustomizations(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.deliveryprofile",
+     "name": "Query: deliveryProfile",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { deliveryProfile(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.deliveryprofiles",
+     "name": "Query: deliveryProfiles",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($merchantOwnedOnly: Boolean, $first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { deliveryProfiles(merchantOwnedOnly: $merchantOwnedOnly, first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "merchantOwnedOnly",
+        "type": "Boolean"
+       },
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.deliverypromiseparticipants",
+     "name": "Query: deliveryPromiseParticipants",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($ownerIds: ID!, $brandedPromiseHandle: String!, $first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { deliveryPromiseParticipants(ownerIds: $ownerIds, brandedPromiseHandle: $brandedPromiseHandle, first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "ownerIds",
+        "type": "ID!"
+       },
+       {
+        "name": "brandedPromiseHandle",
+        "type": "String!"
+       },
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.deliverypromiseprovider",
+     "name": "Query: deliveryPromiseProvider",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($locationId: ID!) { deliveryPromiseProvider(locationId: $locationId) { __typename } }",
+      "variables": [
+       {
+        "name": "locationId",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.deliverypromisesettings",
+     "name": "Query: deliveryPromiseSettings",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { deliveryPromiseSettings { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.discountcodescount",
+     "name": "Query: discountCodesCount",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($query: String, $limit: Int) { discountCodesCount(query: $query, limit: $limit) { __typename } }",
+      "variables": [
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "limit",
+        "type": "Int"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.discountnode",
+     "name": "Query: discountNode",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { discountNode(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.discountnodes",
+     "name": "Query: discountNodes",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: DiscountSortKeys, $query: String, $savedSearchId: ID) { discountNodes(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query, savedSearchId: $savedSearchId) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "DiscountSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "savedSearchId",
+        "type": "ID"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.discountnodescount",
+     "name": "Query: discountNodesCount",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($query: String, $savedSearchId: ID, $limit: Int) { discountNodesCount(query: $query, savedSearchId: $savedSearchId, limit: $limit) { __typename } }",
+      "variables": [
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "savedSearchId",
+        "type": "ID"
+       },
+       {
+        "name": "limit",
+        "type": "Int"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.discountredeemcodebulkcreation",
+     "name": "Query: discountRedeemCodeBulkCreation",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { discountRedeemCodeBulkCreation(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.discountredeemcodesavedsearches",
+     "name": "Query: discountRedeemCodeSavedSearches",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: DiscountCodeSortKeys, $query: String) { discountRedeemCodeSavedSearches(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "DiscountCodeSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.discounttags",
+     "name": "Query: discountTags",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: DiscountTagSortKeys, $query: String) { discountTags(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "DiscountTagSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.dispute",
+     "name": "Query: dispute",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { dispute(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.disputeevidence",
+     "name": "Query: disputeEvidence",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { disputeEvidence(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.disputes",
+     "name": "Query: disputes",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $query: String) { disputes(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.domain",
+     "name": "Query: domain",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { domain(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.draftorder",
+     "name": "Query: draftOrder",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { draftOrder(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.draftorderavailabledeliveryoptions",
+     "name": "Query: draftOrderAvailableDeliveryOptions",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($input: DraftOrderAvailableDeliveryOptionsInput!, $search: String, $localPickupFrom: Int, $localPickupCount: Int, $sessionToken: String) { draftOrderAvailableDeliveryOptions(input: $input, search: $search, localPickupFrom: $localPickupFrom, localPickupCount: $localPickupCount, sessionToken: $sessionToken) { __typename } }",
+      "variables": [
+       {
+        "name": "input",
+        "type": "DraftOrderAvailableDeliveryOptionsInput!"
+       },
+       {
+        "name": "search",
+        "type": "String"
+       },
+       {
+        "name": "localPickupFrom",
+        "type": "Int"
+       },
+       {
+        "name": "localPickupCount",
+        "type": "Int"
+       },
+       {
+        "name": "sessionToken",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.draftordersavedsearches",
+     "name": "Query: draftOrderSavedSearches",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { draftOrderSavedSearches(first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.draftordertag",
+     "name": "Query: draftOrderTag",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { draftOrderTag(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.draftorders",
+     "name": "Query: draftOrders",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: DraftOrderSortKeys, $query: String, $savedSearchId: ID) { draftOrders(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query, savedSearchId: $savedSearchId) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "DraftOrderSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "savedSearchId",
+        "type": "ID"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.draftorderscount",
+     "name": "Query: draftOrdersCount",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($query: String, $savedSearchId: ID, $limit: Int) { draftOrdersCount(query: $query, savedSearchId: $savedSearchId, limit: $limit) { __typename } }",
+      "variables": [
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "savedSearchId",
+        "type": "ID"
+       },
+       {
+        "name": "limit",
+        "type": "Int"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.event",
+     "name": "Query: event",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { event(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.events",
+     "name": "Query: events",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: EventSortKeys, $query: String) { events(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "EventSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.eventscount",
+     "name": "Query: eventsCount",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($query: String) { eventsCount(query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.filesavedsearches",
+     "name": "Query: fileSavedSearches",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { fileSavedSearches(first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.files",
+     "name": "Query: files",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: FileSortKeys, $query: String, $savedSearchId: ID) { files(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query, savedSearchId: $savedSearchId) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "FileSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "savedSearchId",
+        "type": "ID"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.financeappaccesspolicy",
+     "name": "Query: financeAppAccessPolicy",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { financeAppAccessPolicy { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.financekycinformation",
+     "name": "Query: financeKycInformation",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { financeKycInformation { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.fulfillment",
+     "name": "Query: fulfillment",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { fulfillment(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.fulfillmentconstraintrules",
+     "name": "Query: fulfillmentConstraintRules",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { fulfillmentConstraintRules { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.fulfillmentorder",
+     "name": "Query: fulfillmentOrder",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { fulfillmentOrder(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.fulfillmentorders",
+     "name": "Query: fulfillmentOrders",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($includeClosed: Boolean, $first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: FulfillmentOrderSortKeys, $query: String) { fulfillmentOrders(includeClosed: $includeClosed, first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "includeClosed",
+        "type": "Boolean"
+       },
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "FulfillmentOrderSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.fulfillmentservice",
+     "name": "Query: fulfillmentService",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { fulfillmentService(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.giftcard",
+     "name": "Query: giftCard",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { giftCard(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.giftcardconfiguration",
+     "name": "Query: giftCardConfiguration",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { giftCardConfiguration { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.giftcards",
+     "name": "Query: giftCards",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: GiftCardSortKeys, $query: String, $savedSearchId: ID) { giftCards(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query, savedSearchId: $savedSearchId) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "GiftCardSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "savedSearchId",
+        "type": "ID"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.giftcardscount",
+     "name": "Query: giftCardsCount",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($query: String, $savedSearchId: ID, $limit: Int) { giftCardsCount(query: $query, savedSearchId: $savedSearchId, limit: $limit) { __typename } }",
+      "variables": [
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "savedSearchId",
+        "type": "ID"
+       },
+       {
+        "name": "limit",
+        "type": "Int"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.inventoryitem",
+     "name": "Query: inventoryItem",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { inventoryItem(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.inventoryitems",
+     "name": "Query: inventoryItems",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $query: String) { inventoryItems(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.inventorylevel",
+     "name": "Query: inventoryLevel",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { inventoryLevel(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.inventoryproperties",
+     "name": "Query: inventoryProperties",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { inventoryProperties { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.inventorypurchaseorder",
+     "name": "Query: inventoryPurchaseOrder",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { inventoryPurchaseOrder(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.inventorypurchaseorders",
+     "name": "Query: inventoryPurchaseOrders",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $query: String) { inventoryPurchaseOrders(first: $first, after: $after, last: $last, before: $before, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.inventoryshipment",
+     "name": "Query: inventoryShipment",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { inventoryShipment(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.inventoryshipments",
+     "name": "Query: inventoryShipments",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $sortKey: InventoryShipmentSortKeys, $query: String) { inventoryShipments(first: $first, after: $after, last: $last, before: $before, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "sortKey",
+        "type": "InventoryShipmentSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.inventorytransfer",
+     "name": "Query: inventoryTransfer",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { inventoryTransfer(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.inventorytransfers",
+     "name": "Query: inventoryTransfers",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: TransferSortKeys, $query: String, $savedSearchId: ID) { inventoryTransfers(first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query, savedSearchId: $savedSearchId) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "TransferSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "savedSearchId",
+        "type": "ID"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.job",
+     "name": "Query: job",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { job(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.location",
+     "name": "Query: location",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID) { location(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.locationbyidentifier",
+     "name": "Query: locationByIdentifier",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($identifier: LocationIdentifierInput!) { locationByIdentifier(identifier: $identifier) { __typename } }",
+      "variables": [
+       {
+        "name": "identifier",
+        "type": "LocationIdentifierInput!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.locations",
+     "name": "Query: locations",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($includeLegacy: Boolean, $includeInactive: Boolean, $first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: LocationSortKeys, $query: String) { locations(includeLegacy: $includeLegacy, includeInactive: $includeInactive, first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query) { __typename } }",
+      "variables": [
+       {
+        "name": "includeLegacy",
+        "type": "Boolean"
+       },
+       {
+        "name": "includeInactive",
+        "type": "Boolean"
+       },
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "LocationSortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.locationsavailablefordeliveryprofilesconnection",
+     "name": "Query: locationsAvailableForDeliveryProfilesConnection",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { locationsAvailableForDeliveryProfilesConnection(first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.locationscount",
+     "name": "Query: locationsCount",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($query: String, $limit: Int) { locationsCount(query: $query, limit: $limit) { __typename } }",
+      "variables": [
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "limit",
+        "type": "Int"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.manualholdsfulfillmentorders",
+     "name": "Query: manualHoldsFulfillmentOrders",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($query: String, $first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { manualHoldsFulfillmentOrders(query: $query, first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.market",
+     "name": "Query: market",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { market(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.marketlocalizableresource",
+     "name": "Query: marketLocalizableResource",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($resourceId: ID!) { marketLocalizableResource(resourceId: $resourceId) { __typename } }",
+      "variables": [
+       {
+        "name": "resourceId",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.marketlocalizableresources",
+     "name": "Query: marketLocalizableResources",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($resourceType: MarketLocalizableResourceType!, $first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { marketLocalizableResources(resourceType: $resourceType, first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "resourceType",
+        "type": "MarketLocalizableResourceType!"
+       },
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.marketlocalizableresourcesbyids",
+     "name": "Query: marketLocalizableResourcesByIds",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($resourceIds: String, $first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { marketLocalizableResourcesByIds(resourceIds: $resourceIds, first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "resourceIds",
+        "type": "String"
+       },
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.marketrelationships",
+     "name": "Query: marketRelationships",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean) { marketRelationships(first: $first, after: $after, last: $last, before: $before, reverse: $reverse) { __typename } }",
+      "variables": [
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.marketrelationshipsstatus",
+     "name": "Query: marketRelationshipsStatus",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query { marketRelationshipsStatus { __typename } }",
+      "variables": []
+     }
+    },
+    {
+     "id": "shopify.query.marketingactivities",
+     "name": "Query: marketingActivities",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($marketingActivityIds: ID!, $remoteIds: String!, $utm: UTMInput, $first: Int, $after: String, $last: Int, $before: String, $reverse: Boolean, $sortKey: MarketingActivitySortKeys, $query: String, $savedSearchId: ID) { marketingActivities(marketingActivityIds: $marketingActivityIds, remoteIds: $remoteIds, utm: $utm, first: $first, after: $after, last: $last, before: $before, reverse: $reverse, sortKey: $sortKey, query: $query, savedSearchId: $savedSearchId) { __typename } }",
+      "variables": [
+       {
+        "name": "marketingActivityIds",
+        "type": "ID!"
+       },
+       {
+        "name": "remoteIds",
+        "type": "String!"
+       },
+       {
+        "name": "utm",
+        "type": "UTMInput"
+       },
+       {
+        "name": "first",
+        "type": "Int"
+       },
+       {
+        "name": "after",
+        "type": "String"
+       },
+       {
+        "name": "last",
+        "type": "Int"
+       },
+       {
+        "name": "before",
+        "type": "String"
+       },
+       {
+        "name": "reverse",
+        "type": "Boolean"
+       },
+       {
+        "name": "sortKey",
+        "type": "MarketingActivitySortKeys"
+       },
+       {
+        "name": "query",
+        "type": "String"
+       },
+       {
+        "name": "savedSearchId",
+        "type": "ID"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.marketingactivity",
+     "name": "Query: marketingActivity",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { marketingActivity(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
+    },
+    {
+     "id": "shopify.query.marketingevent",
+     "name": "Query: marketingEvent",
+     "kind": "graphql",
+     "graphql": {
+      "endpoint": "https://{shop}.myshopify.com/admin/api/2026-10/graphql.json",
+      "query": "query ($id: ID!) { marketingEvent(id: $id) { __typename } }",
+      "variables": [
+       {
+        "name": "id",
+        "type": "ID!"
+       }
+      ]
+     }
     }
    ]
   },
@@ -28058,7 +31609,9 @@
    "operations": [
     {
      "id": "slack.webhook",
-     "name": "Posts a message to Slack through an incoming webhook URL"
+     "name": "Posts a message to Slack through an incoming webhook URL",
+     "kind": "native",
+     "node": "slack.webhook"
     }
    ]
   },
@@ -28307,7 +31860,9 @@
    "operations": [
     {
      "id": "teams.webhook",
-     "name": "Posts a message to a Microsoft Teams webhook"
+     "name": "Posts a message to a Microsoft Teams webhook",
+     "kind": "native",
+     "node": "teams.webhook"
     }
    ]
   },
@@ -28322,7 +31877,9 @@
    "operations": [
     {
      "id": "telegram.send",
-     "name": "Sends a Telegram message from your bot to a chat"
+     "name": "Sends a Telegram message from your bot to a chat",
+     "kind": "native",
+     "node": "telegram.send"
     }
    ]
   },
@@ -28552,7 +32109,9 @@
    "operations": [
     {
      "id": "twilio.sms",
-     "name": "Sends an SMS through Twilio"
+     "name": "Sends an SMS through Twilio",
+     "kind": "native",
+     "node": "twilio.sms"
     }
    ]
   },
@@ -35124,7 +38683,9 @@
    "operations": [
     {
      "id": "whatsapp.cloud",
-     "name": "Sends a WhatsApp message through Meta Cloud API (text or approved template)"
+     "name": "Sends a WhatsApp message through Meta Cloud API (text or approved template)",
+     "kind": "native",
+     "node": "whatsapp.cloud"
     }
    ]
   },

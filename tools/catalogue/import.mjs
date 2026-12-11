@@ -151,6 +151,65 @@ async function importHubSpot(src, limit, start) {
   return { added, skipped, failed, groups: groups.length };
 }
 
+
+// A GraphQL API is one endpoint and a schema, and that is how a growing number of vendors publish: Shopify's
+// REST Admin API is legacy and new public apps must use GraphQL. So an operation here carries its query text
+// and its variable names and types, and says kind:"graphql" - a caller holding it can see what it has, and the
+// same http.request node executes it (POST, JSON body {query, variables}).
+//
+// The schema comes from the vendor's own introspection endpoint, which Shopify publishes unauthenticated at
+// shopify.dev/admin-graphql-direct-proxy/<version>. Operations are generated from it, not typed by hand, and
+// the query text selects __typename so it is valid against the schema without inventing a field selection.
+const INTROSPECTION = `query IntrospectionQuery { __schema { queryType { name } mutationType { name }
+  types { kind name fields(includeDeprecated: false) { name args { name type { kind name ofType { kind name ofType { kind name } } } } } } } }`;
+
+async function introspect(endpoint) {
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'user-agent': 'ident-catalogue-import' },
+    body: JSON.stringify({ query: INTROSPECTION }),
+    signal: AbortSignal.timeout(45000),
+  });
+  if (!res.ok) throw new Error('http ' + res.status);
+  const body = await res.json();
+  if (body.errors) throw new Error('introspection answered errors: ' + JSON.stringify(body.errors).slice(0, 200));
+  return body.data.__schema;
+}
+
+const typeName = (t) => {
+  let cur = t, suffix = '';
+  while (cur) {
+    if (cur.kind === 'NON_NULL') { suffix = '!'; cur = cur.ofType; continue; }
+    if (cur.kind === 'LIST') { suffix = ']' + suffix; cur = cur.ofType; if (cur && cur.kind !== 'NON_NULL') suffix = '[' + suffix; continue; }
+    return (cur.name || 'String') + suffix;
+  }
+  return 'String';
+};
+
+function graphqlOperations(schema, appId, endpoint, cap) {
+  const ops = [];
+  for (const [kind, typeRef] of [['query', schema.queryType], ['mutation', schema.mutationType]]) {
+    if (!typeRef) continue;
+    const t = schema.types.find((x) => x.name === typeRef.name);
+    if (!t || !Array.isArray(t.fields)) continue;
+    for (const f of t.fields) {
+      const args = (f.args || []).filter((a) => a && a.name);
+      const vars = args.map((a) => ({ name: a.name, type: typeName(a.type) }));
+      const varDefs = vars.map((v) => `$${v.name}: ${v.type}`).join(', ');
+      const call = args.map((a) => `${a.name}: $${a.name}`).join(', ');
+      const query = `${kind}${varDefs ? ` (${varDefs})` : ''} { ${f.name}${call ? `(${call})` : ''} { __typename } }`;
+      ops.push({
+        id: `${appId}.${kind}.${slug(f.name)}`,
+        name: `${kind === 'mutation' ? 'Mutation' : 'Query'}: ${f.name}`,
+        kind: 'graphql',
+        graphql: { endpoint, query, variables: vars },
+      });
+      if (ops.length >= cap) return ops;
+    }
+  }
+  return ops;
+}
+
 async function main() {
   const from = arg('--from', '');
   const src = JSON.parse(fs.readFileSync(SOURCE, 'utf8'));
@@ -161,6 +220,31 @@ async function main() {
     const app = src.apps.find((a) => a.id === 'hubspot');
     console.log(`hubspot: read ${r.groups} group(s), ${r.added} with operations added, ${r.skipped} skipped (no operations or a non-public server), ${r.failed} that could not be read`);
     console.log(`hubspot now: ${app ? app.operations.length : 0} operations from ${app ? app.specs : 0} spec(s)`);
+    return;
+  }
+  // --from graphql reads the vendor's introspection endpoint and generates an operation per field, so the
+  // catalogue can hold GraphQL APIs without pretending they are REST.
+  if (from === 'graphql') {
+    const introspectAt = arg('--endpoint', ''), id = slug(arg('--id', '')), name = arg('--name', '');
+    const callEndpoint = arg('--call', ''), cap = Number(arg('--limit', '120'));
+    if (!introspectAt || !id || !callEndpoint) { console.log('FAIL: --from graphql needs --endpoint (introspection), --call (the endpoint a workflow calls) and --id'); process.exit(1); }
+    let schema;
+    try { schema = await introspect(introspectAt); } catch (e) { console.log('NOT MEASURED: the schema could not be read from ' + introspectAt + ': ' + e.message); process.exit(3); }
+    const ops = graphqlOperations(schema, id, callEndpoint, cap);
+    if (!ops.length) { console.log('NOT MEASURED: the schema carries no query or mutation fields'); process.exit(3); }
+    let app = src.apps.find((a) => a.id === id);
+    if (!app) {
+      app = { id, name: name || id, category: '', auth: 'oauth2', licence: { declared: false },
+        from: `graphql introspection ${introspectAt}`, specs: 0, operations: [] };
+      src.apps.push(app);
+    }
+    const haveOp = new Set(app.operations.map((o) => o.id));
+    let n = 0;
+    for (const o of ops) { if (!haveOp.has(o.id)) { app.operations.push(o); haveOp.add(o.id); n++; } }
+    app.specs = (app.specs || 0) + 1;
+    src.apps.sort((a, b) => a.id.localeCompare(b.id));
+    fs.writeFileSync(SOURCE, JSON.stringify(src, null, 1) + '\n');
+    console.log(`${id}: added ${n} graphql operation(s) from ${introspectAt}; app now ${app.operations.length} operation(s)`);
     return;
   }
   // One vendor at a time, from the vendor's own published spec. This is the path for every app apis.guru
@@ -190,7 +274,7 @@ async function main() {
     console.log(`${id}: added ${n} operation(s) from ${url}; app now ${app.operations.length} operation(s) from ${app.specs} spec(s)`);
     return;
   }
-  if (from !== 'apis-guru') { console.log('FAIL: --from takes apis-guru, hubspot or spec'); process.exit(1); }
+  if (from !== 'apis-guru') { console.log('FAIL: --from takes apis-guru, hubspot, spec or graphql'); process.exit(1); }
   const have = new Set(src.apps.map((a) => a.id));
   const list = await getJson(LIST);
   // --match keeps the growth pointed at the apps a person would actually reach for, instead of walking the

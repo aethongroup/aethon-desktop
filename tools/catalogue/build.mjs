@@ -46,6 +46,20 @@ for (const a of apps) {
   }
   for (const o of a.operations) {
     if (!o.id || !o.name) fail(`${a.id} has an operation with no id or no name`);
+    // An operation has to say how to call it, or it is a name with nothing behind it. Two shapes are
+    // accepted, and each says which it is so a caller knows what it is holding: a REST request (method and
+    // URL) or a GraphQL operation (endpoint, query text and the variables it takes).
+    if (o.kind === 'graphql') {
+      if (!o.graphql || !o.graphql.endpoint || !o.graphql.query || !Array.isArray(o.graphql.variables)) {
+        fail(`${o.id} is marked graphql but carries no endpoint, query and variables`);
+      }
+    } else if (o.kind === 'native') {
+      // A native operation is one the engine already implements as its own node type - the 22 nodes that
+      // shipped before any import. Naming the node is what makes it callable, so the node name is required.
+      if (!o.node) fail(`${o.id} is marked native but names no node`);
+    } else if (!o.request || !o.request.method || !o.request.url) {
+      fail(`${o.id} carries neither a request (method and url) nor a graphql block, so nothing could call it`);
+    }
     if (seenOp.has(o.id)) fail(`two operations share the id ${o.id}`);
     seenOp.add(o.id);
     operations++;
@@ -72,7 +86,11 @@ const doc = {
   apps: apps.map((a) => ({
     id: a.id, name: a.name, category: a.category || '', auth: a.auth || '',
     licence: a.licence,
-    operations: a.operations.map((o) => ({ id: o.id, name: o.name })),
+    operations: a.operations.map((o) => (o.kind === 'graphql'
+      ? { id: o.id, name: o.name, kind: 'graphql', graphql: o.graphql }
+      : o.kind === 'native'
+        ? { id: o.id, name: o.name, kind: 'native', node: o.node }
+        : { id: o.id, name: o.name, kind: 'rest', request: o.request })),
   })),
   core,
 };
