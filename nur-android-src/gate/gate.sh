@@ -1496,6 +1496,10 @@ safe_area_check() { # <label>
   local label=$1 rc
   adb shell dumpsys window > "ev/dumpsys-$label.txt" 2>/dev/null || true
   adb logcat -d -s ${TAG}:I > "ev/logcat-$label.txt" 2>/dev/null || true
+  # A frame per case. The geometry below says where the page's boxes are, but FERRY's lesson is that
+  # the only thing that shows a WebView painting over its own padding is the picture - and until now
+  # this row saved no picture at all, so a safe-area finding could not be looked at by anyone.
+  adb exec-out screencap -p > "ev/safe-$label.png" 2>/dev/null || true
   local size dens
   size=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -E 'size:' | tail -1)
   dens=$(adb shell wm density 2>/dev/null | tr -d '\r' | grep -oE 'density: [0-9]+' | tail -1 | grep -oE '[0-9]+')
@@ -1506,16 +1510,20 @@ safe_area_check() { # <label>
   # What the window reserved is one claim; what the page's own text did with it is another, and the
   # second is what a person sees clipped. The app prints its insets, the dump's bounds are screen
   # pixels, so the two compare directly - no assumption about where the bars are.
-  local ins pt pb cl cr cb
+  local ins pt pb cl cr cb sh
   ins=$(grep -o "insets .*" "ev/logcat-$label.txt" 2>/dev/null | tail -1)
   pt=$(printf '%s' "$ins" | grep -o "padTop=[0-9]*" | cut -d= -f2)
   pb=$(printf '%s' "$ins" | grep -o "padBottom=[0-9]*" | cut -d= -f2)
   cl=$(printf '%s' "$ins" | grep -o "cutoutLeft=[0-9]*" | cut -d= -f2)
   cr=$(printf '%s' "$ins" | grep -o "cutoutRight=[0-9]*" | cut -d= -f2)
+  # The screen height, so the checker can tell a window that ends above the navigation bar from one
+  # that runs under it: the dump is in window coordinates, and on API 34 the window already stops at
+  # the bar. Passing it is what stops the bar being subtracted twice.
+  sh=$(printf '%s' "${size:-}" | grep -oE 'x[0-9]+$' | tr -d x)
   if [ -n "$pt" ] && [ -n "$pb" ]; then
     dump_ui "ev/page-$label.xml"
     cb=$(python3 nur-android-src/gate/screen.py --content-box "ev/page-$label.xml" \
-      "${pt:-0}" "${pb:-0}" "${cl:-0}" "${cr:-0}" 2>/dev/null | head -1)
+      "${pt:-0}" "${pb:-0}" "${cl:-0}" "${cr:-0}" "${sh:-0}" 2>/dev/null | head -1)
     echo "  $label: page text against the space the window reserved (padTop=$pt padBottom=$pb cutout=$cl/$cr): ${cb:-unread}"
     case "$cb" in
       violations=0) : ;;

@@ -265,7 +265,7 @@ def script_count(nodes):
     return ar, la
 
 
-def content_violations(nodes, height, top, bottom, left, right):
+def content_violations(nodes, height, top, bottom, left, right, screen_height=0):
     """Text that reaches into the space the window reserved for the bars and the cutout.
 
     Only nodes that carry text are judged: the page's own container is as tall as the window and would
@@ -273,7 +273,14 @@ def content_violations(nodes, height, top, bottom, left, right):
     crosses into it, so the test is overlap, not containment.
     """
     width = max((n["box"][2] for n in nodes), default=0) or 1
-    floor = height - bottom
+    # A uiautomator dump is in the coordinates of the app's window, and on API 34 that window already
+    # ends where the navigation bar begins: page-native.xml reads [0,0][1080,1794] on a 1080x1920
+    # screen with a 126 px nav bar. Subtracting padBottom from that height takes the nav bar out twice,
+    # so on run 48889920231 a tile that ends exactly at the window's bottom edge - the correct place
+    # for it - was reported as two violations, and the same on the tall screen. The bar is subtracted
+    # only when the window really does run under it.
+    edge_to_edge = (not screen_height) or height >= screen_height
+    floor = height - (bottom if edge_to_edge else 0)
     out = []
     for n in nodes:
         if not (n["text"] or "").strip():
@@ -471,7 +478,8 @@ def main():
         return
     if mode == "--content-box":
         top, bottom, left, right = (int(x) for x in sys.argv[3:7])
-        v = content_violations(nodes, height, top, bottom, left, right)
+        screen_h = int(sys.argv[7]) if len(sys.argv) > 7 else 0
+        v = content_violations(nodes, height, top, bottom, left, right, screen_h)
         print(f"violations={len(v)}")
         for n in v[:5]:
             print(f"  {n['box']} {(n['text'] or '')[:40]!r}")
