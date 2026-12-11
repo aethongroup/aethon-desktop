@@ -37,6 +37,23 @@ windows-2022. The release probes that will produce the after-numbers run on **wi
 populations, and a product whose probe is green on win22 has not been shown green on win25 until it is
 measured there. Re-measuring these eight on windows-2022 is the only way to compare like with like.
 
+> **Withdrawal, 11 December 2026, 09:20 EET: the install-detection half of this table is withdrawn.**
+> It was measured with `tools/release/first-install-probe.ps1` as it stood at 83089e65. That version's
+> version read searched all of `%LOCALAPPDATA%\Programs` and `%ProgramFiles` for the first
+> `resources/app/package.json`, and when the read threw it set `installed = false` without saying so - so
+> a found install could be printed as an install that never happened, in a sentence that contradicted the
+> install path printed above it. EON's lane then measured 20 of 20 installing on the same code path on the
+> same day, with the path printed: `C:\Users\runneradmin\AppData\Local\Programs\eon\EON.exe`, plus a
+> second root this probe never searched at all, `%LOCALAPPDATA%\eon-updater`. A probe that cannot see an
+> install reports it as absent, and this one did.
+>
+> What still stands: crashes were observed - exit -1073741819 at 0.7 to 1.7 s, on
+> windows-2025-vs2026/20261129.326, twenty attempts per product. Those are real events on that image.
+> What does not stand is the count of them as a rate, and the words "left nothing installed", because the
+> instrument that counted both halves could not tell an install from a blind search. Read every number
+> below as provisional and the install column as withdrawn until it is re-measured with the probe that
+> says where it looked.
+
 | product | crashed / 20 | bytes | sha256 |
 |---|---|---|---|
 | cortex  | 8 | 99150848  | 5d251e13da36d7afc968ee247b7d25659b03c59cf3a4aa65ca1bac9ee2ae61ee |
