@@ -284,6 +284,37 @@ jobs:
       - name: No fallback turns a missing input into a plausible one
         run: python3 tools/ci/lint-defaulted-inputs.py
 
+  swallowed-failures:
+    # The same defect with a different word for "I do not want this to stop me". Twice tonight: an OCR
+    # capability install ended in `|| true`, so a package the mirror did not carry went by unnoticed and
+    # the row later reported a failure of the app; a window-manager install ended in `|| true`, so openbox
+    # was never installed and the maximize row failed as if the app could not maximize. Both times the
+    # cause was upstream of the thing measured and the reader was pointed at the product.
+    #
+    # A `|| true` or `|| :` in a gate script has to carry `# no-fail: <reason>` on the line or directly
+    # above it, and a `set +e` has to be turned back on later in the same file. A marker with an empty
+    # reason is a finding. The list of what was already here is frozen in
+    # tools/ci/swallowed-failures-baseline.json and can only shrink.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The check still catches a planted case
+        run: python3 tools/ci/lint-swallowed-failures.py --self-test
+      - name: Every swallow carries a written reason, or is frozen debt that has not grown
+        run: python3 tools/ci/lint-swallowed-failures.py
+
   checkout:
     # A job that runs a file out of the repository, in a workspace that never checked the repository
     # out. On 2026-12-09 the Nur desktop finalize job ran `bash tools/release/ask-feed-rebuild.sh` and
