@@ -290,7 +290,14 @@ for ($n = 1; $n -le $Attempts; $n++) {
       }
       if ($asar) {
         $reader = Join-Path $PSScriptRoot 'read-asar-version.mjs'
-        $readOut = (& node $reader $asar.FullName 2>&1 | Out-String).Trim()
+        # --explain sends the working to stderr, which is kept apart from the version on stdout so a
+        # diagnostic line can never be mistaken for the answer. Both are printed.
+        $explainFile = Join-Path ([IO.Path]::GetTempPath()) 'asar-read-explain.txt'
+        $readOut = (& node $reader $asar.FullName --explain 2>$explainFile | Out-String).Trim()
+        if (Test-Path -LiteralPath $explainFile) {
+          $explained = (Get-Content -LiteralPath $explainFile -Raw -ErrorAction SilentlyContinue)
+          if ($explained) { Say ("attempt {0}: {1}" -f $n, $explained.Trim()) }
+        }
         if ($LASTEXITCODE -eq 0 -and $readOut) {
           $gotVersion = $readOut
           Say ("attempt {0}: read version '{1}' out of {2}" -f $n, $gotVersion, $asar.FullName)

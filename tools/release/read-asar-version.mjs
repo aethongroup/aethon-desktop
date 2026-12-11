@@ -65,7 +65,7 @@ function versionFrom(buf, header, headerEnd) {
     if (at + entrySize > buf.length) continue;
     let pkg;
     try { pkg = JSON.parse(buf.slice(at, at + entrySize).toString('utf8')); } catch { continue; }
-    if (pkg && typeof pkg.version === 'string' && pkg.version) return { version: pkg.version, dataStart };
+    if (pkg && typeof pkg.version === 'string' && pkg.version) return { version: pkg.version, dataStart, entry: JSON.stringify(entry).slice(0, 200), at };
   }
   /* Numbers, not just a verdict: if this ever fails on a real archive again, the next reader needs to
      know what was there rather than that something was not. */
@@ -112,6 +112,7 @@ if (process.argv[2] === '--self-test') {
     ['header at byte 8 reads its version', run([build('ok8.asar', { name: 'x', version: '9.9.9' }, 0)]), 0, '9.9.9'],
     ['header at byte 12 reads its version', run([build('ok12.asar', { name: 'x', version: '9.9.9' }, 4)]), 0, '9.9.9'],
     ['an entry with no offset reads its version (the first file)', run([build('nofs.asar', { name: 'x', version: '9.9.9' }, 0, true)]), 0, '9.9.9'],
+    ['--explain still prints only the version on stdout', run([build('ok8.asar', { name: 'x', version: '9.9.9' }, 0), '--explain']), 0, '9.9.9'],
     ['a file that is not an archive is exit 3', run([join(dir, 'not-an-archive.asar')]), 3, ''],
     ['a missing path is exit 3', run([join(dir, 'nope.asar')]), 3, ''],
     ['an archive with no version is exit 3', run([build('noversion.asar', { name: 'x' }, 0)]), 3, ''],
@@ -130,4 +131,10 @@ if (!path) fail('need a path to an app.asar');
 let r;
 try { r = readVersion(path); } catch (e) { fail('cannot open ' + path + ': ' + String(e.message || e)); }
 if (!r.version) fail(r.why);
+/* --explain prints the working, on stderr so the version on stdout stays a single token: which
+   package.json entry was used, where the data section starts, and the byte offset the version came
+   from. A reader proven on a real archive should be able to show the archive it read. */
+if (process.argv.includes('--explain')) {
+  process.stderr.write('read-asar-version: entry ' + r.entry + ' ; data starts at ' + r.dataStart + ' ; package.json at ' + r.at + ' ; version ' + r.version + '\n');
+}
 process.stdout.write(String(r.version));
