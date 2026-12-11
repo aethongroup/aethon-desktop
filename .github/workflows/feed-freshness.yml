@@ -79,7 +79,10 @@ jobs:
         # feed that anyone reads. --no-check-links is the second half of saying that: this runs 96 times
         # a day and the check hashes about 2 GB a run. The check is the generator's default now, so a
         # generation that skips it has to say out loud that nobody will read what it writes.
-        run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields --no-check-links
+        # --check-sample 1 fetches and hashes one row per run, rotating through the feed: a rounding error
+        # next to 66 assets, and it means a broken mapping shows up here within hours rather than the next
+        # time somebody deploys. A sample that disagrees with its row fails this run like any other.
+        run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields --no-check-links --check-sample 1
 
       - name: Is the live feed behind the release feed?
         id: behind

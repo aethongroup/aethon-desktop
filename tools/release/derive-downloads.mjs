@@ -20,6 +20,7 @@
 //
 // Usage: node tools/release/derive-downloads.mjs --out downloads [--token PATH] [--no-check-links]
 //   [--allow-dropped-fields]  write a feed that carries fewer fields than the live one (a probe, never deployed)
+//   [--check-sample N]  with --no-check-links: verify N rows per run, rotating, for a probe that publishes nothing
 
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -1065,7 +1066,14 @@ function quarantine(product, os, verdict, detail, url) {
 
 // The link check runs before anything is written, so a row that disagrees with the bytes at its URL
 // is quarantined before it can be recorded as fresh.
-if (CHECK_LINKS) {
+// --check-sample N: verify N rows per run and rotate, for a generation that publishes nothing and runs
+// often - the freshness probe, 96 times a day - where hashing the whole feed has no reader. One asset is
+// a rounding error next to the feed, and it turns "the feed is fresh" into "the feed is fresh and a
+// sample of it still resolves": a broken mapping then shows up on the probe within hours instead of the
+// next time somebody deploys, which is the wrong moment to find out. The rotation is the run number, or
+// the quarter hour when there is none, so two runs do not sample the same place by accident.
+const SAMPLE = Number(arg('check-sample', 0)) || 0;
+if (CHECK_LINKS || SAMPLE > 0) {
   // Two different things used to share one verdict here, and the deploy went red on the wrong one.
   // A fetch that failed (timeout, connection reset, 5xx, 429) says nothing about the feed: the row may
   // be perfect and the network was not. A row whose asset answers 404 says the feed names a file that
@@ -1139,9 +1147,17 @@ if (CHECK_LINKS) {
     const res = await fetch(target, { redirect: 'follow', headers: { 'user-agent': 'aethon-derive-downloads/1.0' } });
     return res.status;
   }
+  let sampleIdx = null;
+  if (!CHECK_LINKS && SAMPLE > 0 && rows.length) {
+    const bucket = Number(process.env.GITHUB_RUN_NUMBER || 0) || Math.floor(Date.now() / (15 * 60 * 1000));
+    sampleIdx = new Set();
+    for (let k = 0; k < Math.min(SAMPLE, rows.length); k++) sampleIdx.add((bucket * SAMPLE + k) % rows.length);
+    console.log(`link check: sampling ${sampleIdx.size} of ${rows.length} row(s) this run (rotation ${bucket}): ${[...sampleIdx].join(', ')}`);
+  }
   let checked = 0, retried = 0, mismatch = 0, unfetchable = 0;
   for (let i = 0; i < rows.length; i++) {
     const [product, os, url, row] = rows[i];
+    if (sampleIdx && !sampleIdx.has(i)) continue;
     checked++;
     const useProxy = i === 0;
     const target = useProxy ? url : directUrl(url);
@@ -1254,11 +1270,17 @@ if (CHECK_LINKS) {
   console.log(`link check: ${checked} row(s) checked, ${retried} transient retry(ies), ${mismatch} mismatch(es), ${quarantined.length} quarantined, ${unfetchable} could not be fetched`);
   // Both shapes, every run. A check that only ever used one of them cannot see the other break, and that
   // is the whole of 2026-12-10.
-  if (proxyRows === 0 || directRows === 0) {
+  if (!sampleIdx && (proxyRows === 0 || directRows === 0)) {
     console.error(`FAIL: the link check exercised ${proxyRows} row(s) through the router and ${directRows} through github.com directly. Both shapes have to be proved every run, or a broken mapping hides behind the one that was used.`);
     process.exit(1);
   }
-  console.log(`both shapes proved: ${proxyRows} row(s) through the router, ${directRows} through github.com directly, ${mappingChecked} 404(s) cross-checked against the other shape`);
+  if (sampleIdx) {
+    // A sample proves the sampled rows, not both shapes: it is one asset. Saying which shape it used is
+    // the honest record, and the full run - the one that deploys - is where both shapes are required.
+    console.log(`sample proved: ${proxyRows} row(s) through the router, ${directRows} through github.com directly, ${checked} row(s) fetched and hashed this run`);
+  } else {
+    console.log(`both shapes proved: ${proxyRows} row(s) through the router, ${directRows} through github.com directly, ${mappingChecked} 404(s) cross-checked against the other shape`);
+  }
   console.log('every generated link resolves 200');
 }
 
