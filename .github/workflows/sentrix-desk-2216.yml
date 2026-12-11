@@ -17,8 +17,12 @@ on:
         description: 'The commit gate-sentrix-desk-224 must be at. Blank builds whatever the branch is now and says which commit that was; a sha makes the run fail unless it is that commit.'
         required: false
         default: ''
+      # Run 48678164218 is deliberately red: it was dispatched with kit_asset_override set to setup-kit-v2's asset
+      # 839052604 so the pin check above could be seen refusing a stale kit in a real run instead of in a shell.
+      # Its step 4 fails with both ids named and every later step is skipped. It is evidence, not a defect - do
+      # not "fix" it by loosening the check.
       kit_asset_override:
-        description: 'Only for proving the kit pin check: an asset id to try instead of the pinned kit. The head-of-line check still applies, so an old kit is refused by name - that is the point of the input.'
+        description: 'Only for proving the kit pin check: an asset id to try instead of the pinned kit. The head-of-line check still applies, so an old kit is refused by name - that is the point of the input. Run 48678164218 is the deliberate red run that proved it.'
         required: false
         default: ''
 permissions:
