@@ -233,6 +233,13 @@ def main():
     with open(os.path.join(DEST, '..', 'live-pins.json'), 'w', encoding='utf-8') as f:
         json.dump(pins, f, indent=2, sort_keys=True)
         f.write('\n')
+    # The fetch record the desktop readback checks a package against. EON publishes no immutable
+    # deployment address either - version.json names a build and a fingerprint, and nothing names the
+    # deployment - so the record names the alias it read, says so, and carries the fingerprint.
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'tools', 'release'))
+    from fetch_record import write_record
+    write_record(DEST, 'EON', build_id, SITE,
+                 extra={'addressKind': 'alias', 'treeDigest': fingerprint})
 
 
 if __name__ == '__main__':
