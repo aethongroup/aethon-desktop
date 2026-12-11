@@ -891,3 +891,20 @@ The format itself is additive: the base key stays the `other` form, so an unfill
 today's behaviour rather than to a blank, and nothing already translated is orphaned. That is the reason it
 beat an ICU template in the source, which changes the key and throws away 388 PRISM cells, 300 LUCID cells and
 582 ORION cells to buy the same thing.
+
+**A translated product name is a defect, and the repair has a number.** 2026-12-12. 205 values in 71 LUCID
+packs carried a translated "Code Canvas" (كود كانفس, Llenç de codi, Kódové plátno, Kódvászon, Cynfas cod).
+The cause was two lists that were meant to be one: the sweep knew 23 names, the worker's translation prompt
+carried an older 16 that did not include this one, and the fill obeyed the prompt it had.
+
+The repair split, and the split is the rule rather than a preference: 10 cells were re-translated with the
+name kept, which in a language with case suffixes means the suffix attaches to the Latin name
+("Indítson el egyet a Code Canvasben", "Alusta uut Code Canvasis"); 195 cells in 68 packs are the English
+source. The 195 is the backlog number for the next pass - a name-protected fill clears them, and the same run
+should clear the ten short labels the route answered wrong (Folder in bs-BA, ceb-PH, fil-PH, id-ID, ms-MY,
+mt-MT, pl-PL, so-SO; Undo in fy-NL, yi: it returned "Folderovi", "Ang", "Folder yang", "Foldery", "Haku",
+"Yn", "און", and two refusals).
+
+Mechanical substitution is not an alternative to that fill: replacing an inflected name form with the Latin
+one leaves the sentence without its case marker, which is a worse string than the one being repaired. The
+sweep now reports 0 lost names and 12 recased values, and the recased 12 are typography, counted apart.
