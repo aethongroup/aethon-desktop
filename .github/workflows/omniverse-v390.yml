@@ -26,7 +26,11 @@ jobs:
         run: |
           curl -sL 'https://drive.usercontent.google.com/download?id=1Q32jQ91VZ_7lQvw8q-5QonmK3JrlEKUY&export=download&confirm=t' -o OMNIVERSE-Android.apk
           echo "3e8fa901582155545a17243552767401  OMNIVERSE-Android.apk" | md5sum -c -
-          gh release create omniverse-v3.9.0 OMNIVERSE-Android.apk --repo ${{ github.repository }} --title "AETHON OMNIVERSE v3.9.0 (Android phone and TV launcher)" --notes "AETHON OMNIVERSE Android app (APK), v3.9.0 (web v3.9: home screen without the two large cards, wallpaper shows through; gallery picker and file chooser included). Download, open, and allow install from unknown sources when asked. Not tested on a real phone or TV."
+          # Idempotent: a re-run of this workflow must not make a second release carrying the tag.
+          bash tools/release/ensure-release.sh omniverse-v3.9.0 ${{ github.repository }} -- \
+            OMNIVERSE-Android.apk \
+            --title "AETHON OMNIVERSE v3.9.0 (Android phone and TV launcher)" --notes "AETHON OMNIVERSE Android app (APK), v3.9.0 (web v3.9: home screen without the two large cards, wallpaper shows through; gallery picker and file chooser included). Download, open, and allow install from unknown sources when asked. Not tested on a real phone or TV." \
+            || { echo "COULD-NOT-RUN: could not establish or create omniverse-v3.9.0"; exit 3; }
   installers:
     strategy:
       fail-fast: false
@@ -76,7 +80,10 @@ jobs:
         run: |
           ls -l out
           test $(ls out | wc -l) -ge 3
-          gh release create omniverse-desktop-v3.9.0 out/* --repo ${{ github.repository }} --title "OMNIVERSE Desktop v3.9.0" --notes "OMNIVERSE desktop app v3.9.0 (web v3.9: home screen without the two large cards, wallpaper shows through). Windows Setup .exe, Linux .AppImage and .deb. The macOS .dmg files are not included yet because the macOS build is waiting for a runner; they will be added when it builds. Unsigned and not tested on real devices: Windows SmartScreen may warn (More info, Run anyway)."
+          bash tools/release/ensure-release.sh omniverse-desktop-v3.9.0 ${{ github.repository }} -- \
+            out/* \
+            --title "OMNIVERSE Desktop v3.9.0" --notes "OMNIVERSE desktop app v3.9.0 (web v3.9: home screen without the two large cards, wallpaper shows through). Windows Setup .exe, Linux .AppImage and .deb. The macOS .dmg files are not included yet because the macOS build is waiting for a runner; they will be added when it builds. Unsigned and not tested on real devices: Windows SmartScreen may warn (More info, Run anyway)." \
+            || { echo "COULD-NOT-RUN: could not establish or create omniverse-desktop-v3.9.0"; exit 3; }
   mac:
     needs: publish
     runs-on: macos-13
