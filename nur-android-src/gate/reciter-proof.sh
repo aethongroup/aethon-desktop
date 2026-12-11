@@ -149,15 +149,19 @@ RECT=$(probe "(function(){
   }).sort(function(a,b){var ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();return (ra.width*ra.height)-(rb.width*rb.height);});
   if(!rows.length) return JSON.stringify({found:false, why:'the row was gone after the scroll'});
   var r=rows[0].getBoundingClientRect();
-  return JSON.stringify({found:true, x:Math.round(r.left+r.width/2), y:Math.round(r.top+r.height/2), top:Math.round(r.top), bottom:Math.round(r.bottom), label:(rows[0].textContent||'').trim().slice(0,30)});
+  // CSS pixels are not device pixels. `adb shell input tap` takes device pixels, and this page runs at a
+  // device pixel ratio of three: run 48807824716 read a row at CSS y=322 on a 1920-pixel-tall screen and
+  // tapped device y=322, which is a different place entirely. The ratio travels with the rect so the tap
+  // is computed in the units the tap command uses.
+  return JSON.stringify({found:true, x:Math.round(r.left+r.width/2), y:Math.round(r.top+r.height/2), top:Math.round(r.top), bottom:Math.round(r.bottom), dpr:(window.devicePixelRatio||1), label:(rows[0].textContent||'').trim().slice(0,30)});
 })()") || exit 3
 printf '%s\n' "$RECT"
 case "$RECT" in
   *'"found":true'*) ;;
   *) echo "COULD-NOT-RUN: the first surah's row could not be put back in view after the scroll, so there was no coordinate to tap. Nothing here is a verdict about the app."; exit 3 ;;
 esac
-TX=$(printf '%s' "$RECT" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['x'],d['y'])")
-echo "tapping the first surah at $TX"
+TX=$(printf '%s' "$RECT" | python3 -c "import json,sys;d=json.load(sys.stdin);r=float(d.get('dpr') or 1);print(int(round(d['x']*r)), int(round(d['y']*r)))")
+echo "tapping the first surah at $TX (CSS ${RECT%%,\"top\"*} scaled by the page's own device pixel ratio)"
 adb shell input tap $TX || echo "NOTE: the tap did not register"
 sleep 5
 
