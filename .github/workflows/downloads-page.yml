@@ -722,40 +722,56 @@ jobs:
   # build time. That means a release leaves the site a version behind until something rebuilds it:
   # on 2026-12-10 PRISM Android 1.0.120 published at 13:53Z and datumhq served 1.0.119 until a hand
   # deploy at 14:01Z - seven minutes of a site advertising the build before the one the door hands
-  # out. So the publish path ends by rebuilding the site. The pins check is not repeated here: it
-  # runs inside datumhq's own deploy, once, against the page it just served.
+  # out. So the publish path ends by rebuilding the site.
+  #
+  # It rebuilds it here, in this repository, rather than dispatching a workflow in datumhq. Measured
+  # 2026-12-11: datumhq is a private repository and this account cannot run private-repo Actions at
+  # all - a dispatched run there is refused before its first step ("The job was not started because
+  # recent account payments have failed or your spending limit needs to be increased"). The dispatch
+  # this job used to make reached a workflow that could never start, and the run it produced was red
+  # with a message about the site rebuild, which said nothing about billing. datumhq's own deploy
+  # workflow was deleted for that reason at 01:42:54Z (9cd10ee: "it could never run, and it taught
+  # people to ignore red"). This repository is public, so the work runs here: check datumhq out and
+  # run the same tools/deploy.sh a person runs, with the release token this repository already holds,
+  # so even the built-but-not-served gate runs in full.
   site:
     needs: [decide, page, deploy]
-    if: needs.deploy.result == 'success' && github.event_name != 'workflow_dispatch'
+    if: needs.deploy.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
-      - name: Rebuild the site from the feed that just went live
+      # Full history: the build's clock comes from the newest commit that changed source, so a
+      # shallow clone would date every build from the tip and the deploy would disagree with the
+      # committed tree on every file the clock touches.
+      - name: Check out the site from its own repository
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/datumhq
+          token: ${{ secrets.RELEASE_TOKEN }}
+          path: datumhq
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Deploy the site from the tree it holds, then read the alias back
+        working-directory: datumhq
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: |
-          set -euo pipefail
-          gh workflow run deploy.yml --repo aethongroup/datumhq --ref main
-          echo "dispatched datumhq deploy"
-      - name: Wait for it, and fail when it fails
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: |
-          set -euo pipefail
-          sleep 20
-          for i in $(seq 1 40); do
-            row=$(gh run list --repo aethongroup/datumhq --workflow deploy.yml --limit 1 --json status,conclusion)
-            status=$(printf '%s' "$row" | jq -r '.[0].status')
-            concl=$(printf '%s' "$row" | jq -r '.[0].conclusion // ""')
-            if [ "$status" = "completed" ]; then
-              echo "datumhq deploy $concl"
-              test "$concl" = "success" || { echo "FAIL: the site rebuild after this release did not succeed"; exit 1; }
-              exit 0
-            fi
-            sleep 15
-          done
-          echo "FAIL: the site rebuild did not finish within ten minutes; the site may be a release behind"
-          exit 1
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          # The release token, not GITHUB_TOKEN: check-built-not-served and assert-feed-newest read
+          # releases across aethongroup repositories, and a repository-scoped token cannot see them.
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          DEPLOY_LOG_DIR: ${{ runner.temp }}/deploy-logs
+        run: sh tools/deploy.sh
+
+      - name: Keep the deploy log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: datumhq-deploy-log
+          path: ${{ runner.temp }}/deploy-logs
+          if-no-files-found: warn
 
   # A quarantined row is one product's problem, and it must not become everyone's - but it must not go
   # quiet either. This job is the last thing the workflow does, after the deploy and after the site
