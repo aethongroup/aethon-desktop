@@ -126,6 +126,14 @@ jobs:
           # when the payload is the site's build, fails when the payload is behind, and prints both numbers.
           node tools/release/stamp-fresh.mjs --payload "$HAVE" --at-pack "$HAVE" --live "$LIVE"
 
+      - name: The id-definition list must have shrunk, or this cut says why it did not
+        # Owed with every cut: the stores still deriving their build id under an older definition. The list
+        # may only shrink. A cut that moves nothing on it fails here, which is the point - the migration is
+        # the work, and a cut that does not touch it is a cut that did not do it.
+        run: |
+          node tools/release/id-def-ratchet.mjs --selftest
+          node tools/release/id-def-ratchet.mjs --require-shrink
+
       - name: The fetcher's own cases must pass before its verdict counts
         run: |
           set -e
