@@ -87,35 +87,25 @@ jobs:
           FEED: https://aethon-dl.aethongroup.workers.dev
         run: bash nur-android-gate/feed-check.sh
 
-      - name: The builds this run ships, each from its own release
+      - name: The builds this run ships, taken from the route a user downloads
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p apk
-          # A draft release answers 404 on the tag endpoint, so gh cannot take LUCID's build that way; the
-          # release list does include drafts for an authenticated token, so the fallback asks for the
-          # asset id and downloads it as bytes. Both routes end in the same file and the same sha check.
-          fetch(){ # fetch <tag> <asset>
-            local tag=$1 asset=$2 id
-            if gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$asset" -D apk 2>/dev/null; then return 0; fi
-            echo "    gh could not take it from $tag; asking the release list for the asset id"
-            id=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
-                   "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-                 | jq -r --arg t "$tag" --arg a "$asset" \
-                     '.[] | select(.tag_name==$t) | .assets[] | select(.name==$a) | .id' | head -1)
-            case "${id:-}" in ''|null) return 1 ;; esac
-            curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
-                 -o "apk/$asset" "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/assets/$id"
-          }
-          # gh refuses --dir and --output together, and a loop fed by a pipe runs in a subshell where an
-          # exit does not fail the step - so the manifest is read through process substitution and the
-          # sha comparison is what stops the job, not a printed line.
+          # 11 Dec: this step used to take each file from its release through gh, and fall back to the
+          # release list when the tag answered 404. Run 16 died inside that fallback - the list answered
+          # with a message object instead of releases, jq said so, and the run stopped before anything
+          # was installed or shot. The bytes a listing is built on are the bytes the download route
+          # serves, and the route is what a user actually gets, so it is read here directly; the sha256
+          # in the table is what proves the file is the build the listing names.
+          FEED=https://aethon-dl.aethongroup.workers.dev
           while IFS='|' read -r app pkg tag asset sha; do
             case "$app" in ''|\#*) continue ;; esac
-            echo "--- $app: $tag / $asset"
-            fetch "$tag" "$asset" || { echo "FAIL: $tag does not serve $asset to this token"; exit 1; }
+            echo "--- $app: $FEED/latest/$app/android"
+            curl -sSL --retry 3 --retry-delay 2 -o "apk/$asset" "$FEED/latest/$app/android" \
+              || { echo "FAIL: the route did not serve $app"; exit 1; }
             GOT=$(sha256sum "apk/$asset" | cut -d' ' -f1)
             echo "    $(stat -c%s "apk/$asset") bytes sha256 $GOT"
             if [ "$GOT" != "$sha" ]; then echo "FAIL: $app is $GOT and the table says $sha"; exit 1; fi
