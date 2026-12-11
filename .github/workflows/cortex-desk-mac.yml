@@ -229,7 +229,12 @@ jobs:
             echo "# container = the .dmg file itself. A rebuild of the same commit gives a DIFFERENT container hash."
             echo "# bundle    = the .app inside it, hashed over every file. A rebuild of the same commit gives"
             echo "#             the SAME bundle hash. To compare two builds, compare the bundle line."
-            shasum -a 256 dist/*.dmg
+            # The names in this file are the names a visitor downloads. `shasum dist/*.dmg` writes
+            # "dist/CORTEX-macOS-arm64.dmg", and the publish gate looks for an asset of exactly that
+            # name - it found none and refused the whole publish on 2026-12-11, after both dmgs had
+            # built and been verified. A checksum file that names a build path is also unusable to the
+            # person checking a download, so the fix belongs here and not in the gate.
+            ( cd dist && shasum -a 256 *.dmg )
             for app in dist/mac-arm64/CORTEX.app dist/mac/CORTEX.app; do
               [ -d "$app" ] || continue
               arch=arm64; case "$app" in dist/mac/*) arch=x64 ;; esac
