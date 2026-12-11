@@ -1172,8 +1172,21 @@ if [ -z "$LANG_READER" ]; then
     echo "               so the language was not switched or read. This is not a verdict about the app."
     NM=1
   else
-    LANG_READER="the accessibility tree"
     A0=$(python3 nur-android-src/gate/screen.py --script-count ev/lang-before.xml 2>/dev/null)
+    case $A0 in
+      *arabic=*latin=*)
+        # defaulted-input-ok: not a fallback - the tree answered with both counts, which the case above
+        # checks, so this names the reader that answered instead of choosing one in place of an answer.
+        LANG_READER="the accessibility tree" ;;
+      *)
+        # The tree was read and gave no counts, so nothing has named a reader. Choosing one here would be
+        # the same lie as a defaulted endpoint: the row would print a reader nobody supplied. Stop, and
+        # say which input was missing.
+        echo "COULD-NOT-RUN: the accessibility tree was read and gave no text counts (${A0:-nothing}), and the"
+        echo "               page could not be asked (page-probe exit $LPRC), so no reader produced an answer."
+        echo "               This is not a verdict about the app."
+        NM=1 ;;
+    esac
   fi
 fi
 if [ -n "$LANG_READER" ]; then

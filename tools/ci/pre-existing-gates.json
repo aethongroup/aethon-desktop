@@ -1,9 +1,4 @@
 {
   "why": "Pre-existing findings a gate reports without failing this push, as a count per gate. Each entry is written by the person who decided to carry the debt, and it may only shrink: a gate that passes while its entry is above zero fails until the entry is lowered, and a pre-existing finding that is not recorded fails as a defect that landed and was not fixed in the same push. Every entry also needs a line under \"carried\" saying why it is being carried and which lane's file it is: a count with no written reason is red on its own, and the reason is printed on every run that uses it.",
-  "entries": {
-    "defaulted-inputs/lint-defaulted-inputs.py": 1
-  },
-  "carried": {
-    "defaulted-inputs/lint-defaulted-inputs.py": "nur-android-src/gate/gate.sh:1175 - LANG_READER defaults to 'the accessibility tree' when the input is missing, and that value then feeds a comparison. Landed in 1f106834c, the APK and wrapper lane's commit; the fix belongs in that gate - stop and say the reader was not given rather than guessing one - and that lane lowers this entry to zero in the push that fixes it."
-  }
+  "entries": {}
 }
