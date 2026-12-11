@@ -1715,6 +1715,21 @@ if (previousFeed && previousFeed.products) {
           // asset, so the marker is contradicted by the release it sits on (dropped inside heldFor).
           const stale = pv && staleHeld.find((x) => x.os === os && String(x.version) === String(pv.version));
           if (stale) { droppedHeld.push(`${product}/${os}.held (${stale.tag} carries ${os}; the reason named a build that has since published)`); continue; }
+          // The third shape: the row moved PAST the version the marker named, and the newest release
+          // carries the platform, so no hold is computed for it at all. Measured on EON 1.12.17 - the
+          // marker sits on 1.12.16 naming 1.12.16, the rows moved to 1.12.17 with both dmgs on it, and
+          // two feed rebuilds refused to publish over the two dropped fields.
+          //
+          // This is safe only because a platform that is STILL held regenerates its marker on the newest
+          // release: heldFor writes one whenever a newer release in the family carries no asset for the
+          // platform, so "no hold computed for the newest release" cannot be hiding a real hold. It is
+          // the newest release that decides, never the text of the marker.
+          const nowRow = resolveOne(product, os);
+          if (pv && nowRow && nowRow.ok && nowRow.version && !nowRow.held
+              && String(nowRow.version) !== String(pv.version)) {
+            droppedHeld.push(`${product}/${os}.held (${nowRow.tag} carries ${os} at ${nowRow.version}; the marker named ${pv.version}, and no hold is computed for the newest release)`);
+            continue;
+          }
         }
         droppedFields.push(`${product}/${os}.${field}`);
       }
