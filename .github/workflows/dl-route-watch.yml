@@ -138,14 +138,15 @@ jobs:
           # correct behaviours broken on 2026-12-11 and would have gone red on every push.
           #
           # So a route passes if it (a) 302s to the asset the feed names, (b) 302s into the Worker for
-          # this same path, or (c) answers 200 with a non-HTML body over a megabyte - the mirror
+          # this same path (the Worker, from DL_WORKER_HOST), or (c) answers 200 with a non-HTML body
+          # over a megabyte - the mirror
           # streaming the installer, checked by HEAD so nothing is downloaded to prove it. Anything
           # else fails and is named: a 404, a 200 that is a page, a redirect somewhere else.
           check_route() {
             path="$1"; want="$2"
             out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE$path" 2>/dev/null || echo "000 ")
             code=${out%% *}; got=${out#* }
-            if [ "$code" = "302" ] && { [ "$got" = "$want" ] || [ "$got" = "https://aethon-dl.aethongroup.workers.dev$path" ]; }; then
+            if [ "$code" = "302" ] && { [ "$got" = "$want" ] || [ "$got" = "$DL_WORKER_HOST$path" ]; }; then
               echo "ok $path" >> /tmp/route-checked.txt
               return 0
             fi
