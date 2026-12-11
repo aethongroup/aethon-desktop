@@ -22,6 +22,11 @@ it is the Sentrix key, stored in this repository as `FORGE_KEYSTORE_B64` / `FORG
 `FORGE_KEY_ALIAS`. The name of the secret and the name on the certificate are not the same product;
 the certificate is the fact.
 
+The certificate's subject is part of the signing identity, so the company rename to DATUM cannot
+reach it without a new key - and a new key means a signed handover for all three products, not a
+rebuild. That is the concrete cost of the rename, and it is written here so it is not discovered by
+whoever tries to make the names agree.
+
 PRISM's build resolves `FORGE_*` first and only falls back to `LUCID_*`, then `PRISM_*`. LUCID's key is
 a different, LUCID-only key (CN=DATUM, OU=LUCID); signing PRISM with it would break PRISM's update on
 the phone. The fallback order is deliberate and the gate above proves which key was used.
