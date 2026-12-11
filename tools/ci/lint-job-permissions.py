@@ -18,12 +18,17 @@ What this checks, over .github/workflows, statically:
     smoke must not hold a write permission, whether it declares one itself or inherits the
     workflow's;
   * `write-all`, at job or workflow level, fails it;
-  * a check job that declares its own permissions must declare exactly `contents: read`.
+  * a check job that declares its own permissions must declare exactly `contents: read`;
+  * the inverse, so a neutral name is not a hiding place: a job that holds a write permission must
+    carry a word that says it writes - repair, publish, deploy, release, upload, dispatch, edit,
+    close, promote. A write under a neutral name fails. This is what the incident's own job looked
+    like: `door`, holding `actions: write`, one permission away from pulling a release.
 
 Known offenders that predate the rule are listed in tools/ci/job-permissions-baseline.txt, one
 `<workflow>:<job>` per line, and reported on every run so the list stays visible instead of silent.
 A violation not in that file fails the run. An entry that no longer violates is reported as stale so
-the baseline can only shrink.
+the baseline can only shrink. The inverse rule's known offenders live beside it in
+tools/ci/job-writers-baseline.txt, same shape and same rule about shrinking.
 
 What it does not see, and does not claim to:
 
@@ -31,7 +36,8 @@ What it does not see, and does not claim to:
     that writes through a token it reads from a secret also passes. Name-based classification is the
     rule's own shape, and it is why the job that caused the incident above - `close-the-door`, which
     repairs by dispatching a page build - is not classified as a check by its name. That job is a
-    repair wearing a gate's clothes, and it is named as a repair instead;
+    repair wearing a gate's clothes, and under the inverse rule it passes because `close` says it
+    writes, which is the honest label for it;
   * repository default workflow permissions, which are not in the file;
   * composite actions and reusable workflows, whose jobs are checked in their own files.
 
@@ -47,6 +53,10 @@ ROOT = Path(__file__).resolve().parents[2]
 WF = ROOT / ".github" / "workflows"
 BASELINE = ROOT / "tools" / "ci" / "job-permissions-baseline.txt"
 CHECK_WORDS = ("check", "gate", "verify", "assert", "probe", "audit", "lint", "test", "scan", "smoke")
+# The inverse rule: a job holding a write permission has to say it writes. Words chosen so that a
+# neutral name cannot carry a write quietly - "door", "linux", "build" say nothing about permission.
+WRITE_WORDS = ("repair", "publish", "deploy", "release", "upload", "dispatch", "edit", "close", "promote")
+WRITERS_BASELINE = ROOT / "tools" / "ci" / "job-writers-baseline.txt"
 
 
 def is_check(job_id, job):
@@ -74,11 +84,27 @@ def writes(perms):
     return sorted(k for k, v in perms.items() if str(v).lower() == "write")
 
 
+def is_named_writer(job_id, job):
+    text = (str(job_id) + " " + str(job.get("name") or "")).lower()
+    return any(w in text for w in WRITE_WORDS)
+
+
 def judge(doc, label):
-    """Return (violations, notes) for one workflow document. Violations are strings."""
-    bad, notes = [], []
+    """Return (violations, notes, unnamed writers) for one workflow document. Violations are strings."""
+    bad, notes, unnamed = [], [], []
     jobs = (doc or {}).get("jobs") or {}
     wf_perms = scopes(doc.get("permissions"))
+    for job_id, job in jobs.items():
+        if not isinstance(job, dict) or is_check(job_id, job):
+            continue
+        own = scopes(job.get("permissions"))
+        effective = own if own is not None else wf_perms
+        held = writes(effective)
+        if held and not is_named_writer(job_id, job):
+            shown = "write-all" if held == ["write-all"] else ", ".join("%s: %s" % (k, effective[k]) for k in held)
+            unnamed.append("%s:%s holds %s and its name does not say it writes - name it as a repair, "
+                           "publish, deploy, release, upload, dispatch, edit, close or promote job, or take "
+                           "the write away" % (label, job_id, shown))
     for job_id, job in jobs.items():
         if not isinstance(job, dict) or not is_check(job_id, job):
             continue
@@ -99,7 +125,7 @@ def judge(doc, label):
         elif own != {"contents": "read"}:
             notes.append("%s declares %s rather than exactly contents: read"
                          % (where, ", ".join("%s: %s" % (k, v) for k, v in sorted(own.items()))))
-    return bad, notes
+    return bad, notes, unnamed
 
 
 def self_test():
@@ -119,11 +145,17 @@ def self_test():
          {"jobs": {"step-1": {"name": "Verify the door", "permissions": {"contents": "read"}}}}, 0),
         ("publish job, write", {"jobs": {"publish": {"permissions": {"contents": "write"}}}}, 0),
         ("repair job, write", {"jobs": {"repair-the-door": {"permissions": {"contents": "write"}}}}, 0),
-        ("job with no check word, inherits write", {"permissions": {"contents": "write"}, "jobs": {"ship": {}}}, 0),
+        ("a neutral name under a write: the shape of the incident",
+         {"permissions": {"contents": "write"}, "jobs": {"door": {}}}, 1),
+        ("the same job when it says it writes", {"permissions": {"contents": "write"}, "jobs": {"close-the-door": {}}}, 0),
+        ("a neutral name that only reads", {"permissions": {"contents": "read"}, "jobs": {"door": {}}}, 0),
+        ("a neutral name with its own write", {"jobs": {"linux": {"permissions": {"contents": "write"}}}}, 1),
+        ("a writer named for what it does", {"jobs": {"publish-desk": {"permissions": {"contents": "write"}}}}, 0),
     ]
     bad = 0
     for name, doc, want in cases:
-        got = 1 if judge(doc, "<fixture>")[0] else 0
+        bad_rule1, _notes, unnamed = judge(doc, "<fixture>")
+        got = 1 if (bad_rule1 or unnamed) else 0
         ok = got == want
         print(("ok: " if ok else "FAIL: ") + name + " -> " + ("flagged" if got else "clean"))
         bad += 0 if ok else 1
@@ -131,14 +163,14 @@ def self_test():
         print("FAIL: the lint does not judge these the way it must")
         return 1
     print("PASS: a check that only reads passes, a check holding write fails, inherited write is seen, "
-          "and a job named as a repair may write")
+          "a job named as a repair may write, and a write under a neutral name fails")
     return 0
 
 
-def load_baseline():
-    if not BASELINE.exists():
+def load_baseline(path=BASELINE):
+    if not path.exists():
         return set()
-    return {ln.strip() for ln in BASELINE.read_text().splitlines()
+    return {ln.strip() for ln in path.read_text().splitlines()
             if ln.strip() and not ln.strip().startswith("#")}
 
 
@@ -150,7 +182,8 @@ def main():
         print("FAIL: no workflow files under %s - nothing was measured" % WF)
         return 3
     baseline = load_baseline()
-    violations, notes, check_jobs, unparsed = [], [], 0, 0
+    writers = load_baseline(WRITERS_BASELINE)
+    violations, unnamed_all, notes, check_jobs, unparsed = [], [], [], 0, 0
     for f in files:
         try:
             doc = yaml.safe_load(f.read_text())
@@ -160,9 +193,10 @@ def main():
             continue
         check_jobs += sum(1 for j, v in ((doc or {}).get("jobs") or {}).items()
                           if isinstance(v, dict) and is_check(j, v))
-        bad, ns = judge(doc, f.name)
+        bad, ns, unnamed = judge(doc, f.name)
         violations.extend(bad)
         notes.extend(ns)
+        unnamed_all.extend(unnamed)
     if unparsed:
         print("FAIL: %d workflow file(s) could not be read - the result is incomplete" % unparsed)
         return 3
@@ -180,9 +214,22 @@ def main():
         print("note: %d check job(s) inherit instead of declaring, or declare more than contents: read" % len(notes))
         for n in notes:
             print("  note: " + n)
-    print("measured: %d workflow files, %d check-named jobs, %d holding a write permission (%d known, %d new)"
-          % (len(files), check_jobs, len(violations), len(known), len(new)))
-    if new or stale:
+    wkeys = {v.split(" ")[0] for v in unnamed_all}
+    wnew = [v for v in unnamed_all if v.split(" ")[0] not in writers]
+    wknown = [v for v in unnamed_all if v.split(" ")[0] in writers]
+    wstale = sorted(writers - wkeys)
+    for v in wnew:
+        print("FAIL: " + v)
+    for v in wknown:
+        print("known writer: " + v)
+    for s in wstale:
+        print("stale: %s no longer holds a write under a neutral name - remove it from %s"
+              % (s, WRITERS_BASELINE.name))
+    print("measured: %d workflow files, %d check-named jobs, %d holding a write permission (%d known, %d new), "
+          "%d write(s) under a neutral name (%d known, %d new)"
+          % (len(files), check_jobs, len(violations), len(known), len(new),
+             len(unnamed_all), len(wknown), len(wnew)))
+    if new or stale or wnew or wstale:
         return 1
     return 0
 
