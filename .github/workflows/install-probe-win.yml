@@ -4,47 +4,58 @@ on:
 permissions:
   contents: read
 jobs:
+  plan:
+    # The six legs are the installers a person can actually download, so they are read from the feed
+    # rather than hand-kept here. The hand-kept matrix measured museum pieces: cortex 5.79.0 and forge
+    # 1.0.11 were built the evening before the kit's silent mode existed, so they hung on /S and this
+    # probe reported a failed install for two days; and redline pointed at a private repository through
+    # a URL with no token, so it got 404 and reported a hang too. Both are instrument faults that read
+    # as product faults. The feed carries the version, the file, the sha256 and a url that serves
+    # private repositories, so every leg now measures what we ship and checks the bytes before running
+    # them.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Read the feed and name the installers to measure
+        id: plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --max-time 60 https://datum-dl.pages.dev/versions.json -o feed.json
+          python3 - <<'PY'
+          import json
+          feed = json.load(open('feed.json'))
+          apps = {
+              'lucid': 'LUCID.exe', 'eon': 'EON.exe', 'prism': 'PRISM.exe',
+              'forge': 'FORGE.exe', 'redline': 'REDLINE.exe', 'cortex': 'CORTEX.exe',
+          }
+          include, missing = [], []
+          for key, exe in apps.items():
+              w = feed.get('products', {}).get(key, {}).get('platforms', {}).get('windows')
+              if not w or not w.get('url') or not w.get('sha256'):
+                  missing.append(key)
+                  continue
+              include.append({'app': key, 'version': w['version'], 'asset': w['file'],
+                              'url': w['url'], 'sha256': w['sha256'], 'exe': exe})
+              print('%-8s %-14s %s' % (key, w['version'], w['file']))
+          if missing:
+              print('NOTE: the feed has no windows row with a url and a sha256 for ' + ', '.join(missing) + ', so those legs are not run')
+          if not include:
+              raise SystemExit('FAIL: the feed names no windows installer for any of the six apps, so this probe has nothing to install - that is could-not-measure, not a pass')
+          body = json.dumps({'include': include})
+          with open('matrix.json', 'w') as f:
+              f.write(body)
+          PY
+          echo "matrix=$(cat matrix.json)" >> "$GITHUB_OUTPUT"
   install:
+    needs: plan
     runs-on: windows-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - app: lucid
-            repo: aethongroup/aethon-desktop
-            tag: lucid-desktop-v1.9.97
-            asset: LUCID.Setup.1.9.97.exe
-            exe: LUCID.exe
-            version: 1.9.97
-            sha256: f68ccbdf0f388040f26ff5c15176e960f4a2ed0ec5c992bda6e1debc6f0c02b7
-          - app: eon
-            repo: aethongroup/aethon-desktop
-            tag: eon-desktop-v1.12.14
-            asset: EON-1.12.14-x64.exe
-            exe: EON.exe
-            version: 1.12.14
-          - app: prism
-            repo: aethongroup/aethon-desktop
-            tag: prism-desktop-v1.0.106
-            asset: PRISM-Setup-1.0.106.exe
-            exe: PRISM.exe
-            version: 1.0.106
-          - app: forge
-            repo: aethongroup/aethon-desktop
-            tag: forge-desktop-v1.0.11
-            asset: FORGE-Setup.exe
-            exe: FORGE.exe
-          - app: redline
-            repo: aethongroup/overdrive
-            tag: v0.8.1
-            asset: REDLINE-Setup-0.8.1.exe
-            exe: REDLINE.exe
-          - app: cortex
-            repo: aethongroup/aethon-desktop
-            tag: cortex-desktop-v5.79.0
-            asset: CORTEX-Setup-5.79.0.exe
-            exe: CORTEX.exe
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,7 +65,10 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           $app = '${{ matrix.app }}'
-          $url = "https://github.com/${{ matrix.repo }}/releases/download/${{ matrix.tag }}/${{ matrix.asset }}"
+          # The feed's own url: it serves private repositories through the download worker, so a leg
+          # no longer dies on a 404 for a repo this runner cannot read without a token.
+          $url = '${{ matrix.url }}'
+          Write-Host "measuring $app ${{ matrix.version }} from $url"
           $inst = "$env:RUNNER_TEMP\${{ matrix.asset }}"
           curl.exe -fL --retry 3 -o $inst $url
           # No bytes is its own outcome, not a failed install. On 2026-12-10 the REDLINE cell
@@ -98,7 +112,7 @@ jobs:
           $size = 0
           if ($exePath) { $size = (Get-ChildItem $exePath.DirectoryName -Recurse -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum }
           Write-Host ("INSTALL app=$app asset=${{ matrix.asset }} exited=$finished exit_code=$exitCode seconds=$elapsed exe_found=" + [bool]$exePath + " exe_path=" + ($exePath.FullName) + " dir_bytes=$size uninstall_keys=$regCount keys=$regNames exe_before=$before")
-          $line = "app=$app tag=${{ matrix.tag }} exited=$finished exit_code=$exitCode seconds=$elapsed exe_found=" + [bool]$exePath + " exe_path=" + ($exePath.FullName) + " dir_bytes=$size uninstall_keys=$regCount keys=$regNames"
+          $line = "app=$app version=${{ matrix.version }} exited=$finished exit_code=$exitCode seconds=$elapsed exe_found=" + [bool]$exePath + " exe_path=" + ($exePath.FullName) + " dir_bytes=$size uninstall_keys=$regCount keys=$regNames"
           # An installer that unpacks and registers is not the same claim as an app that runs and says
           # which build it is. So launch what was installed, wait, and read the version twice: from the
           # exe's own metadata and from the packaged package.json, which is the file the build stamped.
