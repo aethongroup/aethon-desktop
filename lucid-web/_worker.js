@@ -1032,6 +1032,13 @@ async function aiBudgetEnsure(env) {
    a per-yard cap is the thing it was built to prevent. Cloudflare still tells us the network and the
    colo the request came through, so a caller without an IP is bucketed by ASN and colo and the code
    says so in the key itself, where it can be seen in the table. */
+/* How long until the counters roll over, in seconds, so a caller can queue instead of guessing. The day
+   rolls at Cairo midnight, which is when every counter in this worker resets. */
+function secondsToCairoMidnight() {
+  const c = cairoParts();
+  const mins = (24 * 60) - (parseInt(c.hour, 10) * 60 + parseInt(c.minute, 10));
+  return Math.max(60, mins * 60);
+}
 async function aiCallerKey(req) {
   const ip = req.headers.get('cf-connecting-ip');
   if (ip) return 'ip:' + await limitKey(req);
@@ -1129,14 +1136,14 @@ async function handleTranslate(req, env) {
   try { await trEnsure(env); used = await trTake(env, day); } catch (e) { return out({ error: 'unavailable' }, 503); }
   if (used == null) return out({ error: 'unavailable' }, 503);
   if (used > TRANSLATE_REQUESTS_PER_DAY) {
-    return out({ error: 'translate_cap', scope: 'route', limit: TRANSLATE_REQUESTS_PER_DAY, used: used - 1, resets: 'midnight Cairo', key: 'second', advice: 'the whole route has spent its day; no caller can translate again until midnight Cairo, and retrying today will not help' }, 429);
+    return out({ error: 'translate_cap', scope: 'route', limit: TRANSLATE_REQUESTS_PER_DAY, used: used - 1, resets: 'midnight Cairo', key: 'second', advice: 'the whole route has spent its day; no caller can translate again until midnight Cairo, and retrying today will not help', retry_after_seconds: secondsToCairoMidnight() }, 429);
   }
   const caller = await aiCallerKey(req);
   const ipr = await aiCallerTake(env, day, 'translate', caller);
   /* Two different refusals, named as two: this caller has spent its own share (try tomorrow, others are
      unaffected) or the route's whole day is gone (retrying cannot help anyone). A caller that cannot
      tell them apart retries the wrong one. */
-  if (!ipr.ok) return out({ error: 'caller_cap', scope: 'caller', route: 'translate', limit: ipr.cap, used: ipr.used == null ? null : ipr.used - 1, resets: 'midnight Cairo', advice: 'this caller has used its own share of the day; other callers are unaffected and retrying today will not help' }, 429);
+  if (!ipr.ok) return out({ error: 'caller_cap', scope: 'caller', route: 'translate', limit: ipr.cap, used: ipr.used == null ? null : ipr.used - 1, resets: 'midnight Cairo', advice: 'this caller has used its own share of the day; other callers are unaffected and retrying today will not help', retry_after_seconds: secondsToCairoMidnight() }, 429);
   /* One answer per distinct source string: the same English twice in a batch is one cell asked. */
   const uniq = new Map();
   for (const cell of cells) if (cell.s.trim() && !uniq.has(cell.s)) uniq.set(cell.s, { s: cell.s, h: null, t: null, cached: false, error: null });
@@ -1323,16 +1330,16 @@ async function handleVisionRead(req, env) {
   let used;
   try { await visEnsure(env); used = await visTake(env, day); } catch (e) { return out({ error: 'unavailable' }, 503); }
   if (used == null) return out({ error: 'unavailable' }, 503);
-  if (used > VISION_REQUESTS_PER_DAY) return out({ error: 'vision_cap', scope: 'route', detail: 'requests', limit: VISION_REQUESTS_PER_DAY, used: used - 1, resets: 'midnight Cairo', advice: 'the whole route has spent its day; no caller can read again until midnight Cairo, and retrying today will not help' }, 429);
+  if (used > VISION_REQUESTS_PER_DAY) return out({ error: 'vision_cap', scope: 'route', detail: 'requests', limit: VISION_REQUESTS_PER_DAY, used: used - 1, resets: 'midnight Cairo', advice: 'the whole route has spent its day; no caller can read again until midnight Cairo, and retrying today will not help', retry_after_seconds: secondsToCairoMidnight() }, 429);
   const caller = await aiCallerKey(req);
   const ipr = await aiCallerTake(env, day, 'vision', caller);
-  if (!ipr.ok) return out({ error: 'caller_cap', scope: 'caller', route: 'vision', limit: ipr.cap, used: ipr.used == null ? null : ipr.used - 1, resets: 'midnight Cairo', advice: 'this caller has used its own share of the day; other callers are unaffected and retrying today will not help' }, 429);
+  if (!ipr.ok) return out({ error: 'caller_cap', scope: 'caller', route: 'vision', limit: ipr.cap, used: ipr.used == null ? null : ipr.used - 1, resets: 'midnight Cairo', advice: 'this caller has used its own share of the day; other callers are unaffected and retrying today will not help', retry_after_seconds: secondsToCairoMidnight() }, 429);
   const spent = [];
   for (const model of chain) {
     const bud = await aiBudgetTake(env, day, 'vision');
     if (!bud.ok) {
       const why = bud.error === 'unavailable' ? 'unavailable' : 'model_calls';
-      return out({ error: why === 'unavailable' ? 'unavailable' : 'vision_cap', detail: why, limit: bud.cap, used: bud.used == null ? null : bud.used - 1, spent, resets: 'midnight Cairo' }, why === 'unavailable' ? 503 : 429);
+      return out({ error: why === 'unavailable' ? 'unavailable' : 'vision_cap', scope: 'route', detail: why, limit: bud.cap, used: bud.used == null ? null : bud.used - 1, spent, resets: 'midnight Cairo', advice: 'the shared model-call allowance for the day is spent; no caller can read again until midnight Cairo', retry_after_seconds: secondsToCairoMidnight() }, why === 'unavailable' ? 503 : 429);
     }
     const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key);
     const gbody = {
