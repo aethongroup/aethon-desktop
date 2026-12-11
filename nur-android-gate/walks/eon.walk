@@ -1,12 +1,7 @@
-# EON: the notification dialog was still on the glass in both frames of the 10 Dec run, so the walk answers
-# it twice with a wait between, which is harmless if the first press landed. The entity templates sit below
-# the fold, hence the swipe.
-# Every shot line is: shot <file-stem>|<marker that must be in the window dump>|<one line for the report>
-tap Allow
-sleep 4
-tap Allow
-sleep 3
-shot eon-01|NO ENTITIES|The entity list on first launch, no dialog over it
+# Run 18's first EON frame was dropped because the platform's notification dialog sat over it. screens.sh
+# now grants that permission before the launch, so the walk starts on the app itself and no step answers a
+# dialog that is not there.
+shot eon-01|NO ENTITIES|The entity list on first launch, with no dialog over it
 swipe up 400
 sleep 2
 shot eon-02|EON|EON's ready-made entity templates, reached by scrolling

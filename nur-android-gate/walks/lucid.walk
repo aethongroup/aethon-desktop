@@ -1,6 +1,13 @@
-# LUCID opens on its own chat screen, signed out, with five suggestion chips and an Online badge.
-# Every shot line is: shot <file-stem>|<marker that must be in the window dump>|<one line for the report>
+# LUCID opens on its own chat screen with suggestion chips. Run 18 kept two frames named "a conversation
+# with a real answer" that were that same empty screen: tapping a chip filled the composer, the chip was
+# still on the glass, and the marker proved nothing. So the chip is tapped, the keyboard is put away, the
+# send button is pressed at the coordinate the 450x800 panel fixes (it carries no text of its own), and the
+# frame is kept only when the empty state's own line is gone from the window.
 shot lucid-01|Ask me anything|LUCID's chat screen with its suggestion chips
 tap Explain a hard idea
-sleep 25
-shot lucid-02|Explain a hard idea|A conversation with a real answer to the question it was asked
+sleep 2
+key BACK
+sleep 1
+tapxy 410 740
+sleep 30
+shot lucid-02|!Ask me anything|A conversation with a real answer to the question it was asked

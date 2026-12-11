@@ -152,13 +152,22 @@ shot_keep() { # name | marker | one line
   local rest="${step_in#*|}"
   local marker="${rest%%|*}"
   local line="${rest#*|}"
+  # A marker beginning with ! is a thing that must NOT be on the glass. It exists because run 18 kept two
+  # LUCID frames named "a conversation with a real answer" that were the empty chat screen with the keyboard
+  # up: the marker they named was still on screen as a suggestion chip. A screen is proved by what it shows
+  # and by what it no longer shows.
+  local want_present="$marker" want_absent=""
+  case "$marker" in '!'*) want_absent="${marker#!}"; want_present="" ;; esac
   if ! wait_drawn "$name" 4; then
     DROPPED=$((DROPPED+1)); HARNESS=$((HARNESS+1))
     echo "  DROPPED $name: the page never drew - four looks and still nothing labelled on the glass - so there was nothing to prove. This is the instrument, not a missing screen."
     return 0
   fi
   shot "$name"; window_dump "$name"
-  if grep -qiF -- "$marker" "ev/$name.txt" 2>/dev/null; then
+  local MARK_OK=1
+  if [ -n "$want_present" ] && ! grep -qiF -- "$want_present" "ev/$name.txt" 2>/dev/null; then MARK_OK=0; fi
+  if [ -n "$want_absent" ] && grep -qiF -- "$want_absent" "ev/$name.txt" 2>/dev/null; then MARK_OK=0; fi
+  if [ "$MARK_OK" = 1 ]; then
     cp "ev/$name.png" "$OUT/$name.png" 2>/dev/null || true
     # Size rules, checked on the file that would be submitted.
     local SZ W H
@@ -246,6 +255,13 @@ while IFS= read -r step <&3; do
               sleep 2 ;;
     clear\ *) # clear the focused field: 40 deletes is more than any field here holds
               for i in $(seq 1 40); do adb shell input keyevent 67 >/dev/null 2>&1; done; sleep 1 ;;
+    key\ *) # key <NAME>: one Android key event, e.g. key ENTER to send what was typed
+             adb shell input keyevent "${step#key }" >/dev/null 2>&1 || echo "  NOT MEASURED: key ${step#key } failed"
+             sleep 1 ;;
+    tapxy\ *) # tapxy <x> <y>: a control with no text of its own, at a coordinate the 450x800 panel fixes
+              TX=${step#tapxy }; TX=${TX%% *}; TY=${step#tapxy }; TY=${TY#* }
+              adb shell input tap "$TX" "$TY" >/dev/null 2>&1 || echo "  NOT MEASURED: tapxy $TX $TY failed"
+              sleep 4 ;;
     *) echo "  unknown step: $step" ;;
   esac
 done 3< "$WALK"

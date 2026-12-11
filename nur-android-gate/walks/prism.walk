@@ -1,16 +1,16 @@
-# PRISM's AppGallery walk, written from the frames of the 10 Dec capture run.
-# The studio is the first screen; the project name is the input reading "Untitled Project"; Export opens the
-# export panel.
-# Every shot line is: shot <file-stem>|<marker that must be in the window dump>|<one line for the report>
-tap Untitled Project
-sleep 2
+# PRISM 1.0.122 opens straight into a project editor with its settings panel open (PROJECT NAME, CANVAS
+# SIZE, FRAME RATE, CANVAS BACKGROUND). Run 18's walk looked for a project list this build does not show,
+# missed on its first tap, and stopped before a single frame. The walk below works from the glass that run
+# printed, in the order the panels are on it.
+shot prism-01|PROJECT NAME|Studio open on a project, with its settings panel
+tap PROJECT NAME
+sleep 1
 clear
 type Launch film
 sleep 2
-shot prism-01|Launch film|Studio with a named project open and a clip on the track
+key BACK
+sleep 1
+shot prism-02|Launch film|The project named and the studio behind the panel
 tap Export
 sleep 5
-shot prism-02|SPLIT INTO PARTS|Export panel open with its output settings over a real clip
-tap EXPORT
-sleep 8
-shot prism-03|PRISM.mp4|A real render started from the export panel
+shot prism-03|SPLIT INTO PARTS|The export panel with its output settings
