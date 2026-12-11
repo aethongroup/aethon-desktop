@@ -256,6 +256,32 @@ LANG_SET = r"""
 })()
 """
 
+# A play control is page content, and uiautomator cannot see page content: on run 48893261073 the
+# story screen's dump was six nodes with no text at all, the WebView among them, and the row reported
+# "no play control" from a reader that cannot see inside a WebView. Every row about what the page
+# contains goes through the page; the tree is a named fallback and nothing more.
+PLAY = r"""
+(() => {
+  const vis = (e) => e.offsetParent !== null;
+  const txt = (e) => (e.innerText || '').trim().replace(/\s+/g, ' ');
+  const cands = Array.from(document.querySelectorAll('button,a,[role=button],span,div')).filter(vis);
+  const named = cands.find(e => /^(▶|Listen|استمع)/i.test(txt(e))
+                            || /play|listen|استمع/i.test(e.getAttribute('aria-label') || '')
+                            || /play|listen|استمع/i.test(e.getAttribute('title') || ''));
+  const clock = cands.find(e => /^\d{1,2}:\d{2}$/.test(txt(e)));
+  const el = named || clock;
+  if (!el) {
+    const seen = [];
+    cands.forEach(e => { const t = txt(e).slice(0, 30); if (t && seen.indexOf(t) < 0) seen.push(t); });
+    return { clicked: false, why: 'no play control in the page', visible: seen.slice(0, 10) };
+  }
+  const label = txt(el).slice(0, 40) || (el.getAttribute('aria-label') || '');
+  el.scrollIntoView({ block: 'center' });
+  el.click();
+  return { clicked: true, label: label, found_by: named ? 'a control named for playing' : 'a control showing a time' };
+})()
+"""
+
 THEME_SWITCH = r"""
 (() => {
   // The control is icon-only: <button id="themeBtn" aria-label="المظهر"><svg .../></button>, so its
@@ -294,7 +320,7 @@ def main():
         pkg = args[i + 1] if i + 1 < len(args) else ""
         del args[i:i + 2]
     if not pkg or not args:
-        print(__doc__.strip().splitlines()[-1] if False else "usage: page-probe.py --pkg PKG home|open-story|open-quran|read|theme-switch|lang-counts|lang-switch|lang-set en|eval JS")
+        print(__doc__.strip().splitlines()[-1] if False else "usage: page-probe.py --pkg PKG home|open-story|open-quran|read|theme-switch|lang-counts|lang-switch|lang-set en|play|eval JS")
         return 2
     ws, why = attach(pkg)
     if ws is None:
@@ -322,6 +348,8 @@ def main():
         out = page.ev(LANG_COUNTS)
     elif cmd == "lang-switch":
         out = page.ev(LANG_SWITCH)
+    elif cmd == "play":
+        out = page.ev(PLAY)
     elif cmd == "lang-set":
         code = (args[1] if len(args) > 1 else "en").strip() or "en"
         out = page.ev(LANG_SET % (code, code))

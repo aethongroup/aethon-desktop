@@ -499,19 +499,30 @@ if [ "$QROUTE" = 1 ]; then
     adb shell input tap "$1" "$2"
     sleep 8
     dump_ui ev/quran-surah.xml
-    AP=$(python3 nur-android-src/gate/screen.py --ayah-play ev/quran-surah.xml 2>/dev/null)
-    if [ -z "$AP" ]; then
-      echo "NOT MEASURED: the surah screen named no ayah listen button - no control labelled mm:ss with real bounds - so nothing was pressed"
-    else
-      set -- $AP
-      echo "    pressing the ayah's listen button at $1,$2 (\"${3:-no label}\")"
-      adb shell input tap "$1" "$2"
-      for i in $(seq 1 12); do
-        adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true
-        if grep -q "probe=player t1=" "$LOG"; then QPLAY=1; break; fi
-        sleep 2
-      done
-    fi
+    # The ayah's listen button is page content, and the tree sees a WebView as one node - so the page is
+    # asked first and presses its own control. On run 48893261073 this row read "no ayah listen button"
+    # from a dump that could not have carried one.
+    AQP=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" play 2>/dev/null); AQPRC=$?
+    case $AQP in
+      *'"clicked": true'*|*'"clicked":true'*)
+        echo "    the page pressed its own listen control: $(printf '%s' "$AQP" | cut -c1-160)" ;;
+      *)
+        AP=$(python3 nur-android-src/gate/screen.py --ayah-play ev/quran-surah.xml 2>/dev/null)
+        if [ -z "$AP" ]; then
+          echo "NOT MEASURED: neither the page (page-probe exit $AQPRC: $(printf '%s' "$AQP" | cut -c1-140)) nor the tree named an ayah listen control, so nothing was pressed"
+        else
+          set -- $AP
+          echo "    pressing the ayah's listen button at $1,$2 (\"${3:-no label}\") - the page named none, so this is the tree, which sees a WebView as one node"
+          adb shell input tap "$1" "$2"
+        fi ;;
+    esac
+    # Polled after either path pressed something: the page's own press and a tap at the tree's
+    # coordinates land in the same place, and the reading that matters is the player's clock either way.
+    for i in $(seq 1 12); do
+      adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true
+      if grep -q "probe=player t1=" "$LOG"; then QPLAY=1; break; fi
+      sleep 2
+    done
   fi
 fi
 grep -E "probe=player" "$LOG" | tail -6 || true
@@ -946,15 +957,26 @@ print("title=%r hash=%r heading=%r visible=%s" % (d.get("title",""), d.get("hash
   echo "    the page opened a story card itself: $(printf '%s' "$pj" | cut -c1-200)"
   sleep 4
   dump_ui "ev/core-$label-story.xml"
-  play=$(python3 nur-android-src/gate/screen.py --play-strict "ev/core-$label-story.xml" 2>/dev/null)
-  if [ -z "$play" ]; then
-    echo "    NOT MEASURED: the card opened a screen with no play control, so the app was not left where this pass needs it"
-    return
-  fi
+  # The play control is page content. The story screen's uiautomator dump on run 48893261073 was six
+  # nodes with no text at all - the WebView is one node to the tree - so asking it produced "no play
+  # control", which was a statement about the reader. The page is asked first and presses its own
+  # control; the tree is the fallback and says when it is the one answering.
+  local i
   if [ "$audio" = yes ]; then
-    set -- $play
-    adb shell input tap "$1" "$2"
-    local i
+    PL=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" play 2>/dev/null); PLRC=$?
+    case $PL in
+      *'"clicked": true'*|*'"clicked":true'*)
+        echo "    the page pressed its own play control: $(printf '%s' "$PL" | cut -c1-160)" ;;
+      *)
+        play=$(python3 nur-android-src/gate/screen.py --play-strict "ev/core-$label-story.xml" 2>/dev/null)
+        if [ -z "$play" ]; then
+          echo "    NOT MEASURED: neither the page (page-probe exit $PLRC: $(printf '%s' "$PL" | cut -c1-140)) nor the tree named a play control, so the app was not left where this pass needs it"
+          return
+        fi
+        echo "    the page named no play control (page-probe exit $PLRC), so the tap uses the tree's coordinates - the tree sees a WebView as one node"
+        set -- $play
+        adb shell input tap "$1" "$2" ;;
+    esac
     for i in $(seq 1 10); do
       adb logcat -d -s ${TAG}:I > "/tmp/nur-core-$label.log" 2>/dev/null || true
       grep -q "probe=audio t1=" "/tmp/nur-core-$label.log" && break
