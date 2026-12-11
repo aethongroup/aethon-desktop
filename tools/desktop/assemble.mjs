@@ -84,7 +84,10 @@ if (!existsSync(icon)) {
 }
 
 mkdirSync(join(out, 'build'), { recursive: true });
-for (const f of ['main.js', 'preload.js']) {
+// splash.html is part of the shell, not of any product: it is the opening screen every product that
+// uses this template gets. It was left out of this list, so the splash window loaded nothing and showed
+// as a white rectangle on a dark product (run 48762711168).
+for (const f of ['main.js', 'preload.js', 'splash.html']) {
   copyFileSync(join(template, f), join(out, f));
 }
 const pkg = readFileSync(join(template, 'package.json.tmpl'), 'utf8')

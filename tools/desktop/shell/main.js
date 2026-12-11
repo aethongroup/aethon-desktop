@@ -133,7 +133,12 @@ function showSplash() {
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   splash.loadFile(path.join(__dirname, 'splash.html'), { query: { bg: BACKGROUND } })
-    .catch(() => { /* a splash that cannot load is dropped by the handover below */ });
+    .catch((e) => {
+      // A splash that cannot load must not sit there as a white rectangle: that is worse than no splash
+      // at all, and it is what shipped in run 48762711168 because assemble.mjs did not copy this file.
+      console.error('opening screen could not be loaded: ' + (e && e.message));
+      dropSplash();
+    });
 }
 
 function dropSplash() {
