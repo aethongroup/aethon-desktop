@@ -1122,10 +1122,11 @@ jobs:
     # table existed and did not stop it, because a table is not a rule and a new workflow is born on
     # whatever label its author typed. So the table's finding is enforced here.
     #
-    # The rule: no Windows job runs on windows-latest or windows-2025; name the Windows. Jobs that
-    # predate the rule are in tools/ci/windows-image-baseline.txt, printed on every run with their
-    # count, and may only shrink - a probe that exists to reproduce the crash is the one kind of entry
-    # that stays, with its reason beside it.
+    # The rule: a Windows job that reaches an executable does not run on windows-latest or windows-2025;
+    # name the Windows. Jobs that predate the rule are in tools/ci/windows-image-baseline.txt, each line
+    # with the reason it is there and the date it is owed by. Every run prints the days left, and a line
+    # whose date has passed fails - a note with no deadline is a permanent blind spot in a nicer format.
+    # A probe that exists to reproduce the crash is the one kind of entry that stays, with its reason.
     permissions:
       contents: read
     runs-on: ubuntu-latest

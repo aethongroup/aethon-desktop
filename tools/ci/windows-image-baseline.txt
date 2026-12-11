@@ -6,89 +6,93 @@
 #
 # Two of them are deliberate: lucid-diag-nsi-diff and lucid-installer-rate exist to reproduce the crash,
 # and a probe of the crashing label has to run on it. Remove those lines only with a reason.
-eon-windows-install-check.yml:install  # $exe
-flash-win.yml:flash  # Start-Process
-forge-desk-1012.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-forge-desk-1013.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-forge-desk-1014.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-forge-desk-1015.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-forge-desk-1016.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-forge-main-source-check.yml:check  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-gpu-sweep-win.yml:sweep  # Start-Process
-hub-aethon.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-hub-aethon2.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-hub-aethon3.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-hub-aethon4.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-hub-aethon5.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-ico-crash-test.yml:t  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=Payload.exe
-ident-desktop-release.yml:build  # makensis
-ident-first-install-probe.yml:probe  # Start-Process
-ident-path-probe.yml:arabic-first  # Start-Process
-ident-path-probe.yml:space-first  # Start-Process
-ident-payload-crash-probe.yml:probe  # Start-Process
-ident-payload-cycle-probe.yml:probe  # Start-Process
-ident-payload-probe.yml:probe  # Start-Process
-install-probe-win.yml:image-label  # Start-Process
-install-probe-win.yml:image-label  # Start-Process
-install-probe-win.yml:install  # Start-Process
-install-probe-win.yml:lucid-wizard  # Start-Process
-installer-all.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-installer-all2.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-installer-audit.yml:audit  # Start-Process
-installer-forge.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=FORGE-Payload.exe
-installer-run-check.yml:run  # $exe
-lucid-build-win.yml:win  # & powershell.exe
-lucid-diag-cross.yml:cross  # $exe
-lucid-diag-nsi-diff.yml:diff  # makensis
-lucid-diag-ocr.yml:ocr  # & powershell.exe
-lucid-diag-oneclick.yml:diag  # $exe
-lucid-installer-only.yml:install  # $exe
-lucid-installer-rate.yml:install  # & pwsh -NoProfile -File tools/release/install-measure.ps1 -Installer $env:INSTALLER_PATH -ExeName 'LUCID.exe
-lucid-real-desktop.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-prism-win-window-probe.yml:win  # $exe
-sentrix-215.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-216.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-220.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-221.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-222.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-223.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-224.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-225.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-226.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-227.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-228.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-desk-213.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-desk-214.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-desk-2210.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-desk-2211.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-desk-2212.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-desk-2213.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-desk-2216.yml:build  # && npx --no-install electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-desk-229.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-sentrix-win-221-preview.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-aethon.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-eon-1100.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-eon-1110.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-eon-1111.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-eon-191.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-eon-192.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-eon-193.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-lucid-sentrix.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-omniverse-510.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-omniverse-520.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-omniverse-560.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-prism-1018.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-prism-1019.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-prism-1020.yml:build  # && npm install --no-audit --no-fund && npx electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-prism-1021.yml:build  # && npm install --no-audit --no-fund && npx electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-prism-1022.yml:build  # && npm install --no-audit --no-fund && npx electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-prism-1023.yml:build  # && npm install --no-audit --no-fund && npx electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-prism-1029.yml:build  # && npm install --no-audit --no-fund && npx electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-prism-1034.yml:build  # && npm install --no-audit --no-fund && npx electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-release.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-release2.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-sentrix-210.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-sentrix-211.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-styled-sentrix-212.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe
-win-readback.yml:readback  # $exe
-windows-installer-first-install-sweep.yml:sweep  # Start-Process
+#
+# Every line carries a deadline: the run prints the days left beside it, and a line whose date has
+# passed is a violation like any other. 2027-01-15 is the date the sweep is owed by - it removes
+# lines, it does not add them.
+eon-windows-install-check.yml:install  # $exe until 2027-01-15
+flash-win.yml:flash  # Start-Process until 2027-01-15
+forge-desk-1012.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+forge-desk-1013.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+forge-desk-1014.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+forge-desk-1015.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+forge-desk-1016.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+forge-main-source-check.yml:check  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+gpu-sweep-win.yml:sweep  # Start-Process until 2027-01-15
+hub-aethon.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+hub-aethon2.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+hub-aethon3.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+hub-aethon4.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+hub-aethon5.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+ico-crash-test.yml:t  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=Payload.exe until 2027-01-15
+ident-desktop-release.yml:build  # makensis until 2027-01-15
+ident-first-install-probe.yml:probe  # Start-Process until 2027-01-15
+ident-path-probe.yml:arabic-first  # Start-Process until 2027-01-15
+ident-path-probe.yml:space-first  # Start-Process until 2027-01-15
+ident-payload-crash-probe.yml:probe  # Start-Process until 2027-01-15
+ident-payload-cycle-probe.yml:probe  # Start-Process until 2027-01-15
+ident-payload-probe.yml:probe  # Start-Process until 2027-01-15
+install-probe-win.yml:image-label  # Start-Process until 2027-01-15
+install-probe-win.yml:image-label  # Start-Process until 2027-01-15
+install-probe-win.yml:install  # Start-Process until 2027-01-15
+install-probe-win.yml:lucid-wizard  # Start-Process until 2027-01-15
+installer-all.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+installer-all2.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+installer-audit.yml:audit  # Start-Process until 2027-01-15
+installer-forge.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=FORGE-Payload.exe until 2027-01-15
+installer-run-check.yml:run  # $exe until 2027-01-15
+lucid-build-win.yml:win  # & powershell.exe until 2027-01-15
+lucid-diag-cross.yml:cross  # $exe until 2027-01-15
+lucid-diag-nsi-diff.yml:diff  # makensis until 2027-01-15
+lucid-diag-ocr.yml:ocr  # & powershell.exe until 2027-01-15
+lucid-diag-oneclick.yml:diag  # $exe until 2027-01-15
+lucid-installer-only.yml:install  # $exe until 2027-01-15
+lucid-installer-rate.yml:install  # & pwsh -NoProfile -File tools/release/install-measure.ps1 -Installer $env:INSTALLER_PATH -ExeName 'LUCID.exe until 2027-01-15
+lucid-real-desktop.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+prism-win-window-probe.yml:win  # $exe until 2027-01-15
+sentrix-215.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-216.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-220.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-221.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-222.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-223.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-224.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-225.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-226.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-227.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-228.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-desk-213.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-desk-214.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-desk-2210.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-desk-2211.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-desk-2212.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-desk-2213.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-desk-2216.yml:build  # && npx --no-install electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-desk-229.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+sentrix-win-221-preview.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-aethon.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-eon-1100.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-eon-1110.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-eon-1111.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-eon-191.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-eon-192.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-eon-193.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-lucid-sentrix.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-omniverse-510.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-omniverse-520.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-omniverse-560.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-prism-1018.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-prism-1019.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-prism-1020.yml:build  # && npm install --no-audit --no-fund && npx electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-prism-1021.yml:build  # && npm install --no-audit --no-fund && npx electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-prism-1022.yml:build  # && npm install --no-audit --no-fund && npx electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-prism-1023.yml:build  # && npm install --no-audit --no-fund && npx electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-prism-1029.yml:build  # && npm install --no-audit --no-fund && npx electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-prism-1034.yml:build  # && npm install --no-audit --no-fund && npx electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-release.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-release2.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-sentrix-210.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-sentrix-211.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+styled-sentrix-212.yml:build  # && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe until 2027-01-15
+win-readback.yml:readback  # $exe until 2027-01-15
+windows-installer-first-install-sweep.yml:sweep  # Start-Process until 2027-01-15

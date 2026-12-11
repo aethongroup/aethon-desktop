@@ -29,9 +29,11 @@ jobs teaches a reader to scroll past the number, which is the failure it was wri
   * a Windows job that is not at risk is printed as quiet and is not a violation, whatever its label.
 
 Known offenders that predate the rule are listed in tools/ci/windows-image-baseline.txt, one
-`<workflow>:<job>` per line, and reported on every run so the list stays visible instead of silent.
-A violation not in that file fails the run. An entry that no longer violates is reported as stale so
-the baseline can only shrink.
+`<workflow>:<job>  # <why> until <date>` per line. The reason says what in the job reaches an executable.
+The date is not decoration: every run prints the days left beside the line, and a line whose date has
+passed is a violation, exactly like a job that was never baselined. A note with no date is a permanent
+blind spot in a nicer format, so a line with no date fails too. A violation not in the file fails the
+run, and an entry that no longer violates is reported stale so the baseline can only shrink.
 
 What it does not see, and does not claim to: which image a label resolves to on the day it runs. The
 table is true as of its date; this lint enforces the label, not the machine.
@@ -42,6 +44,7 @@ Exit: 0 clean (baselined offenders allowed and counted), 1 a new violation or a 
 import json
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 import yaml
@@ -139,17 +142,35 @@ def load(paths):
     return docs, unparsable
 
 
+DATE_RE = re.compile(r"\buntil\s+(\d{4}-\d{2}-\d{2})\b")
+
+
+def parse_baseline(text):
+    """{key: (reason, until)} - `until` is '' when the line has no date, which is itself a failure."""
+    out = {}
+    for ln in text.splitlines():
+        body = ln.split("#", 1)[0].strip()
+        if not body:
+            continue
+        key, _, comment = ln.partition("#")
+        key = key.strip()
+        comment = comment.strip()
+        m = DATE_RE.search(comment)
+        until = m.group(1) if m else ""
+        reason = DATE_RE.sub("", comment).strip()
+        out[key] = (reason, until)
+    return out
+
+
 def baseline():
     if not BASELINE.exists():
         return {}
-    out = {}
-    for ln in BASELINE.read_text(encoding="utf-8").splitlines():
-        ln = ln.split("#", 1)[0].strip()
-        if not ln:
-            continue
-        key, _, reason = ln.partition("  ")
-        out[key.strip()] = reason.strip()
-    return out
+    return parse_baseline(BASELINE.read_text(encoding="utf-8"))
+
+
+def days_left(until, today):
+    y, m, d = (int(x) for x in until.split("-"))
+    return (date(y, m, d) - today).days
 
 
 def selftest():
@@ -197,6 +218,16 @@ def selftest():
     v, _, _ = scan([matrix_expr])
     check("a matrix with one bad label is one violation", len(v) == 1, str(v))
     check("the clean label is the one the table measured", MEASURED_CLEAN == "windows-2022")
+    parsed = parse_baseline("a.yml:one  # install-measure until 2027-01-15\nb.yml:two  # makensis\n"
+                            "c.yml:three  # Start-Process until 2020-01-01\n")
+    check("a dated line keeps its reason and its date", parsed["a.yml:one"] == ("install-measure", "2027-01-15"),
+          str(parsed.get("a.yml:one")))
+    check("an undated line parses with no date, which main() fails", parsed["b.yml:two"][1] == "")
+    check("days left is negative once the date has passed",
+          days_left("2020-01-01", date(2026, 12, 11)) < 0,
+          str(days_left("2020-01-01", date(2026, 12, 11))))
+    check("days left is positive before the date", days_left("2027-01-15", date(2026, 12, 11)) == 35,
+          str(days_left("2027-01-15", date(2026, 12, 11))))
     print(f"selftest {'passed' if not failed else 'FAILED: %d case(s)' % failed}")
     return 0 if not failed else 1
 
@@ -217,11 +248,25 @@ def main(argv):
     known = baseline()
     new, stale = [], []
     seen = set()
+    today = date.today()
     for name, job_id, label, why in violations:
         key = f"{name}:{job_id}"
         seen.add(key)
         if key in known:
-            print(f"known offender: {key} runs on {label} because it {known[key] or why}")
+            reason, until = known[key]
+            if not until:
+                new.append((name, job_id, label))
+                print(f"VIOLATION: {key} is baselined with no deadline - a note with no date is a permanent "
+                      f"blind spot, so every line says `until YYYY-MM-DD`")
+                continue
+            left = days_left(until, today)
+            if left < 0:
+                new.append((name, job_id, label))
+                print(f"EXPIRED: {key} runs on {label} because it {reason or why}, and its deadline was "
+                      f"{until} - {-left} days ago. Pin the job to windows-2022 or remove the line with the "
+                      f"job that no longer needs it")
+                continue
+            print(f"known offender: {key} runs on {label} because it {reason or why} (until {until}, {left} days left)")
         else:
             new.append((name, job_id, label))
             print(f"VIOLATION: {key} runs on {label} - name the Windows it runs on (windows-2022 is the "
