@@ -82,17 +82,20 @@ jobs:
           $isButton = New-Object System.Windows.Automation.PropertyCondition(
             [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
             [System.Windows.Automation.ControlType]::Button)
-          $named = New-Object System.Windows.Automation.PropertyCondition(
-            [System.Windows.Automation.AutomationElement]::NameProperty, 'Update now')
-          $both = [System.Windows.Automation.AndCondition]::new(
-            [System.Windows.Automation.Condition[]]@($isButton, $named))
 
           $p = Start-Process -FilePath $env:APPEXE -PassThru
           Write-Host ("launched pid {0}; the notice is due 12 s after launch" -f $p.Id)
           $end = (Get-Date).AddSeconds(150)
           $pressed = $false
           while ((Get-Date) -lt $end) {
-            $b = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $both)
+            # Matched on a substring, not on an exact name. A Win32 dialog labels its default button with an
+            # accelerator mnemonic - "&Update now" - and an equality match against "Update now" then finds
+            # nothing while the button sits on the screen. On 2026-12-11 this step reported "no notice
+            # appeared" twice for a notice the app had logged as offered at 11:36:17.
+            $b = $null
+            foreach ($cand in $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $isButton)) {
+              if ($cand.Current.Name -like '*Update now*') { $b = $cand; break }
+            }
             if ($b) {
               # The dialog is named with its own text, and it says both versions: print it, because a
               # run that says "the dialog appeared" without saying what it said is the green exit that
@@ -119,6 +122,12 @@ jobs:
             Write-Host "windows that were open:"
             foreach ($w in $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
               if ($w.Current.Name) { Write-Host ("  - " + $w.Current.Name) }
+            }
+            # And every button that exists anywhere, by name: a miss then says what was on screen instead of
+            # leaving the next reader to guess whether the dialog was absent or merely called something else.
+            Write-Host "buttons that were on screen:"
+            foreach ($cand in $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $isButton)) {
+              if ($cand.Current.Name) { Write-Host ("  - [" + $cand.Current.Name + "]") }
             }
             throw "no notice offering Update now appeared within 150 s, so the update was never offered - this is not a pass"
           }
