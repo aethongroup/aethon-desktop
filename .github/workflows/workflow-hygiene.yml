@@ -93,6 +93,9 @@ jobs:
         with:
           node-version: 22
       - name: The check still catches an unrecorded write, and still reports a stale entry
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: node tests/no-version-writes.mjs --self-test
       - name: No workflow writes a version over the package it builds
         run: python3 tools/ci/gate-vs-base.py no-version-writes/no-version-writes.mjs node tests/no-version-writes.mjs
@@ -124,6 +127,9 @@ jobs:
         with:
           node-version: 22
       - name: The check still catches a relative call site, and a /tmp path with no fetch
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: node tests/publisher-call-sites.mjs --self-test
       - name: Every publisher call site names a path that does not depend on the step's directory
         run: python3 tools/ci/gate-vs-base.py publisher-call-sites/publisher-call-sites.mjs node tests/publisher-call-sites.mjs
@@ -132,12 +138,18 @@ jobs:
       # step around it turned a missing release into "is public and at least one route does not serve
       # it". Only one of those two answers is a finding about anybody's bytes.
       - name: A missing release reads as absence, and a 403 reads as could-not-measure
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: node tools/release/verify-published.mjs --self-test
       # The probe reads an installed app's version out of resources/app.asar, because an app packed into
       # an archive has no resources/app/package.json. A reader that answered "no version" for a file it
       # could not open would put the fleet back where it was on 11 December: two products called broken
       # by an instrument that could not look inside them.
       - name: A packed app's version is read from its archive, and anything unreadable is exit 3
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: node tools/release/read-asar-version.mjs --self-test
       # The update check reads the product's own release, not whatever landed last in the repository. Three
       # cases: a product release newest, a non-product release newest with the product second (which the old
@@ -168,6 +180,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-probe-guards.py --self-test
       - name: No probe can kill the step it reports on
         run: python3 tools/ci/gate-vs-base.py probe-guards/lint-probe-guards.py python3 tools/ci/lint-probe-guards.py
@@ -186,6 +201,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: The check still catches a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: node tools/ci/lint-kit-downloads.mjs --self-test
       - name: No kit download goes unverified
         run: node tools/ci/gate-vs-base.py kit-downloads/lint-kit-downloads.mjs node tools/ci/lint-kit-downloads.mjs
@@ -212,6 +230,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-shell-declarations.py --self-test
       - name: Every bash body on a Windows-capable job declares its shell
         run: python3 tools/ci/lint-shell-declarations.py
@@ -220,6 +241,9 @@ jobs:
       # step of three products on 2026-12-11 with no output at all. The lint has to be able to fail, so
       # its planted case runs first and the sweep runs second.
       - name: The continuation lint still catches a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-continuation-comments.py --self-test
       - name: No line continuation carries a comment inside the command
         run: python3 tools/ci/lint-continuation-comments.py $(ls .github/workflows/*.yml) $(find tools gate-common -name '*.sh')
@@ -252,6 +276,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-emulator-drift.py --self-test
       - name: No new inline emulator is configured without stating cores and RAM (frozen ones named above)
         run: python3 tools/ci/gate-vs-base.py emulator-drift/lint-emulator-drift.py python3 tools/ci/lint-emulator-drift.py
@@ -277,6 +304,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-pagination.py --self-test
       - name: No listing is read for a fixed number of pages
         run: python3 tools/ci/gate-vs-base.py pagination/lint-pagination.py python3 tools/ci/lint-pagination.py
@@ -350,6 +380,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The checks still catch a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-empty-verdict.py --self-test
       - name: No comparison can be decided by an empty read
         run: python3 tools/ci/gate-vs-base.py empty-verdict-empty-read/lint-empty-verdict.py python3 tools/ci/lint-empty-verdict.py --rule empty-read
@@ -393,6 +426,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-defaulted-inputs.py --self-test
       - name: The three real regressions are still caught on the line that was wrong
         run: python3 tools/ci/lint-defaulted-inputs.py --prove
@@ -438,6 +474,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The six planted verdicts behave, the absent one included
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: bash gate-common/verdict-summary.sh --self-test
       - name: The sidecar corpus is shown able to fail, against a reader that accepts everything
         # Independent of its neighbours: one broken fixture must not skip the other four, or a run
@@ -460,6 +499,9 @@ jobs:
         if: always()
         run: bash gate-common/probe-site.sh --self-test
       - name: The NSIS guard refuses the fixed-size read, and answers --classify
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         # The fixture that can make it fail: a template carrying both the bounded copy and the old fixed-size
         # read. A fixed-only template also trips the guard's catch-all, so it cannot tell whether the old-read
         # rule fired or the file merely looked unfamiliar.
@@ -493,6 +535,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-swallowed-failures.py --self-test
       - name: Every swallow carries a written reason, or is frozen debt that has not grown
         run: python3 tools/ci/gate-vs-base.py swallowed-failures/lint-swallowed-failures.py python3 tools/ci/lint-swallowed-failures.py
@@ -521,6 +566,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a publish with no measurement behind it
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: bash tools/release/emulator-provenance-gate.sh --self-test
 
   lost-reason:
@@ -550,6 +598,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-lost-reason.py --self-test
       - name: No script gained a reader whose failure is reported without its reason
         run: python3 tools/ci/gate-vs-base.py lost-reason/lint-lost-reason.py python3 tools/ci/lint-lost-reason.py
@@ -583,6 +634,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-publish-gate.py --self-test
       - name: No publish sits behind a gate that cannot stop it, beyond the frozen list
         run: python3 tools/ci/gate-vs-base.py publish-gate/lint-publish-gate.py python3 tools/ci/lint-publish-gate.py
@@ -602,11 +656,17 @@ jobs:
         # normalises to the same letters.
         run: node tools/release/i18n-english-words.mjs --selftest
       - name: The package read-back still catches a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         # The read-back compares a built package to the tree its fetcher recorded. One file, renderer/
         # version.json, is written by tools/desktop/assemble.mjs over the fetched copy, so the exemption
         # that lets it differ is printed on every run and is proved here rather than trusted.
         run: python3 tools/release/check-package-carries-fetched-tree.py --self-test
       - name: The verdict keeps its three states
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         # A red blocks, a could-not-run blocks, and a waiver is a reviewed line in the repository that
         # names the row, the reason and the date - and never covers a red.
         run: python3 tools/ci/gate_verdict.py --self-test
@@ -637,6 +697,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a planted key, in both directions
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-baseline-keys.py --self-test
       - name: Every baseline in tools/ci is classified, and every key names a thing
         run: python3 tools/ci/lint-baseline-keys.py
@@ -673,6 +736,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a planted case, and the real finalize job when its checkout is removed
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-checkout.py --self-test
       - name: No job runs a repository file before checking the repository out
         run: python3 tools/ci/gate-vs-base.py checkout/lint-checkout.py python3 tools/ci/lint-checkout.py
@@ -709,6 +775,9 @@ jobs:
         with:
           node-version: 22
       - name: The check still catches the six defects it exists for
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: node tools/release/forge-desk-source-gate.mjs --self-test
       - name: The FORGE desk source still holds what that work established
         run: python3 tools/ci/gate-vs-base.py forge-desk-source/forge-desk-source-gate.mjs node tools/release/forge-desk-source-gate.mjs
@@ -752,6 +821,9 @@ jobs:
         with:
           node-version: 22
       - name: The check still fails on a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-finding-shape.py --self-test
       - name: Every gate in this workflow prints a finding its attributor can read
         run: python3 tools/ci/lint-finding-shape.py
@@ -814,6 +886,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-config-reads.py --self-test
       - name: No checker reads a config file through an existence check
         run: python3 tools/ci/gate-vs-base.py config-reads/lint-config-reads.py python3 tools/ci/lint-config-reads.py
@@ -846,6 +921,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The rule still catches a skipped check, and an absent input still exits 3 rather than 0
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-absent-input.py --self-test
       # The rule asks scripts to say they did not run and exit 3. The step has to do the same, or a
       # rule that could not run reads in the job summary as a rule that found something - and after the
@@ -928,6 +1006,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-workflow-shape.py --self-test
       - name: The three real files are still caught at the commit that broke them
         run: python3 tools/ci/lint-workflow-shape.py --prove
@@ -987,8 +1068,14 @@ jobs:
         with:
           node-version: 22
       - name: A lower version published later still trips the ordering check
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: node tools/release/derive-downloads.mjs --self-test
       - name: A dispatch below the published version is refused, and so is a feed it cannot read
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: bash tools/release/android-dispatch-guard.sh --self-test
 
   pipefail-empty:
@@ -1021,6 +1108,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a planted case, and leaves a guarded count alone
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-pipefail-empty.py --self-test
       - name: No count dies on the empty case it exists to describe
         run: python3 tools/ci/gate-vs-base.py pipefail-empty/lint-pipefail-empty.py python3 tools/ci/lint-pipefail-empty.py
@@ -1048,6 +1138,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a planted case, and still leaves an asserted tool alone
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-tool-absence.py --self-test
       - name: Every gate asserts the tools it measures with
         run: python3 tools/ci/gate-vs-base.py tool-absence/lint-tool-absence.py python3 tools/ci/lint-tool-absence.py
@@ -1081,6 +1174,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a planted case, and still reaches a library through the script that sources it
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-orphan-scripts.py --self-test
       - name: Every gate script this push changed is reachable from a workflow
         run: |
@@ -1116,6 +1212,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches planted cases and still leaves correct rows alone
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-gate-rows.py --self-test
       - name: No new row reads once and calls it the state, and none sits after the exit it guards
         run: python3 tools/ci/gate-vs-base.py gate-rows/lint-gate-rows.py python3 tools/ci/lint-gate-rows.py
@@ -1144,6 +1243,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a planted cast, and leaves a real one alone
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-powershell-casts.py --self-test
       - name: Every cast in a command argument carries its own parentheses
         run: python3 tools/ci/gate-vs-base.py powershell-casts/lint-powershell-casts.py python3 tools/ci/lint-powershell-casts.py
@@ -1182,6 +1284,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The rule still catches a planted copy and a planted exit 1
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-shared-gate-scripts.py --self-test
       - name: No copy of a shared gate script, and every absent-tool branch exits 3
         run: python3 tools/ci/gate-vs-base.py shared-gate-scripts/lint-shared-gate-scripts.py python3 tools/ci/lint-shared-gate-scripts.py
@@ -1215,6 +1320,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a silent red exit, and still leaves a FAIL line above one alone
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-red-says-why.py --self-test
       - name: Every gate this workflow runs prints FAIL before it exits 1
         run: python3 tools/ci/gate-vs-base.py red-says-why/lint-red-says-why.py python3 tools/ci/lint-red-says-why.py
@@ -1242,6 +1350,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The wrapper still tells a new finding from one the base already had
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/gate-vs-base.py --self-test
 
   workflow-keys:
@@ -1267,6 +1378,9 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a repeated key, and still leaves one key alone
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-workflow-keys.py --self-test
       - name: No workflow file or composite action carries a repeated key
         run: python3 tools/ci/gate-vs-base.py workflow-keys/lint-workflow-keys.py python3 tools/ci/lint-workflow-keys.py
@@ -1336,10 +1450,16 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The rule still flags a check with a write, and still flags a write under a neutral name
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-job-permissions.py --self-test
       - name: No job that only looks holds a write, and no write hides under a neutral name
         run: python3 tools/ci/lint-job-permissions.py
       - name: The stdout rule still flags a non-ASCII print with no guard, and a Windows job with no PYTHONUTF8
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-utf8-stdout.py --self-test
       - name: No Python tool prints non-ASCII text without the guard, and no Windows job runs Python without UTF-8 mode
         run: python3 tools/ci/lint-utf8-stdout.py
@@ -1358,6 +1478,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: The rule still catches a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-build-checkout-pin.py --self-test
       - name: Every workflow that builds or ships pins the tree it builds, or says why not
         run: python3 tools/ci/lint-build-checkout-pin.py
@@ -1375,10 +1498,19 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: The shared helper answers three ways, and a 403 is not "absent"
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: bash tools/release/release-exists.sh --self-test
       - name: Two legs creating at once leave one release and no empty twin
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: bash tools/release/ensure-release.sh --self-test
       - name: The rule still catches a planted two-state guard
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-release-guard.py --self-test
       - name: No release is created from a guard that cannot tell absent from unreadable
         run: python3 tools/ci/lint-release-guard.py
@@ -1399,6 +1531,9 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
       - name: The rule still catches a planted case
+        # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
+        # names one red hides the others behind it.
+        if: always()
         run: python3 tools/ci/lint-workflow-readers.py --self-test
       - name: Every reader names a workflow that exists, and names its family or has a recorded reason not to
         run: python3 tools/ci/lint-workflow-readers.py
