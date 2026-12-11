@@ -71,6 +71,12 @@ jobs:
           node-version: 22
       - name: Build FORGE installers from the repository source
         shell: bash
+        env:
+          # The pack set comes from a release asset, and without a token that is an anonymous call against
+          # the runner's shared IP: run 48775344147's Linux leg died on "API rate limit exceeded for
+          # 3.42.157.114" five times while the Windows leg built fine. The token makes it an authenticated
+          # read, which is a different and much larger budget.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
           set -e
           # The source is forge-desk-src in this repository, the same directory the macOS leg and
