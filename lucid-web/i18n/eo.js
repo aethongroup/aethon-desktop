@@ -195,7 +195,7 @@ window.LUCIDTR["eo"] = {
  "Sound is blocked. Tap the screen and try again": "Sono estas blokita. Tuŝu la ekranon kaj provu denove",
  "Download app": "Elŝuti aplikaĵon",
  "Install app": "Instali aplikaĵon",
- "Code Canvas": "Koda Kanvo",
+ "Code Canvas": "Code Canvas",
  "Code": "Kodo",
  "Split": "Divido",
  "Run": "Ruli",

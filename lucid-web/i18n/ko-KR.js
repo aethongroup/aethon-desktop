@@ -197,7 +197,7 @@ window.LUCIDTR["ko-KR"] = {
  "Sound is blocked. Tap the screen and try again": "소리가 차단되었습니다. 화면을 누른 뒤 다시 시도하세요",
  "Download app": "앱 다운로드",
  "Install app": "앱 설치",
- "Code Canvas": "캔버스 코드",
+ "Code Canvas": "Code Canvas",
  "Code": "코드",
  "Split": "분할",
  "Run": "실행",

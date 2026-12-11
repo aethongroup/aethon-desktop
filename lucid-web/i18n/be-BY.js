@@ -194,7 +194,7 @@ window.LUCIDTR["be-BY"] = {
  "Sound is blocked. Tap the screen and try again": "Гук заблакаваны. Націсніце на экран і паспрабуйце зноў",
  "Download app": "Спампаваць праграму",
  "Install app": "Усталяваць праграму",
- "Code Canvas": "Кодавая палітра",
+ "Code Canvas": "Code Canvas",
  "Code": "Код",
  "Split": "Падзел",
  "Run": "Запусціць",

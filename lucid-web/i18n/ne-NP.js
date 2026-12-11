@@ -192,7 +192,7 @@ window.LUCIDTR["ne-NP"] = {
  "Sound is blocked. Tap the screen and try again": "ध्वनि अवरुद्ध छ। स्क्रिनमा ट्याप गर्नुहोस् र फेरि प्रयास गर्नुहोस्",
  "Download app": "एप डाउनलोड गर्नुहोस्",
  "Install app": "एप स्थापना गर्नुहोस्",
- "Code Canvas": "कन्वेयरको कोड",
+ "Code Canvas": "Code Canvas",
  "Code": "कोड",
  "Split": "विभाजन",
  "Run": "दौड्नुहोस्",

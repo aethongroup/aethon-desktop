@@ -24,7 +24,8 @@ const outFile = outIdx >= 0 ? argv[outIdx + 1] : null;
    localisations ("EIN PRODUKT DER DATUM TECHNOLOGY GROUP") as defects, and would have missed nothing -
    a locale that dropped DATUM is what the check is for. */
 const tokenFile = 'tools/release/i18n-invariant-tokens.json';
-const tokens = (JSON.parse(fs.readFileSync(tokenFile, 'utf8')).tokens || []).slice().sort((a, b) => b.length - a.length);
+const INV = JSON.parse(fs.readFileSync(tokenFile, 'utf8'));
+const tokens = [...(INV.tokens || []), ...(INV.product_names || [])].slice().sort((a, b) => b.length - a.length);
 if (!tokens.length) { console.error('sweep: the invariant token list is empty, so this run would report nothing and look clean'); process.exit(2); }
 /* The strings that carry a name, which is every key in any pack that mentions one. A key with no name in it
    is not this sweep's business. */
@@ -38,6 +39,7 @@ const PRODUCTS = [
 ];
 const findings = [];
 let cells = 0, packs = 0, phCells = 0;
+const entries = [];
 for (const [product, dir] of PRODUCTS) {
   if (!fs.existsSync(dir)) continue;
   for (const f of fs.readdirSync(dir)) {
@@ -46,6 +48,27 @@ for (const [product, dir] of PRODUCTS) {
     const file = path.join(dir, f);
     let pack;
     try { pack = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { findings.push({ product, locale: code, kind: 'unreadable', detail: String(e.message).slice(0, 80) }); continue; }
+    entries.push({ product, code, file, pack, json: true });
+  }
+}
+/* LUCID keeps its packs as `window.LUCIDTR["xx"] = {...}` scripts rather than JSON, because the app loads
+   them with a tag. The rule is the same rule, so the sweep reads them the same way: without this entry it
+   read 403 packs and none of LUCID's 104, and 43 LUCID packs went to production with "Code Canvas" rendered
+   in their own script while every sweep reported a clean run. */
+for (const f of (fs.existsSync('lucid-web/i18n') ? fs.readdirSync('lucid-web/i18n').sort() : [])) {
+  if (!f.endsWith('.js')) continue;
+  const file = path.join('lucid-web/i18n', f);
+  const text = fs.readFileSync(file, 'utf8');
+  const m = text.indexOf('window.LUCIDTR[');
+  if (m < 0) continue;
+  let i = text.indexOf('=', m); i = text.indexOf('{', i);
+  let d = 0, j = i;
+  while (j < text.length) { if (text[j] === '{') d++; else if (text[j] === '}') { d--; if (!d) break; } j++; }
+  let pack;
+  try { pack = JSON.parse(text.slice(i, j + 1)); } catch (e) { findings.push({ product: 'LUCID', locale: f.replace(/\.js$/, ''), kind: 'unreadable', detail: String(e.message).slice(0, 80) }); continue; }
+  entries.push({ product: 'LUCID', code: f.replace(/\.js$/, ''), file, pack, json: false });
+}
+for (const { product, code, file, pack, json } of entries) {
     packs++;
     let changed = false;
     for (const [key, value] of Object.entries(pack)) {
@@ -74,8 +97,9 @@ for (const [product, dir] of PRODUCTS) {
       phCells++;
       if (want !== have) findings.push({ product, locale: code, key, kind: 'placeholder-mismatch', want, have, value });
     }
-    if (fix && changed) fs.writeFileSync(file, JSON.stringify(pack, null, /^\{\n/.test(fs.readFileSync(file, 'utf8')) ? 1 : 0) + '\n');
-  }
+    /* --fix only rewrites JSON packs: a LUCID pack is a script with a header comment, and a writer that
+       re-serialises it would take the comment with it. Its findings are reported, not repaired. */
+    if (fix && changed && json) fs.writeFileSync(file, JSON.stringify(pack, null, /^\{\n/.test(fs.readFileSync(file, 'utf8')) ? 1 : 0) + '\n');
 }
 const changed = findings.filter((x) => x.kind === 'lost-name');
 const phBad = findings.filter((x) => x.kind === 'placeholder-mismatch');

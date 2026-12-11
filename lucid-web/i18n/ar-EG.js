@@ -193,7 +193,7 @@ window.LUCIDTR["ar-EG"] = {
  "Sound is blocked. Tap the screen and try again": "الصوت محجوب. اضغط على الشاشة وجرّب تاني",
  "Download app": "نزّل التطبيق",
  "Install app": "ثبّت التطبيق",
- "Code Canvas": "قنفسة الكود",
+ "Code Canvas": "Code Canvas",
  "Code": "كود",
  "Split": "تقسيم",
  "Run": "تشغيل",

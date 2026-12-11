@@ -207,6 +207,77 @@ async function run() {
   return 0;
 }
 
+
+/* ---------- repair: a cell that translates a name ---------- */
+/* A brand term is the Latin term in every language, inside a sentence as much as on its own. Extending the
+   invariant sweep to LUCID's script packs found 205 cells in 71 packs that render "Code Canvas" in their own
+   words, in sentences nobody had checked because the sweep read only the four JSON products. This mode
+   re-asks the route for those cells and keeps an answer only if the name survives in Latin; anything else is
+   left exactly as it was and reported, because a name dropped by a repair is worse than a name in the wrong
+   script. */
+function replaceCell(file, key, value) {
+  const txt = fs.readFileSync(file, 'utf8');
+  const at = txt.indexOf(JSON.stringify(key) + ':');
+  if (at < 0) return false;
+  const j = txt.indexOf(':', at) + 1;
+  let k = j; while (txt[k] === ' ') k++;
+  if (txt[k] !== '"') return false;
+  let e = k + 1;
+  while (e < txt.length) { if (txt[e] === '\\') { e += 2; continue; } if (txt[e] === '"') break; e++; }
+  fs.writeFileSync(file, txt.slice(0, k) + JSON.stringify(value) + txt.slice(e + 1));
+  return true;
+}
+async function repairNames() {
+  ROOT = process.cwd();
+  fillUrl(BASE(), '/translate');
+  const web = opt('web', 'lucid-web');
+  const inv = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'release', 'i18n-invariant-tokens.json'), 'utf8'));
+  const names = [...(inv.tokens || []), ...(inv.product_names || [])];
+  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const carries = (k) => names.filter((t) => new RegExp('(^|[^\\p{L}])' + esc(t) + '($|[^\\p{L}])', 'u').test(k));
+  const loses = (k, v) => carries(k).filter((t) => !String(v).toLowerCase().includes(t.toLowerCase()));
+  const dry = has('dry');
+  const onlyLocales = (opt('locales', '') || '').split(',').filter(Boolean);
+  let plan = [];
+  for (const code of packCodes(web).sort()) {
+    if (onlyLocales.length && !onlyLocales.includes(code)) continue;
+    const p = loadPack(web, code);
+    if (!p) continue;
+    const cells = Object.entries(p.obj).filter(([k, v]) => typeof v === 'string' && loses(k, v).length);
+    if (cells.length) plan.push({ code, cells });
+  }
+  const total = plan.reduce((n, x) => n + x.cells.length, 0);
+  console.log('cells that translate a name: ' + total + ' in ' + plan.length + ' pack(s)');
+  if (dry) { for (const x of plan.slice(0, 8)) console.log('  ' + x.code + ': ' + x.cells.length + ', e.g. ' + JSON.stringify(x.cells[0][0]).slice(0, 60)); return 0; }
+  const prov = provLoad();
+  const today = new Date().toISOString().slice(0, 10);
+  let fixed = 0, kept = 0;
+  for (const item of plan) {
+    const route = routeFor(item.code), target = targetFor(item.code);
+    for (let i = 0; i < item.cells.length; i += 40) {
+      const batch = item.cells.slice(i, i + 40);
+      const r = await callRoute(BASE(), route, target, batch.map(([k]) => k));
+      if (r.status === 429) { console.log('STOP: 429'); return 3; }
+      const results = (r.body && r.body.results) || [];
+      if (!results.length) { console.log('STOP: ' + item.code + ' answered nothing'); return 3; }
+      for (let n = 0; n < batch.length; n++) {
+        const [key, oldValue] = batch[n];
+        const got = results[n] && results[n].in === key ? results[n] : results.find((x) => x && x.in === key);
+        if (!got || got.rejected) { kept++; continue; }
+        if (allocationSpent(got)) { console.log('STOP: the free daily allocation of neurons is spent (4006).'); return 3; }
+        const bad = judge(key, got.out);
+        if (bad) { console.log('  ' + item.code + ' ' + JSON.stringify(key).slice(0, 50) + ' -> ' + bad); kept++; continue; }
+        prov[item.code] = prov[item.code] || {};
+        prov[item.code][key] = { source: 'machine', route, model: route === 'instruct' ? 'llama' : 'm2m100', at: today, note: 'repaired: the cell rendered an invariant name in its own script' };
+        provSave(prov);
+        if (replaceCell(packPath(web, item.code), key, got.out)) { fixed++; console.log('  ' + item.code + ' ' + JSON.stringify(key).slice(0, 50) + ' -> ' + JSON.stringify(got.out).slice(0, 60)); }
+      }
+    }
+  }
+  console.log('repaired ' + fixed + ', left as they were ' + kept);
+  return 0;
+}
+
 /* ---------- selftest: the same code against a stub that answers in the worker's own shape ---------- */
 async function selftest() {
   const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'addmiss-'));
@@ -284,4 +355,5 @@ async function runWith({ web, src, url, locales, batch }) {
 }
 
 if (has('selftest')) selftest().then((c) => process.exit(c));
+else if (has('repair-names')) repairNames().then((c) => process.exit(c)).catch((e) => { console.error('repair failed: ' + (e && e.message)); process.exit(1); });
 else run().then((c) => process.exit(c)).catch((e) => { console.error('fill failed: ' + (e && e.message)); process.exit(1); });

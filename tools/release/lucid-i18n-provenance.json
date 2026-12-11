@@ -211,11 +211,9 @@
    "added": true
   },
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10",
-   "added": true
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"קאדע קאנוואס\" and the rule replaced it"
   },
   "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.": {
    "source": "machine",
@@ -420,10 +418,9 @@
    "at": "2026-12-10"
   },
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"كود كانۋاس\" and the rule replaced it"
   },
   "Split": {
    "source": "machine",
@@ -476,10 +473,9 @@
  },
  "he-IL": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "m2m",
-   "model": "m2m100",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"קוד קנאביס\" and the rule replaced it"
   },
   "Reflex": {
    "source": "machine",
@@ -643,10 +639,9 @@
  },
  "hi-IN": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "m2m",
-   "model": "m2m100",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"कैनवास कोड\" and the rule replaced it"
   },
   "{n} chats": {
    "source": "machine",
@@ -805,10 +800,9 @@
  },
  "bn-BD": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "m2m",
-   "model": "m2m100",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"ক্যানভাস কোড\" and the rule replaced it"
   },
   "{n} chats": {
    "source": "machine",
@@ -973,10 +967,9 @@
    "at": "2026-12-10"
   },
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"કોડ કેનવાસ\" and the rule replaced it"
   },
   "Smart XO": {
    "source": "fallback",
@@ -1137,14 +1130,28 @@
    "model": "gemini-3.5-flash-lite",
    "at": "2026-12-11",
    "note": "the route returned the English string and the guards refused it as an echo; the key is carried with the English text rather than a guessed translation"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
   }
  },
  "mr-IN": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "m2m",
-   "model": "m2m100",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"कॅन्सर कोड\" and the rule replaced it"
   },
   "Reflex": {
    "source": "machine",
@@ -1167,16 +1174,30 @@
    "at": "2026-12-10"
   },
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"ಕೋಡ್ ಕ್ಯಾನ್ವಾಸ್\" and the rule replaced it"
   },
   "Smart XO": {
    "source": "fallback",
    "reason": "the translation route refused this string on both routes: untranslated_fragment",
    "failure": "untranslated_fragment",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
   }
  },
  "ml-IN": {
@@ -1187,10 +1208,9 @@
    "at": "2026-12-10"
   },
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"കോഡ് ക്യാന്വസ്\" and the rule replaced it"
   },
   "Smart XO": {
    "source": "fallback",
@@ -1207,26 +1227,23 @@
    "at": "2026-12-10"
   },
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"කෝඩ් කැන්වස්\" and the rule replaced it"
   }
  },
  "ne-NP": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "m2m",
-   "model": "m2m100",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"कन्वेयरको कोड\" and the rule replaced it"
   }
  },
  "ko-KR": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "m2m",
-   "model": "m2m100",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"캔버스 코드\" and the rule replaced it"
   }
  },
  "km-KH": {
@@ -1257,10 +1274,9 @@
    "at": "2026-12-10"
   },
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"ຄອດ ຄານວາດ\" and the rule replaced it"
   },
   "Smart XO": {
    "source": "fallback",
@@ -1271,10 +1287,9 @@
  },
  "mn-MN": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "m2m",
-   "model": "m2m100",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"Цэнхэр\" and the rule replaced it"
   },
   "Reflex": {
    "source": "machine",
@@ -1291,10 +1306,9 @@
  },
  "kk-KZ": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "m2m",
-   "model": "m2m100",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"Күндізгі код\" and the rule replaced it"
   },
   "Reflex": {
    "source": "machine",
@@ -1471,24 +1485,37 @@
    "at": "2026-12-10"
   },
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"Կոդի կտավ\" and the rule replaced it"
   },
   "Smart XO": {
    "source": "fallback",
    "reason": "the translation route refused this string on both routes: untranslated_fragment",
    "failure": "untranslated_fragment",
    "at": "2026-12-10"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
   }
  },
  "sr-RS": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "m2m",
-   "model": "m2m100",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"Код канона\" and the rule replaced it"
   },
   "Reflex": {
    "source": "machine",
@@ -1505,10 +1532,9 @@
  },
  "mk-MK": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "m2m",
-   "model": "m2m100",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"Кодот на канабисот\" and the rule replaced it"
   },
   "Reflex": {
    "source": "machine",
@@ -1575,10 +1601,9 @@
  },
  "ka-GE": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"კოდის კანვა\" and the rule replaced it"
   },
   "Reflex": {
    "source": "machine",
@@ -1749,10 +1774,9 @@
  },
  "sd-PK": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"ڪوڊ ڪينوس\" and the rule replaced it"
   },
   "Reflex": {
    "source": "machine",
@@ -1769,10 +1793,9 @@
  },
  "ky-KG": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"Код Канвасы\" and the rule replaced it"
   },
   "Reflex": {
    "source": "machine",
@@ -1789,34 +1812,30 @@
  },
  "ar-EG": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"قنفسة الكود\" and the rule replaced it"
   }
  },
  "ar-SA": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"قنفسة الكود\" and the rule replaced it"
   }
  },
  "ru-RU": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"Холст кода\" and the rule replaced it"
   }
  },
  "fa-IR": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"کد کانوس\" and the rule replaced it"
   },
   "{n} chats": {
    "source": "machine",
@@ -1975,42 +1994,67 @@
  },
  "ur-PK": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"کوڈ کینوس\" and the rule replaced it"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
   }
  },
  "pa-IN": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"ਕੋਡ ਕੈਨਵਸ\" and the rule replaced it"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
   }
  },
  "te-IN": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"కోడ్ క్యాన్వాస్\" and the rule replaced it"
   }
  },
  "th-TH": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"โค้ด แคนวาส\" and the rule replaced it"
   }
  },
  "zh-CN": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"代码画布\" and the rule replaced it"
   },
   "Project name": {
    "source": "transplant",
@@ -2023,14 +2067,28 @@
    "from": "prism/desk-src/app/i18n/zh-CN.json",
    "at": "2026-12-11",
    "note": "the same English string, already translated in another product pack in this tree; not re-requested from a route"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
   }
  },
  "zh-TW": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"程式繪圖區\" and the rule replaced it"
   },
   "Project name": {
    "source": "transplant",
@@ -2047,10 +2105,9 @@
  },
  "ja-JP": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"コードキャンバス\" and the rule replaced it"
   },
   "No saved code yet. In any reply with code, tap “Save code”.": {
    "source": "machine",
@@ -2205,6 +2262,21 @@
    "model": "gemini-3.5-flash-lite",
    "at": "2026-12-11",
    "added": true
+  },
+  "No project open. Start one in Code Canvas.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
   }
  },
  "my-MM": {
@@ -2223,18 +2295,16 @@
  },
  "uk-UA": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"Кодова канва\" and the rule replaced it"
   }
  },
  "bg-BG": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"Кодов канвас\" and the rule replaced it"
   },
   "Smart XO": {
    "source": "fallback",
@@ -2399,10 +2469,9 @@
  },
  "el-GR": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"Κανβάς Κώδικα\" and the rule replaced it"
   },
   "{n} chats": {
    "source": "machine",
@@ -2561,10 +2630,9 @@
  },
  "be-BY": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"Кодавая палітра\" and the rule replaced it"
   },
   "Smart XO": {
    "source": "machine",
@@ -2729,26 +2797,38 @@
  },
  "am-ET": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"ኮድ ካንቫስ\" and the rule replaced it"
+  },
+  "No project open. Start one in Code Canvas.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
+  },
+  "Sandbox. It reads and edits the Code Canvas project on this device, nothing else.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
+  },
+  "The project is empty. Open Code Canvas and write something first.": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "the sentence kept the name translated; a brand term is the Latin term in every language"
   }
  },
  "ps-AF": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"کود کینوس\" and the rule replaced it"
   }
  },
  "tg-TJ": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"Канваси Код\" and the rule replaced it"
   },
   "Smart XO": {
    "source": "fallback",
@@ -2759,10 +2839,9 @@
  },
  "ar": {
   "Code Canvas": {
-   "source": "machine",
-   "route": "instruct",
-   "model": "llama",
-   "at": "2026-12-10"
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"قنفسة الكود\" and the rule replaced it"
   }
  },
  "ta-IN": {
@@ -2932,6 +3011,11 @@
    "model": "gemini-3.5-flash-lite",
    "at": "2026-12-11",
    "note": "the route returned the English string and the guards refused it as an echo; the key is carried with the English text rather than a guessed translation"
+  },
+  "Code Canvas": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"Kôd Canvas\" and the rule replaced it"
   }
  },
  "de-DE": {
@@ -5740,6 +5824,11 @@
    "model": "gemini-3.5-flash-lite",
    "at": "2026-12-11",
    "added": true
+  },
+  "Code Canvas": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"Koda Kanvo\" and the rule replaced it"
   }
  },
  "et-EE": {
@@ -6066,6 +6155,11 @@
    "from": "prism/desk-src/app/i18n/la.json",
    "at": "2026-12-11",
    "note": "the same English string, already translated in another product pack in this tree; not re-requested from a route"
+  },
+  "Code Canvas": {
+   "source": "brand-latin",
+   "at": "2026-12-11",
+   "note": "a brand term is the Latin term in every language: the pack carried \"Canvas Codicum\" and the rule replaced it"
   }
  }
 }

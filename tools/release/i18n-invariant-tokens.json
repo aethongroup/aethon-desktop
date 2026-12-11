@@ -46,5 +46,9 @@
    "string": "DATUM GLOBAL",
    "why": "GLOBAL is a word; only DATUM is invariant"
   }
- ]
+ ],
+ "product_names": [
+  "Code Canvas"
+ ],
+ "product_names_note": "Names that belong to one product rather than to the group. Kept out of `tokens` on purpose: that list is the same list in two repos (orion-web gates its fleet packs against tools/brand-terms.json with it), so a LUCID-only name added there would make the two files disagree and turn the parity check red in a repo this lane does not own. The rule is the same rule: the value is the Latin term in every language. Added 2026-12-11 after 43 LUCID packs carried a translated \"Code Canvas\" and no sweep could see them, because this sweep read only the four JSON products and LUCID keeps its packs as window.LUCIDTR scripts."
 }

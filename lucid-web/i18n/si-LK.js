@@ -192,7 +192,7 @@ window.LUCIDTR["si-LK"] = {
  "Sound is blocked. Tap the screen and try again": "ශබ්දය අවහිර කර ඇත. තිරය ​​තට්ටු කර නැවත උත්සාහ කරන්න",
  "Download app": "යෙදුම බාගන්න",
  "Install app": "යෙදුම ස්ථාපනය කරන්න",
- "Code Canvas": "කෝඩ් කැන්වස්",
+ "Code Canvas": "Code Canvas",
  "Code": "කේතය",
  "Split": "බෙදුණු",
  "Run": "දුවන්න",

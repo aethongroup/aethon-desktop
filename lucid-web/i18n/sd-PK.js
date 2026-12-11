@@ -193,7 +193,7 @@ window.LUCIDTR['sd-PK'] = {
   "Sound is blocked. Tap the screen and try again": "آواز بند ٿيل آهي. اسڪرين کي ٽيپ ڪريو ۽ ٻيهر ڪوشش ڪريو",
   "Download app": "ايپ ڊائون لوڊ ڪريو",
   "Install app": "ايپ انسٽال ڪريو",
-  "Code Canvas": "ڪوڊ ڪينوس",
+  "Code Canvas": "Code Canvas",
   "Code": "ڪوڊ",
   "Split": "ورهائڻ",
   "Run": "ڊوڙ",
