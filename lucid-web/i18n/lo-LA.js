@@ -195,7 +195,7 @@ window.LUCIDTR["lo-LA"] = {
  "Sound is blocked. Tap the screen and try again": "ສຽງຖືກບລັອກ. ແຕະໜ້າຈໍ ແລ້ວລອງອີກຄັ້ງ",
  "Download app": "ດາວໂຫຼດແອັບ",
  "Install app": "ຕິດຕັ້ງແອັບ",
- "Code Canvas": "ຄອດ ຄານວາດ",
+ "Code Canvas": "Code Canvas",
  "Code": "ໂຄດ",
  "Split": "ແບ່ງໜ້າຈໍ",
  "Run": "ຮັນ",

@@ -193,7 +193,7 @@ window.LUCIDTR['tg-TJ'] = {
   "Sound is blocked. Tap the screen and try again": "Овоз баста шудааст. Экранро ламс кунед ва бори дигар кӯшиш кунед",
   "Download app": "Барномаро зеркашӣ кунед",
   "Install app": "Барномаро насб кунед",
-  "Code Canvas": "Канваси Код",
+  "Code Canvas": "Code Canvas",
   "Code": "Кодекс",
   "Split": "Тақсим",
   "Run": "Давидан",

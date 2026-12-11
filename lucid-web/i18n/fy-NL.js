@@ -185,7 +185,7 @@ window.LUCIDTR["fy-NL"] = {
  "Sound is blocked. Tap the screen and try again": "Lûd is blokkearre. Tap op it skerm en probeer it opnieuw.",
  "Code": "De koade",
  "Microphone permission needed": "Mikrofoanfergunning nedich",
- "Code Canvas": "Kôd Canvas",
+ "Code Canvas": "Code Canvas",
  "Voice is not supported in this browser. Try Chrome.": "Voice is net stipe yn dizze browser. Probearje Chrome.",
  "Could not speak the reply, read the text": "Kinne no de antwurd, lêze de tekst",
  "Run": "Rjochtsje",

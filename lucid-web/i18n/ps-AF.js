@@ -193,7 +193,7 @@ window.LUCIDTR['ps-AF'] = {
   "Sound is blocked. Tap the screen and try again": "غږ بند دی. سکرین ټایپ کړئ او بیا هڅه وکړئ",
   "Download app": "اپلیکیشن ډاونلوډ کړئ",
   "Install app": "اپلیکیشن نصب کړئ",
-  "Code Canvas": "کود کینوس",
+  "Code Canvas": "Code Canvas",
   "Code": "کوډ",
   "Split": "ویشل",
   "Run": "منډه کړه",

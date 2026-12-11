@@ -195,7 +195,7 @@ window.LUCIDTR["ml-IN"] = {
  "Sound is blocked. Tap the screen and try again": "ശബ്ദം തടഞ്ഞു. സ്ക്രീൻ ടാപ്പ് ചെയ്ത് വീണ്ടും ശ്രമിക്കുക",
  "Download app": "ആപ്പ് ഡൗൺലോഡ് ചെയ്യുക",
  "Install app": "ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യുക",
- "Code Canvas": "കോഡ് ക്യാന്വസ്",
+ "Code Canvas": "Code Canvas",
  "Code": "കോഡ്",
  "Split": "വിഭജിക്കുക",
  "Run": "പ്രവർത്തിപ്പിക്കുക",

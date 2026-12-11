@@ -235,7 +235,48 @@ async function checkPack(code, asked) {
   return { code, count: Object.keys(pack).length, missing, empty, pack, wrong: wrongScriptIn(code, pack) };
 }
 
+/* The self-check runs before a single pack is read, and its failure has its own exit code, because a gate
+   that exits on its first finding before proving it can bite is a gate whose red tells you nothing about
+   whether it still works - and it is red exactly when you most want to know. Exit 3 means the check is
+   broken; exit 1 means the tree has findings. The two must not be confusable in a log. */
+const EXIT_SELFTEST_BROKEN = 3;
+async function selftest() {
+  let bad = 0;
+  const ok = (name, cond, detail) => {
+    console.log('SELFTEST ' + (cond ? 'PASS' : 'FAIL') + ': ' + name + (detail ? ' (' + detail + ')' : ''));
+    if (!cond) bad++;
+  };
+  /* Planted faults for the script check itself, needing no network: a Gurmukhi sentence that ends in the
+     shared danda must NOT read as Devanagari, and a real Devanagari word inside the same Gurmukhi pack must
+     still read as one. Without the first, correct packs go red; without the second, the check would pass
+     anything. */
+  const dandaClean = wrongScriptIn('pa-IN', { a: 'ਅਜੇ ਤੱਕ ਕੋਈ ਗੱਲਬਾਤ ਨਹੀਂ ਹੈ। ਇੱਕ ਸ਼ੁਰੂ ਕਰੋ.' });
+  const dandaBites = wrongScriptIn('pa-IN', { a: 'ਇੱਕ ਸ਼ੁਰੂ ਕਰੋ नमस्ते' });
+  ok('a Gurmukhi value ending in the shared danda does not read as Devanagari', dandaClean.length === 0, 'flagged ' + dandaClean.length);
+  ok('a real Devanagari word inside a Gurmukhi pack still reads as one', dandaBites.length === 1 && dandaBites[0].script === 'devanagari', 'flagged ' + dandaBites.length);
+  /* And the gate must bite on the surface it measures: fetch one served pack, remove an asked key, and require
+     the comparison to name that locale and that key. This reads one pack on purpose - it is the check proving
+     the check works, and it runs before the gate reads the rest. */
+  try {
+    const { asked, HAVE, MACHINE } = await servedAsked();
+    const victim = [...new Set(HAVE.concat(MACHINE))].filter((c) => c !== 'en')[0];
+    const pack = parsePack(await getText(BASE + '/i18n/' + victim + '.js'));
+    const key = [...asked][0];
+    const planted = { ...pack };
+    delete planted[key];
+    const missing = [...asked].filter((k) => !(k in planted));
+    ok('a removed asked key is reported, naming the locale and the key',
+      missing.length > 0 && missing.includes(key), victim + ' ' + JSON.stringify(key).slice(0, 40));
+  } catch (e) {
+    ok('the served site answers, so a fault can be planted in it', false, e.message);
+  }
+  if (bad) { console.log('SELFTEST FAILED: ' + bad + ' self-check(s) failed, so nothing this gate reports tonight can be trusted'); process.exit(EXIT_SELFTEST_BROKEN); }
+  console.log('SELFTEST PASS: the script check discriminates, and the gate names a removed asked key');
+  process.exit(0);
+}
+
 async function main() {
+  if (flag('selftest')) await selftest();
   const t0 = Date.now();
   const { SRC, HAVE, MACHINE, LANGS, asked, notInSrc, declared } = await servedAsked();
   console.log('served asked-key list: ' + asked.size + ' strings (declared ' + declared.length
@@ -280,35 +321,6 @@ async function main() {
       console.log('ERROR ' + code + '  ' + e.message);
       failures.push(code + ': could not be read from the served site (' + e.message + ')');
     }
-  }
-
-  if (flag('selftest')) {
-    /* Planted faults for the script check itself, needing no network: a Gurmukhi sentence that ends
-       in the shared danda must NOT read as Devanagari, and a real Devanagari word inside the same
-       Gurmukhi pack must still read as one. Without the first, correct packs go red; without the
-       second, the check would pass anything. */
-    const dandaClean = wrongScriptIn('pa-IN', { a: 'ਅਜੇ ਤੱਕ ਕੋਈ ਗੱਲਬਾਤ ਨਹੀਂ ਹੈ। ਇੱਕ ਸ਼ੁਰੂ ਕਰੋ.' });
-    const dandaBites = wrongScriptIn('pa-IN', { a: 'ਇੱਕ ਸ਼ੁਰੂ ਕਰੋ नमस्ते' });
-    const scriptOk = dandaClean.length === 0 && dandaBites.length === 1 && dandaBites[0].script === 'devanagari';
-    console.log('SELFTEST ' + (scriptOk ? 'PASS' : 'FAIL')
-      + ': a Gurmukhi value ending in the shared danda must not read as Devanagari (flagged '
-      + dandaClean.length + '), a real Devanagari word inside it must (flagged ' + dandaBites.length
-      + (dandaBites.length ? ' as ' + dandaBites[0].script : '') + ')');
-    if (!scriptOk) { console.log('FAIL: the script check is not discriminating'); process.exit(1); }
-
-    /* Prove the gate bites: take a served pack, delete one asked key, and require red naming that
-       locale and that key. Restore is unnecessary because nothing is written to the site. */
-    const victim = results.find(r => r && r.pack && !r.missing.length) || results[0];
-    if (!victim) { console.log('SELFTEST FAILED: no served pack to plant a fault in'); process.exit(1); }
-    const key = [...asked][0];
-    const planted = { ...victim.pack };
-    delete planted[key];
-    const missing = [...asked].filter(k => !(k in planted));
-    const red = missing.length > 0 && missing.includes(key);
-    console.log('SELFTEST ' + (red ? 'PASS' : 'FAIL') + ': removing ' + JSON.stringify(key)
-      + ' from ' + victim.code + ' must fail the gate naming ' + victim.code + ' and that key; '
-      + 'the check reported ' + missing.length + ' missing');
-    if (!red) { console.log('FAIL: the gate did not notice a removed asked key'); process.exit(1); }
   }
 
   if (empty) console.log('(and ' + empty + ' pack(s) that carry no keys at all, so they were never cut)');

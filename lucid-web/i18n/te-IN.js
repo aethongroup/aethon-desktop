@@ -192,7 +192,7 @@ window.LUCIDTR["te-IN"] = {
  "Sound is blocked. Tap the screen and try again": "ధ్వని నిరోధించబడింది. స్క్రీన్‌ని నొక్కి, మళ్లీ ప్రయత్నించండి",
  "Download app": "యాప్‌ను డౌన్‌లోడ్ చేయండి",
  "Install app": "యాప్‌ను ఇన్‌స్టాల్ చేయండి",
- "Code Canvas": "కోడ్ క్యాన్వాస్",
+ "Code Canvas": "Code Canvas",
  "Code": "కోడ్",
  "Split": "విభజించండి",
  "Run": "పరుగు",

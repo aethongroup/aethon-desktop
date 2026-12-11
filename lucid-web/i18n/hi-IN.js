@@ -197,7 +197,7 @@ window.LUCIDTR["hi-IN"] = {
  "Sound is blocked. Tap the screen and try again": "आवाज़ रुकी हुई है। स्क्रीन दबाएँ और फिर कोशिश करें",
  "Download app": "ऐप डाउनलोड करें",
  "Install app": "ऐप इंस्टॉल करें",
- "Code Canvas": "कैनवास कोड",
+ "Code Canvas": "Code Canvas",
  "Code": "कोड",
  "Split": "बाँटें",
  "Run": "चलाएँ",
