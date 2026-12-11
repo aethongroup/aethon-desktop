@@ -139,8 +139,11 @@ def guarded_read(lines, i):
     # A test is not a refusal. The guard only counts when the lines right after it actually refuse the
     # value - exit, fail, stop, return, or a row that says COULD-NOT-RUN / NOT MEASURED - so
     # `[ -z "$N" ] && echo "hmm"` is not a guard, it is a comment with a test around it.
-    refuses = re.compile(r'\b(exit\s+[0-9]|fail\b|fatal\b|stop\b|return\b|COULD[- ]NOT|NOT MEASURED|'
-                         r'COULD NOT MEASURE|verdict\b)')
+    # The gates name their refusals in their own vocabulary: verdict_could_not_run, row COULD-NOT-RUN,
+    # stop, fail, fatal, exit N. A detector that only knew the shell builtins missed the helper these
+    # scripts actually use, and a guard it could not see is a read it reported as unguarded.
+    refuses = re.compile(r'\b(exit\s+[0-9]|fail\b|fatal\b|stop\b|return\b|could[-_ ]?not[-_ ]?run|'
+                         r'could[-_ ]?not[-_ ]?measure|not[-_ ]?measured|verdict_\w+|verdict\b)', re.I)
     for j in range(i + 1, min(len(lines), i + 1 + GUARD_WINDOW)):
         ln = lines[j]
         if ln.lstrip().startswith('#'):
