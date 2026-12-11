@@ -171,8 +171,18 @@ public class MainActivity extends Activity {
                     int bottom = insets.getSystemWindowInsetBottom();
                     int left = insets.getSystemWindowInsetLeft();
                     int right = insets.getSystemWindowInsetRight();
-                    web.setPadding(left, top, right, bottom);
-                    splash.setPadding(left, top, right, bottom);
+                    // Margins, not padding. A WebView draws the page over its own padding, so
+                    // padding left the brand under the status bar clock and the footer under the
+                    // navigation bar. A margin makes the view itself smaller than the bars.
+                    android.view.ViewGroup.MarginLayoutParams wl = (android.view.ViewGroup.MarginLayoutParams) web.getLayoutParams();
+                    wl.setMargins(left, top, right, bottom);
+                    web.setLayoutParams(wl);
+                    if (splash != null) {
+                        android.view.ViewGroup.MarginLayoutParams sl = (android.view.ViewGroup.MarginLayoutParams) splash.getLayoutParams();
+                        sl.setMargins(left, top, right, bottom);
+                        splash.setLayoutParams(sl);
+                        splash.setPadding(0, 0, 0, 0);
+                    }
                 }
                 return insets;
             }
@@ -327,6 +337,29 @@ public class MainActivity extends Activity {
                     i.setType("*/*");
                     i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                     startActivityForResult(i, PICK_SHARE);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void setTheme(String t) {
+            // The strip outside the page belongs to the window, so it has to follow the page's
+            // theme or the app is a dark band around a light page.
+            final boolean dark = !"light".equals(t);
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    int bg = dark ? 0xFF071018 : 0xFFE9F2F4;
+                    root.setBackgroundColor(bg);
+                    web.setBackgroundColor(bg);
+                    getWindow().setStatusBarColor(bg);
+                    getWindow().setNavigationBarColor(bg);
+                    android.view.View d = getWindow().getDecorView();
+                    int f = d.getSystemUiVisibility();
+                    if (dark) f &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR; else f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        if (dark) f &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR; else f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    }
+                    d.setSystemUiVisibility(f);
                 }
             });
         }

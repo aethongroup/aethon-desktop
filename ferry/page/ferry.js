@@ -176,6 +176,7 @@
       (mode === 'system' && !(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches));
     root.setAttribute('data-mode', mode);
     root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    try { if (window.FerryNative && window.FerryNative.setTheme) window.FerryNative.setTheme(dark ? 'dark' : 'light'); } catch (e) {}
     // keep every other class the page put on <html> - overwriting className here is how the
     // desktop shell's in-shell marker disappeared the moment the theme was applied
     var others = String(root.className || '').replace(/\btheme-(dark|light)\b/g, '').replace(/\s+/g, ' ').trim();
