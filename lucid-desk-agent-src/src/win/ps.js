@@ -24,7 +24,13 @@ function parseJson(stdout) {
   const end = t.lastIndexOf('}');
   if (start < 0 || end < start) return { ok: false, reason: 'not_json', raw: t.slice(0, 400) };
   try { return JSON.parse(t.slice(start, end + 1)); }
-  catch (e) { return { ok: false, reason: 'bad_json', raw: t.slice(0, 400) }; }
+  catch (e) {
+    /* What was compared, both ends: a script that printed one well-formed object and a script whose
+       output was cut in half both land here, and the first 400 characters cannot tell them apart. Run
+       48699534996 printed a clean {"lang":"ar-SA","ok":true,"lines":[ ... and still failed to parse, so
+       the length and the last characters are what says whether the tail arrived. */
+    return { ok: false, reason: 'bad_json', raw: t.slice(0, 400), len: t.length, tail: t.slice(-200), parse_error: String((e && e.message) || e) };
+  }
 }
 
 function run(script, args, opts) {

@@ -19,7 +19,7 @@ async function ocr(imagePath, lang) {
   // raw and error travel with a refusal. Run 48693385110 is why: the row said bad_json, and nothing
   // anywhere kept the text the engine actually printed, so the one string that names the cause was
   // dropped at this line and could not be recovered from any log afterwards.
-  if (!r.ok) return { ok: false, reason: r.reason, available: r.available || [], raw: r.raw || '', error: r.error || '' };
+  if (!r.ok) return { ok: false, reason: r.reason, available: r.available || [], raw: r.raw || '', error: r.error || '', raw_len: r.len || 0, raw_tail: r.tail || '', parse_error: r.parse_error || '' };
   return { ok: true, lines: r.lines || [] };
 }
 

@@ -150,6 +150,8 @@ async function main() {
   // engine actually returned was dropped in three places between the engine and this log.
   if (settled.ocr_reason) out('the reader said: reason=' + settled.ocr_reason + (settled.ocr_error ? ' error=' + settled.ocr_error : '') + (settled.ocr_available ? ' available=' + JSON.stringify(settled.ocr_available) : ''));
   if (settled.ocr_raw) out('raw from the OCR script (first 400 chars, JSON-quoted): ' + JSON.stringify(String(settled.ocr_raw)));
+  if (settled.ocr_raw_len) out('raw length: ' + settled.ocr_raw_len + ' chars; tail (JSON-quoted): ' + JSON.stringify(String(settled.ocr_raw_tail || '')));
+  if (settled.ocr_parse_error) out('the parser said: ' + settled.ocr_parse_error);
   // What the step actually read off the screen, separated from its own fixed sentence: the summary is
   // "<sentence> - <the text it read>", so the part after the dash is the reading. Printed either way, so a
   // missing Arabic pack is a line in this log rather than an absence someone has to infer.

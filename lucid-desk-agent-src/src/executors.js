@@ -129,6 +129,9 @@ async function run(step, deps, ctx) {
           ocr_reason: why,
           ocr_available: (ocr && ocr.available) || [],
           ocr_raw: (ocr && ocr.raw) || '',
+          ocr_raw_len: (ocr && ocr.raw_len) || 0,
+          ocr_raw_tail: (ocr && ocr.raw_tail) || '',
+          ocr_parse_error: (ocr && ocr.parse_error) || '',
           ocr_error: (ocr && ocr.error) || ''
         });
       }

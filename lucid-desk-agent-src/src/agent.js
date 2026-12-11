@@ -453,6 +453,11 @@ class Agent {
           // the string the engine printed was gone. These three fields are that record.
           if (result.data.ocr_reason) produced.ocr_reason = result.data.ocr_reason;
           if (result.data.ocr_raw) produced.ocr_raw = String(result.data.ocr_raw).slice(0, 400);
+          // Both ends of the string, and how long it was: "printed a clean object" and "printed half an
+          // object" are the same 400 characters and different bugs.
+          if (result.data.ocr_raw_len) produced.ocr_raw_len = result.data.ocr_raw_len;
+          if (result.data.ocr_raw_tail) produced.ocr_raw_tail = String(result.data.ocr_raw_tail).slice(-200);
+          if (result.data.ocr_parse_error) produced.ocr_parse_error = String(result.data.ocr_parse_error).slice(0, 200);
           if (result.data.ocr_error) produced.ocr_error = String(result.data.ocr_error).slice(0, 300);
           if (result.data.ocr_available) produced.ocr_available = result.data.ocr_available;
         }
