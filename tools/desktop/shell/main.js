@@ -30,6 +30,8 @@ const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, shell, protocol, d
 const https = require('https');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
 
 const CONFIG = JSON.parse(fs.readFileSync(path.join(__dirname, 'app-config.json'), 'utf8'));
 const PRODUCT = CONFIG.product || 'DATUM';
@@ -275,14 +277,21 @@ function menu() {
   ]));
 }
 
-// Updates: noticed, offered, never taken.
+// Updates: noticed, offered, and taken only when the person says so.
 //
 // The package carries the router's address and its own slug (app-config.json's updateBase and slug,
 // which assemble.mjs writes). Once a launch it asks the router for this product's row on this platform
 // - /version/<slug>/<platform>, one flat object - and if the version there is newer it says so in a
-// dialog that names both versions. "Download" opens that release in the system browser. Nothing here
-// replaces the app on its own: an update the user did not take is a change that happened under them,
-// and this shell does not do that.
+// dialog that names both versions.
+//
+// "Update now" is the whole point of this file, and it is a tap: the bytes are downloaded, hashed and
+// compared against the sha256 the feed row publishes BEFORE anything runs, then the installer is run
+// silently and the app relaunches on the new version. Nothing is replaced on its own - an update the
+// person did not take is a change that happened under them - but nothing asks them to find and run an
+// installer either, which is the other half of the same rule.
+//
+// A hash that does not match installs nothing, and every failure is said out loud: an update path that
+// fails quietly is how an app stops updating and nobody finds out.
 const UPDATE_BASE = String(CONFIG.updateBase || '').trim();
 const SLUG = String(CONFIG.slug || '').trim();
 const PLATFORM_KEY = process.platform === 'win32' ? 'windows'
@@ -326,6 +335,64 @@ function fetchJson(url, redirects) {
   });
 }
 
+/* Download, verify, run, relaunch. The hash is checked before the file is executed and a mismatch
+   deletes it: installing bytes that are not the bytes the feed named is worse than not updating. */
+function downloadTo(url, dest, redirects) {
+  const hops = redirects || 0;
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { timeout: 60000, headers: { 'user-agent': PRODUCT + '/' + app.getVersion() } }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 5) {
+        res.resume();
+        resolve(downloadTo(new URL(res.headers.location, url).toString(), dest, hops + 1));
+        return;
+      }
+      if (res.statusCode !== 200) { res.resume(); reject(new Error('HTTP ' + res.statusCode + ' from ' + url)); return; }
+      const out = fs.createWriteStream(dest);
+      const hash = crypto.createHash('sha256');
+      res.on('data', (c) => hash.update(c));
+      res.pipe(out);
+      out.on('finish', () => out.close(() => resolve(hash.digest('hex'))));
+      out.on('error', reject);
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(new Error('timed out downloading ' + url)));
+    req.on('error', reject);
+  });
+}
+
+async function applyUpdate(entry) {
+  const url = String(entry.url || '');
+  const want = String(entry.sha256 || '').toLowerCase();
+  const name = String(entry.file || path.basename(url) || (SLUG + '-update'));
+  if (!/^https:\/\//.test(url)) throw new Error('the feed row names no https url to download');
+  if (!/^[0-9a-f]{64}$/.test(want)) throw new Error('the feed row carries no sha256, so the bytes could not be checked - nothing was installed');
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), SLUG + '-update-'));
+  const dest = path.join(dir, name);
+  console.log('[update] downloading ' + url);
+  const got = await downloadTo(url, dest, 0);
+  if (got !== want) {
+    try { fs.unlinkSync(dest); } catch (e) {}
+    throw new Error('the downloaded bytes are not the bytes the feed named (got ' + got + ', expected ' + want + '). Nothing was installed.');
+  }
+  console.log('[update] sha256 matches ' + want);
+  if (process.platform === 'win32') {
+    // /S is the silent install every NSIS build here supports, and the assisted and one-click
+    // templates both land in the same per-user directory.
+    await new Promise((resolve, reject) => {
+      const p = spawn(dest, ['/S'], { detached: false, stdio: 'ignore' });
+      p.on('error', reject);
+      p.on('exit', (code) => (code === 0 ? resolve() : reject(new Error('the installer exited ' + code))));
+    });
+    console.log('[update] installed; relaunching');
+    app.relaunch();
+    app.exit(0);
+    return;
+  }
+  // macOS and Linux packages are not silent-installable the same way, so the verified file is opened
+  // for the person instead of being run under them - the hash check still happened.
+  await shell.openPath(dest);
+}
+
 const DISMISSED_FILE = path.join(app.getPath('userData'), 'update-dismissed.json');
 function dismissedVersion() {
   try { return JSON.parse(fs.readFileSync(DISMISSED_FILE, 'utf8')).version || ''; } catch (e) { return ''; }
@@ -364,15 +431,25 @@ async function checkForUpdate(opts) {
   const url = String(entry.url || '');
   const r = await dialog.showMessageBox(win, {
     type: 'info',
-    buttons: ['Download', 'Later'],
+    buttons: ['Update now', 'Later'],
     defaultId: 0,
     cancelId: 1,
     noLink: true,
     message: PRODUCT + ' ' + entry.version + ' is ready. You are on ' + current + '.',
-    detail: (entry.notes ? entry.notes + '\n\n' : '') + 'Nothing changes until you install it. Download opens the release in your browser.'
+    detail: (entry.notes ? entry.notes + '\n\n' : '') + 'Nothing changes until you press Update now. It downloads the update, checks it against the hash the feed publishes, installs it and reopens ' + PRODUCT + ' on the new version.'
   });
-  if (r.response === 0 && /^https:\/\//.test(url)) shell.openExternal(url);
-  else if (r.response === 1) rememberDismissed(String(entry.version));
+  if (r.response === 0) {
+    try {
+      await applyUpdate(entry);
+    } catch (e) {
+      console.log('[update] failed: ' + e.message);
+      await dialog.showMessageBox(win, {
+        type: 'error', buttons: ['OK'], noLink: true,
+        message: PRODUCT + ' could not update itself.',
+        detail: e.message + '\n\nYour ' + current + ' install is untouched. The release is at ' + url
+      });
+    }
+  } else if (r.response === 1) rememberDismissed(String(entry.version));
 }
 
 const lock = app.requestSingleInstanceLock();
