@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Fail when a gate in the hygiene workflow can go red without saying why.
+
+11 December: main went red on four jobs and one of them, lint-defaulted-inputs, printed its findings and
+its remedy and then exited 1 with no line that started FAIL. The person reading the run scans for the
+word; a job whose only red text is "Process completed with exit code 1" is the same defect as a check
+that cannot print why it failed, one level down from the thing it was checking.
+
+The rule, narrow on purpose: a literal red exit - `return 1`, `sys.exit(1)`, `raise SystemExit(1)`, or
+`process.exit(1)` in a gate the workflow runs - must be preceded by a line that prints FAIL, in the same
+function for Python and within fifteen lines above for JavaScript. A gate that funnels its red through a
+helper (`return fail('...')`) is not a finding: the helper is where the FAIL line lives, and changing
+correct code to please a check is the mistake this repo has made twice.
+
+Blind spots, written down so that silence from this lint means something:
+
+- The Python rule reads the syntax tree, so it knows which function a red exit is in. The JavaScript rule
+  is a line window and does not: a FAIL printed in a different function above the exit would satisfy it.
+- A red exit through a helper, a variable, or an exit code other than 1 is not looked at. Exit 3 is the
+  fleet's could-not-run and prints COULD-NOT-RUN or NOT MEASURED; this lint does not police those words.
+- The set it checks is the set the workflow names. A gate that runs from somewhere else is not covered.
+
+Usage:
+  python3 tools/ci/lint-red-says-why.py             # check the hygiene workflow's gates
+  python3 tools/ci/lint-red-says-why.py --self-test # prove the check still catches a planted case
+"""
+import ast
+import os
+import re
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+WORKFLOW = os.path.join(ROOT, '.github/workflows/workflow-hygiene.yml')
+JS_WINDOW = 15
+
+PY_REF = re.compile(r'\bpython3\s+(tools/ci/[A-Za-z0-9_.-]+\.py)')
+JS_REF = re.compile(r'\bnode\s+((?:tools|tests)/[A-Za-z0-9_./-]+\.(?:mjs|js))')
+
+
+def gates():
+    """The gate scripts this workflow runs, in the order the workflow names them."""
+    try:
+        text = open(WORKFLOW, encoding='utf-8').read()
+    except OSError:
+        return None
+    seen = []
+    for m in PY_REF.finditer(text):
+        seen.append(m.group(1))
+    for m in JS_REF.finditer(text):
+        seen.append(m.group(1))
+    out = []
+    for rel in seen:
+        if rel not in out:
+            out.append(rel)
+    return out
+
+
+def _const_text(node):
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        return ''.join(v.value for v in node.values
+                       if isinstance(v, ast.Constant) and isinstance(v.value, str))
+    if isinstance(node, ast.BinOp):
+        return _const_text(node.left) + _const_text(node.right)
+    return ''
+
+
+def _is_fail_print(node):
+    if not isinstance(node, ast.Call):
+        return False
+    f = node.func
+    name = getattr(f, 'id', None) or getattr(f, 'attr', None)
+    if name not in ('print', 'write', 'warn', 'error', 'notice'):
+        return False
+    return any('FAIL' in _const_text(a) for a in node.args)
+
+
+def _is_literal_one(node):
+    return isinstance(node, ast.Constant) and node.value == 1 and not isinstance(node.value, bool)
+
+
+def _red_exit(node):
+    """True when this statement is a literal exit 1."""
+    if isinstance(node, ast.Return) and node.value is not None and _is_literal_one(node.value):
+        return True
+    if isinstance(node, ast.Raise) and node.exc is not None:
+        exc = node.exc
+        if isinstance(exc, ast.Call) and getattr(exc.func, 'id', None) == 'SystemExit' \
+                and len(exc.args) == 1 and _is_literal_one(exc.args[0]):
+            return True
+    if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+        call = node.value
+        f = call.func
+        if getattr(f, 'attr', None) == 'exit' and getattr(f.value, 'id', None) == 'sys' \
+                and len(call.args) == 1 and _is_literal_one(call.args[0]):
+            return True
+    return False
+
+
+def python_findings(path, rel=None):
+    rel = rel or path
+    try:
+        tree = ast.parse(open(path, encoding='utf-8').read())
+    except (OSError, SyntaxError) as e:
+        return [(rel, 0, 'could not be parsed: %s' % e)]
+    funcs = [(None, 0)]
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            funcs.append((node, node.lineno))
+    fails = sorted(n.lineno for n in ast.walk(tree) if _is_fail_print(n))
+    out = []
+    for node in ast.walk(tree):
+        if not _red_exit(node):
+            continue
+        line = node.lineno
+        owner, start = None, 0
+        for f, lo in funcs:
+            if f is None:
+                continue
+            if lo <= line <= getattr(f, 'end_lineno', line) and lo >= start:
+                owner, start = f, lo
+        if not any(start < fl < line for fl in fails):
+            where = ('%s()' % owner.name) if owner is not None else 'the module body'
+            out.append((rel, line, 'exits 1 in %s with no FAIL line above it, so the red job says only '
+                                   '"exit code 1"' % where))
+    return out
+
+
+def js_findings(path, rel=None):
+    rel = rel or path
+    try:
+        lines = open(path, encoding='utf-8', errors='replace').read().splitlines()
+    except OSError:
+        return []
+    out = []
+    for i, line in enumerate(lines, 1):
+        if 'process.exit(1)' not in line and 'exitCode = 1' not in line:
+            continue
+        if line.lstrip().startswith('//'):
+            continue
+        window = '\n'.join(lines[max(0, i - 1 - JS_WINDOW):i - 1])
+        if 'FAIL' not in window:
+            out.append((rel, i, 'exits 1 with no FAIL line in the %d lines above it' % JS_WINDOW))
+    return out
+
+
+def scan(rels):
+    out = []
+    for rel in rels:
+        path = os.path.join(ROOT, rel)
+        if not os.path.exists(path):
+            out.append((rel, 0, 'is named by the workflow and does not exist'))
+            continue
+        if rel.endswith('.py'):
+            out.extend(python_findings(path, rel))
+        else:
+            out.extend(js_findings(path, rel))
+    return out
+
+
+def self_test():
+    tmp = tempfile.mkdtemp()
+    cases = {
+        'silent.py': ('def main():\n    print("check: 2 finding(s)")\n    return 1\n', True),
+        'says_why.py': ('def main():\n    print("FAIL: 2 finding(s) in 1 file")\n    return 1\n', False),
+        'through_helper.py': ('def main():\n    return fail("2 findings")\n', False),
+        'other_function.py': ('def show():\n    print("FAIL: elsewhere")\n\ndef main():\n    return 1\n', True),
+        'silent.mjs': ('console.log("n: 1");\nprocess.exit(1);\n', True),
+        'says_why.mjs': ('console.log("FAIL: n is 1");\nprocess.exit(1);\n', False),
+    }
+    ok = True
+    for name, (body, want) in cases.items():
+        p = os.path.join(tmp, name)
+        open(p, 'w').write(body)
+        got = bool(python_findings(p, name) if name.endswith('.py') else js_findings(p, name))
+        if got != want:
+            print('SELF-TEST FAIL: %s was %s and should have been %s'
+                  % (name, 'flagged' if got else 'left alone', 'flagged' if want else 'left alone'))
+            ok = False
+    if ok:
+        print('SELF-TEST PASS: a silent red exit is flagged in Python and JavaScript, a FAIL line above '
+              'it is left alone, a red through a helper is left alone, and a FAIL in another function '
+              'does not excuse one')
+    return 0 if ok else 1
+
+
+def main(argv):
+    if '--self-test' in argv:
+        return self_test()
+    rels = gates()
+    if rels is None:
+        print('REFUSED: %s could not be read, so the set of gates is unknown'
+              % os.path.relpath(WORKFLOW, ROOT))
+        return 3
+    if not rels:
+        print('REFUSED: the workflow names no gate script, so this check would report on nothing')
+        return 3
+    bad = scan(rels)
+    if bad:
+        for rel, line, why in bad:
+            print('  %s:%d  %s' % (rel, line, why))
+        print('\nFAIL: %d red exit(s) in %d gate(s) would go red without saying why in a line a person '
+              'can act on.' % (len(bad), len(rels)))
+        print('      Print the objection on a line starting with FAIL before the exit, and keep the exit '
+              'in the same function as the print.')
+        return 1
+    print('red-says-why: %d gate(s) read, every literal red exit is preceded by a FAIL line' % len(rels))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

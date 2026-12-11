@@ -801,3 +801,35 @@ jobs:
         run: python3 tools/ci/lint-shared-gate-scripts.py --self-test
       - name: No copy of a shared gate script, and every absent-tool branch exits 3
         run: python3 tools/ci/lint-shared-gate-scripts.py
+
+  red-says-why:
+    name: A red gate says why in a line a person can act on
+    # 11 December: main went red on four jobs in a row, and one of them - lint-defaulted-inputs - printed
+    # its findings, printed its remedy, and exited 1 without a single line that started FAIL. The reader
+    # of a red job scans for the word; "Process completed with exit code 1" is the same defect as a check
+    # that cannot print why it failed, one level down from the thing that check was measuring.
+    #
+    # The rule is narrow: a literal red exit in a gate this workflow runs - `return 1`, `sys.exit(1)`,
+    # `raise SystemExit(1)`, `process.exit(1)` - must be preceded by a line that prints FAIL, in the same
+    # function for Python and within fifteen lines above for JavaScript. Six gates were red-capable and
+    # silent when this landed; each got its FAIL line in the same change. A red that goes through a
+    # helper (`return fail('...')`) is left alone: the helper is where the FAIL line lives.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The check still catches a silent red exit, and still leaves a FAIL line above one alone
+        run: python3 tools/ci/lint-red-says-why.py --self-test
+      - name: Every gate this workflow runs prints FAIL before it exits 1
+        run: python3 tools/ci/lint-red-says-why.py

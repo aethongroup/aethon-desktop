@@ -163,6 +163,7 @@ def main():
             print('%s: job %s step %d "%s" runs %s with no actions/checkout before it'
                   % (os.path.relpath(f, ROOT), job, idx, name[:60], path_ref))
     if found:
+        print('FAIL: %d step(s) run a repository file in a job that never checked the repository out.' % found)
         print('\ncheckout: %d step(s) run a repository file in a job that never checked the repository '
               'out. The runner\'s workspace is empty, so the file is not there and the shell says '
               '"No such file or directory".' % found)

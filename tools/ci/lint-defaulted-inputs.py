@@ -636,6 +636,9 @@ def judge(hits, frozen, walked):
               '%d hit(s) matched by them.'
               % (len(fresh), len(stale), 'y' if len(stale) == 1 else 'ies',
                  len(frozen), 'y' if len(frozen) == 1 else 'ies', len(hits) - len(fresh)))
+        print('FAIL: %d fallback(s) turn a missing input into a plausible value, and %d frozen entr%s no '
+              'longer match anything - each line above names the file, the line and the variable.'
+              % (len(fresh), len(stale), 'y' if len(stale) == 1 else 'ies'))
         print('Either stop and say the input is missing, or write "%s <reason>" above the line.'
               % MARKER)
         return 1

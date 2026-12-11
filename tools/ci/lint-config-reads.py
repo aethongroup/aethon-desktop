@@ -96,6 +96,7 @@ def report(hits, read):
         print("    read it, or stop and say which file could not be read - a default is a number this")
         print("    check did not measure")
     if hits:
+        print(f"FAIL: {len(hits)} config file(s) are defaulted behind an existence check instead of read")
         print(f"config-reads: {len(hits)} config file(s) defaulted instead of read")
         return 1
     print(f"config-reads: {read} checker file(s) read, no config file is defaulted behind an existence check")

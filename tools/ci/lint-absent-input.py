@@ -171,6 +171,8 @@ def report(hits, stream=sys.stdout):
     for rel, line, var, why in hits:
         print('%s:%d: %s is guarded, %s' % (rel, line, var, why), file=stream)
     if hits:
+        print('FAIL: %d check(s) can be skipped by an input that never arrived, and the run then exits 0.'
+              % len(hits))
         print('\nabsent-input: %d check(s) can be skipped by an input that never arrived, and the run '
               'then exits 0' % len(hits))
         print('Say it did not run and exit 3, which is what the fleet already means by NOT MEASURED:')

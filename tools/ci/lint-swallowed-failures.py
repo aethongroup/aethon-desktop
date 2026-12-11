@@ -369,6 +369,7 @@ def main(argv):
         for s in sorted(stale)[:10]:
             print('    ' + s)
     if new:
+        print(f'FAIL: {len(new)} swallowed failure(s) reach a verdict with no written reason above the line.')
         print('Either write "# no-fail: <reason>" above the line saying why the failure may be ignored, '
               'or stop swallowing it. The frozen list may only shrink, never grow.')
         return 1

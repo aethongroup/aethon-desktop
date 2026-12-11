@@ -196,6 +196,7 @@ def main():
                   'with status 0.')
             bad += 1
     if bad:
+        print('FAIL: %d piped assignment(s) would kill the run on the empty case.' % bad)
         print('pipefail-empty: %d assignment(s) would kill the run on the empty case' % bad)
         return 1
     print('pipefail-empty: no piped assignment dies on the empty case')
