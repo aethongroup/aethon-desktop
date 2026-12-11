@@ -64,6 +64,32 @@ jobs:
     runs-on: ${{ inputs.image || 'windows-2022' }}
     timeout-minutes: 180
     steps:
+      # This job read each installed version with tools/release/read-asar-version.mjs and never checked the
+      # repo out, so the reader was never in the workspace: every asar-packed install had no version at all,
+      # and the only two products that actually installed at the Arabic path were demoted to
+      # COULD-NOT-MEASURE for the missing reader rather than measured (run 48743966006, lucid and prism).
+      # The reader imports nothing but node:fs, so its own directory is the whole checkout this run needs.
+      - name: Check out the version reader this run reads installs with
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/release
+      - name: The reader is here, and it answers like a reader
+        shell: pwsh
+        run: |
+          $reader = Join-Path $env:GITHUB_WORKSPACE 'tools/release/read-asar-version.mjs'
+          if (-not (Test-Path $reader)) {
+            Write-Host ("##[error] the version reader is not in the workspace at " + $reader + " - every asar-packed install would be unread, so this run stops before it installs anything")
+            exit 3
+          }
+          # Called with no path on purpose: a reader must answer 3 and say it needs one. One that exits 0
+          # here, or that cannot load at all, is not a reader and must not stand in for one - the run would
+          # then report versions it never read.
+          $out = (& node $reader 2>&1 | Out-String).Trim()
+          if ($LASTEXITCODE -ne 3) {
+            Write-Host ("##[error] read-asar-version did not answer 3 when given no path (exit " + $LASTEXITCODE + "): " + $out)
+            exit 3
+          }
+          Write-Host ("reader present and answering: " + $out)
       - name: Which image this is measuring on
         shell: pwsh
         run: |
