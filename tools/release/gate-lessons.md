@@ -942,3 +942,20 @@ thing: it refused instead of writing a record it could not check.
 The rule: prefer checks whose evidence is the artifact itself. A guard that fetches the APK and the
 served build.json cannot be starved by an API budget, which is why the newest checks read bytes rather
 than ask the API for a count.
+
+## 11 Dec 2026 - "could not read the published releases" is two different failures
+
+Two things make a gate say it could not read the releases, and they need different fixes. One is the
+installation's API quota being spent: `x-ratelimit-remaining=0`, a reset time, and exit 3 - wait, then
+run it again. The other is the token in the environment not reaching the script at all: the gate is
+running with a token that cannot see the repository it is asking about, so it reads a 404 or an empty
+list and describes it as a refusal.
+
+`check-built-not-served` and `assert-feed-newest` read releases across `aethongroup` repositories, and a
+repository-scoped `GITHUB_TOKEN` cannot see them. The datumhq job exports
+`GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}` for exactly that reason. Before treating a refusal as a
+budget, read the header it printed: a 403 with a reset time is the quota, and a 404 or a short list is
+the token.
+
+The rule: a refusal owes the evidence that names which of the two it is. An exit 3 that says "the quota"
+when the token was the problem sends the next person to wait for a reset that fixes nothing.
