@@ -1142,6 +1142,34 @@ public class MainActivity extends Activity {
                 }
             }, 4000);
         }
+        final boolean navProbe = intent.getBooleanExtra("almahdy_navprobe", false);
+        if (navProbe) {
+            // The control: does a synthetic tap reach this WebView at all? It asks the same question
+            // the camera asks, on a control that is known to work, before anything else is judged.
+            // Run 48791917049 proved the camera button sits exactly at the tap point and still logged
+            // no click, so the remaining candidate is that no synthetic tap arrives - and that is a
+            // fact about this box, not about the app.
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    int[] loc = new int[2];
+                    try { web.getLocationOnScreen(loc); } catch (Throwable ignored) {}
+                    Log.i(TAG, "probe=weborigin x=" + loc[0] + " y=" + loc[1]);
+                    web.evaluateJavascript(
+                            "(function(){try{"
+                          + "document.addEventListener('click',function(e){try{var t=e.target||{};"
+                          + "AlmahdyProbe.report('click tag='+(t.tagName||'?')+' cls='+(t.className||'')"
+                          + "+' text='+((t.textContent||'').trim().slice(0,40)));}catch(x){}},true);"
+                          + "var b=document.querySelector('#nav button');"
+                          + "if(!b){AlmahdyProbe.report('navbtn=none');return 'none';}"
+                          + "var r=b.getBoundingClientRect(),d=window.devicePixelRatio||1;"
+                          + "AlmahdyProbe.report('navbtn=x='+Math.round((r.left+r.width/2)*d)"
+                          + "+' y='+Math.round((r.top+r.height/2)*d)+' text='+(b.textContent||'').trim());"
+                          + "return 'ok';}catch(e){AlmahdyProbe.report('navbtn=err '+e);return 'err';}})()",
+                            null);
+                }
+            }, 4000);
+        }
         final boolean hitProbe = intent.getBooleanExtra("almahdy_hit_probe", false);
         if (hitProbe) {
             // What is actually at the point the gate is about to tap. Two failures look identical

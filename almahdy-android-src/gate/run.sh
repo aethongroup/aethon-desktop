@@ -2375,6 +2375,35 @@ adb push "$(dirname "$0")/paper-photo.jpg" /sdcard/Pictures/paper.jpg >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/paper.jpg >/dev/null 2>&1 || true
 adb shell ls -l /sdcard/Pictures/paper.jpg || true
 
+echo "--- control: does a synthetic tap reach this WebView at all"
+# Before anything is judged about the camera, the same question is asked of a control that is known
+# to work. Run 48791917049 proved the camera button sits exactly at the tap point (the page's own hit
+# test named it) and still logged no click, so the last candidate is that no synthetic tap arrives in
+# this WebView at all - and that is a fact about this box, not about the app. A nav button answers it.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" --ez almahdy_navprobe true >/dev/null 2>&1 || true
+sleep 9
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-nav-log.txt 2>/dev/null || true
+NX=$(grep -o 'probe=navbtn=x=[0-9]*' /tmp/almahdy-nav-log.txt | tail -1 | cut -d= -f3 || true)
+NY=$(grep -o 'probe=navbtn=x=[0-9]* y=[0-9]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.* y=//' || true)
+NOX=$(grep -o 'probe=weborigin x=[0-9-]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.*x=//' || true)
+NOY=$(grep -o 'probe=weborigin x=[0-9-]* y=[0-9-]*' /tmp/almahdy-nav-log.txt | tail -1 | sed 's/.* y=//' || true)
+echo "control button at ${NX:-?},${NY:-?} in a WebView starting at ${NOX:-0},${NOY:-0}"
+if [ -n "${NX:-}" ] && [ -n "${NY:-}" ]; then
+  adb shell input tap $(( NX + ${NOX:-0} )) $(( NY + ${NOY:-0} ))
+  sleep 5
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-nav-log2.txt 2>/dev/null || true
+  if grep -q "probe=click tag=" /tmp/almahdy-nav-log2.txt; then
+    row PASS "$(inp "control tap log:read")" "a synthetic tap reaches the page: tapping the nav button logged $(grep -o 'probe=click tag=.*' /tmp/almahdy-nav-log2.txt | tail -1)"
+  else
+    row COULD-NOT-MEASURE "$(inp "control tap log:read")" "a synthetic tap on a known-good nav button logged no click either, so no tap reaches this WebView and every camera row that depends on a tap is a fact about this box, not about the app. Nothing about the camera's tap is judged in this run."
+    echo "CONTROL TAP FAILED: taps are not reaching the page in this environment; the camera rows below are not evidence about the app."
+  fi
+else
+  row COULD-NOT-MEASURE "$(inp "control tap log:read")" "the page reported no nav button to tap, so whether a synthetic tap reaches this WebView was not measured"
+fi
 echo "--- camera intent proof"
 focus_note "before the camera proof"
 CAM=$(adb shell cmd package resolve-activity --brief -a android.media.action.IMAGE_CAPTURE 2>/dev/null | tail -1 | tr -d '\r')
