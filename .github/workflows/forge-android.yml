@@ -180,46 +180,61 @@ jobs:
           fi
           echo "PASS: $TAG does not exist yet, so this run is building something it can publish"
 
-      - name: Build the page the site serves, never a copy of it
+      - name: Build the page from the payload, never from whatever the site is serving right now
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          # The APK used to bundle forge-desk-src/app, a copy in this repo, and a
-          # copy has no expiry: 1.0.9 shipped a page that still carried the
-          # notifaccess device-access row after the live site had dropped it.
-          # So the page is fetched now, and a failed fetch fails the build instead
-          # of falling back to the copy.
-          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
-          rm -rf "$RUNNER_TEMP/forge-src" && cp -r forge-desk-src/app "$RUNNER_TEMP/forge-src"
-          CODE=$(curl -sSL -A "$UA" -o "$RUNNER_TEMP/forge-src/index.html" -w '%{http_code}' https://aethonforge.pages.dev/) || CODE=000
-          test "$CODE" = "200" || { echo "FAIL: the live page answered $CODE; refusing to package a copy"; exit 1; }
-          test -s "$RUNNER_TEMP/forge-src/index.html" || { echo "FAIL: the live page was empty"; exit 1; }
-          head -c 64 "$RUNNER_TEMP/forge-src/index.html" | grep -qi '<!doctype html\|<html' || { echo "FAIL: the live page is not HTML"; exit 1; }
+          # Provenance, and the guard this workflow's header has been claiming all along.
+          #
+          # This step used to fetch https://aethonforge.pages.dev/ live, so two APKs carrying the same
+          # version could hold different pages: the bytes were whatever the site served at build time and
+          # nothing recorded which. The page now comes from FORGE's newest payload release - a pinned,
+          # hashed web tree cut from a site build - and the release notes carry the payload tag and the
+          # asset's sha256, so an APK can be traced to the exact bytes it carries.
+          #
+          # The header of this file described a guard that refused a payload that is not the newest one for
+          # its product. It was not in the file. It is here now, and it checks the two things that make it
+          # true: the payload is the newest FORGE has, and it was cut from the site build the site serves
+          # now - a payload older than the site would ship a page that has already moved on.
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 300 --json tagName,publishedAt,isDraft \
+                  -q '[.[] | select(.isDraft|not) | select(.tagName|startswith("forge-payload-"))] | sort_by(.publishedAt) | last | .tagName')
+          test -n "$TAG" || { echo "FAIL: no forge-payload- release exists, so there is no pinned page to build from"; exit 1; }
+          echo "newest payload: $TAG"
+          mkdir -p "$RUNNER_TEMP/payload"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern payload.json --dir "$RUNNER_TEMP/payload" --clobber
+          PJ="$RUNNER_TEMP/payload/payload.json"
+          PV=$(jq -r .version "$PJ"); PB=$(jq -r .web_build "$PJ"); PS=$(jq -r .site_build_at_pack "$PJ")
+          ASSET=$(jq -r '.assets.web.name' "$PJ"); WANT_SHA=$(jq -r '.assets.web.sha256' "$PJ")
+          echo "payload $TAG: version $PV, web build $PB, packed from site build $PS"
+          test "$PV" = "$VERSION" || { echo "FAIL: the payload is version $PV and this APK is $VERSION. Cut a payload at $VERSION, then build the APK."; exit 1; }
+          LIVE=$(curl -sSL -A 'Mozilla/5.0' https://aethonforge.pages.dev/sw.js | grep -o 'const C="[^"]*"' | head -1 | sed 's/.*"\(.*\)"/\1/')
+          test -n "$LIVE" || { echo "FAIL: the site did not answer sw.js, so whether this payload is current cannot be checked"; exit 1; }
+          test "$PS" = "$LIVE" || { echo "FAIL: the payload was packed from site build $PS and the site now serves $LIVE. Cut a payload from the live build, then build the APK."; exit 1; }
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir "$RUNNER_TEMP/payload" --clobber
+          GOT_SHA=$(sha256sum "$RUNNER_TEMP/payload/$ASSET" | cut -d' ' -f1)
+          test "$GOT_SHA" = "$WANT_SHA" || { echo "FAIL: $ASSET hashes to $GOT_SHA and the payload record says $WANT_SHA, so these are not the bytes that were packed"; exit 1; }
+          echo "web asset verified: $ASSET sha256 $GOT_SHA"
+          rm -rf "$RUNNER_TEMP/forge-src" && mkdir -p "$RUNNER_TEMP/forge-src"
+          tar xzf "$RUNNER_TEMP/payload/$ASSET" -C "$RUNNER_TEMP/forge-src"
+          test -s "$RUNNER_TEMP/forge-src/index.html" || { echo "FAIL: the payload carries no index.html"; exit 1; }
           PAGE_SHA=$(sha256sum "$RUNNER_TEMP/forge-src/index.html" | cut -d' ' -f1)
-          echo "live page: $(stat -c%s "$RUNNER_TEMP/forge-src/index.html") bytes sha256 $PAGE_SHA"
-          echo "PAGE_SHA=$PAGE_SHA" >> "$GITHUB_ENV"
-          # The build id the site reports at the moment this page was fetched. It goes into the release
-          # notes so a person holding the APK can tell which page it carries without unpacking it, and
-          # an unreadable version.json fails here rather than letting the notes say nothing.
-          PAGE_BUILD=$(curl -sSL -A "$UA" https://aethonforge.pages.dev/version.json | python3 -c 'import json,sys; print(json.load(sys.stdin).get("build",""))' 2>/dev/null || true)
-          if [ -z "$PAGE_BUILD" ]; then
-            echo "FAIL: the site did not answer version.json with a build id, so the release notes cannot say which page this APK carries"; exit 1
-          fi
-          echo "the site reports build $PAGE_BUILD"
-          echo "PAGE_BUILD=$PAGE_BUILD" >> "$GITHUB_ENV"
-          echo "repo copy was: $(sha256sum forge-desk-src/app/index.html | cut -d' ' -f1) (kept only for its sibling files)"
-          # A page may only ask for what the manifest can grant. The four below are
-          # the sensitive set Play Protect blocks a browser install over; FORGE
-          # declares none of them, so the page must not offer them either.
+          echo "page from the payload: $(stat -c%s "$RUNNER_TEMP/forge-src/index.html") bytes, index.html sha256 $PAGE_SHA"
+          {
+            echo "PAGE_SHA=$PAGE_SHA"; echo "PAGE_BUILD=$PB"
+            echo "PAYLOAD_TAG=$TAG"; echo "PAYLOAD_SHA=$GOT_SHA"
+          } >> "$GITHUB_ENV"
+          # A page may only ask for what the manifest can grant. The four below are the sensitive set Play
+          # Protect blocks a browser install over; FORGE declares none of them, so the page must not offer
+          # them either. This is now a check on the payload, which is the bytes that reach the device.
           for pat in notifaccess NOTIFICATION_LISTENER settings/notification BIND_ACCESSIBILITY; do
             if grep -q "$pat" "$RUNNER_TEMP/forge-src/index.html"; then
               echo "FAIL: the page asks for $pat but the manifest declares nothing that could grant it"; exit 1
             fi
           done
-          # Every relative file the page names is fetched from the site too, so a
-          # sibling added after the repo copy was taken cannot leave a hole. The
-          # files the page loads at runtime (i18n/*.json) are not named in the
-          # markup, so those still come from the copy and are checked below.
+          # Every relative file the page names must be in the payload. It used to be fetched from the site
+          # one by one; in a payload a missing sibling means the pack was cut from an incomplete tree.
           python3 - "$RUNNER_TEMP/forge-src/index.html" > "$RUNNER_TEMP/refs.txt" <<'PY2'
           import re, sys
           html = open(sys.argv[1], encoding='utf-8', errors='replace').read()
@@ -232,18 +247,14 @@ jobs:
               print(u)
           PY2
           echo "the page names $(wc -l < "$RUNNER_TEMP/refs.txt") local files"
+          missing=""
           while read -r rel; do
             [ -z "$rel" ] && continue
-            mkdir -p "$RUNNER_TEMP/forge-src/$(dirname "$rel")"
-            CODE=$(curl -sSL -A "$UA" -o "$RUNNER_TEMP/forge-src/$rel" -w '%{http_code}' "https://aethonforge.pages.dev/$rel") || CODE=000
-            test "$CODE" = "200" || { echo "FAIL: the page names $rel but the site answered $CODE"; exit 1; }
+            test -f "$RUNNER_TEMP/forge-src/$rel" || missing="$missing $rel"
           done < "$RUNNER_TEMP/refs.txt"
-          test -d "$RUNNER_TEMP/forge-src/icons" || { echo "FAIL: no icons/ in the bundle"; exit 1; }
-          # The repo copy has no i18n/ at all, and a copy has no expiry either:
-          # a pack that is not in the bundle is a language that silently stays
-          # English on the device. So the packs are fetched from the same site
-          # the page came from, and how many there must be is read off the
-          # page's own language list instead of assumed.
+          test -z "$missing" || { echo "FAIL: the page names files the payload does not carry:$missing"; exit 1; }
+          # How many packs there must be is read off the page's own language list, not assumed, and the
+          # Arabic pack must carry exactly as many keys as the English one.
           python3 - "$RUNNER_TEMP/forge-src/index.html" > "$RUNNER_TEMP/langs.txt" <<'PY3'
           import re, sys
           html = open(sys.argv[1], encoding='utf-8', errors='replace').read()
@@ -256,24 +267,23 @@ jobs:
           want=$(wc -l < "$RUNNER_TEMP/langs.txt")
           echo "the page offers $want languages"
           test "$want" -ge 98 || { echo "FAIL: the page offers $want languages; the product ships 98"; exit 1; }
-          mkdir -p "$RUNNER_TEMP/forge-src/i18n"
           short=""
           while read -r c; do
             [ -z "$c" ] && continue
-            CODE=$(curl -sSL -A "$UA" -o "$RUNNER_TEMP/forge-src/i18n/$c.json" -w '%{http_code}' "https://aethonforge.pages.dev/i18n/$c.json") || CODE=000
-            test "$CODE" = "200" || { echo "FAIL: i18n/$c.json answered $CODE"; short="$short $c"; continue; }
-            keys=$(python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1],encoding="utf-8"))))' "$RUNNER_TEMP/forge-src/i18n/$c.json" 2>/dev/null) || keys=0
+            f="$RUNNER_TEMP/forge-src/i18n/$c.json"
+            if [ ! -f "$f" ]; then short="$short $c"; continue; fi
+            keys=$(python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1],encoding="utf-8"))))' "$f" 2>/dev/null) || keys=0
             [ "${keys:-0}" -gt 0 ] || { echo "FAIL: i18n/$c.json carries no keys"; short="$short $c"; }
           done < "$RUNNER_TEMP/langs.txt"
-          test -z "$short" || { echo "FAIL: packs the page needs and the bundle lacks:$short"; exit 1; }
-          got=$(ls "$RUNNER_TEMP/forge-src/i18n" | wc -l)
-          echo "packs in the bundle: $got of $want"
-          test "$got" -eq "$want" || { echo "FAIL: $got packs in the bundle, the page offers $want"; exit 1; }
+          test -z "$short" || { echo "FAIL: packs the page needs and the payload lacks:$short"; exit 1; }
+          got=$(ls "$RUNNER_TEMP/forge-src/i18n"/*.json 2>/dev/null | wc -l)
+          echo "packs in the payload: $got of $want"
+          test "$got" -eq "$want" || { echo "FAIL: $got packs in the payload, the page offers $want"; exit 1; }
           EN=$(python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1],encoding="utf-8"))))' "$RUNNER_TEMP/forge-src/i18n/en.json")
           AR=$(python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1],encoding="utf-8"))))' "$RUNNER_TEMP/forge-src/i18n/ar.json")
           echo "en pack keys: $EN   ar pack keys: $AR"
           test "$AR" -eq "$EN" || { echo "FAIL: the Arabic pack carries $AR keys against the English pack's $EN"; exit 1; }
-          echo "page: the bytes the site serves, no listener row, every sibling present, every pack from the site"
+          echo "page: the payload's own bytes, no listener row, every sibling present, every pack present"
 
       - name: Build the signed APK
         id: build
@@ -489,7 +499,7 @@ jobs:
           python3 tools/release/apk-signing-audit.py --require-installable "$APK"
           gh release create "$TAG" "$APK" "$APK.sha256" \
             --title "FORGE Android $VERSION" \
-            --notes "FORGE on Android $VERSION (versionCode $VCODE). Page: $PAGE_BUILD, index.html sha256 $PAGE_SHA, fetched from the live site when this APK was built. Built from $(git rev-parse --short HEAD). Permissions: the web app's six. Signed by the same key as 1.0.8."
+            --notes "FORGE on Android $VERSION (versionCode $VCODE). Page: $PAGE_BUILD from payload $PAYLOAD_TAG (web asset sha256 $PAYLOAD_SHA, index.html sha256 $PAGE_SHA). Built from $(git rev-parse --short HEAD). Permissions: the web app's six. Signed by the same key as 1.0.8."
           gh release view "$TAG" --json assets -q '.assets[] | "\(.name) \(.size) \(.digest // "")"'
 
 
