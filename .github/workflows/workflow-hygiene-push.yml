@@ -70,3 +70,11 @@ jobs:
         # name onto the jobs: line in 41 PRISM files and those lanes were dead until another lane's check found
         # them, because this lint ran only in the full sweep, which was minutes behind the push.
         run: python3 tools/ci/lint-workflow-shape.py
+      - name: The fixture-coverage check still catches a rule added without a fixture
+        run: python3 tools/ci/lint-fixture-coverage.py --self-test
+      - name: No gate gained a rule without a fixture that must fail it
+        # Green on today's tree and red only on a rule added without a case, so it cannot be noisy - that is
+        # the one shape worth blocking a push for. It prints the count of gate files with no self-test at all
+        # on every run: 121 today. That number is the debt, and a number printed on every push is a number
+        # somebody eventually lowers; a number in a file nobody opens is not.
+        run: python3 tools/ci/lint-fixture-coverage.py
