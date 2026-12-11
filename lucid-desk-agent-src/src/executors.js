@@ -71,6 +71,14 @@ async function run(step, deps, ctx) {
             const ocr2 = await deps.win.screen.ocr(cap.path, 'ar');
             if (ocr2 && ocr2.ok) {
               const text2 = (ocr2.lines || []).map((l) => l.text).join(' ');
+              // The pack is there and the engine still read nothing: that is a read that did not happen,
+              // and the sentence must not say otherwise. The reason travels with it so the row can tell
+              // "read and empty" from "read and found text".
+              if (!text2) {
+                return ok('أضفت قارئ العربية، بس مفيش كلام اتقرأ من الشاشة (' + ((ocr2 && ocr2.reason) || 'no_text_found') + ')', {
+                  path: cap.path, elements: [], installed_ocr: true, engine_lang: ins.engine_lang || '', text: '', read_text: '', ocr_reason: (ocr2 && ocr2.reason) || 'no_text_found'
+                });
+              }
               return ok('أضفت قارئ العربية وقرأت الشاشة' + (text2 ? ' - ' + text2.slice(0, 160) : ''), {
                 path: cap.path,
                 elements: [],
@@ -98,10 +106,25 @@ async function run(step, deps, ctx) {
           ocr_hint_ar: 'تتسطّب من PowerShell كمسؤول: Add-WindowsCapability -Online -Name Language.OCR~~~ar-SA~0.0.1.0'
         });
       }
-      return ok('قرأت الشاشة' + (text ? ' - ' + text.slice(0, 160) : ''), {
+      // The comment at the top of this case says "I read the screen" over an empty string is the silent
+      // failure this capability exists to avoid - and this line did exactly that whenever the pack was
+      // present and the read came back empty. Run 48679405964 is the evidence: OCR_PACK present, the step
+      // settled as "قرأت الشاشة" with nothing after it, and the row that asks what was read had nothing
+      // to read. A read that produced no text says so, and names why.
+      if (!text) {
+        const why = (ocr && !ocr.ok) ? (ocr.reason || 'ocr_failed') : 'no_text_found';
+        return ok('شوفت الشاشة، بس مفيش كلام اتقرأ منها (' + why + ')', {
+          path: cap.path,
+          elements: understood.ok ? understood.elements : [],
+          text: '',
+          read_text: '',
+          ocr_reason: why
+        });
+      }
+      return ok('قرأت الشاشة - ' + text.slice(0, 160), {
         path: cap.path,
         elements: understood.ok ? understood.elements : [],
-        ocr_reason: ocr && !ocr.ok ? ocr.reason : undefined
+        read_text: text.slice(0, 160)
       });
     }
 
