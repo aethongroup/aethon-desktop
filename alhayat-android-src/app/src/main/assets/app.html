@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="alhayat-web-2.6.13">
+<meta name="build" content="alhayat-web-2.7.3">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0d12">
 <meta name="description" content="الحياة - اكتبوا كود مع بعض، لايف، في الفصل.">
@@ -444,8 +444,12 @@ html.kbd .tabs { display: none; }
 .badge { position: static; flex: none; min-width: 16px; height: 16px; padding: 0 5px; background: var(--red); color: #fff; border-radius: 999px; font-size: 10px; line-height: 16px; text-align: center; }
 
 .sheet { position: fixed; inset: 0; background: rgba(3, 6, 10, .66); display: flex; align-items: flex-end; z-index: 40; }
-.sheet-body { width: 100%; background: var(--panel); border-radius: 20px 20px 0 0; padding: 16px 16px calc(16px + max(var(--inset-bottom), 12px)); border-top: 1px solid var(--line); }
-.sheet-body.tall { max-height: 92vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.sheet-body { width: 100%; background: var(--panel); border-radius: 20px 20px 0 0; padding: 16px 16px calc(28px + max(var(--inset-bottom), 12px)); border-top: 1px solid var(--line); max-height: 92vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.sheet-body.tall { max-height: 92vh; }
+/* A toast over an open sheet covers the sheet's own text, and the text it was covering was the
+   paragraph that tells a teacher what removing a device actually does. While a sheet is open the
+   toast moves to the top of the screen instead of sitting on the sheet. */
+body.sheet-open .toast { bottom: auto; top: calc(12px + var(--inset-top)); }
 .settings { direction: inherit; }
 .settings .set-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .settings h4 { margin: 16px 0 4px; font-size: 15px; color: var(--amber); }
@@ -639,7 +643,6 @@ html.kbd .toast { bottom: calc(12px + var(--ime-bottom)); }
 .cm-fmt { inset-block-end: 58px; font-size: 13px; font-weight: 700; font-family: var(--sans, system-ui); }
 
 .rooms-head{display:flex;align-items:center;gap:8px;margin:14px 0 6px;font-size:13px;color:var(--dim)}
-.room-list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
 .room-row{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);width:100%;text-align:start;font:inherit;color:var(--ink)}
 .room-row .nm{flex:0 1 auto;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .room-row .tagid{flex:none}
@@ -699,18 +702,12 @@ html.kbd .toast { bottom: calc(12px + var(--ime-bottom)); }
          remembered from last time. The role is not asked here at all - a student joining a class
          is a student - it is asked in the sheet that creates a room. Below the two buttons is
          one list: the rooms this phone has been given the code to. Nothing else is listed. -->
+    <!-- No form. The app opens straight into the server: no code to type, no name to choose before
+         you are in, nothing to create. This card is the splash while the connection comes up, and
+         the way into the courses. -->
     <div class="join-card">
-      <label class="field">
-        <span id="lbl-name">اسمك</span>
-        <input id="in-name" type="text" autocomplete="name" maxlength="24" placeholder="مثال: منة">
-      </label>
-
-      <button id="btn-enter" class="primary" type="button">دخول</button>
-      <!-- shown only on a phone that arrived without a link: opening a class is one tap, and it
-           is the only thing this screen offers when there is no room to enter -->
-      <button id="btn-newroom" class="primary hidden" type="button">اعمل غرفة جديدة</button>
-      <button id="btn-courses" class="ghost" type="button">الكورسات</button>
       <p id="join-msg" class="joinmsg" role="status"></p>
+      <button id="btn-courses" class="ghost" type="button">الكورسات</button>
     </div>
 
     <p class="foot"><span id="app-foot">الحياة</span> · <span id="app-credit">مرخص من وزارة العمل</span> · <a id="link-privacy" class="foot-link" href="/privacy/">الخصوصية</a> · <a id="link-terms" class="foot-link" href="/terms/">الشروط</a></p>
@@ -719,7 +716,6 @@ html.kbd .toast { bottom: calc(12px + var(--ime-bottom)); }
   <!-- ============ room ============ -->
   <section id="screen-room" class="screen hidden">
     <header class="topbar">
-      <button id="btn-copy-code" class="chip code" type="button" title="copy">·····</button>
       <div class="grow"></div>
       <span id="conn" class="conn"><i></i><span id="conn-label">متصل</span></span>
       <span id="people" class="pill hidden"><b>0</b></span>
@@ -1094,7 +1090,13 @@ async function roomHashFromSecret(secret) {
   return (await roomHashHex(secret)).slice(0, 18);
 }
 
-return { normalizeCode, randomCode, randomId, roomHash, roomHashHex, encryptJSON, decryptJSON, deriveKeyFromSecret, roomHashFromSecret };
+/* The class's mentor word, as a hash. The server id is in it, so a word set in one class is not a
+   word in another, and the word itself never leaves the device that typed it: only this hash is
+   published, on the server's own topic, encrypted with the key everyone in the class already has. */
+async function mentorHashOf(code, word) {
+  return sha256Hex('MENTOR1|' + normalizeCode(code) + '|' + String(word || '').trim());
+}
+return { normalizeCode, randomCode, randomId, roomHash, roomHashHex, encryptJSON, decryptJSON, deriveKeyFromSecret, roomHashFromSecret, mentorHashOf };
 })();
 
 /* ==== mqtt.js ==== */
@@ -1278,7 +1280,7 @@ const __m_net = (function () {
    No accounts, no server of our own: the room code is the whole capability. */
 
 const { MqttClient } = __m_mqtt;
-const { encryptJSON, decryptJSON, roomHash, normalizeCode, randomId, deriveKeyFromSecret, roomHashFromSecret } = __m_crypto;
+const { encryptJSON, decryptJSON, roomHash, normalizeCode, randomId, deriveKeyFromSecret, roomHashFromSecret, mentorHashOf } = __m_crypto;
 /* hivemq first: measured on this app's own topics, it is the one of the three that hands a
    retained message to a client that subscribes afterwards. A room that forgets its lesson the
    moment the last phone closes is not a room. emqx drops retained, so it is last. */
@@ -1310,6 +1312,9 @@ class Room {
        the room key like everything else here. It is a lock, not a wall - a phone that wipes its
        storage comes back as someone new, and the teacher removes them again. */
     this.kicks = [];
+    /* the class's mentor word, as a hash; empty until a phone sets it or a peer's retained copy
+       arrives. Never the word itself: nothing but this hash is published. */
+    this.mentorHash = '';
     this.brokers = opts.brokers || BROKERS;
     this.listeners = new Map();
     this.peers = new Map();     // cid -> {name, role, lang, t}
@@ -1396,6 +1401,7 @@ class Room {
          without the lesson, the removal list, or our own presence. */
       this._announce();
       if (this.kicks.length) this._publishKicks();
+      if (this.mentorHash) this._publishMentor();
       if (this.myDoc && this.myDoc.text && this.myDoc.seq >= (this.seq || 0)) this._publishShared();
     }).catch(() => { /* that broker is not reachable from this phone right now */ });
   }
@@ -1451,6 +1457,20 @@ class Room {
   async _announce() {
     const payload = await encryptJSON(this.key, { k: 'p', n: this.name, r: this.role, lang: this.lang, rn: this.roomName || '', d: this.did || '', t: Date.now() });
     this._pub(this.topicRoot + '/p/' + this.cid, payload, { retain: true });
+  }
+
+  _publishMentor() {
+    return encryptJSON(this.key, { k: 'm', h: this.mentorHash, by: this.cid, t: Date.now() })
+      .then((payload) => this._pub(this.topicRoot + '/m', payload, { retain: true }));
+  }
+
+  /* The word is the class's, not the phone's: the first phone to set one sets it for the class,
+     and every later claim is checked against the retained hash rather than against the phone's own
+     memory. Returns { ok, first }. */
+  async claimMentor(word) {
+    const h = await mentorHashOf(this.code, word);
+    if (!this.mentorHash) { this.mentorHash = h; await this._publishMentor(); return { ok: true, first: true }; }
+    return { ok: this.mentorHash === h, first: false };
   }
 
   _publishKicks() {
@@ -1514,6 +1534,11 @@ class Room {
         this._emitPeers();
         this.emit('kick', this.kicks.slice());
         if (this.did && this.kicks.indexOf(this.did) >= 0) this.emit('kicked', { by: obj && obj.by ? String(obj.by) : '' });
+      } else if (tail === 'm') {
+        /* the class's mentor word, as a hash, retained: a phone that joins later learns the class
+           already has one before it offers to set another */
+        const h = obj && obj.h ? String(obj.h) : '';
+        if (h && h !== this.mentorHash) { this.mentorHash = h; this.emit('mentor', h); }
       } else if (tail === 'st') {
         this.stage = obj && obj.target ? { target: obj.target, by: obj.by, name: obj.name } : null;
         this.emit('stage', this.stage);
@@ -2563,47 +2588,34 @@ const PACKS = {
     'app.tagline': 'Code together, in class',
     'legal.privacy': 'Privacy',
     'legal.terms': 'Terms',
-    'join.title': 'Join a class',
-    'join.code': 'Room code',
     'join.codeHint': 'e.g. D3VGL7',
     'join.name': 'Your name',
     'join.nameHint': 'What your classmates will see',
     'join.student': 'Student',
     'join.mentor': 'Mentor',
-    'join.go': 'Enter',
-    'join.newRoom': 'Create a room',
+    'join.go': 'Save',
+    'srv.offline': 'Connecting to the server...',
     'join.needName': 'Write your name first',
-    'join.needCode': 'The room code needs at least 4 letters',
-    'join.recent': 'Recent rooms',
-    'rooms.title': 'Rooms',
-    'rooms.new': 'Open a new room',
-    'rooms.own': 'Rooms on this phone',
-    'rooms.empty': 'No rooms on this phone yet. Type the code your teacher wrote on the board.',
-    'room.cancelled': 'This link was cancelled. Ask your teacher for a new link - the class has not ended.',
-    'room.removed': 'Your teacher removed you from this room.',
-    'room.guestNamed': 'You are in as {name}. Change it from the menu.',
-    'room.unverified': 'A relay did not answer, so this link could not be checked against the cancelled list. The room is open; if the link was cancelled, tell your teacher.',
+    'rooms.empty': 'Nobody else is on the server right now.',
+    'room.guestNamed': 'You are on the server as {name}. Change it from the menu.',
+    'room.unverified': 'A relay did not answer, so this could not be checked. The server is open; if a message looks wrong, close the app and open it again.',
     'room.cancelLink': 'Cancel this link',
-    'room.cancelAsk': 'Cancelling stops anyone new from joining with this link. Everyone already in the room stays where they are, and this phone keeps the room.',
+    'room.cancelAsk': 'There are no links to cancel: everyone who opens the app is on the server.',
     'room.cancelYes': 'Cancel the link',
     'room.cancelDone': 'The link is cancelled. Anyone who opens it is told to ask you for a new one.',
-    'room.cancelFailed': 'The cancelled list could not be published, so the old link still works. Try again once the room is connected.',
-    'room.cancelNewLink': 'The link below opens a fresh room, for whoever joins from now on.',
-    'new.roleq': 'Who are you in this room?',
-    'new.go': 'Open the room',
+    'room.cancelFailed': 'Nothing to cancel.',
+    'room.cancelNewLink': 'There is one server, so there is nothing new to open.',
+    'new.roleq': 'Who are you here?',
+    'new.go': 'Open the server',
     'rooms.inside': 'inside',
-    'rooms.room': 'Room',
-    'rooms.clock': 'Room {t}',
-    'room.rename': 'Room name',
-    'room.people': 'in the room',
-    'room.leave': 'Leave',
+    'rooms.room': 'Server',
+    'rooms.clock': 'Server {t}',
+    'room.rename': 'Your name',
+    'room.people': 'on the server',
     'room.share': 'Share the code',
-    'room.shareText': 'Join my Al-Hayat room with code: {code}',
+    'room.shareText': 'Al-Hayat - open the app and you are in the server.',
     'room.copied': 'Copied',
-    'room.needLink': 'To join a class, open the link your teacher sent.',
-    'room.newRoom': 'Start a new room',
-    'room.shareLink': 'Share the room link',
-    'room.shareCopied': 'Link copied - anyone who opens it is in this room',
+    'room.newRoom': 'Open the server',
     'room.copyLink': 'Copy the class link',
     'room.myName': 'My name',
     'room.newClass': 'Start a new class',
@@ -2644,6 +2656,7 @@ const PACKS = {
     'upd.stale': 'The Android build you can install today was made before the three courses. A build that includes them is being built now; until it lands, open the courses in the web app.',
     'upd.now': 'A newer version is out: {v}',
     'upd.have': 'You have {v}',
+    'upd.builtBy': 'Built by {w}',
     'upd.mbUnit': ' MB',
     'upd.get': 'Download and install',
     'upd.later': 'Later',
@@ -2657,13 +2670,13 @@ const PACKS = {
     'upd.needsource': 'Android has not allowed Al-Hayat to install apps. The settings screen will open: find Al-Hayat and turn on allow from this source.',
     'upd.openSettings': 'Open settings',
     'upd.needsourceShort': 'Allow Al-Hayat to install apps',
-    'editor.dead': 'The editor did not start. Leave the room and come back; if it keeps happening, send this screen to your teacher.',
+    'editor.dead': 'The editor did not start. Close the app and open it again; if it keeps happening, send this screen to your teacher.',
     'lint.fixFirst': 'fix the red error on line {line} first',
-    'room.loadingLesson': 'loading this room\'s lesson...',
-    'room.starter': 'Today\'s starter, as a sample - it is not your class\'s work. Edit it and this room starts from here.',
-    'room.noLesson': 'this room has no saved lesson yet. Type the first line to start.',
-    'room.noLessonAlone': 'Nobody else is in this room, and it has no saved lesson. If the code was mistyped, go back and type it again.',
-    'room.lookingForSomeone': 'looking for anyone else in this room...',
+    'room.loadingLesson': 'loading the server\'s lesson...',
+    'room.starter': 'Today\'s starter, as a sample - it is not your class\'s work. Edit it and the server starts from here.',
+    'room.noLesson': 'the server has no saved lesson yet. Type the first line to start.',
+    'room.noLessonAlone': 'Nobody else is on the server, and it has no saved lesson. Type the first line and the server starts from it.',
+    'room.lookingForSomeone': 'looking for anyone else on the server...',
     'set.title': 'Settings',
     'set.colours': 'Colours',
     'set.coloursHint': 'Tap a colour and the whole app changes at once.',
@@ -2680,7 +2693,7 @@ const PACKS = {
     'run.noRuntime': 'the runtime did not start: {msg}',
     'run.notOnPhone': 'Running {lang} inside the app on a phone is not available. The code is saved and shared live; run it on your own machine.',
     'join.namePlaceholder': 'e.g. Mina',
-    'join.guest': 'guest {n}',
+    'join.guest': 'Student {n}',
     'doc.lines': '{n} lines',
     'doc.line': 'line {n}',
     'send.add': 'Attach or record',
@@ -2691,11 +2704,8 @@ const PACKS = {
     'perm.mic.title': 'Microphone',
     'perm.mic.why': 'So you can record a voice message for the class. Only while you are recording.',
     'perm.mic.need': 'Microphone is off',
-    'perm.notify.title': 'Notifications',
-    'perm.notify.why': 'So the room can reach you when you are not looking at it - a hand raised, or a class starting. The room works without it.',
-    'perm.notify.need': 'Notifications are off',
     'perm.files.title': 'Your files',
-    'perm.files.why': 'So you can attach a file from your phone to the room.',
+    'perm.files.why': 'So you can attach a file from your phone to the server.',
     'perm.files.need': 'Files are off',
     'perm.screen.title': 'Share your screen',
     'perm.screen.why': 'So you can show your screen to the class. Android asks for your permission every single time you start, on purpose, and cannot remember it for you.',
@@ -2748,9 +2758,20 @@ const PACKS = {
     'courses.next': 'Next lesson',
     'courses.nextCourse': 'Next course',
     'courses.courseDone': 'You have finished {n} of {total} lessons across {courses} courses.',
-    'class.remove': 'Remove',
-    'class.removeConfirm': 'Remove?',
-    'class.removed': '{name} was removed from the room',
+    'class.remove': 'Remove this device',
+    'mentor.row': 'Mentor',
+    'mentor.title': 'Mentor',
+    'mentor.first': 'This class has no mentor word yet. The word you set here becomes it for the whole class, and it is remembered on this device. Nobody sees the word: only a hash of it is published.',
+    'mentor.enter': 'This class already has a mentor word. Type it to be the mentor on this device.',
+    'mentor.field': 'Mentor word',
+    'mentor.claim': 'Be the mentor',
+    'mentor.wrong': 'That is not the class mentor word.',
+    'mentor.you': 'You are the mentor on this device.',
+    'mentor.leave': 'Stop being the mentor on this device',
+    'mentor.short': 'At least 6 characters.',
+    'mentor.removeWhat': 'Removing a device from the class means that device stops seeing the class until the app data on it is cleared. It is not a ban on a person: the same student on another phone, or after clearing the app data, is back.',
+    'class.removeConfirm': 'Tap again to remove this device',
+    'class.removed': '{name} no longer appears to you',
     'class.you': 'you',
     'conn.online': 'Connected',
     'conn.connecting': 'Connecting',
@@ -2780,47 +2801,34 @@ const PACKS = {
     'app.tagline': 'اكتبوا كود مع بعض، في الفصل',
     'legal.privacy': 'الخصوصية',
     'legal.terms': 'الشروط',
-    'join.title': 'ادخل الفصل',
-    'join.code': 'كود الغرفة',
     'join.codeHint': 'مثال: D3VGL7',
     'join.name': 'اسمك',
     'join.nameHint': 'الاسم اللي زمايلك هيشوفوه',
     'join.student': 'طالب',
     'join.mentor': 'مدرّب',
-    'join.go': 'دخول',
-    'join.newRoom': 'اعمل غرفة جديدة',
+    'join.go': 'حفظ',
+    'srv.offline': 'بيتصل بالسيرفر...',
     'join.needName': 'اكتب اسمك الأول',
-    'join.needCode': 'كود الغرفة 4 حروف على الأقل',
-    'join.recent': 'غرف دخلتها قبل كده',
-    'rooms.title': 'الغرف',
-    'rooms.new': 'افتح غرفة جديدة',
-    'rooms.own': 'غرفك على الجهاز ده',
-    'rooms.empty': 'لا توجد غرف على هذا الجهاز بعد. اكتب الكود الذي كتبه المعلّم على السبورة.',
-    'room.cancelled': 'الرابط ده اتلغى. اطلب من المعلّم رابط جديد، الحصة لسه شغالة.',
-    'room.removed': 'المعلّم أخرجك من الغرفة دي.',
-    'room.guestNamed': 'انت داخل باسم {name}. غيّره من القائمة.',
-    'room.unverified': 'سيرفر من بتوع الغرفة ماردش، فمقدرناش نتأكد إن الرابط ده متلغي ولا لأ. الغرفة مفتوحة؛ لو الرابط متلغي قول للمعلّم.',
+    'rooms.empty': 'مفيش حد تاني على السيرفر دلوقتي.',
+    'room.guestNamed': 'انت على السيرفر باسم {name}. غيّره من القائمة.',
+    'room.unverified': 'الاتصال بالسيرفر ماردش، فمقدرناش نتأكد. السيرفر مفتوح؛ لو حاجة بانت غلط، اقفل التطبيق وافتحه تاني.',
     'room.cancelLink': 'ألغي الرابط ده',
-    'room.cancelAsk': 'الإلغاء بيمنع أي حد جديد يدخل بالرابط ده. اللي جوه الغرفة بيفضلوا مكانهم، والجهاز ده بيفضل في الغرفة.',
+    'room.cancelAsk': 'مفيش روابط تتلغي: أي حد يفتح التطبيق بيكون على السيرفر.',
     'room.cancelYes': 'ألغي الرابط',
     'room.cancelDone': 'الرابط اتلغى. أي حد يفتحه هيقولوله اطلب من المعلّم رابط جديد.',
-    'room.cancelFailed': 'قائمة الملغي ماقدرتش تتنشر، فالرابط القديم لسه شغال. جرّب تاني والغرفة متصلة.',
-    'room.cancelNewLink': 'الرابط اللي تحت بيفتح غرفة جديدة، للي يدخل من دلوقتي.',
-    'new.roleq': 'أنت مين في الغرفة دي؟',
-    'new.go': 'افتح الغرفة',
+    'room.cancelFailed': 'مفيش حاجة تتلغي.',
+    'room.cancelNewLink': 'فيه سيرفر واحد، فمفيش حاجة جديدة تتفتح.',
+    'new.roleq': 'أنت مين هنا؟',
+    'new.go': 'افتح السيرفر',
     'rooms.inside': 'جوه',
-    'rooms.room': 'غرفة',
-    'rooms.clock': 'غرفة {t}',
-    'room.rename': 'اسم الغرفة',
-    'room.people': 'في الغرفة',
-    'room.leave': 'خروج',
+    'rooms.room': 'السيرفر',
+    'rooms.clock': 'السيرفر {t}',
+    'room.rename': 'اسمك',
+    'room.people': 'على السيرفر',
     'room.share': 'شارك الكود',
-    'room.shareText': 'ادخل غرفة الحياة بالكود: {code}',
+    'room.shareText': 'الحياة - افتح التطبيق وانت على السيرفر.',
     'room.copied': 'اتنسخ',
-    'room.needLink': 'للدخول إلى فصل، افتح الرابط الذي أرسله المعلّم.',
-    'room.newRoom': 'افتح غرفة جديدة',
-    'room.shareLink': 'أرسل رابط الغرفة',
-    'room.shareCopied': 'نُسخ الرابط - كل من يفتحه يدخل هذه الغرفة',
+    'room.newRoom': 'افتح السيرفر',
     'room.copyLink': 'انسخ لينك الفصل',
     'room.myName': 'اسمي',
     'room.newClass': 'فصل جديد',
@@ -2861,6 +2869,7 @@ const PACKS = {
     'upd.stale': 'نسخة الأندرويد اللي تقدر تنزّلها دلوقتي اتعملت قبل الكورسات التلاتة. فيه نسخة فيها الكورسات بتتعمل دلوقتي، ولحد ما تنزل، افتح الكورسات من نسخة الويب.',
     'upd.now': 'فيه إصدار أحدث: {v}',
     'upd.have': 'اللي عندك {v}',
+    'upd.builtBy': 'اللي بناها {w}',
     'upd.mbUnit': ' ميجا',
     'upd.get': 'نزّل وثبّت',
     'upd.later': 'بعدين',
@@ -2874,13 +2883,13 @@ const PACKS = {
     'upd.needsource': 'أندرويد مش سامح للحياة إنها تثبّت تطبيقات. شاشة الإعدادات هتفتح: دوّر على الحياة وفعّل «السماح من هذا المصدر».',
     'upd.openSettings': 'افتح الإعدادات',
     'upd.needsourceShort': 'اسمح للحياة إنها تثبّت تطبيقات',
-    'editor.dead': 'المحرر ماقدرش يبدأ. اخرج من الغرفة وارجع تاني، ولو حصل كل مرة ابعت الشاشة دي لمدرّسك.',
+    'editor.dead': 'المحرر ماقدرش يبدأ. اقفل التطبيق وافتحه تاني، ولو حصل كل مرة ابعت الشاشة دي لمدرّسك.',
     'lint.fixFirst': 'صلّح الخطأ الأحمر في سطر {line} الأول',
-    'room.loadingLesson': 'بجيب درس الغرفة...',
-    'room.starter': 'درس اليوم كمثال، مش شغل فصلك. عدّله والغرفة تبدأ من هنا.',
-    'room.noLesson': 'الغرفة دي مفيش فيها درس محفوظ لسه. اكتب أول سطر وابدأ.',
-    'room.noLessonAlone': 'مفيش حد تاني في الغرفة دي، ومفيش درس محفوظ. لو الكود غلط، ارجع اكتبه تاني.',
-    'room.lookingForSomeone': 'بندور على حد في الغرفة...',
+    'room.loadingLesson': 'بجيب درس السيرفر...',
+    'room.starter': 'درس اليوم كمثال، مش شغل فصلك. عدّله والسيرفر يبدأ من هنا.',
+    'room.noLesson': 'السيرفر مفيش فيه درس محفوظ لسه. اكتب أول سطر وابدأ.',
+    'room.noLessonAlone': 'مفيش حد تاني على السيرفر، ومفيش درس محفوظ. اكتب أول سطر والسيرفر يبدأ منه.',
+    'room.lookingForSomeone': 'بندور على حد تاني على السيرفر...',
     'set.title': 'الإعدادات',
     'set.colours': 'الألوان',
     'set.coloursHint': 'دوس على أي لون يتغيّر التطبيق كله على طول.',
@@ -2897,7 +2906,7 @@ const PACKS = {
     'run.noRuntime': 'المشغّل ماقدرش يبدأ: {msg}',
     'run.notOnPhone': 'تشغيل {lang} جوه البرنامج على الموبايل مش متاح. الكود بيتحفظ وبيتعرض لايف، وتشغيله بيتم على جهازك أو في المعمل.',
     'join.namePlaceholder': 'مثال: منة',
-    'join.guest': 'ضيف {n}',
+    'join.guest': 'طالب {n}',
     'doc.lines': '{n} سطر',
     'doc.line': 'السطر {n}',
     'send.add': 'ارفق أو سجّل',
@@ -2908,11 +2917,8 @@ const PACKS = {
     'perm.mic.title': 'الميكروفون',
     'perm.mic.why': 'عشان تسجّل رسالة صوتية للفصل. وقت التسجيل بس.',
     'perm.mic.need': 'الميكروفون مقفول',
-    'perm.notify.title': 'التنبيهات',
-    'perm.notify.why': 'عشان الغرفة توصلك وانت مش باصص عليها - طالب رفع إيده، أو فصل بدأ. الغرفة شغالة من غيرها.',
-    'perm.notify.need': 'التنبيهات مقفولة',
     'perm.files.title': 'ملفاتك',
-    'perm.files.why': 'عشان ترفق ملف من موبايلك في الغرفة.',
+    'perm.files.why': 'عشان ترفق ملف من موبايلك على السيرفر.',
     'perm.files.need': 'الملفات مقفولة',
     'perm.screen.title': 'مشاركة الشاشة',
     'perm.screen.why': 'عشان تعرض شاشتك على الفصل. أندرويد بيسألك كل مرة تبدأ، وده مقصود، ومش بيفتكرها بدالك.',
@@ -2965,9 +2971,20 @@ const PACKS = {
     'courses.next': 'الدرس اللي بعده',
     'courses.nextCourse': 'الكورس اللي بعده',
     'courses.courseDone': 'خلصت {n} من {total} درس في {courses} كورسات.',
-    'class.remove': 'أخرج',
-    'class.removeConfirm': 'تأكيد الإخراج؟',
-    'class.removed': 'تم إخراج {name} من الغرفة',
+    'class.remove': 'أخرج الجهاز من الفصل',
+    'mentor.row': 'المدرّب',
+    'mentor.title': 'المدرّب',
+    'mentor.first': 'الفصل لسه ملهاش كلمة مدرّب. الكلمة اللي تكتبها هنا هي اللي تبقى كلمة المدرّب للفصل كله، وبتتحفظ على الجهاز ده. محدش بيشوف الكلمة: اللي بيتنشر هاش بتاعها بس.',
+    'mentor.enter': 'الفصل ليه كلمة مدرّب بالفعل. اكتبها عشان تبقى مدرّب على الجهاز ده.',
+    'mentor.field': 'كلمة المدرّب',
+    'mentor.claim': 'ابقى المدرّب',
+    'mentor.wrong': 'دي مش كلمة مدرّب الفصل.',
+    'mentor.you': 'انت المدرّب على الجهاز ده.',
+    'mentor.leave': 'سيب دور المدرّب على الجهاز ده',
+    'mentor.short': '٦ حروف على الأقل.',
+    'mentor.removeWhat': 'إخراج جهاز من الفصل معناه إن الجهاز ده مايشوفش الفصل لحد ما بيانات التطبيق عليه تتمسح. ده مش حظر لشخص: نفس الطالب على موبايل تاني، أو بعد تمسيح البيانات، بيرجع.',
+    'class.removeConfirm': 'دوس تاني لإخراج الجهاز',
+    'class.removed': '{name} مش هيظهرلك تاني',
     'class.you': 'أنت',
     'conn.online': 'متصل',
     'conn.connecting': 'جارٍ الاتصال',
@@ -3428,255 +3445,6 @@ return { PALETTES, LAYOUTS, LIGHT_DEFAULT, DARK_DEFAULT, DEFAULT_LAYOUT, OLD_IND
          savedLayout, setLayout, init };
 })();
 
-/* ==== directory ==== */
-const __m_dir = (function () {
-/* Al-Hayat - the list of rooms.
-   Every room keeps one retained, unencrypted note on the broker: its name, how many people are
-   inside, and when it was last seen. The app reads all of them on launch, so a room is a row to
-   tap and never a code to type or a link to send. What the note gives up is the room id, which is
-   also the room's key material: a room is now open to anyone running the app, which is what "no
-   code, no invitation" means. */
-
-const TE = new TextEncoder();
-const TD = new TextDecoder();
-const BROKERS = __m_net.BROKERS;
-const PREFIX = __m_net.PREFIX;
-const MqttClient = __m_mqtt.MqttClient;
-const randomId = __m_crypto.randomId;
-const rooms = new Map();
-const listeners = new Set();
-let client = null;
-let starting = false;
-
-/* How long a room stays in the list. A school day is the unit: a room from the first class is
-   still there at the last one, and a room from yesterday morning is not. */
-const WINDOW_MS = 12 * 60 * 60 * 1000;
-/* A note older than this counts as empty. A phone inside a room republishes its note every 15
-   seconds, so two minutes is eight missed publishes: past that the phone has gone, whatever the
-   note still says. This is what makes "1 inside" honest without anybody clearing anything. */
-const STALE_MS = 2 * 60 * 1000;
-
-function list() {
-  const now = Date.now();
-  return [...rooms.values()]
-    .filter((r) => now - r.t < WINDOW_MS)
-    .map((r) => ({ id: r.id, name: r.name, t: r.t, n: now - r.t < STALE_MS ? r.n : 0 }))
-    .sort((a, b) => (b.n - a.n) || (b.t - a.t));
-}
-
-function emit() {
-  const rows = list();
-  for (const fn of listeners) { try { fn(rows); } catch (e) { /* a UI listener must not break the list */ } }
-}
-
-function ingest(topic, payload) {
-  const id = topic.slice(topic.lastIndexOf('/') + 1);
-  if (!payload || payload.length === 0) { if (rooms.delete(id)) emit(); return; }
-  try {
-    const o = JSON.parse(TD.decode(payload));
-    if (!o || !o.id) return;
-    rooms.set(String(o.id), {
-      id: String(o.id),
-      name: String(o.name || o.id).slice(0, 40),
-      n: Number(o.n) || 0,
-      t: Number(o.t) || 0,
-    });
-    emit();
-  } catch (e) { /* not one of ours */ }
-}
-
-async function start() {
-  if (client || starting) return;
-  starting = true;
-  /* the same race as the room's connect, for the same reason: the room list must not wait on a
-     broker that is not going to answer */
-  const attempts = BROKERS.map((url) => {
-    const c = new MqttClient(url, {
-      clientId: 'benchdir_' + randomId(4),
-      keepalive: 45,
-      connectTimeout: 6000,
-      onMessage: ingest,
-      onClose: () => {},
-    });
-    return c.connect().then(() => ({ url, c }));
-  });
-  let won = null;
-  await new Promise((resolve) => {
-    let failed = 0;
-    attempts.forEach((p) => p.then((r) => {
-      if (!won) { won = r; resolve(); } else { try { r.c.end(); } catch (e) { /* already gone */ } }
-    }).catch(() => { if (++failed === attempts.length && !won) resolve(); }));
-  });
-  starting = false;
-  if (won) {
-    client = won.c;
-    client.onClose = () => { if (client === won.c) { client = null; setTimeout(start, 1500); } };
-    client.subscribe(PREFIX + '/dir/+');
-    return;
-  }
-  setTimeout(start, 4000);
-}
-
-function announce(id, name, n) {
-  if (!client) return;
-  const payload = TE.encode(JSON.stringify({ id, name, n, t: Date.now() }));
-  client.publish(PREFIX + '/dir/' + id, payload, { retain: true });
-}
-
-function forget(id) {
-  if (client) client.publish(PREFIX + '/dir/' + id, new Uint8Array(0), { retain: true });
-}
-
-
-
-return { start, announce, forget, list, on(fn) { listeners.add(fn); fn(list()); } };
-})();
-
-/* ==== revoked.js ==== */
-const __m_revoked = (function () {
-/* Al-Hayat - cancelled room links.
-   The room's secret lives in the link's fragment and never reaches a server, so there is no
-   server-side record of a secret to mark dead. What can be published is the one-way hash of the
-   secret, on a retained topic beside the rooms: a hash of 24 random bytes opens nothing for
-   anybody who reads it, and a phone opening a cancelled link finds its own room's hash there and
-   refuses to connect. The list only grows: removing an entry would bring back a link that was
-   cancelled because it leaked, and a phone that cannot read the list cannot hold a room either. */
-
-const TE = new TextEncoder();
-const TD = new TextDecoder();
-const BROKERS = __m_net.BROKERS;
-const PREFIX = __m_net.PREFIX;
-const MqttClient = __m_mqtt.MqttClient;
-const randomId = __m_crypto.randomId;
-const TOPIC = PREFIX + '/revoked';
-/* A retained message arrives in a few hundred milliseconds on a working broker. This is the
-   patience for one that never arrives, and it is charged to a join, so it is short: a broker that
-   cannot deliver a retained note in this long is not a broker this app can hold a room on. */
-const WAIT_MS = 1200;
-const asked = new Map();   // hash -> true/false for this page load, so one join asks once
-
-function parse(payload) {
-  if (!payload || !payload.length) return [];
-  let list = [];
-  try {
-    const o = JSON.parse(TD.decode(payload));
-    list = Array.isArray(o) ? o : (o && Array.isArray(o.h) ? o.h : []);
-  } catch (e) { return []; }
-  return list.map((h) => String(h || '').toLowerCase()).filter((h) => /^[0-9a-f]{64}$/.test(h));
-}
-
-/* A retained message lives in ONE broker's store, not in "MQTT": the app races three brokers and
-   keeps whichever answers first, so a dead list written to one of them is invisible to a phone that
-   lands on another. That is not a detail - it is the difference between a cancelled link and a link
-   that only looks cancelled - so the list is read from every broker that answers and written to all
-   of them. Reading them in parallel costs the join nothing: the wait is one broker's wait. */
-async function openAll(budgetMs = 1800) {
-  /* A budget, not a wait for all three. The read sits on the join path, and one broker that is down
-     would otherwise charge every join its full connect timeout. A broker that has not answered in
-     this long cannot host the room either - the room races the same three with the same sockets -
-     so nothing that could hold this class is being skipped. */
-  const settled = [];
-  const attempts = BROKERS.map((url) => {
-    const c = new MqttClient(url, {
-      clientId: 'benchrev_' + randomId(4),
-      keepalive: 45,
-      connectTimeout: 5000,
-      onMessage: () => {},
-      onClose: () => {},
-    });
-    return c.connect().then(() => { settled.push({ url, c }); return { url, c }; }).catch(() => null);
-  });
-  await new Promise((resolve) => {
-    let done = 0;
-    const timer = setTimeout(resolve, budgetMs);
-    attempts.forEach((p) => p.finally(() => { if (++done === attempts.length) { clearTimeout(timer); resolve(); } }));
-  });
-  return settled;
-}
-
-function readOn(client) {
-  return new Promise((resolve) => {
-    let done = false;
-    const finish = (v) => { if (!done) { done = true; resolve(v); } };
-    client.onMessage = (topic, payload) => { if (topic === TOPIC) finish(parse(payload)); };
-    try { client.subscribe(TOPIC); } catch (e) { finish(null); }
-    setTimeout(() => finish(null), WAIT_MS);
-  });
-}
-
-function merge(parts) {
-  const hashes = [];
-  parts.forEach((p) => (p || []).forEach((h) => { if (hashes.indexOf(h) < 0) hashes.push(h); }));
-  return hashes;
-}
-
-async function list() {
-  const clients = await openAll();
-  if (!clients.length) return { ok: false, hashes: [], answered: 0 };
-  const hashes = merge(await Promise.all(clients.map(({ c }) => readOn(c))));
-  clients.forEach(({ c }) => { try { c.end(); } catch (e) {} });
-  /* no retained message anywhere is an empty list, not a failure: nothing has been cancelled */
-  return { ok: true, hashes, answered: clients.length };
-}
-
-/* True when this room's link was cancelled. The phone that cancelled its own room keeps it: it is
-   the phone the class is happening on, and locking a teacher out of his own room mid-lesson would
-   make the button unusable at the moment it is needed. */
-/* Three answers, not two. 'dead' refuses the room. 'alive' means every broker this app can use was
-   read and none of them has this hash. 'unverified' means at least one broker did not answer, and
-   the room may be living on the one that did not - so the room opens and the phone says plainly
-   that the cancellation could not be checked, because a silent 'could not verify' is the same thing
-   as a silent 'verified'. Fail-closed would strand a class over a broker hiccup; fail-open with no
-   word to anyone would be the appearance of a check. This is the third option, chosen on purpose. */
-async function cancelled(secret) {
-  const hash = await __m_crypto.roomHashHex(secret);
-  if (mine(hash)) return 'alive';
-  if (asked.has(hash)) return asked.get(hash);
-  const r = await list();
-  let verdict = 'unverified';
-  if (r.ok && r.hashes.indexOf(hash) >= 0) verdict = 'dead';
-  else if (r.ok && r.answered > 0) verdict = 'alive';
-  asked.set(hash, verdict);
-  return verdict;
-}
-
-/* Publish one dead hash to every broker that answers. Each list is read first and written back
-   whole - a retained topic holds one message, so an entry added without reading would erase the
-   entries already there - and the merged list goes to all of them, so no phone can land on a broker
-   that has not heard about the cancellation. */
-async function cancel(hash) {
-  const clients = await openAll();
-  if (!clients.length) return false;
-  const hashes = merge(await Promise.all(clients.map(({ c }) => readOn(c))));
-  if (hashes.indexOf(hash) < 0) hashes.push(hash);
-  const body = TE.encode(JSON.stringify({ h: hashes, t: Date.now() }));
-  let wrote = 0;
-  clients.forEach(({ c }) => { try { c.publish(TOPIC, body, { retain: true }); wrote++; } catch (e) { /* one broker down */ } });
-  await new Promise((r) => setTimeout(r, 900));
-  clients.forEach(({ c }) => { try { c.end(); } catch (e) {} });
-  return wrote > 0;
-}
-
-/* this phone's own cancellations, kept locally: the room the class is in keeps working here */
-function mine(hash) {
-  try {
-    const l = JSON.parse(localStorage.getItem('bench.cancelled') || '[]');
-    return Array.isArray(l) && l.indexOf(hash) >= 0;
-  } catch (e) { return false; }
-}
-
-function remember(hash) {
-  try {
-    const l = JSON.parse(localStorage.getItem('bench.cancelled') || '[]');
-    const next = (Array.isArray(l) ? l : []).filter((h) => h !== hash);
-    next.push(hash);
-    localStorage.setItem('bench.cancelled', JSON.stringify(next.slice(-8)));
-  } catch (e) { /* storage off: the room still works until the page is closed */ }
-}
-
-return { list, cancelled, cancel, mine, remember, TOPIC };
-})();
-
 /* ==== app.js ==== */
 const __m_app = (function () {
 /* Al-Hayat - the app: join, room, live code, class roster, voice, chat, explainer. */
@@ -3761,7 +3529,8 @@ function sheet(html) {
   const s = $('#sheet');
   $('#sheet-body').innerHTML = html;
   s.classList.remove('hidden');
-  s.onclick = (e) => { if (e.target === s) s.classList.add('hidden'); };
+  document.body.classList.add('sheet-open');
+  s.onclick = (e) => { if (e.target === s) { s.classList.add('hidden'); document.body.classList.remove('sheet-open'); } };
 }
 
 /* ---- the courses: real lessons, marked on the device, no network ---------------------------
@@ -3913,8 +3682,8 @@ const COURSES = [{
   id: 'html',
   title: { ar: 'HTML: من الصفر لصفحة بتشتغل', en: 'HTML: from zero to a page that runs' },
   blurb: {
-    ar: 'تبني صفحة من أولها، وتشوفها بتشتغل في غرفة الحصة على موبايلك وموبايل زميلك.',
-    en: 'Build a page from nothing and watch it run in the class room, on your phone and your classmate\'s.'
+    ar: 'تبني صفحة من أولها، وتشوفها بتشتغل على السيرفر على موبايلك وموبايل زميلك.',
+    en: 'Build a page from nothing and watch it run on the server, on your phone and your classmate\'s.'
   },
   lessons: [{
     id: 'h1',
@@ -3989,8 +3758,8 @@ const COURSES = [{
            'A table is <table>, rows are <tr>, cells are <td>, and a header cell is <th>. Tables are for data you compare, not for laying out a page.']
     },
     example: {
-      ar: ['<ol><li>افتح الغرفة</li><li>الصق الكود</li><li>اضغط تشغيل</li></ol>', '<table><tr><th>الاسم</th><th>الدرجة</th></tr><tr><td>سارة</td><td>18</td></tr></table>'],
-      en: ['<ol><li>Open the room</li><li>Paste the code</li><li>Press Run</li></ol>', '<table><tr><th>Name</th><th>Mark</th></tr><tr><td>Sara</td><td>18</td></tr></table>']
+      ar: ['<ol><li>افتح السيرفر</li><li>الصق الكود</li><li>اضغط تشغيل</li></ol>', '<table><tr><th>الاسم</th><th>الدرجة</th></tr><tr><td>سارة</td><td>18</td></tr></table>'],
+      en: ['<ol><li>Open the server</li><li>Paste the code</li><li>Press Run</li></ol>', '<table><tr><th>Name</th><th>Mark</th></tr><tr><td>Sara</td><td>18</td></tr></table>']
     },
     exercise: {
       kind: 'choice',
@@ -4023,16 +3792,16 @@ const COURSES = [{
   }, {
     id: 'h6',
     code: true,
-    title: { ar: 'نزّل صفحتك في الغرفة', en: 'Run your page in the room' },
+    title: { ar: 'نزّل صفحتك على السيرفر', en: 'Run your page on the server' },
     body: {
-      ar: ['من الغرفة: افتح لوحة HTML، الصق الكود، واضغط تشغيل. الصفحة بتظهر عندك وعند اللي في الغرفة معاك في نفس اللحظة.',
+      ar: ['على السيرفر: افتح لوحة HTML، الصق الكود، واضغط تشغيل. الصفحة بتظهر عندك وعند اللي في الغرفة معاك في نفس اللحظة.',
            'لو الصفحة طلعت فاضية، السبب في التسعة والتسعين في المية من الحالات علامة مفتوحة من غير قفلة. كل <p> لازم يقابلها </p>.'],
-      en: ['From the room: open the HTML panel, paste the code, press Run. The page appears on your phone and on everyone else\'s in the room at the same moment.',
+      en: ['On the server: open the HTML panel, paste the code, press Run. The page appears on your phone and on everyone else\'s in the room at the same moment.',
            'If the page comes out empty, ninety-nine times in a hundred it is a tag opened and never closed. Every <p> needs its </p>.']
     },
     example: {
-      ar: ['افتح الغرفة، وبعدين لوحة HTML.', 'الصق الهيكل اللي كتبته في الدرس الأول.', 'اضغط تشغيل، وشوف صفحتك على الموبايل التاني.'],
-      en: ['Open the room, then the HTML panel.', 'Paste the skeleton you wrote in lesson one.', 'Press Run and look at your page on the other phone.']
+      ar: ['افتح السيرفر، وبعدين لوحة HTML.', 'الصق الهيكل اللي كتبته في الدرس الأول.', 'اضغط تشغيل، وشوف صفحتك على الموبايل التاني.'],
+      en: ['Open the server, then the HTML panel.', 'Paste the skeleton you wrote in lesson one.', 'Press Run and look at your page on the other phone.']
     },
     exercise: {
       kind: 'type',
@@ -4359,7 +4128,7 @@ function openLesson(lessonId) {
 }
 
 
-function closeSheet() { $('#sheet').classList.add('hidden'); }
+function closeSheet() { $('#sheet').classList.add('hidden'); document.body.classList.remove('sheet-open'); }
 
 async function copy(text, okMsg) {
   try {
@@ -4398,23 +4167,14 @@ function paintStatic() {
   const lm = $('#live-more'); if (lm) lm.textContent = liveAll ? t('live.less') : t('live.more');
   document.title = t('app.name');
   set('#lbl-name', 'join.name');
-  set('#lbl-code', 'join.code');
-  { const c = $('#in-code'); if (c) c.placeholder = t('join.codeHint'); }
-  set('#lbl-rooms', 'rooms.own');
-  /* the room list is drawn, not labelled: its rows and its empty line are built from the pack,
-     so switching language has to draw it again or the sentence stays in the old language */
-  if (document.querySelector('#room-list')) renderRooms();
-  set('#btn-enter', 'join.go');
-  set('#btn-newroom', 'room.newRoom');
-  /* the one line that is written by code, not by the list above */
+  /* the entry card is a splash now: no code field, no name field, no Enter button, no role buttons
+     and no room list, so none of them is labelled here. The lookups that used to sit on this line
+     were the last strings in the page naming the old model, and a guard built around strings
+     should not have to be told to ignore them. */
   paintJoinMsg();
-  set('#btn-new', 'join.newRoom');
-  set('#btn-role-student', 'join.student');
-  set('#btn-role-mentor', 'join.mentor');
   set('#btn-voice', 'voice.join');
   set('#btn-ptt', 'voice.hold');
   set('#voice-note', 'voice.note');
-  const chip2 = $('#btn-copy-code'); if (chip2 && state.roomName) chip2.textContent = roomText(state.roomName);
   /* An unset connection state is not a connection: before any room has answered, the pill must not
      claim the class is live. It reads Offline until a broker's CONNACK arrives. */
   const cl = $('#conn-label'); if (cl) cl.textContent = t('conn.' + (state.connState || 'offline'));
@@ -4430,7 +4190,6 @@ function paintStatic() {
   set('#btn-stage-stop', 'stage.stop');
   set('#btn-run', 'editor.run');
   set('#btn-explain', 'editor.explain');
-  const nm = $('#in-name'); if (nm) nm.placeholder = t('join.namePlaceholder');
   const lb = $('#locale-btn'); if (lb) lb.textContent = state.locale === 'ar' ? 'EN' : 'ع';
   const tabs = { code: 'tab.code', class: 'tab.class', voice: 'tab.voice', chat: 'tab.chat', help: 'tab.help' };
   document.querySelectorAll('.tab').forEach((b) => {
@@ -4453,36 +4212,7 @@ function localRooms() {
   return Array.isArray(rooms) ? rooms.filter((r) => r && r.code) : [];
 }
 
-function rememberRoom(code) {
-  const rooms = localRooms().filter((r) => r.code !== code);
-  rooms.unshift({ code, ts: Date.now() });
-  store.set('bench.rooms', rooms.slice(0, 5));
-  renderRooms();
-}
 
-function renderRooms() {
-  const box = $('#room-list');
-  const count = $('#rooms-count');
-  if (!box) return;
-  const rooms = localRooms();
-  if (count) count.textContent = String(rooms.length);
-  if (!rooms.length) {
-    /* honest for a student who has never had a room: this phone knows nothing yet, and the
-       code on the board is the only way in */
-    box.innerHTML = '<p class="room-empty">' + escapeHTML(t('rooms.empty')) + '</p>';
-    return;
-  }
-  box.innerHTML = rooms.map((r) => {
-    const nm = roomStoredName(r.code);
-    return '<button class="room-row" type="button" role="listitem" data-room="' + escapeHTML(r.code) + '">' +
-      '<span class="nm">' + escapeHTML(nm ? roomText(nm) : r.code) + '</span>' +
-      (nm ? '<span class="tagid">' + escapeHTML(r.code) + '</span>' : '') +
-    '</button>';
-  }).join('');
-  box.querySelectorAll('.room-row').forEach((b) => {
-    b.onclick = () => enterRoom(b.dataset.room);
-  });
-}
 
 function setRole(role) {
   state.role = role;
@@ -4492,16 +4222,8 @@ function setRole(role) {
 
 async function joinRoom(code, name, role) {
   code = roomId(code);
-  /* a cancelled link is refused before a socket is opened: joining would put a phone into a room
-     its teacher has already tried to close, and the phone would sit there looking like a class */
-  if (store.get('bench.owner', '') !== code) {
-    const verdict = await __m_revoked.cancelled(code);
-    if (verdict === 'dead') { setJoinMsg('room.cancelled'); return false; }
-    if (verdict === 'unverified') warnUnverified();
-  }
   /* a phone that has been in this room before knows its name; a phone joining by code for the
      first time does not, and learns it from a peer instead of inventing one from the code */
-  state.roomNameKnown = !!roomStoredName(code);
   state.name = name;
   state.code = code;
   store.set('bench.name', name);
@@ -4534,11 +4256,9 @@ async function joinRoom(code, name, role) {
   try {
     await room.join();
   } catch (e) {
-    $('#btn-enter').disabled = false;
     setJoinMsg(['conn.offline', 'common.retry']);
     return false;
   }
-  $('#btn-enter').disabled = false;
   setJoinMsg(null);
   showRoom();
   /* a person who came in on a link without a name is in the room under a generated one, and is
@@ -4547,24 +4267,19 @@ async function joinRoom(code, name, role) {
     state.guestNamed = false;
     setTimeout(() => toast(t('room.guestNamed', { name: state.name }), 4200), 900);
   }
-  rememberRoom(code);
-  publishRoomNote();
-  holdAlive();
-  rosterJoin();
-  clearInterval(state.noteTimer);
-  state.noteTimer = setInterval(publishRoomNote, 15000);
+  /* no foreground service and no notification: the app runs while it is open and stops when it is
+     not, which is the rule he gave more than once. A socket that is frozen while the phone is in a
+     pocket is the cost, and the page reconnects when it comes back. */
   return true;
 }
 
 async function enterRoom(code) {
-  const typed = ($('#in-name').value || '').trim();
-  const name = typed || state.name || guestName();
+  const name = state.name || guestName();
   const id = roomId(code || ROOM_CODE);
   if (id.length < 4) { setJoinMsg('rooms.empty'); return; }
   state.name = name;
   store.set('bench.name', name);
   setJoinMsg('conn.connecting');
-  $('#btn-enter').disabled = true;
   await joinRoom(id, name);
 }
 
@@ -4574,135 +4289,27 @@ async function enterRoom(code) {
    instead of freezing whichever language happened to make the room */
 const ROOM_NUM_RE = /^#(\d+)$/;
 const ROOM_WORD_RE = /^(?:غرفة|Room)\s+(\d+)$/;
-function roomNum(label) {
-  const s = String(label == null ? '' : label);
-  const h = ROOM_NUM_RE.exec(s);
-  if (h) return h[1];
-  const w = ROOM_WORD_RE.exec(s);
-  return w ? w[1] : '';
-}
 const ROOM_CLOCK_RE = /^@(\d{1,2}:\d{2})$/;
-function roomText(label) {
-  const s = String(label == null ? '' : label);
-  const c = ROOM_CLOCK_RE.exec(s);
-  if (c) return t('rooms.clock', { t: c[1] });
-  const n = roomNum(s);
-  return n ? t('rooms.room') + ' ' + n : s;
-}
 
 /* store.get already parses, so the value here is an object. It used to be passed through
    JSON.parse again, which threw on an object and was swallowed: the name was never read and
    never written, so a room this phone had been in fell back to "Room D3V" - the first three
    letters of its own code. */
-function roomStoredName(code) {
-  const m = store.get('bench.roomNames', {});
-  if (m && typeof m === 'object') return m[code] || '';
-  if (typeof m === 'string') { try { return (JSON.parse(m) || {})[code] || ''; } catch (e) { return ''; } }
-  return '';
-}
 
-function roomLabel(id) {
-  const known = roomStoredName(id);
-  /* a secret is not a code: three characters of it are still three characters of the key's
-     input, and there is no reason to print any of it */
-  const tail = /^[A-Za-z0-9_-]{16,}$/.test(String(id || '')) ? '' : ' ' + String(id || '').slice(0, 3);
-  return known ? (roomNum(known) ? '#' + roomNum(known) : known) : t('rooms.room') + tail;
-}
 
-function rememberRoomName(id, name) {
-  if (!id) return;
-  const m = store.get('bench.roomNames', {});
-  const map = (m && typeof m === 'object') ? m : {};
-  map[id] = name;
-  store.set('bench.roomNames', map);
-}
 
-function publishRoomNote() {
-  /* Nothing is announced to the room directory any more. The announcement carried the room code
-     itself - in the topic path and in the body, next to the class name and a headcount - as a
-     retained plain-text message on a public broker, so any phone that opened the page could read
-     every class code and walk into it. The room key derives from that code, which made the
-     encryption worthless against the one person it exists to keep out. A room is now known only to
-     the phones that were given its code or its link, and the app knows nothing about a class it is
-     not in. If anything is ever announced again, it must not carry the code or anything derived
-     from it. */
-}
 
 /* The role question belongs to the person opening the room, not to the person typing a code:
    a student joining a class is a student, and nothing asks them. The default here is the
    teacher, because opening a room is what a teacher does; it can be changed before the room
    exists and nothing else in the app asks. */
-function openNewRoomSheet() {
-  let role = 'mentor';
-  sheet('<div class="menu">' +
-    '<p class="set-hint">' + t('new.roleq') + '</p>' +
-    '<div class="roles" role="group">' +
-      '<button type="button" class="role" data-role="student">' + t('join.student') + '</button>' +
-      '<button type="button" class="role active" data-role="mentor">' + t('join.mentor') + '</button>' +
-    '</div>' +
-    '<button id="new-go" class="primary" type="button">' + t('new.go') + '</button>' +
-    '</div>');
-  const body = $('#sheet-body');
-  body.querySelectorAll('.role').forEach((b) => {
-    b.onclick = () => {
-      role = b.dataset.role;
-      body.querySelectorAll('.role').forEach((x) => x.classList.toggle('active', x === b));
-    };
-  });
-  $('#new-go').onclick = () => { setRole(role); closeSheet(); openNewRoom(); };
-}
 
-async function openNewRoom() {
-  const id = randomCode(6);
-  /* The clock, not a count of the list. A count hands the same number out again as rooms come and
-     go, which is how sixteen rooms ended up called #1. Two rooms made in the same minute share this
-     name, so every row also carries the last two characters of its own room code. */
-  const now = new Date();
-  const name = '@' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-  if (state.voice) state.voice.leave();
-  /* The room being left gets its note written before anything is renamed. Setting state.roomName
-     first stamps the NEW room's name onto the room being left, which is exactly how a renamed room
-     reverted to its clock name the moment the next room was created. */
-  if (state.room) { publishRoomNote(); state.room.leave(); }
-  state.room = null;
-  state.roomName = name;
-  state.roomNameKnown = true;
-  rememberRoomName(id, name);
-  store.set('bench.room', id);
-  /* The room opens on this phone's own state before any broker is involved: the code was made
-     here, so there is nothing to wait for. The connection is a line in the top bar, not a gate -
-     a teacher who taps "new room" sees the class immediately, and the same is true of a student
-     who pastes a link (autoEnter opens the screen the same way). */
-  state.code = id;
-  if (!state.name) state.name = guestName();
-  try { showRoom(); } catch (e) { /* the join below is the real attempt */ }
-  const ok = await enterRoom(id);
-  if (ok) publishRoomNote();
-  return ok;
-}
 
 /* ---- the room is the app: no code to type, and the link says which class ------------- */
 
 /* /r/<slug> is the class. A hash form is used when the page is opened from a file inside an
    app package, where there is no path to read. */
-function slugFromUrl() {
-  const p = (location.pathname || '').match(/\/r\/([A-Za-z0-9]+)\/?$/);
-  if (p) return normalizeCode(p[1]);
-  const h = (location.hash || '').match(/#\/?r\/([A-Za-z0-9]+)/);
-  if (h) return normalizeCode(h[1]);
-  return '';
-}
 
-function roomUrl(code) {
-  /* The share link is client-side by design: the class code lives after the '#', so it is
-     never sent to a server. The path form /r/<code> cannot be relied on - Cloudflare Pages
-     rewrites it to /index.html, which then canonicalises to / and drops the code, so a shared
-     link would land on the front page with no class in it. The hash form needs no rule, cannot
-     be intercepted by a canonicalisation, works on any host, and is the same form the app uses
-     when it is opened from a file inside the Android package. */
-  const clean = location.href.split('#')[0].split('?')[0].replace(/\/r\/[A-Za-z0-9]+\/?$/, '/');
-  return clean.replace(/\/$/, '') + '/#/r/' + code;
-}
 
 function guestName() {
   return t('join.guest', { n: 10 + Math.floor(Math.random() * 90) });
@@ -4726,35 +4333,10 @@ function b64url(bytes) {
 }
 
 /* The secret is minted on the phone that opens the room first and lives in the link:
-   /#k=... . The fragment is never sent to the server, so the page the world can download has no
+   /a link fragment. Nothing like that is sent to the server, so the page the world downloads has no
    part of it. A phone that opens the bare address without a link gets a room of its own, and the
    menu's share item hands out the link that puts everyone else in it. */
-function roomSecret() {
-  const m = /[#&]k=([A-Za-z0-9_-]{16,})/.exec(String(location.hash || ''));
-  if (m) {
-    store.set('bench.secret', m[1]);
-    return m[1];
-  }
-  const saved = String(store.get('bench.secret', '') || '').trim();
-  if (/^[A-Za-z0-9_-]{16,}$/.test(saved)) return saved;
-  /* A phone that has no room and no link does not get a private room of its own. That is the
-     trap a bare address would otherwise set: a teacher who sends the short address instead of
-     the link would put every student in a separate empty room with nothing on screen saying so,
-     and the class would look broken. It gets a screen that says where the link comes from, and
-     one button for the person who is opening the class. */
-  return null;
-}
 
-function mintRoomSecret() {
-  const buf = new Uint8Array(24);
-  crypto.getRandomValues(buf);
-  const made = b64url(buf);
-  store.set('bench.secret', made);
-  /* The phone that minted the secret holds the room, and only it can cancel the link: a student's
-     phone opened the same room with the same secret and must not be able to shut the class out. */
-  store.set('bench.owner', made);
-  return made;
-}
 
 /* A fresh secret for a fresh link, kept apart from the one this phone is using: the room the class
    is in does not move when a link is cancelled. */
@@ -4775,44 +4357,23 @@ function warnUnverified() {
   try { toast(t('room.unverified'), 6000); } catch (e) { /* no toast surface yet */ }
 }
 
-function linkFor(secret) {
-  return location.origin + location.pathname + '#k=' + secret;
-}
 
 /* One control, on the phone that opened the room: cancel the link that leaked. */
-function openCancelLink() {
-  sheet('<div class="menu">' +
-    '<p class="set-hint">' + t('room.cancelAsk') + '</p>' +
-    '<button id="m-cancel-go" class="ghost danger" type="button">' + t('room.cancelYes') + '</button>' +
-    '</div>');
-  $('#m-cancel-go').onclick = async () => {
-    closeSheet();
-    const hash = await __m_crypto.roomHashHex(ROOM_CODE);
-    const published = await __m_revoked.cancel(hash);
-    /* kept locally even when the publish failed: this phone is in the room and stays in it */
-    __m_revoked.remember(hash);
-    const next = mintNextSecret();
-    const link = linkFor(next);
-    sheet('<div class="menu">' +
-      '<p class="set-hint">' + t(published ? 'room.cancelDone' : 'room.cancelFailed') + '</p>' +
-      '<p class="set-hint">' + t('room.cancelNewLink') + '</p>' +
-      '<p class="set-hint" dir="ltr">' + escapeHTML(link) + '</p>' +
-      '<button id="m-copy-new" class="ghost" type="button">' + t('room.copyLink') + '</button>' +
-      '</div>');
-    const b = $('#m-copy-new');
-    if (b) b.onclick = () => copy(link, t('room.copied'));
-  };
-}
-
-/* a secret is taken exactly as it is: normalizeCode is for typed codes and would strip the two
-   characters a base64url secret is made of */
 function roomId(code) {
   const raw = String(code || '');
   if (/^[A-Za-z0-9_-]{16,}$/.test(raw)) return raw;
   return normalizeCode(raw);
 }
 
-const ROOM_CODE = roomSecret();
+/* The server, not a room. There is one place everyone who runs Al-Hayat is in, and it is named by
+   a constant in this page: no code to type, no link carrying a secret, nothing to create, nothing to
+   join. The consequence is stated here rather than hidden: because the server's name and the key
+   that scrambles its traffic both come from this page, anyone with the app can read the server. The
+   encryption is a wire format, not a secret, and the privacy page says so in both languages.
+   ROOM_CODE keeps its name so the many references below do not all have to move at once; what it
+   holds is the server. */
+const SERVER_ID = 'alhayat-server-v1';
+const ROOM_CODE = SERVER_ID;
 
 /* The join screen's message is the one line on the page whose text comes from code rather than
    from the static paint list, and that is exactly how it stayed in the old language when the
@@ -4832,103 +4393,43 @@ function paintJoinMsg() {
 
 /* One screen for a phone that arrived without a link: where the link comes from, and the single
    button that opens a class on this device. */
-function noRoomScreen() {
-  setJoinMsg('room.needLink');
-  /* the whole field, not just the input: hiding the input alone left its label sitting over the
-     button, which reads as a form that lost its box */
-  const nm = $('#in-name');
-  if (nm) (nm.closest('label') || nm).classList.add('hidden');
-  const en = $('#btn-enter');
-  if (en) en.classList.add('hidden');
-  const nw = $('#btn-newroom');
-  if (nw) nw.classList.remove('hidden');
-}
 
-function roomLink() {
-  return location.origin + location.pathname + '#k=' + ROOM_CODE;
-}
 
 async function autoEnter() {
-  const fromUrl = slugFromUrl();
+  /* There is nothing to look up and nothing to check: the server is named in this page and
+     everyone who opens the app is on it. */
   const code = ROOM_CODE;
-  if (!code) { noRoomScreen(); return false; }
-  /* A cancelled link is not followed: the person lands on the join screen and reads what happened
-     to the link, instead of watching a room open and fill with nothing. Checked here as well as in
-     joinRoom because this is the path a link takes, and it must not flash the room first. */
-  if (store.get('bench.owner', '') !== code) {
-    const verdict = await __m_revoked.cancelled(code);
-    if (verdict === 'dead') { setJoinMsg('room.cancelled'); return false; }
-    if (verdict === 'unverified') warnUnverified();
-  }
   const stored = (store.get('bench.name', '') || '').trim();
   /* A link is not a form. A person who has never opened the app and taps a shared link goes into
      the room as "guest 42" and can change that name from the menu; the alternative, which shipped
      until now, was a name field and a button standing between the link and the class. */
   let name = state.name || stored;
   if (!name) { name = guestName(); store.set('bench.name', name); state.guestNamed = true; }
-  /* A shared class link must look like a room from the first frame. Connecting to the broker
-     takes seconds, and until this ran, a student who pasted a link sat looking at the front page
-     and the room list - which reads as "the link did not work" even though the join was already
-     on its way. Opening the room screen first makes the link land on the class; if the join then
-     fails, the handler below still falls back to the screen that lets a person retry. */
-  if (fromUrl) {
-    state.code = fromUrl;
-    state.roomName = (__m_dir.list().find((r) => r.id === fromUrl) || {}).name || '';
-    Promise.resolve().then(() => showRoom()).catch(() => { /* the join below is the real attempt */ });
-  }
   const ok = await joinRoom(code, name);
   if (!ok) {
-    /* the room could not be reached: fall back to the screen that lets a person retry */
+    /* The server could not be reached. There is no form to fall back to any more: the splash says
+       what is happening and the connection layer keeps trying, because the alternative - asking a
+       person to type something to get back in - is the room model this replaced. */
     $('#screen-room').classList.add('hidden');
     $('#screen-join').classList.remove('hidden');
-    $('#in-name').value = state.name;
-    $('#in-code').value = code;
+    setJoinMsg('srv.offline');
   }
   return ok;
 }
 
-/* ---- the room roster on the server ------------------------------------------ */
-/* The roster is what lets a push know which phones are in a room. It is one row per phone per
-   room, written when someone joins and deleted when they leave; nothing polls it. The URL is
-   empty until the Worker is deployed, and every call is skipped while it is empty. */
-const ROSTER_URL = '';
+/* ---- there is no server-side roster ----------------------------------------
+   A roster existed to tell a push service which phones were in a room, so a message could wake a
+   phone that was not looking. There is no push: no program of ours appears in the notifications,
+   so there is nothing to tell a wake-up service and no roster to keep. The class list is the
+   presence the room itself carries, and it is already on screen. */
 
-function pushToken() {
-  try { return (window.AlHayatNative && window.AlHayatNative.token) ? window.AlHayatNative.token() : ''; } catch (e) { return ''; }
-}
-
-function rosterCall(path, body) {
-  if (!ROSTER_URL) return;
-  const token = pushToken();
-  if (!token) return;
-  try {
-    fetch(ROSTER_URL + path, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(Object.assign({ room: state.code, token }, body)),
-      keepalive: true,
-    }).catch(() => {});
-  } catch (e) {}
-}
-
-function rosterJoin() { rosterCall('/v1/join', { name: state.name }); }
-function rosterLeave() { rosterCall('/v1/leave', {}); }
-function rosterSay(text) { if (ROSTER_URL) rosterCall('/v1/say', { from: state.name, text }); }
-
-/* ---- a message that arrives while he is not looking at the room -------------- */
-function notifyOutside(who, text) {
-  const title = state.roomName ? roomText(state.roomName) : (state.room ? roomText(roomLabel(state.room.code)) : t('app.name'));
-  const body = who ? who + ': ' + text : text;
-  try {
-    /* inside the phone app: the page hands the text to Android, which posts a real
-       notification. The page keeps the socket, so this is the only place that knows. */
-    if (window.AlHayatNative && window.AlHayatNative.notify) { window.AlHayatNative.notify(title, body); return; }
-    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      const n = new Notification(title, { body, tag: 'alhayat-chat', renotify: true });
-      n.onclick = () => { window.focus(); n.close(); };
-    }
-  } catch (e) { /* a notification must never break the room */ }
-}
+/* ---- nothing of this app runs in the background or appears in notifications ----------
+   His standing instruction, given more than once: no program of ours stays running in the
+   background and shows up in the notifications. So there is no notification here and nothing that
+   asks for permission to post one: a permission ask is the app announcing it intends to do the
+   thing he said it must not do. What is new while he is elsewhere is still counted - the Class and
+   Chat tabs carry their counts, which is a signal he can see and the app cannot interrupt him
+   with. */
 
 /* ---- permissions: asked when they are used, never all at launch ----------------
    The rule the user gave: microphone when he taps record, files when he taps attach,
@@ -4936,7 +4437,7 @@ function notifyOutside(who, text) {
    before the system asks, so the system dialog is never the first thing he sees. A refusal is
    not a dead end and not a loop: the feature says what is off and offers one tap into the
    app's own settings screen. The strings are in the set like everything else. */
-const PERM_KINDS = { mic: 'perm.mic', files: 'perm.files', screen: 'perm.screen', notify: 'perm.notify' };
+const PERM_KINDS = { mic: 'perm.mic', files: 'perm.files', screen: 'perm.screen' };
 state.perms = state.perms || {};
 state.permThen = state.permThen || {};
 
@@ -4953,16 +4454,6 @@ function permState(kind) {
 function openAppSettings() {
   try { if (window.AlHayatNative && window.AlHayatNative.openAppSettings) { window.AlHayatNative.openAppSettings(); return; } } catch (e) {}
   toast(t('perm.openSettings'));
-}
-
-/* Asked once, and only when there is something to be notified about: a second person in the room.
-   A refusal is not a dead end - the room works without it. */
-function maybeAskNotify() {
-  if (state.notifyAsked) return;
-  const now = permState('notify');
-  state.notifyAsked = true;
-  if (now === 'granted' || now === 'blocked') return;
-  askPermission('notify', () => {});
 }
 
 /* the reason, in the app, in his language, before the system's own dialog */
@@ -4983,8 +4474,6 @@ function askPermission(kind, then) {
   const done = (ok) => { state.perms[kind] = ok ? 'granted' : 'denied'; const f = state.permThen[kind]; state.permThen[kind] = null; if (ok && f) f(true); else if (!ok) permBlocked(kind); };
   if (kind === 'mic' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
     navigator.mediaDevices.getUserMedia({ audio: true }).then((st) => { st.getTracks().forEach((tr) => tr.stop()); done(true); }).catch(() => done(false));
-  } else if (kind === 'notify' && typeof Notification !== 'undefined' && Notification.requestPermission) {
-    Notification.requestPermission().then((v) => done(v === 'granted')).catch(() => done(false));
   } else if (kind === 'screen' && navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
     navigator.mediaDevices.getDisplayMedia({ video: true }).then((st) => { st.getTracks().forEach((tr) => tr.stop()); done(true); }).catch(() => done(false));
   } else { done(true); }
@@ -5222,23 +4711,6 @@ if (window.visualViewport) {
   fitKeyboard();
 }
 
-/* the Android foreground service that keeps this page's socket from being frozen */
-function holdAlive() {
-  try {
-    if (window.AlHayatNative && window.AlHayatNative.keepAlive && state.room) {
-      window.AlHayatNative.keepAlive(roomText(state.roomName || ''), state.code || '');
-    }
-    /* Notifications are not asked for here. A room opening is not a reason the person can see:
-       the system dialog used to land on top of a teacher who had just typed their name, which is
-       the opposite of walking straight in. It is asked when someone else is in the room and there
-       is something to be told about. */
-  } catch (e) {}
-}
-
-function letGo() {
-  try { if (window.AlHayatNative && window.AlHayatNative.sleep) window.AlHayatNative.sleep(); } catch (e) {}
-}
-
 /* A room's name, learned from a peer inside the room. Only used when this phone does not
    already know it: the phone that made the room, or renamed it, is the authority on its own
    name, and a stale peer must not overwrite it. */
@@ -5247,18 +4719,24 @@ function adoptRoomName(nm) {
   if (!v || state.roomNameKnown) return;
   state.roomName = v;
   state.roomNameKnown = true;
-  rememberRoomName(state.code, v);
   if (state.room) state.room.roomName = v;
   const chip = $('#btn-copy-code');
-  if (chip) { chip.textContent = roomText(v); chip.dir = 'auto'; }
+  if (chip) { chip.textContent = t('rooms.room'); chip.dir = 'auto'; }
   const title = $('#room-title');
-  if (title) title.textContent = roomText(v);
-  renderRooms();
+  if (title) title.textContent = t('rooms.room');
 }
 
 function wireRoom(room) {
   room.on('roomname', adoptRoomName);
   room.on('kick', () => { renderRoster(); });
+  /* a phone that was the mentor keeps that role on its own device; but if the class's word is not
+     the one this phone set, the role goes, because it was authority borrowed from a word that is
+     no longer the class's */
+  room.on('mentor', (h) => {
+    const mine = store.get('bench.mentorHash', '');
+    if (mine && mine !== h) { store.set('bench.mentorHash', ''); setRole('student'); renderRoster(); }
+  });
+  if (store.get('bench.mentorHash', '')) setRole('mentor');
   /* This phone was removed by the teacher. The room closes and the join screen says why, with no
      button that would only walk the person back into the same refusal. */
   room.on('kicked', () => {
@@ -5270,11 +4748,8 @@ function wireRoom(room) {
     state.hands = new Set();
     $('#screen-room').classList.add('hidden');
     $('#screen-join').classList.remove('hidden');
-    /* someone who cannot enter is not offered a form: the name field and its button go with the
-       Enter button, and the screen is the one sentence that explains what happened */
-    const en = $('#btn-enter'); if (en) en.classList.add('hidden');
-    const nw = $('#btn-newroom'); if (nw) nw.classList.add('hidden');
-    const nm = $('#in-name'); if (nm) (nm.closest('label') || nm).classList.add('hidden');
+    /* the splash says the one sentence that explains what happened; there is no form on it to
+       hide, because there is no form */
     setJoinMsg('room.removed');
     store.set('bench.room', '');
   });
@@ -5289,10 +4764,8 @@ function wireRoom(room) {
 
   room.on('peers', (peers) => {
     state.peers = peers;
-    /* Notifications are the teacher's tool, not a visitor's: a student who opened a link has
-       nothing to be notified about, and asking them puts a system dialog in front of the class.
-       Only the phone running the room is asked, and only once somebody else is in it. */
-    if (peers.length >= 1 && state.role === 'mentor') maybeAskNotify();
+    /* Nothing is asked when somebody joins: no permission, no sheet. The count on the Class tab
+       is the signal, and it is already there. */
     const pb = $('#people b'); if (pb) pb.textContent = peers.length + 1;
     /* The pill carries a count, so it waits for the first count. It ships hidden with a 0 in the
        markup; that 0 was on screen before the roster arrived, which is a number nobody earned. */
@@ -5306,8 +4779,7 @@ function wireRoom(room) {
       badge.classList.toggle('hidden', peers.length === 0);
     }
     if (hands.length && state.role === 'mentor') toast(hands[0].name + ' ' + t('room.hand'));
-    publishRoomNote();
-  });
+    });
 
   room.on('shared', (d) => {
     /* the room's document, from another phone. Last writer wins, so an older write that
@@ -5333,7 +4805,6 @@ function wireRoom(room) {
   room.on('chat', (c) => {
     state.chat.push(c);
     renderChat();
-    if (document.hidden) notifyOutside(c.name || '', c.text || '');
     if (state.tab !== 'chat') {
       state.unread++;
       const b = $('#badge-chat');
@@ -5599,11 +5070,10 @@ function applyRemote(text, lang) {
 function showRoom() {
   $('#screen-join').classList.add('hidden');
   $('#screen-room').classList.remove('hidden');
-  state.roomName = state.roomName ||
-    (__m_dir.list().find((r) => r.id === state.code) || {}).name ||
-    roomLabel(state.code);
+  /* one server, so the screen has one name and there is nothing to look up */
+  state.roomName = t('rooms.room');
   const chip = $('#btn-copy-code');
-  if (chip) { chip.textContent = roomText(state.roomName); chip.dir = 'auto'; }
+  if (chip) { chip.textContent = t('rooms.room'); chip.dir = 'auto'; }
   if (!editor) {
     /* if the editor throws on the way up it did not come back, and the room must not look
        ready: the guard below turns that into a plain message where the editor would be */
@@ -5783,6 +5253,53 @@ function openSettings() {
   const dl = diagLine();
   $('#diag-line').textContent = dl;
   $('#diag-copy').onclick = () => copy(dl, t('set.diagCopied'));
+}
+
+/* The mentor screen. The word is chosen by the first teacher who opens it and remembered on that
+   phone; every later claim is checked against the hash the class already holds. The screen also
+   says, in as many words, what removing a device does - because a control that does less than its
+   name promises is worse than no control: the teacher stops watching the room. */
+function openMentor() {
+  const room = state.room;
+  if (state.role === 'mentor') {
+    sheet('<div class="menu">' +
+      '<h4>' + escapeHTML(t('mentor.title')) + '</h4>' +
+      '<p class="set-hint">' + escapeHTML(t('mentor.you')) + '</p>' +
+      '<p class="set-hint">' + escapeHTML(t('mentor.removeWhat')) + '</p>' +
+      '<button id="m-mentor-leave" class="ghost" type="button">' + escapeHTML(t('mentor.leave')) + '</button>' +
+      '</div>');
+    $('#m-mentor-leave').onclick = () => {
+      store.set('bench.mentorHash', '');
+      setRole('student');
+      if (room) { try { room._announce(); } catch (e) {} }
+      renderRoster();
+      closeSheet();
+    };
+    return;
+  }
+  const known = !!(room && room.mentorHash);
+  sheet('<div class="menu">' +
+    '<h4>' + escapeHTML(t('mentor.title')) + '</h4>' +
+    '<p class="set-hint">' + escapeHTML(known ? t('mentor.enter') : t('mentor.first')) + '</p>' +
+    '<label class="field"><span>' + escapeHTML(t('mentor.field')) + '</span>' +
+    '<input id="m-mentor-in" type="password" autocomplete="off" maxlength="64" dir="ltr"></label>' +
+    '<p class="set-hint" id="m-mentor-msg"></p>' +
+    '<button id="m-mentor-ok" class="primary" type="button">' + escapeHTML(t('mentor.claim')) + '</button>' +
+    '</div>');
+  $('#m-mentor-ok').onclick = async () => {
+    const word = ($('#m-mentor-in').value || '').trim();
+    const msg = $('#m-mentor-msg');
+    if (word.length < 6) { msg.textContent = t('mentor.short'); return; }
+    if (!room) { msg.textContent = t('srv.offline'); return; }
+    const r = await room.claimMentor(word);
+    if (!r.ok) { msg.textContent = t('mentor.wrong'); return; }
+    store.set('bench.mentorHash', room.mentorHash);
+    setRole('mentor');
+    try { room._announce(); } catch (e) {}
+    renderRoster();
+    closeSheet();
+    toast(t('mentor.you'));
+  };
 }
 
 function renderRoster() {
@@ -6263,7 +5780,6 @@ function boot() {
   applyLocale(state.locale);
   const miss = missingKeys();
   if (miss.length) console.warn('[i18n] asked for keys this pack does not have: ' + miss.join(', '));
-  $('#in-name').value = state.name;
   setRole(state.role);
 
   $('#locale-btn').onclick = () => {
@@ -6273,73 +5789,41 @@ function boot() {
     setTab(state.tab);
   };
 
-  $('#btn-enter').onclick = () => { if (ROOM_CODE) enterRoom(ROOM_CODE); };
   const crs = $('#btn-courses');
   if (crs) crs.onclick = () => openCourses();
-  /* opening a class: mint the room here, then reload into the same page carrying it in the
-     fragment, which is exactly the link the teacher is about to send */
-  const nwr = $('#btn-newroom');
-  if (nwr) nwr.onclick = () => {
-    /* the name typed here belongs to the person opening the class: the page reloads into the new
-       room, and a reload that dropped it would put the teacher in their own class as "guest 46" */
-    const typed = ($('#in-name').value || '').trim();
-    if (typed) { state.name = typed; store.set('bench.name', typed); }
-    const made = mintRoomSecret();
-    location.hash = 'k=' + made;
-    location.reload();
-  };
-  $('#in-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') enterRoom(state.code); });
-  /* the code field is first, so it is the one that has to submit: a student types six letters
-     from the board and presses go, and should not have to reach past it */
-
-  /* the room directory is not started: it only ever carried other classes' codes, and a phone
-     should not be listening to classes it is not in (see publishRoomNote) */
-  renderRooms();
-
-  $('#btn-copy-code').onclick = () => $('#btn-menu').click();
+  /* There is nothing to open and nothing to join: the app is one server, the server is named in
+     this page, and boot goes straight into it. The create-a-room path, the room list and the code
+     chip are gone with the room model they belonged to. */
   $('#btn-menu').onclick = () => {
     sheet('<div class="menu">' +
-      '<button id="m-share" class="ghost" type="button">' + t('room.shareLink') + '</button>' +
-      (ROOM_CODE && store.get('bench.owner', '') === ROOM_CODE
-        ? '<button id="m-cancel-link" class="ghost danger" type="button">' + t('room.cancelLink') + '</button>'
-        : '') +
-      '<button id="m-rooms" class="ghost" type="button">' + t('rooms.title') + '</button>' +
+      /* no share link and no room list: there is one server, everyone who runs the app is on it,
+         and a link that carries a secret has nothing left to carry */
       (state.upd && state.upd.feed
         ? '<button id="m-update" class="ghost' + (state.upd.phase === 'available' && updDismissed() !== state.upd.feed.versionCode ? ' accent' : '') + '" type="button">' +
           escapeHTML(t('upd.row')) + (state.upd.phase === 'available' ? ' · ' + escapeHTML(updSize(state.upd.feed.size)) : '') + '</button>' +
-          /* the download a student is offered is older than the courses; saying so next to it is
-             the honest state, and the line comes out when a build that carries them lands */
-          '<p class="set-hint">' + escapeHTML(t('upd.stale')) + '</p>'
+          /* The row compares the build's own page stamp with the page it is offered on. A build
+             that wraps this page is current and the stale line comes out by itself; a build that
+             names an older page says so. A feed that cannot say which page it wraps keeps the
+             stale line, because unknown is not the same as current. */
+          (state.upd.feed.pageStamp && state.upd.feed.pageStamp === pageStamp()
+            ? ''
+            : '<p class="set-hint">' + escapeHTML(t('upd.stale')) + '</p>') +
+          /* and it names the workflow that built the download, so the next orphan is caught by a
+             comparison rather than by someone reading a manifest */
+          (state.upd.feed.builtBy
+            ? '<p class="set-hint">' + escapeHTML(t('upd.builtBy', { w: state.upd.feed.builtBy })) + '</p>'
+            : '')
         : '') +
       '<button id="m-name" class="ghost" type="button">' + t('room.myName') + '</button>' +
-      '<button id="m-rename" class="ghost" type="button">' + t('room.rename') + '</button>' +
-      '<button id="m-newclass" class="ghost" type="button">' + t('rooms.new') + '</button>' +
+      '<button id="m-mentor" class="ghost" type="button">' + t('mentor.row') + '</button>' +
       '<button id="m-courses" class="ghost" type="button">' + t('courses.title') + '</button>' +
       '<button id="m-settings" class="ghost" type="button">' + t('set.title') + '</button>' +
-      '<button id="m-leave" class="ghost danger" type="button">' + t('room.leave') + '</button>' +
       '</div>');
-    const mshare = $('#m-share');
-    if (mshare) mshare.onclick = () => { closeSheet(); copy(roomLink(), t('room.shareCopied')); };
-    const mcancel = $('#m-cancel-link');
-    if (mcancel) mcancel.onclick = () => { closeSheet(); openCancelLink(); };
     const mupd = $('#m-update');
     if (mupd) mupd.onclick = () => { closeSheet(); updOpen(); };
     $('#m-courses').onclick = () => { closeSheet(); openCourses(); };
     $('#m-settings').onclick = () => openSettings();
-    $('#m-rooms').onclick = () => {
-      closeSheet();
-      rosterLeave();
-      letGo();
-      if (state.voice) state.voice.leave();
-      /* a room left on purpose takes its note with it, so the list does not keep a room nobody is in */
-      if (state.code) __m_dir.forget(state.code);
-      if (state.room) state.room.leave();
-      state.room = null;
-      state.peers = [];
-      $('#screen-room').classList.add('hidden');
-      $('#screen-join').classList.remove('hidden');
-      renderRooms();
-    };
+    $('#m-mentor').onclick = () => openMentor();
     $('#m-name').onclick = () => {
       sheet('<div class="menu">' +
         '<label class="field"><span>' + t('join.name') + '</span>' +
@@ -6362,76 +5846,6 @@ function boot() {
         renderRoster();
       };
     };
-    $('#m-rename').onclick = () => {
-      sheet('<div class="menu">' +
-        '<label class="field"><span>' + t('room.rename') + '</span>' +
-        '<input id="m-roomname-in" type="text" maxlength="40" value="' + escapeHTML(roomText(state.roomName || roomLabel(state.code))) + '"></label>' +
-        '<button id="m-roomname-ok" class="primary" type="button">' + t('common.save') + '</button></div>');
-      const inp = $('#m-roomname-in');
-      if (inp) { inp.focus(); inp.select(); }
-      $('#m-roomname-ok').onclick = () => {
-        const v = (inp.value || '').trim().slice(0, 40);
-        closeSheet();
-        if (!v) return;
-        /* stored and published, so the name is the room's and not this phone's: it survives the room
-           being emptied, and the next phone to open the list reads the same name */
-        state.roomName = v;
-        state.roomNameKnown = true;
-        if (state.room) state.room.roomName = v;
-        rememberRoomName(state.code, v);
-        publishRoomNote();
-        const chip = $('#btn-copy-code'); if (chip) { chip.textContent = roomText(v); chip.dir = 'auto'; }
-        const title = $('#room-title'); if (title) title.textContent = roomText(v);
-      };
-    };
-    $('#m-newclass').onclick = () => { closeSheet(); openNewRoom(); };
-    $('#m-leave').onclick = () => {
-      closeSheet();
-      if (state.voice) state.voice.leave();
-      if (state.code) __m_dir.forget(state.code);
-      if (state.room) state.room.leave();
-      state.room = null;
-      state.peers = [];
-      state.stage = null;
-      state.chat = [];
-      state.docs.clear();
-      $('#screen-room').classList.add('hidden');
-      $('#screen-join').classList.remove('hidden');
-      renderRooms();
-    };
-  };
-
-  document.querySelectorAll('.tab').forEach((b) => { b.onclick = () => setTab(b.dataset.pane); });
-
-  const moreBtn = $('#live-more');
-  if (moreBtn) moreBtn.onclick = () => { liveAll = !liveAll; refreshLiveExplain(); };
-
-  $('#sel-lang').onchange = (e) => {
-    state.lang = e.target.value;
-    store.set('bench.lang', state.lang);
-    if (editor) editor.setLang(state.lang);
-    scheduleLiveExplain();
-    if (state.room) onLocalEdit(editor.getValue());
-  };
-
-  $('#btn-run').onclick = runCode;
-  $('#btn-run-close').onclick = () => $('#runbox').classList.add('hidden');
-
-  /* one document for the room means there is nothing to "present": what is on your screen is
-     already on everybody's. The button and the stage bar stay out of the way. */
-  const presentBtn = $('#btn-present'); if (presentBtn) presentBtn.classList.add('hidden');
-  const stageBar = $('#stagebar'); if (stageBar) stageBar.classList.add('hidden');
-
-  $('#btn-present').onclick = () => {
-    if (!state.room) return;
-    const mine = state.stage && state.stage.target === state.room.cid;
-    state.room.setStage(mine ? null : state.room.cid);
-  };
-
-  $('#btn-hand').onclick = () => {
-    if (!state.room) return;
-    state.handUp = !state.handUp;
-    state.room.raiseHand(state.handUp);
     $('#btn-hand').classList.toggle('accent', state.handUp);
   };
 
@@ -6538,6 +5952,13 @@ function updDismissed() { return Number(store.get(UPD_KEY, 0)) || 0; }
 function setUpdDismissed(v) { store.set(UPD_KEY, Number(v) || 0); }
 function mb(bytes) { return (Math.round((Number(bytes) || 0) / 104857.6) / 10).toFixed(1); }
 function updSize(bytes) { return mb(bytes) + t('upd.mbUnit'); }
+/* The stamp this page was built with. The update row compares it with the page stamp the feed
+   says its download wraps, so "the download is old" is a comparison rather than a sentence
+   somebody has to remember to delete. */
+function pageStamp() {
+  const m = document.querySelector('meta[name="build"]');
+  return m ? String(m.getAttribute('content') || '').replace(/^alhayat-web-/, '') : '';
+}
 
 /* https only, with one exception: a plain http address on the device itself or on the emulator's
    host alias, which is how the self-update test serves a package. An internet address over plain
@@ -6711,7 +6132,7 @@ document.addEventListener('click', (e) => {
 });
 
 boot();
-window.__bench = { state, get editor() { return editor; }, theme: __m_theme, dir: __m_dir };
+window.__bench = { state, get editor() { return editor; }, theme: __m_theme };
 
 })();
 
