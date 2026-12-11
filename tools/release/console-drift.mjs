@@ -39,8 +39,12 @@ function selfTest() {
   const mapBody = 'x'.repeat(5000);
   const scriptBody = 'var a = 1;';
   const cases = [];
+  /* Every case goes through scriptFromAnswer, the caller, not scriptPart: the caller is where the read
+     actually happens and where the boundary is found, so a fixture that skips it cannot see a caller that
+     is broken. Two of the caller's branches are refusals - an answer that is not multipart, and a multipart
+     answer whose parts do not name exactly one script - and both are exercised below. */
   const check = (label, body, wantOk, wantWhy) => {
-    const got = scriptPart(body, 'BOUND');
+    const got = scriptFromAnswer(Buffer.from(body));
     const ok = got.ok === wantOk && (!wantWhy || String(got.why || '').includes(wantWhy));
     cases.push({ label, ok, got: got.ok ? `picked ${got.part.name}/${got.part.filename}` : got.why });
   };
@@ -49,6 +53,7 @@ function selfTest() {
   check('two parts that could be the script', mk('worker.mjs', '', scriptBody) + mk('index.mjs', '', scriptBody) + '--BOUND--', false, 'could be the script');
   check('only a source map', mk('', 'worker.js.map', mapBody) + '--BOUND--', false, 'none of them is named as the script');
   check('a part with no name at all', mk('', '', scriptBody) + '--BOUND--', false, 'none of them is named as the script');
+  check('an answer that is not multipart at all', '{"result":[],"success":true}', false, 'not multipart');
   const whole = scriptFromAnswer(Buffer.from(mk('worker.mjs', '', scriptBody) + mk('', 'worker.js.map', mapBody) + '--BOUND--'));
   cases.push({
     label: 'the whole read path, from the answer bytes to the script',
