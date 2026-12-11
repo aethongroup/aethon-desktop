@@ -52,7 +52,8 @@ if [ "${1:-}" = "--self-test" ]; then
   bad=0
   ck() { # name want-missing want-stale dir
     out=$(compare_tree "$st/mirror" "$4" 2>&1); 
-    got_m=$(printf '%s' "$out" | grep -c '^MISSING:' || true); got_s=$(printf '%s' "$out" | grep -c '^STALE:' || true)
+  # no-fail: grep -c exits 1 when it counts zero, and zero is the count this line wants - the number is read on the next line, so a swallow here hides nothing
+  got_m=$(printf '%s' "$out" | grep -c '^MISSING:' || true); got_s=$(printf '%s' "$out" | grep -c '^STALE:' || true)
     if [ "$got_m" = "$2" ] && [ "$got_s" = "$3" ]; then
       echo "PASS self-test: $1 -> $got_m missing, $got_s stale"
     else

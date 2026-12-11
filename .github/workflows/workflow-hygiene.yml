@@ -205,8 +205,14 @@ jobs:
         # names one red hides the others behind it.
         if: always()
         run: node tools/ci/lint-kit-downloads.mjs --self-test
+      - name: The gate runner still separates a verdict from a gate that cannot load
+        if: always()
+        run: node tools/ci/gate-run.mjs --self-test
       - name: No kit download goes unverified
-        run: node tools/ci/gate-vs-base.py kit-downloads/lint-kit-downloads.mjs node tools/ci/lint-kit-downloads.mjs
+        # Through gate-run.mjs: on 11 December this lint died at load with a SyntaxError and node exited 1, which
+        # the job read as "this push broke the gate" on a tree that was fine. A gate that cannot load is
+        # COULD-NOT-RUN, exit 3, and gate-run is what tells the two apart.
+        run: node tools/ci/gate-vs-base.py kit-downloads/lint-kit-downloads.mjs node tools/ci/gate-run.mjs tools/ci/lint-kit-downloads.mjs
 
   shell-declarations:
     # A step whose body is bash and which declares no shell runs under PowerShell on a Windows runner, where

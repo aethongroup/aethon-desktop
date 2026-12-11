@@ -15,7 +15,7 @@ set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 GATE="$HERE/../release/publish-gate.sh"
 STUB="$HERE/stub-gh.sh"
-[ -x "$STUB" ] || chmod +x "$STUB" 2>/dev/null || true
+[ -x "$STUB" ] || chmod +x "$STUB" 2>/dev/null || { echo "COULD-NOT-RUN: $STUB is not executable and could not be made so, so no case below would exercise anything"; exit 3; }
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 fails=0
