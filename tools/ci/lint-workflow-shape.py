@@ -106,6 +106,28 @@ def self_test():
     problems = []
     if not joined_fatal:
         problems.append("a job name joined onto the jobs: line was not caught")
+    # The timeout rule, both directions: a job whose waits fit inside its timeout passes, and the same job with a
+    # wait that outlasts it fails. The second case is the shape that reports a good publish as cancelled.
+    if wait_budget_minutes('for i in 1 2 3; do sleep $((i * 20)); done') != 2.0:
+        problems.append("the counted-loop budget was not 2.0 minutes for 20+40+60 seconds")
+    import tempfile as _tf3
+    _cwd3 = os.getcwd()
+    try:
+        with _tf3.TemporaryDirectory() as td3:
+            os.makedirs(os.path.join(td3, ".github/workflows"), exist_ok=True)
+            os.chdir(td3)
+            def _wf3(wait):
+                open(os.path.join(td3, ".github/workflows/t.yml"), "w").write(
+                    "name: t\non: workflow_dispatch\njobs:\n  j:\n    runs-on: ubuntu-latest\n"
+                    "    timeout-minutes: 5\n    steps:\n      - run: |\n          set -e\n          " + wait + "\n")
+            _wf3('sleep 60')
+            if jobs_that_outwait_their_timeout():
+                problems.append("a job waiting 1 minute against a 5-minute timeout was reported")
+            _wf3('sleep 400')
+            if not jobs_that_outwait_their_timeout():
+                problems.append("a job waiting 400 seconds against a 5-minute timeout was not caught")
+    finally:
+        os.chdir(_cwd3)
     # The interpreter rule, both directions, in a tree written here.
     import tempfile as _tf2
     _cwd = os.getcwd()
@@ -164,7 +186,8 @@ def self_test():
     print("self-test: clean file passes, planted top-level key is caught, missing retention warns, a job name "
           "joined onto the jobs: line is caught while the same file split across two lines passes, and a "
           "<workflow>:<job> reference is caught only when the job is gone, and a step running a python file "
-          "with node is caught while the same step with python3 is not")
+          "with node is caught while the same step with python3 is not, and a job that outwaits its own "
+          "timeout is caught while one that does not is left alone")
     return 0
 
 
@@ -267,6 +290,75 @@ def interpreter_mismatches():
     return out
 
 
+# A job that can wait longer than its own timeout is a job that will report a good publish as cancelled. GitHub
+# reports a job that exceeds `timeout-minutes` as CANCELLED, not failed, so a lane reads it as "somebody intervened"
+# and goes looking for a person who was never there - LUCID's leg was 40m15s against a 40-minute timeout on
+# 11 December, and the wait script had silently discarded its own budget.
+SLEEP = re.compile(r'\bsleep\s+(\d+)\b')
+SLEEP_ARITH = re.compile(r'\bsleep\s+\$\(\(\s*(\w+)\s*\*\s*(\d+)\s*\)\)')
+LOOP = re.compile(r'for\s+(\w+)\s+in\s+(?:\(?\$\(seq\s+1\s+(\d+)\)\)?|\{1\.\.(\d+)\}|([\d\s]+));')
+TIMEOUT = re.compile(r'^\s*timeout-minutes:\s*(\d+)\s*$', re.M)
+
+
+def wait_budget_minutes(body):
+    """The longest a job's steps can spend waiting, in minutes.
+
+    What it measures: literal `sleep N`, and a counted loop - `for i in 1 2 3`, `$(seq 1 N)` or `{1..N}` - whose
+    body sleeps, including a sleep computed from the loop counter (`sleep $((i * 20))`).
+
+    What it does not measure, and does not claim to: a wait whose bound is a variable, a sleep inside a helper
+    script, or a retry loop whose budget lives in the tool it calls. LUCID's leg that reported a good publish as
+    cancelled was a helper that had discarded its own budget, which no static read of this file would have seen -
+    the rule is worth having for the shapes it can see, and it must not be read as covering the ones it cannot.
+    """
+    seconds = sum(int(n) for n in SLEEP.findall(body))
+    for m in LOOP.finditer(body):
+        var = m.group(1)
+        count = int(m.group(2) or m.group(3) or len((m.group(4) or "").split()) or 0)
+        if not count:
+            continue
+        tail = body[m.end():m.end() + 3000]
+        arith = SLEEP_ARITH.search(tail)
+        if arith and arith.group(1) == var:
+            k = int(arith.group(2))
+            seconds += k * count * (count + 1) // 2
+            continue
+        inner = SLEEP.search(tail)
+        if inner:
+            seconds += count * int(inner.group(1))
+    return seconds / 60.0
+
+
+def jobs_that_outwait_their_timeout():
+    """[(workflow, job, timeout_minutes, budget_minutes)] where a job can wait past its own timeout."""
+    out = []
+    for p in sorted(WF.glob("*.yml")) + sorted(WF.glob("*.yaml")):
+        try:
+            text = p.read_text(encoding="utf-8")
+            doc = parse(text)
+        except (yaml.YAMLError, OSError):
+            continue
+        jobs = (doc or {}).get("jobs") if isinstance(doc, dict) else {}
+        # The per-job timeout is read from the file's own text: a job without one inherits the 360-minute default,
+        # and 360 minutes of waiting is not the shape this rule is about.
+        blocks = re.split(r'^  (?=[A-Za-z0-9_-]+:\s*$)', text, flags=re.M)
+        for jid, job in (jobs or {}).items():
+            if not isinstance(job, dict):
+                continue
+            # startswith, not a `$`-anchored match: `$` without re.M only matches the end of the whole block, so
+            # every job was compared against a pattern that could never hold and the rule measured nothing.
+            block = next((b for b in blocks if b.startswith(jid + ':')), "")
+            m = TIMEOUT.search(block)
+            if not m:
+                continue
+            t = int(m.group(1))
+            body = "\n".join(str(s.get("run") or "") for s in (job.get("steps") or []) if isinstance(s, dict))
+            budget = wait_budget_minutes(body)
+            if budget > t:
+                out.append((p.name, jid, t, round(budget, 1)))
+    return out
+
+
 def main():
     if "--self-test" in sys.argv:
         return self_test()
@@ -280,6 +372,12 @@ def main():
         warnings += w
     for w in warnings:
         print("warning: " + w)
+    for wf, jid, t, budget in jobs_that_outwait_their_timeout():
+        fatal.append(findings.format_finding(
+            wf, None, "job %s can wait %.0f minute(s) and its timeout-minutes is %d - a job that outwaits its own "
+            "timeout is reported by GitHub as CANCELLED, not failed, so a good publish reads as somebody having "
+            "stopped it. Give the wait a budget under the timeout, or raise the timeout above the wait"
+            % (jid, budget, t)))
     for wf, jid, interp, path in interpreter_mismatches():
         fatal.append(findings.format_finding(
             wf, None, "job %s runs `%s %s`, and %s cannot read a %s file - the step dies at the first line of the "
