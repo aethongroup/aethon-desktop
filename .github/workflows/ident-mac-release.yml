@@ -284,7 +284,12 @@ jobs:
     permissions:
       contents: write
     env:
-      GH_TOKEN: ${{ github.token }}
+      # RELEASE_TOKEN, not the run's own token: on this repo GITHUB_TOKEN answers 403 from the releases
+      # API, and `gh release create` fails before it creates anything because its own "check for an
+      # existing release" call is refused. Run 48775428051 is the measurement - publish failed on
+      # "error checking for existing release: HTTP 403" with a full, gated dmg set ready and no release
+      # created. The same reason is written at the top of release-payload.yml for the LUCID runs.
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
       TAG: ${{ inputs.tag }}
       WANT: ${{ inputs.version }}
     steps:
@@ -305,7 +310,15 @@ jobs:
           t="$TAG"; [ -n "$t" ] || t="ident-mac-v$WANT"
           case "$t" in *"$WANT") ;; *) echo "FAIL: tag $t does not end in $WANT"; exit 1 ;; esac
           echo "TAG=$t" >> "$GITHUB_ENV"
-          if gh release view "$t" --repo ${{ github.repository }} >/dev/null 2>&1; then echo "FAIL: release $t already exists, so a re-run would gate bytes that are not the bytes published. Delete it or bump the version."; exit 1; fi
+          # Ask the API and read the status, rather than letting gh turn a refusal into "does not exist":
+          # a check that cannot run must not read as a check that passed. 200 means it exists, 404 means
+          # it does not, and anything else means this run cannot tell - so it refuses.
+          CODE=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/${{ github.repository }}/releases/tags/$t")
+          case "$CODE" in
+            200) echo "FAIL: release $t already exists, so a re-run would gate bytes that are not the bytes published. Delete it or bump the version."; exit 1 ;;
+            404) echo "no release for $t yet" ;;
+            *) echo "FAIL: could not check whether release $t exists (HTTP $CODE); refusing to publish blind"; exit 1 ;;
+          esac
           if git ls-remote --tags origin "refs/tags/$t" | grep -q .; then echo "FAIL: tag $t already exists; refusing to publish over it."; exit 1; fi
           # The router serves whichever mac tag is newest, so a release below the highest one would be
           # built, gated, published and then never offered. The tags are the record; compare against them.
