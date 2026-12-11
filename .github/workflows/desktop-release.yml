@@ -946,3 +946,99 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash tools/release/ask-feed-rebuild.sh
+
+  verify-routes:
+    # The routes belong to the release, not to a leg. A leg that uploaded its asset proved what it
+    # built; it proved nothing about what a user downloads, because the bytes a route serves come
+    # from a cache in front of the release and from a feed that names a version per platform. The
+    # only run that can see those is one that starts after the draft is public, which is this job.
+    # It is also why no leg checks a route: a leg that checked its own was checking a draft nobody
+    # could download yet, and it made the first platform to finish speak for a release it had not
+    # seen the rest of.
+    needs: finalize
+    # publish 'false' leaves the release a draft on purpose, and a draft has no routes to check.
+    if: inputs.publish == 'true' && !cancelled()
+    runs-on: ubuntu-latest
+    # 15: five route reads, each of which may warm a 600-second cache, plus the assets themselves.
+    timeout-minutes: 15
+    # Read only. This job downloads the published assets to compare their bytes against what the
+    # routes serve, and writes nothing anywhere - not the release, not the feed, not a tag.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "verifying $GITHUB_SHA, which is what the run record says"
+      - name: Every route serves this release, and every version endpoint names it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          BASE=https://aethon-dl.aethongroup.workers.dev
+          ALLOW="${ALLOW_MISSING:-}"
+          bad=0
+          # The os names here are the feed's, not the platforms': the feed calls the deb linux-deb
+          # and the x64 image mac-intel. A route asked for a name it does not serve answers 404, and
+          # the check below prints the code rather than letting a 404 body read as wrong bytes.
+          #
+          # The asset each route is allowed to serve is filtered per route, because a release holds
+          # every platform's files and a Linux runner that downloads a Windows installer and cannot
+          # open it reports a red about bytes that are fine.
+          check_route() {
+            local os="$1" only="$2" route code file ver
+            route="$BASE/latest/$SLUG/$os"
+            code=$(curl -s -o /dev/null -w '%{http_code}' -L --max-time 60 "$route") || code=000
+            if [ "$code" != "200" ]; then
+              echo "FAIL: $route answered $code, so what a user downloading for $os gets was not measured"
+              bad=1
+              return
+            fi
+            # What the feed says this platform is served, printed beside the bytes check: a route
+            # that serves a real asset of this release while the feed names a different file is a
+            # download page pointing at one thing and an updater reading another.
+            file=$(curl -sf --max-time 60 "$BASE/version/$SLUG/$os" | jq -r '.file // ""' 2>/dev/null) || file=""
+            ver=$(curl -sf --max-time 60 "$BASE/version/$SLUG/$os" | jq -r '.version // ""' 2>/dev/null) || ver=""
+            echo "feed for $os: version '$ver', file '$file'"
+            node tools/release/verify-published.mjs \
+              --product "$SLUG" --tag "$TAG" --route "$route" --route-only \
+              --only "$only" --version "$VERSION" --version-endpoint "$BASE/version/$SLUG/$os" || bad=1
+          }
+          check_route windows '\.exe$|latest\.yml$'
+          check_route linux '\.AppImage$'
+          check_route linux-deb '\.deb$'
+          if [ "$ALLOW" = "mac" ]; then
+            # macOS is the one platform a release note can say did not publish. Its routes must then
+            # NOT serve this version: a note that says macOS is missing while the route serves this
+            # build is a note that lies about the release, and the check in finalize can only see
+            # the assets, not the routes.
+            for os in mac mac-intel; do
+              got=$(curl -sf --max-time 60 "$BASE/version/$SLUG/$os" | jq -r '.version // ""' 2>/dev/null) || got=""
+              if [ -z "$got" ]; then
+                echo "FAIL: allow_missing says macOS did not publish, and $BASE/version/$SLUG/$os could not be read, so what a Mac user is offered was not measured"
+                bad=1
+              elif [ "$got" = "$VERSION" ]; then
+                echo "FAIL: allow_missing says macOS did not publish, and the $os feed already names $VERSION - the note says missing while the route serves this build"
+                bad=1
+              else
+                echo "ok   allow_missing=mac: the $os feed names $got, so a Mac user is still offered the build that did publish"
+              fi
+            done
+          else
+            check_route mac '\.dmg$'
+            check_route mac-intel '\.dmg$'
+          fi
+          if [ "$bad" -ne 0 ]; then
+            echo "FAIL: $TAG is public and at least one route does not serve it. A download page and an updater reading something other than this release is the failure this job exists to name, and it is named here rather than after a person has downloaded the wrong build."
+            exit 1
+          fi
+          echo "$TAG is public, every route serves an asset of it byte for byte, and every version endpoint names $VERSION"
