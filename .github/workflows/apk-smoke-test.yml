@@ -63,6 +63,11 @@ on:
         required: false
         default: ''
         type: string
+      apk_url:
+        description: Plain URL holding the APK, for bytes that are served rather than released (a site's /download/ path). Name this instead of a release tag or a run id, and give expected_sha256 with it - a URL is not a pin.
+        required: false
+        default: ''
+        type: string
       expected_sha256:
         description: sha256 the downloaded APK must have. Empty skips the check; a mismatch stops the run.
         required: false
@@ -123,15 +128,29 @@ jobs:
           # a release to test it means the untested bytes are already the ones a phone downloads.
           # So this takes either a release or the artifact of the run that built the candidate, and
           # refuses to guess when neither or both are named.
+          URL="${{ inputs.apk_url }}"
           NAMED=0
           [ -n "$RUN" ] && NAMED=$((NAMED+1))
           [ -n "$TAG" ] && NAMED=$((NAMED+1))
           [ -n "$ASSET" ] && NAMED=$((NAMED+1))
+          [ -n "$URL" ] && NAMED=$((NAMED+1))
           if [ "$NAMED" -ne 1 ]; then
-            echo "FAIL: name exactly one of release_tag, candidate_run_id or candidate_asset_id; $NAMED were given"
+            echo "FAIL: name exactly one of release_tag, candidate_run_id, candidate_asset_id or apk_url; $NAMED were given"
             exit 1
           fi
-          if [ -n "$ASSET" ]; then
+          if [ -n "$URL" ]; then
+            # A served URL is not a pin, so this refuses to run without the digest it was told to
+            # expect. The hash check below is the only thing standing between a moved file and a
+            # green row about bytes nobody verified.
+            if [ -z "${{ inputs.expected_sha256 }}" ]; then
+              echo "FAIL: apk_url was given with no expected_sha256, so these bytes could be anything; a URL is not a pin"
+              exit 1
+            fi
+            code=$(curl -sSL -o apk/candidate.apk -w '%{http_code}' "$URL") || code=000
+            echo "fetched $URL -> HTTP $code, $(stat -c%s apk/candidate.apk 2>/dev/null || echo 0) bytes"
+            [ "$code" = "200" ] || { echo "FAIL: the URL answered HTTP $code, not 200"; head -c 300 apk/candidate.apk || true; exit 1; }
+            echo "took the candidate from $URL"
+          elif [ -n "$ASSET" ]; then
             gh api -H "Accept: application/octet-stream" "/repos/$REPO/releases/assets/$ASSET" > apk/candidate.apk
             echo "took the candidate from release asset $ASSET"
           elif [ -n "$RUN" ]; then
