@@ -1,0 +1,79 @@
+{
+  "entries": [
+    {
+      "file": ".github/workflows/almahdy-android.yml",
+      "rule": "a step that can exit 0 without a verdict",
+      "where": "publish :: Say what the Android 11 leg did (line 8 of the step)"
+    },
+    {
+      "file": ".github/workflows/cortex-desk-583-linux.yml",
+      "rule": "a step that can exit 0 without a verdict",
+      "where": "linux :: Every Linux route hands out the build that was just published (line 16 of the step)"
+    },
+    {
+      "file": ".github/workflows/desktop-release.yml",
+      "rule": "a step that can exit 0 without a verdict",
+      "where": "finalize :: Publish only when every platform's assets are on the release (line 107 of the step)"
+    },
+    {
+      "file": ".github/workflows/downloads-page.yml",
+      "rule": "a step that can exit 0 without a verdict",
+      "where": "site :: Wait for it, and fail when it fails (line 13 of the step)"
+    },
+    {
+      "file": ".github/workflows/feed-freshness.yml",
+      "rule": "a step that can exit 0 without a verdict",
+      "where": "fresh :: Is the edge serving the newest release at all? (line 39 of the step)"
+    },
+    {
+      "file": ".github/workflows/gate-red-reaches-a-person.yml",
+      "rule": "a step that can exit 0 without a verdict",
+      "where": "report :: Report a red, or close the issue on a green (line 33 of the step)"
+    },
+    {
+      "file": ".github/workflows/gate-red-reaches-a-person.yml",
+      "rule": "a step that can exit 0 without a verdict",
+      "where": "report :: Report a red, or close the issue on a green (line 46 of the step)"
+    },
+    {
+      "file": ".github/workflows/gate-red-reaches-a-person.yml",
+      "rule": "a step that can exit 0 without a verdict",
+      "where": "report :: Report a red, or close the issue on a green (line 78 of the step)"
+    },
+    {
+      "file": ".github/workflows/ident-console-deploy.yml",
+      "rule": "a step that can exit 0 without a verdict",
+      "where": "deploy :: The record names the bytes this run deployed (line 10 of the step)"
+    },
+    {
+      "file": ".github/workflows/prism-build-android.yml",
+      "rule": "a step that can exit 0 without a verdict",
+      "where": "check-the-door :: The door hands out the build that was just published (line 11 of the step)"
+    },
+    {
+      "file": ".github/workflows/prism-web-deploy.yml",
+      "rule": "a step that can exit 0 without a verdict",
+      "where": "deploy :: The published page is the page this release expects (line 11 of the step)"
+    },
+    {
+      "file": ".github/workflows/prism-web-release.yml",
+      "rule": "a step that can exit 0 without a verdict",
+      "where": "release :: Publish prism-web-<build>, then read the route back cold (line 13 of the step)"
+    },
+    {
+      "file": ".github/workflows/web-drift.yml",
+      "rule": "a step that can exit 0 without a verdict",
+      "where": "drift :: Compare, and rebuild when the package is behind (line 29 of the step)"
+    },
+    {
+      "file": ".github/workflows/web-drift.yml",
+      "rule": "a step that can exit 0 without a verdict",
+      "where": "drift :: Compare, and rebuild when the package is behind (line 37 of the step)"
+    },
+    {
+      "file": ".github/workflows/web-drift.yml",
+      "rule": "a step that can exit 0 without a verdict",
+      "where": "drift :: Compare, and rebuild when the package is behind (line 42 of the step)"
+    }
+  ]
+}

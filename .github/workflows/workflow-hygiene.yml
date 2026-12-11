@@ -334,6 +334,43 @@ jobs:
       - name: Every swallow carries a written reason, or is frozen debt that has not grown
         run: python3 tools/ci/gate-vs-base.py swallowed-failures/lint-swallowed-failures.py python3 tools/ci/lint-swallowed-failures.py
 
+  publish-gate:
+    # Nur Android 1.0.6 was published on 11 December with two known-red rows - the back row failed and
+    # the audio row was never measured - and the person using the app found them before the release note
+    # was read. The publish job did `needs:` the gate job, so the wiring was not the hole: a step printed
+    # red rows and still exited 0, and nothing anywhere said a publish could not stand on that.
+    #
+    # The ruling from that night: a measured red blocks the publish, full stop, and a could-not-run blocks
+    # it too rather than being read as a product verdict. These four rules are the static part of it - a
+    # publish job GitHub would run beside a failing gate job, a publish step with `if: always()`, a
+    # `continue-on-error` row step whose outcome nobody reads, and a step that can `exit 0` from a branch
+    # that prints no verdict at all. The sites already in the tree are frozen in
+    # tools/ci/publish-gate-baseline.json, and that list may only shrink.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The check still catches a planted case
+        run: python3 tools/ci/lint-publish-gate.py --self-test
+      - name: No publish sits behind a gate that cannot stop it, beyond the frozen list
+        run: python3 tools/ci/gate-vs-base.py publish-gate/lint-publish-gate.py python3 tools/ci/lint-publish-gate.py
+      - name: The verdict keeps its three states
+        # A red blocks, a could-not-run blocks, and a waiver is a reviewed line in the repository that
+        # names the row, the reason and the date - and never covers a red.
+        run: python3 tools/ci/gate_verdict.py --self-test
+
   checkout:
     # A job that runs a file out of the repository, in a workspace that never checked the repository
     # out. On 2026-12-09 the Nur desktop finalize job ran `bash tools/release/ask-feed-rebuild.sh` and
