@@ -13,7 +13,7 @@
     {
       "file": ".github/workflows/desktop-release.yml",
       "rule": "a step that can exit 0 without a verdict",
-      "where": "finalize :: Publish only when every platform's assets are on the release (line 107 of the step)"
+      "where": "finalize :: Publish only when every platform's assets are on the release (line 141 of the step)"
     },
     {
       "file": ".github/workflows/downloads-page.yml",
