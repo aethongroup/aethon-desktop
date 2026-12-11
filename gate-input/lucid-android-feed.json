@@ -1,0 +1,18 @@
+{
+  "product": "lucid",
+  "os": "android",
+  "version": "1.10.12",
+  "tag": "lucid-android-v1.10.12",
+  "repo": "aethongroup/aethon-desktop",
+  "file": "LUCID-1.10.12-release.apk",
+  "url": "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/lucid-android-v1.10.12/LUCID-1.10.12-release.apk",
+  "sha256": "277cc83de2e24d48f0ecb184a75626924ff4f66a8d17982c54a899aeeff4f0b0",
+  "sha256_url": "https://aethon-dl.aethongroup.workers.dev/sha256/lucid/android",
+  "sha256_source": "sidecar",
+  "sha256_asset": "LUCID-1.10.12-release.apk.sha256",
+  "published_at": "2026-12-11T02:49:17.000Z",
+  "assets": [
+    "LUCID-1.10.12-release.apk",
+    "LUCID-1.10.12-release.apk.sha256"
+  ]
+}
