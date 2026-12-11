@@ -42,6 +42,7 @@ jobs:
             echo "NOT MEASURED: this repository has no CF_API_TOKEN secret, so the live script was not read and nothing was compared. Add a Cloudflare token with Workers Scripts:Read to make this gate real."
             exit 1
           fi
+          node tools/release/console-deployment.test.mjs
           node tools/release/console-drift.mjs sentrix-engine/deployed/worker.mjs
 
   where-this-would-have-been-caught:

@@ -15,12 +15,15 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
+import { describeDeployment } from './console-deployment.mjs';
 
 const ACCOUNT = process.env.CF_ACCOUNT_ID || '958e5017e0e74e6858938ea978382ae9';
 const SCRIPT = process.env.CF_SCRIPT_NAME || 'sentrix';
 const TOKEN = process.env.CF_API_TOKEN || '';
 const WRITE = process.argv.includes('--write');
 const REPO_FILE = process.argv.slice(2).filter((a) => a !== '--write')[0] || 'sentrix-engine/deployed/worker.mjs';
+const PROV_FILE = process.env.PROVENANCE_FILE || 'ident-console/provenance.json';
 
 function notMeasured(why) {
   console.log('NOT MEASURED: ' + why);
@@ -73,15 +76,27 @@ if (WRITE) {
   process.exit(0);
 }
 
+/* Which deployment are these bytes? The record is written from the live script after a deploy run, and
+   the sha it holds is of the file --write puts on disk, which always ends in exactly one newline. Hash
+   the same shape here, or every comparison differs by a newline and names the wrong deployment forever. */
+let prov = {};
+try { prov = JSON.parse(fs.readFileSync(PROV_FILE, 'utf8')); } catch (e) { prov = {}; }
+const liveForRecord = live + '\n';
+const liveSha = crypto.createHash('sha256').update(liveForRecord, 'utf8').digest('hex');
+const liveRecordBytes = Buffer.byteLength(liveForRecord, 'utf8');
+const deployment = describeDeployment(prov, liveSha, liveRecordBytes, PROV_FILE);
+
 const repo = fs.readFileSync(REPO_FILE, 'utf8').replace(/(\r?\n)+$/, '');
 const liveBytes = Buffer.byteLength(live, 'utf8');
 const repoBytes = Buffer.byteLength(repo, 'utf8');
 if (live === repo) {
   console.log(`MATCH: the deployed ${SCRIPT} script is byte-for-byte ${REPO_FILE} (${repoBytes} bytes)`);
+  console.log(deployment.line);
   process.exit(0);
 }
 
 console.log(`DRIFT: the deployed ${SCRIPT} script is ${liveBytes} bytes and ${REPO_FILE} is ${repoBytes} bytes`);
+console.log(deployment.line);
 const a = live.split('\n'), b = repo.split('\n');
 let shown = 0;
 for (let i = 0, j = 0; i < a.length || j < b.length; i++, j++) {
