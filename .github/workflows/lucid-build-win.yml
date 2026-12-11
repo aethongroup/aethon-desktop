@@ -195,6 +195,18 @@ jobs:
           # longer than the job is a wait that gets cut off mid-line and reports nothing: run 48667566933
           # died at 40m13s and the log never said which leg had failed nineteen minutes earlier.
           bash tools/release/publish-wait.sh --tag "$TAG" --need .exe,.AppImage,.deb --checks 90 --job-budget-seconds 2400 --siblings lucid-build-mac.yml,lucid-build-linux.yml || exit 1
+          # "Tested" without the machine is the claim tools/release/windows-images.md exists to stop: the
+          # same installer passes on one Windows image and dies with 0xC0000005 on another. So the body
+          # names the image this leg ran on, read from the runner itself and not from a label anyone typed.
+          IMG="${ImageOS:-unknown}/${ImageVersion:-unknown}"
+          BODY=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json body -q .body)
+          if printf '%s' "$BODY" | grep -q '^Windows: installer tested on '; then
+            echo "the body already names the Windows image"
+          else
+            printf '%s\n\nWindows: installer tested on %s (install, launch, uninstaller, and the app reads its own version).\n' "$BODY" "$IMG" > /tmp/body.txt
+            gh release edit "$TAG" --repo aethongroup/aethon-desktop --body-file /tmp/body.txt
+            echo "the body now names $IMG"
+          fi
           gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=false
           echo "$TAG is published"
       - name: Ask the download feed to rebuild

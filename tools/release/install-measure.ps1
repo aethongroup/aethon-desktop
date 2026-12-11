@@ -50,7 +50,7 @@ if ($exe) {
   } catch { $launch = "launch failed: $($_.Exception.Message)" }
 }
 
-Say ("INSTALL installer=" + (Split-Path $installer -Leaf) + " exited=" + $finished + " exit_code=" + $code + " seconds=" + $elapsed + " exe_found=" + [bool]$exe + " exe_path=" + $(if ($exe) { $exe.FullName } else { '' }) + " uninstaller=" + $(if ($uninst) { $uninst } else { 'none' }) + " version_says=" + $says + " launch=" + $launch + " exe_before=" + $before)
+Say ("INSTALL installer=" + (Split-Path $installer -Leaf) + " exited=" + $finished + " exit_code=" + $code + " seconds=" + $elapsed + " exe_found=" + [bool]$exe + " exe_path=" + $(if ($exe) { $exe.FullName } else { '' }) + " uninstaller=" + $(if ($uninst) { $uninst } else { 'none' }) + " version_says=" + $says + " launch=" + $launch + " exe_before=" + $before + " image=" + $env:ImageOS + "/" + $env:ImageVersion)
 
 if (-not ($finished -and $code -eq '0x00000000')) { Say "FAIL: the installer did not complete (exited=$finished exit_code=$code after $elapsed s)"; exit 1 }
 if (-not $exe) { Say "FAIL: the install left no $ExeName behind"; exit 1 }
