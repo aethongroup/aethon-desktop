@@ -33,7 +33,7 @@ REFUSAL = re.compile(r'(?:echo|print|printf|console\.log|console\.error)[^\n]{0,
 # A self-test records its cases as they run. Anything that says a case passed or failed is an assertion, in any
 # spelling the tree uses - the first version of this file's own measurement missed --selftest entirely.
 ASSERT = re.compile(r'(?:PASS self-test|selftest ok|PASS\b.*self|SELF-TEST FAIL|SELFTEST FAIL|self-test:|'
-                    r'self_test|assert |problems\.append)', re.I)
+                    r'self_test|assert |problems\.append|failures\.push)', re.I)
 
 
 def gate_files():
@@ -158,6 +158,11 @@ def self_test():
     global snapshot
     real = snapshot
     problems = []
+    # The measurement itself, before the comparison: a file that records its cases with failures.push is
+    # asserting, and the pattern missed it once - derive-downloads.mjs gained a refusal and a case in the
+    # same commit and this gate counted the case as absent.
+    if not ASSERT.search('failures.push("a rule with no fixture");'):
+        problems.append('the assertion pattern does not count a failures.push case')
     try:
         cases = [
             ('a new refusal with no new case fails', {'a.sh': {'refusals': 5, 'cases': 2}},
