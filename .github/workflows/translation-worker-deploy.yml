@@ -147,6 +147,44 @@ jobs:
               raise SystemExit(1)
           PY
 
+      - name: The deployed prompt names every invariant name the repo holds
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Two facts, and neither can stand in for the other. The self-test proves the check can fail
+          # on this run, by dropping a name from the tree's own list and requiring the comparison to see
+          # it. The check itself reads the script Cloudflare is serving, because /health answers ok:true
+          # and nothing more, and the model's own answer is not a count of what it was told.
+          node tools/translation-worker/assert-deployed-names.mjs --selftest
+
+          curl -sS -f -D /tmp/hdr.txt -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER" \
+            -o /tmp/deployed-worker.bin \
+            || { echo "COULD-NOT-RUN: the deployed script could not be fetched, so what the Worker was told is unknown. This is not a pass."; exit 3; }
+
+          # A single-module worker comes back as its own source; anything else comes back as multipart.
+          # Both are read here so the check never has to guess which shape it was given.
+          CT=$(grep -i '^content-type:' /tmp/hdr.txt | tail -1 | tr -d '\r')
+          echo "$CT"
+          python3 - "$CT" <<'PY'
+          import re, sys
+          ct = sys.argv[1]
+          raw = open('/tmp/deployed-worker.bin', 'rb').read()
+          if 'multipart' in ct:
+              parts = re.split(rb'\r?\n--[0-9A-Za-z\'\-]+', raw)
+              best = b''
+              for part in parts:
+                  if b'.js' in part.split(b'\r\n\r\n', 1)[0] and len(part) > len(best):
+                      best = part
+              raw = best.split(b'\r\n\r\n', 1)[1] if b'\r\n\r\n' in best else best
+          open('/tmp/deployed-worker.js', 'wb').write(raw)
+          print('deployed script: %d bytes' % len(raw))
+          PY
+
+          node tools/translation-worker/assert-deployed-names.mjs --file /tmp/deployed-worker.js
+
       - name: Roll back when the readback failed
         if: failure()
         shell: bash
