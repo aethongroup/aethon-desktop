@@ -96,6 +96,8 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
      thing it was meant to help is not a change. -->
 <link rel="stylesheet" href="looks.css?v=3fffd7b">
 <link rel="stylesheet" href="styles.css?v=3fffd7b">
+<link rel="stylesheet" href="theme/palettes.css">
+<link rel="stylesheet" href="theme/accent-row.css">
 <link rel="stylesheet" href="redesign.css?v=3fffd7b">
 <script src="arabic-tracking.js?v=3fffd7b"></script>
 </head>
@@ -282,14 +284,8 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
     </div>
 
     <div class="tab-body" data-panel="appearance" hidden>
-      <div class="row"><span data-i18n="Color">Color</span>
-        <div class="swatches" id="accents">
-          <button data-accent="#7C5CFF" style="--c:#7C5CFF"></button>
-          <button data-accent="#A78BFF" style="--c:#A78BFF"></button>
-          <button data-accent="#34D399" style="--c:#34D399"></button>
-          <button data-accent="#8B5CF6" style="--c:#8B5CF6"></button>
-          <button data-accent="#F59E0B" style="--c:#F59E0B"></button>
-        </div>
+      <div class="row col"><span data-i18n="Color">Color</span>
+        <div data-accent-row></div>
       </div>
       <div class="row col"><span data-i18n="Waiting animation">Waiting animation</span>
         <div class="anim-grid" id="animGrid"></div>
@@ -590,5 +586,6 @@ underneath. */
   window.addEventListener('resize',run);
   setTimeout(run,400); setTimeout(run,1200);
 })();</script>
+<script src="theme/accent-row.js" data-key="lucid.pal" data-default="#7C5CFF" data-default-on="#5B3CE0" data-row="[data-accent-row]"></script>
 </body>
 </html>

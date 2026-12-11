@@ -1703,7 +1703,10 @@ function syncSettings() {
   $('#setName').value = S.name || '';
   $('#setTheme').value = S.theme;
   $('#setFont').value = S.font;
-  $$('#accents button').forEach(b => b.classList.toggle('on', b.dataset.accent === S.accent));
+  /* The colour row is its own module now (theme/accent-row.js): it owns the palettes and its own saved key,
+     so this only marks the plain swatches if a build still has them. */
+  const _acc = $('#accents');
+  if (_acc) $$('#accents button').forEach(b => b.classList.toggle('on', b.dataset.accent === S.accent));
 }
 
 /* The order and the English source only: labels are resolved with t() where they are drawn, because
@@ -2460,7 +2463,7 @@ function wire() {
   $('#setName').oninput = (e) => { S.name = e.target.value.slice(0, 40); save(); };
   $('#setTheme').onchange = (e) => { S.theme = e.target.value; save(); applyTheme(); };
   $('#setFont').oninput = (e) => { S.font = +e.target.value; save(); applyTheme(); };
-  $('#accents').onclick = (e) => { const b = e.target.closest('[data-accent]'); if (!b) return; S.accent = b.dataset.accent; save(); applyTheme(); syncSettings(); };
+  if ($('#accents')) $('#accents').onclick = (e) => { const b = e.target.closest('[data-accent]'); if (!b) return; S.accent = b.dataset.accent; save(); applyTheme(); syncSettings(); };
 
   
 
