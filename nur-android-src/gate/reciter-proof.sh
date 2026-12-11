@@ -91,12 +91,39 @@ echo "--- what the Quran screen exposes"
 QSTATE=$(probe "JSON.stringify({audio:(document.querySelector('audio')||{}).src||null,selects:[...document.querySelectorAll('select')].map(s=>({id:s.id,name:s.name,n:s.options.length,cur:s.value})),buttons:[...document.querySelectorAll('button,[role=button]')].map(b=>(b.textContent||'').trim()).filter(Boolean).slice(0,40),globals:Object.keys(window).filter(k=>/rec|qari|audio|mushaf/i.test(k)).slice(0,40)})") || exit 3
 printf '%s\n' "$QSTATE"
 
+# The reciter is not on the index either: run 48779074836 opened the Quran screen and found two tabs, the
+# surah rows and no control naming any reciter. A person picks it on a reading screen, from a chip under
+# the play-all button that shows the reciter currently in use. So open the first surah and look there.
+echo "--- opening the first surah, where the reciter chip lives"
+READING=$(probe "(function(){
+  var rows=[...document.querySelectorAll('[role=button],button,li,a,div')].filter(function(e){
+    var t=(e.textContent||'').trim(); return /^1\s*سُورَةُ|^1سُورَةُ/.test(t) || (t.indexOf('الفَاتِحَة')>=0 && t.length<40);
+  });
+  if(!rows.length) return JSON.stringify({opened:false, why:'no row on the index looks like the first surah'});
+  rows[0].click();
+  return JSON.stringify({opened:true, label:(rows[0].textContent||'').trim().slice(0,40)});
+})()") || exit 3
+printf '%s\n' "$READING"
+case "$READING" in
+  *'"opened":true'*) ;;
+  *) echo "FAIL: the Quran index has no row that opens a surah, so a person cannot reach a reading screen at all. That is a finding about the app."; exit 1 ;;
+esac
+sleep 4
+
+echo "--- what the reading screen exposes"
+RSTATE=$(probe "JSON.stringify({audio:(document.querySelector('audio')||{}).src||null,selects:[...document.querySelectorAll('select')].map(s=>({id:s.id,name:s.name,n:s.options.length,cur:s.value})),chips:[...document.querySelectorAll('button,[role=button],[role=combobox],a,div[class*=chip],span[class*=chip]')].map(b=>(b.textContent||'').trim()).filter(Boolean).slice(0,50),reciters:(window.MK_RECITERS?(Array.isArray(window.MK_RECITERS)?window.MK_RECITERS:Object.keys(window.MK_RECITERS)):null)})") || exit 3
+printf '%s\n' "$RSTATE"
+
 echo "--- choosing a reciter that is not the bundled one ($WANT)"
 # The page's own control: a <select> whose options name reciter folders. If the Quran screen has none,
 # that is a finding about the app - the picker a person needs does not exist where it belongs - and it is
 # reported as one rather than as a could-not-run.
 CHOSEN=$(probe "(function(){
   var want='$WANT';
+  // The sheet shows the reciter's name, not the folder: MaherAlMuaiqly128kbps appears as المعيقلي. Both
+  // are accepted, and the folder is still the thing the audio URL must end up naming.
+  var aliases=[want];
+  if(want.indexOf('MaherAlMuaiqly')>=0) aliases.push('المعيقلي','معيقلي','Maher');
   var sel=[...document.querySelectorAll('select')].find(function(s){
     return [...s.options].some(function(o){ return (o.value||'').indexOf(want)>=0 || (o.textContent||'').indexOf(want)>=0; });
   });
@@ -104,7 +131,7 @@ CHOSEN=$(probe "(function(){
     // A picker does not have to be a <select>. Look for anything a person can tap whose text names the
     // reciter, and tap it. Only when neither exists is the picker missing.
     var els=[...document.querySelectorAll('button,[role=button],[role=option],li,option,a,[onclick],[data-folder],[data-reciter]')];
-    var hit=els.find(function(e){var t=((e.textContent||'')+' '+(e.getAttribute('data-folder')||'')+' '+(e.getAttribute('data-reciter')||'')+' '+(e.getAttribute('value')||'')); return t.indexOf(want)>=0;});
+    var hit=els.find(function(e){var t=((e.textContent||'')+' '+(e.getAttribute('data-folder')||'')+' '+(e.getAttribute('data-reciter')||'')+' '+(e.getAttribute('value')||'')); return aliases.some(function(a){return t.indexOf(a)>=0;});});
     if(!hit) return JSON.stringify({chosen:false, why:'no select and no tappable element names '+want, seen:els.map(function(e){return (e.textContent||'').trim().slice(0,24);}).filter(Boolean).slice(0,25)});
     hit.click();
     return JSON.stringify({chosen:true, by:'click', label:(hit.textContent||'').trim().slice(0,40)});
