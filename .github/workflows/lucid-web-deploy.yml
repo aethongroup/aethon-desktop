@@ -440,8 +440,13 @@ jobs:
           bash tools/release/publish-log-gate.sh --log /tmp/publish.txt --rc "$_pub_rc" || exit 1
           # A deploy of the same build publishes nothing new, and asking the router to redeploy the worker
           # for it is a deploy that changes no rule: the three proof runs tonight left three worker deploys
-          # queued behind each other. The feed refresh is cheap and stays unconditional; the router one
-          # only when this publish actually uploaded a zip.
+          # queued behind each other. The router one is asked only when this publish actually uploaded a zip.
+          # The feed refresh used to be unconditional on the grounds that it is cheap. Measured
+          # 2026-12-11 over 24 hours: this workflow completed 212 times and dispatched feed-freshness.yml
+          # on every one of them, while the whole account published 121 releases in the same window, so
+          # the great majority of those dispatches asked for a feed that could not have moved - and each
+          # one started a feed run that then decided there was nothing to do. NEW_BUILD is written by the
+          # step above from the publisher's own log, so it is the record of whether this run uploaded.
           if grep -q '^\[web-release\] uploaded ' /tmp/publish.txt; then
             echo "NEW_BUILD=1" >> "$GITHUB_ENV"
             echo "this deploy published a new zip"
@@ -501,8 +506,18 @@ jobs:
           else
             echo "skipped the router deploy: no new zip was published, so no rule changes"
           fi
-          gh workflow run feed-freshness.yml --repo "$GITHUB_REPOSITORY" --ref main
-          echo "dispatched the router (when a new zip was published) and then feed-freshness.yml at $(date -u +%H:%M:%SZ)"
+          # ASK UNLESS THIS RUN RECORDED THAT IT PUBLISHED NOTHING. NEW_BUILD=1 means a zip went out and
+          # NEW_BUILD=0 is written only by the step above, from the publisher's log. Anything else - unset,
+          # empty, a value this step does not know - means the run cannot say it published nothing, and it
+          # asks. A conditional that failed closed here would silently stop announcing real publishes,
+          # which is worse than two hundred wasted feed runs, so the unknown case asks and says why.
+          if [ "${NEW_BUILD:-unknown}" = 0 ] && [ -r /tmp/publish.txt ] && ! grep -q '^\[web-release\] uploaded ' /tmp/publish.txt; then
+            echo "not asking for the feed: NEW_BUILD=0 and the publisher's log carries no upload, so this run published nothing new"
+          else
+            echo "asking for the feed: NEW_BUILD=${NEW_BUILD:-unknown}, so this run cannot say it published nothing"
+            gh workflow run feed-freshness.yml --repo "$GITHUB_REPOSITORY" --ref main
+            echo "dispatched the router (when a new zip was published) and then feed-freshness.yml at $(date -u +%H:%M:%SZ)"
+          fi
 
       - name: The router resolves this build, once it has caught up (unmeasured is not a failure)
         # Run 48359108270 is why this is not the publish step's last line. The paired tag
