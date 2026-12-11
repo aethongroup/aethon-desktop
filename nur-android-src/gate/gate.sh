@@ -1426,12 +1426,25 @@ SVCS=$(adb shell dumpsys activity services "$PKG" 2>/dev/null | tr -d '\r')
 if [ -z "$SVCS" ]; then
   echo "COULD-NOT-RUN: the device would not list this package's services, so 'it runs nothing' was not measured"
   NM=1
-elif printf '%s' "$SVCS" | grep -q "ServiceRecord.*$PKG"; then
-  echo "FAIL: the device still has a service record for $PKG:"
-  printf '%s\n' "$SVCS" | grep -m3 "ServiceRecord" | sed 's/^/    /'
-  fail "a service of this package is registered on the device"
 else
-  echo "PASS: the device holds no service record for $PKG"
+  # Not "does any service record name this package" - every WebView app carries Chromium's sandboxed
+  # process service (org.chromium.content.app.SandboxedProcessService0) and androidx carries its own,
+  # and on run 48886920231 this row read that as Nur keeping a background service alive. The question
+  # is whether a service of Nur's own is registered: the adhan service, the alarm path. Library
+  # services are named and exempted rather than silently ignored.
+  OURS=$(printf '%s\n' "$SVCS" | grep "ServiceRecord.*$PKG" | grep -vE 'org\.chromium|androidx\.' || true)
+  THEIRS=$(printf '%s\n' "$SVCS" | grep "ServiceRecord.*$PKG" | grep -E 'org\.chromium|androidx\.' || true)
+  if [ -n "$THEIRS" ]; then
+    echo "NOTE: $(printf '%s\n' "$THEIRS" | grep -c . ) service record(s) belong to the WebView or androidx, not to Nur:"
+    printf '%s\n' "$THEIRS" | grep -m3 "ServiceRecord" | sed 's/^/    /'
+  fi
+  if [ -n "$OURS" ]; then
+    echo "FAIL: the device still has a service record for $PKG of Nur's own:"
+    printf '%s\n' "$OURS" | grep -m3 "ServiceRecord" | sed 's/^/    /'
+    fail "a service of Nur's own is registered on the device"
+  else
+    echo "PASS: the device holds no service record of Nur's own"
+  fi
 fi
 
 CH=$(adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r')
@@ -1503,6 +1516,15 @@ safe_area_check() { # <label>
 
 SAFE_FAIL=0
 SAFE_UNMEASURED=""
+# The control case used to measure the app in whatever state the row before it left it in. On run
+# 48886920231 that state had the soft keyboard up: the app printed ime=901 padBottom=901, and this
+# case - the only one of the three that did not relaunch - went red while the tall and notch cases,
+# which both force-stop first, passed. A safe-area row measures a freshly opened app or it measures
+# the keyboard test's leftovers.
+adb shell input keyevent 111 >/dev/null 2>&1 || true   # ESC: close any IME left open by an earlier row
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez webdebug true >/dev/null 2>&1 || true
+sleep 8
 safe_area_check native || { [ $? = 1 ] && SAFE_FAIL=1 || SAFE_UNMEASURED="$SAFE_UNMEASURED native"; }
 
 ORIG=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/Physical size: //p' | tail -1)
