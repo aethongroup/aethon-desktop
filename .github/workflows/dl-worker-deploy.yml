@@ -43,6 +43,11 @@ jobs:
     # asked for a deploy gets one. Either way the digests are printed.
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # It only looks. The workflow grants actions: write because the deploy job dispatches the page and
+    # feed regeneration; this job inherits nothing of that, so a loop that compares two tables cannot
+    # dispatch, cancel or write anything even if its own code were wrong.
+    permissions:
+      contents: read
     outputs:
       differs: ${{ steps.digest.outputs.differs }}
     steps:
