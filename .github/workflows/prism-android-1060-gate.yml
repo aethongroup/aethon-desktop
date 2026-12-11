@@ -8,8 +8,7 @@ permissions:
   contents: write
 on:
   workflow_dispatch:
-jobs:
-  gate:
+jobs:  gate:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -18,7 +17,7 @@ jobs:
           ref: main
       - name: Read the APK back before installing it
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           mkdir -p in

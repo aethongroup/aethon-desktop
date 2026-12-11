@@ -31,8 +31,7 @@ on:
         default: ''
         type: string
 
-jobs:
-  update:
+jobs:  update:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -51,7 +50,7 @@ jobs:
 
       - name: Take both published APKs and compare what an update compares
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           mkdir -p old new
