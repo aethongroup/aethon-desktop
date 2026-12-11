@@ -1166,8 +1166,35 @@ print(v if isinstance(v, str) else "")' 2>/dev/null
       echo "PASS: both themes are reachable - a dark page (mean grey $DARK) and a light one (mean grey $LIGHT) after $TAPS tap(s)"
     fi
     # Leave it dark, then kill and relaunch: the setting has to survive, or it was never a setting.
+    # The tree loses this control after the first press - the app drops the node - so an empty TB used
+    # to reach `set -- $TB` and kill the whole run on `$1: unbound variable` under set -u, right after
+    # the row had passed. The page is the reader that can still press it, and if neither can, the
+    # relaunch below must say it could not be measured rather than pass on a light page.
+    DARK_BEFORE=""
     if [ "$(mean_grey "ev/theme-$TAPS.png" "$CROP")" -gt 90 ] 2>/dev/null; then
-      TB=$(theme_button); set -- $TB; adb shell input tap "$1" "$2"; sleep 3
+      TB=$(theme_button)
+      if [ -n "$TB" ]; then
+        set -- $TB; adb shell input tap "$1" "$2"; sleep 3
+        echo "    left it dark: pressed the control the accessibility tree names"
+      else
+        TWE=$(mktemp)
+        TW=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" theme-switch 2>"$TWE"); TWRC=$?
+        case $TW in
+          *'"clicked": true'*|*'"clicked":true'*)
+            echo "    left it dark: pressed the control the page names ($(printf '%s' "$TW" | head -c 130))" ;;
+          *)
+            echo "    could not leave it dark: the tree has no theme control and the page named none (page-probe exit $TWRC): $(tail -3 "$TWE" 2>/dev/null | tr '\n' ' ')" ;;
+        esac
+        sleep 3
+      fi
+      shot ev/theme-dark-before.png
+      MDB=$(mean_grey ev/theme-dark-before.png "$CROP")
+      TD=$(page_theme)
+      if [ "$TD" = dark ]; then DARK_BEFORE=1
+      elif [ -n "$MDB" ] && [ "$MDB" -lt 110 ]; then DARK_BEFORE=1
+      fi
+    else
+      DARK_BEFORE=1
     fi
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
     adb shell am start -n "$ACT" >/dev/null 2>&1 || true
@@ -1176,6 +1203,8 @@ print(v if isinstance(v, str) else "")' 2>/dev/null
     MR=$(mean_grey ev/theme-after-relaunch.png "$CROP")
     if [ -z "$MR" ]; then
       echo "    NOT MEASURED: the relaunch screenshot could not be read, so persistence was not measured"
+    elif [ -z "$DARK_BEFORE" ]; then
+      echo "    NOT MEASURED: the page was not dark before the relaunch (page said '${TD:-nothing}', mean grey ${MDB:-unread}), so whether a dark choice survives was not measured"
     elif [ "$MR" -lt 110 ]; then
       echo "    PASS: the theme survived a relaunch (mean grey $MR after the kill)"
     else
