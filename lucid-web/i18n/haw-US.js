@@ -239,7 +239,6 @@ window.LUCIDTR["haw-US"] = {
  "{n} chats": "{n} mau kamaʻilio",
  "Attachments not ready": "ʻAʻole mākaukau nā mea pili",
  "Audio saved ✓": "Ua mālama ʻia ka leo ✓",
- "Could not add the photo": "ʻAʻole hiki ke hoʻohui i the kiʻi",
  "Full backup exported ✓": "Ua hoʻokuʻu ʻia ka waihona piha ✓",
  "Kept on your device, and not removed when a chat is deleted.": "Mālama ʻia ma kāu hāmeʻa, ʻaʻole hoʻi e holoi ʻia ke holoi ʻia kekahi kamaʻilio.",
  "Needs internet once to fetch the 3D library. After that it runs from cache.": "Pono intaneti i hoʻokahi manawa no ka kiʻi ʻana i ka hale waihona 3D. Ma hope iho e holo ana mai ka cache.",
