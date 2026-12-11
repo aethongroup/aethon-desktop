@@ -160,6 +160,8 @@ runs:
           echo "emulator present: ${have:-UNREADABLE}, pinned $want"
           if [ -n "$have" ] && [ "$have" = "$want" ]; then
             echo "PASS: the pinned emulator $want is already installed and its version was read"
+            echo "EMULATOR_INSTALLED=$have" >> "$GITHUB_ENV"
+            echo "EMULATOR_PINNED=$want" >> "$GITHUB_ENV"
             exit 0
           fi
         fi
@@ -189,8 +191,17 @@ runs:
               exit 78
             fi
             echo "PASS: installed $EMU_PKG on attempt $attempt (version read: $have, pinned $want)"
+            echo "EMULATOR_INSTALLED=$have" >> "$GITHUB_ENV"
+            echo "EMULATOR_PINNED=$want" >> "$GITHUB_ENV"
             if [ "$have" != "$want" ]; then
-              echo "WARNING: the emulator that installed is $have, not the pinned $want - the gate still measures, but not with the build it says it pins."
+              # A run that says it pins one emulator and measures on another has measured something, but
+              # not the thing it names - so this fails instead of warning. The two causes are different and
+              # the message says which one to fix: the repository served a different build for the pin, or
+              # the pin is not offered here and the channel default installed instead.
+              echo "FAIL: the emulator that installed is $have and this gate pins $want, so this run is not evidence about the pinned emulator."
+              echo "      If $have is what the repository serves, move the pin in this action to $have. If the pin is not offered here, pin the runner image that offers $want, or move the pin and say why in the commit."
+              echo "EMULATOR_MISMATCH=$have!=$want" >> "$GITHUB_ENV"
+              exit 1
             fi
             exit 0
           fi

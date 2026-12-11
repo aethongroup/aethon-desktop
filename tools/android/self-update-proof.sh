@@ -52,6 +52,16 @@ PERSIST_EXPECT=${PERSIST_EXPECT:-readable=true kept=1}
 EV=${EV:-ev}
 mkdir -p "$EV"
 
+# Which emulator measured this, beside the verdict it produced. The action that installs it now fails a
+# run whose emulator is not the pinned one, and this line is the record of what actually ran: a verdict
+# whose evidence does not name its machine is a verdict about nothing in particular.
+{
+  echo "emulator installed: ${EMULATOR_INSTALLED:-NOT RECORDED BY THE ACTION}"
+  echo "emulator pinned:    ${EMULATOR_PINNED:-NOT RECORDED BY THE ACTION}"
+  echo "api level:          ${API_LEVEL:-33 (the action's input)}"
+} > "$EV/emulator.txt"
+cat "$EV/emulator.txt"
+
 # Everything this harness reads that it did not itself create is checked here, before any of it is
 # used. Run 48316409821 read a focus line from a window that had not appeared yet, and 48313610867
 # tapped a coordinate belonging to a screen that was gone; both are the same shape - the harness
