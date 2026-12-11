@@ -54,6 +54,25 @@ measured there. Re-measuring these eight on windows-2022 is the only way to comp
 > below as provisional and the install column as withdrawn until it is re-measured with the probe that
 > says where it looked.
 
+### Second measurement, 11 December 2026, 09:25 EET: the install column, measured again
+
+With the version read scoped to the install the attempt actually found, and an unreadable version
+reported as COULD NOT MEASURE instead of as a missing install (`4ebd7534`), two of the products the table
+below calls broken were re-measured on freshly built installers, `publish: false`:
+
+| run | product | attempts | crashed | did not install | install path |
+|---|---|---|---|---|---|
+| 48735258277 (job 149814031103) | ORION 0.5.4 | 20 | 0 | **0** | `C:\Users\runneradmin\AppData\Local\Programs\orion\ORION.exe` |
+| 48735261075 (job 149814042014) | Al-Hayat 2.6.14 | 20 | 0 | **0** | `C:\Users\runneradmin\AppData\Local\Programs\alhayat\Al-Hayat.exe` |
+
+Both install, twenty times out of twenty, on a machine with nothing installed. The table below says they
+leave nothing behind; that was the probe, not the installer.
+
+The version of these two installs is NOT MEASURED yet: the archive reader assumed the asar header starts
+at byte 8, a real archive does not put it there, and every attempt answered "the header is not JSON".
+That reader is fixed (`3c27a62a`) and the re-measurement is running (48736134035 for ORION, 48736137272 for
+Al-Hayat). Until it lands, these rows establish that the install happens, not which build was installed.
+
 | product | crashed / 20 | bytes | sha256 |
 |---|---|---|---|
 | cortex  | 8 | 99150848  | 5d251e13da36d7afc968ee247b7d25659b03c59cf3a4aa65ca1bac9ee2ae61ee |
