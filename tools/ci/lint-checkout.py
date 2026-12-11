@@ -57,6 +57,68 @@ RUN_REF = re.compile(
 BARE_REF = re.compile(r'(?:^|[\s;|&(`])(\./' + REPO_DIR + r'/[^\s;&|)`]+)', re.M)
 
 
+# A prose command: its arguments are a sentence a person reads, not commands the shell runs.
+PROSE_CMDS = {'echo', 'printf', 'note', 'fail', 'pass', 'say', 'warn', 'unmeasured', 'skipped', 'skip'}
+_SEP = re.compile(r'(&&|\|\||;|\|)')
+
+
+def _blank(text):
+    """Same length, same newlines, no content - so a match offset still maps to its real line."""
+    return ''.join('\n' if c == '\n' else ' ' for c in text)
+
+
+def _strip_comment(line):
+    """The line with an unquoted # comment blanked, so a path named in a comment is not a command."""
+    q = None
+    out = []
+    i = 0
+    while i < len(line):
+        c = line[i]
+        if q:
+            out.append(c)
+            if c == '\\' and q == '"' and i + 1 < len(line):
+                out.append(line[i + 1])
+                i += 2
+                continue
+            if c == q:
+                q = None
+        elif c in ('"', "'"):
+            q = c
+            out.append(c)
+        elif c == '#' and (i == 0 or line[i - 1] in ' \t'):
+            out.append(' ' * (len(line) - i))
+            break
+        else:
+            out.append(c)
+        i += 1
+    return ''.join(out)
+
+
+def commands_only(run):
+    """The run body with prose blanked, character for character, newlines kept.
+
+    lucid-site-guard.yml's advisory step is one `echo "::notice::..."` that tells a person which two
+    commands to run in their clone. This lint read the file name inside that sentence as a command and
+    reported a missing checkout, which is a check that cannot tell prose from a shell line. The fix is
+    here, in the reader: a step is not made correct by adding a checkout to satisfy a misreading.
+
+    What it still does not see, and now says so: a command substitution inside a prose segment
+    (`echo "$(bash tools/x.sh)"`). That is rarer than the false positive it replaces, and a miss
+    reads as silence rather than as a finding about the wrong thing.
+    """
+    out = []
+    for line in run.split('\n'):
+        parts = _SEP.split(_strip_comment(line))
+        for i, part in enumerate(parts):
+            if i % 2:
+                continue
+            words = part.strip().split(None, 1)
+            if words and words[0] in PROSE_CMDS:
+                parts[i] = _blank(part)
+        out.append(''.join(parts))
+    return '\n'.join(out)
+
+
 def steps_of(job):
     return job.get('steps') or []
 
@@ -96,7 +158,7 @@ def needs_repo(step):
     uses = str(step.get('uses') or '')
     if uses.startswith('./'):
         return uses
-    run = str(step.get('run') or '')
+    run = commands_only(str(step.get('run') or ''))
     m = RUN_REF.search(run) or BARE_REF.search(run)
     return m.group(1) if m else None
 
@@ -158,10 +220,27 @@ jobs:
     steps:
       - uses: ./.github/actions/android-emu
 '''
+    # The false positive this lint published on 11 December, planted: a notice that names two commands
+    # is prose, and the same step with a real command after it is a finding.
+    prose = '''
+name: t
+on: workflow_dispatch
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - name: The same rules run in the lane
+        run: |
+          echo "::notice::run node tools/release/site-zip.mjs --web lucid-web in your clone"
+          # and bash tools/release/verify-site.mjs --url https://x in the same clone
+'''
+    prose_and_command = prose + '          bash tools/release/ask-feed-rebuild.sh\n'
     failures = 0
     with tempfile.TemporaryDirectory() as d:
         for label, text, want in (('with checkout', good, 0), ('no checkout', bad, 1),
-                                  ('local action, no checkout', local_action, 1)):
+                                  ('local action, no checkout', local_action, 1),
+                                  ('prose naming a command', prose, 0),
+                                  ('prose, then a real command', prose_and_command, 1)):
             p = os.path.join(d, 'w.yml')
             open(p, 'w', encoding='utf-8').write(text)
             got = len(check_file(p))
