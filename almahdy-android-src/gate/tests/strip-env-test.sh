@@ -16,7 +16,11 @@ TMP=$(mktemp -d)
 printf '#!/bin/sh\necho "LABEL=${FRAME_LAUNCH_LABEL}|CAP=${FRAME_CAP_ENDED}|RELEASE=${SPLASH_RELEASE_MS}"\n' > "$TMP/python3"
 chmod +x "$TMP/python3"
 
-awk '/^set \+e$/{buf=""; grab=1} grab{buf=buf $0 "\n"} /^SECOND_VERDICT=/{if(grab){print buf; grab=0}}' "$SRC" > "$TMP/block.sh"
+# The block ends where the second strip's status is taken, not at SECOND_VERDICT=: that assignment moved
+# above set +e when the status started being read from PIPESTATUS instead of defaulted, and this test
+# then could not find its block at all - it exited 1 on every run since, unrun by any workflow. The end
+# marker is the PIPESTATUS capture, which only the second strip has.
+awk '/^set \+e$/{buf=""; grab=1} grab{buf=buf $0 "\n"} /^SECOND_PIPE=/{if(grab){print buf; grab=0}}' "$SRC" > "$TMP/block.sh"
 [ -s "$TMP/block.sh" ] || { echo "FAIL: the second strip's block was not found in $SRC"; exit 1; }
 
 # OPENING_DECLARED_DP is set here exactly as the run sets it, and OPENING_MARK_DECLARED_DP is NOT
