@@ -60,16 +60,21 @@ function readAsar(path, wanted) {
   const header = JSON.parse(buf.subarray(16, 16 + headerSize).toString('utf8'));
   const dataStart = 8 + buf.readUInt32LE(4);
   const out = {};
+  const allPaths = [];
   const walk = (node, prefix) => {
     for (const [name, v] of Object.entries(node.files || {})) {
       const p = `${prefix}/${name}`;
       if (v.files) walk(v, p);
-      else if (wanted.includes(p)) {
-        out[p] = buf.subarray(dataStart + Number(v.offset), dataStart + Number(v.offset) + Number(v.size));
+      else {
+        allPaths.push(p);
+        if (wanted.includes(p)) {
+          out[p] = buf.subarray(dataStart + Number(v.offset), dataStart + Number(v.offset) + Number(v.size));
+        }
       }
     }
   };
   walk(header, '');
+  out.__paths = allPaths;
   return out;
 }
 
@@ -104,11 +109,24 @@ try {
   process.exit(3);
 }
 
+const allPaths = files.__paths || [];
+delete files.__paths;
+const absentPages = [];
 for (const w of wanted) {
-  if (!files[w]) {
-    console.error(`NOT MEASURED: the package carries no ${w.slice(1)}, so that file's credit was not read`);
+  if (files[w]) continue;
+  // A page missing at the path this shell uses is two different facts, and they must not share a
+  // sentence. Either the product carries no such screen at all - nothing to read, and nothing that
+  // could name a company wrongly - or it carries one somewhere else, in which case this check would
+  // read nothing and still print PASS. On 11 December EON 1.12.17 stopped here with "the package
+  // carries no renderer/privacy/index.html": true, and about a product that has no privacy screen,
+  // not about a check that failed. The asar's own paths decide which fact this is.
+  const elsewhere = allPaths.filter((q) => /(^|\/)(privacy|terms)(\/|\.|$)/i.test(q));
+  if (elsewhere.length) {
+    console.error(`NOT MEASURED: the package carries no ${w.slice(1)}, and it does carry ${elsewhere.slice(0, 3).join(', ')} - the page moved, so this check read nothing about it`);
     process.exit(3);
   }
+  console.log(`note: this package carries no ${w.slice(1)} and no other privacy or terms file (no path in its asar names either), so there is no page here to read`);
+  absentPages.push(w);
 }
 
 // The manifest: the maker, the description, and the address a package manager shows. The packaged
@@ -154,6 +172,7 @@ for (const [where, value] of Object.entries(shown)) {
 // The two pages a user opens from the menu, which are the site's own pages and the reason this tool
 // exists: the package wraps them, so their credit is the package's credit.
 for (const [where, key] of [['the privacy screen', '/renderer/privacy/index.html'], ['the terms screen', '/renderer/terms/index.html']]) {
+  if (!files[key]) continue;
   const text = files[key].toString('utf8');
   for (const line of text.split('\n')) {
     if (noCredit) {
@@ -171,4 +190,6 @@ if (failed) {
   console.error(`FAIL: ${deb} carries a company it should not. Nothing publishes on this.`);
   process.exit(1);
 }
-console.log(`PASS: ${deb} reads clean for credit ${credit} - the manifest and both pages a user opens`);
+const readPages = wanted.filter((w) => files[w]).length;
+console.log(`PASS: ${deb} reads clean for credit ${credit} - the manifest and ${readPages} of ${wanted.length} page(s) a user opens` +
+  (absentPages.length ? `; this product carries no ${absentPages.map((w) => w.slice(1)).join(' and no ')}` : ''));
