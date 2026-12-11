@@ -120,14 +120,30 @@ for ($n = 1; $n -le $Attempts; $n++) {
       try { $gotVersion = (Get-Content $pkg.FullName -Raw | ConvertFrom-Json).version } catch { $gotVersion = '' }
       if ($gotVersion -ne $ExpectVersion) { $installed = $false }
     } else {
-      # The program is there and its version cannot be read from where this probe looks. An app packed
-      # into resources/app.asar has no resources/app/package.json, so the file read above does not
-      # exist. Until 11 December that was printed as "installed nothing": a claim about the installer
-      # built out of a limit of the reader. ORION and Al-Hayat both landed here - a program folder with
-      # an executable in it, twenty times, reported as twenty installs that left nothing behind.
-      $versionUnreadable = $true
-      Say ("attempt {0}: found {1}, and no resources/app/package.json under it - the app is packed into an archive this probe does not open, so the version was NOT MEASURED" -f $n, $foundPath)
-      $installed = $false
+      # An app packed into resources/app.asar has no resources/app/package.json, so the read above finds
+      # nothing. Until 11 December that was printed as "installed nothing": a claim about the installer
+      # built out of a limit of the reader, twenty times over, across two products. The archive is read
+      # instead - its own header, through a helper whose fixtures are tested - and a helper that cannot
+      # read it is COULD NOT MEASURE, never an app without a version.
+      $asar = Get-ChildItem @($programsRoot, $env:ProgramFiles) -Filter app.asar -Recurse -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -match 'resources[\\/]app\.asar$' } | Select-Object -First 1
+      if ($asar) {
+        $reader = Join-Path $PSScriptRoot 'read-asar-version.mjs'
+        $readOut = (& node $reader $asar.FullName 2>&1 | Out-String).Trim()
+        if ($LASTEXITCODE -eq 0 -and $readOut) {
+          $gotVersion = $readOut
+          Say ("attempt {0}: read version '{1}' out of {2}" -f $n, $gotVersion, $asar.FullName)
+          if ($gotVersion -ne $ExpectVersion) { $installed = $false }
+        } else {
+          $versionUnreadable = $true
+          Say ("attempt {0}: found {1} and could not read its version ({2}) - NOT MEASURED" -f $n, $asar.FullName, $readOut)
+          $installed = $false
+        }
+      } else {
+        $versionUnreadable = $true
+        Say ("attempt {0}: found {1}, and neither resources/app/package.json nor resources/app.asar under it - NOT MEASURED" -f $n, $foundPath)
+        $installed = $false
+      }
     }
   }
   $fault = ''

@@ -133,6 +133,12 @@ jobs:
       # it". Only one of those two answers is a finding about anybody's bytes.
       - name: A missing release reads as absence, and a 403 reads as could-not-measure
         run: node tools/release/verify-published.mjs --self-test
+      # The probe reads an installed app's version out of resources/app.asar, because an app packed into
+      # an archive has no resources/app/package.json. A reader that answered "no version" for a file it
+      # could not open would put the fleet back where it was on 11 December: two products called broken
+      # by an instrument that could not look inside them.
+      - name: A packed app's version is read from its archive, and anything unreadable is exit 3
+        run: node tools/release/read-asar-version.mjs --self-test
 
   probe-guards:
     # The sixteenth instance of the shape that cost a gate run tonight: a probe assigned in a way
