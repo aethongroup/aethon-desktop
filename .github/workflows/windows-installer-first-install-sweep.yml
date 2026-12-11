@@ -90,6 +90,10 @@ jobs:
             exit 3
           }
           Write-Host ("reader present and answering: " + $out)
+          # The control call above deliberately exits 3, and a pwsh step ends with whatever
+          # $LASTEXITCODE holds - so without this the step that proves the reader works fails the job
+          # it is protecting (run 48749591077, step green, job red at exit 1).
+          exit 0
       - name: Which image this is measuring on
         shell: pwsh
         run: |
