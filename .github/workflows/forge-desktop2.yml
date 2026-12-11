@@ -140,9 +140,14 @@ jobs:
             (cd work && npm install --no-save --no-audit --no-fund electron-builder@26.18.0 2>&1 | tail -2)
             test -f "$GITHUB_WORKSPACE/gate-common/nsis-template-guard.sh" || { echo "FAIL: gate-common/nsis-template-guard.sh is not in the tree this run checked out, so the NSIS template is unguarded and this build must not proceed"; exit 1; }
             bash "$GITHUB_WORKSPACE/gate-common/nsis-template-guard.sh" work/node_modules/app-builder-lib/templates/nsis/multiUser.nsh
-            (cd work && npx --no-install electron-builder ${{ matrix.flag }} --publish never)
+            # GH_TOKEN is unset for the packer on purpose: electron-builder reads it, decides it should
+            # generate update info for a release, and dies in createUpdateInfoTasks with "Cannot read
+            # properties of null (reading 'channel')" - which is what failed both legs of run 48776246232
+            # the moment the step was given a token for the pack-set download. The token stays in the
+            # environment for the download and is removed for the build.
+            (cd work && env -u GH_TOKEN npx --no-install electron-builder ${{ matrix.flag }} --publish never)
           else
-            (cd work && npx --yes electron-builder@25.1.8 ${{ matrix.flag }} --publish never)
+            (cd work && env -u GH_TOKEN npx --yes electron-builder@25.1.8 ${{ matrix.flag }} --publish never)
           fi
           ls -l work/dist
           # The package has to carry the bytes that were fetched, not the ones the tree held: prove it by
