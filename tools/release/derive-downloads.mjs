@@ -776,6 +776,10 @@ function heldFor(rels, prefixes, rel, os) {
   return null;
 }
 
+// The /gh address of each row that names github, so the router keeps a probe even though no row
+// published in the feed points at it any more.
+const PROXY_OF = new Map();
+
 // Newest release for one product and one platform, by the router's own rules.
 function resolveOne(product, os) {
   const p = PRODUCTS[product];
@@ -790,10 +794,22 @@ function resolveOne(product, os) {
     const best = R.bestAsset(names, os);
     if (!best) continue;
     const asset = rel.assets.find((a) => a.name === best);
-    const url = R.routerUrl(PUBLIC_BASE, p.repo || REPO_DEFAULT, rel.tag_name, best);
+    const repo = p.repo || REPO_DEFAULT;
+    // The row names the release asset on github.com, not our own /gh route. /gh streams the file
+    // through the Worker - a full desktop download is 87MB of Worker traffic per update, and a range
+    // request answers 206 out of the Worker - which is the quota the router exists to save. github's
+    // releases/download path redirects to the object store, and a range request still answers 206
+    // through that redirect, so resumable downloads keep working. The router's own /version route
+    // made this move first (2026-12-11); this is the same answer for the rows the feed publishes.
+    const proxy = R.routerUrl(PUBLIC_BASE, repo, rel.tag_name, best);
     // routerUrl refuses an incomplete binding and answers null. A rule cut from a null would be
     // published as a path to nowhere, and a static rule is answered before the Worker can refuse it.
-    if (!url) throw new Error('refusing to publish ' + product + '/' + os + ': the release ' + rel.tag_name + ' and its file ' + best + ' do not make a complete repo/tag/file binding');
+    if (!proxy) throw new Error('refusing to publish ' + product + '/' + os + ': the release ' + rel.tag_name + ' and its file ' + best + ' do not make a complete repo/tag/file binding');
+    const url = githubTarget(repo, rel.tag_name, best);
+    // Kept beside the row so the link check can still exercise the router: the first row of every run
+    // is fetched through /gh, and a router that stopped serving has to fail here rather than be found
+    // by the fleet. Nothing publishes this map.
+    PROXY_OF.set(url, proxy);
     const digest = asset.digest && /^sha256:/i.test(asset.digest) ? String(asset.digest).slice(7).toLowerCase() : null;
     const held = heldFor(rels, prefixes, rel, os);
     return {
@@ -1380,7 +1396,10 @@ if (CHECK_LINKS || SAMPLE > 0) {
     if (sampleIdx && !sampleIdx.has(i)) continue;
     checked++;
     const useProxy = i === 0;
-    const target = useProxy ? url : directUrl(url);
+    // Row 0 goes through the router even though the row names github: the proxy is still the thing a
+    // person's download used to go through, and a probe that stops looking at it is how it breaks
+    // unnoticed. Every other row is fetched from github, whose quota is not the one being spent.
+    const target = useProxy ? (PROXY_OF.get(url) || url) : directUrl(url);
     const injected = (FAULT === 'mismatch' || FAULT === 'missing') && i === 0;
     if (useProxy) proxyRows++; else directRows++;
     let verdict = null, detail = '', gotSha = '';
