@@ -1046,11 +1046,20 @@ jobs:
     # Measured 2026-12-11: 11 runs of this workflow on main concluded cancelled in a few hours, each of
     # them a commit with no verdict anywhere.
     #
-    # So the run that supersedes writes the record, on the commit it superseded: a commit status,
-    # context hygiene/superseded, state error (it is not a pass; calling it one would be the lie this
-    # exists to prevent), naming this run's id and the commit this run was created for, with a link.
-    # Only ancestors of this run's own commit are recorded - a cancelled run on a commit that never
-    # reached this one is not covered by it, and saying it was would be worse than silence.
+    # So this job writes the record, on the commit whose run was cancelled: a commit status, context
+    # hygiene/superseded, state error (that commit was never measured on its own; calling it a pass
+    # would be the lie this exists to prevent), naming the newest run that has already concluded and
+    # covers that commit, with the conclusion it reached, and a link to it.
+    #
+    # Only a run that has concluded may be named. The first version of this job named the run it was
+    # executing inside, and that run was then itself cancelled, so the record pointed at a cancelled
+    # run - the same silence, one hop further away. A conclusion cannot change; a running job's future
+    # can. A commit that no completed run covers yet is printed as uncovered and left without a record
+    # rather than given a wrong one, and a later completed run records it.
+    #
+    # Coverage is ancestry, so a cancelled run on a commit that never reached this branch is not
+    # claimed as covered. A record that already names a concluded run is left alone: rewriting it on
+    # every run would put dozens of writes on every push for no new fact.
     #
     # This is a write job, so it is named as one and it holds exactly one write: statuses, on commits
     # only. It reads no contents, pushes nothing, and its failure is red rather than quiet, because a
