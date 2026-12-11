@@ -88,7 +88,7 @@ PRECONDITION = re.compile(
     r'\b(apt-get|apt|pip|pip3|npm|npx|yarn|gem|brew|dpkg|sdkmanager|avdmanager|update-alternatives|'
     r'ldconfig|systemctl|git\s+(clone|fetch|pull|submodule)|go\s+install|cargo\s+install|'
     r'dotnet\s+tool|command\s+-v|which|type\s+-p|require-binaries|install|mkdir|chmod|chown|'
-    r'Xvfb|openbox|wmctrl|emulator)\b')
+    r'Xvfb|openbox|wmctrl|emulator\s+-)\b')
 FETCHES = re.compile(r'\b(curl|wget)\b')
 ADB_INSTALL = re.compile(r'\badb\b.*\b(install|push)\b')
 PRODUCES_VALUE = re.compile(r'^\s*(?:local\s+|export\s+)?[A-Za-z_][A-Za-z0-9_]*=|\|\s*(?:wc\s+-l|grep\s+-c)\b')

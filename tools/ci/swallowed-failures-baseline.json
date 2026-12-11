@@ -176,7 +176,6 @@
     "nur-android-src/gate/gate.sh|or-true|PMEDIA=$(grep -c 'getUserMedia\\|mediaDevices' \"$PAGE\" 2>/dev/null || true)",
     "nur-android-src/gate/gate.sh|or-true|REMOTE=$(grep -oE \"(loaded|url)=https?://[^ ]+\" \"$LOG\" 2>/dev/null | grep -v \"appassets\\.androidplatform\\.net\" | sort -u || true)",
     "nur-android-src/gate/gate.sh|or-true|REMOTE_N=$(printf '%s' \"$REMOTE\" | grep -c . || true)",
-    "nur-android-src/gate/gate.sh|or-true|emu_end() { bash tools/release/gate/emulator-state.sh end || true; }",
     "nur-android-src/gate/icon.sh|or-true|RSVG=$(command -v rsvg-convert || true)",
     "nur-android-src/gate/mirror.sh|or-true|AUDIO_BASE=$(grep -oE \"https://[A-Za-z0-9._-]+/data/\" \"$DEST/app.js\" 2>/dev/null | head -1 || true)",
     "nur-android-src/gate/mirror.sh|or-true|RECITER=$(grep -oE \"DEFAULT_REC *= *'[^']+'\" \"$DEST/app.js\" 2>/dev/null | head -1 | sed -E \"s/.*'([^']+)'.*/\\1/\" || true)",
