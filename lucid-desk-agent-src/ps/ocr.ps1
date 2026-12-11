@@ -31,6 +31,7 @@ try {
     #     reported beside create_ar and only a match counts as yes.
     $tag = $Lang
     if ($tag -eq 'ar') { $tag = 'ar-SA' }
+    if ($tag -eq 'en') { $tag = 'en-US' }
     $engine = $null
     $engineError = ''
     try {
@@ -68,7 +69,13 @@ try {
   [void][Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]
 
   $tag = $Lang
+  # 'ar' is a shortcut, not a language tag, and 'en' is the same: the engine names its languages en-US,
+  # ar-SA and so on. Mapping only 'ar' left -Lang en asking for a language called 'en', receiving an
+  # en-US engine and refusing it as an engine for another language - which is exactly what the OCR diag
+  # (run 48699348825) printed: reason engine_for_other_language, requested en. A caller asking for a
+  # language the engine has is not asking for a different one.
   if ($tag -eq 'ar') { $tag = 'ar-SA' }
+  if ($tag -eq 'en') { $tag = 'en-US' }
   # The same object shape the -Languages probe uses, for the same reason: two ways of
   # building it disagreed on run 48456112239, and a read that cannot be asked for is
   # not a read.
