@@ -64,15 +64,18 @@ installers, `publish: false`.
 | run | product | attempts | crashed | did not install | version read from the installed app | install path |
 |---|---|---|---|---|---|---|
 | 48736865094 (job 149819344917) | Al-Hayat 2.6.14 | 20 | 0 | **0** | **`2.6.14`, wanted `2.6.14`** | `C:\Users\runneradmin\AppData\Local\Programs\alhayat\Al-Hayat.exe` |
-| 48735258277 (job 149814031103) | ORION 0.5.4 | 20 | 0 | **0** | not measured in this run (reader defect, since fixed) | `C:\Users\runneradmin\AppData\Local\Programs\orion\ORION.exe` |
+| 48736861803 (job 149819329857) | ORION 0.5.4 | 20 | 0 | **0** | **`0.5.4`, wanted `0.5.4`** | `C:\Users\runneradmin\AppData\Local\Programs\orion\ORION.exe` |
 
 **Instrument for the Al-Hayat row, quoted from the log's own first line:**
 `first-install-probe.ps1 sha256 de0f692f4e951585a31ff1f24356f04711f752b9410565e245a0f2953a1f3e5e ;
 read-asar-version.mjs sha256 8ea7450b5867155dbbc9053b567bada644ebae49a91b905e98fa5984e8198c87 ;
 run at 2026-12-11T07:31:43Z`
 
-The ORION row is from the run before the archive reader worked, so it establishes the install and not the
-version; its re-run is in flight and will be added here rather than overwriting this line.
+The ORION row is its own re-run on the working reader, `probe target: ORION-0.5.4-x64.exe 99947548 bytes
+sha256 b1e33316ab91087dc1ee162ff116b22be355d7b8bf179c1c5dd705e451ec16ed`, log line
+`attempt 1: read version '0.5.4' out of ...\orion\resources\app.asar`. An earlier ORION run (48735258277)
+established the install without the version, and that line is gone from the table rather than rewritten in
+place - the run ids above are the runs whose numbers are quoted.
 
 Both install, twenty times out of twenty, on a machine with nothing installed, with the app's own version
 read out of the archive it put on disk. The table below says they leave nothing behind; that was the
