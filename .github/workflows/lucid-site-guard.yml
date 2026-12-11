@@ -92,6 +92,12 @@ jobs:
       # own version is the CACHE constant in sw.js. If those two drift, the app tells him a build number
       # that is not the bytes it is running. This checks the served pair, and the selftest first, so a
       # comparison that stopped working cannot pass by saying nothing.
+      - name: The site guard's own refusals can fire, and this proves it
+        # Every way verify-site.mjs can refuse, plus the control that the comparison can also pass. The
+        # coverage gate was red on this file because it had four refusals and no case; a refusal nobody
+        # has watched fire is one being trusted on faith.
+        run: node tools/release/verify-site.mjs --selftest
+
       - name: The build-line comparison can fail, and this proves it
         run: node tools/release/lucid-build-line.mjs --selftest
       - name: The build line the app prints is the build the site serves
