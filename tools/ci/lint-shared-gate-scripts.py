@@ -112,6 +112,15 @@ def missing_tool_exits(root, files):
         # Read the real lines, so a finding names a line a person can open, and let the failure branch run
         # over the next few lines - `|| {`, the echo, then the exit - without renumbering anything.
         lines = text.split('\n')
+        # A script may spell could-not-run as a helper of its own - `cannot() { echo ...; exit 3; }` - and
+        # calling it is an exit 3. Resolving the file's own helpers stops the check from flagging the
+        # cleanest spelling of the rule it exists to enforce, which is what it did to
+        # emulator-provenance-gate.sh on 2026-12-11.
+        local_exits = {}
+        for d in re.finditer(r'^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{(.*)$', text, re.M):
+            m = re.search(r'exit\s+(\d+)', d.group(2))
+            if m:
+                local_exits[d.group(1)] = m.group(1)
         for n, line in enumerate(lines, 1):
             s = line.strip().rstrip('\\').strip()
             if s.startswith('#'):
@@ -132,6 +141,15 @@ def missing_tool_exits(root, files):
             if re.search(r'return\s+(3|"?\$\{?GATE_COULD_NOT_RUN)', window):
                 continue
             if 'COULD-NOT-RUN' in window:
+                continue
+            # A helper of this file's own is an exit with a name. Checked here, after every way the branch
+            # can already say could-not-run, so a helper call cannot turn a correct branch into a finding.
+            helper = next((h for h in local_exits if re.search(r'\b%s\b' % re.escape(h), window)), None)
+            if helper is not None:
+                if local_exits[helper] == '3':
+                    continue
+                found.append({'rule': 'absent-tool-exit-' + local_exits[helper], 'file': f, 'line': n, 'text': s[:200],
+                              'why': 'a tool that is absent is could-not-run: exit 3, not %s (through %s)' % (local_exits[helper], helper)})
                 continue
             ex = re.search(r'exit\s+(\d+)', window)
             if ex is None:
@@ -182,6 +200,8 @@ def self_test():
             'source-exit-1': '#!/bin/sh\n. tools/ci/gate-codes.sh || { echo "FAIL: no gate-codes.sh, so this gate cannot report a verdict"; exit 1; }\n',
             'source-exit-3': '#!/bin/sh\n. tools/ci/gate-codes.sh || { echo "COULD-NOT-RUN: no gate-codes.sh"; exit 3; }\n',
             'copy': '#!/bin/sh\necho "GATE: copy"\n',
+            'local-helper-3': '#!/bin/sh\ncannot() { echo "FAIL: $*"; exit 3; }\ncommand -v gh >/dev/null 2>&1 || cannot "gh is not on this machine, so no log could be read"\n',
+            'local-helper-1': '#!/bin/sh\ncannot() { echo "FAIL: $*"; exit 1; }\ncommand -v gh >/dev/null 2>&1 || cannot "gh is not on this machine, so no log could be read"\n',
         }
         failures = []
 
@@ -207,6 +227,10 @@ def self_test():
         run('source exits 1', cases['source-exit-1'], 'a-lane/gate/src1.sh', ['absent-tool-exit-1'])
         run('source exits 3', cases['source-exit-3'], 'a-lane/gate/src3.sh', [])
         run('copy of shared', cases['copy'], 'a-lane/gate/opening.sh', ['copy'])
+        # The planted pair: a file-local helper that exits 3 is a could-not-run and must not be a finding;
+        # the same helper exiting 1 must be one. A rule that only ever passes is not proved.
+        run('local helper exits 3', cases['local-helper-3'], 'a-lane/gate/local3.sh', [])
+        run('local helper exits 1', cases['local-helper-1'], 'a-lane/gate/local1.sh', ['absent-tool-exit-1'])
 
         # the baseline may hold what is already there, and may not silently lose it
         open(os.path.join(root, 'a-lane', 'gate', 'old.sh'), 'w').write(cases['exit-1-on-missing'])
