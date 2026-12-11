@@ -212,7 +212,9 @@ repaint_by_view() { # $1 = label -> what the window is doing, measured; the view
   adb shell dumpsys gfxinfo "$PKG" view-hierarchy 2>/dev/null | tr -d '\r' > "ev/ui-$label.gfx2.txt"
   a=$(stat -c%s "ev/ui-$label.gfx1.txt" 2>/dev/null || echo 0)
   b=$(stat -c%s "ev/ui-$label.gfx2.txt" 2>/dev/null || echo 0)
+# no-fail: the three-outcome case below reads it and refuses when it could not be read, so an unreadable dump is not a count of zero
   draws=$(grep -c 'Draw:' "ev/ui-$label.gfx1.txt" 2>/dev/null || true)
+# no-fail: the three-outcome case below reads it and refuses when it could not be read, so an unreadable dump is not a count of zero
   vlines=$(grep -c 'ViewRootImpl\|views, ' "ev/ui-$label.gfx1.txt" 2>/dev/null || true)
   # Three outcomes, not two. A count that could not be read is not a count of zero, and the old case here
   # made it one: it set draws=0 and fell into the branch that prints "this Android build's gfxinfo carries
@@ -304,6 +306,7 @@ ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
   # happen.
   for attempt in 1 2 3 4; do
     rm -f "ev/ui-$label.xml"
+# no-fail: a retry loop that breaks on the device's own 'dumped to' and sets UI_DUMP_TRUSTED=0 when it never did, which is what the rows refuse on
     out=$(adb shell uiautomator dump "$dev" 2>&1 | tr -d '\r' | tail -1 || true)
     adb pull "$dev" "ev/ui-$label.xml" >/dev/null 2>&1 || true
     if printf '%s' "$out" | grep -qi 'dumped to'; then break; fi
@@ -330,6 +333,7 @@ ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
     fi
   done
   n=$(grep -o 'text="' "ev/ui-$label.xml" 2>/dev/null | wc -l)
+# no-fail: kept for the evidence note; the rows read UI_DUMP_TRUSTED and the node count, not this digest
   sha=$(sha256sum "ev/ui-$label.xml" 2>/dev/null | cut -d' ' -f1 || true)
   note "ui dump ev/ui-$label.xml from $dev: $(stat -c%s "ev/ui-$label.xml" 2>/dev/null || echo 0) bytes, $n text nodes"
   UI_DUMP_TRUSTED=0; UI_DUMP_ERROR=""
@@ -593,6 +597,7 @@ else
   UP_BEFORE=""
   head -c 65536 /dev/urandom > "$UP_LOCAL"
   UP_SHA=$(sha256sum "$UP_LOCAL" | cut -d' ' -f1)
+# no-fail: the push on the next line is the precondition, and it is checked with an if that fails the run when it did not land
   adb shell mkdir -p /sdcard/Download/STASH > ev/upgrade-mkdir.txt 2>&1 || true
   if adb push "$UP_LOCAL" "/sdcard/Download/STASH/$UP_NAME" > ev/upgrade-push.txt 2>&1; then
     UP_BEFORE=$(adb shell sha256sum "/sdcard/Download/STASH/$UP_NAME" 2>/dev/null | tr -d '\r' | cut -d' ' -f1)
@@ -862,7 +867,9 @@ tail -30 ev/logcat-stash.txt 2>/dev/null | sed 's/^/    /' || true
 # source still has it, and the source is named. Absent from both is the only reading that says the
 # app did not write it.
 for pat in 'engine unpack start' 'engine unpack returned in' 'ffmpeg unpack returned in' 'ffmpeg unpack failed after' 'engine ready' 'no executable in the payload'; do
+# no-fail: used only through the -n chain on the next lines, whose else names the line as absent from both sources
   b=$(grep -m1 -F "$pat" ev/logcat-live.txt 2>/dev/null || true)
+# no-fail: used only through the -n chain on the next lines, whose else names the line as absent from both sources
   a=$(grep -m1 -F "$pat" ev/logcat-stash.txt 2>/dev/null || true)
   if [ -n "$b" ]; then note "launch line [continuous capture]: $b"
   elif [ -n "$a" ]; then note "launch line [ring buffer]: $a"
@@ -1274,22 +1281,31 @@ PY
         # sheet the app never opened look the same from the outside, and only this line tells them apart.
         # Counted before the share is sent, so a sheet that opens instantly cannot be read as a sheet
         # that was already there.
+        # Three states, because the delta below is what decides "a new sheet opened". A baseline that
+        # could not be read is not a baseline of 0: with a 0 the first count that came back later looked
+        # like a sheet the share had opened. When it cannot be read the delta is not judged at all, and
+        # the row rests on the exact URL it sent, which needs no baseline.
         OPEN_BEFORE_SHARE=$(sheetlog | grep -c 'sheet open' || true)
+        case "${OPEN_BEFORE_SHARE:-}" in
+          ''|*[!0-9]*) OPEN_BEFORE_SHARE_UNREAD=1; OPEN_BEFORE_SHARE="" ;;
+          *) OPEN_BEFORE_SHARE_UNREAD=0 ;;
+        esac
         AM_OUT=$(adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$SECOND_URL" -n "$PKG/$ACT" 2>&1 | tr -d '\r')
         note "the activity manager said: ${AM_OUT:-nothing at all}"
         SHARED=''; SHARED_HOW=''
         for i in 1 2 3 4 5 6; do
           sleep 2
           if sheetlog | grep -Fq "sheet open: $SECOND_URL"; then SHARED=1; SHARED_HOW="a sheet-open line carrying that exact URL"; break; fi
+# no-fail: the delta it feeds is judged only when the baseline was read, and an unread count falls to the row's unreadable arm
           OPEN_NOW=$(sheetlog | grep -c 'sheet open' || true)
-          if [ "${OPEN_NOW:-0}" -gt "${OPEN_BEFORE_SHARE:-0}" ]; then SHARED=1; SHARED_HOW="a new sheet-open line, whose URL is not the one the gate sent"; break; fi
+          if [ "${OPEN_BEFORE_SHARE_UNREAD:-0}" = 0 ] && [ "${OPEN_NOW:-0}" -gt "$OPEN_BEFORE_SHARE" ]; then SHARED=1; SHARED_HOW="a new sheet-open line, whose URL is not the one the gate sent"; break; fi
         done
         # The app's own lines for this window, with their timestamps. For four builds "the sheet did not
         # open" and "the gate did not see it open" were the same line here, because the harness asked one
         # question of one string and printed nothing else. Every share and sheet line the app wrote is
         # printed instead, so the next reader can tell the two apart without another run.
         adb logcat -d -v time -s STASH:V > ev/logcat-second-share.txt 2>/dev/null || true
-        note "the app had $OPEN_BEFORE_SHARE 'sheet open' line(s) before the second share was sent; its own share and sheet lines with timestamps:"
+        note "the app had ${OPEN_BEFORE_SHARE:-unread} 'sheet open' line(s) before the second share was sent$( [ "${OPEN_BEFORE_SHARE_UNREAD:-0}" = 1 ] && printf ', and that baseline could not be read so a new line could not be told from an old one' ); its own share and sheet lines with timestamps:"
         grep -E 'share intent text=|sheet open|sheet closed|sheet back|sheet cancelled outside|url field focus=' ev/logcat-second-share.txt 2>/dev/null | tail -10 | sed 's/^/    /' || true
         if [ -z "$SHARED" ]; then
           if grep -Fq "$SECOND_URL" ev/logcat-second-share.txt 2>/dev/null; then
@@ -1489,7 +1505,9 @@ echo "=== which of the two joiners ran"
 # for its tracks. The 1920x1080 assertion this block used to make went with the 1080p sample it was
 # written for: the samples this run takes are 360p, and the fixture is 320x240.
 adb logcat -d -s STASH:V > ev/logcat-final.txt 2>/dev/null || true
+# no-fail: printed for the record; the proof of the merge is the landed file read back below, not this line
 MERGE=$(grep -m1 'merged ok' ev/logcat-final.txt | sed 's/.*STASH *: //' || true)
+# no-fail: printed for the record; the proof of the merge is the landed file read back below, not this line
 MUXFAIL=$(grep -m1 'mux failed' ev/logcat-final.txt | sed 's/.*STASH *: //' || true)
 if [ -n "$MUXFAIL" ]; then
   fail "the app's own muxer refused the codec pair: $MUXFAIL"
@@ -1693,18 +1711,24 @@ else
     MAM_OUT=$(adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$MERGE_URL" -n "$PKG/$ACT" 2>&1 | tr -d '\r')
     note "the activity manager said for the fixture: ${MAM_OUT:-nothing at all}"
     MERGE_OPEN=''; MERGE_HOW=''
+    # Same three states as the share path above: an unread baseline must not become 0.
     OPEN_BEFORE_MERGE=$(sheetlog | grep -c 'sheet open' || true)
+    case "${OPEN_BEFORE_MERGE:-}" in
+      ''|*[!0-9]*) OPEN_BEFORE_MERGE_UNREAD=1; OPEN_BEFORE_MERGE="" ;;
+      *) OPEN_BEFORE_MERGE_UNREAD=0 ;;
+    esac
     for i in 1 2 3 4 5 6; do
       sleep 2
       if sheetlog | grep -Fq "sheet open: $MERGE_URL"; then MERGE_OPEN=1; MERGE_HOW="a sheet-open line carrying the fixture URL"; break; fi
+# no-fail: the delta it feeds is judged only when the baseline was read, and an unread count falls to the row's unmeasured arm
       OPEN_NOW_MERGE=$(sheetlog | grep -c 'sheet open' || true)
-      if [ "${OPEN_NOW_MERGE:-0}" -gt "${OPEN_BEFORE_MERGE:-0}" ]; then MERGE_OPEN=1; MERGE_HOW="a new sheet-open line, whose URL is not the fixture's"; break; fi
+      if [ "${OPEN_BEFORE_MERGE_UNREAD:-0}" = 0 ] && [ "${OPEN_NOW_MERGE:-0}" -gt "$OPEN_BEFORE_MERGE" ]; then MERGE_OPEN=1; MERGE_HOW="a new sheet-open line, whose URL is not the fixture's"; break; fi
     done
     if [ -z "$MERGE_OPEN" ]; then
       # The app's own lines for this window, with timestamps. The share path reported "opened no sheet"
       # for four builds on the strength of one string, and the answer was in the log the whole time.
       adb logcat -d -v time -s STASH:V > ev/logcat-merge-share.txt 2>/dev/null || true
-      note "the app had $OPEN_BEFORE_MERGE 'sheet open' line(s) before the fixture was sent; its own share and sheet lines with timestamps:"
+      note "the app had ${OPEN_BEFORE_MERGE:-unread} 'sheet open' line(s) before the fixture was sent$( [ "${OPEN_BEFORE_MERGE_UNREAD:-0}" = 1 ] && printf ', and that baseline could not be read so a new line could not be told from an old one' ); its own share and sheet lines with timestamps:"
       grep -E 'share intent text=|sheet open|sheet closed|sheet back|sheet cancelled outside' ev/logcat-merge-share.txt 2>/dev/null | tail -8 | sed 's/^/    /' || true
       if grep -Fq "$MERGE_URL" ev/logcat-merge-share.txt 2>/dev/null; then
         unreadable "the fixture URL $MERGE_URL reached the app - its URL is in the app's own log - and no sheet-open line followed it in 12 s, so the app took the share and opened no sheet on it; the activity manager said [${MAM_OUT:-nothing at all}]. The app's lines above, with timestamps, are what this rests on."
@@ -1740,6 +1764,7 @@ else
           [ -n "$MERGE_FILE" ] && break
         done
         if [ -z "$MERGE_FILE" ]; then
+# no-fail: printed with a default as the app's own error line; the rows judge the dump and the landed file
           MERR=$(adb logcat -d -s STASH:V 2>/dev/null | grep -m1 'ERROR:' | sed 's/.*ERROR: *//' | cut -c1-200 || true)
           if [ -n "$MERR" ]; then
             unmeasured "the engine refused the two-stream fixture ($MERR), so the merge was not measured: a fixture the engine will not read says nothing about the app"
@@ -1920,8 +1945,10 @@ if ! printf '%s' "$APPOPS" | grep -qi allow; then
   unmeasured "all-files access could not be allowed for the app on this device ($APPOPS_SAID), so the status read path was not measured"
 else
   note "all-files access allowed for the app: $APPOPS"
+# no-fail: the folder shape is created before a push that is checked, and the row says it proves the app reads the path, not that WhatsApp writes to it
   adb shell "mkdir -p $STATUS_DIR" >/dev/null 2>&1 || true
   printf '%s' '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDaooorlPzw/9k=' | base64 -d > /tmp/gate-status.jpg 2>/dev/null || true
+# no-fail: followed by the row that lists what the app read from that path, which is the measurement
   adb push /tmp/gate-status.jpg "$STATUS_DIR/$STATUS_FILE" >/dev/null 2>&1 || true
   PUT=$(adb shell "ls -1 $STATUS_DIR 2>/dev/null" | tr -d '\r' | grep -c "$STATUS_FILE" || true)
   # No default here either: an empty count means the listing itself did not come back, which is a
@@ -2067,6 +2094,7 @@ fi
 echo "=== who holds the cursor (a focused text field blinks about twice a second, and that is the difference between a screen that settles and one that never idles)"
 for src in ev/logcat-live.txt ev/logcat-stash.txt; do
   if [ -s "$src" ]; then
+# no-fail: an unreadable source leaves the count empty, every comparison is false, and the chain ends in the unreadable arm
     n=$(grep -c 'url field focus=' "$src" 2>/dev/null || true)
     note "$src carries $n url-field focus line(s)"
     grep 'url field focus=' "$src" 2>/dev/null | tail -6 | sed 's/^/    /' || true
