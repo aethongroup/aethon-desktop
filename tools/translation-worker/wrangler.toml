@@ -1,0 +1,16 @@
+# The worker that every product's build calls for translation.
+#
+# This file exists so a deploy is a command rather than a memory: the bindings were documented in
+# README.md and set by hand, which is how a deploy can quietly drop the analytics binding and take the
+# caller log with it. It carries exactly the two bindings the worker uses - the Workers AI binding and
+# the Analytics Engine dataset named in record() - and the compatibility date the live worker runs on.
+name = "datum-tr"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[ai]
+binding = "AI"
+
+[[analytics_engine_datasets]]
+binding = "TR_ANALYTICS"
+dataset = "tr_requests"

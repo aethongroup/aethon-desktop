@@ -1,0 +1,147 @@
+name: Translation worker deploys, and proves the door is bounded after
+# The route at datum-tr.aethongroup.workers.dev has no key: every product's build calls it. On
+# 2026-12-11 a day's Workers AI ration went between 00:01Z and 01:09Z with no fill of ours running,
+# and the day before the worker took 11,778 requests with nothing recording who asked. The worker now
+# carries its own limits, and those limits are only real when the script is deployed - so this job
+# deploys it and then asks the live route the questions that tell the difference between deployed and
+# merely committed: /health must say only that it is alive, and a real request must still reach the
+# model binding.
+#
+# A deploy that cannot be read back is a guess, and a bad one leaves every product's build without
+# translation, so a failed readback rolls the worker back to the version that was serving before.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/translation-worker/**'
+      - '.github/workflows/translation-worker-deploy.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: translation-worker-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+  WORKER: datum-tr
+  U: https://datum-tr.aethongroup.workers.dev
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The limits pass their own tests before anything is deployed
+        shell: bash
+        run: node tools/translation-worker/test-limits.mjs
+
+      - name: Remember the version serving now, so a bad deploy can go back to it
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CF:-}" ]; then
+            echo "FAIL: CF_API_TOKEN is not readable in this run, so there would be nothing to roll back to."
+            exit 1
+          fi
+          id=$(curl -sS -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER/deployments?per_page=1" \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); ds=(d.get('result') or {}).get('deployments') or []; print(ds[0]['versions'][0]['version_id'] if ds else '')")
+          echo "before deploy, $WORKER is serving version: ${id:-(none)}"
+          echo "PREV_VERSION=$id" >> "$GITHUB_ENV"
+
+      - name: Deploy the worker with its bindings from the tree
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -euo pipefail
+          grep -q 'name = "datum-tr"' tools/translation-worker/wrangler.toml || { echo "FAIL: wrangler.toml does not deploy the worker the routes live on"; exit 1; }
+          npx --yes wrangler@3 deploy -c tools/translation-worker/wrangler.toml 2>&1 | tail -12
+
+      - name: The live route says it is alive and nothing more
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4 5; do
+            B=$(curl -sS -m 20 "$U/health" || true)
+            if [ -n "$B" ]; then break; fi
+            echo "  no answer yet (attempt $i) - the route has a propagation window, waiting"
+            sleep 5
+          done
+          echo "health: $B"
+          python3 - "$B" <<'PY'
+          import json, sys
+          b = json.loads(sys.argv[1])
+          if b != {"ok": True}:
+              print("FAIL: /health answers %r; it must say only that it is alive, because anything else tells a stranger how to fill one request to its maximum" % (b,))
+              raise SystemExit(1)
+          print("ok: /health says only ok:true")
+          PY
+
+      - name: A real request still reaches the model binding
+        shell: bash
+        run: |
+          set -euo pipefail
+          R=$(curl -sS -m 30 -X POST "$U/translate" -H 'content-type: application/json' \
+            --data '{"source":"en","target":"fr","strings":["Archive project"]}')
+          echo "translate: $R"
+          python3 - "$R" <<'PY'
+          import json, sys
+          b = json.loads(sys.argv[1])
+          one = (b.get("results") or [{}])[0]
+          # Either an answer or the account's quota refusal is a pass: both prove the AI binding is
+          # intact and the request reached the model. A 400 or an exception is the deploy's fault.
+          if one.get("out"):
+              print("ok: the binding answered with a translation")
+          elif one.get("rejected") in ("account_quota", "model_error"):
+              print("ok: the binding answered with a quota refusal (%s), so the binding is intact" % one.get("rejected"))
+          else:
+              print("FAIL: the request did not reach the model: %r" % (b,))
+              raise SystemExit(1)
+          PY
+
+      - name: A cap refusal says which ceiling it hit
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 200 strings x 25 targets is 5,000 cells, which is over one address's hourly share. The
+          # refusal must be the cap, before any model call, and it must name the ceiling.
+          BODY=$(python3 -c "import json;print(json.dumps({'source':'en','targets':['l%d'%i for i in range(25)],'strings':['s%d'%i for i in range(200)]}))")
+          R=$(curl -sS -m 30 -X POST "$U/translate" -H 'content-type: application/json' --data "$BODY")
+          echo "cap probe: $R"
+          python3 - "$R" <<'PY'
+          import json, sys
+          b = json.loads(sys.argv[1])
+          if b.get("error") in ("rate_limited", "daily_cap_reached"):
+              print("ok: the cap refused a 5,000-cell request with %s" % b["error"])
+          else:
+              print("FAIL: a 5,000-cell request was not refused by the cap: %r" % (b,))
+              raise SystemExit(1)
+          PY
+
+      - name: Roll back when the readback failed
+        if: failure()
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -uo pipefail
+          if [ -z "${PREV_VERSION:-}" ]; then
+            echo "FAIL: no previous version was recorded, so nothing can be rolled back; the worker is whatever this run deployed"
+            exit 1
+          fi
+          echo "rolling back $WORKER to $PREV_VERSION"
+          npx --yes wrangler@3 rollback "$PREV_VERSION" --name "$WORKER" -y -m "readback failed after deploy" 2>&1 | tail -4

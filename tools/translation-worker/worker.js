@@ -6,7 +6,7 @@
 //
 // POST /translate  {"source":"en","target":"ar","strings":["Settings","Save changes"]}
 //   -> {"source":"en","target":"ar","results":[{"in":"Settings","out":"الإعدادات"},{"in":"...","out":null,"rejected":"identical"}]}
-// GET  /health     -> {"ok":true,"model":"...","languages":N}
+// GET  /health     -> {"ok":true}   (alive, and nothing about how to use the route)
 //
 // A string that fails a quality guard comes back with out:null and the reason, so the caller falls
 // back to English on purpose instead of shipping whatever the model said.
@@ -17,6 +17,98 @@ const MAX_STRINGS = 200;
 const MAX_CHARS = 2000;
 const CONCURRENCY = 4;
 const CACHE_TTL = 60 * 60 * 24 * 30;
+
+/* ---- what a stranger may take ---------------------------------------------------------------
+   The route is public on purpose - every product's build calls it and none of them holds a key - so
+   the only thing between the account's 10,000 daily neurons and anyone who finds the URL is this
+   block. On 2026-12-11 a day's ration went between 00:01Z and 01:09Z with no fill of ours running,
+   and the day before the worker took 11,778 requests with nothing recording who asked. "Nobody
+   would" is not a bound.
+
+   Three bounds, each with the number it came from:
+     - one address may spend 2,000 estimated neurons an hour and make 400 requests an hour. A PRISM
+       fill is about 110 requests and about 825 neurons on this route, so 2,000 is 2.4x one fill and
+       400 is 3.6x one fill: a fill cannot reach either number, and a drive-by cannot pass it;
+     - the route may spend 4,000 estimated neurons a day, under half the account's 10,000, because
+       the account is shared with every other product. A stranger can then deny us the rest of the
+       day - annoying, and visible in the refusal - but cannot take the ration;
+     - the per-request shape is unchanged at 200 strings x 25 targets, and that whole request is now
+       charged before a single model call, so the 5,000-cell amplifier is priced at 2,500 neurons and
+       refused rather than served.
+   Cells are priced at the top of the measured range per route, 0.5 neurons for an m2m100 cell and 20
+   for an instruct cell, so the cap errs towards refusing early.
+
+   The counters live in the isolate. That makes them per-isolate rather than global, which is the
+   honest limit of a Worker with no KV and no Durable Object: the ceiling is real per colo, and a
+   caller with many addresses gets several of them. It is a cap, not a wall, and it is stated here so
+   nobody reads a green cap as a locked door. */
+const IP_WINDOW_MS = 60 * 60 * 1000;
+const IP_MAX_REQUESTS = 400;
+const IP_MAX_NEURONS = 2000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DAY_MAX_NEURONS = 4000;
+const CELL_NEURONS = { translate: 0.5, instruct: 20 };
+
+const IP_USAGE = new Map();          // address -> { windowStart, requests, neurons }
+let DAY = { dayStart: 0, neurons: 0 };
+
+function callerOf(request) {
+  const cf = (request && request.cf) || {};
+  return String(request.headers.get("cf-connecting-ip") || cf.clientIp || "unknown");
+}
+
+function quotaMessage() {
+  return "the account's daily Workers AI allocation is spent, so nothing can be translated until it "
+    + "resets; this is the account's quota, not a problem with the strings";
+}
+
+/* Charge a request against both budgets before any model call, or refuse it. Returns a Response to
+   send, or null to continue. */
+function chargeOrRefuse(request, route, cells) {
+  const neurons = Math.max(0, cells) * (CELL_NEURONS[route] || 1);
+  const now = Date.now();
+  if (!DAY.dayStart || now - DAY.dayStart >= DAY_MS) DAY = { dayStart: now, neurons: 0 };
+  if (DAY.neurons + neurons > DAY_MAX_NEURONS) {
+    return json({
+      error: "daily_cap_reached",
+      message: "this route's daily ceiling on the account's shared Workers AI allocation is spent; "
+        + "it is a cap on this endpoint, not a problem with the strings, and it resets on the next UTC day",
+      cap_neurons: DAY_MAX_NEURONS,
+      spent_neurons: Number(DAY.neurons.toFixed(1)),
+    }, 429);
+  }
+  const ip = callerOf(request);
+  let u = IP_USAGE.get(ip);
+  if (!u || now - u.windowStart >= IP_WINDOW_MS) u = { windowStart: now, requests: 0, neurons: 0 };
+  if (u.requests + 1 > IP_MAX_REQUESTS) {
+    IP_USAGE.set(ip, u);
+    return json({
+      error: "rate_limited",
+      message: "too many requests from this address in an hour",
+      window: "1h", limit_requests: IP_MAX_REQUESTS,
+    }, 429);
+  }
+  if (u.neurons + neurons > IP_MAX_NEURONS) {
+    IP_USAGE.set(ip, u);
+    return json({
+      error: "rate_limited",
+      message: "this address has spent its hourly share of the account's Workers AI allocation",
+      window: "1h", limit_neurons: IP_MAX_NEURONS, spent_neurons: Number(u.neurons.toFixed(1)),
+    }, 429);
+  }
+  u.requests += 1;
+  u.neurons += neurons;
+  IP_USAGE.set(ip, u);
+  if (IP_USAGE.size > 5000) {
+    for (const [k, v] of IP_USAGE) if (now - v.windowStart >= IP_WINDOW_MS) IP_USAGE.delete(k);
+  }
+  DAY.neurons += neurons;
+  return null;
+}
+
+/* Test seam: the counters are module state, and a test that cannot start from zero is a test that
+   passes because of the test before it. */
+export function __test_reset() { IP_USAGE.clear(); DAY = { dayStart: 0, neurons: 0 }; }
 
 // Scripts that a correct answer in that language must contain. Languages not listed are written in
 // Latin script and need no script check.
@@ -162,7 +254,9 @@ async function translateOne(env, input, source, target) {
     const r = await env.AI.run(MODEL, { text: input, source_lang: source, target_lang: target });
     out = r && (r.translated_text != null ? r.translated_text : r.response);
   } catch (e) {
-    return { in: input, out: null, rejected: "model_error", message: String(e && e.message ? e.message : e) };
+    const msg = String(e && e.message ? e.message : e);
+    if (/4006/.test(msg)) return { in: input, out: null, rejected: "account_quota", message: quotaMessage() };
+    return { in: input, out: null, rejected: "model_error", message: msg };
   }
   why = guard(input, source, target, out);
   if (why) out = null;
@@ -352,7 +446,9 @@ async function instructOne(env, modelId, source, target, input, maxTokens, opts)
     raw = await instructRaw(env, modelId, sys, input, maxTokens);
     out = raw == null ? null : cleanInstruct(raw);
   } catch (e) {
-    return { in: input, out: null, rejected: "model_error", message: String(e && e.message ? e.message : e) };
+    const msg = String(e && e.message ? e.message : e);
+    if (/4006/.test(msg)) return { in: input, out: null, rejected: "account_quota", message: quotaMessage() };
+    return { in: input, out: null, rejected: "model_error", message: msg };
   }
   why = guard(input, source, target, out);
   if (!why && needsBackcheck(input)) {
@@ -500,24 +596,10 @@ async function handle(request, env) {
       });
     }
     if (url.pathname === "/health") {
-      return json({
-        ok: true,
-        model: MODEL,
-        instruct_models: INSTRUCT,
-        languages: Object.keys(LANG_NAMES).length,
-        max_strings: MAX_STRINGS,
-        max_targets: MAX_TARGETS,
-        max_chars: MAX_CHARS,
-        /* Say what the limits are for, not just how big they are. Every caller that spent one request
-           per string or per language did so because nothing here said a request could carry more, and a
-           capability nothing advertises is a capability nobody uses. */
-        batching: {
-          strings: "strings: [] carries up to max_strings strings in one request",
-          targets: "targets: [] carries up to max_targets target languages in one request and answers per language in byTarget; omit it and use target for the single-language shape",
-          note: "Each string and each language is still its own model call; batching saves requests, not work",
-        },
-        routes: ["POST /translate", "POST /translate-instruct", "GET /health"],
-      });
+      /* Alive, and nothing else. This used to publish the model list, the language count and every
+         limit - which told anyone who found the URL exactly how to fill a single request to its
+         maximum. A health endpoint answers one question. */
+      return json({ ok: true });
     }
     if (url.pathname === "/translate-instruct") return await handleInstruct(request, env);
     if (url.pathname !== "/translate") {
@@ -545,6 +627,12 @@ async function handle(request, env) {
     if (strings.length > MAX_STRINGS) return json({ error: "too_many_strings", max: MAX_STRINGS }, 400);
     const clean = strings.map((s) => String(s == null ? "" : s));
     if (clean.some((s) => s.length > MAX_CHARS)) return json({ error: "string_too_long", max_chars: MAX_CHARS }, 400);
+
+    /* Priced before the work, not after: the whole request is charged at its cell count, so a request
+       that asks for 5,000 cells is refused before it spends anything. */
+    const cells = clean.filter((s) => s.trim()).length * (targets ? targets.length : 1);
+    const refused = chargeOrRefuse(request, "translate", cells);
+    if (refused) return refused;
 
     const conc = wantConcurrency(body, CONCURRENCY);
     if (targets) {
@@ -585,6 +673,9 @@ async function handleInstruct(request, env) {
   if (strings.length > MAX_STRINGS) return json({ error: "too_many_strings", max: MAX_STRINGS }, 400);
   const clean = strings.map((s) => String(s == null ? "" : s));
   if (clean.some((s) => s.length > MAX_CHARS)) return json({ error: "string_too_long", max_chars: MAX_CHARS }, 400);
+
+  const refused = chargeOrRefuse(request, "instruct", clean.filter((s) => s.trim()).length);
+  if (refused) return refused;
 
   // Instruct calls cost more than m2m100, so a smaller pool: the free tier is per day, not per second.
   const maxTokens = Math.min(2048, Math.max(64, Number(body.max_tokens) || 512));
