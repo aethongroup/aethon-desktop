@@ -154,9 +154,20 @@ jobs:
           LEG: ${{ matrix.workflow }}
         run: |
           set -e
-          echo "dispatching $LEG for $VERSION from $PAYLOAD"
+          # The legs build from a sha, not a branch: a branch is a place that moves, and a run that named
+          # main's sha while its bytes came from another branch's tip at the moment the job started is how
+          # a tag came to name a moment instead of a tree. Each leg now requires source_sha and refuses one
+          # that is not on the app branch, so the caller resolves that branch's tip and names it here.
+          # 48777661824 failed with "Required input 'source_sha' not provided" for exactly this gap.
+          SHA=$(gh api "repos/${{ github.repository }}/git/ref/heads/gate-lucid-v58-desktop" -q .object.sha 2>/dev/null || true)
+          if [ -z "$SHA" ]; then
+            echo "COULD-NOT-RUN: could not resolve the tip of gate-lucid-v58-desktop, so no leg was dispatched."
+            echo "               A build from a sha nobody read is a build from a guess."
+            exit 3
+          fi
+          echo "dispatching $LEG for $VERSION from $PAYLOAD at source_sha=$SHA (tip of gate-lucid-v58-desktop)"
           gh workflow run "$LEG" --repo "${{ github.repository }}" --ref main \
-            -f payload_tag="$PAYLOAD" -f tag="lucid-desktop-v$VERSION" -f version="$VERSION"
+            -f payload_tag="$PAYLOAD" -f tag="lucid-desktop-v$VERSION" -f version="$VERSION" -f source_sha="$SHA"
           # The dispatch is not the build: this job ends when the leg is queued. The release is public
           # when every leg has published, and each leg's own publish step is what decides that.
           sleep 5
