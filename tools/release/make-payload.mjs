@@ -280,7 +280,13 @@ else console.log('build stamp: this product\'s page carries no <meta name="build
  * asserted against the tree plus exactly the packs generated from it, and the number that gets reported is
  * the number of files that went into the archive. */
 const stagedWeb = walk(webStage).sort();
-const expectedWeb = [...webFiles, ...packsWeb.packs].sort();
+/* Like for like. walk() names files from the tree root ("i18n/af.json") and emitPacks names the packs it
+   wrote inside i18n/ ("af.js"), so comparing the two lists directly reads 97 generated packs as 97
+   missing files and 97 unexpected ones, and refuses a payload that is correct. The pack list is prefixed
+   with the directory it was generated in - the same i18n/ that packsIn() requires - before the compare. */
+const PACK_DIR = 'i18n';   // the directory packsIn() reads, named relative to the app root
+const packsStaged = packsWeb.packs.map((n) => PACK_DIR + '/' + n);
+const expectedWeb = [...webFiles, ...packsStaged].sort();
 const notStaged = expectedWeb.filter((rel) => !stagedWeb.includes(rel));
 const notExpected = stagedWeb.filter((rel) => !expectedWeb.includes(rel));
 if (notStaged.length || notExpected.length) {
