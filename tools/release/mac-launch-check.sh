@@ -63,7 +63,11 @@ for BUNDLE in $ORDER; do
   # background run with a wait loop does the same job with nothing that has to be installed.
   _probe_log="$ROOT/app-probe.log"
   : > "$_probe_log"
-  "$BUNDLE/Contents/MacOS/LUCID" --no-sandbox --disable-gpu --enable-logging=stderr > "$_probe_log" 2>&1 &
+  # The app writes this line before it loads anything, so the probe can answer "did main.js run" as a
+  # measurement instead of inferring it from a window a headless runner may never draw.
+  _marker="$ROOT/main-started-$(printf '%s' "$BUNDLE" | tr '/' '-').log"
+  : > "$_marker"
+  LUCID_MAIN_MARKER="$_marker" "$BUNDLE/Contents/MacOS/LUCID" --no-sandbox --disable-gpu --enable-logging=stderr > "$_probe_log" 2>&1 &
   _probe_pid=$!
   _probe_rc=124
   for i in $(seq 1 20); do kill -0 "$_probe_pid" 2>/dev/null || { wait "$_probe_pid"; _probe_rc=$?; break; }; sleep 1; done
@@ -83,6 +87,11 @@ for BUNDLE in $ORDER; do
       echo "  OUTCOME: the app exited by itself with code $_probe_rc after $(wc -c < "$_probe_log" | tr -d ' ') bytes of output"
       printf '%s\n' "$_probe_out" | tail -10;;
   esac
+  if [ -s "$_marker" ]; then
+    echo "  main.js ran: yes - $(tail -1 "$_marker" | cut -c1-400)"
+  else
+    echo "  main.js ran: NO - the app wrote no marker line, so its main.js never executed; whatever the process was doing, it was not starting LUCID"
+  fi
   _crash=$(ls -t "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i lucid | head -1)
   echo "  crash report: ${_crash:-none naming LUCID}"
   echo "FOREGROUND PROBE $BUNDLE: exit=$_probe_rc, $(printf '%s' "$_probe_out" | wc -c | tr -d ' ') bytes of output"
@@ -94,7 +103,8 @@ for BUNDLE in $ORDER; do
   sleep 1
   : > "$LOG"
   : > "$TARGETS"
-  ( ELECTRON_ENABLE_LOGGING=1 "$BUNDLE/Contents/MacOS/LUCID" --remote-debugging-port="$PORT" --no-sandbox --disable-gpu --enable-logging=stderr > "$LOG" 2>&1 & )
+  : > "$_marker"
+  ( ELECTRON_ENABLE_LOGGING=1 LUCID_MAIN_MARKER="$_marker" "$BUNDLE/Contents/MacOS/LUCID" --remote-debugging-port="$PORT" --no-sandbox --disable-gpu --enable-logging=stderr > "$LOG" 2>&1 & )
   for i in $(seq 1 25); do
     curl -s "http://127.0.0.1:$PORT/json" > "$TARGETS" 2>/dev/null && grep -q 'index.html' "$TARGETS" && break
     sleep 2
@@ -104,7 +114,7 @@ for BUNDLE in $ORDER; do
     opened="$BUNDLE"
     break
   fi
-  echo "LAUNCH RESULT $BUNDLE: window NO, app.log $(wc -c < "$LOG" | tr -d ' ') bytes, targets.json $(wc -c < "$TARGETS" 2>/dev/null | tr -d ' ') bytes, listeners on $PORT: $(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | tail -n +2 | wc -l | tr -d ' ')"
+  echo "LAUNCH RESULT $BUNDLE: window NO, app.log $(wc -c < "$LOG" | tr -d ' ') bytes, targets.json $(wc -c < "$TARGETS" 2>/dev/null | tr -d ' ') bytes, listeners on $PORT: $(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | tail -n +2 | wc -l | tr -d ' '), main.js ran: $([ -s "$_marker" ] && echo yes || echo NO)"
   pkill -f 'LUCID.app/Contents/MacOS/LUCID' 2>/dev/null || true
   sleep 2
 done
@@ -118,6 +128,8 @@ if [ "${PROBE_FAILED:-0}" = 1 ]; then
   exit 3
 fi
 echo "MAC LAUNCH FAIL: neither bundle opened a debuggable window"
+# Which half of the failure this is, named rather than implied: an app whose main.js never ran is a
+# packaging problem, an app whose main.js ran and drew nothing is the app. The marker files say which.
 # The evidence goes with the verdict, from here rather than from the workflow: a caller that forgets
 # to run the DIAG must not be able to leave a failure with nothing behind it.
 bash "$HERE/mac-diag.sh" || true

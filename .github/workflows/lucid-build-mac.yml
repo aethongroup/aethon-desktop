@@ -161,7 +161,11 @@ jobs:
           # workflow, and a run that cannot even be dispatched measures nothing.
           # The launch check prints its own DIAG on failure (tools/release/mac-diag.sh), so this line
           # carries no function and cannot lose one.
-          bash ../tools/release/mac-launch-check.sh || exit 1
+          # The exit code is carried, not flattened: 3 is could-not-measure (the probe could not run the
+          # app at all, as on an x64 runner asked to run the arm64 bundle) and 1 is a real failure. The
+          # run before this one printed "MAC LAUNCH NOT MEASURED" and then completed with exit 1, so the
+          # one code that says "nothing was measured" was reported as "the app is broken".
+          rc=0; bash ../tools/release/mac-launch-check.sh || rc=$?; [ "$rc" = 0 ] || exit "$rc"
           npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
           export EXPECT_WEB=$WEB
           node - <<'JSEOF'

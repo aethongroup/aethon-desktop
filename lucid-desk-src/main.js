@@ -1,3 +1,21 @@
+/* Proof of life, written before anything else loads.
+   A mac probe that gets a live process, an empty app.log and no window cannot tell "main.js never ran"
+   from "main.js ran and created nothing" - both look the same from outside, and one is a broken build
+   while the other is a blocked main process. Run 48683378248 sat in exactly that gap: 20 seconds alive,
+   0 bytes of output with Electron's own logging on, app.log 0 bytes, nothing listening. So the app now
+   says it started, before it does anything else. fs and path only, above the Electron import on purpose:
+   if Electron itself cannot load, this line is still written and the difference is visible. */
+try {
+  const _fs = require('fs'), _path = require('path'), _os = require('os');
+  const _where = process.env.LUCID_MAIN_MARKER || _path.join(_os.tmpdir(), 'lucid-main-started.log');
+  const _page = _path.join(__dirname, 'www', 'index.html');
+  _fs.appendFileSync(_where, JSON.stringify({
+    at: new Date().toISOString(), pid: process.pid, argv: process.argv.slice(1),
+    dirname: __dirname, cwd: process.cwd(), page: _page,
+    pagePresent: _fs.existsSync(_page), platform: process.platform, arch: process.arch,
+    execPath: process.execPath
+  }) + '\n');
+} catch (e) { /* a marker that cannot be written must never stop the app */ }
 /* LUCID desktop shell. The UI is bundled in www/ and loaded with loadFile: no remote start URL.
    Chat history, settings and the offline outbox live in the renderer's localStorage (userData). */
 const { app, BrowserWindow, Menu, Tray, shell, ipcMain, nativeImage, net, session, systemPreferences } = require('electron');
