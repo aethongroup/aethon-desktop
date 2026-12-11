@@ -20,6 +20,7 @@ import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
+import android.webkit.GeolocationPermissions;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -59,6 +60,12 @@ public class MainActivity extends Activity {
     static final String SITE = "https://almahdy-store.pages.dev/";
 
     private static final int REQ_PAGE_PERMISSIONS = 4001;
+    // The page's own question is what brings up Android's location dialog, exactly like the camera
+    // and the microphone. A refusal is an answer the page can live with: a sale is saved without a
+    // position rather than blocked on one.
+    private static final int REQ_GEO = 4005;
+    private GeolocationPermissions.Callback pendingGeoCallback;
+    private String pendingGeoOrigin;
     private static final int REQ_FILE_CHOOSER = 4002;
     private static final int REQ_CAMERA = 4003;
     private static final int REQ_FIRST_RUN = 4004;
@@ -720,6 +727,37 @@ public class MainActivity extends Activity {
         }
 
         @Override
+        public void onGeolocationPermissionsShowPrompt(final String origin,
+                                                       final GeolocationPermissions.Callback callback) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        boolean held =
+                                checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                             || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                        Log.i(TAG, "page asked for position, held=" + held);
+                        if (held) {
+                            callback.invoke(origin, true, false);
+                            return;
+                        }
+                        if (pendingGeoCallback != null) {
+                            try { pendingGeoCallback.invoke(pendingGeoOrigin, false, false); } catch (Throwable ignored) {}
+                        }
+                        pendingGeoCallback = callback;
+                        pendingGeoOrigin = origin;
+                        requestPermissions(new String[]{
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_GEO);
+                    } catch (Throwable t) {
+                        Log.i(TAG, "position prompt failed: " + t);
+                        try { callback.invoke(origin, false, false); } catch (Throwable ignored) {}
+                    }
+                }
+            });
+        }
+
+        @Override
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                                          FileChooserParams params) {
             if (pendingFileCallback != null) {
@@ -930,6 +968,21 @@ public class MainActivity extends Activity {
             }
             // The camera button no longer waits on this permission: it opens a
             // camera app whatever this app was granted. Nothing to resume here.
+            return;
+        }
+        if (requestCode == REQ_GEO) {
+            boolean ok = false;
+            for (int i = 0; i < permissions.length; i++) {
+                ok = ok || (i < results.length && results[i] == PackageManager.PERMISSION_GRANTED);
+            }
+            Log.i(TAG, "position permission granted=" + ok);
+            GeolocationPermissions.Callback cb = pendingGeoCallback;
+            String origin = pendingGeoOrigin;
+            pendingGeoCallback = null;
+            pendingGeoOrigin = null;
+            if (cb != null) {
+                try { cb.invoke(origin, ok, false); } catch (Throwable ignored) {}
+            }
             return;
         }
         if (requestCode != REQ_PAGE_PERMISSIONS) {

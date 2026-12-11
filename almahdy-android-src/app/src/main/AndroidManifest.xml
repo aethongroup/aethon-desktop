@@ -9,6 +9,10 @@
          and asked for at the moment the page needs them. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- The position of a sale, asked for by the page at the moment it saves one. Refused is fine:
+         the sale is saved without a position. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Asked for at first open on Android 13+, but it was never declared here,
          and Android answers a request for an undeclared permission with a refusal
          that never shows a dialog. That is a permission the app asked for and
