@@ -41,6 +41,12 @@ TAG="${PRODUCT}-android-v${VERSION}"
 # could-not-look when LUCID passed it. This list is the only excuse for a record that names no version, it
 # only ever shrinks, and it is data about the past rather than a rule about the future.
 #
+# It may only ever shrink, in one direction: a tag leaves it by gaining a version in its record, and nothing
+# is ever added to it. A record published by current code that names no version is a red naming its tag,
+# because the publish step writes the version and a record without one means it did not. So the answer to
+# "add this tag to the list" is no, and the fix is to publish that release properly. Removing a tag for
+# convenience is the same mistake in the other direction: the stale-list red exists to stop it.
+#
 # Read on 2026-12-11 from every published payload release in aethongroup/aethon-desktop: 183 published
 # payloads, 103 of them naming no version. Thirty-three LUCID ones were then backfilled from their own
 # manifests, which leaves 70 here: the thirteen LUCID records whose manifest carries a build counter or no
