@@ -175,7 +175,17 @@ jobs:
           # It is also bounded by this job's own timeout-minutes (35) minus two minutes, because a wait
           # longer than the job is a wait that gets cut off mid-line and reports nothing: run 48667566933
           # died at 40m13s and the log never said which leg had failed nineteen minutes earlier.
-          bash tools/release/publish-wait.sh --tag "$TAG" --need .exe,.AppImage,.deb --checks 90 --job-budget-seconds 2100 --siblings lucid-build-win.yml,lucid-build-mac.yml || exit 1
+          # The budget is only a bound when the wait knows when the job started: without --since the script
+          # measured its deadline from 1970, said "no bound", and fell back to --checks alone - 90 checks at
+          # 30s is 45 minutes inside a 40-minute job. That is how 1.10.17's Windows leg published at 13:14
+          # and was killed by the job clock at 13:29 with GitHub reporting "cancelled", which reads as a
+          # person cancelling a release. The run's own start is passed so the wait stops itself first.
+          RUN_START=$(gh api "repos/${{ github.repository }}/actions/runs/${GITHUB_RUN_ID}" -q .created_at 2>/dev/null || true)
+          if [ -z "$RUN_START" ]; then
+            echo "COULD-NOT-RUN: this run's own start could not be read, so the wait would have no bound and the job clock would cut it off mid-line."
+            exit 3
+          fi
+          bash tools/release/publish-wait.sh --tag "$TAG" --need .exe,.AppImage,.deb --checks 90 --since "$RUN_START" --job-budget-seconds 2100 --siblings lucid-build-win.yml,lucid-build-mac.yml || exit 1
           gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=false
           # A leg that has published must stay verifiable after the run is gone. On 1.10.17 the Windows leg
           # published at 13:14:07Z and was cancelled at 13:29:25Z while waiting for the feed, leaving a
