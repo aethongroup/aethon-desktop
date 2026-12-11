@@ -507,7 +507,8 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(true);
         s.setAllowContentAccess(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " Almahdy-Android/" + BuildConfig.VERSION_NAME);
+        s.setUserAgentString(s.getUserAgentString() + " Almahdy-Android/" + BuildConfig.VERSION_NAME
+                + "+page/" + BuildConfig.PAGE_STAMP);
 
         web.addJavascriptInterface(new Probe(), "AlmahdyProbe");
         web.setWebChromeClient(new Chrome());

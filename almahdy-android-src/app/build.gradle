@@ -10,6 +10,10 @@ android {
         targetSdk 34
         versionCode 10000
         versionName "1.0.0"
+        // الهوية اللي بتفرق: نسخة المحتوى اللي الـAPK ده اتبني عليها. رقم النسخة (1.0.x) بيزيد
+        // لما الباينري يتغير، لكن اللي الشخص بيشوفه في التطبيق هو المحتوى - والاتنين بيتقالوا
+        // كحقيقتين منفصلتين، مش رقم واحد مدغوم.
+        buildConfigField "String", "PAGE_STAMP", "\"${project.findProperty('pageStamp') ?: 'unknown'}\""
     }
 
     buildFeatures {
