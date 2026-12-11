@@ -171,6 +171,17 @@ jobs:
             sleep 30
           done
           [ "$rc" = 0 ] || { echo "FAIL: the route still does not serve this version after 12 reads over about six minutes"; exit "$rc"; }
+      - name: Ask the feed to regenerate now that the route is right
+        # The publish path already asked, and it asked too early: on 2026-12-11 the regeneration ran at
+        # 03:42:45 while the derived rules still named 1.10.5, so every desktop row on the update feed
+        # was written as available:false / layers_disagree - "one of the two layers is behind, so this
+        # row is withheld". The routes caught up at 03:44:39 and the withheld snapshot stayed until the
+        # quarter-hourly refresh. Asking once more, after the route check has proved the router and the
+        # release list agree, is what keeps that window from being the answer a user gets.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/release/ask-feed-rebuild.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
