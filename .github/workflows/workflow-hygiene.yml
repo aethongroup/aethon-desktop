@@ -62,9 +62,13 @@ on:
 # event means the nightly pass enters the same queue as the pushes and a push can kill it, which turns
 # the guarantee into a plan. Each event now has its own group, and only a push cancels: a push
 # supersedes a push, a sweep waits its turn and always finishes, and a manual dispatch is a sweep.
+# A push no longer reaches this workflow (it goes to workflow-hygiene-push.yml), so the condition that used
+# to cancel a superseded push run would now be permanently false. A condition that reads as if it does
+# something is worse than no condition: removed on 2026-12-11, and the sweep is not cancellable, which is
+# what the note above asks for anyway.
 concurrency:
   group: workflow-hygiene-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
