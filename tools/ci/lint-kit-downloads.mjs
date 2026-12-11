@@ -41,6 +41,37 @@ const VERIFY_PATTERNS = [
 
 const args = process.argv.slice(2);
 const LIST = args.includes('--list');
+
+// The self-test: a lint nobody has seen reject anything is a lint nobody knows works. It builds two
+// trees in a temporary directory - one that downloads a kit and checks it, one that downloads and does
+// not - and requires the second to fail and the first to pass.
+if (args.includes('--self-test')) {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { execFileSync } = await import('node:child_process');
+  const self = new URL(import.meta.url).pathname;
+  const cases = [
+    { name: 'unverified download', body: 'run: curl https://api.github.com/repos/o/r/releases/assets/839052604 -o kit.tgz && tar -xzf kit.tgz', want: 1 },
+    { name: 'verified against the baseline', body: 'run: curl .../releases/assets/839052604 -o kit.tgz && node -e "check(asset-baseline.json)"', want: 0 },
+    { name: 'verified by a pin', body: 'run: curl .../releases/assets/855070575 -o kit.tgz && KIT_SHA=abc && [ "$(sha256sum kit.tgz)" = "$KIT_SHA" ]', want: 0 },
+    { name: 'no kit at all', body: 'run: echo hello', want: 0 },
+  ];
+  let bad = 0;
+  for (const c of cases) {
+    const dir = mkdtempSync(join(tmpdir(), 'kitlint-'));
+    mkdirSync(join(dir, '.github', 'workflows'), { recursive: true });
+    writeFileSync(join(dir, '.github', 'workflows', 'case.yml'), `name: case\non: workflow_dispatch\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - name: s\n        ${c.body}\n`);
+    let got = 0;
+    try { execFileSync(process.execPath, [self], { cwd: dir, stdio: 'pipe' }); got = 0; }
+    catch (e) { got = e.status; }
+    rmSync(dir, { recursive: true, force: true });
+    const ok = got === c.want;
+    if (!ok) bad++;
+    console.log(`${ok ? 'PASS' : 'FAIL'}  ${c.name}: expected exit ${c.want}, got ${got}`);
+  }
+  console.log(bad === 0 ? 'self-test: every case behaved' : `self-test: ${bad} case(s) did not behave`);
+  process.exit(bad === 0 ? 0 : 1);
+}
 const DIR = join(process.cwd(), '.github', 'workflows');
 
 let files;

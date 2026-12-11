@@ -1,6 +1,12 @@
 {
-  "carried": {},
-  "entries": {},
+  "carried": {
+    "kit-downloads/lint-kit-downloads.mjs": "Forty workflows fetch the setup kit by release asset id and extract it without checking the bytes. They are the packaging lane's to convert, oldest one-offs last; the rule lands first so the count can only shrink. Measured 2026-12-11 with the lint itself."
+  },
+  "entries": {
+    "kit-downloads/lint-kit-downloads.mjs": 40
+  },
   "why": "Pre-existing findings a gate reports without failing this push, as a count per gate. Each entry is written by the person who decided to carry the debt, and it may only shrink: a gate that passes while its entry is above zero fails until the entry is lowered, and a pre-existing finding that is not recorded fails as a defect that landed and was not fixed in the same push. Every entry also needs a line under \"carried\" saying why it is being carried and which lane's file it is: a count with no written reason is red on its own, and the reason is printed on every run that uses it. Every entry also carries a deadline under \"deadlines\", a few days out and never a fortnight: the run goes red on the day it passes, because carried debt without a date is a defect filed where nobody looks again.",
-  "deadlines": {}
+  "deadlines": {
+    "kit-downloads/lint-kit-downloads.mjs": "2026-12-18"
+  }
 }
