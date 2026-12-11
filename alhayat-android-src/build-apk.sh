@@ -29,8 +29,28 @@ def env(key, fallback):
 raw = open(page, 'rb').read()
 text = raw.decode('utf-8')
 problems = []
-if '#k=' not in text:
-    problems.append("the page has no per-room link fragment ('#k='): it is the pre-2.5 page that joins one fixed room")
+# The page's own model is checked by tools/assert-page-model.sh, which names the one-server model:
+# eleven strings that must be present and ten that must not. It replaced a check for a '#k=' fragment,
+# which was how the OLD room model joined, so a correct 2.7.0 page with no fragment failed a build that
+# should have passed. Nothing here asserts a fragment, a code, a link or a room: all four are gone by
+# design, and a guard that names them either fails a good page or gets deleted the next time it is
+# inconvenient.
+import subprocess
+# Walk up from the page until the guard is found, rather than counting directories: the tree moves,
+# and a wrong count would silently skip the check by pointing at a path that does not exist.
+guard = None
+d = os.path.dirname(os.path.abspath(page))
+while d and d != '/':
+    cand = os.path.join(d, 'tools', 'assert-page-model.sh')
+    if os.path.exists(cand):
+        guard = cand
+        break
+    d = os.path.dirname(d)
+if not guard:
+    sys.exit('refusing to build: tools/assert-page-model.sh was not found above the page, so the page model was not checked')
+rc = subprocess.call(['sh', guard, page])
+if rc != 0:
+    sys.exit('refusing to build: the page is not the model this product ships (assert-page-model exit %d)' % rc)
 if "const ROOM_CODE = 'ALHYAT'" in text:
     problems.append('the fixed room constant is back in the page')
 if 'مرخص من وزارة العمل' not in text:
