@@ -123,6 +123,8 @@ async function prove(cells, target, batch) {
 }
 
 function selftest() {
+  /* Each case names the outcome it must produce. A case that lands in the wrong branch passes a weaker
+     assertion than it looks like it makes -- the fill's first refusal case turned out to be a short label. */
   const bad = [];
   const ok = (cond, why) => { if (!cond) bad.push(why); };
   /* a real translation round trip keeps its sense */

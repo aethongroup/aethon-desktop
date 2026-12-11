@@ -39,7 +39,14 @@ function admit(source, out, back, rejected) {
   if (v.state === 'refused') return { state: 'refused' };
   return { state: 'proven', out: v.out, back: v.back };
 }
-/* Prove the door offline, before any run can lean on it. Every branch that keeps the English is proved
+/* Prove the door offline, before any run can lean on it. Each case names the branch it is meant to hit,
+   because a case that hits the wrong branch passes while proving nothing: "Amount due" was written as a
+   refusal case and is a short label, so it exercised the skip branch and read as though the refusal path
+   were proved. The label in each line is the branch, not a description of the sentence.
+     drift          a lost half of a sentence keeps the English
+     refused        a quota refusal, a model error, and an answer with no back-translation keep the English
+     proven         a faithful round trip is writable
+     short-label    a short label and a one-word source are written and never claimed as proven Every branch that keeps the English is proved
    here with the answer that would have been written, so a fill cannot quietly write a cell the prover
    refused -- the failure mode is a plausible value in a pack, and nobody goes back to look at it. */
 if (process.argv.includes('--selftest')) {
