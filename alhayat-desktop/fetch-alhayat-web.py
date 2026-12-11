@@ -31,9 +31,21 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-PINNED_SHA256 = 'b88248de2aab2867d2dd4578a2f7c7a7dfcc4ad6904fb1692bb8de8f236d509d'
-PINNED_BYTES = 850746
-PINNED_STAMP = 'alhayat-web-2.6.2'
+# alhayat-web-2.6.7, and the evidence behind these three numbers, because a pin without it is just a
+# number someone typed:
+#   The five link contracts passed on this cut, measured against the live alias at 03:19 EET on
+#   11 December, with the page hashed immediately before and again immediately after the run and
+#   identical both times - so the version tested is the version served:
+#   SHARE ASSERT OK, OLDFORMAT ASSERT OK, COLD ASSERT OK, REVOKED ASSERT OK, CANCEL WRITER OK.
+#   Independently re-measured here at 03:20 EET: https://alhayat-789.pages.dev/ answered HTTP 200,
+#   883,973 bytes, sha256 aad8ef6839478660f6062889db80813837b2b2ff9c1a7a825816bf432cc9ec84, and the
+#   page's own stamp reads alhayat-web-2.6.7 - the three values below, all three of them.
+# The previous pin was alhayat-web-2.6.2 (850,746 bytes, b88248de...). It was correct for its cut and
+# the fetcher refused 2.6.6 and 2.6.7 against it, which is the guard working: the site moved on and
+# the pin did not, so a build would have packaged a page nobody had tested.
+PINNED_SHA256 = 'aad8ef6839478660f6062889db80813837b2b2ff9c1a7a825816bf432cc9ec84'
+PINNED_BYTES = 883973
+PINNED_STAMP = 'alhayat-web-2.6.7'
 PRODUCT = 'Al-Hayat'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
