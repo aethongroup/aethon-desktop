@@ -55,8 +55,14 @@ runs=$(api "repos/$REPO/actions/workflows/workflow-hygiene.yml/runs?branch=$BRAN
 # A conclusion is a verdict; anything else, including cancelled, timed_out and a run still going, is not.
 completed=$(printf '%s\n' "$runs" | awk '$3=="success" || $3=="failure"')
 cancelled=$(printf '%s\n' "$runs" | awk '$3=="cancelled"')
-n_completed=$(printf '%s\n' "$completed" | grep -c . || true)
-echo "supersession record: $n_completed completed run(s) to name, $(printf '%s\n' "$cancelled" | grep -c . || true) cancelled run(s) to look at"
+# Counted with awk because `grep -c .` exits 1 when it counts zero, and the `|| true` that used to sit
+# there turned a count into a value that is zero whether nothing matched or the grep itself failed. A
+# record that says "no cancelled runs" when it means "the count did not happen" is the same silence this
+# script exists to end, in its own output.
+count_lines() { awk 'NF { n++ } END { print n + 0 }'; }
+n_completed=$(printf '%s\n' "$completed" | count_lines)
+n_cancelled=$(printf '%s\n' "$cancelled" | count_lines)
+echo "supersession record: $n_completed completed run(s) to name, $n_cancelled cancelled run(s) to look at"
 
 written=0; already=0; uncovered=0; considered=0
 while read -r cid csha _cancelled_conclusion; do
@@ -70,8 +76,12 @@ while read -r cid csha _cancelled_conclusion; do
 
   # A record that already names a run which has concluded is left alone: the older completed run still
   # covers this commit, and rewriting it every run would put fifty writes on every push for no new fact.
-  existing=$(api "repos/$REPO/commits/$csha/statuses?per_page=100" \
-    --jq "[.[] | select(.context==\"$CONTEXT\")] | first | .description // \"\"" 2>/dev/null) || existing=""
+  existing=""
+  if ! existing=$(api "repos/$REPO/commits/$csha/statuses?per_page=100" \
+       --jq "[.[] | select(.context==\"$CONTEXT\")] | first | .description // \"\"" 2>/dev/null); then
+    echo "note: could not read the statuses already on ${csha:0:7}, so this record is written without knowing what is there - a second record on one commit is harmless, a missing one is not"
+    existing=""
+  fi
   named=$(printf '%s' "$existing" | sed -n 's/^covered by run \([0-9][0-9]*\) .*/\1/p')
   if [ -n "$named" ] && printf '%s\n' "$completed" | awk '{print $1}' | grep -qx "$named"; then
     echo "already right ${csha:0:7}: $existing"
@@ -84,7 +94,11 @@ while read -r cid csha _cancelled_conclusion; do
     if [ -z "${rsha:-}" ]; then continue; fi
     searched=$((searched + 1))
     if [ "$searched" -gt "$MAX_COVER_SEARCH" ]; then break; fi
-    status=$(api "repos/$REPO/compare/$csha...$rsha" --jq '.status' 2>/dev/null) || status=""
+    status=""
+    if ! status=$(api "repos/$REPO/compare/$csha...$rsha" --jq '.status' 2>/dev/null); then
+      echo "note: the compare of ${csha:0:7} with ${rsha:0:7} failed, so run $rid is not counted as covering it"
+      status=""
+    fi
     if [ "$status" = "ahead" ]; then cover="$rid"; conclusion="$rcon"; cover_sha="$rsha"; break; fi
   done <<< "$completed"
 
