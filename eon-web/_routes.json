@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "include": [
+    "/",
+    "/index.html",
+    "/auth",
+    "/auth/",
+    "/auth/index.html",
+    "/404.html",
+    "/api/*",
+    "/get",
+    "/eon-splash*"
+  ],
+  "exclude": []
+}

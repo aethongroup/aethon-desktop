@@ -36,15 +36,22 @@ export const TREES = {
   'cortex/site-src': { page: 'public/index.html', sw: 'public/sw.js', cachePrefix: 'cortex-', version: 'public/version.json', manifest: 'public/manifest-files.json' },
   'lucid-web': { page: 'index.html', sw: 'sw.js', cachePrefix: '', version: 'version.json' },
   'forge-site': { page: 'index.html', sw: 'sw.js', cachePrefix: '', version: 'version.json' },
-  'eon-web': { page: 'index.html', sw: 'sw.js', cachePrefix: '', version: 'version.json' },
+  // EON's cache name is eon-<build>-<fingerprint>, so the build is not what remains after the prefix: it is
+  // the first segment after it. Without cacheBuild this descriptor compared 'eon-0.90-36611659' against a
+  // page that says '0.90' and called a correct tree a disagreement.
+  'eon-web': { page: 'index.html', sw: 'sw.js', cachePrefix: 'eon-', cacheBuild: '^([0-9]+\\.[0-9]+)-', version: 'version.json' },
 };
 
 const metaBuild = (html) => {
   const m = html.match(/<meta\s+name="build"\s+content="([^"]*)"/);
   return m ? m[1] : null;
 };
+/* var, let or const. The first version accepted only `const`, so EON's `var CACHE = 'eon-0.90-36611659';`
+   read as "names no cache version" - the carrier was there and the tool could not see it, which turns a
+   present stamp into an absent one and lets a genuinely missing cache name pass on any product that
+   declares it with var. */
 const swCache = (sw) => {
-  const m = sw.match(/const\s+C(?:ACHE)?\s*=\s*['"]([^'"]+)['"]/);
+  const m = sw.match(/(?:var|let|const)\s+C(?:ACHE)?\s*=\s*['"]([^'"]+)['"]/);
   return m ? m[1] : null;
 };
 const jsonBuild = (text) => {
@@ -83,7 +90,14 @@ export function checkTree(root, tree) {
         if (d.cachePrefix && !cache.startsWith(d.cachePrefix)) {
           return { tree, ok: false, fails: [`${d.sw} cache is ${cache}, which is not named ${d.cachePrefix}<build>`] };
         }
-        carriers.push({ where: d.sw, build: stripped });
+        // A cache name that carries more than the build (EON appends a fingerprint) names the build in its
+        // own shape. The descriptor says how to read it; a name that does not yield one is a failure, not a
+        // silently absent carrier.
+        const build = d.cacheBuild ? ((new RegExp(d.cacheBuild).exec(stripped) || [])[1] || null) : stripped;
+        if (!build) {
+          return { tree, ok: false, fails: [`${d.sw} cache is ${cache}, which does not carry a build in the shape this tree names its cache`] };
+        }
+        carriers.push({ where: d.sw, build });
       }
     }
   }
@@ -145,6 +159,21 @@ function selfTest() {
 
     make('eon-web', { 'index.html': '<meta name="build" content="0.86">', 'version.json': '{"build":"0.85"}' });
     expect('two carriers disagreeing with no service worker present', 'eon-web', false, 'disagree');
+
+    // EON declares its cache with var and appends a fingerprint, so both halves of this descriptor are
+    // exercised: the declaration is read, and the build is taken out of the middle of the name.
+    make('eon-web', {
+      'index.html': '<meta name="build" content="0.90">',
+      'sw.js': "var CACHE = 'eon-0.90-36611659';",
+      'version.json': '{"build":"0.90"}',
+    });
+    expect('a cache declared with var, carrying a fingerprint after the build', 'eon-web', true, '0.90');
+
+    make('eon-web', { 'sw.js': "var CACHE = 'eon-0.86-fd0156e0';" });
+    expect('a var cache whose build is not the page\'s', 'eon-web', false, 'disagree');
+
+    make('eon-web', { 'sw.js': "var CACHE = 'eon-fd0156e0';" });
+    expect('a cache name with no build in it', 'eon-web', false, 'does not carry a build');
 
     make('cortex/site-src', {
       'public/index.html': '<meta name="build" content="v024123d">',

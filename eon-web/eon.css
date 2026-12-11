@@ -1,30 +1,12 @@
-
-/* --- The Arabic face -------------------------------------------------------------------------
-   EON shipped no Arabic-capable face, so an Arabic heading was drawn by whatever the device happened to
-   install: the same page looked like a different product in Arabic, and on a device with no Arabic face it
-   looked like neither. Cairo is here for Arabic only. The unicode-range is what keeps it away from Latin -
-   the companion never touches a Latin letter, so the Latin stack keeps its own faces and only Arabic glyphs
-   are drawn here. Do not fold this into one stack: a single stack cannot give two scripts two faces, and
-   simplifying it breaks one of them to fix the other. SIL Open Font License 1.1. */
-@font-face {
-  font-family: "EON Arabic";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url(fonts/cairo-arabic-400.woff2) format("woff2");
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
-}
-@font-face {
-  font-family: "EON Arabic";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url(fonts/cairo-arabic-700.woff2) format("woff2");
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+2010-2015, U+2018-201D, U+2026, U+2212;
-}
-:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);--bg:#030c1b;--bg2:#061a33;--card:rgba(8,28,54,.72);--line:rgba(125,225,245,.18);--tx:#eaf9ff;--mu:#8fb3c4;--c1:#5fe3f7;--c2:#e6fbff;--on:#04142a;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--glow:rgba(95,227,247,.38)}
-[data-theme=light]{--bg:#eef8fc;--bg2:#dff1f8;--card:rgba(255,255,255,.88);--line:rgba(8,70,100,.16);--tx:#06203a;--mu:#4a6a7c;--c1:#0e7490;--c2:#075985;--on:#fff;--ok:#047857;--warn:#9a4a08;--bad:#b91c1c;--glow:rgba(8,145,178,.22)}
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);--bg:#030c1b;--bg2:#061a33;--card:rgba(8,28,54,.72);--line:rgba(125,225,245,.18);--tx:#eaf9ff;--mu:#8fb3c4;--c1:#5fe3f7;--c2:#e6fbff;--on:#04142a;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--glow:rgba(95,227,247,.38);--btn1:#5fe3f7;--btn2:#8b7cf6;--btn-on:#04121a}
+[data-theme=light]{--bg:#eef8fc;--bg2:#dff1f8;--card:rgba(255,255,255,.88);--line:rgba(8,70,100,.16);--tx:#06203a;--mu:#4a6a7c;--c1:#0e7490;--c2:#075985;--on:#fff;--ok:#047857;--warn:#9a4a08;--bad:#b91c1c;--glow:rgba(8,145,178,.22);--btn1:#0e7490;--btn2:#6d28d9;--btn-on:#ffffff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+/* [hidden] is a browser default, not a rule: any class that sets display beats it, so an element marked
+   hidden can be laid out, focusable and invisible. Measured on Nur tonight: its update banner was a
+   188x122 box above the viewport holding two live buttons. This makes the attribute mean what it says,
+   once, for every page that loads this stylesheet. Un-hiding still works: removing the attribute drops
+   this rule with it. */
+[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",sans-serif}
 body{background:radial-gradient(900px 500px at 80% -10%,color-mix(in srgb,var(--c2) 22%,transparent),transparent),radial-gradient(700px 500px at -10% 10%,color-mix(in srgb,var(--c1) 18%,transparent),transparent),var(--bg);background-attachment:fixed;min-height:100vh}
 button,input,textarea,select{font:inherit;color:inherit}
@@ -171,7 +153,7 @@ details summary{cursor:pointer}.nh{animation:pulse 3s ease-in-out infinite;trans
 @media(min-width:1000px) and (max-width:1400px){.dh{grid-template-columns:1fr 1fr}.dh-a{grid-column:1/-1}.dh-b{grid-column:1}.dh-c{grid-column:2}.dh-top{grid-template-areas:"st st" "hero hero" "stats stats"}.dh-top .hero{width:auto}}
 
 /* ===== EON design language: thin-line minimal, large whitespace (v0.9) ===== */
-html,body{font-family:"EON Arabic","Helvetica Neue","Segoe UI","Avenir Next",system-ui,"Noto Sans Arabic",sans-serif;font-weight:300;letter-spacing:.01em;line-height:1.6}
+html,body{font-family:"Helvetica Neue","Segoe UI","Avenir Next",system-ui,"Noto Sans Arabic",sans-serif;font-weight:300;letter-spacing:.01em;line-height:1.6}
 body{background:var(--bg)!important}
 b,strong,.stat b{font-weight:400}
 h1{font-weight:200;font-size:30px;letter-spacing:.06em;margin:14px 0 14px}h2{font-weight:300;font-size:20px;letter-spacing:.05em}
@@ -184,7 +166,7 @@ h1{font-weight:200;font-size:30px;letter-spacing:.06em;margin:14px 0 14px}h2{fon
 .stat b{font-size:42px;font-weight:200;letter-spacing:.02em}
 .card h3{font-size:10px;letter-spacing:.34em;font-weight:400;color:var(--c1);margin:0 0 16px}
 .grid{gap:22px}
-.ib{background:transparent;border:1px solid var(--line);border-radius:0;min-width:36px;height:36px}
+.ib{background:transparent;border:1px solid var(--line);border-radius:12px;min-width:38px;height:38px}
 .ib:hover{border-color:var(--c1)}
 .btn{background:transparent!important;color:var(--c1);border:1px solid var(--c1);border-radius:0;padding:12px 26px;font-size:11px;font-weight:400;letter-spacing:.24em;text-transform:uppercase;transition:background .5s ease,color .5s ease}
 .btn:hover:not(:disabled){background:var(--c1)!important;color:var(--on)}
@@ -344,10 +326,13 @@ svg{stroke-width:1}
 .top.tight #bT{display:none}
 /* Same shape as the header's own buttons (.ib: 36px, thin line, square corner) so the account control reads as
    part of the bar rather than a pill dropped on top of it. */
-.dacc .datum-account-btn{height:36px;border-radius:0;border:1px solid var(--line);background:transparent;color:var(--tx);font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:0 12px;max-width:none}
-.dacc .datum-account-btn:hover{background:rgba(112,224,240,.08);border-color:var(--c1)}
-.dacc .datum-account-btn .dot{width:6px;height:6px;background:var(--c1)}
-.dacc .datum-account-btn.on{background:rgba(34,211,238,.12);border-color:rgba(34,211,238,.5)}
+/* Doubled (.dacc.dacc) and !important on the properties the shared account script also sets: that
+   script appends its own <style> after this file, so at equal specificity it wins by order - the same
+   reason the modal rules above are doubled. Without this the gradient vanished in light mode only. */
+.dacc.dacc .datum-account-btn{height:38px!important;border-radius:12px!important;border:0!important;background-image:linear-gradient(135deg,var(--btn1),var(--btn2))!important;background-color:transparent!important;color:var(--btn-on)!important;font-size:13.5px!important;letter-spacing:.02em!important;font-weight:700!important;padding:0 20px!important;max-width:none!important;box-shadow:0 1px 0 rgba(255,255,255,.22) inset}
+.dacc.dacc .datum-account-btn:hover{filter:brightness(1.07)}
+.dacc.dacc .datum-account-btn .dot{width:6px;height:6px;background:currentColor;opacity:.7}
+.dacc.dacc .datum-account-btn.on{background-image:linear-gradient(135deg,var(--btn1),var(--btn2))!important;color:var(--btn-on)!important}
 @media(max-width:420px){
   /* The sign-in control is a primary button: its label never truncates. Give it the room by
      tightening the icon buttons beside it, and let the label keep its natural width. */
@@ -521,26 +506,19 @@ input,textarea,select{background:var(--glass)!important;backdrop-filter:blur(8px
 .dacc .datum-account-btn{max-width:none;overflow:visible;text-overflow:clip;white-space:nowrap}
 @media(max-width:360px){.dacc .datum-account-btn{padding:0 9px;font-size:11px}}
 
-/* --- Arabic is cursive: tracking breaks the joins -------------------------------------------
-   letter-spacing puts a gap between two letters that are supposed to be joined, so the reader sees
-   broken text while every letter is correct. It is the same class of defect as an English string
-   sitting inside an RTL page: right content, wrong rendering. Scoped rather than deleted, because
-   the Latin labels want their tracking and Arabic must have none. Urdu, Persian and Hebrew are in
-   the same direction and get the same treatment. Measured by a rendered width, not a screenshot:
-   the difference is a few pixels of gap that a picture will not show.
-   Added 2026-12-11 with tools/release/i18n_arabic_tracking.mjs as the fixture.
-   The wordmark is the one exception, and it is carved out by a class rather than by a value: a mark is a
-   graphic, not prose, and every mark here is Latin-only by construction, so tracking on it breaks no join
-   and the brand must look the same in every language. A mark that is ever localised into Arabic must lose
-   the class rather than be added to a list.
-   */
-html[lang^="ar"] *:not(.brand-mark), html[dir="rtl"] *:not(.brand-mark), [lang^="ar"] *:not(.brand-mark), [dir="rtl"] *:not(.brand-mark) {
-  letter-spacing: normal !important;
-  word-spacing: normal !important;
+/* Desktop layout: the nav is a 230px sidebar with height:100vh, so --stack (which includes --nh, the sidebar's
+   full height) is not a bottom offset. Used as one, it put the composer 993px up at 1920 and the SEND button at
+   y=-53, off the top of the viewport, unreachable by pointer. These rules come after the base .composer rule so
+   they win: the fixed strip uses --ch/--fh/--kb and starts to the right of the sidebar (mirrored in RTL). */
+@media(min-width:1000px){
+ .composer{left:230px;right:0;bottom:var(--kb)}
+ [dir=rtl] .composer{left:0;right:230px}
+ .pg:has(.composer){padding-bottom:calc(var(--ch) + var(--fh) + 24px + var(--kb))}
+ .pg:has(.composer)~.ft{left:230px;right:0;bottom:var(--kb)}
+ [dir=rtl] .pg:has(.composer)~.ft{left:0;right:230px}
+ .pg:has(.composer) .chat{max-height:calc(100dvh - var(--ch) - var(--fh) - 40px - var(--kb))}
+ /* 88% of a 1,300px column is a 1,140px line of text: readable width is the thing a transcript needs, so the
+    bubbles keep their 88% on a phone and cap at 720px where the column is wider than a reading column. */
+ .chat .m{max-width:min(720px,88%)}
+ .toast{bottom:calc(var(--ch) + var(--fh) + var(--kb) + 16px)}
 }
-/* Arabic is shaped, and a monospace face is what breaks it: every glyph gets its own cell, so a word written in
-   Arabic renders as its isolated letters and cannot be read as one word. Tracking does not touch a shaped run at
-   all, so this is the defect a spacing guard cannot reach. The audit log holds localized strings, so in Arabic it
-   takes the interface face; the Latin locales keep the monospace face they were designed with. */
-html[lang^="ar"] .log, html[dir="rtl"] .log { font-family: inherit }
-

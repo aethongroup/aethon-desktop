@@ -112,8 +112,8 @@ document.addEventListener('keydown',function(e){var o=document.getElementById('l
 function theme(){var t=localStorage.getItem(TK)||'dark';return t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t}
 function applyTheme(){document.documentElement.setAttribute('data-theme',theme());document.documentElement.lang=lang;document.documentElement.dir=RTLS.indexOf(lang)>=0?'rtl':'ltr';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=theme()==='light'?'#f3f5fb':'#06080f'}
 /* ---------- store ---------- */
-var VER='0.86';
-var RELEASE='1.12.13';    /* the release number; the build counter above is not one */
+var VER='0.90';
+var RELEASE='1.12.20';    /* the release number; the build counter above is not one */
 var DB;
 function load(){try{DB=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}if(!DB||!DB.entities)DB={entities:{},audit:[],msgs:[]};if(!DB.tomb)DB.tomb={};if(!DB.squads)DB.squads={};if(!DB.squpd)DB.squpd=0;DB.sig=DB.sig||{}}
 var SIGS={};
@@ -244,7 +244,7 @@ async function sync(pull){
   try{
     var changed=false,srv={};
     var r=await fetch('/api/sync',{headers:hdr()});if(r.status===401){syncState='auth';syncing=false;return}if(!r.ok)throw 0;
-    var d=await r.json();if(d&&d.session)setSess(Number(d.session.extra)||0,d.session.until||'');(d.items||[]).forEach(function(it){srv[it.k]=it});
+    var d=await r.json();(d.items||[]).forEach(function(it){srv[it.k]=it});
     Object.keys(srv).forEach(function(k){var it=srv[k];
       if(k.indexOf('e:')===0){var id=k.slice(2),loc=DB.entities[id],lu=loc?(loc.upd||0):(DB.tomb[id]||0);
         if(it.upd>lu){if(it.v==null){if(loc){delete DB.entities[id];delete SIGS[id];changed=true}DB.tomb[id]=it.upd}else{try{var e=JSON.parse(it.v);e.upd=it.upd;DB.entities[id]=e;delete DB.tomb[id];SIGS[id]=undefined;changed=true}catch(x){}}}}
@@ -284,30 +284,23 @@ async function verify(eid,text,sig){
 }
 /* ---------- brain ---------- */
 function gview(e){return {name:e.name,purpose:e.purpose,traits:e.traits,skills:e.skills,goals:e.goals,version:e.genome.version}}
+// Keep a server snapshot in memory only. A missing field is not a zero, and a snapshot
+// is not a promise: another caller can use the shared pool before the next request.
+var sharedCalls=null, quotaRequest=0;
 async function think(payload){payload.lang=lang;
+  var id=++quotaRequest;sharedCalls=null;
   var r;try{r=await fetch('/api/think',{method:'POST',headers:hdr(),body:JSON.stringify(payload)})}catch(e){throw new Error('network')}
   var d={};try{d=await r.json()}catch(e){}
+  var expiry=Date.parse(d.quota_valid_until);
+  if(id===quotaRequest&&Number.isSafeInteger(d.shared_remaining_today)&&d.shared_remaining_today>=0&&expiry>Date.now()){
+    sharedCalls={remaining:d.shared_remaining_today, expiry:expiry};
+  }
   if(!r.ok||!d.ok){if(d.error==='anon_limit'||d.error==='daily_limit')toast(d.error==='anon_limit'?L('Daily free limit reached on this network. Sign in for more.'):L('Daily account limit reached'));throw new Error(d.error||('http_'+r.status))}
-  if(typeof d.extra==='number')setSess(d.extra,d.until);
-  if(typeof d.cap==='number')setCap(d.cap);
   return d.out||{}
 }
-/* A demo session (docs/brain-session-allowance.md) raises the account wall for a fixed window and lapses on its own.
-   Two numbers bound a turn: the entity's own limit (a governance knob, 5 to 100) and the account cap the server
-   enforces, which already includes any open session. The smaller one is what the person can actually spend, so the
-   smaller one is what the line shows and what the gate checks. When the account cap was 100 and the entity's limit 30
-   the entity number always bound; now that the account cap is 14 it is the account that binds, and showing 30 while the
-   wall closes at 14 would leave the person reading "14 / 30" at the moment they are refused. */
-function sess(){var s=DB&&DB.session;if(!s||!s.until)return 0;if(Date.parse(s.until)<=Date.now())return 0;return Math.max(0,Number(s.extra)||0)}
-function setSess(extra,until){if(typeof extra!=='number')return;var next={extra:extra,until:until||''};
-  if(JSON.stringify(DB.session||{})===JSON.stringify(next))return;DB.session=next;save()}
-/* the server's effective cap, session included; 0 means "not known yet", and then the entity's own limit stands */
-function srvCap(){return Math.max(0,Number(DB&&DB.cap)||0)}
-function setCap(c){c=Number(c)||0;if(c<1)return;if(Number(DB.cap)===c)return;DB.cap=c;save()}
-function capOf(e){var c=srvCap();return c>0?Math.min(e.limits.daily_calls,c):e.limits.daily_calls}
 function budget(e){
   var day=new Date().toISOString().slice(0,10);if(!e.usage||e.usage.day!==day)e.usage={day:day,n:0};
-  return e.usage.n<capOf(e)
+  return e.usage.n<e.limits.daily_calls
 }
 function spend(e){budget(e);e.usage.n++}
 function memPick(e,n){return e.mem.slice(0,n).map(function(m){return {type:m.type,text:m.text}})}
@@ -350,7 +343,7 @@ function ver(v,part){var p=v.split('.').map(Number);p[part]++;for(var i=part+1;i
 /* A lifecycle value is data - 'ACTIVE' is what the state machine stores - and a label is a pack key. They
    were the same string, so one word had two spellings in every pack and the spelling a screen showed
    depended on the casing the call site happened to use. Each state now has one key, named here once.
-   PAUSED keeps the key it already had: the app's health line reads it as a status word too. */
+   PAUSED keeps its existing translation key. */
 var STATEKEY={DRAFT:'state_draft',INITIALIZED:'state_initialized',VALIDATING:'state_validating',ACTIVE:'state_active',PAUSED:'PAUSED',QUARANTINED:'state_quarantined',EVOLVING:'state_evolving',ARCHIVED:'state_archived'};function stateKey(s){return STATEKEY[s]||s}
 /* ---------- ui helpers ---------- */
 function stPill(s){return '<span class="pill s-'+s+'">'+stT(stateKey(s))+'</span>'}
@@ -385,7 +378,7 @@ function langChip(){
 function shell(inner,route){
   var auth=window.AethonAuth;
   var nav=[['#/','home',L('Home')],['#/entities','eon',L('Entities')],['#/new','plus',L('Create')],['#/net','net',L('Network')],['#/about','info',L('About')]];
-  return '<div class="sft" aria-hidden="true"></div><div class="wrap" data-r="'+route+'"><header class="top"><div class="logo"></div><div class="brand"><b class="brand-mark">EON</b><small class="brand-mark"><i class="dmk" aria-hidden="true"></i>'+'by DATUM'+'</small></div><div class="sp"></div><span class="dacc" data-datum-account></span>'+
+  return '<div class="sft" aria-hidden="true"></div><div class="wrap" data-r="'+route+'"><header class="top"><div class="logo"></div><div class="brand"><b>EON</b><small><i class="dmk" aria-hidden="true"></i>'+'by DATUM'+'</small></div><div class="sp"></div><span class="dacc" data-datum-account></span>'+
    '<button class="ib" id="bT" title="'+L('Theme')+'">'+(theme()==='light'?'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.1"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg>':'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M20.4 14.6A8.6 8.6 0 1 1 9.4 3.6a6.9 6.9 0 0 0 11 11z"/></svg>')+'</button><button class="ib'+(langChip().length>2?' s3':'')+'" id="bL" aria-label="'+L('Language')+'">'+langChip()+'</button></header><main class="pg" id="main">'+(/<h1[\s>]/.test(inner)?'':'<h1 class="sr">EON</h1>')+inner+'</main>'
    +'<footer class="ft"><span data-datum-legal="eon"></span></footer>'
    +'</div>'+
@@ -394,11 +387,8 @@ function shell(inner,route){
 /* ---------- views ---------- */
 var ACC=['#5fe3f7','#38bdf8','#a5f3fc','#7dd3fc','#2dd4bf'];
 function accent(id){var h=0;for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))>>>0;return ACC[h%ACC.length]}
-function loadOf(e){var d=new Date().toISOString().slice(0,10);return Math.min(100,Math.round((e.usage&&e.usage.day===d?e.usage.n:0)/capOf(e)*100))}
 var BRAIN='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.2"/><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/><path d="M12 7.2a4.8 4.8 0 1 0 4.8 4.8"/></svg>';
 function tagOf(k){k=String(k||'');if(/quarant|fail|denied|block|reject|limit/i.test(k))return [T('WARN'),'warn'];if(/evol|propos|derive|spawn|sign|msg/i.test(k))return [T('TIP'),'tip'];if(/live|chat|think/i.test(k))return [T('LIVE'),'live'];return [T('INFO'),'info']}
-function ring(p,label,val){return '<div class="rg"><div class="ring" style="--p:'+p+'"><b>'+val+'</b></div><span>'+label+'</span></div>'}
-function pnl(name,state,ok){return '<div class="pn"><span class="dot '+(ok?'ok':'off')+'"></span><b>'+name+'</b><em>'+state+'</em></div>'}
 function swarm(){var n=[0,0,0,0,0,0,0],now=Date.now(),mx=1;DB.audit.forEach(function(a){var d=Math.floor((now-a.ts)/864e5);if(d>=0&&d<7)n[6-d]++});n.forEach(function(v){if(v>mx)mx=v});var pts=n.map(function(v,i){return (8+i*(264/6)).toFixed(1)+','+(58-v/mx*48).toFixed(1)}).join(' ');return '<svg class="swm" viewBox="0 0 280 66" preserveAspectRatio="none"><polyline points="'+pts+'" fill="none" stroke="var(--c1)" stroke-width="1.5"/>'+n.map(function(v,i){return '<circle cx="'+(8+i*(264/6)).toFixed(1)+'" cy="'+(58-v/mx*48).toFixed(1)+'" r="2.5" fill="var(--c1)"/>'}).join('')+'</svg>'}
 /* The hero carries the download for the device that is reading it, on EON's own /get route,
    so a phone can install without scrolling to the download card and without an account.
@@ -411,32 +401,29 @@ function swarm(){var n=[0,0,0,0,0,0,0],now=Date.now(),mx=1;DB.audit.forEach(func
 function dlHero(){if(!/^https?:/.test(location.protocol)||isAnd()||/^(localhost|127\.)/.test(location.hostname))return '';var o=dlOS();var N={android:'Android',windows:'Windows',mac:'macOS (Apple silicon)',linux:'Linux'};if(!o)return '<a class="btn g" href="https://datumhq.pages.dev/install/eon/" style="text-decoration:none">'+L('No iOS build yet - see all platforms')+'</a>';return '<a class="btn g" href="/get?os='+o+'" style="text-decoration:none">'+L('Download for')+' '+N[o]+'</a>'}
 function dlOS(){var u=navigator.userAgent||'',pl=navigator.platform||'';if(/Android/i.test(u))return 'android';if(/iPhone|iPad|iPod/i.test(u))return '';if(/Win/i.test(pl)||/Windows/i.test(u))return 'windows';if(/Mac/i.test(pl))return 'mac';if(/Linux|X11/i.test(u+pl))return 'linux';return ''}
 function dlCard(){if(!/^https?:/.test(location.protocol)||isAnd()||/^(localhost|127\.)/.test(location.hostname))return '';var o=dlOS(),N={android:'Android',windows:'Windows',mac:'macOS (Apple silicon)',linux:'Linux'};var oth=[['android','Android'],['windows','Windows'],['mac','macOS (Apple silicon)'],['mac-intel','macOS (Intel)'],['linux','Linux (AppImage)'],['deb','Linux (.deb)']].filter(function(x){return x[0]!==o}).map(function(x){return '<a class="chip" href="/get?os='+x[0]+'" style="text-decoration:none;color:var(--c1)">'+x[1]+'</a>'}).join('');return '<div class="card" id="dlc"><h3 aria-level="2">'+L('Download the app')+'</h3>'+(o?'<a class="btn" href="/get?os='+o+'" style="text-decoration:none;display:block;text-align:center">'+L('Download for')+' '+N[o]+'</a>':'')+'<div class="mu sm" style="margin:8px 0 6px">'+L('Other systems')+'</div><div class="row" style="flex-wrap:wrap;gap:6px">'+oth+'</div><div class="mu sm" style="margin-top:8px">'+L('Always the latest release.')+'</div></div>'}
-/* Calls today shows used-of-cap in that order in both languages, and the Arabic noun agrees
-   with the cap (طلباً for 11-99, طلبات for 3-10, طلب واحد for one). */
-function callsLine(n,cap){n=Number(n)||0;cap=Number(cap)||0;
-  if(lang!=='ar')return L('Calls today')+': <span dir="ltr">'+n+' / '+cap+'</span>';
-  var unit = n===0?'طلب' : (cap===1?'طلب واحد' : (cap>=3&&cap<=10?'طلبات':'طلباً'));
-  return 'طلبات اليوم: <span dir="ltr">'+n+' / '+cap+'</span> '+unit;}
+function callsLine(){
+  if(!sharedCalls||sharedCalls.expiry<=Date.now())return '';
+  return '<div class="mu sm cnt">'+L('Calls left today: {n}').replace('{n}', '<bdi>'+sharedCalls.remaining+'</bdi>')+'</div>';
+}
 function vHome(){
   var es=list(),act=es.filter(function(e){return e.lifecycle==='ACTIVE'}).length,mems=es.reduce(function(a,e){return a+e.mem.length},0);
-  var calls=es.reduce(function(a,e){return a+(e.usage&&e.usage.day===new Date().toISOString().slice(0,10)?e.usage.n:0)},0),cap=es.reduce(function(a,e){return a+capOf(e)},0)||1;
-  var quar=es.filter(function(e){return e.lifecycle!=='ACTIVE'&&e.lifecycle!=='PAUSED'}).length;
   var feed=DB.audit.slice(0,6).map(function(a){var e=DB.entities[a.e],t=tagOf(a.k);return '<div class="fi"><span class="tg t-'+t[1]+'">'+t[0]+'</span><div><b>'+esc(e?e.name:'-')+' · '+esc(AK(a.k))+'</b><small>'+esc(AT(a.t))+'</small></div><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('Nothing yet. Create your first EON.')+'</div>';
   var tl=DB.audit.slice(0,5).map(function(a,i){var e=DB.entities[a.e];return '<div class="tl"><i class="'+(i===0?'now':'')+'"></i><span>'+esc(e?e.name:'-')+' · '+esc(AK(a.k))+'</span><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('No events yet.')+'</div>';
   var cards=es.slice(0,6).map(agentCard).join('');
-  var hasG=true;
-  var stV=es.length? (quar?L('ATTENTION'):(act?L('OPTIMAL'):L('PAUSED'))) : L('NO ENTITIES');
-  var stD=es.length? (quar?'warn':(act?'ok':'off')) : 'off';
-  return '<div class="dh"><div class="dh-top"><div class="stbar"><span class="chip"><i class="dot '+stD+'"></i><span class="stl">'+L('SYSTEM STATUS')+'</span><i class="stsep" aria-hidden="true">·</i><b>'+stV+'</b></span><span class="clk" id="clk">--:--</span></div>'+
-   '<div class="hero core"><div class="orb"><i></i><i></i><i></i><img src="arcs-192.png" alt="" class="orbi"></div><div class="ct">E O N</div><div class="cs">'+L('DIGITAL ENTITY CORE')+' · '+L('build')+' <bdi>'+VER+'</bdi>'+'</div><div class="mu sm" style="margin-top:6px">'+L('Persistent entities with identity, memory and human governance.')+'</div>'+dlHero()+'</div>'+
-   '<div class="grid" style="margin:12px 0"><div class="stat"><span class="si">'+BRAIN+'</span><b>'+es.length+'</b><span>'+L('Entities')+'</span></div><div class="stat"><span class="si">'+ic('pulse')+'</span><b>'+act+'</b><span>'+L('Active')+'</span></div><div class="stat"><span class="si">'+ic('mem')+'</span><b>'+mems+'</b><span>'+L('Memories')+'</span></div><div class="stat"><span class="si">'+ic('msg')+'</span><b>'+DB.msgs.length+'</b><span>'+L('EONP messages')+'</span></div></div></div>'+
-   '<div class="dh-a"><div class="sec"><h3 aria-level="2">'+L('Active entities')+'</h3>'+(act?'<span class="live"><i class="dot ok"></i>'+L('LIVE')+'</span>':'<span class="live"><i class="dot off"></i>'+L('NONE ACTIVE')+'</span>')+'</div>'+(cards||'<div class="card mu sm">'+L('No entities yet. Create the first one.')+'</div>'+starterCards())+
+  /* First run: a person who opens this with nothing yet used to see four zeroes and "No entities
+     yet. Create the first one." before anything that showed what the app is for. The starter
+     gallery was already on the page, one scroll down. Nothing is created for them and no look
+     changes - the gallery simply comes first when there is nothing else to show. */
+  var firstRun=!es.length;
+  return '<div class="dh"><div class="dh-top"><div class="stbar"><span class="clk" id="clk">--:--</span></div>'+
+   '<div class="hero core"><div class="orb"><i></i><i></i><i></i><img src="arcs-192.png" alt="" class="orbi"></div><div class="ct">E O N</div><div class="cs">'+L('DIGITAL ENTITY CORE')+' · <bdi>'+RELEASE+'</bdi>'+'</div><div class="mu sm" style="margin-top:6px">'+L('Persistent entities with identity, memory and human governance.')+'</div>'+dlHero()+'</div>'+
+   (firstRun?'':'<div class="grid" style="margin:12px 0"><div class="stat"><span class="si">'+BRAIN+'</span><b>'+es.length+'</b><span>'+L('Entities')+'</span></div><div class="stat"><span class="si">'+ic('pulse')+'</span><b>'+act+'</b><span>'+L('Active')+'</span></div><div class="stat"><span class="si">'+ic('mem')+'</span><b>'+mems+'</b><span>'+L('Memories')+'</span></div><div class="stat"><span class="si">'+ic('msg')+'</span><b>'+DB.msgs.length+'</b><span>'+L('EONP messages')+'</span></div></div>')+'</div>'+
+   (firstRun?starterCards():'')+
+   '<div class="dh-a"><div class="sec"><h3 aria-level="2">'+L('Entities')+'</h3></div>'+(cards||(firstRun?'':'<div class="card mu sm">'+L('No entities yet. Create the first one.')+'</div>'))+
    '<div class="row" style="margin:4px 0 12px"><a class="btn" href="#/new" style="text-decoration:none">'+L('Create an EON')+'</a><a class="btn g" href="#/net" style="text-decoration:none">'+L('Open network')+'</a></div>'+
-   '</div><div class="dh-b"><div class="card"><div class="sec" style="margin:0 0 8px"><h3 aria-level="2" style="margin:0">'+L('Live intelligence feed')+'</h3>'+(DB.audit.length?'<span class="live"><i class="dot ok"></i>'+L('LIVE')+'</span>':'<span class="live"><i class="dot off"></i>'+L('IDLE')+'</span>')+'</div>'+feed+'</div>'+
-   '<div class="card"><h3 aria-level="2">'+L('System monitor')+'</h3><div class="rings">'+ring(Math.min(100,Math.round(calls/cap*100)),L('Brain calls'),Math.min(100,Math.round(calls/cap*100))+'%')+ring(es.length?Math.round(act/es.length*100):0,L('Active'),act+'/'+es.length)+ring(Math.min(100,mems*5),L('Memory'),mems)+'</div></div>'+
+   '</div><div class="dh-b"><div class="card"><div class="sec" style="margin:0 0 8px"><h3 aria-level="2" style="margin:0">'+L('Audit')+'</h3></div><p class="mu sm" style="margin:0 0 8px">'+L('Entities')+': '+[L('Lifecycle'),L('Permissions'),L('Memory')].join(lang==='ar'?'، ':', ')+'</p>'+feed+'</div>'+
    dlCard()+'<div class="card"><h3 aria-level="2">'+L('Swarm activity')+'</h3>'+swarm()+'<div class="mu sm" style="margin-top:6px">'+L('Events per day, last 7 days')+'</div></div>'+'<div class="card"><h3 aria-level="2">'+L('Mission timeline')+'</h3>'+tl+'</div>'+
    '</div><div class="dh-c"><div class="card"><h3 aria-level="2">'+L('Quick commands')+'</h3><a class="qc" href="#/new">'+ic('plus')+L('Create a new entity')+'</a><a class="qc" href="#/entities">'+ic('eon')+L('Open all entities')+'</a><a class="qc" href="#/net">'+ic('net')+L('Show the network graph')+'</a><a class="qc" href="#/relations">'+ic('net')+L('Manage entity relationships')+'</a><a class="qc" href="#/federation">'+ic('net')+L('Federation inbox')+'</a><a class="qc" href="#/squads">'+ic('net')+L('Squads: teams of entities on a mission')+'</a><a class="qc" href="#/market">'+ic('plus')+L('Marketplace: community templates')+'</a><a class="qc" href="#/about" id="qdp">'+ic('info')+L('Device access and permissions')+'</a><a class="qc" href="#/dev">'+ic('info')+L('Developer API and keys')+'</a><a class="qc" href="#/about">'+ic('info')+L('What is built and what is not')+'</a></div>'+
-   '<div class="card"><h3 aria-level="2">'+L('Core status')+'</h3><div class="pns">'+pnl(L('Brain'),L('EON AI')+' · '+L('online'),true)+pnl(L('Sync'),tok()?L('account'):L('device only'),!!tok())+pnl(L('Signing'),'Ed25519',true)+pnl(L('Governance'),L('human approval'),true)+pnl(L('Marketplace'),L('not built'),false)+pnl(L('Tools'),L('not built'),false)+'</div></div>'+
    acct()+'</div></div>'
 }
 function acct(){
@@ -445,9 +432,8 @@ function acct(){
    '<div class="sm mu">'+L('Without an account your entities live only on this device and the brain has a small daily limit. Sign in to sync them to the cloud and get a higher limit.')+'</div><div class="row" style="margin-top:8px"><button class="btn" id="sgn">'+L('Sign in with DATUM')+'</button></div>')+'</div>'
 }
 function agentCard(e){
-  var ac=accent(e.id),ld=loadOf(e),tr=(e.traits&&e.traits[0])||(e.skills&&e.skills[0])||'entity';
+  var ac=accent(e.id),tr=(e.traits&&e.traits[0])||(e.skills&&e.skills[0])||'entity';
   return '<div class="ag" style="--ac:'+ac+'"><div class="agh"><span class="agi">'+BRAIN+(e.lifecycle==='ACTIVE'?'<i class="pu"></i>':'')+'</span><div class="agn"><b>'+esc(e.name)+'</b><small>'+esc(String(tr).toUpperCase())+'</small></div>'+stPill(e.lifecycle)+'</div>'+
-   '<div class="agl"><span>'+L('NEURAL LOAD')+'</span><span>'+ld+'%</span></div><div class="bar"><i style="width:'+Math.max(ld,2)+'%"></i></div>'+
    '<div class="agb"><a href="#/e/'+e.id+'" data-go="'+e.id+':chat">'+L('Chat')+'</a><a href="#/e/'+e.id+'" data-go="'+e.id+':mem">'+L('Memory')+'</a><a href="#/e/'+e.id+'" data-go="'+e.id+':aud">'+L('LOG')+'</a></div></div>'
 }
 function entCard(e){return agentCard(e)}
@@ -491,10 +477,10 @@ function bindNew(){
     catch(e){$('#gS').textContent=L('Brain unavailable, fill by hand.')}};
   $('#gGo').onclick=async function(){rd();var sp=function(s){return s.split(/[,\n،]/).map(function(x){return x.trim()}).filter(Boolean).slice(0,10)};
     var g={name:draft.name.trim(),purpose:draft.purpose.trim(),traits:sp(draft.traits),skills:sp(draft.skills),goals:draft.goals.split('\n').map(function(x){return x.trim()}).filter(Boolean).slice(0,6)};
-    /* A press that does nothing visible is worse than an error: pressed with only a name filled, the form
-       showed no message, no highlight and no navigation - the toast it raised sits behind the bottom
-       navigation on a phone. The reason now goes in the form itself, announced, and the field it is about
-       takes focus. */
+    /* A press that does nothing visible is worse than an error: the capture lane pressed this with only a
+       name filled and the dump showed no message, no highlight and no navigation - the toast it did raise sits
+       behind the bottom navigation on a phone. So the reason goes in the form itself, announced, and the field
+       it is about takes focus. */
     if(!g.name||g.purpose.length<10){
       var msg=L('Name and a purpose (10+ chars) are required');
       var box=$('#gMsg');
@@ -610,13 +596,13 @@ var tab='chat',busy=false;
 function vEntity(id){
   var e=DB.entities[id];if(!e)return '<div class="card">'+L('Not found')+'</div>';
   var TABS=[['chat',L('Chat')],['mem',L('Memory')],['gen',L('Genome')],['evo',L('Evolution')],['gov',L('Governance')],['aud',L('Audit')]];
-  var head='<div class="card ag" style="--ac:'+accent(e.id)+'"><div class="row"><h2 style="margin:0">'+esc(e.name)+'</h2><span class="sp"></span>'+stPill(e.lifecycle)+'</div><div class="mu sm desc" dir="auto" style="margin-top:4px">'+esc(e.purpose)+'</div><div class="mu sm" style="margin-top:6px">'+e.id+' · '+e.alg+' · '+e.fp+' · v'+e.genome.version+(e.parent&&DB.entities[e.parent]?' · '+L('from')+' <a href="#/e/'+e.parent+'" style="color:var(--c1)">'+esc(DB.entities[e.parent].name)+'</a>':'')+'</div><div class="agl" style="margin-top:10px"><span>'+L('NEURAL LOAD')+'</span><span>'+loadOf(e)+'%</span></div><div class="bar"><i style="width:'+Math.max(loadOf(e),2)+'%"></i></div></div>';
+  var head='<div class="card ag" style="--ac:'+accent(e.id)+'"><div class="row"><h2 style="margin:0">'+esc(e.name)+'</h2><span class="sp"></span>'+stPill(e.lifecycle)+'</div><div class="mu sm desc" dir="auto" style="margin-top:4px">'+esc(e.purpose)+'</div><div class="mu sm" style="margin-top:6px">'+e.id+' · '+e.alg+' · '+e.fp+' · v'+e.genome.version+(e.parent&&DB.entities[e.parent]?' · '+L('from')+' <a href="#/e/'+e.parent+'" style="color:var(--c1)">'+esc(DB.entities[e.parent].name)+'</a>':'')+'</div></div>';
   var tabs='<div class="tabs" role="tablist">'+TABS.map(function(t){return '<div class="tab '+(tab===t[0]?'on':'')+'" data-tab="'+t[0]+'" role="tab" tabindex="'+(tab===t[0]?'0':'-1')+'" aria-selected="'+(tab===t[0])+'">'+t[1]+'</div>'}).join('')+'</div>';
   var body='';
   if(tab==='chat'){
     var can=e.lifecycle==='ACTIVE';
     body='<div class="card"><div class="chat" id="chat">'+(e.chat.slice(-30).map(function(m){return '<div class="m '+(m.role==='user'?'u':'e')+'">'+esc(m.text)+'</div>'}).join('')||'<div class="mu sm">'+L('Say hello. It will remember what matters.')+'</div>')+'</div>'+
-     (can?'<div class="composer"><div class="mu sm cnt">'+callsLine(e.usage.day===new Date().toISOString().slice(0,10)?e.usage.n:0,capOf(e))+'</div><div class="row"><input id="cm" placeholder="'+L('Message or task...')+'" style="flex:1"><button class="btn" id="cs">'+L('Send')+'</button></div></div>':'<div class="note">'+L('Entity is not ACTIVE. Activate it in Governance.')+'</div>')+'</div>'
+     (can?'<div class="composer">'+callsLine()+'<div class="row"><input id="cm" placeholder="'+L('Message or task...')+'" style="flex:1"><button class="btn" id="cs">'+L('Send')+'</button></div></div>':'<div class="note">'+L('Entity is not ACTIVE. Activate it in Governance.')+'</div>')+'</div>'
   }
   if(tab==='mem'){
     var order=['semantic','episodic','procedural','working'];
@@ -660,7 +646,7 @@ function bindEntity(id){
   if(ch)pinChat(ch);
   if($('#cs')){var go=async function(){var v=$('#cm').value.trim();if(!v||busy)return;
     if(!budget(e)){audit(e.id,'limit','daily brain limit reached');save();toast(L('Daily limit reached for this entity'));return}
-    busy=true;e.chat.push({role:'user',text:v,ts:Date.now()});e.usage.n++;save();render();
+    busy=true;sharedCalls=null;e.chat.push({role:'user',text:v,ts:Date.now()});e.usage.n++;save();render();
     try{var o=await think({mode:'chat',genome:gview(e),memory:memPick(e,20),history:e.chat.slice(-9,-1).map(function(m){return {role:m.role,text:m.text}}),permissions:e.perms,message:v});
       var rep=String(o.reply||'...');e.chat.push({role:'entity',text:rep,ts:Date.now()});if(e.chat.length>80)e.chat.splice(0,e.chat.length-80);
       addMem(e,'episodic',L('Owner said: ')+v.slice(0,120));
@@ -673,6 +659,7 @@ function bindEntity(id){
          of its own turns. It gets the same plain line as our own account cap: "unreachable" reads like a glitch, and
          during a filmed session it would look like the entity broke rather than the account being out. */
       :(code==='account_allowance'||code==='brain_allowance')?L('Daily account limit reached')
+      :code==='account_quota_unavailable'?L('The call limit could not be checked, so nothing was sent. Try again in a moment.')
       :code==='brain_not_configured'?L('The brain is not set up on this build yet, so the entity cannot answer.')
       :(code==='network'||code==='Failed to fetch'||code==='Load failed')?L('No connection. Your message is saved; send it again when you are back online.')
       :L('My brain is unreachable right now. Try again in a moment.');
