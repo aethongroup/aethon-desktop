@@ -107,14 +107,28 @@ jobs:
               return None if body is None else body.encode()
 
           sub = api('/accounts/%s/workers/subdomain' % account)['result']['subdomain']
-          versions = api('/accounts/%s/workers/scripts/%s/versions?per_page=50' % (account, script))['result']
-          print('account subdomain: %s; %d version(s) of %s' % (sub, len(versions), script))
+          # The versions endpoint answers ids (strings); the detail of each one is a second call. Both shapes
+          # are handled because guessing which one this account returns is what broke the first run: it
+          # answered 1 version, and the run died on a str where it expected an object.
+          raw = api('/accounts/%s/workers/scripts/%s/versions?per_page=50' % (account, script))['result']
+          ids = [v['id'] if isinstance(v, dict) else v for v in raw]
+          details = {}
+          for vid in ids:
+              try:
+                  details[vid] = api('/accounts/%s/workers/scripts/%s/versions/%s' % (account, script, vid))['result']
+              except Exception as e:
+                  details[vid] = {'error': type(e).__name__}
+          print('account subdomain: %s; %d version(s) of %s' % (sub, len(ids), script))
+          if len(ids) < 2:
+              print('NOTE: Cloudflare holds %d version(s) for %s, so the version list alone cannot show what an'
+                    ' earlier script contained. The deployment list below is then the only dated history.' % (len(ids), script))
           print()
           print('%-6s %-22s %-12s %-10s %-10s %s' % ('ver', 'created', 'script', 'route', 'control', 'verdict'))
           rows = []
-          for v in sorted(versions, key=lambda x: x.get('created_on', '')):
-              vid = v['id']
-              created = v.get('created_on', '?')
+          for vid in ids:
+              d = details.get(vid) or {}
+              created = d.get('created_on', '?')
+              number = d.get('number', '?')
               body = script_bytes(vid)
               size = '%d/%s' % (len(body), hashlib.sha256(body).hexdigest()[:12]) if body else 'unread'
               host = 'https://%s-%s.%s.workers.dev' % (vid[:8], script, sub)
@@ -126,13 +140,21 @@ jobs:
                   verdict = 'route absent'
               else:
                   verdict = 'route answers %s' % rs
-              rows.append((v.get('number'), created, size, rs, cs, verdict))
-              print('%-6s %-22s %-12s %-10s %-10s %s' % (v.get('number', '?'), created, size, rs, cs, verdict))
+              rows.append((number, created, size, rs, cs, verdict))
+              print('%-6s %-22s %-12s %-10s %-10s %s' % (number, created, size, rs, cs, verdict))
           print()
           served = [r for r in rows if isinstance(r[3], int) and r[3] != 404]
           print('%d of %d version(s) answered %s with something other than 404' % (len(served), len(rows), route))
           if not served:
               print('NOT MEASURED: no version answered %s, so this run cannot say which one served it. Preview URLs can be disabled per account, and a NOT DISTINGUISHED row means the preview host answered the same way for a path that cannot exist.' % route)
+          print()
+          # The dated history, whether or not the versions can be probed: every deployment Cloudflare still
+          # lists, newest first, with the version ids it put live.
+          deps = api('/accounts/%s/workers/scripts/%s/deployments?per_page=50' % (account, script))['result']
+          print('%d deployment(s) listed:' % len(deps))
+          for d in deps:
+              vids = ','.join((v.get('version_id') or '')[:8] for v in d.get('versions', []))
+              print('  %-22s %-24s %s' % (d.get('created_on', '?'), vids, (d.get('annotations') or {}).get('workers/message', '')[:60]))
           PY
       - name: The live script, as the control
         shell: bash
