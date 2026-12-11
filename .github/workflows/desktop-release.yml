@@ -1383,12 +1383,14 @@ jobs:
     # 15: five route reads, each of which may warm a 600-second cache, plus the assets themselves.
     timeout-minutes: 15
     # This job downloads the published assets to compare their bytes against what the routes serve, and
-    # writes nothing anywhere - not the release, not the feed, not a tag. It nevertheless needs
-    # contents: write, because a DRAFT release is invisible to a read-only token: on 11 December this job
-    # read a draft, got 404 and reported "does not exist" about a release that existed with every asset on
-    # it. The permission is here to see, not to write.
+    # writes nothing anywhere - not the release, not the feed, not a tag. It held contents: write for one
+    # reason: a DRAFT release is invisible to a read-only token, so write was how it could see one and say
+    # "the run that asked to publish did not finish". That reason is not worth a permission that lets a
+    # job which only looks change things, so it holds contents: read now, and a draft it cannot see comes
+    # out as COULD-NOT-RUN below rather than as a pass. The definite draft verdict is recoverable without
+    # the write: have `finalize` record the release's state in an artifact and read it here.
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -1443,13 +1445,12 @@ jobs:
           # naming 0.1.5) and then printed "is public and at least one route does not serve it" - a
           # claim about the world that nothing in this job had measured. A release that does not exist
           # has no routes, and that is its own sentence rather than a route failure.
-          # Three states, not two. This job holds contents: write so it CAN see a draft, and with that
-          # the ordinary cases are readable: public, or a draft that never got published. The 404 is what
-          # still needs care, because it is also what a token without write gets for a draft it is not
-          # allowed to see - and on 11 December this job turned that 404 into "does not exist, so it is not
-          # public" about a release that existed with every asset on it. So the tag decides: a ref is
-          # readable without write, and the publish path creates the tag before the release. Tag present
-          # means this job cannot say whether anything was published; tag absent means nothing was.
+          # Three states, not two. This job holds contents: read, so a draft is invisible to it: the 404 is
+          # what a token without write gets for a draft it is not allowed to see, and on 11 December this
+          # job turned exactly that 404 into "does not exist, so it is not public" about a release that
+          # existed with every asset on it. So the tag decides: a ref is readable without write, and the
+          # publish path creates the tag before the release. Tag present means this job cannot say whether
+          # anything was published; tag absent means nothing was.
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,tagName > "$RUNNER_TEMP/rel.json" 2> "$RUNNER_TEMP/rel.err"; then
             state=$(jq -r 'if .isDraft then "draft" else "public" end' "$RUNNER_TEMP/rel.json")
             if [ "$state" = "draft" ]; then
@@ -1463,7 +1464,7 @@ jobs:
               exit 3
             fi
             if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > "$RUNNER_TEMP/tag.json" 2> "$RUNNER_TEMP/tag.err"; then
-              echo "COULD-NOT-RUN: no release is visible to this token for $TAG, and the tag exists. This job holds contents: write, so a draft it is allowed to see would have been read; a 404 with the tag present means either a release this token cannot see or one that was never created. This job cannot tell which, it has measured neither, and no route was checked."
+              echo "COULD-NOT-RUN: no release is visible to this token for $TAG, and the tag exists. This job holds contents: read, so a release still in draft is invisible to it; a 404 with the tag present means either a draft nobody published or a release that was never created. This job cannot tell which, it has measured neither, and no route was checked. The run that published is the one that can say which."
               exit 3
             fi
             if grep -qiE 'not found|HTTP 404' "$RUNNER_TEMP/tag.err"; then
