@@ -143,19 +143,56 @@ export function checkIcu(code, sourceValue, localeValue) {
   return { code, kind: 'dropped-icu', needed: need.length, example: String(localeValue ?? '').slice(0, 40) };
 }
 
+/* The selector, as a reference every runtime can copy. Six lines, no state, no cache: given the pack, the base
+ * key, the locale and the number, return the form. The base key IS the `other` form, so a language with no form
+ * for a category falls back to exactly what ships today rather than to a blank.
+ *
+ * This is the contract in tools/release/i18n-plural-format.md, made executable so the three runtimes cannot
+ * each invent their own reading of it. */
+export function selectForm(pack, baseKey, locale, n, pluralRules) {
+  const PR = pluralRules || (typeof Intl !== 'undefined' && Intl.PluralRules);
+  let cat = 'other';
+  try { cat = PR ? new PR(locale, { type: 'cardinal' }).select(Number(n)) : 'other'; } catch (e) { cat = 'other'; }
+  if (cat !== 'other') {
+    const v = pack[baseKey + '_' + cat];
+    if (typeof v === 'string' && v.trim()) return v;
+  }
+  const base = pack[baseKey];
+  return typeof base === 'string' && base.trim() ? base : null;
+}
+
 /* Everything wrong with the count strings on the SOURCE side, in one place, because the gate prints it and the
  * census counts it and two copies of this rule would disagree within a week. Takes the source entries and the
  * locale codes the product ships, and returns the defects with the reason each one is a defect. */
-export function sourceCountDefects(entries, localeCodes) {
+const RULED = (() => {
+  try { return JSON.parse(fs.readFileSync('tools/release/i18n-count-strings-ruled.json', 'utf8')).ruled || {}; }
+  catch (e) { return {}; }
+})();
+/* The census names a product 'CORTEX desk' and the gate may be told 'CORTEX', so the lookup falls back to the
+   first word and then to a case-insensitive match. Two spellings of one product must not read as two products
+   with different rulings: that is how a ruled string reappears in the number it was ruled out of. */
+export function ruledReason(product, key) {
+  const names = [product, String(product).split(/\s+/)[0]];
+  const hit = names.map((n) => Object.keys(RULED).find((k) => k.toLowerCase() === String(n).toLowerCase())).find(Boolean);
+  for (const r of (hit ? RULED[hit] : [])) if (r.key === key) return r;
+  return null;
+}
+export function sourceCountDefects(entries, localeCodes, product) {
   const en = Object.fromEntries(entries.map((e) => [e.key, e.value]));
   const keys = entries.map((e) => e.key);
   const values = entries.map((e) => e.value);
   const out = [];
   for (const [shape, vals] of literalCountSets(values)) {
-    out.push({ kind: 'literal-count-set', shape: shape.replace(/\u0000N\u0000/g, '#'), strings: vals });
+    const reasons = vals.map((v) => ruledReason(product, v));
+    const allRuled = reasons.every(Boolean);
+    out.push({ kind: 'literal-count-set', shape: shape.replace(/\u0000N\u0000/g, '#'), strings: vals,
+      ruled: allRuled ? reasons.map((r) => r.what).join(', ') : null });
   }
   for (const e of entries) {
-    if (hasBareCount(e.value) && !hasIcu(e.value)) out.push({ kind: 'bare-count-template', key: e.key, value: String(e.value).slice(0, 60) });
+    if (hasBareCount(e.value) && !hasIcu(e.value)) {
+      const r = ruledReason(product, e.key);
+      out.push({ kind: 'bare-count-template', key: e.key, value: String(e.value).slice(0, 60), ruled: r ? r.what : null });
+    }
   }
   const needed = new Set();
   for (const c of localeCodes) { const n = CATS_OF(c); if (n) n.forEach((x) => needed.add(x)); }
@@ -266,6 +303,21 @@ function selftest() {
   const de = { '0 tokens': '0 Token', '1 tokens': '1 Token', '3 files': '3 Dateien', '10 files': '10 Dateien', '50 files': '50 Dateien' };
   ok(!Object.keys(de).some((k) => checkIcu('de', k, de[k])), 'a literal set produces no ICU finding');
 
+  /* the selector: base is other, a missing category falls back to the base, one-category languages never look */
+  const pack = { '{n} chats': '{n} Chats', '{n} chats_one': '{n} Chat', '{n} chats_few': '{n} Czaty' };
+  ok(selectForm(pack, '{n} chats', 'de', 1) === '{n} Chat', 'German singular must come from the suffix');
+  ok(selectForm(pack, '{n} chats', 'de', 5) === '{n} Chats', 'German plural must fall back to the base');
+  ok(selectForm(pack, '{n} chats', 'cs', 3) === '{n} Czaty', 'Czech few must come from its own suffix');
+  ok(selectForm(pack, '{n} chats', 'cs', 1) === '{n} Chat', 'Czech one must come from its suffix');
+  ok(selectForm(pack, '{n} chats', 'ru', 1) === '{n} Chat', 'Russian one must come from its suffix');
+  /* ru 2 is `few` and this pack HAS a few form, so it must be used; ru 5 is `many`, which this pack has no
+     form for, and that is the fallback case. Writing the case for the wrong number is how a fallback test
+     passes while proving nothing. */
+  ok(selectForm(pack, '{n} chats', 'ru', 2) === '{n} Czaty', 'Russian few must come from its own suffix');
+  ok(selectForm(pack, '{n} chats', 'ru', 5) === '{n} Chats', 'a missing category must fall back to the base, never to a blank');
+  ok(selectForm(pack, '{n} chats', 'ja', 3) === '{n} Chats', 'a one-category language must use the base');
+  ok(selectForm(pack, '{n} chats', 'ar', 2) === '{n} Chats', 'Arabic dual with no form must fall back to the base');
+  ok(selectForm({}, 'x', 'de', 1) === null, 'no value at all must be null, so the caller can fall back to English');
   /* what a fill must refuse: the cell that cannot be right on its own */
   const one = ['{n} chats', 'Model', '0 tokens', '1 tokens'];
   ok(fillRefusal('{n} chats', one, 'ru')?.why === 'needs-icu', 'a bare count template for a four-category language must be refused a cell-by-cell fill');
@@ -273,7 +325,7 @@ function selftest() {
   ok(fillRefusal('0 tokens', one, 'ar') === null, 'a literal count sentence is translated as written: its defect is the source');
   ok(fillRefusal('chats.one', ['chats.one', 'chats.other'], 'ar')?.why === 'form-set', 'a member of a form set must not be filled on its own');
   if (bad) { console.log('self-test FAILED: ' + bad + ' case(s)'); process.exit(1); }
-  console.log('self-test passed: counts group and identifiers do not, a key-per-form family is one phrase, identical forms are a finding for a six-category language and not for a one-category one, ICU is accepted and its loss is a finding, a literal count set is a source defect rather than a pack failure, and the fill is refused the cells that cannot be right on their own');
+  console.log('self-test passed: counts group and identifiers do not, a key-per-form family is one phrase, identical forms are a finding for a six-category language and not for a one-category one, ICU is accepted and its loss is a finding, a literal count set is a source defect rather than a pack failure, the fill is refused the cells that cannot be right on their own, and the selector falls back to the base form rather than to a blank');
   process.exit(0);
 }
 /* This file is also imported, by the fill and by the gates, so its command line runs only when it is the
@@ -339,8 +391,16 @@ for (const f of chosen) {
   }
 }
 
-const sourceDefects = sourceCountDefects(entries, chosen.map((f) => path.basename(f, path.extname(f))));
+const product = opt('product') || '';
+const allDefects = sourceCountDefects(entries, chosen.map((f) => path.basename(f, path.extname(f))), product);
+const sourceDefects = allDefects.filter((d) => !d.ruled);
+const ruledOut = allDefects.filter((d) => d.ruled);
 
+if (ruledOut.length) {
+  console.log('');
+  console.log('RULED, not counted as defects (' + ruledOut.length + '): ' + ruledOut.map((d) => (d.shape || d.key) + ' [' + d.ruled + ']').join(', '));
+  console.log('  These are dead keys, static defaults, names, ordinals or fixed options. The reasons are in tools/release/i18n-count-strings-ruled.json.');
+}
 if (!flag('packs-only') && sourceDefects.length) {
   console.log('');
   console.log('SOURCE: ' + sourceDefects.length + ' count string(s) cannot carry a language\'s plural forms:');
