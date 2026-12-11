@@ -29,7 +29,7 @@ jobs:
       - name: Probe - record the release list this run starts from
         if: ${{ !inputs.publish }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           echo "PROBE ONLY: this run builds and tests the dmgs and publishes nothing."
@@ -198,7 +198,7 @@ jobs:
           path: mac
       - name: Probe - say what this run would have published, and prove it published nothing
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           ls -lR mac | head -30
@@ -227,7 +227,7 @@ jobs:
           path: mac
       - name: Create the sentrix-mac-v2.2.16 release (new tag only)
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           if [ "${{ inputs.publish }}" != "true" ]; then echo "REFUSING: publish was not asked for (got [${{ inputs.publish }}]) and this step would create release sentrix-mac-v2.2.16. Nothing was published."; exit 1; fi

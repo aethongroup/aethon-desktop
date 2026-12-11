@@ -618,7 +618,7 @@ jobs:
           path: lin
       - name: Publish release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           ls -lR win lin | head -30

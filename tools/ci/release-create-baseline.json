@@ -1,5 +1,5 @@
 {
   "ask_then_create": 205,
   "note": "Create sites that ask-then-create instead of calling tools/release/ensure-release.sh. Correct, but not race-proof: two legs of one cut can both create. The count may only shrink - convert a site when its lane is quiet.",
-  "release_writes_on_default_token": 200
+  "release_writes_on_default_token": 160
 }
