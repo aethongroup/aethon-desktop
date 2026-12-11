@@ -46,9 +46,25 @@ GATE_MARKS = ('COULD-NOT-RUN', 'FAIL:', 'GATE:')
 
 def tracked(root):
     out = subprocess.run(['git', '-C', root, 'ls-files'], capture_output=True, text=True)
-    if out.returncode != 0:
-        raise SystemExit('COULD-NOT-RUN: git could not list the tree, so no script was read: ' + out.stderr.strip())
-    return [f for f in out.stdout.split('\n') if f]
+    if out.returncode == 0:
+        return [f for f in out.stdout.split('\n') if f]
+    # gate-vs-base runs this gate against an EXPORTED copy of the base, which is a tree and not a
+    # repository, so git cannot list it. Until 11 December that ended the base run with exit 1 and the
+    # line "COULD-NOT-RUN: git could not list the tree" - an exit code the wrapper reads as a real red
+    # with no findings, so every push was told it had introduced this gate's findings. Walking the tree
+    # is the same list for an export, which has no untracked files by construction, and the note keeps
+    # the difference visible instead of silent.
+    files = []
+    for base, dirs, names in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in ('.git', 'node_modules')]
+        for n in names:
+            files.append(os.path.relpath(os.path.join(base, n), root).replace(os.sep, '/'))
+    if not files:
+        print('COULD-NOT-RUN: neither git nor a walk of %s found a file, so no script was read' % root)
+        raise SystemExit(3)
+    print('note: git could not list %s (%s), so this run walked the tree instead: %d file(s)'
+          % (root, (out.stderr or '').strip()[:80] or 'no error text', len(files)))
+    return files
 
 
 def copies(root, files):

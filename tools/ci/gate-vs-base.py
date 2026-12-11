@@ -219,10 +219,17 @@ def main(argv):
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    if brc not in (0, 1):
+    # Exit 1 is "the gate found something", but a gate can also exit 1 having measured nothing, and one
+    # did: lint-shared-gate-scripts printed "COULD-NOT-RUN: git could not list the tree" and exited 1 on an
+    # exported base, so its silence was read as "the base has no findings" and every push was told it had
+    # introduced them. The line is the fact, not the exit code.
+    unmeasured = [l for l in bout.splitlines()
+                  if 'COULD-NOT-RUN' in l or 'NOT MEASURED' in l]
+    if brc not in (0, 1) or unmeasured:
         print('FAIL: %s could not run against the base %s (exit %d), so the base measured nothing and '
-              'cannot excuse this - a gate that is new here is a finding about this push.'
-              % (label, base[:9], brc))
+              'cannot excuse this - a gate that is new here is a finding about this push.%s'
+              % (label, base[:9], brc,
+                 '\n  the base run said: ' + unmeasured[0].strip()[:200] if unmeasured else ''))
         return rc
 
     base_ids = findings(bout)
