@@ -91,6 +91,11 @@ jobs:
           sudo apt-get install -y -qq xvfb ffmpeg x11-utils >/dev/null 2>&1 || true
           command -v Xvfb >/dev/null || { echo "COULD-NOT-RUN: Xvfb is not on this image, so no display to record"; exit 3; }
           command -v ffmpeg >/dev/null || { echo "COULD-NOT-RUN: ffmpeg is not on this image, so no frames were captured"; exit 3; }
+          # Before anything is recorded, the reader has to prove it can tell the states apart: an empty
+          # display, a window showing the product's own background, the fixture page, and the opening
+          # screen. It is shown frames whose right answer is known and prints the numbers it measured.
+          # A tolerance that cannot separate black from #05070f fails here, not in a run.
+          node tools/desktop/splash-frames.mjs --self-test --bg "$BG" || { echo "FAIL: the frame reader cannot tell its own states apart, so this capture was not read"; exit 1; }
           # Electron is fetched before anything is recorded. On the first run of this workflow the
           # capture began while npx was still downloading electron, so the whole recording was the
           # empty display and the harness reported "no splash" about a launch that had not happened.
