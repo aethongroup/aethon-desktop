@@ -14,8 +14,26 @@ name: Gate rules
 # So: its own concurrency group, and it does not cancel. Two python steps, seconds each, so a queue of them
 # is cheap; a cancelled one is not.
 on:
+  # Scoped, not scoped-to-nothing: this lint reads gate files, so a push that touches no gate file
+  # cannot change its answer. Measured 2026-12-11: it ran 95 times in a day, once per push, and the
+  # day carried 1,181 commits of agent work across every tree. A run that starts to decide the push
+  # touched nothing costs the same as one that decides it found nothing.
   push:
+    paths:
+      - '.github/**'
+      - 'tools/**'
+      - 'gate-common/**'
+      - '**/gate/**'
+      - '*-android-gate/**'
+      - '*-desk-gate/**'
   pull_request:
+    paths:
+      - '.github/**'
+      - 'tools/**'
+      - 'gate-common/**'
+      - '**/gate/**'
+      - '*-android-gate/**'
+      - '*-desk-gate/**'
   workflow_dispatch:
 concurrency:
   group: gate-rules-${{ github.ref }}

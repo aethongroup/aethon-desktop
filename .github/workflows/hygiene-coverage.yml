@@ -21,7 +21,16 @@ name: Hygiene coverage record
 # It runs on push and on the same nightly schedule as the gate, so a night of pushes cannot leave a
 # record unwritten.
 on:
+  # It records refusals and self-test cases per gate file, so only a gate file or the record itself can
+  # change what it writes. The schedule and the dispatch still run it against everything.
   push:
+    paths:
+      - 'tools/**'
+      - 'gate-common/**'
+      - '**/gate/**'
+      - '*-android-gate/**'
+      - '*-desk-gate/**'
+      - '.github/workflows/**'
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:

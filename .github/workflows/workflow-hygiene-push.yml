@@ -25,7 +25,18 @@ name: Workflow hygiene - the push path
 # queue there falls further behind every minute and a verdict that arrives an hour late is worse than none. The
 # dispatch above is the path that asks for a verdict deliberately.
 on:
+  # The job diffs the push against its base and scopes itself to the files that changed, so the only
+  # pushes it can answer are ones that touched a workflow. Measured 2026-12-11: 96 runs in a day, one
+  # per push, against 1,181 commits that were mostly not workflow changes.
   push:
+    paths:
+      - '.github/workflows/**'
+      - '.github/actions/**'
+      - 'tools/ci/lint-workflow-*.py'
+      - 'tools/ci/lint-continuation-comments.py'
+      - 'tools/ci/pre-existing-gates.json'
+      - 'tools/ci/swallowed-failures-baseline.json'
+      - 'tools/ci/lost-reason-baseline.json'
   # A dispatch exists for one reason: a push to main is cancelled by the next push to main (the concurrency
   # group below is per ref, cancel-in-progress), so a lane whose fix landed on a busy main can wait a dozen
   # runs for a verdict that never arrives, and conclude the check is broken rather than that its run was

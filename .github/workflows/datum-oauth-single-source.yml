@@ -14,6 +14,12 @@ on:
   pull_request:
   push:
     branches: [main]
+    # It checks one file's single-sourced copy across the trees; a push that touches neither the file
+    # nor the checker cannot change the answer.
+    paths:
+      - '**/datum-oauth.v1.js'
+      - 'tools/release/datum-oauth-single-source.mjs'
+      - '.github/workflows/datum-oauth-single-source.yml'
   workflow_dispatch:
     inputs:
       live:
