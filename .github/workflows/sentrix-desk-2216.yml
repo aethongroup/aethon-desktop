@@ -40,8 +40,8 @@ jobs:
     env:
       # The kit this release builds its setup host from. The id and the hash are pinned, and the step
       # "The kit this run pins is the newest kit" refuses a pin that is no longer the head of the kit line.
-      KIT_ASSET_PIN: '862909444'
-      KIT_SHA_PIN: '3348a6a646e9a7d3b138e89a6ba4a4471c391885e0fa67760b295c9c4eff6246'
+      KIT_ASSET_PIN: '862971365'
+      KIT_SHA_PIN: 'eb2680b05b94e7b8c9174da616319fc34356eb80b13c0b22d801c04946e99d91'
     steps:
       - uses: actions/checkout@v4
         with:
