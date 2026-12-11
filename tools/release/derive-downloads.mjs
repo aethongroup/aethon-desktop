@@ -1307,11 +1307,29 @@ function productSection(product) {
   return `<section><h2>${esc(label)}</h2>${any ? '' : '<p class="empty">No release published yet.</p>'}<ul>${items}</ul></section>`;
 }
 
-const visible = Object.keys(PRODUCTS).filter((p) => !PRODUCTS[p].hidden && !UNLISTED.has(p));
+/* The store page's list is a decision, not a derivation.
+   A product with a route is not a product that has been decided for the store, and this page used to
+   treat the first as the second: every key in the router's table was advertised unless it carried
+   hidden, so adding a route published a product nobody decided to publish. Measured 2026-12-12: STASH
+   (whose route exists because two chat links point at assets that were deleted) and ORION (whose route
+   exists because he asked for its link himself) were both on the public page, and he had said
+   «مترفعش في الموقع» about the first and held the second off the store until he says.
+   So the page carries exactly the products named here. A route with no entry here is reachable and is
+   named nowhere on this page - no row, no heading, no note. Adding a product to the store is this line. */
+const LISTED = ['forge', 'eon', 'lucid', 'ident', 'prism', 'cortex', 'redline', 'almahdy', 'nur', 'alhayat'];
+{
+  // A name here that the router does not know is a typo that would silently drop a product from the
+  // store, so it stops the run instead.
+  const unknown = LISTED.filter((p) => !PRODUCTS[p]);
+  if (unknown.length) {
+    console.error(`FAIL: the store list names product(s) the router does not have: ${unknown.join(', ')}. A product that is not in the router's table cannot be listed, and a misspelling here removes a real product from the page.`);
+    process.exit(1);
+  }
+}
+const visible = LISTED.filter((p) => !UNLISTED.has(p));
 // The product the page's own liveness probe asks the router about: the first one that has anything
 // to serve, so the probe cannot fail on a product that was never published.
 const PROBE_PRODUCT = visible.find((p) => PAGE_PLATFORMS.some((os) => resolved[p][os] && resolved[p][os].ok)) || visible[0] || 'prism';
-const hidden = Object.keys(PRODUCTS).filter((p) => PRODUCTS[p].hidden && !UNLISTED.has(p));
 
 // Rendered after the link check, not before it: the page has to say that a row is quarantined, and the
 // quarantine happens in the check below. A function for that reason - the page used to be rendered from
@@ -1371,13 +1389,6 @@ html.feed-stale #feedstale{display:block}
 <div id="routerdown" role="alert"><strong>The download router is not answering.</strong> Every link below points at it, so none of them will work right now. This page is the list, not the files, and there is no mirror behind it. Try again in a few minutes.</div>
 <p class="lead">Every link below is the newest published build for that platform, read from the release feed when this page was generated (${esc(generatedHuman)}). Nothing here is typed by hand.</p>
 ${visible.map(productSection).join('\n')}
-${hidden.length ? `<section><h2>Reachable, not advertised</h2><ul>${hidden.map((p) => {
-  const r = resolved[p];
-  const os = PAGE_PLATFORMS.find((o) => r[o].ok);
-  if (!os) return '';
-  const note = HIDDEN_NOTE[p] ? `<span class="note">${esc(HIDDEN_NOTE[p])}</span>` : '';
-  return `<li><a href="${esc(doorHref(r[os]))}" rel="noopener"><span class="os">${esc(LABEL[p] || p)} · ${esc(OS_LABEL[os])}</span><span class="ver">${esc(r[os].version)}</span></a>${note}</li>`;
-}).join('')}</ul></section>` : ''}
 <footer>Generated from <a href="https://github.com/aethongroup/aethon-desktop/releases">the release feed</a>. A product with no release says so rather than showing an older one. &middot; <a href="https://datum-legal.pages.dev/datum-site/privacy">Privacy</a> &middot; <a href="https://datum-legal.pages.dev/datum-site/terms">Terms</a></footer>
 </main>
 <script>
