@@ -43,13 +43,6 @@ TAG="${PRODUCT}-android-v${VERSION}"
 # installable on desktop, web and android from the same bytes - so it satisfies "the site must not
 # advertise a version nobody can install". The Android release is no longer required, but its absence is
 # named out loud on every run, and the line changes by itself when the APK lands.
-payload_version() { # repo tag -> prints the version its manifest names, or nothing
-  local repo="$1" tag="$2" mfst
-  mfst=$(gh api "repos/$repo/releases/tags/$tag" --jq '[.assets[]|select(.name|endswith("-payload-manifest.json"))|.url][0] // empty' 2>/dev/null)
-  [ -n "$mfst" ] || return 0
-  gh api -H 'Accept: application/octet-stream' "$mfst" 2>/dev/null | jq -r '.version // empty' 2>/dev/null
-}
-
 judge() { # version tag repo product
   local version="$1" tag="$2" repo="$3" product="$4" list
   if [ -z "$version" ]; then
@@ -82,31 +75,29 @@ judge() { # version tag repo product
   local win
   win=$(printf '%s' "$list" | jq -r --arg t "${product}-desktop-v${version}" '[.[]|select(.tag_name==$t)|select(.draft==false)]|length')
 
-  # Payload: walk the newest published payload releases and read each manifest's version. Bounded, so a
-  # repository with a hundred payloads does not cost a hundred downloads to answer one question.
-  local pl_tags pl_ver="" t
-  # Membership, not recency. The question is whether ANY published payload carries this version, and an
-  # ordering answers a different question badly: this walk used to take the five newest by publish time,
-  # which is a lookup by recency standing in for a lookup by identity, and it read five payloads to answer
-  # one. Order does not enter into it, so nothing here sorts.
-  #
-  # The pattern is `-payload-v`, not `-payload-v[0-9]`. A payload tag's suffix is not always a counter:
-  # forge-payload-vab8b440-aa674720 starts with a letter and was invisible to the old pattern, so FORGE's
-  # payloads were never walked at all and a version FORGE had shipped read as having no build behind it.
-  local pl_total
-  pl_tags=$(printf '%s' "$list" | jq -r --arg p "^${product}e?-payload-v" '[.[]|select(.draft==false)|select(.tag_name|test($p))]|.[]|.tag_name')
-  pl_total=$(printf '%s' "$pl_tags" | grep -c . || true)
-  # Bounded so a repository with a hundred payloads does not cost a hundred downloads to answer one
-  # question, and when the bound bites it says so instead of answering "no".
-  if [ "${pl_total:-0}" -gt 60 ]; then
-    echo "COULD NOT LOOK: $product has $pl_total published payload releases and this walks at most 60, so whether one carries $version was not measured"
+  # Payload: read the version out of the release record, which the publish step already writes. The body's
+  # first line is "Payload for lucid 1.10.15, packed from lucid-web in this repo." and the provenance stamp
+  # carries "version 1.10.15" as well. This used to download a manifest per payload, bounded at 60 so a
+  # repository with a hundred payloads did not cost a hundred downloads; on 11 December LUCID passed 60
+  # published payloads and every call became COULD NOT LOOK, so the LUCID web deploy could not answer its
+  # own question. The version is in the record, so one list call answers it and there is no bound left to
+  # outgrow.
+  local pl_ver="" pl_total pl_unread pl_versions
+  pl_versions=$(printf '%s' "$list" | jq -r --arg p "^${product}e?-payload-v" '
+    [ .[] | select(.draft==false) | select(.tag_name|test($p))
+      | ( (.body // "")
+          | ( (try (capture("version (?<v>[0-9]+\\.[0-9]+\\.[0-9]+)").v) catch null)
+              // (try (capture("Payload for [A-Za-z]+ (?<v>[0-9]+\\.[0-9]+\\.[0-9]+)").v) catch null)
+              // "unknown" ) ) ] | .[]')
+  pl_total=$(printf '%s' "$pl_versions" | grep -c . || true)
+  pl_unread=$(printf '%s' "$pl_versions" | grep -c '^unknown$' || true)
+  if printf '%s\n' "$pl_versions" | grep -qx -- "$version"; then pl_ver="$version"; fi
+  # A record written before the version was in the body cannot answer, and saying so is the only honest
+  # answer: it is not a "no" about the release and it is not a pass.
+  if [ -z "$pl_ver" ] && [ "${pl_unread:-0}" -gt 0 ]; then
+    echo "COULD NOT LOOK: ${pl_unread} of ${pl_total} published $product payload releases do not name a version in their release record, so whether one carries $version was not measured"
     return 3
   fi
-  for t in $pl_tags; do
-    pl_ver=$(payload_version "$repo" "$t")
-    if [ "$pl_ver" = "$version" ]; then break; fi
-    pl_ver=""
-  done
 
   local pl_word and_word win_word
   pl_word=$([ -n "$pl_ver" ] && echo yes || echo no)
@@ -170,45 +161,40 @@ EOF
   # It was written as lucid-payload-v883 - a spelling that no longer exists - so the check was proven
   # against a release list it could never see, and it refused a deploy on 11 December while
   # lucide-payload-v883 sat published with 1.10.10 in its manifest. Both spellings are cases now.
-  mkstub '[{"tag_name":"lucide-payload-v883","draft":false,"assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"},{"name":"lucide-payload-v883-desktop.tar.gz"}]},{"tag_name":"lucid-android-v1.10.7","draft":false,"assets":[{"name":"LUCID-1.10.7-release.apk"}]}]' '{"version":"1.10.10","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
+  mkstub '[{"tag_name":"lucide-payload-v883","draft":false,"body":"Payload for lucid 1.10.10, packed from lucid-web in this repo.","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"},{"name":"lucide-payload-v883-desktop.tar.gz"}]},{"tag_name":"lucid-android-v1.10.7","draft":false,"assets":[{"name":"LUCID-1.10.7-release.apk"}]}]' '{"version":"1.10.10","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
   rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 0 ] || { echo "FAIL a payload carrying the version is a pass -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
   # and the older spelling still reads, so fixing the drift did not trade one blind spot for another
-  mkstub '[{"tag_name":"lucid-payload-v883","draft":false,"assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]}]' '{"version":"1.10.10","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
+  mkstub '[{"tag_name":"lucid-payload-v883","draft":false,"body":"Payload for lucid 1.10.10, packed from lucid-web in this repo.","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]}]' '{"version":"1.10.10","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
   rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 0 ] || { echo "FAIL the older lucid-payload-v tag spelling is still read -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
   # Both families in one list, with the newer build under the newer spelling: a version sort over the tag
   # text reads the old family last and misses it. The publish time decides.
-  mkstub '[{"tag_name":"lucid-payload-v789","draft":false,"published_at":"2026-12-09T10:00:00Z","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]},{"tag_name":"lucide-payload-v883","draft":false,"published_at":"2026-12-10T16:00:00Z","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]}]' '{"version":"1.10.10","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
+  mkstub '[{"tag_name":"lucid-payload-v789","draft":false,"published_at":"2026-12-09T10:00:00Z","body":"Payload for lucid 1.10.9, packed from lucid-web in this repo.","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]},{"tag_name":"lucide-payload-v883","draft":false,"published_at":"2026-12-10T16:00:00Z","body":"Payload for lucid 1.10.10, packed from lucid-web in this repo.","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]}]' '{"version":"1.10.10","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
   rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 0 ] || { echo "FAIL with both tag families present the newest published payload is read -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
   grep -q 'version 1.10.10: payload yes, android no, windows no' /tmp/vhr.out || { echo "FAIL the pass names which platforms have a build and which do not (got: $(grep '^version' /tmp/vhr.out))"; failed=$((failed+1)); }
   # A payload tag whose suffix is a commit, not a counter. The pattern used to require a digit straight
   # after the v, so forge-payload-vab8b440-aa674720 was invisible to it and a version FORGE had shipped
   # read as having no build behind it at all.
-  mkstub '[{"tag_name":"forge-payload-vab8b440-aa674720","draft":false,"assets":[{"name":"forge-payload-manifest.json","url":"https://api/x"}]}]' '{"version":"1.0.27","product":"forge"}' '[{"name":"forge-payload-manifest.json","url":"https://api/x"}]'
+  mkstub '[{"tag_name":"forge-payload-vab8b440-aa674720","draft":false,"body":"Payload for forge 1.0.27, packed from forge-web in this repo.","assets":[{"name":"forge-payload-manifest.json","url":"https://api/x"}]}]' '{"version":"1.0.27","product":"forge"}' '[{"name":"forge-payload-manifest.json","url":"https://api/x"}]'
   rc=$(runp 1.0.27 forge-desktop-v1.0.27 x/y forge); [ "$rc" = 0 ] || { echo "FAIL a payload tag with a commit suffix is read -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
-  # Order is not part of the question. Seven published payloads, and the one carrying the version is the
-  # oldest by publish time: the walk used to take the five newest, so this version read as absent.
-  cat > "$STUB/gh" <<EOF
-#!/usr/bin/env bash
-case "\$*" in
-  # The manifest belongs to the tag that was asked for, so the stub has to remember which one: a stub that
-  # answers the same version to every tag cannot tell a walk that finds the oldest match from one that
-  # stops at the five newest.
-  *octet-stream*) if grep -q v100 "$STUB/last" 2>/dev/null; then printf '{"version":"1.10.10"}'; else printf '{"version":"1.9.0"}'; fi ;;
-  *releases/tags/*) printf '%s' "\$*" > "$STUB/last"; printf '%s' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]' ;;
-  *) printf '%s' '[{"tag_name":"lucid-payload-v100","draft":false,"published_at":"2026-12-01T00:00:00Z","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]},{"tag_name":"lucid-payload-v101","draft":false,"published_at":"2026-12-02T00:00:00Z","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]},{"tag_name":"lucid-payload-v102","draft":false,"published_at":"2026-12-03T00:00:00Z","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]},{"tag_name":"lucid-payload-v103","draft":false,"published_at":"2026-12-04T00:00:00Z","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]},{"tag_name":"lucid-payload-v104","draft":false,"published_at":"2026-12-05T00:00:00Z","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]},{"tag_name":"lucid-payload-v105","draft":false,"published_at":"2026-12-06T00:00:00Z","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]},{"tag_name":"lucid-payload-v106","draft":false,"published_at":"2026-12-07T00:00:00Z","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]}]' ;;
-esac
-EOF
-  chmod +x "$STUB/gh"
+  # Order is not part of the question, and neither is age: seven published payloads, the one carrying the
+  # version oldest by publish time, and the answer comes from the records rather than from a walk that
+  # could stop early.
+  mkstub '[{"tag_name":"lucid-payload-v100","draft":false,"published_at":"2026-12-01T00:00:00Z","body":"Payload for lucid 1.10.10, packed from lucid-web in this repo."},{"tag_name":"lucid-payload-v101","draft":false,"published_at":"2026-12-02T00:00:00Z","body":"Payload for lucid 1.10.11, packed from lucid-web in this repo."},{"tag_name":"lucid-payload-v102","draft":false,"published_at":"2026-12-03T00:00:00Z","body":"Payload for lucid 1.10.12, packed from lucid-web in this repo."},{"tag_name":"lucid-payload-v103","draft":false,"published_at":"2026-12-04T00:00:00Z","body":"Payload for lucid 1.10.13, packed from lucid-web in this repo."},{"tag_name":"lucid-payload-v104","draft":false,"published_at":"2026-12-05T00:00:00Z","body":"Payload for lucid 1.10.14, packed from lucid-web in this repo."},{"tag_name":"lucid-payload-v105","draft":false,"published_at":"2026-12-06T00:00:00Z","body":"Payload for lucid 1.10.15, packed from lucid-web in this repo."},{"tag_name":"lucid-payload-v106","draft":false,"published_at":"2026-12-07T00:00:00Z","body":"Payload for lucid 1.10.16, packed from lucid-web in this repo."}]' '' '' ''
   rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 0 ] || { echo "FAIL a payload carrying the version is found however old it is -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
-  mkstub '[{"tag_name":"lucid-payload-v882","draft":false,"assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]}]' '{"version":"1.10.9","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
+  mkstub '[{"tag_name":"lucid-payload-v882","draft":false,"body":"Payload for lucid 1.10.9, packed from lucid-web in this repo.","assets":[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]}]' '{"version":"1.10.9","product":"lucid"}' '[{"name":"lucid-payload-manifest.json","url":"https://api/x"}]'
   rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 1 ] || { echo "FAIL a payload at a different version is not a pass -> $rc"; failed=$((failed+1)); }
   grep -q 'version 1.10.10: payload no, android no, windows no' /tmp/vhr.out || { echo "FAIL the refusal names all three platforms as absent (got: $(grep '^version' /tmp/vhr.out))"; failed=$((failed+1)); }
+  # A record written before the version was in the body cannot answer, and the honest answer is could-not-look
+  # naming how many of how many, not a silent "no" about the release.
+  mkstub '[{"tag_name":"lucid-payload-v880","draft":false,"body":"Payload for lucid, packed from lucid-web in this repo."}]' '' ''
+  rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 3 ] || { echo "FAIL a payload record with no version is COULD-NOT-LOOK -> $rc $(cat /tmp/vhr.out)"; failed=$((failed+1)); }
+  grep -q '1 of 1 published lucid payload releases do not name a version' /tmp/vhr.out || { echo "FAIL the could-not-look names how many records could not answer (got: $(tail -1 /tmp/vhr.out))"; failed=$((failed+1)); }
   mkstub '[{"tag_name":"lucid-desktop-v1.10.10","draft":false,"assets":[{"name":"LUCID-Setup-1.10.10.exe"}]}]' '' ''
   rc=$(run 1.10.10 lucid-android-v1.10.10 x/y); [ "$rc" = 1 ] || { echo "FAIL a windows release alone is not a pass -> $rc"; failed=$((failed+1)); }
   grep -q 'version 1.10.10: payload no, android no, windows yes' /tmp/vhr.out || { echo "FAIL the line reports windows separately (got: $(grep '^version' /tmp/vhr.out))"; failed=$((failed+1)); }
   rm -rf "$STUB"
   if [ $failed -gt 0 ]; then echo "selftest FAILED: $failed case(s)"; exit 1; fi
-  echo "selftest passed: published passes, a payload at the version passes and names the missing platforms, a commit-suffixed payload tag is read, a payload carrying the version is found however old it is, draft-only and absent refuse and name the newest published release, an unreadable list is COULD-NOT-LOOK"
+  echo "selftest passed: published passes, a payload at the version passes and names the missing platforms, a commit-suffixed payload tag is read, the version is read from the release record however old the payload is, a record with no version is COULD-NOT-LOOK and says how many, draft-only and absent refuse and name the newest published release, an unreadable list is COULD-NOT-LOOK"
   exit 0
 fi
 
