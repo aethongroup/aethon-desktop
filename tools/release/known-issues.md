@@ -668,3 +668,15 @@ a permission problem, which is what it was taken for until it was tried the othe
 So: a push into a repository that is not this one has to come from a full clone of that repository.
 The rule is about the clone, not the token. The permissions API answered `push: true` throughout,
 and it was telling the truth.
+
+## electron-builder names the executable after the npm package, not the product
+
+2026-12-11, FERRY. The Linux build came out with a binary called `ferry-desktop` inside
+`linux-unpacked` and in the AppImage, because electron-builder takes the executable name from
+`name` in package.json, which is the npm package id rather than the product. Nothing failed: the
+build succeeded, the artifact was named correctly from `artifactName`, and the only way it showed
+up was running the packaged tree and finding the binary was not where the product name said.
+
+Any desktop lane using electron-builder should set `build.executableName` explicitly (FERRY now
+sets `"executableName": "ferry"`), and check the name of the binary in `linux-unpacked` rather
+than trusting the artifact filename.
