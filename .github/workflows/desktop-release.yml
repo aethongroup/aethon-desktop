@@ -1318,10 +1318,21 @@ jobs:
 
       # A release that is public and a feed that says it is not is the failure that cost three
       # agents a night: every status green, the feed a version behind. The publish path asks.
-      - name: Ask the download feed to rebuild
+      #
+      # It also waits, which is the half that was missing. EON 1.12.17 published at 09:03:43Z and this
+      # step exited green; the two feed rebuilds it asked for failed, the feed stayed on 1.12.16, and
+      # /latest/eon/windows went on serving 1.12.16's bytes under the 1.12.17 name. The script can only
+      # wait for a route when the caller names what it published, and this caller named nothing. So it
+      # names the product and the platform every desktop release carries: windows. A route that never
+      # answers this version fails the publish, in the run, instead of being found by a person
+      # downloading the wrong build.
+      - name: Ask the download feed to rebuild, and wait for the route to answer this version
         if: inputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          FEED_PRODUCT: ${{ inputs.slug }}
+          FEED_OS: windows
+          FEED_VERSION: ${{ inputs.version }}
         run: bash tools/release/ask-feed-rebuild.sh
       # Unconditional, on failure as well as success: the tag is created before the release now, so a run
       # that dies between the two must not leave a tag pointing at a build that never shipped. It deletes
