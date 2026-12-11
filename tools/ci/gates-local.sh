@@ -89,6 +89,7 @@ rule "payload-freshness.sh self-test" bash tools/release/payload-freshness.sh --
 # bytes already there. Both states are planted, with a sidecar that lies in each.
 rule "publish-release-asset.sh self-test" bash tools/release/publish-release-asset.sh --self-test
 rule "run-verdict.sh self-test" bash tools/ci/run-verdict.sh --self-test
+rule "workflow-readers self-test" python3 tools/ci/lint-workflow-readers.py --self-test
 rule "android_insets_assert.py self-test" python3 tools/release/android_insets_assert.py --self-test
 rule "pre-push-consistency.sh self-test" bash tools/ci/pre-push-consistency.sh --self-test
 rule "lint-pipe-status.py" python3 tools/ci/lint-pipe-status.py

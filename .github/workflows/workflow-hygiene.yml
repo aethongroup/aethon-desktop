@@ -1292,6 +1292,26 @@ jobs:
       - name: No Python tool prints non-ASCII text without the guard, and no Windows job runs Python without UTF-8 mode
         run: python3 tools/ci/lint-utf8-stdout.py
 
+  workflow-readers:
+    name: A workflow that exists is one every reader has heard of
+    # The property no diff can trigger: on 2026-12-11 the hygiene workflow split in two and two readers
+    # that named one half kept reporting while blind to the other. The commit that split the workflow
+    # never opened either reader, so a path-filtered run could not have caught it and the sweep is where
+    # a property of the repository belongs.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: The rule still catches a planted case
+        run: python3 tools/ci/lint-workflow-readers.py --self-test
+      - name: Every reader names a workflow that exists, and names its family or has a recorded reason not to
+        run: python3 tools/ci/lint-workflow-readers.py
+
   windows-image:
     name: A Windows leg names the Windows it runs on
     # 11 Dec 2026: LUCID's Windows leg ran on windows-latest and its installer died with 0xC0000005 two
