@@ -344,6 +344,9 @@ jobs:
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Named here, not defaulted inside the script: this is the endpoint the installed apps call,
+          # and a check that silently substituted it would be measuring a host this run never chose.
+          DL_ROUTER: https://aethon-dl.aethongroup.workers.dev
         run: |
           set -uo pipefail
           for i in $(seq 1 5); do
@@ -351,7 +354,7 @@ jobs:
             code=$?
             cat /tmp/served.txt
             if [ "$code" = "0" ]; then echo "PASS: every route sends the bytes of the release it names"; exit 0; fi
-            if [ "$code" = "3" ]; then echo "COULD-NOT-RUN: the deploy landed, and the served bytes could not be checked because the release list was unreadable. This is not a green and not a claim that the routes are wrong."; exit 3; fi
+            if [ "$code" = "3" ]; then echo "COULD-NOT-RUN: the deploy landed, and the served bytes could not be checked - the COULD-NOT-RUN line above names which input was missing or unreadable (DL_ROUTER, or the release list). This is not a green and not a claim that the routes are wrong."; exit 3; fi
             echo "attempt $i: routes are serving bytes that are not the newest release's; waiting 30s for the edge"
             sleep 30
           done

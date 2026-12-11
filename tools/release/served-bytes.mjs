@@ -11,7 +11,15 @@ const feed = await (await fetch(`${BASE}/versions.json`, { cache: 'no-store' }))
    arrives as HTML under application/json - which I first reported as a router defect. The router answers
    it correctly and always did: not_available, unknown_product, unknown_os, no_release, all JSON with a
    status a client can branch on. Aim the instrument at the host the app calls. */
-const ROUTER = process.env.DL_ROUTER || 'https://aethon-dl.aethongroup.workers.dev';
+/* Required, not defaulted. This check asks a router what a route serves, and a default here means a run
+   whose caller forgot the variable quietly measures a live host instead of refusing - the check would
+   then pass or fail about an endpoint nobody in that run named. The host lives at the call site, where
+   the choice is visible in the file that made it. */
+const ROUTER = process.env.DL_ROUTER;
+if (!ROUTER) {
+  console.log('COULD-NOT-RUN: DL_ROUTER is not set, so there is no router to ask what a route serves. Not defaulted to a live host: a route compared against an endpoint this run did not name is a check that answers a question nobody asked. Set DL_ROUTER to the router host.');
+  process.exit(3);
+}
 /* The reference is the release list, not the feed. A route that agrees with a stale feed is wrong in a
    way no consistency check can see: on 2026-12-11 the feed still named EON 1.12.16 while 1.12.17 had
    been public for half an hour, so route-against-feed passed on a day a person got the wrong bytes. */
