@@ -180,8 +180,13 @@ jobs:
           # a folder a per-user install cannot write: it must refuse with 3, not exit 0 having done nothing
           "shape B: /S /D into a folder a per-user install cannot write"
           $denied = 'C:\Program Files\FERRY-silent-check'
+          Remove-Item "$env:TEMP\ferry-installer-check.txt" -ErrorAction SilentlyContinue
           $codeDenied = Invoke-Installer $exe "/S /D=$denied" 240
           "into Program Files: $codeDenied"
+          # The marker is what says whether the include saw the folder at all: mode and INSTDIR are
+          # written at customInit, before anything is extracted.
+          if (Test-Path "$env:TEMP\ferry-installer-check.txt") { "shape B marker: $(Get-Content "$env:TEMP\ferry-installer-check.txt" -Raw)" }
+          else { "shape B marker: ABSENT" }
           "  FERRY there: $([bool](Test-Path (Join-Path $denied 'ferry.exe')))"
           # where did it actually put the files? The exit code alone cannot tell an install that
           # ignored the folder it was given from one that honoured it, and that difference is the
