@@ -333,7 +333,7 @@ if ($unreadable.Count -gt 0) {
   # A probe that cannot read the version must say so rather than count the install as a failure. The
   # caller either names the executable with -ExeName, drops -ExpectVersion, or teaches this script to
   # open the archive; none of those is the installer's fault.
-  Say ("COULD NOT MEASURE: {0} of {1} attempts put a program in place and its version could not be read (first: {2}) - this probe does not open an asar-packed app, so the version check is the part that failed" -f $unreadable.Count, $rows.Count, $unreadable[0].found)
+  Say ("COULD NOT MEASURE: {0} of {1} attempts put a program in place and its version could not be read (first: {2}) - the install happened and the version check is the part that failed; the per-attempt line above says what was read and why" -f $unreadable.Count, $rows.Count, $unreadable[0].found)
   exit 3
 }
 if ($notInstalled.Count -gt 0) {
