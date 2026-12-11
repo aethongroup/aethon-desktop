@@ -14,7 +14,11 @@ name: Gate red reaches a person
 # run that failed.
 on:
   workflow_run:
-    workflows: ["Workflow hygiene", "Gate rules"]
+    # The push path is its own workflow since 2026-12-11 (workflow-hygiene-push.yml), and a red there is
+    # the one most likely to be the only verdict a push ever gets - so it has to be watched. Without this
+    # line the split moved the fast path's reds somewhere nobody was told about, which is quieter than
+    # the queue it fixed and worse.
+    workflows: ["Workflow hygiene", "Workflow hygiene - the push path", "Gate rules"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -52,6 +56,10 @@ jobs:
           # closes another gate's issue: the title is the key this script searches and comments on.
           case "${WORKFLOW_NAME:-Workflow hygiene}" in
             "Workflow hygiene") TAG=hygiene; WF_FILE=workflow-hygiene.yml ;;
+            # Same gate, same issue: a red on the push path and a red in the sweep are the same defect
+            # reaching the same person. The streak is counted over the workflow the subject run came
+            # from, so a push-path red does not break a sweep's streak by arithmetic.
+            "Workflow hygiene - the push path") TAG=hygiene; WF_FILE=workflow-hygiene-push.yml ;;
             "Gate rules")       TAG=gate-rules; WF_FILE=gate-rules.yml ;;
             *) echo "FAIL: this reporter was told about '${WORKFLOW_NAME}', which it has no tag for, so its red would be filed under another gate"; exit 1 ;;
           esac
