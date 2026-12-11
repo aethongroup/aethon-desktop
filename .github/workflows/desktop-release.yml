@@ -360,7 +360,23 @@ jobs:
           # the tip answers 201 - so a release created with --target after a long build is refused whenever
           # main has moved, which in this fleet is always. The tag names the commit that was built, and the
           # release is created against it with no --target.
-          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            # The tag exists. That is normal for the second and third legs of one run, and for a run that
+            # finishes a platform another run started. It is not normal for a tag to point at a different
+            # commit than the one this run built: that is a release finished by a run that did not build
+            # it, and it is refused by name rather than published quietly.
+            EXISTING=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
+            EXISTING_TYPE=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type')
+            if [ "$EXISTING_TYPE" = "tag" ]; then
+              EXISTING=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$EXISTING" --jq '.object.sha')
+            fi
+            if [ "$EXISTING" != "$GITHUB_SHA" ]; then
+              echo "FAIL: tag $TAG already points at $EXISTING and this run is building $GITHUB_SHA."
+              echo "      A release may only be finished by a run that built it. Re-dispatch at $EXISTING, or cut a new version."
+              exit 1
+            fi
+            echo "tag $TAG already exists at $GITHUB_SHA, the commit this run built"
+          else
             gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" >/dev/null
             echo "tag $TAG created at $GITHUB_SHA, the commit this run built"
           fi
@@ -643,7 +659,23 @@ jobs:
           # the tip answers 201 - so a release created with --target after a long build is refused whenever
           # main has moved, which in this fleet is always. The tag names the commit that was built, and the
           # release is created against it with no --target.
-          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            # The tag exists. That is normal for the second and third legs of one run, and for a run that
+            # finishes a platform another run started. It is not normal for a tag to point at a different
+            # commit than the one this run built: that is a release finished by a run that did not build
+            # it, and it is refused by name rather than published quietly.
+            EXISTING=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
+            EXISTING_TYPE=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type')
+            if [ "$EXISTING_TYPE" = "tag" ]; then
+              EXISTING=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$EXISTING" --jq '.object.sha')
+            fi
+            if [ "$EXISTING" != "$GITHUB_SHA" ]; then
+              echo "FAIL: tag $TAG already points at $EXISTING and this run is building $GITHUB_SHA."
+              echo "      A release may only be finished by a run that built it. Re-dispatch at $EXISTING, or cut a new version."
+              exit 1
+            fi
+            echo "tag $TAG already exists at $GITHUB_SHA, the commit this run built"
+          else
             gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" >/dev/null
             echo "tag $TAG created at $GITHUB_SHA, the commit this run built"
           fi
@@ -878,7 +910,23 @@ jobs:
           # the tip answers 201 - so a release created with --target after a long build is refused whenever
           # main has moved, which in this fleet is always. The tag names the commit that was built, and the
           # release is created against it with no --target.
-          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            # The tag exists. That is normal for the second and third legs of one run, and for a run that
+            # finishes a platform another run started. It is not normal for a tag to point at a different
+            # commit than the one this run built: that is a release finished by a run that did not build
+            # it, and it is refused by name rather than published quietly.
+            EXISTING=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
+            EXISTING_TYPE=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type')
+            if [ "$EXISTING_TYPE" = "tag" ]; then
+              EXISTING=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$EXISTING" --jq '.object.sha')
+            fi
+            if [ "$EXISTING" != "$GITHUB_SHA" ]; then
+              echo "FAIL: tag $TAG already points at $EXISTING and this run is building $GITHUB_SHA."
+              echo "      A release may only be finished by a run that built it. Re-dispatch at $EXISTING, or cut a new version."
+              exit 1
+            fi
+            echo "tag $TAG already exists at $GITHUB_SHA, the commit this run built"
+          else
             gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" >/dev/null
             echo "tag $TAG created at $GITHUB_SHA, the commit this run built"
           fi
