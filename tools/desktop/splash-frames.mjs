@@ -98,7 +98,14 @@ function classify(img, bg) {
     }
   }
   const dominant = Math.max(...counts.values()) / total;
-  if (dominant > 0.995) return { kind: 'blank', frac, dominant };
+  // "Blank" means no mark either: on a light background the splash is a white window with a small mark
+  // on it, and the mark covers about 0.4% of the display, so a dominant-colour rule alone called the
+  // splash blank and the run reported that no opening screen appeared (run 48760922632, EON light).
+  // The mark's own shape is what separates the two, so it is measured before the frame is called blank.
+  const markW = maxX - minX, markH = maxY - minY;
+  const compact = w === Infinity ? false : (markW < img.width * 0.35 && markH < img.height * 0.35 &&
+    minX > img.width * 0.15 && maxX < img.width * 0.85 && minY > img.height * 0.15 && maxY < img.height * 0.85);
+  if (dominant > 0.995 && !compact) return { kind: 'blank', frac, dominant };
   // A splash: a small mark, and the pixels it touches are a compact block near the middle.
   const w = maxX - minX, h = maxY - minY;
   const centred = minX > img.width * 0.15 && maxX < img.width * 0.85 && minY > img.height * 0.15 && maxY < img.height * 0.85;
