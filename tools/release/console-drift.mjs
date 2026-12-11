@@ -43,6 +43,12 @@ function selfTest() {
   check('two parts that could be the script', mk('worker.mjs', '', scriptBody) + mk('index.mjs', '', scriptBody) + '--BOUND--', false, 'could be the script');
   check('only a source map', mk('', 'worker.js.map', mapBody) + '--BOUND--', false, 'none of them is named as the script');
   check('a part with no name at all', mk('', '', scriptBody) + '--BOUND--', false, 'none of them is named as the script');
+  const whole = scriptFromAnswer(Buffer.from(mk('worker.mjs', '', scriptBody) + mk('', 'worker.js.map', mapBody) + '--BOUND--'));
+  cases.push({
+    label: 'the whole read path, from the answer bytes to the script',
+    ok: whole.ok === true && whole.part && whole.part.body === scriptBody,
+    got: whole.ok ? `picked ${whole.part.name} ${whole.part.bytes}B` : whole.why,
+  });
   let bad = 0;
   for (const c of cases) {
     console.log((c.ok ? 'PASS ' : 'FAIL ') + c.label + ' -> ' + c.got);
@@ -105,11 +111,26 @@ export function scriptPart(bodyText, boundary) {
   };
 }
 
-const boundaryMatch = text.match(/^--([-\w]+)\r?\n/);
-if (!boundaryMatch) notMeasured('the API answer was not multipart, so the script part could not be found');
-const picked = scriptPart(text, boundaryMatch[1]);
-if (!picked.ok) notMeasured(picked.why);
-const live = picked.part.body;
+/* The reader, from the API's answer bytes to the script, in one place. Factored out of the top-level flow so
+   --self-test can drive the same path the run takes: on 11 December the top level called a variable named
+   `text` that no longer existed, so every real read died with a ReferenceError while the self-test stayed
+   green - it called scriptPart directly and never the caller. A self-test that skips the caller cannot see
+   the caller's bug. */
+export function scriptFromAnswer(answer) {
+  const text = Buffer.isBuffer(answer) ? answer.toString('utf8') : String(answer);
+  const boundaryMatch = text.match(/^--([-\w]+)\r?\n/);
+  if (!boundaryMatch) return { ok: false, why: 'the API answer was not multipart, so the script part could not be found' };
+  return { ...scriptPart(text, boundaryMatch[1]), boundary: boundaryMatch[1] };
+}
+
+const read = scriptFromAnswer(body);
+if (!read.ok) notMeasured(read.why);
+const live = read.part.body;
+// Which parts the answer carried, and which one was taken. A 68-byte difference between two readers of the
+// same endpoint is a question about the shape of the answer, and this is the line that answers it instead of
+// leaving the next person to guess.
+console.log('parts the answer carried: ' + read.parts.map((x) => `${x.name || '(no name)'}${x.filename ? '/' + x.filename : ''} ${x.bytes}B`).join(', '));
+console.log('picked: ' + (read.part.name || '(no name)') + (read.part.filename ? '/' + read.part.filename : '') + ', ' + read.part.bytes + ' bytes');
 if (!live) notMeasured('the script part of the multipart answer was empty');
 
 /* --write makes the record match production instead of reporting that it does not: the live script is
