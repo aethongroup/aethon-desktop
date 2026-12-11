@@ -92,7 +92,10 @@ const BAR_HTML = '<!doctype html><meta charset="utf-8"><style>' +
   'html,body{height:36px;overflow:hidden;background:var(--bg);font:600 12.5px/1 system-ui,-apple-system,"Segoe UI",Ubuntu,sans-serif;color:var(--fg)}' +
   '#appbar{height:36px;display:flex;align-items:stretch;-webkit-app-region:drag;position:relative;direction:ltr}' +
   '#appbar::after{content:"";position:absolute;inset-inline:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--bd) 18%,var(--bd) 82%,transparent)}' +
-  '#t{display:flex;align-items:center;gap:9px;padding-inline-start:13px;min-width:0;flex:1;letter-spacing:.3px}' +
+  // The name and the company belong away from the window controls, not beside them: the dots stay at
+  // the inline start and the title is centred in the bar, with the whole width between them. Absolute,
+  // not flex, because flex would centre it in the space the dots leave and put it back beside them.
+  '#t{position:absolute;inset-inline:0;top:0;height:100%;display:flex;align-items:center;justify-content:center;gap:9px;pointer-events:none;letter-spacing:.3px;padding-inline:64px}' +
   '#t img{width:17px;height:17px;border-radius:4.5px;box-shadow:0 0 0 1px color-mix(in srgb,var(--ac) 38%,transparent)}' +
   '#t b{font-weight:700;letter-spacing:.14em;color:var(--fg);white-space:nowrap}' +
   '#t span{opacity:.6;font-weight:400;letter-spacing:.04em;white-space:nowrap}' +
@@ -104,7 +107,7 @@ const BAR_HTML = '<!doctype html><meta charset="utf-8"><style>' +
   '#wc button:active{filter:brightness(.82);box-shadow:0 0 0 2px rgba(0,0,0,.24)}' +
   '#wc button:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.26)}' +
   '</style><div id="appbar"><div id="wc"><button id="x" aria-label="Close"></button><button id="mn" aria-label="Minimize"></button><button id="mx" aria-label="Maximize"></button></div><div id="t"><img id="ic" src="' + ICON + '" alt=""><b>FORGE</b><span>by DATUM</span><i></i></div></div>' +
-  '<script>const b=window.forgeBar;document.getElementById("mn").onclick=()=>b("min");document.getElementById("mx").onclick=()=>b("max");document.getElementById("x").onclick=()=>b("close");document.getElementById("t").ondblclick=()=>b("max");</script>';
+  '<script>const b=window.forgeBar;document.getElementById("mn").onclick=()=>b("min");document.getElementById("mx").onclick=()=>b("max");document.getElementById("x").onclick=()=>b("close");document.getElementById("appbar").ondblclick=(e)=>{if(!e.target.closest("#wc"))b("max")};</script>';
 function layout() {
   if (!win) return;
   const b = win.getContentBounds();
