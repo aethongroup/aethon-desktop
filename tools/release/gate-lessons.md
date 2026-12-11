@@ -1154,3 +1154,42 @@ Two ways to ask for a verdict that cannot be reached by a push, both giving the 
 there, so a queue grows without bound and a verdict an hour late is worse than a cancelled run plus a dispatch.
 When a lane reports "the gate is broken", read the run's conclusion first: CANCELLED is the scheduler, FAILED is
 the check, and only one of them is about the file.
+## In an emulator `script:` block, every line is its own shell (11 Dec 2026)
+
+`ReactiveCircus/android-emulator-runner` runs each line of `script: |` as a separate `/bin/sh -c`. No variable
+survives from one line to the next, and no `set -e` either. The shape that kills a proof is therefore:
+
+    rc=0
+    bash proof.sh || rc=$?
+    echo "proof exit $rc"
+    exit $rc          # $rc is empty here, so this is `exit` -> 0 -> the step goes GREEN
+
+Run 48806892591 is the certainty, not the suspicion. Its emulator step concluded SUCCESS and its own log carries
+the app-level verdict `FAIL: the tap on the first surah left the Quran index on screen ... That is a finding about
+the app`. Three lines above it the action printed its command: `/usr/bin/sh -c exit $rc`, and the line before that
+printed `reciter-proof exit ` with the value missing. `.github/workflows/nur-reciter-proof.yml` still carries this
+shape at lines 101-102, so a real finding about the app was reported as a pass.
+
+The fix is to stop relying on shell state across lines: put the collection in a script file and call it on one
+line, so the step's exit code is the proof's own. If the block must stay inline, one `sh -c` call holding the whole
+body works, because then it is one shell.
+
+Two ways to spot it, both cheap:
+- any `exit $SOMETHING` inside a `script:` block is a candidate. Ask where that variable was set, and if it was
+  set on another line, it is empty.
+- a step whose log contains a FAIL or a NOT MEASURED line and whose status is success is not a candidate, it is
+  the defect. Grep the run's log for the verdict words and compare with the step conclusions.
+
+The general rule this belongs to: a verdict must be produced by the same process that ran the proof. Anything
+that carries it across a boundary - a variable between shells, a file between steps, a conclusion between jobs -
+is a place the verdict can be lost and replaced by a default of zero.
+
+## A verdict line that writes two outcomes cannot be counted (11 Dec 2026)
+
+`tools/ci/lint-fixture-coverage.py` counts assertions per line, because that is the only thing a line-oriented
+reader can do. A self-test that prints its pass and its fail on one line - `echo "ok: $a fail: $b"` - is counted
+once, so a change that adds cases while adding refusals reports zero new refusals and the gate reads green while
+the coverage it is supposed to protect gets worse.
+
+Write one outcome per line, with the verdict word at the start, so both the human reading the log and the counter
+reading the file see the same number of assertions.
