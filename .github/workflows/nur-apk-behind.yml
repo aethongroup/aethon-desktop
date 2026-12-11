@@ -1,0 +1,112 @@
+name: Nur APK against the site it packages
+# The APK can fall behind the site without anything going red. Nothing about a published APK is wrong
+# when the web tree moves on: the app keeps serving the bundle it was built with, and the only thing
+# that brings it forward is a person pressing the build. That is deliberate - a robot choosing a
+# version and a version_code to put an app on a person's phone is not something this repository should
+# do on its own. What was missing is a number that says how far behind it is, so the press can be a
+# decision instead of a guess.
+#
+# The two numbers come from the only places that can answer for them. The packaged stamp is inside the
+# published APK, at assets/www/build-stamp.json, written by the build that packaged it; the served stamp
+# is what the host says it is serving right now in build.json. Neither is a file a person edits.
+#
+# The measure is versions apart, not commits and not time. CORTEX's own check counts commits because its
+# tree lives in this repository; Nur's web tree lives in nur-web, so a commit distance cannot be counted
+# from here, and a stamp is a deploy. A site can sit still for a week and be correct, so time is not
+# what goes stale - the verdict is "the stamps differ AND more versions have shipped than GRACE".
+#
+#   in step     the published APK packages the stamp the host serves
+#   DEPLOYING   the stamps differ, but few enough versions have shipped that the APK may simply be
+#               waiting for its next build: green, and the numbers are printed
+#   BEHIND      the stamps differ and GRACE or more versions have shipped since the packaged one. The
+#               line says which side is older, because an APK ahead of its site means the host went
+#               backwards under a published build, which is a defect and not a lag
+#   NOT MEASURED the host serves no build, or the published APK carries no packaged stamp - a failure,
+#               because a check that reads nothing looks exactly like a pass
+on:
+  schedule:
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      grace:
+        description: 'how many site versions may ship after the packaged one before this fails'
+        required: false
+        default: '3'
+        type: string
+permissions:
+  contents: read
+jobs:
+  behind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: The stamp the published APK packages, and the stamp the host serves
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GRACE: ${{ inputs.grace || '3' }}
+          SITE: https://nur-bpc.pages.dev
+        run: |
+          set -euo pipefail
+          notmeasured() { echo "NOT MEASURED: $*"; exit 1; }
+
+          # What the host is serving. no-cache, because the edge will happily hand back the previous
+          # deployment's build.json for a while after a deploy, and a stale answer here reads as an APK
+          # that is further behind than it is.
+          body=$(curl -fsS --retry 3 -H 'cache-control: no-cache' "$SITE/build.json") \
+            || notmeasured "the host answered nothing for $SITE/build.json, so the served version is unknown"
+          live=$(printf '%s' "$body" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("stamp",""))' 2>/dev/null || true)
+          [ -n "$live" ] \
+            || notmeasured "$SITE/build.json served no stamp (got '${live:-nothing}'); a host with no build field answers 200 with its index page, so this is not a pass"
+
+          # The newest published APK. Drafts are skipped: a draft is not something a person can install,
+          # and the release list puts drafts first, so asking for the newest five releases would find only
+          # drafts and read as "no APK" - which is exactly the kind of empty answer that looks like a pass.
+          tag=$(gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts --limit 300 --json tagName,createdAt \
+                  --jq '[.[] | select(.tagName | startswith("nur-android-v"))] | sort_by(.createdAt) | reverse | .[0].tagName // empty' 2>/dev/null || true)
+          printf '%s' "$tag" | grep -Eq '^nur-android-v' \
+            || notmeasured "no published nur-android release could be read (got '${tag:0:120}'), so there is no published APK to measure"
+          echo "the newest published APK is $tag"
+
+          mkdir -p "$RUNNER_TEMP/apk"
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" --pattern '*.apk' --dir "$RUNNER_TEMP/apk" \
+            || notmeasured "$tag has no .apk asset that could be downloaded, so the packaged stamp cannot be read"
+          app=$(ls "$RUNNER_TEMP/apk"/*.apk 2>/dev/null | head -1)
+          [ -s "$app" ] || notmeasured "$tag downloaded no .apk file"
+          # The packaged stamp is read from the APK's own bytes. A release whose APK predates
+          # build-stamp.json is not a pass and not a failure of the app: it is a thing this check
+          # cannot measure, and it says so instead of guessing from the tag.
+          unzip -p "$app" assets/www/build-stamp.json > "$RUNNER_TEMP/stamp.json" 2>/dev/null || true
+          [ -s "$RUNNER_TEMP/stamp.json" ] \
+            || notmeasured "$tag carries no assets/www/build-stamp.json, so what it packages cannot be read from the APK"
+          packaged=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("stamp",""))' "$RUNNER_TEMP/stamp.json") \
+            || notmeasured "the packaged build-stamp.json in $tag is not readable JSON"
+          [ -n "$packaged" ] || notmeasured "the packaged build-stamp.json in $tag names no stamp"
+
+          num() { printf '%s' "$1" | sed -n 's/^nur-web-v\([0-9][0-9]*\)$/\1/p'; }
+          pl=$(num "$packaged"); lv=$(num "$live")
+          [ -n "$pl" ] || notmeasured "the packaged stamp is '$packaged', which is not a nur-web-vNNN stamp, so the distance is not a count"
+          [ -n "$lv" ] || notmeasured "the served stamp is '$live', which is not a nur-web-vNNN stamp, so the distance is not a count"
+          echo "packaged $packaged ($tag) | served $live"
+
+          if [ "$pl" = "$lv" ]; then
+            echo "in step: $tag packages $packaged, which is what the host serves"
+            exit 0
+          fi
+
+          if [ "$lv" -gt "$pl" ]; then
+            n=$((lv - pl))
+            echo "$n version(s) have shipped since $packaged"
+            if [ "$n" -lt "$GRACE" ]; then
+              echo "DEPLOYING: $tag packages $packaged and the host serves $live - $n version(s) apart, within the $GRACE-version window, so the APK may be waiting for its next build"
+              exit 0
+            fi
+            echo "::error::Nur's published APK is behind the site it packages: $tag packages $packaged, the host serves $live, and $n version(s) have shipped since. Nothing is broken - bringing the APK forward is a person pressing the Android build, and this is the number that press should be made on."
+            echo "BEHIND: $tag packages $packaged, the host serves $live, $n version(s) apart"
+            exit 1
+          fi
+
+          n=$((pl - lv))
+          echo "::error::Nur's site is behind the APK it published: $tag packages $packaged and the host serves $live, which is $n version(s) older. A published build is serving an older site than the app on people's phones - that is a rollback under a live release, not a lag."
+          echo "BEHIND: $tag packages $packaged, the host serves $live, $n version(s) older"
+          exit 1
