@@ -12,6 +12,29 @@ question nobody asked, and answers it confidently, which is worse than not answe
 reads something owes three outcomes: it was there, it was not there, and the reading itself failed - and
 the third must never be spelled as the second.
 
+## An error handler that substitutes a value for an error is a lie about what happened
+
+2026-12-11, two gates, the same shape. `downloads-page.yml` read the newest successful generation with
+`gh api ... || true`. The account's installation API budget ran out, gh answered
+`API rate limit exceeded for installation ... (HTTP 403)`, `|| true` swallowed it, `newest` came back
+empty, and the comparison below fell to `behind=true`: the sweep would have generated and deployed a
+whole generation because the budget would not answer. An unrequested deploy, out of a failure.
+
+`feed-freshness.yml` read the previous run with `gh run list ... || echo 0`. A refused read became
+"there are no runs", the wait then took the first run newer than 0 - which can be an older run, or
+another lane's - and watched it as if it were the one this dispatch created. A failure wearing the
+shape of a green.
+
+The rule: an error handler that substitutes a value for an error is a lie about what happened, and the
+value it substitutes is always the one that makes the next branch do something. `|| true` produces an
+empty string that reads as "nothing there"; `|| echo 0` produces a number that reads as "nothing yet";
+both are answers where there was no answer. The third outcome has to stay available all the way down:
+a read that fails exits 3 with the reason, and the branches below it never see a fabricated value.
+
+The same afternoon, `dl-route-watch.yml` wrote "no green run of this watch recorded" into an issue when
+the read behind that sentence had been refused - a false statement, in a person's inbox, about the
+history of their own check. All three now say what could not be read and why.
+
 ## A gate that clears the log and then reads it is measuring its own housekeeping
 
 ORION 0.4.8, 2026-12-07. The safe-area check grepped logcat for the app's `insets status=` line, but

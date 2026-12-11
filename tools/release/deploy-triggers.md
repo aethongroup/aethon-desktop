@@ -262,8 +262,9 @@ the limit or a 403 at all, and whether it says "could not read" / could-not-run 
      9  name both, so a 403 becomes could-not-run rather than red
         cortex-site-behind, dl-worker-deploy, dl-worker-push-deploy, feed-on-release, forge-desktop2,
         nur-android, orion-android, release-payload, stash-release
-     5  name the limit but never say "could not read" - a 403 here reads as a red
+     5  matched the limit only in text, and on inspection handled none of it
         dl-route-watch, downloads-page, feed-freshness, stash-android-emu, stash-share-twice
+        (see below: five real defects, none of them a limit branch)
      7  say "could not read" but never name a 403 - they handle the shape, not this cause
         almahdy-android, forge-mac-1017, gate-red-reaches-a-person, installer-run-check,
         lucid-control-gate, lucid-site-guard, web-drift
@@ -273,9 +274,28 @@ the limit or a 403 at all, and whether it says "could not read" / could-not-run 
         lucid-uninstall-footprint, nur-android-device, omniverse-desktop19, orion-diagnose,
         release-token-probe
 
-The five in the middle group are the ones to fix first: they already have a limit branch and only
-lack the words that turn it into could-not-run. The twelve at the bottom are mostly diagnostics that
-fetch an artifact or a log rather than gating on the answer, which is why they can get away with it.
+The twelve at the bottom are mostly diagnostics that fetch an artifact or a log rather than gating
+on the answer, so a refused read fails an action instead of publishing a verdict. That is why they
+are left alone: widening them would be churn, not safety.
+
+The five in the middle group turned out to be a text match and nothing more, which is the lesson of
+this whole section. Three matched because a script they call, `tools/release/derive-downloads.mjs`,
+contains rate-limit test fixtures; two matched a comment about a 403 that is a permission problem.
+None of the five had a branch for a refused read, and all five turned one into something else:
+
+    feed-freshness      `|| echo 0` made a refused list look like "no runs exist", so the wait could
+                        take an older run for the one this dispatch created; a refused list during the
+                        wait printed "no run appeared within two minutes" as a FAIL about the publisher
+    downloads-page      `|| true` left "newest" empty, the comparison fell to behind=true, and the
+                        sweep would generate and deploy a generation because the budget would not answer
+    stash-android-emu   a refused APK fetch failed the job as if the build were at fault
+    stash-share-twice   the same, on the run artifact and on the release asset
+    dl-route-watch      the failure reporter wrote "no green run of this watch recorded" into an issue
+                        when the read had been refused
+
+All five are fixed in 84ab25c and each new branch was run against a stubbed `gh` answering the 403
+text above. So the honest number for "gates that mishandle a refused read" is five known, and this
+scan cannot say how many more: it reads text, and text was wrong about all five.
 
 Limits of this read: it is text, not behaviour. A file that mentions 403 may not test for it on the
 path that matters, and a file that never mentions it may still surface the error honestly in words
