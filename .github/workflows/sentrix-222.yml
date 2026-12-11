@@ -19,6 +19,8 @@ jobs:
           - p: Sentrix
             ver: 2.2.2
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4

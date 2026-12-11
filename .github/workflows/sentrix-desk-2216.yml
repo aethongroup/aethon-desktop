@@ -42,6 +42,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 150
     env:
+      PYTHONUTF8: '1'
       # The kit this release builds its setup host from. The id and the hash are pinned, and the step
       # "The kit this run pins is the newest kit" refuses a pin that is no longer the head of the kit line.
       KIT_ASSET_PIN: '863158430'

@@ -3,6 +3,14 @@
 #   - out null means keep the current text, never retry.
 #   - a candidate that still carries a Latin leftover by our own check is also kept as is.
 #   - the 16 locales already hand-fixed are never touched.
+# A cp1252 stdout raises UnicodeEncodeError on the Arabic paths and names these tools print, after the
+# work is done and before the record is written. Importing the shared guard keeps the run alive and the
+# log readable; tools/ci/lint-utf8-stdout.py fails a new tool that prints non-ASCII text without it.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='backslashreplace')
+    except Exception:
+        pass
 import json, os, re, sys, subprocess, time
 
 SRC = open('/tmp/merge/latinreach.py').read().split('report = {}')[0]

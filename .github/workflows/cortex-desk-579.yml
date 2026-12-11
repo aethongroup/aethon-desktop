@@ -18,6 +18,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-2022
+    env:
+      PYTHONUTF8: '1'
     timeout-minutes: 40
     steps:
       - name: Keep line endings exactly as committed

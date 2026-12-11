@@ -987,3 +987,7 @@ jobs:
         run: python3 tools/ci/lint-job-permissions.py --self-test
       - name: No job that only looks holds a write, and no write hides under a neutral name
         run: python3 tools/ci/lint-job-permissions.py
+      - name: The stdout rule still flags a non-ASCII print with no guard, and a Windows job with no PYTHONUTF8
+        run: python3 tools/ci/lint-utf8-stdout.py --self-test
+      - name: No Python tool prints non-ASCII text without the guard, and no Windows job runs Python without UTF-8 mode
+        run: python3 tools/ci/lint-utf8-stdout.py

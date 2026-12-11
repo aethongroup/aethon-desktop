@@ -26,6 +26,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-2022
+    env:
+      PYTHONUTF8: '1'
     timeout-minutes: 40
     outputs:
       live_build: ${{ steps.mirror.outputs.live_build }}

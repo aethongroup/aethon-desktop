@@ -3,6 +3,14 @@
 # "מִיקרוֹפוֹן", "מַצלֵמָה") because a model emitted dictionary-style pointed text. Range
 # U+0591-U+05C7 covers cantillation, points, the dagesh, the rafe and the meteg.
 # Yiddish (yi) is NOT checked here: it uses its own pointing conventions on purpose.
+# A cp1252 stdout raises UnicodeEncodeError on the Arabic paths and names these tools print, after the
+# work is done and before the record is written. Importing the shared guard keeps the run alive and the
+# log readable; tools/ci/lint-utf8-stdout.py fails a new tool that prints non-ASCII text without it.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='backslashreplace')
+    except Exception:
+        pass
 import json, glob, os, re, sys
 
 POINTS = re.compile(r'[\u0591-\u05c7]')

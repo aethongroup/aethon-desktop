@@ -14,6 +14,14 @@ gets overwritten with an English one.
 Each row carries both strings, the index of the first differing character, and the two characters,
 because the fix is a one-character edit and the person fixing it needs to see which character.
 """
+# A cp1252 stdout raises UnicodeEncodeError on the Arabic paths and names these tools print, after the
+# work is done and before the record is written. Importing the shared guard keeps the run alive and the
+# log readable; tools/ci/lint-utf8-stdout.py fails a new tool that prints non-ASCII text without it.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='backslashreplace')
+    except Exception:
+        pass
 import argparse
 import json
 import os

@@ -24,6 +24,8 @@ jobs:
           - p: FORGE
             ver: 1.0.14
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4

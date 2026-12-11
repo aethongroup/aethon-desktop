@@ -20,6 +20,8 @@ jobs:
             src: 1VbWt_gdI3p9xAj2Hs3N-8dnB_cD4cSBT
             ver: 1.4.0
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4

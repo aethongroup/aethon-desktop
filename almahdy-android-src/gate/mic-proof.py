@@ -8,6 +8,14 @@ The immersive-mode education panel ("Viewing full screen / Got it") is
 dismissed first, because it covers the screen on a cold start and is not the
 dialog we are looking for.
 """
+# A cp1252 stdout raises UnicodeEncodeError on the Arabic paths and names these tools print, after the
+# work is done and before the record is written. Importing the shared guard keeps the run alive and the
+# log readable; tools/ci/lint-utf8-stdout.py fails a new tool that prints non-ASCII text without it.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='backslashreplace')
+    except Exception:
+        pass
 import re
 import subprocess
 import sys

@@ -317,6 +317,8 @@ jobs:
     # of it a runner gets is a rollout detail that churns under us, and pinning it made every rollout
     # a coin flip.
     runs-on: windows-2022
+    env:
+      PYTHONUTF8: '1'
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4

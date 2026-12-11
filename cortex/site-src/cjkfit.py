@@ -1,5 +1,13 @@
 # Shorten wallpaper captions that cannot fit one line in a 320 thumbnail (71px at 11px).
 # Rule from the parent: shorten the string, never the font, never hyphenate, no trailing dot.
+# A cp1252 stdout raises UnicodeEncodeError on the Arabic paths and names these tools print, after the
+# work is done and before the record is written. Importing the shared guard keeps the run alive and the
+# log readable; tools/ci/lint-utf8-stdout.py fails a new tool that prints non-ASCII text without it.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='backslashreplace')
+    except Exception:
+        pass
 FIX = {
  'ja': {
    'Sunrise mesh': '夜明け',
@@ -43,6 +51,7 @@ FIX = {
  'zh-CN': {'Arena (red and white)': '红白竞技场'},
  'zh-TW': {'Arena (red and white)': '紅白競技場'},
 }
+import sys
 import json
 n = 0
 for l, m in FIX.items():

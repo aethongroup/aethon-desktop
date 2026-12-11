@@ -1,4 +1,12 @@
 # Hand fixes for the small non-Latin locales: English phrases and Latin words left inside them.
+# A cp1252 stdout raises UnicodeEncodeError on the Arabic paths and names these tools print, after the
+# work is done and before the record is written. Importing the shared guard keeps the run alive and the
+# log readable; tools/ci/lint-utf8-stdout.py fails a new tool that prints non-ASCII text without it.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='backslashreplace')
+    except Exception:
+        pass
 FIX = {
  'el': {
   'Desktop mode has movable windows, a Start menu and keyboard shortcuts. Phone mode has full-screen apps and an app switcher. CORTEX is a web OS in your browser, not a native operating system.':
@@ -86,6 +94,7 @@ FIX = {
   'Carousel': 'کیروسل',
  },
 }
+import sys
 import json
 total = 0
 for l, m in FIX.items():

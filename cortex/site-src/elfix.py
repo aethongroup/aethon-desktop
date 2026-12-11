@@ -1,4 +1,12 @@
 # Greek: remove the English phrases left inside Greek strings.
+# A cp1252 stdout raises UnicodeEncodeError on the Arabic paths and names these tools print, after the
+# work is done and before the record is written. Importing the shared guard keeps the run alive and the
+# log readable; tools/ci/lint-utf8-stdout.py fails a new tool that prints non-ASCII text without it.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='backslashreplace')
+    except Exception:
+        pass
 FIX = {
  'App': 'Εφαρμογή',
  'Aurora (default)': 'Αουρόρα (προεπιλογή)',
@@ -29,6 +37,7 @@ FIX = {
    'Εκτελέστε HTML προγραμματιστή σε απομονωμένο περιβάλλον και διαχειριστείτε συνεδρίες.',
  'Genesis Plaza': 'Πλατεία Γένεσις',
 }
+import sys
 import json
 p='public/i18n/el.json'; d=json.load(open(p))
 miss=[k for k in FIX if k not in d]

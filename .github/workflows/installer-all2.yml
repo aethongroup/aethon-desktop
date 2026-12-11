@@ -23,6 +23,8 @@ jobs:
           - p: OMNIVERSE
             src: 1_McVZ2OAyHM72DvKUtotNrewR5YZvuLq
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4

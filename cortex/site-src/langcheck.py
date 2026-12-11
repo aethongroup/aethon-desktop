@@ -1,3 +1,13 @@
+
+# A cp1252 stdout raises UnicodeEncodeError on the Arabic paths and names these tools print, after the
+# work is done and before the record is written. Importing the shared guard keeps the run alive and the
+# log readable; tools/ci/lint-utf8-stdout.py fails a new tool that prints non-ASCII text without it.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='backslashreplace')
+    except Exception:
+        pass
+import sys
 import json,re,subprocess
 keys=json.load(open('i18n-src.json'))
 L=json.loads(subprocess.run(['node','-e',"import('./scripts/langs.mjs').then(m=>console.log(JSON.stringify(m.LANGS)))"],capture_output=True,text=True,cwd='/tmp/omni').stdout)

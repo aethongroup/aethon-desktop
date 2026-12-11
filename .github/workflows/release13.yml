@@ -76,6 +76,8 @@ jobs:
   winicon:
     needs: build
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
     steps:
       - uses: actions/download-artifact@v4
         with:
