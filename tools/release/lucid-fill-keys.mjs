@@ -17,9 +17,20 @@ import path from 'node:path';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
+const has = (k) => args.includes('--' + k);
 const DIR = opt('dir', 'lucid-web/i18n');
 const KEYS = JSON.parse(fs.readFileSync(opt('keys-file', '/tmp/keys.json'), 'utf8'));
 const LIMIT = Number(opt('limit', '0')) || 0;
+/* Which locales this run may touch, and what code the route is asked for when it is not the pack's own.
+   A pack code and a route code are different vocabularies: m2m100 has `tl` for fil-PH and `no` for
+   nb-NO, and asking it for `fil` or `nb` returns a refusal that would leave the pack English for no
+   reason. The map is given explicitly rather than guessed from a table, and the reason goes in the
+   commit, because a mapping is a claim that two codes name the same language. */
+const ONLY = (opt('locales', '') || '').split(',').map(x => x.trim()).filter(Boolean);
+const CODE_MAP = Object.fromEntries((opt('code-map', '') || '').split(',').filter(Boolean)
+  .map(pair => { const [from, to] = pair.split(':'); return [from.trim(), to.trim()]; }));
+const DRY = has('dry-run');
+const targetFor = (code) => CODE_MAP[code] || code.split('-')[0];
 /* Pack format. LUCID's packs are .js files wrapping a window.LUCIDTR object; PRISM's are plain JSON
    objects keyed by the English source string. --ext json reads and writes that shape instead, and the
    checks below (empty, identical to the English, wrong script for the locale) are the same ones: they
@@ -75,12 +86,15 @@ for (const f of files) {
   if (LIMIT && calls >= LIMIT) break;
   const code = f.slice(0, -(EXT.length + 1));
   if (EXT === 'json' && code === 'en') continue;   // the reference pack, not a locale
+  if (ONLY.length && !ONLY.includes(code)) continue;
   const p = EXT === 'json' ? parseJsonPack(path.join(DIR, f)) : parsePack(path.join(DIR, f));
   const missing = KEYS.filter(k => !p.map.has(k));
   if (!missing.length) continue;
+  const target = targetFor(code);
+  if (DRY) { console.log('would  ' + code.padEnd(6) + 'target ' + target.padEnd(4) + ROUTE + '  ' + missing.length + ' key(s)  ' + missing.join(' | ').slice(0, 60)); continue; }
   const body = ROUTE === 'm2m'
-    ? { source: 'en', target: code.split('-')[0], strings: missing }
-    : { source: 'en', target: code.split('-')[0], strings: missing, model: 'llama', max_tokens: 512, label_prompt: true, repair: true };
+    ? { source: 'en', target, strings: missing }
+    : { source: 'en', target, strings: missing, model: 'llama', max_tokens: 512, label_prompt: true, repair: true };
   calls++;
   let j;
   try {
