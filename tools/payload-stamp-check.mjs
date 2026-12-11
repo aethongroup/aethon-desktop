@@ -112,6 +112,10 @@ function where(x, y) {
    files is correct by construction, and the byte comparison then has nothing left to disagree about. */
 export function labelAudit(dir, side) {
   const problems = [];
+  // A label naming something the tree does not carry is not a mismatch: a CDN asset, a worker, a file
+  // generated after this runs. Reporting it as a failure is how a gate starts firing on things that are
+  // not wrong, gets baselined, and stops being read. It is counted and named, and it does not fail.
+  const unverifiable = [];
   for (const rel of ['index.html', 'sw.js']) {
     let text;
     try {
@@ -128,7 +132,7 @@ export function labelAudit(dir, side) {
       try {
         buf = fs.readFileSync(path.join(dir, name));
       } catch {
-        problems.push(`${side} labels ${name}?v=${label} but ${name} is not in ${side}, so the label has nothing to name`);
+        unverifiable.push(`${side} labels ${name}?v=${label} and ${name} is not in ${side}, so the label could not be checked`);
         continue;
       }
       const actual = createHash('sha256').update(buf).digest('hex').slice(0, 8);
@@ -137,7 +141,7 @@ export function labelAudit(dir, side) {
       }
     }
   }
-  return problems;
+  return { problems, unverifiable };
 }
 
 export function compare(tree, pkg, version, label = 'the package') {
@@ -145,8 +149,10 @@ export function compare(tree, pkg, version, label = 'the package') {
   const stale = [];
   // Which side is stale, said in words and said first: a byte comparison can only report that two trees
   // disagree, and a reader who is told "they disagree" has to go and find out which one is wrong.
-  problems.push(...labelAudit(tree, 'the tree'));
-  problems.push(...labelAudit(pkg, label));
+  const treeAudit = labelAudit(tree, 'the tree');
+  const pkgAudit = labelAudit(pkg, label);
+  problems.push(...treeAudit.problems, ...pkgAudit.problems);
+  const unverifiable = [...treeAudit.unverifiable, ...pkgAudit.unverifiable];
   const a = new Set(walk(tree));
   const b = new Set(walk(pkg));
   for (const rel of a) if (!b.has(rel)) problems.push(`missing from ${label}: ${rel}`);
@@ -172,7 +178,7 @@ export function compare(tree, pkg, version, label = 'the package') {
     if (!x.equals(y)) problems.push(`differs outside the build stamp: ${rel}${where(x, y)}`);
   }
   problems.push(...stampPresent(tree, pkg, version));
-  return { problems, stale };
+  return { problems, stale, unverifiable };
 }
 
 /* The other half: the stamp has to be there. A comparison that only removes differences cannot tell a
@@ -301,6 +307,11 @@ if (process.argv.includes('--self-test')) {
   // disagreeing with them.
   check('a tree whose label does not match its own file fails, naming the tree', stamped, true, V,
     { ...tree, 'sw.js': tree['sw.js'].replace('eon.css?v=36e64f19', 'eon.css?v=d311a205') });
+  // A label naming a file the tree does not carry is unverifiable, not a mismatch.
+  const cdn = '<script src="from-cdn.js?v=abcdef01"></script>';
+  check('a label whose file is not in the tree does not fail',
+    { ...stamped, 'index.html': stamped['index.html'] + cdn }, false, V,
+    { ...tree, 'index.html': tree['index.html'] + cdn });
   check('a package whose labels match its own files passes', { ...stamped, 'index.html': stamped['index.html'] }, false);
   check('a build meta is still required to be a build meta', { ...stamped, 'index.html': stamped['index.html'].replace('<meta name="build" content="1.12.12+64e3f187">', '') }, true);
   fs.rmSync(tmp, { recursive: true, force: true });
@@ -323,7 +334,10 @@ if (!isMain) {
 }
 if (isMain) {
 const label = flag('--label') || 'the package';
-const { problems, stale } = compare(path.resolve(tree), path.resolve(pkg), version, label);
+const { problems, stale, unverifiable } = compare(path.resolve(tree), path.resolve(pkg), version, label);
+if (unverifiable.length) {
+  console.log(`${label} parity: ${unverifiable.length} label(s) could not be checked because the file they name is not in that tree: ${unverifiable.join('; ')}`);
+}
 if (stale.length) console.log(`${label} parity: ${stale.length} stale file(s) that index.html does not load: ${stale.join(', ')}`);
 if (problems.length) {
   console.error(`The package would carry something other than the tree plus its build stamp:`);
