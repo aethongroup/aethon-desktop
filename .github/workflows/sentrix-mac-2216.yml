@@ -9,8 +9,8 @@ concurrency:
 on:
   workflow_dispatch:
     inputs:
-      probe_only:
-        description: 'Build and test the dmgs, publish nothing. The publish job is skipped, refuses if reached, and a probe job prints what it would have published and diffs the release list.'
+      publish:
+        description: 'Publish the release. False by default, and it has to be said out loud: a dispatch that names nothing builds, tests, prints what it would have published and then proves nothing was published. The Windows desk had the same input the other way round (probe_only, default false) and published IDENT 2.2.24 by accident on 2026-12-11.'
         type: boolean
         default: false
 permissions:
@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: 22
       - name: Probe - record the release list this run starts from
-        if: ${{ inputs.probe_only }}
+        if: ${{ !inputs.publish }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -187,7 +187,7 @@ jobs:
           retention-days: 3
   probe:
     needs: mac
-    if: ${{ inputs.probe_only }}
+    if: ${{ !inputs.publish }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -210,7 +210,7 @@ jobs:
           echo "PASS: the release list is unchanged by this run ($(wc -l < after.txt) releases before and after), so nothing was published."
   publish:
     needs: mac
-    if: ${{ !inputs.probe_only && github.event.inputs.probe_only != 'true' }}
+    if: ${{ inputs.publish }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -224,7 +224,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          if [ "${{ inputs.probe_only }}" = "true" ] || [ "${{ github.event.inputs.probe_only }}" = "true" ]; then echo "REFUSING: probe_only is set and this step would create release sentrix-mac-v2.2.16. Nothing was published."; exit 1; fi
+          if [ "${{ inputs.publish }}" != "true" ]; then echo "REFUSING: publish was not asked for (got [${{ inputs.publish }}]) and this step would create release sentrix-mac-v2.2.16. Nothing was published."; exit 1; fi
           ls -lR mac | head -30
           test -n "$(ls mac/*.dmg)"
           for f in mac/*.dmg; do (cd mac && shasum -a 256 "$(basename $f)" > "$(basename $f).sha256"); done
