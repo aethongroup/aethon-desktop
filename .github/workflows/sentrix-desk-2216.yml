@@ -44,8 +44,8 @@ jobs:
     env:
       # The kit this release builds its setup host from. The id and the hash are pinned, and the step
       # "The kit this run pins is the newest kit" refuses a pin that is no longer the head of the kit line.
-      KIT_ASSET_PIN: '863152990'
-      KIT_SHA_PIN: '1e4de58a1b4653b17509b11ca10fb8490eb3ebdf128e388a90ebba864944c3d9'
+      KIT_ASSET_PIN: '863158430'
+      KIT_SHA_PIN: '3498c9fc369a98d5b963830b9fc59bbf5a876ca3a21ab9323a9bed2afc0035cf'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -453,6 +453,26 @@ jobs:
           if (Test-Path $dir) { throw "the host refused and still created $dir" }
           Get-ChildItem "$PWD\evidence\refuse" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("refusal screenshot: {0} {1} bytes" -f $_.Name, $_.Length) }
           Write-Host "refused by name, exit 1, nothing written"
+
+          # A silent caller has nobody watching its exit code, so a refusal has to leave something a person
+          # will find. Same unmarked payload, silent this time: no window, exit 2, the reason in
+          # %LOCALAPPDATA%\AETHON\setup-refused.log, and no install folder.
+          $refLog = "$env:LOCALAPPDATA\AETHON\setup-refused.log"
+          Remove-Item $refLog -Force -ErrorAction SilentlyContinue
+          $dir2 = "$env:RUNNER_TEMP\refuse2"
+          Remove-Item $dir2 -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item "$env:TEMP\aethon-setup-log.txt" -ErrorAction SilentlyContinue
+          $p2 = Start-Process -FilePath (Resolve-Path $exe) -ArgumentList ('/S /D=' + $dir2) -PassThru
+          if (-not $p2.WaitForExit(120000)) { $p2.Kill(); throw "the silent host never ended on a payload it cannot identify" }
+          Write-Host ("silent refusal exit: {0}" -f $p2.ExitCode)
+          if ($p2.ExitCode -ne 2) { throw "the silent host exited $($p2.ExitCode), not 2, on a payload it cannot identify" }
+          if (Test-Path $dir2) { throw "the silent host refused and still created $dir2" }
+          if (-not (Test-Path $refLog)) { throw "no $refLog - a silent refusal left nothing behind for a person to find" }
+          $rl = Get-Content $refLog -Raw
+          Write-Host $rl
+          if ($rl -notmatch 'payload-form-unknown') { throw "the refusal log does not name payload-form-unknown" }
+          if ($rl -notmatch 'unchanged') { throw "the refusal log does not say the installed version is unchanged" }
+          Write-Host "silent refusal: exit 2, nothing written, reason in $refLog"
 
       - name: The wizard's failure branch - a folder check that cannot answer ends the run, it does not hang
         # Runs even when an earlier step failed, as long as the setup host was built. This is the branch nobody has
