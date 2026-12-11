@@ -1,0 +1,4 @@
+dropped 13 frame(s) that were still the home screen
+47 frames, 1 distinct screen(s):
+  screen 1: rec-014.png .. rec-060.png (47 frames) corner rgb (4, 5, 10)
+LAUNCH PASS: one opening screen, then the app

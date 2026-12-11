@@ -1,0 +1,3 @@
+ev/after-portrait.png      height=2400 appTop=128 appBottom=2336
+ev/after-landscape.png     height=1080 appTop=63 appBottom=1016
+SAFE AREA PASS

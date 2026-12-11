@@ -1,0 +1,2 @@
+--------- beginning of main
+12-11 14:33:38.294  7332  7332 I SentrixInsets: insets status=true nav=true ime=0 navBottom=63 gesture=84 cutoutTop=128 cutoutLeft=0 cutoutRight=0 statusTop=128 padTop=128 padBottom=84
