@@ -50,7 +50,7 @@ on:
         required: false
         default: 'published'
       tags:
-        description: 'For source=tags: comma-separated release tags to measure, e.g. forge-desktop-v1.0.28,ident-v2.2.24. A named tag with no *Setup.exe is NOT MEASURED, not a pass.'
+        description: 'For source=tags: comma-separated release tags to measure, e.g. forge-desktop-v1.0.28,ident-v2.2.24, or product:owner/repo@tag for a release in another repository (redline:redline-downloads@v0.8.41 becomes redline:aethongroup/redline-downloads@v0.8.41). A named tag with no *Setup.exe is NOT MEASURED, not a pass.'
         required: false
         default: ''
 permissions:
@@ -129,20 +129,28 @@ jobs:
             # Exactly the tags named, because a number worth quoting has to name its bytes. A tag with no
             # *Setup.exe is recorded as not measured and the run exits 3 - an installer that was never
             # downloaded must not read as one that passed.
+            # A tag is measured in this repository unless it names another one: product:owner/repo@tag.
+            # REDLINE's installers live in redline-downloads, which carries no source and no workflows, so
+            # without this the one product whose refusal is unknown would stay unknown for want of a
+            # download path rather than for want of an installer.
             foreach ($t in @("${{ inputs.tags }}".Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
-              $product = ($t -split '-')[0]
+              $repo = $env:GITHUB_REPOSITORY
+              $tag = $t
+              if ($t -match '^([^:]+):([^@]+)@(.+)$') { $product = $Matches[1]; $repo = $Matches[2]; $tag = $Matches[3] }
+              else { $product = ($t -split '-')[0] }
               if ($only.Count -gt 0 -and $only -notcontains $product) { continue }
-              $assets = gh release view $t --repo $env:GITHUB_REPOSITORY --json assets 2>$null | ConvertFrom-Json
+              Write-Host ("  measuring {0} from {1} at {2}" -f $product, $repo, $tag)
+              $assets = gh release view $tag --repo $repo --json assets 2>$null | ConvertFrom-Json
               $exe = @($assets.assets | Where-Object { $_.name -like '*Setup.exe' } | Select-Object -First 1)
-              if ($exe.Count -eq 0) { Write-Host ("  NOT MEASURED: $t carries no *Setup.exe"); $unmeasured += $t; continue }
+              if ($exe.Count -eq 0) { Write-Host ("  NOT MEASURED: $tag in $repo carries no *Setup.exe"); $unmeasured += $t; continue }
               $path = Join-Path $work "$product-tag.exe"
               try {
-                gh release download $t --repo $env:GITHUB_REPOSITORY --pattern $exe[0].name --dir $work --clobber
+                gh release download $tag --repo $repo --pattern $exe[0].name --dir $work --clobber
                 Move-Item (Join-Path $work $exe[0].name) $path -Force
                 $sha = (Get-FileHash $path -Algorithm SHA256).Hash.ToLower()
-                $targets[$product] = @{ version = $t; path = $path; sha = $sha; tag = $t }
+                $targets[$product] = @{ version = $tag; path = $path; sha = $sha; tag = "$repo@$tag" }
               } catch {
-                Write-Host ("  NOT MEASURED: $t could not be downloaded - " + $_.Exception.Message)
+                Write-Host ("  NOT MEASURED: $tag in $repo could not be downloaded - " + $_.Exception.Message)
                 $unmeasured += $t
               }
             }
