@@ -421,6 +421,14 @@ jobs:
     if: ${{ always() && needs.prepare.result == 'success' && (inputs.publish || needs.resolve.outputs.publish) == 'true' && (needs.build.result == 'success' || inputs.allow_missing_mac == 'true') }}
     runs-on: ubuntu-latest
     steps:
+      # This job had no checkout, and its last step reads tools/release/products.json to learn the name of
+      # the payload's manifest. So on every payload run the desktop assets published, the web step then
+      # failed with "jq: error: Could not open file tools/release/products.json", and the run went red
+      # after a release that was already out. Sparse: the job needs that one directory, not the tree.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/release
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           pattern: PRISM-desktop-*
