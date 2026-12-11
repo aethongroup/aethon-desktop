@@ -38,10 +38,14 @@ jobs:
           W=$(mktemp -d)
           INC="$PWD/tools/desktop/shell/nsis/installer-check.nsh"
           test -f "$INC" || { echo "COULD-NOT-RUN: no include at $INC"; exit 3; }
+          # The include comes FIRST: NSIS resolves !insertmacro at parse time, and a harness that
+          # includes it after the function that inserts it fails with "macro named customInit not
+          # found" - which is a harness bug, not an include bug. Measured: run 48795129755.
           cat > "$W/harness.nsi" <<NSI
           !include "LogicLib.nsh"
           !include "FileFunc.nsh"
           !define APP_EXECUTABLE_FILENAME "ferry.exe"
+          !include "$INC"
           Name "harness"
           OutFile "$W/out.exe"
           InstallDir "\$TEMP\\ferry-nsis-harness"
@@ -53,7 +57,6 @@ jobs:
           Section "install"
             !insertmacro customInstall
           SectionEnd
-          !include "$INC"
           NSI
           # -V4 prints the errors and nothing else; a macro that will not compile fails this step.
           if makensis -V4 "$W/harness.nsi" > "$W/makensis.log" 2>&1; then
@@ -75,6 +78,7 @@ jobs:
           !include "LogicLib.nsh"
           !include "FileFunc.nsh"
           !define APP_EXECUTABLE_FILENAME "ferry.exe"
+          !include "$PWD/$INC"
           Name "harness"
           OutFile "$W/out.exe"
           InstallDir "\$TEMP\\ferry-nsis-harness"
@@ -86,7 +90,6 @@ jobs:
           Section "install"
             !insertmacro customInstall
           SectionEnd
-          !include "$PWD/$INC"
           NSI
           makensis -V4 "$W/harness.nsi" > "$W/log" 2>&1 || { echo "FAIL: FERRY's copy does not compile"; cat "$W/log"; exit 1; }
           echo "PASS: FERRY's copy compiles too"
