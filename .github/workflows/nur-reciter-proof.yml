@@ -78,28 +78,11 @@ jobs:
         uses: ./.github/actions/android-emu
         with:
           audio: 'true'
-          script: |
-            set -x
-            adb install -r "$GITHUB_WORKSPACE/candidate.apk"
-            adb shell dumpsys package com.aethon.nur | grep -E "versionName|versionCode" | head -2
-            adb shell am start -n com.aethon.nur/.MainActivity --ez webdebug true
-            sleep 15
-            mkdir -p ev
-            adb exec-out screencap -p > ev/01-opened.png || true
-            # The emulator action runs this script with /bin/sh, so no bash-only syntax: PIPESTATUS
-            # is a bash array and dash rejects it outright (run 48750832805 died on exactly that,
-            # after the page had already been asked).
-            # `cmd; rc=$?` does not survive this step's set -e: run 48786231458 died on the proof's exit 3
-            # and the screenshot, the cat and the logcat below never ran, so the one run that needed
-            # evidence kept none. `|| rc=$?` is the form that keeps the shell alive to collect it.
-            rc=0
-            bash nur-android-src/gate/reciter-proof.sh "${{ inputs.reciter }}" > ev/reciter-proof.txt 2>&1 || rc=$?
-            cat ev/reciter-proof.txt
-            adb exec-out screencap -p > ev/02-after-choice.png || true
-            adb shell pidof com.aethon.nur > ev/pid-after.txt 2>&1 || true
-            adb logcat -d -v brief > ev/logcat.txt 2>&1 || true
-            echo "reciter-proof exit $rc"
-            exit $rc
+          # One line, because this action runs each line of a script: block as its own sh -c: a variable
+          # set on one line does not exist on the next, and run 48806892591 went green on an empty $rc.
+          # The work lives in a file and the exit code is the proof's own.
+          script: bash nur-android-src/gate/reciter-proof-run.sh "${{ inputs.reciter }}"
+
       - name: Keep the evidence
         if: always()
         uses: actions/upload-artifact@v4

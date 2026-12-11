@@ -154,6 +154,15 @@ AUDIO_MANIFEST=audio-manifest-64k.tsv
 AUDIO_DIR=/tmp/nur-audio-release
 REPO=${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}
 echo "recitation payload: release $AUDIO_RELEASE of $REPO"
+# gh without a token calls the API anonymously, from an address shared with every other runner on the
+# host. Run 48807174521 got "HTTP 403: API rate limit exceeded" and the build stopped for a reason that
+# had nothing to do with the app. A missing token is named here, once, instead of surfacing as a 403.
+if [ -z "${GH_TOKEN:-${GITHUB_TOKEN:-}}" ]; then
+  echo "FAIL: neither GH_TOKEN nor GITHUB_TOKEN is in this step's environment, so reading the payload would be"
+  echo "      an anonymous API call and the red would be a rate limit rather than the build. Give the step"
+  echo "      GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}."
+  exit 1
+fi
 rm -rf "$AUDIO_DIR"; mkdir -p "$AUDIO_DIR"
 if ! GH_TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-}}" gh release download "$AUDIO_RELEASE" --repo "$REPO" \
       --pattern "$AUDIO_TARBALL" --pattern "$AUDIO_MANIFEST" --dir "$AUDIO_DIR" --clobber; then

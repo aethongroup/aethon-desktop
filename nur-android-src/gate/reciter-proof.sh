@@ -100,8 +100,14 @@ echo "--- opening the first surah, where the reciter chip lives"
 # is what a person does anyway. The rect is read from the page; the tap goes through the device.
 RECT=$(probe "(function(){
   var rows=[...document.querySelectorAll('[role=button],button,li,a,div')].filter(function(e){
-    var t=(e.textContent||'').trim(); return /^1\\s*سُورَةُ|^1سُورَةُ/.test(t) || (t.indexOf('الفَاتِحَة')>=0 && t.length<40);
-  });
+    var t=(e.textContent||'').trim();
+    if(!(/^1\\s*سُورَةُ|^1سُورَةُ/.test(t) || (t.indexOf('الفَاتِحَة')>=0 && t.length<40))) return false;
+    // A container whose text starts with the first surah matches every one of these tests and is 9300px
+    // tall: run 48806892591 scrolled to the middle of the whole list, tapped the top of the viewport and
+    // stayed on the index. A row is something a person can touch, so it has a row's height.
+    var b=e.getBoundingClientRect();
+    return b.height>16 && b.height<220;
+  }).sort(function(a,b){var ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();return (ra.width*ra.height)-(rb.width*rb.height);});
   if(!rows.length) return JSON.stringify({found:false});
   var r=rows[0].getBoundingClientRect();
   return JSON.stringify({found:true, x:Math.round(r.left+r.width/2), y:Math.round(r.top+r.height/2), label:(rows[0].textContent||'').trim().slice(0,30)});
@@ -118,8 +124,14 @@ esac
 echo "device screen: $(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: //p')"
 probe "(function(){
   var rows=[...document.querySelectorAll('[role=button],button,li,a,div')].filter(function(e){
-    var t=(e.textContent||'').trim(); return /^1\\s*سُورَةُ|^1سُورَةُ/.test(t) || (t.indexOf('الفَاتِحَة')>=0 && t.length<40);
-  });
+    var t=(e.textContent||'').trim();
+    if(!(/^1\\s*سُورَةُ|^1سُورَةُ/.test(t) || (t.indexOf('الفَاتِحَة')>=0 && t.length<40))) return false;
+    // A container whose text starts with the first surah matches every one of these tests and is 9300px
+    // tall: run 48806892591 scrolled to the middle of the whole list, tapped the top of the viewport and
+    // stayed on the index. A row is something a person can touch, so it has a row's height.
+    var b=e.getBoundingClientRect();
+    return b.height>16 && b.height<220;
+  }).sort(function(a,b){var ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();return (ra.width*ra.height)-(rb.width*rb.height);});
   if(!rows.length) return 'no row to scroll to';
   rows[0].scrollIntoView({block:'center'});
   return 'scrolled to the row';
@@ -127,8 +139,14 @@ probe "(function(){
 sleep 2
 RECT=$(probe "(function(){
   var rows=[...document.querySelectorAll('[role=button],button,li,a,div')].filter(function(e){
-    var t=(e.textContent||'').trim(); return /^1\\s*سُورَةُ|^1سُورَةُ/.test(t) || (t.indexOf('الفَاتِحَة')>=0 && t.length<40);
-  });
+    var t=(e.textContent||'').trim();
+    if(!(/^1\\s*سُورَةُ|^1سُورَةُ/.test(t) || (t.indexOf('الفَاتِحَة')>=0 && t.length<40))) return false;
+    // A container whose text starts with the first surah matches every one of these tests and is 9300px
+    // tall: run 48806892591 scrolled to the middle of the whole list, tapped the top of the viewport and
+    // stayed on the index. A row is something a person can touch, so it has a row's height.
+    var b=e.getBoundingClientRect();
+    return b.height>16 && b.height<220;
+  }).sort(function(a,b){var ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();return (ra.width*ra.height)-(rb.width*rb.height);});
   if(!rows.length) return JSON.stringify({found:false, why:'the row was gone after the scroll'});
   var r=rows[0].getBoundingClientRect();
   return JSON.stringify({found:true, x:Math.round(r.left+r.width/2), y:Math.round(r.top+r.height/2), top:Math.round(r.top), bottom:Math.round(r.bottom), label:(rows[0].textContent||'').trim().slice(0,30)});
@@ -160,8 +178,14 @@ fi
 echo "--- what the reading screen is"
 READING=$(probe "(function(){
   var rows=[...document.querySelectorAll('[role=button],button,li,a,div')].filter(function(e){
-    var t=(e.textContent||'').trim(); return /^1\\s*سُورَةُ|^1سُورَةُ/.test(t) || (t.indexOf('الفَاتِحَة')>=0 && t.length<40);
-  });
+    var t=(e.textContent||'').trim();
+    if(!(/^1\\s*سُورَةُ|^1سُورَةُ/.test(t) || (t.indexOf('الفَاتِحَة')>=0 && t.length<40))) return false;
+    // A container whose text starts with the first surah matches every one of these tests and is 9300px
+    // tall: run 48806892591 scrolled to the middle of the whole list, tapped the top of the viewport and
+    // stayed on the index. A row is something a person can touch, so it has a row's height.
+    var b=e.getBoundingClientRect();
+    return b.height>16 && b.height<220;
+  }).sort(function(a,b){var ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();return (ra.width*ra.height)-(rb.width*rb.height);});
   return JSON.stringify({stillIndex:rows.length>0, rows:rows.length, audio:(document.querySelector('audio')||{}).src||null, text:(document.body.innerText||'').slice(0,500)});
 })()") || exit 3
 printf '%s\n' "$READING"

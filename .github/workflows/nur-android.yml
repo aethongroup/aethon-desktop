@@ -163,6 +163,12 @@ jobs:
 
       - name: Package the site into the APK
         shell: bash
+        # The step reads a release asset with gh, and without this env gh goes anonymous: run 48807174521
+        # died on "HTTP 403: API rate limit exceeded" from the runner's shared address, a red that says
+        # nothing about the build. mirror.sh refuses by name when no token is in the environment, so the
+        # next lane that copies this step is told rather than rate-limited.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # The step's own ceiling. Every fetch inside it is now bounded per request, and this bounds the
         # step: on 10 Dec this step ran thirteen minutes against a 5m39s history with no new output, and
         # the only thing that would have ended it was the job's 90-minute timeout. A stalled step now
