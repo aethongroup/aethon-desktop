@@ -48,7 +48,7 @@ assert_one_release() { # <tag> <repo>
   page=1
   while :; do
     f="$d/page$page.json"
-    if ! gh api "repos/$r/releases?per_page=100&page=$page" > "$f" 2>/dev/null; then
+    if ! gh api "repos/$r/releases?per_page=100&page=$page" > "$f"; then
       rm -rf "$d"; echo "COULD-NOT-RUN [one-release]: could not read page $page of the releases in $r, so the number of releases carrying $t is unknown"; return 3
     fi
     if ! n_here=$(jq 'length' "$f" 2>/dev/null); then
@@ -74,7 +74,7 @@ assert_one_release() { # <tag> <repo>
   fi
   # More than one. Name every id, so the deletion is a decision about a named object, and say which one
   # the tag endpoint serves - that is the release a downloader gets, so it is the one that has to stay.
-  served=$(gh api "repos/$r/releases/tags/$t" --jq '.id' 2>/dev/null) || served='unknown'
+  served=$(gh api "repos/$r/releases/tags/$t" --jq '.id') || served='unknown'
   echo "FAIL [one-release]: $count releases carry the tag $t: $(printf '%s' "$summary" | jq -r 'map("\(.id) (\(if .draft then "draft" else "published" end), \(.assets) asset(s))") | join(" and ")'). One tag is one release: the tag endpoint serves $served, so that is the one downloads come from, and the other has to be deleted before anything is published onto this tag - a consumer that lists releases can be handed either object."
   return 1
 }
@@ -127,6 +127,7 @@ STUB
     local d="$st/$name"; mkdir -p "$d"
     cp "$rel" "$d/rel.json"; : > "$d/uploads"
     local out rc
+    # defaulted-input-ok: RELDUP is read only by this harness's own stub, where unset means "answer with one release", which is the ordinary case the other cases want; it is never an input to the publisher.
     out=$(RELDUP="${RELDUP:-}" RELJSON="$d/rel.json" UPLOADS="$d/uploads" bash "$0" v9 "$@" 2>&1) && rc=0 || rc=$?
     n=$((n+1))
     if [ "$rc" != "$want_rc" ]; then
@@ -276,9 +277,9 @@ fi
 # has no gh fails with whatever gh's absence happens to print ("command not found" inside a pipeline,
 # or an empty release that reads as "no release tagged X"), and the caller has to work out which of the
 # two it was. A missing tool is not a verdict about a release.
-command -v gh >/dev/null 2>&1 || { echo "FAIL [publish-asset]: gh is not on PATH, so nothing was published and nothing about the release was measured"; exit 2; }
-command -v jq >/dev/null 2>&1 || { echo "FAIL [publish-asset]: jq is not on PATH, so nothing was published and nothing about the release was measured"; exit 2; }
-command -v sha256sum >/dev/null 2>&1 || { echo "FAIL [publish-asset]: sha256sum is not on PATH, so no file could be hashed and nothing was published"; exit 2; }
+command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN [publish-asset]: gh is not on PATH, so nothing was published and nothing about the release was measured"; exit 3; }
+command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN [publish-asset]: jq is not on PATH, so nothing was published and nothing about the release was measured"; exit 3; }
+command -v sha256sum >/dev/null 2>&1 || { echo "COULD-NOT-RUN [publish-asset]: sha256sum is not on PATH, so no file could be hashed and nothing was published"; exit 3; }
 
 tag="${1:?usage: publish-release-asset.sh <tag> <file> [<file> ...]}"
 shift

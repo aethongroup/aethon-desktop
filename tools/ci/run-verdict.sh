@@ -90,12 +90,12 @@ command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN: jq is not on PATH, so ru
 run="${1:?usage: run-verdict.sh <run-id> [<repo>]}"
 repo="${2:-${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}}"
 
-conclusion=$(gh api "repos/$repo/actions/runs/$run" --jq '.conclusion // ""' 2>/dev/null) || conclusion=''
+conclusion=$(gh api "repos/$repo/actions/runs/$run" --jq '.conclusion // ""') || conclusion=''
 if [ -z "$conclusion" ]; then
   echo "COULD-NOT-RUN: run $run has not concluded, or could not be read from $repo, so it has no verdict"; exit 3
 fi
 
-failed=$(gh api "repos/$repo/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "failure") | .name] | join(", ")' 2>/dev/null) || failed=''
+failed=$(gh api "repos/$repo/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "failure") | .name] | join(", ")' ) || failed=''
 
 case "$conclusion" in
   success)
