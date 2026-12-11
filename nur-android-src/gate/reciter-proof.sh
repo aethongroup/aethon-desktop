@@ -43,6 +43,14 @@ probe() {
   printf '%s' "$out"
 }
 
+# The devtools channel exists only when the app asks for it, and it asks when the launching intent
+# carries webdebug=true (the same hook sentrix's app has). Without this the page cannot be asked at
+# all and every reading below is a could-not-run - which is what run 48751770999 reported.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/.MainActivity" --ez webdebug true >/dev/null 2>&1 || true
+sleep 14
+adb logcat -c >/dev/null 2>&1 || true
+
 echo "--- what the page exposes"
 STATE=$(probe "JSON.stringify({audio:(document.querySelector('audio')||{}).src||null,selects:[...document.querySelectorAll('select')].map(s=>({id:s.id,name:s.name,n:s.options.length,cur:s.value})),buttons:[...document.querySelectorAll('button,[role=button]')].map(b=>(b.textContent||'').trim()).filter(Boolean).slice(0,40),globals:Object.keys(window).filter(k=>/rec|qari|audio|mushaf/i.test(k)).slice(0,40)})") || exit 3
 printf '%s\n' "$STATE"

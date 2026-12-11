@@ -67,7 +67,7 @@ jobs:
             set -x
             adb install -r "$GITHUB_WORKSPACE/candidate.apk"
             adb shell dumpsys package com.aethon.nur | grep -E "versionName|versionCode" | head -2
-            adb shell am start -n com.aethon.nur/.MainActivity
+            adb shell am start -n com.aethon.nur/.MainActivity --ez webdebug true
             sleep 15
             mkdir -p ev
             adb exec-out screencap -p > ev/01-opened.png || true

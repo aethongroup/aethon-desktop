@@ -261,6 +261,18 @@ public class MainActivity extends Activity {
         createdMs = SystemClock.uptimeMillis();
         Log.i(TAG, "oncreate start, cold=" + (savedInstanceState == null));
 
+        // The page is the instrument for the rows that ask it what it is showing - which language its
+        // chrome is in, where the recitation is being served from - and the devtools channel those rows
+        // read exists only when the app asks for it. It is asked for by the launching intent, the same
+        // way sentrix's app does it, so a shipped app opens with no debugging channel and a gate that
+        // wants one says so on the command line.
+        if (getIntent() != null && getIntent().getBooleanExtra("webdebug", false)) {
+            try {
+                android.webkit.WebView.setWebContentsDebuggingEnabled(true);
+                Log.i(TAG, "webview devtools channel open, asked for by the launching intent");
+            } catch (Throwable ignored) { }
+        }
+
         // Edge to edge for real: the window is laid out over the system bars,
         // and the store's own background runs under the status bar, the
         // gesture bar and a notch.
