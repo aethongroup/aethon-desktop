@@ -596,11 +596,20 @@ if (process.argv.includes('--self-test')) {
   if (rBoth !== null || rNeither !== null) {
     failures.push('a route with both answers or neither was not refused: ' + JSON.stringify({ both: rBoth, neither: rNeither }));
   }
+  // 11. the store list, driven directly: a name the router does not have is refused, because a
+  // misspelling there removes a real product from the public page and nothing else would notice.
+  const uBad = unknownStoreNames(['forge', 'not-a-product'], { forge: {} });
+  if (!(uBad.length === 1 && uBad[0] === 'not-a-product')) {
+    failures.push('a store list naming a product the router does not have was not caught: ' + JSON.stringify(uBad));
+  }
+  const uGood = unknownStoreNames(['forge'], { forge: {} });
+  if (uGood.length !== 0) failures.push('a store list of real products was refused: ' + JSON.stringify(uGood));
+
   if (failures.length) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a served tree with rows in the feed and no /latest rule stops the run and names the read that failed; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a served tree with rows in the feed and no /latest rule stops the run and names the read that failed; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one');
   process.exit(0);
 }
 
@@ -1317,10 +1326,14 @@ function productSection(product) {
    So the page carries exactly the products named here. A route with no entry here is reachable and is
    named nowhere on this page - no row, no heading, no note. Adding a product to the store is this line. */
 const LISTED = ['forge', 'eon', 'lucid', 'ident', 'prism', 'cortex', 'redline', 'almahdy', 'nur', 'alhayat'];
+/* A name here that the router does not know is a typo that would silently drop a product from the
+   store, so it stops the run instead. The test is a function because --self-test drives it: a refusal
+   nobody has seen fire is a refusal that may not work. */
+function unknownStoreNames(list, products) {
+  return list.filter((p) => !products[p]);
+}
 {
-  // A name here that the router does not know is a typo that would silently drop a product from the
-  // store, so it stops the run instead.
-  const unknown = LISTED.filter((p) => !PRODUCTS[p]);
+  const unknown = unknownStoreNames(LISTED, PRODUCTS);
   if (unknown.length) {
     console.error(`FAIL: the store list names product(s) the router does not have: ${unknown.join(', ')}. A product that is not in the router's table cannot be listed, and a misspelling here removes a real product from the page.`);
     process.exit(1);
