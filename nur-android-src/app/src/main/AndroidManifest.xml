@@ -12,17 +12,11 @@
          and Android answers a request for an undeclared permission with a refusal
          that never shows a dialog. That is a permission the app asked for and
          could never be granted. -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Coarse only, asked at the moment the prayer screen needs it and the device's timezone names no city. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- The adhan has to arrive at the minute it is due, from a device that may be asleep, and
          survive a reboot. Exact alarms and a foreground service are what that takes; both are
          requested when the user turns the adhan on, never on first launch. -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -71,16 +65,5 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <receiver android:name=".PrayerAlarmReceiver" android:exported="false" />
-        <receiver android:name=".PrayerBootReceiver" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
-            </intent-filter>
-        </receiver>
-        <service
-            android:name=".AdhanService"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
     </application>
 </manifest>
