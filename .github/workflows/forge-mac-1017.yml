@@ -210,12 +210,20 @@ jobs:
             echo "NOT RUN: the rebuild was asked for but no downloads-page run appeared, so the check below would read a stale feed."
             exit 78
           fi
-          if ! timeout 600 gh run watch "$RUN" --exit-status --interval 15 >/tmp/feed-watch.log 2>&1; then
-            echo "NOT RUN: the download feed rebuild (run $RUN) did not finish green, so the check below would be reading a stale feed, not a wrong build."
-            tail -6 /tmp/feed-watch.log || true
-            exit 78
+          if timeout 600 gh run watch "$RUN" --exit-status --interval 15 >/tmp/feed-watch.log 2>&1; then
+            echo "PASS: the download feed rebuilt from this release"
+          else
+            # A deploy replaced in the `edge-deploy` queue ends its run cancelled, and this watcher would
+            # then skip a check on a feed that is in fact live. Ask what published, not what conclusion
+            # the run reached: a cancelled run whose successor is serving is a replacement.
+            if node tools/release/page-run-verdict.mjs "$RUN"; then
+              echo "PASS: the rebuild this lane asked for was replaced in the edge-deploy queue, and the generation that published is live"
+            else
+              echo "NOT RUN: the download feed rebuild (run $RUN) did not finish green, so the check below would be reading a stale feed, not a wrong build."
+              tail -6 /tmp/feed-watch.log || true
+              exit 78
+            fi
           fi
-          echo "PASS: the download feed rebuilt from this release"
 
       - name: The packaged updater asks the live host and gets a build number back
         shell: bash
