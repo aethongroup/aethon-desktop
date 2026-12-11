@@ -249,7 +249,7 @@ copyTree(WEB, webStage);
  * anyway put a second copy of all 98 packs in every FORGE payload - 3,615,776 bytes of .js against 3,614,011 of
  * .json - and the APK grew from 1,984,205 to 4,625,045 bytes the day it started building from the payload. */
 const EMIT_PACKS = CFG.web.emit_pack_scripts !== false;
-const packsWeb = EMIT_PACKS ? emitPacks(webStage) : [];
+const packsWeb = EMIT_PACKS ? emitPacks(webStage) : { packs: [] };
 if (EMIT_PACKS) {
   emitPacks(path.join(stageDesk, CFG.desktop.web_dir));
   if (stageAnd) emitPacks(path.join(stageAnd, CFG.android.web_dir));
@@ -300,7 +300,9 @@ const notExpected = stagedWeb.filter((rel) => !expectedWeb.includes(rel));
 if (notStaged.length || notExpected.length) {
   fail(`the staged web tree is not the tree plus its generated packs: ${notStaged.length} missing (${notStaged.slice(0, 5).join(', ') || '-'}), ${notExpected.length} unexpected (${notExpected.slice(0, 5).join(', ') || '-'}). ${webFiles.length} in the tree, ${packsWeb.packs.length} pack(s) generated, ${stagedWeb.length} staged`);
 }
-console.log(`web tree: ${stagedWeb.length} file(s) staged, ${webFiles.length} from the tree and ${packsWeb.packs.length} pack .js generated from it`);
+console.log(EMIT_PACKS
+  ? `web tree: ${stagedWeb.length} file(s) staged, ${webFiles.length} from the tree and ${packsWeb.packs.length} pack .js generated from it`
+  : `web tree: ${stagedWeb.length} file(s) staged, ${webFiles.length} from the tree and no pack .js generated: this product declares its page loads the .json packs`);
 execFileSync('zip', ['-qr', path.join(OUT, `${nm('web')}.zip`), '.'], { cwd: webStage });
 execFileSync('tar', ['czf', path.join(OUT, `${nm('web')}.tar.gz`), '.'], { cwd: webStage });
 // What is tarred is what was staged, not a list written here. The list was package.json, preload.js,
