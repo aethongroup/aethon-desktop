@@ -40,6 +40,41 @@ jobs:
           $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
           "drew ${path}: $((Get-Item $path).Length) bytes"
 
+      - name: Write the codepage probe
+        shell: pwsh
+        run: |
+          $probe = Join-Path $env:RUNNER_TEMP 'cp437probe.mjs'
+          @'
+          import { spawnSync } from 'node:child_process';
+          const cases = [
+            ['inheriting the console codepage', "@{ ok = $true; text = 'اسم العميل'; n = 2 } | ConvertTo-Json -Compress"],
+            ['with [Console]::OutputEncoding set first', "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; @{ ok = $true; text = 'اسم العميل'; n = 2 } | ConvertTo-Json -Compress"]
+          ];
+          for (const [name, cmd] of cases) {
+            const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd]);
+            const out = r.stdout || Buffer.alloc(0);
+            const text = out.toString('utf8');
+            let parsed = 'no';
+            try { JSON.parse(text.trim()); parsed = 'yes'; } catch (e) { parsed = 'no: ' + e.message.slice(0, 60); }
+            console.log('== ' + name);
+            console.log('   stdout=' + out.length + ' bytes  hex=' + out.subarray(0, 60).toString('hex'));
+            console.log('   text: ' + JSON.stringify(text.trim()));
+            console.log('   parses: ' + parsed + '   arabic intact: ' + (/اسم العميل/.test(text) ? 'yes' : 'NO'));
+          }
+          '@ | Set-Content -Path $probe -Encoding utf8
+          "wrote $probe"
+
+      - name: Does Arabic survive a non-UTF-8 console - the question the app's own spawn asks
+        # The app spawns powershell.exe with no console of its own, so the child inherits a Windows codepage
+        # (cp1252) and run 48699534996 came back with "??? ????? ?a Windows" where the Arabic was. This asks
+        # the same object under a deliberately wrong console codepage (437), with and without the script's
+        # own OutputEncoding line, and shows the bytes: intact UTF-8 with the line, question marks without
+        # it, means the mangling was the console and ocr.ps1 now decides its own encoding.
+        shell: cmd
+        run: |
+          chcp 437
+          node "%RUNNER_TEMP%\\cp437probe.mjs"
+
       - name: The encoding experiment - does powershell.exe 5.1 hand back Arabic, or a half-written object
         # The prime suspect, and it needs no OCR pack to test: a Windows runner's powershell.exe writes
         # stdout in the console codepage, and Arabic is not in cp1252. If the writer throws mid-line the

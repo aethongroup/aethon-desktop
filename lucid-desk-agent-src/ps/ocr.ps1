@@ -5,6 +5,11 @@
 # on run 48434863904 while the pack was not there, so a step that installs the
 # pack has to ask the thing that will read with it.
 param([string]$Path = '', [string]$Lang = 'ar', [switch]$Languages)
+# What this script emits, decided here rather than inherited. The console it writes to is whatever its
+# parent had: on a Windows machine that is cp1252, which has no Arabic, so the text came back as
+# "??? ????? ?a Windows" (run 48699534996) while the JSON around it stayed valid. ps.js decodes UTF-8,
+# so the script states its encoding instead of taking one from the console it happens to be spawned under.
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 $ErrorActionPreference = 'Stop'
 try {
   Add-Type -AssemblyName System.Runtime.WindowsRuntime
