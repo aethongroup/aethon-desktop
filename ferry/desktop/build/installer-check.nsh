@@ -34,11 +34,50 @@
   ; A marker, so a run can prove this include is in the installer instead of inferring it from an exit
   ; code. No marker means the include is absent; marker plus 0 means present and not refusing; marker
   ; plus a non-zero code means present and working. The path is fixed and readable from outside.
+  StrCpy $R7 "interactive"
+  ${If} ${Silent}
+    StrCpy $R7 "silent"
+  ${EndIf}
   ClearErrors
   FileOpen $R8 "$TEMP\ferry-installer-check.txt" w
   ${IfNot} ${Errors}
-    FileWrite $R8 "customInit ran: INSTDIR=$INSTDIR$\r$\n"
+    FileWrite $R8 "customInit ran: mode=$R7 INSTDIR=$INSTDIR$\r$\n"
     FileClose $R8
+  ${EndIf}
+
+  ; A folder the caller named is an instruction, and it is checked whether or not this run is silent.
+  ; Measured 2026-12-11 on FERRY: with /S the installer exited 0 and installed nothing anywhere, and
+  ; the marker showed why - ${Silent} was false, so a preflight that only ran when silent never ran.
+  ${GetParameters} $R0
+  ${GetOptions} $R0 "/D=" $R1
+  StrCpy $R3 ""
+  ${IfNot} ${Errors}
+    ${If} $R1 != ""
+      StrCpy $R3 $R1
+    ${EndIf}
+  ${EndIf}
+  ${If} $R3 != ""
+    ${If} $INSTDIR != $R3
+      DetailPrint "refusing: asked to install into $R3, this installer chose $INSTDIR"
+      SetErrorLevel 5
+      Quit
+    ${EndIf}
+    ClearErrors
+    CreateDirectory "$R3"
+    ${If} ${Errors}
+      DetailPrint "refusing: cannot create $R3"
+      SetErrorLevel 3
+      Quit
+    ${EndIf}
+    ClearErrors
+    FileOpen $R9 "$R3\.install-write-test" w
+    ${If} ${Errors}
+      DetailPrint "refusing: cannot write in $R3"
+      SetErrorLevel 3
+      Quit
+    ${EndIf}
+    FileClose $R9
+    Delete "$R3\.install-write-test"
   ${EndIf}
   ${If} ${Silent}
     ; Did the installer go where it was told? A caller that names a folder with /D and gets exit 0
