@@ -7,6 +7,9 @@
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
   <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+  <!-- The only notification this app posts is the screen-share one, which Android requires while
+       the person is sharing and which stops when they stop. Nothing else posts a notification, and
+       no service keeps the app running in the background. -->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
@@ -24,7 +27,6 @@
         <data android:scheme="https" android:host="alhayat-789.pages.dev"/>
       </intent-filter>
     </activity>
-    <service android:name=".KeepAlive" android:exported="false" android:foregroundServiceType="dataSync"/>
     <service android:name=".ScreenCapture" android:exported="false" android:foregroundServiceType="mediaProjection"/>
     <receiver android:name=".InstallReceiver" android:exported="false">
       <intent-filter><action android:name="com.datum.alhayat.INSTALL_STATUS"/></intent-filter>

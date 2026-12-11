@@ -2,13 +2,10 @@ plugins {
     id 'com.android.application'
 }
 
-/* Firebase is wired but not switched on: google-services.json is not in the repo yet, and a
-   build that needs a file nobody has is a build that goes red for everyone else. The moment the
-   real file lands next to this one, the plugin applies, the push classes are compiled in and the
-   dependency resolves. Nothing else has to change. */
-def firebaseConfig = file('google-services.json')
-def hasFirebase = firebaseConfig.exists()
-if (hasFirebase) { apply plugin: 'com.google.gms.google-services' }
+/* There is no push path and no Firebase here. Push existed to wake a phone with a notification for
+   a message that arrived while the app was closed, and his rule is that no program of ours appears
+   in the notifications: the socket is open while the app is open, and closed when it is not. The
+   firebase source set and its dependency went with the class that used them. */
 
 android {
     namespace 'com.datum.alhayat'
@@ -63,15 +60,7 @@ android {
         noCompress 'html'
     }
 
-    sourceSets {
-        main {
-            if (hasFirebase) java.srcDirs += 'src/firebase/java'
-        }
-    }
 }
 
 dependencies {
-    if (hasFirebase) {
-        implementation 'com.google.firebase:firebase-messaging:24.1.2'
-    }
 }
