@@ -136,7 +136,10 @@ jobs:
           # rule and falls through to the Worker, which keeps its JSON errors and status codes.
           # The same generation as dl-worker-deploy.yml: the router's static rules only, no feed published,
           # so the field guard does not apply to it and the caller says so.
-          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields
+          # --no-check-links because this generation publishes no feed: /tmp/feed is thrown away and the
+          # worker only takes the static /latest rules out of it. The check is the generator's default now,
+          # so skipping it is said out loud and paired with the throwaway declaration above.
+          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields --no-check-links
           R=$(grep -c '^/latest/' tools/release/datum-dl-worker/public/_redirects)
           test "$R" -ge 40 || { echo "FAIL: only $R static /latest rules were generated, so the deploy would not carry the routes"; exit 1; }
           echo "$R static /latest rule(s)"

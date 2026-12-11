@@ -126,7 +126,10 @@ jobs:
           # and a feed into /tmp that is thrown away - it never publishes a feed. The generator's field
           # guard is for publishers, and it refused this step on run 48539385027 for 126 fields that were
           # never going to be published. Saying so here is the explicit flag, not a hole.
-          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields
+          # --no-check-links because this generation publishes no feed: /tmp/feed is thrown away and the
+          # worker only takes the static /latest rules out of it. The check is the generator's default now,
+          # so skipping it is said out loud and paired with the throwaway declaration above.
+          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public --allow-dropped-fields --no-check-links
           R=$(grep -c '^/latest/' tools/release/datum-dl-worker/public/_redirects)
           test "$R" -ge 40 || { echo "FAIL: only $R static /latest rules were generated"; exit 1; }
           echo "$R static /latest rule(s)"

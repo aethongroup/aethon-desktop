@@ -18,7 +18,7 @@
 //   version/<product>/<os>.json     the same body /version/<product>/<os> returns
 //   versions.json                   every product at once
 //
-// Usage: node tools/release/derive-downloads.mjs --out downloads [--token PATH] [--check-links]
+// Usage: node tools/release/derive-downloads.mjs --out downloads [--token PATH] [--no-check-links]
 //   [--allow-dropped-fields]  write a feed that carries fewer fields than the live one (a probe, never deployed)
 
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
@@ -41,7 +41,22 @@ function arg(name, dflt) {
 
 const OUT = resolve(String(arg('out', 'downloads')));
 const TOKEN_FILE = arg('token', process.env.GITHUB_TOKEN_FILE || '');
-const CHECK_LINKS = !!arg('check-links', false);
+// The link check is the default: it fetches every row's asset and hashes the bytes, so the feed can say
+// what is at a URL instead of only what a release claims. A verification that runs only when someone
+// remembers a flag is a habit, not a verification - on 2026-12-10 a */15 cron generated the feed without
+// it and deployed 63 unchecked rows over the checked ones, and nothing failed.
+//
+// --no-check-links is for a generation that publishes nothing (a probe, or a build of the router's static
+// rules), and it is refused unless the caller has already declared its output throwaway with
+// --allow-dropped-fields. So a generation that could be served cannot skip the check by forgetting a
+// flag; it has to say, in two places, that nobody will ever read what it writes.
+const NO_CHECK_LINKS = process.argv.includes('--no-check-links');
+if (NO_CHECK_LINKS && !process.argv.includes('--allow-dropped-fields')) {
+  console.error('FAIL: --no-check-links is only for a generation that publishes nothing, and that caller must say so with --allow-dropped-fields. This generation could be served, so it has to read and hash every row it names.');
+  process.exit(2);
+}
+const CHECK_LINKS = !NO_CHECK_LINKS;
+console.log(`link check: ${CHECK_LINKS ? 'on - every row that names a file is fetched and the bytes hashed' : 'OFF - this generation publishes nothing (--no-check-links with --allow-dropped-fields)'}`);
 const ASSETS_OUT = arg('assets', null) ? resolve(String(arg('assets', null))) : null;
 // Whether this run writes a tree somebody will serve, and which of the two trees it is. The answer
 // decides one thing below: whether a missing /latest family is a warning or a refusal. On the page a

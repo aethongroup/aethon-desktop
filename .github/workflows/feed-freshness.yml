@@ -76,9 +76,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # --allow-dropped-fields because this generation is a probe, never a publish: it exists to
         # answer "is the live feed behind", and the answer is thrown away. The publisher writes the
-        # feed that anyone reads. Do not add --check-links here: this runs 96 times a day and the
-        # check hashes about 2 GB a run.
-        run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields
+        # feed that anyone reads. --no-check-links is the second half of saying that: this runs 96 times
+        # a day and the check hashes about 2 GB a run. The check is the generator's default now, so a
+        # generation that skips it has to say out loud that nobody will read what it writes.
+        run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields --no-check-links
 
       - name: Is the live feed behind the release feed?
         id: behind

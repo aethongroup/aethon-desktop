@@ -156,8 +156,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # The decide probe: it answers "is the live feed behind" and the deploy job below regenerates with
-        # --check-links before anything is uploaded, so this generation is never the one published.
-        run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields
+        # the check before anything is uploaded, so this generation is never the one published. That is why
+        # it opts out by name (--no-check-links, which the generator refuses without --allow-dropped-fields).
+        run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --allow-dropped-fields --no-check-links
 
       - name: Is the live feed behind this one?
         id: cmp
@@ -304,6 +305,29 @@ jobs:
           RAW=$(grep -c 'https://github\.com/[^"]*releases/download/' downloads/index.html || true)
           echo "raw github download links on the page: $RAW"
           test "$RAW" -eq 0 || { echo "FAIL: $RAW download link(s) still name github.com"; exit 1; }
+
+      - name: Every row that names a file carries the check that read it
+        # The generation above runs the link check, and a flag is a habit: this reads the artifact that is
+        # about to be uploaded and refuses it when a row states a sha256 that no fetch confirmed. On
+        # 2026-12-10 a */15 cron generated without the check and deployed 63 unchecked rows over the
+        # checked ones; the check is the generator's default now, and this is the second barrier, on the
+        # bytes rather than on the arguments. A row the generator quarantined carries `stale` and is
+        # allowed to keep its last verified value - the run already fails naming it.
+        run: |
+          set -euo pipefail
+          rows='[.products // {} | to_entries[] | .value.platforms // {} | to_entries[] | .value | select(.sha256 != null)]'
+          total=$(jq "$rows | length" downloads/versions.json)
+          checked=$(jq "$rows | map(select(.checkedAt != null and .checkedSha256 != null)) | length" downloads/versions.json)
+          unchecked=$(jq "$rows | map(select((.checkedAt == null or .checkedSha256 == null) and .stale == null)) | length" downloads/versions.json)
+          owed=$(jq "$rows | map(select(.checkOwed != null)) | length" downloads/versions.json)
+          disagree=$(jq "$rows | map(select(.checkedSha256 != null and .checkedSha256 != .sha256)) | length" downloads/versions.json)
+          echo "rows naming a file: $total, carrying a check: $checked, unchecked: $unchecked, check owed: $owed, check disagrees with the row: $disagree"
+          test "$total" -gt 0 || { echo "FAIL: no row names a file, so this feed cannot show that anything was checked"; exit 1; }
+          test "$checked" -gt 0 || { echo "FAIL: not one row carries a link check. This generation was made without it and must not be deployed."; exit 1; }
+          test "$unchecked" -eq 0 || { echo "FAIL: $unchecked row(s) state a sha256 with no check behind them and no quarantine explaining it. The row is a claim; only a fetch confirms it."; exit 1; }
+          test "$owed" -eq 0 || { echo "FAIL: $owed row(s) carry checkOwed, so their bytes changed after the last check. Run the check before deploying them."; exit 1; }
+          test "$disagree" -eq 0 || { echo "FAIL: $disagree row(s) state a sha256 the check did not read. The claim and the confirmation disagree."; exit 1; }
+          echo "every row that names a file carries a check that read those bytes"
 
       - name: Every download link on the page and in the rules is ours
         # Two shapes of link and two different answers, decided on 2026-12-11:
