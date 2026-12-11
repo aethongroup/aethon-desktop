@@ -17,6 +17,50 @@
 # Usage: probe-site.sh <url> [attempts] [seconds-between]
 
 set -u
+# The three verdicts are the whole point of this script and none of them had a fixture: a gate that answers
+# "the site" when it was the runner sends the next reader to the wrong team. The decision is a function of the
+# three counts, so the self-test feeds it counts instead of a network - the network is not what is being
+# proved here.
+verdict() { # got_2xx got_status fails attempts codes first_ok_at
+  if [ "$1" -gt 0 ]; then
+    echo "VERDICT: $URL answered 200 from this runner on attempt $6 of $4. The failure above was this runner or the path to it, not the site being down - the site answered from the same machine inside the same minute."
+    return 0
+  fi
+  if [ "$2" -gt 0 ]; then
+    echo "VERDICT: $URL answered HTTP $5 - the site itself answered with an error. This is a site or deployment fault, not a network failure from the runner."
+    return 2
+  fi
+  echo "VERDICT: no attempt got an HTTP response at all ($3 of $4 failed at the connection). This runner could not reach the site: a network, DNS or TLS failure on the way, not the site answering with an error. If the site answers from elsewhere, the fault is in this runner's egress."
+  return 3
+}
+
+if [ "${1:-}" = "--self-test" ]; then
+  URL="https://example.invalid/x"
+  bad=0
+  ck() { # name want-rc want-text args...
+    name="$1"; want_rc="$2"; want_text="$3"; shift 3
+    out=$(verdict "$@" 2>&1); rc=$?
+    if [ "$rc" = "$want_rc" ] && printf '%s' "$out" | grep -qF "$want_text"; then
+      echo "PASS self-test: $name -> exit $want_rc"
+    else
+      bad=$((bad+1)); echo "SELF-TEST FAIL: $name -> exit $rc (wanted $want_rc): $out"
+    fi
+  }
+  ck "a later attempt answered 200" 0 "was this runner or the path to it" 1 0 2 3 "200" 2
+  ck "the site answered an error" 2 "the site itself answered with an error" 0 2 1 3 "503 502" ""
+  ck "nothing ever answered" 3 "could not reach the site" 0 0 3 3 "" ""
+  # A 200 on the first attempt out of one is the same verdict as a 200 later: the site is reachable.
+  ck "200 on the only attempt" 0 "answered 200 from this runner" 1 0 0 1 "200" 1
+  # The mistake this fixture exists for: an HTTP error must never be reported as the runner's network.
+  out=$(verdict 0 1 2 3 "500" "" 2>&1)
+  if printf '%s' "$out" | grep -qi 'runner could not reach'; then
+    bad=$((bad+1)); echo "SELF-TEST FAIL: an HTTP 500 was reported as a runner network failure"
+  fi
+  if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad case(s) did not behave"; exit 1; fi
+  echo "SELF-TEST PASS: a 200 anywhere is the runner, an HTTP error anywhere is the site, and no response at all is the runner - and an HTTP error is never reported as the runner's network"
+  exit 0
+fi
+
 URL="${1:?usage: probe-site.sh <url> [attempts] [gap-seconds]}"
 ATTEMPTS="${2:-3}"
 GAP="${3:-5}"
@@ -55,13 +99,5 @@ for i in $(seq 1 "$ATTEMPTS"); do
   [ "$i" -lt "$ATTEMPTS" ] && sleep "$GAP"
 done
 
-if [ "$got_2xx" -gt 0 ]; then
-  echo "VERDICT: $URL answered 200 from this runner on attempt $first_ok_at of $ATTEMPTS. The failure above was this runner or the path to it, not the site being down - the site answered from the same machine inside the same minute."
-  exit 0
-fi
-if [ "$got_status" -gt 0 ]; then
-  echo "VERDICT: $URL answered HTTP ${codes[*]} - the site itself answered with an error. This is a site or deployment fault, not a network failure from the runner."
-  exit 2
-fi
-echo "VERDICT: no attempt got an HTTP response at all ($fails of $ATTEMPTS failed at the connection). This runner could not reach the site: a network, DNS or TLS failure on the way, not the site answering with an error. If the site answers from elsewhere, the fault is in this runner's egress."
-exit 3
+verdict "$got_2xx" "$got_status" "$fails" "$ATTEMPTS" "${codes[*]}" "$first_ok_at"
+exit $?
