@@ -82,7 +82,25 @@ echo "--- the window's type in words"
 adb shell dumpsys window windows 2>/dev/null | grep -F "$PKG" -A40 | grep -oE 'ty=[A-Z_]+|ty=[0-9]+' | sort | uniq -c | head
 
 echo "--- the app's own log about the window"
-PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
-if [ -n "$PID" ]; then
-  adb logcat -d --pid="$PID" 2>/dev/null | grep -viE 'nativeloader|GraphicsEnvironment|CompatibilityChange' | tail -30
+# Three states, not two. A pidof that comes back empty is not "the island is not running" - it is a read
+# that told us nothing, and an empty read printed as a verdict is how a row says the app is absent when
+# the truth is that the process list was not readable. So the read is bounded and retried, what it
+# returned is printed, and when it never returns a pid the row stops as could-not-measure (3).
+_pid_read() { adb shell pidof "$PKG" 2>&1 | tr -d '\r'; }
+PID=""; PID_ERR=""
+for _try in 1 2 3 4 5; do
+  PID_ERR="$(_pid_read || true)"
+  PID="$(printf '%s' "$PID_ERR" | tr -d '[:space:]')"
+  case "$PID" in
+    ''|*[!0-9]*) PID=""; sleep 2 ;;
+    *) break ;;
+  esac
+done
+echo "pidof $PKG returned: ${PID_ERR:-<empty>}"
+if [ -z "$PID" ]; then
+  echo "COULD-NOT-MEASURE: pidof returned no pid in 5 reads over about 8 seconds, so whether the app is"
+  echo "                   running was not measured. This is not 'the island is not running': nothing here"
+  echo "                   could see the process list, and the row's verdict would be a guess."
+  exit 3
 fi
+adb logcat -d --pid="$PID" 2>&1 | grep -viE 'nativeloader|GraphicsEnvironment|CompatibilityChange' | tail -30 || true
