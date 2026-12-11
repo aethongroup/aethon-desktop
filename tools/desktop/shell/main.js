@@ -429,14 +429,21 @@ async function checkForUpdate(opts) {
   }
   if (quiet && dismissedVersion() === String(entry.version)) return;
   const url = String(entry.url || '');
+  /* The button says what it does on this platform. Windows installs the update in place and reopens
+     the app; macOS and Linux packages are not silent-installable the same way, so there the verified
+     file is opened for the person. A button that says "Update now" and then asks someone to
+     double-click an installer is the kind of half-promise this file exists to avoid. */
+  const selfInstalls = process.platform === 'win32';
   const r = await dialog.showMessageBox(win, {
     type: 'info',
-    buttons: ['Update now', 'Later'],
+    buttons: [selfInstalls ? 'Update now' : 'Open the download', 'Later'],
     defaultId: 0,
     cancelId: 1,
     noLink: true,
     message: PRODUCT + ' ' + entry.version + ' is ready. You are on ' + current + '.',
-    detail: (entry.notes ? entry.notes + '\n\n' : '') + 'Nothing changes until you press Update now. It downloads the update, checks it against the hash the feed publishes, installs it and reopens ' + PRODUCT + ' on the new version.'
+    detail: (entry.notes ? entry.notes + '\n\n' : '') + (selfInstalls
+      ? 'Nothing changes until you press Update now. It downloads the update, checks it against the hash the feed publishes, installs it and reopens ' + PRODUCT + ' on the new version.'
+      : 'Nothing changes until you press Open the download. It downloads the update, checks it against the hash the feed publishes, and opens it for you to finish - this platform cannot install in place.')
   });
   if (r.response === 0) {
     try {
