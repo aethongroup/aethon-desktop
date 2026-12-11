@@ -175,14 +175,6 @@
      "reason": "The Al-Hayat course runs on its own site. There is no separate web package.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat/web",
      "route_error": "not_available"
-    },
-    "android": {
-     "status": "not_available",
-     "code": "no_source_build",
-     "kind": "product_decision",
-     "reason": "Al-Hayat for Android is not offered any more: nothing in this repository builds or publishes it. The 2.5.0 file this page used to link was published outside every workflow, and the file that gave it a route was deleted on 2026-12-11. That release is untouched. The download comes back when a build from source exists.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/dl/alhayat/android",
-     "route_error": "no_asset"
     }
    }
   },

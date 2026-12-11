@@ -117,17 +117,11 @@ function noBuildMessage(product, os) {
 // build a macOS app" and 0.8.34 shipped both dmgs hours later, so the claim is only kept
 // here while the feed agrees with it: ?debug=1 reports stranded_retired and sets ok false
 // for any retired platform whose newest release carries a matching asset.
-var RETIRED = {
-  alhayat: {
-    android: "Nothing in this repository builds or publishes it any more. The APK this route served, "
-      + "alhayat-android-v2.5.0 (published 2026-12-10T07:41:55Z), was published outside every workflow - "
-      + "the file that was added to give it a path said so in its own header and was deleted on "
-      + "2026-12-11. The route is retired until a build from source exists; the release itself is "
-      + "untouched, so nothing is lost. The debug probe reports it as stranded_retired on purpose: the "
-      + "artifact exists and the route does not serve it, which is the honest state rather than a "
-      + "download nobody can reproduce."
-  }
-};
+// Empty on purpose as of 2026-12-11: the one retirement it held, alhayat/android, was lifted the
+// hour a build from source existed (alhayat-android-v2.6.13, signed with the key generated that day).
+// The map stays because the rule it implements does: a retirement is checked before resolution, so a
+// new release can never silently bring a retired route back to life.
+var RETIRED = {};
 
 // The retired tag families live in ./tag-families.js, not here. They were declared in this file and
 // never read by the fetch handler - only by tools/release/derive-downloads.mjs through an export shim -

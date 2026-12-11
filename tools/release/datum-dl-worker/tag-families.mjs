@@ -32,16 +32,5 @@ export const RETIRED_TAG_FAMILIES = [
   { match: /^v\d+\.\d+\.\d+$/, why: 'the AETHON-branded desktop packages before the products were named' },
   { match: /^aethon(-hub)?-v/, why: 'the AETHON hub and desktop tags from before the DATUM rename' },
   { match: /^omniverse-desktop-v/, why: 'CORTEX desktop tags from before they were renamed cortex-desktop-v' },
-  { match: /^(eon|lucid|forge|prism|ident|sentrix|nur|orion|cortex|almahdy|redline)-v\d/, why: 'bare product-v desktop tags from before the platform was part of the tag' },
-  // Pulled on 2026-12-11 at the owner's instruction, the hour the row was read rather than trusted.
-  // alhayat-android-v2.5.0 carries an APK whose package is com.datum.alhayat, versionName 2.5,
-  // versionCode 16 - a different identity from every other Al-Hayat package on the page, four minor
-  // versions behind the desktop installer printed above it, and asking for RECORD_AUDIO and
-  // FOREGROUND_SERVICE_MEDIA_PROJECTION. It was published outside every workflow, and the workflow that
-  // could have reproduced it (alhayat-android-publish.yml) was deleted the same day, so no build from
-  // source exists. A download button is a claim, and this one was false; the route is retired in
-  // worker.js, this keeps the row out of the feed, and availability-reasons.json carries the sentence
-  // a person reads instead. The release itself is untouched. The entry leaves when an Android build
-  // from the current tree exists.
-  { match: /^alhayat-android-v/, why: 'no build from source exists; the only APK under this family is com.datum.alhayat 2.5, published outside every workflow' }
+  { match: /^(eon|lucid|forge|prism|ident|sentrix|nur|orion|cortex|almahdy|redline)-v\d/, why: 'bare product-v desktop tags from before the platform was part of the tag' }
 ];
