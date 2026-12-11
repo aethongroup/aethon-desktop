@@ -1,0 +1,174 @@
+name: LUCID desktop sha proof - windows (temporary)
+# The shell ships inside the payload. This workflow checks out the app source at the sha the run names -
+# `source_sha`, which must be a commit on gate-lucid-v58-desktop - and takes the release tools from main, so
+# the gates run the same code main has. Every shell file it packages is then asserted against the payload
+# manifest, so a change to lucid-desk-src that is not in the payload is not in the app: cut a payload first,
+# then build from it.
+#
+# It used to check out the branch itself. A run then named main's sha in its record while its bytes came from
+# another branch's tip at the moment the job started, so a tag named a moment instead of a tree. The branch
+# moves; the sha does not.
+# PARAMETERISED: this file carries no payload numbers. The payload tag is an input, and every
+# hash it checks comes from lucid-payload-manifest.json inside that payload release at run time, so
+# a new payload needs no new workflow and a wrong-payload build fails instead of shipping.
+concurrency:
+  # GitHub keeps only one pending run per concurrency group, so a shared group would silently
+  # drop a queued release when a second push lands. A per-run group means nothing cancels and
+  # nothing is superseded; a cancelled release must be visible as cancelled, not as a gap.
+  group: release-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  actions: write   # to dispatch the download feed rebuild once the release is public
+  contents: write
+on:
+  workflow_dispatch:
+    inputs:
+      payload_tag:
+        description: Payload release tag to build (for example lucide-payload-v784)
+        required: true
+        type: string
+      tag:
+        description: Release tag to attach the installers to (for example lucid-desktop-v1.9.12)
+        required: true
+        type: string
+      version:
+        description: Version the release must carry; the run fails if the payload disagrees
+        required: true
+        type: string
+      source_sha:
+        description: Commit on gate-lucid-v58-desktop to build (git rev-parse that branch). The run names it, prints it, and refuses a sha that is not on the branch.
+        required: true
+        type: string
+jobs:
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+      - name: The tree is the sha this run names, and that sha is on the app branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          BRANCH=gate-lucid-v58-desktop
+          WANT="${{ inputs.source_sha }}"
+          echo "source_sha=$WANT   branch=$BRANCH"
+          if ! git cat-file -e "${WANT}^{commit}" 2>/dev/null; then
+            echo "FAIL: $WANT is not a commit in this repository, so there is no tree to build."
+            exit 1
+          fi
+          git fetch --no-tags origin "$BRANCH"
+          TIP=$(git rev-parse FETCH_HEAD)
+          if ! git merge-base --is-ancestor "$WANT" "$TIP"; then
+            echo "FAIL: $WANT is not on $BRANCH, so it is not the app tree this workflow builds."
+            echo "      $BRANCH is at $TIP"
+            echo "      Pass a sha from that branch, or move the tree you meant onto it."
+            exit 1
+          fi
+          echo "HEAD is $(git rev-parse HEAD), which is what this run names"
+          echo "tree at HEAD: $(git ls-tree --name-only HEAD | tr '\n' ' ')"
+          echo "branch tip at start: $TIP" 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The gate branch carries the app source, not the release tools. Take the tools from main so the
+      # tree-parity and verify-published gates run the same code main has, instead of failing on a
+      # module that only exists on main.
+      - name: Take the release tools from main
+        shell: bash
+        run: |
+          git fetch --depth=1 origin main
+          # Take the whole tools tree, not a list of files: a list has to be edited every time a gate is
+          # added, and when it is forgotten the step fails to find the script and reads as a failed
+          # check rather than a missing one.
+          # gate-common comes with tools: the NSIS template guard lives there, and the build refuses to
+          # proceed when it is missing (run 48729348774 stopped exactly there - "gate-common/
+          # nsis-template-guard.sh is not in the tree this run checked out"). Taking only tools is the same
+          # edited-list problem this step already fixed once: the list has to name every directory a gate
+          # is read from, and when it forgets one the build reads it as a missing check.
+          git checkout origin/main -- tools gate-common
+          ls -l tools/release/
+      # Arabic OCR is an optional Windows feature and this image does not carry it, so on run 48665627264 the
+      # screenshot step captured the screen and read nothing: "حزمة OCR العربي مش متسطبة على الجهاز ده".
+      # The runner is already elevated, so the pack is installed here, and the probe that says whether it
+      # landed is the same probe the agent reads with - Add-WindowsCapability reported success without the
+      # pack on run 48434863904, so its exit code is printed and never trusted. This step does not fail the
+      # build: whether the row could read Arabic is the row's own line, printed either way.
+      - name: Make the Arabic OCR pack available, and ask the probe that will read
+        shell: pwsh
+        run: |
+          git fetch --depth=1 origin main
+          git checkout origin/main -- lucid-desk-agent-src
+          $probe = 'lucid-desk-agent-src/ps/ocr-install.ps1'
+          # Windows PowerShell 5.1, not pwsh. The probe reads the OCR engine through the WinRT type
+          # [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime], and PowerShell 7
+          # has no WinRT projection for it: on run 48667566933 the probe answered
+          # "Unable to find type [...OcrEngine...]" both before AND after Add-WindowsCapability exited 0, so
+          # the row could not say whether the pack was there. A probe that cannot load its own engine is a
+          # probe that cannot look, and it must not be mistaken for a machine without the pack.
+          # The probe's own words, kept as words. On run 48674384386 the script did not parse, printed
+          # nothing on stdout and put its errors on stderr; piping straight into ConvertFrom-Json turned
+          # that silence into $null, and $null.ok reads as "no engine", which is a verdict about the
+          # machine that nothing measured. So the raw output and the exit code are captured first and
+          # only then parsed, and an empty answer stays empty instead of becoming false.
+          $beforeRaw = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $probe -Check 2>&1 | Out-String).Trim()
+          $beforeCode = $LASTEXITCODE
+          $before = $null
+          if ($beforeRaw) { try { $before = $beforeRaw | ConvertFrom-Json } catch { $before = $null } }
+          Write-Host "ocr probe before (exit $beforeCode): $beforeRaw"
+          if (-not $before.ok) {
+            $cap = 'Language.OCR~~~ar-SA~0.0.1.0'
+            Write-Host "installing $cap"
+            Add-WindowsCapability -Online -Name $cap
+            Write-Host "Add-WindowsCapability exit: $LASTEXITCODE (printed, not trusted)"
+          }
+          $afterRaw = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $probe -Check 2>&1 | Out-String).Trim()
+          $afterCode = $LASTEXITCODE
+          $after = $null
+          if ($afterRaw) { try { $after = $afterRaw | ConvertFrom-Json } catch { $after = $null } }
+          Write-Host "ocr probe after (exit $afterCode): $afterRaw"
+          # The row needs to know whether this machine could read at all, so it can say NOT MEASURED rather
+          # than green or red about a thing it could not look at.
+          # Three answers, and a row may only ever print the one it actually got. A NOT MEASURED line
+          # states what was observed and stops: it does not reach for a cause, because an invented cause
+          # is the same defect as a false pass - it fills the gap with a story instead of a measurement.
+          # Run 48674384386 is the reason this exists: an empty probe became "the runner has no Windows
+          # Update source", while the capability install had in fact run 9m43s and returned exit 1.
+          if ($after -and $after.ok) {
+            "OCR_PACK=present" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            Write-Host "OCR_PACK: the engine answered for ar-SA after the install (engine_lang $($after.engine_lang))"
+          }
+          elseif (-not $afterRaw) {
+            "OCR_PACK=unread" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            Write-Host "NOT MEASURED: the probe produced no output (exit $afterCode), so nothing about the Arabic OCR pack was read here. No cause is named, because nothing measured one."
+          }
+          else {
+            "OCR_PACK=absent" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            Write-Host "NOT MEASURED: the probe answered reason=$($after.reason) ps_version=$($after.ps_version) ps_edition=$($after.ps_edition) error=$($after.error), so no screen text could be read here"
+          }
+      - name: Build, read the real UI, and stop before the upload (proof run)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PLAT: win
+          PAYLOAD_TAG: ${{ inputs.payload_tag }}
+          VERSION: ${{ inputs.version }}
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -o pipefail
+          # The one upload line is neutered here and nowhere else, so the build and every hash assertion
+          # run and nothing is published. The real workflow still uploads.
+          sed 's|^gh release upload .*|echo "PROOF: upload skipped: &"|' tools/release/build-lucid-desktop-win.sh > /tmp/build-proof.sh
+          echo "upload lines neutered: $(grep -c 'PROOF: upload skipped' /tmp/build-proof.sh)"
+          bash /tmp/build-proof.sh 2>&1 | tee /tmp/win-build.log
+      - name: Nothing was published by this run
+        shell: bash
+        run: |
+          echo "PROOF: HEAD=$(git rev-parse HEAD) GITHUB_SHA=$GITHUB_SHA"
+          gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} --json assets -q '.assets[].name' | tr '\n' ' ' || true
+          echo
+          echo "PROOF: the assets above are what the release carried before this run; this run added none"

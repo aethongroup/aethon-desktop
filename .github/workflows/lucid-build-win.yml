@@ -1,7 +1,13 @@
 name: LUCID desktop build and publish - windows
-# The shell ships inside the payload. This workflow checks out main and then asserts every shell file it
-# packages against the payload manifest, so a change to lucid-desk-src that is on main and not in the
-# payload is not in the app - cut a payload first, then build from it.
+# The shell ships inside the payload. This workflow checks out the app source at the sha the run names -
+# `source_sha`, which must be a commit on gate-lucid-v58-desktop - and takes the release tools from main, so
+# the gates run the same code main has. Every shell file it packages is then asserted against the payload
+# manifest, so a change to lucid-desk-src that is not in the payload is not in the app: cut a payload first,
+# then build from it.
+#
+# It used to check out the branch itself. A run then named main's sha in its record while its bytes came from
+# another branch's tip at the moment the job started, so a tag named a moment instead of a tree. The branch
+# moves; the sha does not.
 # PARAMETERISED: this file carries no payload numbers. The payload tag is an input, and every
 # hash it checks comes from lucid-payload-manifest.json inside that payload release at run time, so
 # a new payload needs no new workflow and a wrong-payload build fails instead of shipping.
@@ -30,6 +36,10 @@ on:
         description: Version the release must carry; the run fails if the payload disagrees
         required: true
         type: string
+      source_sha:
+        description: Commit on gate-lucid-v58-desktop to build (git rev-parse that branch). The run names it, prints it, and refuses a sha that is not on the branch.
+        required: true
+        type: string
 jobs:
   win:
     runs-on: windows-latest
@@ -37,7 +47,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: gate-lucid-v58-desktop
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+      - name: The tree is the sha this run names, and that sha is on the app branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          BRANCH=gate-lucid-v58-desktop
+          WANT="${{ inputs.source_sha }}"
+          echo "source_sha=$WANT   branch=$BRANCH"
+          if ! git cat-file -e "${WANT}^{commit}" 2>/dev/null; then
+            echo "FAIL: $WANT is not a commit in this repository, so there is no tree to build."
+            exit 1
+          fi
+          git fetch --no-tags origin "$BRANCH"
+          TIP=$(git rev-parse FETCH_HEAD)
+          if ! git merge-base --is-ancestor "$WANT" "$TIP"; then
+            echo "FAIL: $WANT is not on $BRANCH, so it is not the app tree this workflow builds."
+            echo "      $BRANCH is at $TIP"
+            echo "      Pass a sha from that branch, or move the tree you meant onto it."
+            exit 1
+          fi
+          echo "HEAD is $(git rev-parse HEAD), which is what this run names"
+          echo "tree at HEAD: $(git ls-tree --name-only HEAD | tr '\n' ' ')"
+          echo "branch tip at start: $TIP" 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
