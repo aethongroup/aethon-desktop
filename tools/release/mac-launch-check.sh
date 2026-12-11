@@ -28,6 +28,7 @@ fi
 echo "runner arch: $RUNARCH; will try, native first: $ORDER"
 
 opened=""
+PROBE_FAILED=0
 for BUNDLE in $ORDER; do
   if [ ! -d "$BUNDLE" ]; then echo "LAUNCH RESULT $BUNDLE: no bundle at that path"; continue; fi
   # Look at the bundle before launching it. A native bundle whose Electron Framework is missing, whose
@@ -66,8 +67,24 @@ for BUNDLE in $ORDER; do
   _probe_pid=$!
   _probe_rc=124
   for i in $(seq 1 20); do kill -0 "$_probe_pid" 2>/dev/null || { wait "$_probe_pid"; _probe_rc=$?; break; }; sleep 1; done
-  if kill -0 "$_probe_pid" 2>/dev/null; then kill -9 "$_probe_pid" 2>/dev/null; echo "  (still alive after 20s: silent, not dead)"; fi
+  if kill -0 "$_probe_pid" 2>/dev/null; then kill -9 "$_probe_pid" 2>/dev/null; fi
   _probe_out=$(cat "$_probe_log" 2>/dev/null)
+  # Three outcomes, and the probe is not allowed to confuse them. 124 is alive and silent. Anything the
+  # app itself returned is dead, and it carries its code. 126 and 127 mean the SHELL could not run the
+  # thing - which is exactly what run 48682233172 reported as "exit=127", because macOS has no GNU
+  # timeout - and in that case the probe failed itself rather than reporting on the app.
+  case "$_probe_rc" in
+    124) echo "  OUTCOME: alive and silent for 20s (no window, no port)";;
+    126|127)
+      echo "  OUTCOME: THE PROBE DID NOT RUN - the shell returned $_probe_rc, so the app was never asked. This is not a verdict on the app."
+      printf '%s\n' "$_probe_out" | head -5
+      PROBE_FAILED=1;;
+    *)
+      echo "  OUTCOME: the app exited by itself with code $_probe_rc after $(wc -c < "$_probe_log" | tr -d ' ') bytes of output"
+      printf '%s\n' "$_probe_out" | tail -10;;
+  esac
+  _crash=$(ls -t "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i lucid | head -1)
+  echo "  crash report: ${_crash:-none naming LUCID}"
   echo "FOREGROUND PROBE $BUNDLE: exit=$_probe_rc, $(printf '%s' "$_probe_out" | wc -c | tr -d ' ') bytes of output"
   printf '%s\n' "$_probe_out" | head -20
   # A lock left behind by a previous attempt is one way an app exits instantly and silently: main.js
@@ -95,6 +112,10 @@ done
 if [ -n "$opened" ]; then
   echo "MAC LAUNCH PASS ($opened)"
   exit 0
+fi
+if [ "${PROBE_FAILED:-0}" = 1 ]; then
+  echo "MAC LAUNCH NOT MEASURED: the foreground probe could not run the app, so nothing about the app was measured. This is the harness."
+  exit 3
 fi
 echo "MAC LAUNCH FAIL: neither bundle opened a debuggable window"
 # The evidence goes with the verdict, from here rather than from the workflow: a caller that forgets
