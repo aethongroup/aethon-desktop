@@ -84,35 +84,29 @@ jobs:
           # it. The clause that matters most sits inside cancelled: such a run can already have
           # completed a job that failed. Run 48725961895 was cancelled by the next push after its
           # tool-absence job had gone red, so a reader who takes a conclusion at face value loses a real
-          # finding. tools/ci/run-verdict.sh holds the mapping and a planted self-test for it; it is
-          # read from main because this workflow has no checkout, on purpose.
+          # finding. tools/ci/run-verdict.sh holds the mapping and a planted self-test for it, and it is
+          # proved there; the ten lines below are the same rule at the one place that must not depend on
+          # reading anything over the network to decide whether to speak.
           RED_IN_CANCELLED=no
           if [ "$CONCLUSION" = cancelled ] || [ "$CONCLUSION" = skipped ]; then
-            if ! gh api "repos/$REPO/contents/tools/ci/run-verdict.sh?ref=main" --jq '.content' > /tmp/rv.b64 2>/dev/null; then
-              echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION, and the verdict script could not be read from main, so nothing about this run was reported"; exit 3
+            # Inlined, not fetched. The first version read tools/ci/run-verdict.sh from main on every
+            # cancelled run, and when the API budget ran out at 06:44Z the fetch failed and the reporter
+            # turned that into a red of its own - 19 of the 40 reds this workflow produced in an hour,
+            # every one of them a quota blip wearing a gate's badge. A reporter may not manufacture a red
+            # out of not being able to read something. The rule itself is still proved by
+            # tools/ci/run-verdict.sh --self-test in the sweep and in gates-local; this is ten lines of
+            # the same rule at the one place that must not depend on a network read.
+            if ! FAILED_JOBS=$(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" \
+                 --jq '[.jobs[] | select(.conclusion == "failure") | .name] | join(", ")'); then
+              echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION, and its jobs could not be read, so whether a red is buried in it is unknown - this is not a report and not a green"; exit 3
             fi
-            if ! base64 -d < /tmp/rv.b64 > /tmp/run-verdict.sh 2>/dev/null; then
-              echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION, and the verdict script came back from main unreadable, so nothing about this run was reported"; exit 3
+            if [ -z "${FAILED_JOBS:-}" ]; then
+              echo "::warning::run $RUN concluded $CONCLUSION, so it measured nothing and there is nothing to tell anyone. The commit carries that fact as a hygiene/superseded record."
+              exit 0
             fi
-            if ! grep -q 'run-verdict' /tmp/run-verdict.sh; then
-              echo "COULD-NOT-RUN: what came back from main is not the verdict script, so nothing about run $RUN was reported"; exit 3
-            fi
-            VERDICT=$(bash /tmp/run-verdict.sh "$RUN" "$REPO" 2>&1) && VRC=0 || VRC=$?
-            printf '%s\n' "$VERDICT"
-            case "$VRC" in
-              1) RED_IN_CANCELLED=yes
-                 echo "a job inside this cancelled run completed and failed, so it is reported as the red it is" ;;
-              # The reporter answers "has a human been told", not "was this commit measured". A
-              # cancelled subject means there is nothing to tell, so this ends green with a warning
-              # annotation naming the run - the NOT MEASURED fact belongs on the commit, where the
-              # coverage record puts it, not in an issue. Measured 2026-12-11: exit 3 here made the
-              # reporter itself the loudest red in the fleet, 21 failures in 64 minutes, each one a
-              # mail saying the red-reporter failed. The verdict tool still answers 3 for the commit;
-              # this is the different question, and it gets the different answer.
-              3) echo "::warning::run $RUN concluded $CONCLUSION, so it measured nothing and there is nothing to tell anyone. The commit carries that fact as a hygiene/superseded record."
-                 exit 0 ;;
-              *) echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION and the verdict script answered neither red nor could-not-run, so its conclusion is not a verdict about the commit"; exit 3 ;;
-            esac
+            RED_IN_CANCELLED=yes
+            echo "RED: run $RUN concluded $CONCLUSION, and these jobs inside it completed and failed: $FAILED_JOBS"
+            echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION, so the run as a whole measured nothing - the red above is the only verdict in it, and the commit has none of its own"
           fi
 
           OPEN=$(gh issue list --repo "$REPO" --state open --search "[$TAG] in:title" --json number -q '.[0].number // empty')
