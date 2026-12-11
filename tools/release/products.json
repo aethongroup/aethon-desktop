@@ -379,6 +379,8 @@
     ]
    },
    "min_files": 16,
+   "_note_emit_pack_scripts": "False because FORGE's page never loads a pack script: it fetches i18n/<code>.json, the Android shell serves that over appassets.androidplatform.net and the desktop shell intercepts /i18n/ from disk, so no file:// origin needs the generated .js form. Emitting it anyway put a second copy of all 98 packs in every payload - 3,615,776 bytes of .js against 3,614,011 of .json - and the APK grew from 1,984,205 to 4,625,045 bytes the day it started building from the payload. Measured on forge-payload-v1.0.28 on 11 Dec. A product whose page loads the .js form leaves this absent, which is the default and today's behaviour.",
+   "emit_pack_scripts": false,
    "dir": "forge-payload-src/app"
   },
   "desktop": {
