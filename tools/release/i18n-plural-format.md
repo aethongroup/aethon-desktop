@@ -12,6 +12,22 @@ tree: LUCID cs-CZ carries `{n} chatů` for `{n} chats`, which is the genitive pl
 "3 chatů" are both wrong; ar-EG carries `{n} محادثة`, singular, wrong for 3 to 10. German `{n} Chats` and
 Japanese `{n} 件のチャット` are right as they stand, because those languages and that noun take one form.
 
+## First caution: count the family the reader actually reads
+
+A form is only worth counting in the key family the running code asks for. ORION's counted-noun selector is
+`cph(n, fam)`, and it reads `plf_<family>_<category>`, falling back to `plf_<family>_other` then
+`plf_<family>_one`. Exactly one pack supplies that family: `ar.json`, 98 keys over 14 families and 7 bands.
+The other 96 packs carry `pl_cores_*`, `pl_f_items_*`, `pl_n_chars_*` and `pl_ws_windows_*`, a different
+prefix the page never asks for.
+
+A measurement taken over that other prefix reads 168 cells and is wrong in the way that matters most: filling
+it would move the debt numbers without changing a rendered string. Measured over `plf_`, which is what a
+reader sees, the same rule gives 2,954 cells across 96 of 97 locales, plus 70 paired-dual `two_p` cells. Only
+155 of those cells could be supplied by reusing a value that already exists under the old prefix.
+
+So before counting forms, read the selector. A count over a key family nothing reads is a count that agrees
+with itself.
+
 ## The format
 
 Packs stay flat maps of one key to one string. A count string keeps its existing key, and the key's value is
