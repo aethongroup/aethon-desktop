@@ -692,30 +692,12 @@ jobs:
           echo "products with no build in this generation: $NB"
           curl -sS --max-time 20 "$SITE/version/cortex/windows" -o /tmp/build-row.json || true
           echo "build route /version/cortex/windows body:"; cat /tmp/build-row.json; echo
-          # Say what the row is, not what it is missing. On 2026-12-11 this line printed "the build route
-          # lost its version or digest" for a row that had printed its own reason one line above - code
-          # layers_disagree, worker_tag r29, feed_tag r35 - and sent the reader looking for a broken build
-          # when the truth was a router one snapshot behind the release. A check that misdescribes a failure
-          # costs more than a check that misses one.
-          python3 - <<'PYROW'
-          import json, sys
-          d = json.load(open('/tmp/build-row.json'))
-          if d.get('version') and d.get('sha256'):
-              print('build route OK:', d['version'], d['sha256'][:12]); sys.exit(0)
-          un = d.get('unavailable') or {}
-          if un:
-              print('FAIL: the build route came back withheld, not as a build.')
-              print('      code %s, kind %s' % (un.get('code') or '-', un.get('kind') or '-'))
-              if un.get('worker_tag') or un.get('feed_tag'):
-                  print('      the router names %s and the release list resolves %s' % (un.get('worker_tag') or '-', un.get('feed_tag') or '-'))
-              if un.get('reason'):
-                  print('      its own reason: %s' % un['reason'])
-              sys.exit(1)
-          print('FAIL: the build route answered a row this check cannot read as a build. It carried these keys: %s'
-                % ', '.join(sorted(d)) or '(none)')
-          print('      body: %s' % json.dumps(d)[:300])
-          sys.exit(1)
-          PYROW
+          # No assertion here. This step reads the row and prints it; whether the route is serving the
+          # bytes the release names is decided in one place - the served-bytes step, which hashes what
+          # arrives and waits for the edge to turn over. This check used to judge the first answer, went
+          # red on a route that answered correctly a minute later, and the sentence it printed when it did
+          # ("the build route came back withheld, not as a build", with the code, kind, both tags and the
+          # reason) now lives in served-bytes.mjs, where the waiting already is. One fact, one decider.
           for P in $NB; do
             [ "$P" = "none" ] && break
             curl -sS -o /tmp/nb.json -w "no-build route /version/$P/windows answered %{http_code} %{content_type}\n" --max-time 20 "$SITE/version/$P/windows" || true

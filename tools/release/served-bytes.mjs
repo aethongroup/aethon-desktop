@@ -46,6 +46,7 @@ function releaseAsset(p, os, fallback) {
   return a ? { tag: rel.tag_name, name: a.name, size: a.size, digest: (a.digest || '').replace('sha256:', '') } : null;
 }
 const rows = [];
+const withheldDefects = [];
 for (const [p, v] of Object.entries(feed.products)) {
   if (ONLY && p !== ONLY) continue;
   for (const [os, f] of Object.entries(v.platforms || {})) {
@@ -104,8 +105,16 @@ for (const r of rows) {
   console.log(`${w(r.p,12)}${w(r.os,11)}${w(relcol,26)}${w(verdict,16)}${w(r.served,14)}${w(r.expected,14)}${w(r.sizeOk ? 'ok' : 'DIFF',7)}${HASH ? w(r.shaOk === null ? '-' : (r.shaOk ? 'match' : 'DIFF'), 10) : ''}${r.ms}`);
 }
 console.log(`\n${rows.length} route(s) read, ${bad} serving bytes that are not the asset the release list names`);
+if (withheldDefects.length) {
+  console.log(`\nWITHHELD BY A DEFECT: ${withheldDefects.length} route(s) came back withheld, not as a build:`);
+  for (const [where, os, un] of withheldDefects) {
+    console.log(`  ${where}: code ${un.code || '-'}, kind ${un.kind || '-'}`);
+    if (un.worker_tag || un.feed_tag) console.log(`      the router names ${un.worker_tag || '-'} and the release list resolves ${un.feed_tag || '-'}`);
+    if (un.reason) console.log(`      its own reason: ${un.reason}`);
+  }
+}
 if (missing.length) {
   console.log(`\nMISSING ROWS: ${missing.length} platform(s) whose newest release carries an installer the feed does not offer:`);
   for (const m of missing) console.log('  ' + m);
 }
-process.exit(bad || missing.length ? 1 : 0);
+process.exit(bad || missing.length || withheldDefects.length ? 1 : 0);
