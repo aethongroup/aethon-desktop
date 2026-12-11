@@ -924,6 +924,15 @@ const doorHref = (row) => (row ? doorFromUrl(row.url) : '');
 function resolveOne(product, os) {
   const p = PRODUCTS[product];
   if (!p) return { ok: false, why: 'unknown_product' };
+  // A route the router has retired is not a download, and the feed must not offer one for it. Until
+  // 2026-12-11 the router refused a retired route at the door while the feed went on publishing a row
+  // for it, so the page carried a button that answered 404 - or, worse, a button that still worked
+  // because the artifact existed: alhayat/android offered com.datum.alhayat 2.5 under the DATUM page
+  // for hours after the workflow that could reproduce it was deleted. The retirement lives in the
+  // router's own map, so reading it here is what makes the feed and the route agree by construction
+  // instead of by two people remembering the same thing.
+  const retiredWhy = (R.RETIRED[product] || {})[os];
+  if (retiredWhy) return { ok: false, why: 'retired', message: retiredWhy };
   const prefixes = R.prefixesFor(p, os);
   if (!prefixes) return { ok: false, why: 'no_build', message: `${LABEL[product] || product} does not build for ${OS_LABEL[os] || os}.` };
   const rels = feeds[p.repo || REPO_DEFAULT];
@@ -1272,7 +1281,13 @@ function productSection(product) {
   if (!any && PRODUCTS[product].hidden) return '';
   const items = rows.map(([os, r]) => {
     if (!r.ok) {
-      return `<li class="none"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="why">no build published</span></li>`;
+      // A cell with a recorded reason says the reason. "no build published" is true of every gap and
+      // tells a person nothing about this one: on 2026-12-11 the Al-Hayat Android cell read "no build
+      // published" while the thing it used to offer was a package with a different identity asking for
+      // a microphone, and the sentence that explained it was already written in the feed.
+      const why = (AVAILABILITY[product] || {})[os];
+      const line = (why && String(why.reason || '').trim()) || 'no build published';
+      return `<li class="none"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="why">${esc(line)}</span></li>`;
     }
     const meta = [r.size ? bytes(r.size) : '', day(r.published)].filter(Boolean).join(' · ');
     // A web build is tagged by build number (lucid-web-v816), and its version field is either the
