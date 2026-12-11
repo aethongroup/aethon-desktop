@@ -136,6 +136,11 @@ echo "--- closed case: launched with no extra"
 launch "" || fail "the app never reported its layout in the closed case"
 PID=$(pid_of)
 test -n "$PID" || fail "the app is not running after a plain launch"
+# What the closed case is looking at, printed whether it passes or fails: the package's debuggable
+# flag, the pid it forwarded to, and the launch line it used. On run 48900511648 the endpoint answered
+# on a plain launch and the APK is not debuggable (its manifest carries no debuggable attribute at
+# all), so the next run has to say why rather than leaving the question to a guess.
+note "closed case: pid ${PID:-none}; $(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -iE 'flags=\[|DEBUGGABLE' | sed 's/^ *//' || true)"
 # The socket's NAME is not the signal. Chromium creates webview_devtools_remote_<pid> at WebView start
 # whatever the debugging flag says; what the flag decides is whether the endpoint behind it answers.
 # The first version of this check grepped /proc/net/unix and reported "the gate is open in a release
@@ -266,12 +271,21 @@ else
   adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' | grep "pkg=$PKG" | head -3 | sed 's/^/    /' >&2
   fail "a notification of $PKG is in the shade while the app is backgrounded"
 fi
-SVCS=$(adb shell dumpsys activity services "$PKG" 2>/dev/null | tr -d '\r' | grep -c "ServiceRecord.*$PKG" || true)
-if [ "${SVCS:-0}" -eq 0 ]; then
-  echo "PASS: no service of $PKG is registered while it is backgrounded"
+# Not "does any ServiceRecord name this package": every WebView app carries Chromium's sandboxed
+# process service, and on run 48900511648 this row went red on exactly that - the same false red the
+# Nur gate had, made again here because the lesson was written in one file and not the other. Library
+# services are named and exempted; a service of the app's own is the finding.
+SVCS_ALL=$(adb shell dumpsys activity services "$PKG" 2>/dev/null | tr -d '\r' | grep "ServiceRecord.*$PKG" || true)
+SVCS_OURS=$(printf '%s\n' "$SVCS_ALL" | grep -vE 'org\.chromium|androidx\.' || true)
+SVCS_LIB=$(printf '%s\n' "$SVCS_ALL" | grep -E 'org\.chromium|androidx\.' || true)
+if [ -n "$SVCS_LIB" ]; then
+  note "the WebView's own services are present and are not ours: $(printf '%s\n' "$SVCS_LIB" | grep -c . ) record(s)"
+fi
+if [ -z "$SVCS_OURS" ]; then
+  echo "PASS: no service of $PKG's own is registered while it is backgrounded"
 else
-  adb shell dumpsys activity services "$PKG" 2>/dev/null | tr -d '\r' | grep "ServiceRecord.*$PKG" | head -3 | sed 's/^/    /' >&2
-  fail "a service of $PKG is registered while the app is backgrounded - the background path is back"
+  printf '%s\n' "$SVCS_OURS" | head -3 | sed 's/^/    /' >&2
+  fail "a service of $PKG's own is registered while the app is backgrounded - the background path is back"
 fi
 adb exec-out screencap -p > ev/background.png 2>/dev/null
 note "background frame: $(stat -c%s ev/background.png 2>/dev/null || echo 0) bytes"
