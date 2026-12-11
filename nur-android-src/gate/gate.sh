@@ -1327,10 +1327,19 @@ if [ -n "$LANG_READER" ]; then
     # Every count that feeds a comparison is required to exist. A missing one is not a zero and not a
     # ninety-nine: it is a read that failed, and comparing against a substitute would let a switch that
     # never happened pass as one that did.
+    # The row measures the chrome, not every Arabic node (owner's decision, 11 Dec). A Quran page in
+    # English mode still holds Arabic verses and Arabic verse labels, because that is the content; the
+    # ratio this used to demand - Arabic below a third of where it started - encoded the assumption
+    # that everything Arabic on screen is interface, and on this app that is false. It read "the switch
+    # did not change the page" on a build where the chrome had turned English (Latin 2 to 413).
+    # What must hold now is sharper: every string the app itself wrote is in the target language and
+    # none of them carries an Arabic character. Content is exempt and the row's name says so.
+    CHROME=$(python3 nur-android-src/gate/chrome-language.py --pkg "$PKG" --lang en 2>&1); CHRC=$?
+    printf '%s\n' "$CHROME" | sed 's/^/    /'
     if [ -z "$AR0" ] || [ -z "$LA0" ] || [ -z "$AR1" ] || [ -z "$LA1" ]; then
       echo "NOT MEASURED: the text counts could not all be read from the dumps (before: ${A0:-unread}; after: ${A1:-unread}), so the switch was not judged"
-    elif [ "$AR1" -lt "$((AR0 / 3))" ] && [ "$LA1" -gt "$((LA0 + 4))" ]; then
-      echo "PASS: the switch turned the page English - Arabic text nodes ${AR0} to ${AR1}, Latin ${LA0} to ${LA1}"
+    elif [ "$CHRC" -eq 0 ]; then
+      echo "PASS: the chrome is English, with no Arabic left in it - text nodes Arabic ${AR0} to ${AR1}, Latin ${LA0} to ${LA1}; the Arabic that remains is content, which this row exempts"
       adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
       adb shell am start -n "$ACT" >/dev/null 2>&1 || true
       sleep 8
@@ -1357,9 +1366,11 @@ if [ -n "$LANG_READER" ]; then
       else
         echo "    NOT MEASURED: after the second tap the page shows ${AR3} Arabic text nodes, so the way back was not reached"
       fi
+    elif [ "$CHRC" -eq 1 ]; then
+      fail "the language switch left chrome strings in Arabic (content exempt; these are strings the app wrote)"
     else
-      echo "FAIL: the switch did not change the page (Arabic ${AR0:-?} to ${AR1:-?}, Latin ${LA0:-?} to ${LA1:-?})"
-      fail "the language switch does not change the page"
+      echo "NOT MEASURED: the chrome could not be read after the switch (chrome-language exit $CHRC), so whether any chrome string is still Arabic was not judged"
+      NM=1
     fi
   fi
 fi
