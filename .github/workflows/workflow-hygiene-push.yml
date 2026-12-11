@@ -85,6 +85,7 @@ jobs:
         run: python3 tools/ci/lint-fixture-coverage.py
 
   report-red:
+    name: Publish a red receipt (files an issue)
     # The receipt for this run, filed by this run.
     #
     # This used to be a separate workflow watching `workflow_run: completed`, so every gate run spawned a
@@ -107,6 +108,7 @@ jobs:
       issues: write
 
   report-cancelled:
+    name: Publish a cancelled receipt (files an issue)
     # The same receipt for a run that was cancelled rather than failed. The conclusion is a literal here
     # because a job's `with:` block cannot see the `job` context; two callers with two literals is how the
     # distinction survives. This job only ever runs on a cancel, and the reporter's own cancelled branch
