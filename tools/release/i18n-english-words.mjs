@@ -25,8 +25,36 @@ import { englishWordRx } from './i18n-english-words-common.mjs';
 const args = process.argv.slice(2);
 const flag = (k) => args.includes('--' + k);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
+/* Options that take a value, so the parser can tell a value from a directory someone typed. */
+const VALUE_OPTS = new Set(['--web', '--dir', '--baseline', '--max-report']);
+/* A positional directory used to be ignored in silence: `node i18n-english-words.mjs eon-android-src/www/i18n`
+ * read lucid-web/i18n, printed "read 104 of 104 pack file(s) in lucid-web/i18n" and PASSed, so a lane running
+ * it per tree got a green for LUCID while believing it had measured EON. A false green, and the worse
+ * direction. A positional directory is honoured now, two of them is a refusal, and so is a positional
+ * alongside --dir, because guessing which one was meant is how the wrong tree gets measured quietly. */
+function resolveDir(argv, web) {
+  const positional = [];
+  let dirOpt = null, webOpt = null;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (VALUE_OPTS.has(a)) {
+      const v = argv[i + 1];
+      if (a === '--dir') dirOpt = v;
+      if (a === '--web') webOpt = v;
+      i++;
+      continue;
+    }
+    if (a.startsWith('--')) continue;
+    positional.push(a);
+  }
+  if (positional.length > 1) return { error: 'REFUSING: ' + positional.length + ' directories on the command line (' + positional.join(', ') + '). Name one.' };
+  if (positional.length && dirOpt) return { error: 'REFUSING: both --dir and a positional directory were given (' + positional[0] + '). Name one.' };
+  return { dir: positional[0] || dirOpt || join(webOpt || web, 'i18n') };
+}
 const WEB = opt('web', 'lucid-web');
-const DIR = opt('dir', join(WEB, 'i18n'));
+const RESOLVED = resolveDir(args, WEB);
+if (RESOLVED.error) { console.error(RESOLVED.error); process.exit(2); }
+const DIR = RESOLVED.dir;
 /* One baseline per pack directory, named after it, so a product's known strings cannot hide another
    product's new ones. The LUCID baseline keeps its historical path when no --dir is given. */
 const BASELINE = opt('baseline', DIR === join(WEB, 'i18n')
@@ -193,6 +221,23 @@ if (flag('selftest')) {
   console.log('SELFTEST ' + (caught ? 'PASS' : 'FAIL') + ': the English sentences must be flagged and the '
     + 'Lithuanian, Albanian and Xhosa strings must not; the scan flagged ' + JSON.stringify(flagged)
     + ' (expected ' + JSON.stringify(want) + ')');
+  /* The argument parser, in the shapes that were wrong before: a bare positional is a directory, --dir is a
+     directory, a flag with a value is not a directory, and two directories or a positional beside --dir is a
+     refusal. Without the first two a per-tree run measures the default tree and reports it as that tree. */
+  const parseCases = [
+    [['eon-android-src/www/i18n'], 'eon-android-src/www/i18n'],
+    [['--dir', 'x/y'], 'x/y'],
+    [['--web', 'eon-web'], 'eon-web/i18n'],
+    [['--selftest', 'z/i18n'], 'z/i18n'],
+    [['--init-baseline', 'z/i18n'], 'z/i18n']
+  ];
+  const parseBad = parseCases.filter(([argv, want]) => resolveDir(argv, 'lucid-web').dir !== want).map(([argv]) => argv.join(' '));
+  const refusals = [['a', 'b'], ['--dir', 'x', 'y']].filter((argv) => !resolveDir(argv, 'lucid-web').error).map((argv) => argv.join(' '));
+  const parseOk = parseBad.length === 0 && refusals.length === 0;
+  console.log('SELFTEST ' + (parseOk ? 'PASS' : 'FAIL') + ': a positional directory, --dir, and a flag with a value '
+    + 'must each resolve to the directory named, and two directories or a positional beside --dir must be refused'
+    + (parseBad.length ? '; resolved wrong: ' + parseBad.join(' | ') : '')
+    + (refusals.length ? '; not refused: ' + refusals.join(' | ') : ''));
   /* The loader bug was a shape bug: a pack whose object is followed by a comment was unreadable, and an
      unreadable pack was skipped in silence. Both shapes are planted here, so the next person to touch
      loadPack() sees a red test rather than a green number. */
@@ -216,7 +261,7 @@ if (flag('selftest')) {
     + ', trailing-comment pack flagged ' + readTrailingComment
     + ', generated folder-seeds.js skipped ' + seedsSkipped);
   try { rmSync(tmp, { recursive: true, force: true }); } catch (e) {}
-  if (!caught || !shapesOk) process.exit(1);
+  if (!caught || !shapesOk || !parseOk) process.exit(1);
 }
 
 /* A clean pass and a pass that read nothing must not look the same. */

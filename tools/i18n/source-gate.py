@@ -55,6 +55,15 @@ PRODUCTS = {
 }
 
 
+def root_of(spec):
+    """The tree a product's packs live in, as a prefix to compare a push's paths against."""
+    for k in ('packs', 'source'):
+        v = spec.get(k)
+        if v:
+            return v.split('/')[0] + '/'
+    return None
+
+
 def load_pack(path, js):
     if js:
         s = open(path, encoding='utf-8').read()
@@ -198,12 +207,6 @@ def main():
     if a.only_touched:
         paths = [l.strip() for l in open(a.only_touched, encoding='utf-8') if l.strip()]
         if paths:
-            def root_of(spec):
-                for k in ('packs', 'source'):
-                    v = spec.get(k)
-                    if v:
-                        return v.split('/')[0] + '/'
-                return None
             touched = {n for n, spec in PRODUCTS.items()
                        if (root_of(spec) or '') and any(p.startswith(root_of(spec)) for p in paths)}
             if any(p.startswith('tools/i18n/') for p in paths):
