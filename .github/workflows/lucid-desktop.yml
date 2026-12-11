@@ -59,42 +59,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: The site must serve the version this cut names
-        run: |
-          set -e
-          VJ=$(curl -fsS --max-time 30 https://lucid-aethon.pages.dev/version.json) || {
-            echo "FAIL: could not read https://lucid-aethon.pages.dev/version.json, so whether the site serves ${{ inputs.version }} was not measured"
-            exit 3
-          }
-          LIVE=$(printf '%s' "$VJ" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("version",""),d.get("build",""))')
-          LV=${LIVE%% *}; LB=${LIVE##* }
-          echo "site version: $LV, build: $LB; this cut: ${{ inputs.version }}"
-          if [ -z "$LV" ]; then
-            echo "FAIL: version.json has no version field, so this was not measured: $VJ"
-            exit 3
-          fi
-          if [ "$LV" != "${{ inputs.version }}" ]; then
-            echo "FAIL: the desktop package would carry ${{ inputs.version }} while the site serves $LV (web build $LB)."
-            echo "      Publish the site first, or cut the version the site is serving."
-            exit 1
-          fi
-          echo "OK: the site serves ${{ inputs.version }} (web build $LB), so the package and the window it loads agree"
-
-      - name: The site's bytes must be the payload's bytes
+      - name: The payload must carry the version this cut names
         env:
           GH_TOKEN: ${{ github.token }}
           LUCID_PAYLOAD_TAG: ${{ inputs.payload_tag }}
         run: |
           set -e
-          echo "payload: $LUCID_PAYLOAD_TAG"
-          rc=0
-          python3 lucid-android-src/gate/fetch-live.py https://lucid-aethon.pages.dev "$RUNNER_TEMP/lucid-site" || rc=$?
-          case "$rc" in
-            0) echo "OK: every file the site serves is the payload's file, and every payload file is served" ;;
-            1) echo "FAIL: the site and the payload disagree, and the fetcher named the file above"; exit 1 ;;
-            3) echo "COULD NOT MEASURE: the fetcher could not read the site or the payload, and it says which above." ; echo "      That is not 'no differences found': nothing was compared, so this cut has no byte verdict."; exit 3 ;;
-            *) echo "FAIL: the fetcher exited $rc, which is not one of its three verdicts"; exit 1 ;;
-          esac
+          # The caller checks the payload and the version. It does NOT check the site: the site is deployed
+          # after the release is published, and a caller that required the site first would deadlock with
+          # the deploy gate, which refuses to deploy a version whose release is not published. Each gate was
+          # right on its own and together they made the order impossible - so the rule lives in one place,
+          # the deploy, which is the only place that can see the deployed bytes.
+          work="$RUNNER_TEMP/payload-check"
+          mkdir -p "$work"
+          gh release download "$LUCID_PAYLOAD_TAG" --repo "${{ github.repository }}" \
+            --pattern '*-web.tar.gz' --dir "$work" --clobber
+          TAR=$(ls "$work"/*-web.tar.gz | head -1)
+          [ -n "$TAR" ] || { echo "FAIL: $LUCID_PAYLOAD_TAG carries no web tarball, so the version was not measured"; exit 3; }
+          mkdir -p "$work/x"
+          tar xzf "$TAR" -C "$work/x"
+          PV=$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d.get("version",""))' "$work/x/version.json")
+          echo "payload $LUCID_PAYLOAD_TAG version.json says: ${PV:-<empty>}; this cut: ${{ inputs.version }}"
+          if [ -z "$PV" ]; then
+            echo "COULD NOT MEASURE: the payload's version.json has no version, so nothing was compared"; exit 3
+          fi
+          if [ "$PV" != "${{ inputs.version }}" ]; then
+            echo "FAIL: the payload carries $PV and this cut names ${{ inputs.version }}"
+            exit 1
+          fi
+          echo "OK: the payload carries ${{ inputs.version }}"
 
       - name: The fetcher's own cases must pass before its verdict counts
         run: |
