@@ -106,6 +106,16 @@ function classify(img, bg) {
   const compact = w === Infinity ? false : (markW < img.width * 0.35 && markH < img.height * 0.35 &&
     minX > img.width * 0.15 && maxX < img.width * 0.85 && minY > img.height * 0.15 && maxY < img.height * 0.85);
   if (dominant > 0.995 && !compact) return { kind: 'blank', frac, dominant };
+  // A compact centred block on the product's own background is the opening screen. A compact centred
+  // block of some OTHER colour is the opening screen drawn wrong - run 48760922632 produced exactly
+  // that: a white rectangle on a #05070f product, which the old rule passed because it only asked
+  // whether the frame was blank. The background is part of what the row asserts, not decoration.
+  if (compact) {
+    let domRGB = bg;
+    let best = -1;
+    for (const [k, v] of counts) { if (v > best) { best = v; domRGB = k.split(',').map(Number); } }
+    if (dist(domRGB, bg) > 24) return { kind: 'splash-wrong', frac, dominant, drawnOn: domRGB };
+  }
   // A splash: a small mark, and the pixels it touches are a compact block near the middle.
   const w = maxX - minX, h = maxY - minY;
   const centred = minX > img.width * 0.15 && maxX < img.width * 0.85 && minY > img.height * 0.15 && maxY < img.height * 0.85;
@@ -142,6 +152,14 @@ const firstPage = rows.findIndex((r) => r.kind === 'page');
 console.log(`first splash frame: ${firstSplash < 0 ? 'none' : files[firstSplash]}`);
 console.log(`first page frame:   ${firstPage < 0 ? 'none' : files[firstPage]}`);
 
+const wrong = rows.findIndex((r) => r.kind === 'splash-wrong');
+if (wrong >= 0) {
+  const r = rows[wrong];
+  console.error(`FAIL: the opening screen is drawn on rgb(${r.drawnOn.join(',')}) at frame ${r.f}, not on the product's rgb(${bg.join(',')}).`);
+  console.error('  A mark on the wrong background is a flash of the wrong colour, which is worse than the');
+  console.error('  blank frame the opening screen exists to cover.');
+  process.exit(1);
+}
 if (firstSplash < 0) {
   console.error('COULD-NOT-RUN: no frame in this capture looks like an opening screen, so whether one appears was not measured. Either the capture missed it or the shell did not draw it; this row cannot tell which, and it is not a pass.');
   process.exit(3);

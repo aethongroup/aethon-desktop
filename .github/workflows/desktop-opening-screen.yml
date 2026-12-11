@@ -107,7 +107,16 @@ jobs:
           kill $XPID 2>/dev/null || true
           echo "frames captured: $(ls frames/*.png 2>/dev/null | wc -l)"
           echo "--- what the app printed"
-          tail -20 /tmp/app.log || true
+          tail -40 /tmp/app.log || true
+          # Whether a page failed to load or a renderer died are different defects with different fixes,
+          # and the window cannot tell you which: the crash log and the process exit can.
+          echo "--- the app's own crash log, if it wrote one"
+          find "$HOME/.config" /tmp -maxdepth 3 -name '*main-crash.log' 2>/dev/null | while read -r f; do
+            echo "== $f"; tail -5 "$f"; done || true
+          echo "--- was a window ever mapped"
+          DISPLAY=:99 xwininfo -root -tree 2>/dev/null | head -20 || echo "NOTE: xwininfo is not on this image"
+          echo "--- the app process"
+          wait $APP 2>/dev/null; echo "app exit status $?"
           node tools/desktop/splash-frames.mjs frames --bg "$BG"; rc=$?
           echo "splash-frames exit $rc"
           exit $rc
