@@ -656,3 +656,22 @@ logic - the record now lives in `hygiene-coverage.yml`, one job, no cancel-in-pr
 concurrency group - and the record says "cancelled before any job ran, nothing measured" when that is
 what happened, because an absent record and a record of absence are different facts and only one of them
 is usable a week later.
+
+## Three gates that could never pass, in one shared file, found by a release failing
+
+11 December. In one evening the shared publish path produced three defects of the same shape, and none of
+them was found by reading the code - each was found by a real release failing:
+
+- a `#` inside a line-continued command commented out the `||` after it, so a fresh version ran a bare
+  `gh release view` under `set -e` and every leg died with exit 1 and no output (c1a117db);
+- `payload-provenance.sh` derived its release prefix with `sed 's/-v[0-9]*$//'`, which leaves a
+  commit-suffixed tag untouched, so the guard compared nothing and passed (41155581);
+- `tree-version.sh` refused a product whose entry `products.json` does not have, while its own header
+  promised that case as a SKIP, so three products could not publish at all (779b71ef).
+
+What they have in common is not a module: it is that each gate had a path it could not execute, and a path
+that cannot execute reads exactly like a path that passed. The swallowed `||` only fails on a tag that does
+not exist yet. The prefix only misbehaves on the tag shape that lane uses and no other. The refusal only
+fires on a product whose entry is missing, and every product tested so far had one. A gate is only as good
+as the fixture that puts it on its unwatched branch - which is why each fix landed with the case that
+fails against the old code, not merely a case that passes against the new one.

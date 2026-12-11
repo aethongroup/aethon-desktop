@@ -3,6 +3,24 @@
 Product defects that are not release blockers. Each one names what was observed, how, and what is
 still unknown, so a later cut can pick it up without re-deriving it.
 
+## Release numbers that are checked against nothing (opened 2026-12-11)
+
+`tools/release/tree-version.sh` compares a release's dispatched version with the version in the product's
+tree. These products declare no tree in `products.json`, so their number is compared against nothing and the
+script says so with a SKIP that names the product. A SKIP nobody counts becomes scenery, so the debt is here
+with an owner for the real comparison. This list may not grow a fourth member without someone deciding it
+should.
+
+| product | why there is no tree | the comparison that does exist, and whose it is |
+|---|---|---|
+| Al-Hayat | `alhayat-desktop/` holds only the site fetcher | the dispatched version against what `alhayat-789.pages.dev` actually serves - the Al-Hayat lane's |
+| Nur | `nur-desktop/` holds only the site fetcher | the dispatched version against what `nur-bpc.pages.dev` actually serves - the Nur lane's |
+| ORION | no desktop directory at all | the dispatched version against its payload's `version.json` - the ORION lane's |
+
+Not to be fixed by making `tree-version.sh` reach a live site: a check that depends on a deploy fails when
+the site is down and passes when the site is wrong in the same direction as the dispatch. Each lane asserts
+its own number where it can be asserted.
+
 ## The 0xC0000005 first-install crash was fleet-wide, not IDENT's (measured 2026-12-11)
 
 Run 48724537319, at commit 83089e65, against the Windows installers the download feed was serving at
