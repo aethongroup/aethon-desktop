@@ -1,17 +1,11 @@
 {
-  "note": "Findings that predate tools/ci/lint-workflow-parse.mjs, dated 2026-12-11, each read by hand once rather than carried on trust. Each is a gating kind (syntax-check or expression) in a file this check was added over and none of these files belongs to the lane that added the check, so they are carried with what they actually are. The list may only shrink: an entry that stops appearing fails the check until its line is deleted, and a new finding of a gating kind fails outright.",
-  "entries": [
-    {
-      "file": ".github/workflows/forge-desk-1015.yml",
-      "kind": "expression",
-      "message": "property \"tag\" is not defined in object type {p: string; ver: string}",
-      "why": "read 2026-12-11: that job's matrix include declares p and ver and no tag, so `--tag ${{ matrix.tag }}` and `gh release create ${{ matrix.tag }}` receive an empty string. The gate is pinned to one build and rarely dispatched, which is why it has not shown. Not fixed here: adding a tag to a pinned gate changes what it publishes, and that is its lane's decision."
-    },
-    {
-      "file": ".github/workflows/orion-android.yml",
-      "kind": "syntax-check",
-      "message": "env should not be empty. please remove this section if it's unnecessary",
-      "why": "an `env: {}` block on one job. It parses and GitHub accepts it; removing it is that lane's call."
-    }
-  ]
+ "note": "Findings that predate tools/ci/lint-workflow-parse.mjs, dated 2026-12-11, each read by hand once rather than carried on trust. Each is a gating kind (syntax-check or expression) in a file this check was added over and none of these files belongs to the lane that added the check, so they are carried with what they actually are. The list may only shrink: an entry that stops appearing fails the check until its line is deleted, and a new finding of a gating kind fails outright.",
+ "entries": [
+  {
+   "file": ".github/workflows/orion-android.yml",
+   "kind": "syntax-check",
+   "message": "env should not be empty. please remove this section if it's unnecessary",
+   "why": "an `env: {}` block on one job. It parses and GitHub accepts it; removing it is that lane's call."
+  }
+ ]
 }
