@@ -12,6 +12,12 @@
 // generator now (derive-downloads.mjs), which already holds every release in both repos, so the
 // answer costs no extra request and lands in the feed's own metadata instead of in a log.
 //
+// The authoritative answer is the feed's own `version_parity`, written by derive-downloads from the rows it
+// serves (parityFromRows). This command reads the releases directly and resolves families itself, so where the
+// router falls back across families the two can differ - prism's macOS image is served from the desk tag, so
+// the feed agrees on 1.0.122 while this reads prism-mac-v at 1.0.68. The feed is what a person sees; this is a
+// second opinion for someone looking at releases.
+//
 // Usage: GH_TOKEN=... node tools/release/version-parity.mjs [--product ident] [--json] [--self-test]
 import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
@@ -106,6 +112,51 @@ export function parityReport(releases, products = PRODUCTS, only = null) {
   return { rows, problems, products_checked: checked, count: problems.length };
 }
 
+/* The same question asked of the answer the feed actually serves, row by row. This is the one the feed
+   publishes: a release-level table can disagree with the page where the router falls back across families
+   (prism's macOS image is served from the desk tag, so the feed agrees on 1.0.122 while a release-level read
+   of prism-mac-v says 1.0.68), and a number that contradicts the page is the fault this whole check exists
+   to catch. Rows come from the generator's own resolution, so this cannot measure a different thing.
+
+   `products` is {product: {platform: {version, held?}}} - the resolved rows, exactly as versions.json
+   carries them. `rows` names the platforms that describe a product release; web is excluded because a web
+   build id names bytes, not a version. */
+export const PRODUCT_ROWS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android'];
+
+const vnum = (v) => String(v).split('.').map((n) => parseInt(n, 10) || 0);
+export const vcmp = (a, b) => {
+  const A = vnum(a), B = vnum(b);
+  for (let i = 0; i < Math.max(A.length, B.length); i++) if ((A[i] || 0) !== (B[i] || 0)) return (A[i] || 0) - (B[i] || 0);
+  return 0;
+};
+
+export function parityFromRows(products, rows = PRODUCT_ROWS) {
+  const problems = [];
+  let checked = 0;
+  for (const [product, platforms] of Object.entries(products || {})) {
+    if (!platforms || typeof platforms !== 'object') continue;
+    const seen = rows.filter((os) => platforms[os] && platforms[os].version)
+      .map((os) => ({ os, version: platforms[os].version, held: (platforms[os].held && platforms[os].held.version) || null }));
+    if (!seen.length) continue;
+    checked += 1;
+    const versions = [...new Set(seen.map((r) => r.version))];
+    if (versions.length < 2) continue;
+    const top = seen.reduce((m, r) => (vcmp(r.version, m) > 0 ? r.version : m), '0');
+    const lagging = seen.filter((r) => vcmp(r.version, top) < 0);
+    // A platform behind the newest number is only a lie when nothing says why. A held marker names the
+    // release that skipped it and the release note's reason; without one, the gap is the drift.
+    problems.push({
+      product,
+      versions,
+      platforms: seen.map((r) => `${r.os} ${r.version}`).join(', '),
+      lagging,
+      unexplained: lagging.filter((r) => !r.held),
+    });
+  }
+  const unexplained_count = problems.filter((pr) => pr.unexplained.length).length;
+  return { products_checked: checked, count: problems.length, unexplained_count, problems };
+}
+
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (!isMain) {
   // imported by the feed generator: nothing else runs
@@ -151,11 +202,57 @@ if (!isMain) {
   const ok = parityReport(agree, PRODUCTS, 'forge');
   if (ok.count !== 0) failures.push('a product with one version on every platform was reported as drift: ' + JSON.stringify(ok.problems));
 
+  // The row-level answer, which is the one the feed publishes. Three cases, one of them the shape that
+  // makes a single product version honest: a platform behind with a held marker is explained, and one
+  // behind with nothing saying why is the drift.
+  const identRowsRt = parityFromRows({
+    ident: {
+      windows: { version: '2.2.13' }, linux: { version: '2.2.13' }, 'linux-deb': { version: '2.2.13' },
+      mac: { version: '2.2.16' }, 'mac-intel': { version: '2.2.16' },
+      android: { version: '2.2.29' },
+      web: { version: '816' },
+    },
+  });
+  const ipr = identRowsRt.problems[0];
+  if (!(identRowsRt.count === 1 && ipr && ipr.versions.join(',') === '2.2.13,2.2.16,2.2.29')) {
+    failures.push('rows at three versions were not one problem naming all three: ' + JSON.stringify(identRowsRt.problems));
+  }
+  if (!(ipr && ipr.unexplained.length === 5 && ipr.lagging.length === 5)) {
+    failures.push('rows behind with no held marker were not reported as unexplained: ' + JSON.stringify(ipr));
+  }
+  if (ipr && ipr.versions.includes('816')) failures.push('the web build id was counted as a product version: ' + JSON.stringify(ipr));
+
+  const eonRows = parityFromRows({
+    eon: {
+      windows: { version: '1.12.16' }, linux: { version: '1.12.16' }, 'linux-deb': { version: '1.12.16' },
+      mac: { version: '1.12.14', held: { version: '1.12.16', reason: 'x' } },
+      'mac-intel': { version: '1.12.14', held: { version: '1.12.16', reason: 'x' } },
+      android: { version: '1.12.17' },
+    },
+  });
+  const ep = eonRows.problems[0];
+  if (!(ep && ep.lagging.length === 5)) failures.push('rows behind the newest were not named: ' + JSON.stringify(ep));
+  if (!(ep && ep.lagging.filter((r) => r.held).map((r) => r.os).join(',') === 'mac,mac-intel')) {
+    failures.push('the held rows were not the ones reported as explained: ' + JSON.stringify(ep && ep.lagging));
+  }
+  if (!(ep && ep.unexplained.map((r) => r.os).join(',') === 'windows,linux,linux-deb')) {
+    failures.push('the unexplained rows were not the ones with no marker: ' + JSON.stringify(ep && ep.unexplained));
+  }
+  if (!(eonRows.unexplained_count === 1)) failures.push('the unexplained count was not 1: ' + eonRows.unexplained_count);
+
+  // A product that agrees is not drift, and a version with a revision suffix still orders numerically.
+  const prismRows = parityFromRows({ prism: { windows: { version: '1.0.122' }, mac: { version: '1.0.122' }, android: { version: '1.0.122' } } });
+  if (prismRows.count !== 0) failures.push('rows that agree were reported as drift: ' + JSON.stringify(prismRows.problems));
+  const cortexRows = parityFromRows({ cortex: { windows: { version: '5.87.1-r29' }, android: { version: '5.16.20' } } });
+  if (!(cortexRows.count === 1 && cortexRows.problems[0].unexplained.map((r) => r.os).join(',') === 'android')) {
+    failures.push('a revision suffix was not ordered numerically, or the behind row was not named: ' + JSON.stringify(cortexRows.problems));
+  }
+
   if (failures.length) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('version-parity self-test: EON macOS is read from the desktop tag that carries it, a product at three versions is one problem naming all three, the web build id is context and not a version, and a product that agrees is not drift');
+  console.log('version-parity self-test: EON macOS is read from the desktop tag that carries it; at the row level a product at three versions is one problem naming all three, the web build id is context and not a version, a held row is explained and an unheld one is not, a product that agrees is not drift, and a revision suffix orders numerically');
 } else {
   const REPO = arg('repo', 'aethongroup/aethon-desktop');
   const ONLY = arg('product', null);

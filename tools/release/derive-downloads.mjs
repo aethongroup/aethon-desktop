@@ -215,19 +215,15 @@ if (process.argv.includes('--self-test')) {
   // 3d. and the answer itself, in both directions: a product at three versions is one problem naming all
   // three, and a product that agrees is none.
   {
-    const rel = (tag, names) => ({ tag_name: tag, published_at: '2026-12-10T00:00:00Z', assets: names.map((name) => ({ name })) });
-    const drift = parityReport([
-      rel('ident-v2.2.13', ['IDENT-Setup-2.2.13.exe']),
-      rel('sentrix-mac-v2.2.16', ['IDENT-macOS-arm64.dmg']),
-      rel('ident-android-v2.2.29', ['IDENT-Android-2.2.29.apk']),
-    ], PARITY_PRODUCTS, 'ident');
+    const drift = parityFromRows({
+      ident: {
+        windows: { version: '2.2.13' }, mac: { version: '2.2.16' }, 'mac-intel': { version: '2.2.16' }, android: { version: '2.2.29' },
+      },
+    });
     if (!(drift.count === 1 && drift.problems[0].versions.join(',') === '2.2.13,2.2.16,2.2.29')) {
       failures.push('a product at three versions was not reported as one problem naming all three: ' + JSON.stringify(drift.problems));
     }
-    const agree = parityReport([
-      rel('forge-desktop-v1.0.27', ['FORGE-Setup.exe']),
-      rel('forge-mac-v1.0.27', ['FORGE-macOS-arm64.dmg']),
-    ], PARITY_PRODUCTS, 'forge');
+    const agree = parityFromRows({ forge: { windows: { version: '1.0.27' }, mac: { version: '1.0.27' }, android: { version: '1.0.27' } } });
     if (agree.count !== 0) failures.push('a product that agrees on one version was reported as drift: ' + JSON.stringify(agree.problems));
   }
   if (failures.length) {
@@ -372,7 +368,7 @@ const NO_BUILD_REASON = {
 };
 const PLATFORMS = R.PLATFORMS;
 import { readHeld } from './held-marker.mjs';
-import { parityReport, PRODUCTS as PARITY_PRODUCTS } from './version-parity.mjs';
+import { parityFromRows, PRODUCTS as PARITY_PRODUCTS } from './version-parity.mjs';
 const ALIASES = R.ALIASES;        // historical product keys, the worker's own table (sentrix -> ident)
 const canonical = R.canonical;    // old key -> the key the routes use today
 
@@ -1488,33 +1484,23 @@ newest.sort((a, b) => a.product.localeCompare(b.product) || a.platform.localeCom
 // holds every release in both repos, so the answer costs no extra request, and the count goes into the
 // feed's own metadata so it is a number in a file rather than a line in a log somebody has to open.
 // It is a fact, not a gate: a drifted product still publishes its feed, it just stops being invisible.
-const parity = parityReport([].concat(...Object.values(feeds)), PARITY_PRODUCTS);
-// A platform behind the newest number is only a lie when nothing says why. The held marker is what says
-// why, so each lagging row is read against it: a platform carrying `held` naming the release that skipped
-// it is a platform the product is honest about, and one that is behind with no marker is the drift this
-// count exists to surface. Without this split the number would blame EON, whose macOS row is held for
-// 1.12.16 in the release note's own words, as loudly as a product that says nothing at all.
-const ROUTER_ROWS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android'];
-const vnum = (v) => String(v).split('.').map((n) => parseInt(n, 10) || 0);
-const vcmp = (a, b) => {
-  const A = vnum(a), B = vnum(b);
-  for (let i = 0; i < Math.max(A.length, B.length); i++) if ((A[i] || 0) !== (B[i] || 0)) return (A[i] || 0) - (B[i] || 0);
-  return 0;
-};
+// The row-level answer: what the feed is about to serve, product by product. A release-level read would
+// disagree with the page wherever the router falls back across families (prism's macOS image is served from
+// the desk tag), and a number that contradicts the page is the fault this check exists to catch.
+const parityRows = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, (v && v.platforms) || {}]));
+const parity = parityFromRows(parityRows);
+// An instrument that measures nothing and reports zero is the fault this whole check exists to catch, so a
+// run that fed it products and got none back stops rather than publishing a clean count over an empty read.
+if (parity.products_checked === 0 && Object.keys(parityRows).length > 0) {
+  throw new Error(`version parity read no platform row out of ${Object.keys(parityRows).length} product(s), so its count would say nothing - refusing to publish a number that measured nothing`);
+}
 for (const pr of parity.problems) {
-  const rows = ((all[pr.product] && all[pr.product].platforms) || {});
-  const seen = ROUTER_ROWS.filter((os) => rows[os] && rows[os].version).map((os) => ({ os, version: rows[os].version, held: (rows[os].held && rows[os].held.version) || null }));
-  const top = seen.reduce((m, r) => (vcmp(r.version, m) > 0 ? r.version : m), '0');
-  pr.lagging = seen.filter((r) => vcmp(r.version, top) < 0);
-  pr.unexplained = pr.lagging.filter((r) => !r.held);
-  console.log(`version parity: ${pr.product} carries ${pr.versions.length} versions: ${pr.versions.join(', ')} - ${pr.platforms}`);
+  console.log(`version parity: ${pr.product} carries ${pr.versions.length} versions: ${pr.platforms}`);
   for (const r of pr.lagging) {
-    console.log(`  ${pr.product}/${r.os} is on ${r.version}, newest is ${top}: ${r.held ? `held for ${r.held}, so the release says why` : 'no held marker, so nothing says why'}`);
+    console.log(`  ${pr.product}/${r.os} is on ${r.version}: ${r.held ? `held for ${r.held}, so the release says why` : 'no held marker, so nothing says why'}`);
   }
 }
-const unexplained = parity.problems.filter((pr) => (pr.unexplained || []).length).length;
-parity.unexplained_count = unexplained;
-console.log(`version parity: ${parity.count} of ${parity.products_checked} product(s) carry more than one version, ${unexplained} of them with a platform behind and no held marker saying why`);
+console.log(`version parity: ${parity.count} of ${parity.products_checked} product(s) carry more than one version, ${parity.unexplained_count} of them with a platform behind and no held marker saying why`);
 
 const dupes = duplicateNames([].concat(...Object.values(feeds)), repos);
 const duplicateBody = {
