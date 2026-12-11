@@ -24,9 +24,27 @@ if ($namedUrl -ne '') {
   # unremovable and every attempt after the first an update.
   $label = $env:SWEEP_ASSET_LABEL
   if ($label -eq '') { throw "asset_url was given and asset_label was not: the uninstall entry is found by name, so without one every attempt after the first would be an update rather than a first install" }
+  # A release download url ends in the file name; an api.github.com asset url ends in the asset's
+  # id, which has no extension, and Start-Process then cannot run what was downloaded ("This command
+  # cannot be run completely because the system cannot find all the information required"). The id is
+  # resolved through the API, with the same token a draft asset needs anyway.
+  $assetFile = ($namedUrl.Split('/')[-1])
+  $assetBytes = $null
+  if ($assetFile -notmatch '\.[A-Za-z0-9]+$') {
+    $h = @{ 'Accept' = 'application/vnd.github+json' }
+    if ($env:GH_TOKEN) { $h['Authorization'] = "Bearer $($env:GH_TOKEN)" }
+    elseif ($env:GITHUB_TOKEN) { $h['Authorization'] = "Bearer $($env:GITHUB_TOKEN)" }
+    $meta = Invoke-RestMethod -Uri $namedUrl -Headers $h
+    $assetFile = $meta.name
+    $assetBytes = $meta.size
+  }
+  if ($assetFile -notmatch '\.[A-Za-z0-9]+$') {
+    throw "asset_url '$namedUrl' names no file and its asset name could not be read, so there is nothing on disk to run - that is could-not-measure, not a pass"
+  }
+  Write-Host ("asset: {0}{1}, sha256 the bytes must have {2}" -f $assetFile, $(if ($assetBytes) { " ($assetBytes bytes)" } else { "" }), $env:SWEEP_ASSET_SHA256)
   $products += [pscustomobject]@{
     key = ($label.ToLower()); label = $label; version = $env:SWEEP_ASSET_VERSION
-    file = ($namedUrl.Split('/')[-1]); url = $namedUrl; sha = $env:SWEEP_ASSET_SHA256
+    file = $assetFile; url = $namedUrl; sha = $env:SWEEP_ASSET_SHA256
   }
 } else {
   $feed = Get-Content feed.json -Raw | ConvertFrom-Json
