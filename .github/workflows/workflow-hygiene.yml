@@ -436,6 +436,36 @@ jobs:
         # names the row, the reason and the date - and never covers a red.
         run: python3 tools/ci/gate_verdict.py --self-test
 
+  # One question, asked of every baseline and frozen record in tools/ci before it is allowed to exist:
+  # does this key name the thing, or where the thing currently sits? A key that names a position goes stale
+  # on the next honest edit, and the gate then reports its own bookkeeping as new debt - which is what
+  # happened to the publish-gate baseline on 11 December, when adding a marker moved a publish from line 107
+  # to line 141 inside its step and hygiene went red naming a site that did not exist. The same fault showed
+  # up that week in a feed comparison, a LUCID answer file and a page-size audit, so it is a class and it gets
+  # a check rather than a resolution. A file in tools/ci that is not classified in the check's table is red:
+  # that is where the question is answered for the next baseline somebody adds.
+  baseline-keys:
+    name: A baseline entry names the defect, not the line it currently sits on
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The check still catches a planted key, in both directions
+        run: python3 tools/ci/lint-baseline-keys.py --self-test
+      - name: Every baseline in tools/ci is classified, and every key names a thing
+        run: python3 tools/ci/lint-baseline-keys.py
+
   checkout:
     # A job that runs a file out of the repository, in a workspace that never checked the repository
     # out. On 2026-12-09 the Nur desktop finalize job ran `bash tools/release/ask-feed-rebuild.sh` and

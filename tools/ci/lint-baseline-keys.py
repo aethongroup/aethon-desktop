@@ -1,0 +1,374 @@
+#!/usr/bin/env python3
+"""A baseline entry names a defect. It must not name where the defect currently sits.
+
+THE QUESTION, and it is the reason this file exists:
+
+    Does this key name the thing, or where the thing currently sits?
+
+Ask it before you add an entry to any baseline in tools/ci, and ask it of the key you are writing, not of the
+entry you are copying. If the answer is "where it sits", the entry goes stale the next time somebody
+honestly edits the file, and the gate reports its own bookkeeping as new debt. That is not a small annoyance:
+a gate that goes red on an unrelated edit is a gate people stop reading, and a gate people stop reading is the
+one that stays green while 652 icons are missing.
+
+On 2026-12-11 I proved it on myself. Adding the held-platform marker to desktop-release.yml moved a publish
+from line 107 to line 141 inside its step, and the publish-gate baseline keyed that entry on
+"finalize :: ... (line 141 of the step)". Same publish, same debt, no new publish anywhere, and hygiene went
+red naming a site that did not exist. Patching the number is the wrong repair, because the next honest edit to
+a long step does it again. That key now names the step, and this file asks every other baseline the same
+question.
+
+Four instruments that week reported on their own bookkeeping instead of on the thing they measured, and all
+four were the same fault wearing different clothes: that publish-gate key, a feed comparison that stripped
+rows to a fixed field list, a LUCID answer file frozen at a moment inside the deploy-lag window, and an audit
+that inferred a placeholder from a page's size. So this is not one baseline's problem. It is a class.
+
+WHAT THIS CHECKS. Every baseline and frozen record in tools/ci is classified in BASELINES below: which part of
+the document is the key, what shape it has, and whether a line field in it has been checked against the reader
+that matches on it. Then, for each key:
+
+  FAIL  the key carries a line number ("(line 141 of the step)", ":799", "@12", "L40"). The literal
+        "(line N)" placeholder is fine: that is what gate-rows-frozen.json writes, and it is the correct
+        form - it says a line exists there without saying which one.
+  FAIL  the key carries a run, job or attempt id, a bare seven-digit-or-longer number, or a commit sha.
+        Those name one execution, and an entry naming one execution is stale before the next push.
+  FAIL  the key carries a date or a clock time. A date belongs in the reason ("frozen 2026-12-09: ..."),
+        never in the identity.
+  FAIL  a file in tools/ci is not classified below. That is the ask: somebody added a baseline, and the
+        question has to be answered in this table before the check can pass.
+  FAIL  a record carries a field named "line" or "*_line" and its file is not marked hint_line_ok. A line
+        field is safe only when the gate matches on something else and prints the line as a hint - the
+        difference between lint-pipe-status.py (safe: it matches on file and text and prints a moved finding
+        as MOVED) and the publish-gate key (fatal: the line was the identity). The mark is a claim about the
+        reader, so the entry names the reader.
+
+  REVIEW a map whose values are counts (a count per file, a count per gate). A count is not a key and cannot
+        be one: it freezes how many defects there were at a moment. Both count maps here are correct for a
+        different reason - they fail on growth and prompt on shrink - and they print as REVIEW on every run
+        so the next person sees why a count is allowed there and would not be allowed as a key elsewhere.
+
+A count printed beside rows must also be computed from those rows. That is a different rule for a different
+file; see version-parity.mjs and the note in derive-downloads.
+
+WHAT THIS DOES NOT CHECK, so nobody reads a green as more than it is. It cannot see a key that names the thing
+badly - a step description copied from another step, a rule string that matches two different defects. It
+reads keys as text and knows the shapes that go stale on an honest edit, which is the class that bit us. It
+only sees the baselines listed here: a frozen record outside tools/ci is out of scope until somebody
+classifies it here too.
+
+Endings, from tools/gate/codes.json: 0 every baseline classified and every key names a thing, 1 a key that
+names a position or a run, or an unclassified file, 3 a baseline that could not be read or parsed.
+
+Usage:
+  python3 tools/ci/lint-baseline-keys.py              # sweep tools/ci
+  python3 tools/ci/lint-baseline-keys.py --self-test  # prove it still catches planted keys
+"""
+import glob
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# Fields that are prose: a reason, a note, a header comment. Never an identity, so never checked for dates or
+# ids - "frozen 2026-12-09: almahdy owns this file" is exactly what a reason should look like.
+# 'date' is here because gate_verdict.py requires a date beside every waiver row: the row is the key and
+# the date says when somebody decided, which is metadata about the key, not part of it.
+PROSE = {'why', 'reason', 'note', '_comment', '_doc', '_note', 'carried', 'retired_reason', 'date',
+         'recorded'}  # 'recorded' names the tree a fixture was taken from; provenance, not identity
+
+# The classification. Adding a baseline to tools/ci means adding a line here, and the line is where the
+# question gets answered: parts=[(kind, where)], note = what the key is, hint_line_ok = whether a "line"
+# field in this file has been checked against the reader that matches on it.
+BASELINES = {
+    'defaulted-inputs-exceptions.json': dict(
+        parts=[('records', 'entries')],
+        note='key is the file plus the variable name'),
+    'emulator-inline-files.json': dict(
+        parts=[('paths', 'files')],
+        note='key is the workflow path'),
+    'gate-rows-frozen.json': dict(
+        parts=[('strings', 'entries')],
+        note='key is file|rule|the function and the text, with "(line N)" as a placeholder'),
+    'gate-rules-baseline.json': dict(
+        parts=[('paths', 'files'), ('map', 'retired')],
+        note='key is the workflow path'),
+    'gate-waivers.json': dict(
+        parts=[('records', 'waivers')],
+        note='key is the row name, with the reason and date beside it'),
+    'inert-set-e-baseline.json': dict(
+        parts=[('paths', 'files'), ('map', 'retired')],
+        note='key is the file path, the prose says what retired it'),
+    'lost-reason-baseline.json': dict(
+        parts=[('counts', 'files')],
+        note='a count per file, not a key: fails on growth, prompts on shrink (lint-lost-reason.py)'),
+    'org-gate-scripts-baseline.json': dict(
+        parts=[('strings', 'findings')],
+        note='key is org|rule|file|the exact line of shell'),
+    'orphan-scripts.json': dict(
+        parts=[('map', '.')],
+        note='key is the script path, the prose says why it is run by hand'),
+    'pipe-status-baseline.json': dict(
+        parts=[('records', 'findings')],
+        note='key is the file plus the exact pipeline text; the line is printed as a hint only',
+        hint_line_ok=True),
+    'pre-existing-gates.json': dict(
+        parts=[('counts', 'entries')],
+        note='a count per gate, not a key: fails on growth, fails while above zero after a fix'),
+    'publish-gate-baseline.json': dict(
+        parts=[('records', 'entries')],
+        note='key is the file, the rule and the step name'),
+    'shared-gate-scripts-baseline.json': dict(
+        parts=[('records', 'findings')],
+        note='key is the rule, the file and the text of the copy; the line is written as 0 and only printed',
+        hint_line_ok=True),
+    'swallowed-failures-baseline.json': dict(
+        parts=[('strings', 'entries')],
+        note='key is file|rule|the exact line'),
+    'job-permissions-baseline.txt': dict(
+        parts=[('lines', None)],
+        note='key is <workflow>:<job>'),
+    'finding-fixtures.json': dict(
+        parts=[('map', '.'), ('nested', 'findings')],
+        note='key is the fixture name plus the gate script; the recorded findings inside are compared on the '
+             'file and the objection, and a line that moved is a note (lint-finding-shape.py)',
+        hint_line_ok=True),
+    'windows-image-baseline.txt': dict(
+        parts=[('lines', None)],
+        note='key is <workflow>:<job>; the comment carries the reason and the deadline, which is prose'),
+    'job-writers-baseline.txt': dict(
+        parts=[('lines', None)],
+        note='key is <workflow>:<job>'),
+}
+
+# No `@N` here: `wrangler@4` is a version pin in the pipeline text, not a line, and a check that reds on a
+# version pin is the same fault it exists to catch, one level up.
+LINE_NUMBER = re.compile(r'(?:\bline\s+\d+\b|:\d+\b\s*$|#L\d+\b|\bL\d+\b)', re.I)
+RUN_ID = re.compile(r'\b(?:run|job|attempt)\s+\d{4,}\b|\b\d{7,}\b')
+SHA = re.compile(r'\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b')
+DATE = re.compile(r'\b20\d\d-\d\d-\d\d\b|\b\d\d:\d\d\b|\b20\d\d/\d\d/\d\d\b')
+
+POSITION = [
+    (LINE_NUMBER, 'a line number'),
+    (RUN_ID, 'a run or job id'),
+    (SHA, 'a commit sha'),
+    (DATE, 'a date or clock time'),
+]
+
+
+def keys_of(doc, kind, where):
+    """The identity strings of one part of one baseline document.
+
+    Each item is (key, shape) and, for a record, the record's non-prose fields as a third element, because a
+    field called "line" is a claim about how the gate matches and not just another word in the key.
+    """
+    if kind == 'lines':
+        # The key is what sits before a trailing comment. windows-image-baseline.txt writes
+        # `<workflow>:<job>  # why it is at risk until 2027-01-15`, and the deadline there is deliberate
+        # prose - a baseline line with no deadline is a permanent blind spot in a nicer format.
+        out = []
+        for ln in str(doc).splitlines():
+            ln = ln.strip()
+            if not ln or ln.startswith('#'):
+                continue
+            out.append((ln.partition('#')[0].strip(), 'line'))
+        return out
+    part = doc if where == '.' else (doc.get(where) if isinstance(doc, dict) else None)
+    if part is None:
+        return []
+    if kind == 'paths':
+        return [(str(k), 'path') for k in part if isinstance(k, str)]
+    if kind == 'strings':
+        return [(k, 'line') for k in part if isinstance(k, str)]
+    if kind in ('map', 'counts'):
+        return [(str(k), 'path') for k in (part.keys() if isinstance(part, dict) else [])]
+    if kind == 'nested':
+        # A map whose values hold a list of recorded findings, as finding-fixtures.json does: the map key
+        # names the fixture and the gate, and the findings inside carry the wording that is compared.
+        out = []
+        for name, val in (doc.items() if isinstance(doc, dict) else []):
+            for rec in ((val or {}).get(where) or [] if isinstance(val, dict) else []):
+                if not isinstance(rec, dict):
+                    continue
+                fields, lines = [], []
+                for fname, value in rec.items():
+                    if fname.lower() == 'line' or fname.lower().endswith('_line'):
+                        lines.append(('LINE_FIELD', str(value)))
+                    elif fname.lower() not in PROSE and isinstance(value, (str, int)):
+                        fields.append((fname, str(value)))
+                identity = ' | '.join(v for _, v in fields)
+                out.append(('%s | %s' % (name, identity), 'record', tuple(lines + fields)))
+        return out
+    if kind == 'records':
+        out = []
+        for rec in (part if isinstance(part, list) else []):
+            if not isinstance(rec, dict):
+                out.append((str(rec), 'record', ()))
+                continue
+            fields = []
+            for name, value in rec.items():
+                if name.lower() in PROSE:
+                    continue
+                if name.lower() == 'line' or name.lower().endswith('_line'):
+                    # A line is never identity, so it never joins the key text. Whether it is allowed at all
+                    # is the hint_line_ok question, asked per file below.
+                    fields.append(('LINE_FIELD', str(value)))
+                elif isinstance(value, (str, int)):
+                    fields.append((name, str(value)))
+            identity = [v for n, v in fields if n != 'LINE_FIELD']
+            out.append((' | '.join(identity), 'record', tuple(fields)))
+        return out
+    return []
+
+
+def scan_file(path, spec):
+    """(fails, reviews, key count) for one baseline file."""
+    fails, reviews, keys = [], [], 0
+    try:
+        text = open(path, encoding='utf-8').read()
+        doc = json.loads(text) if path.endswith('.json') else text
+    except Exception as exc:  # a baseline that cannot be read is a 3, never a pass
+        return [('COULD NOT READ %s: %s' % (path, exc), 3)], [], 0
+    for kind, where in spec['parts']:
+        got = keys_of(doc, kind, where)
+        if not got and where is not None and kind in ('records', 'paths', 'strings', 'map', 'counts') and (
+                doc if where == '.' else doc.get(where)) is None:
+            fails.append(('%s: the part %r named in BASELINES is not in the file' % (path, where), 1))
+            continue
+        if kind == 'counts' and got:
+            reviews.append('%s: %d count(s), one per key - a count is not an identity, and it is allowed here '
+                           'only because the gate fails on growth and prompts on shrink' % (path, len(got)))
+        for item in got:
+            key = item[0]
+            fields = item[2] if len(item) > 2 else ()
+            keys += 1
+            if kind == 'counts':
+                continue
+            for pattern, why in POSITION:
+                if pattern.search(key):
+                    fails.append(('%s: a key carries %s: %r' % (path, why, key[:160]), 1))
+                    break
+            for name, value in fields:
+                if name == 'LINE_FIELD' and not spec.get('hint_line_ok'):
+                    fails.append(('%s: a record carries a line field (%s) and this file is not marked '
+                                  'hint_line_ok, so nothing has said the gate matches on something else: %r'
+                                  % (path, value, key[:160]), 1))
+    return fails, reviews, keys
+
+
+def sweep(root, table):
+    """Every baseline in <root>/tools/ci, classified or refused. Returns (fails, reviews, lines)."""
+    ci = os.path.join(root, 'tools', 'ci')
+    present = sorted({os.path.basename(p) for p in
+                      glob.glob(os.path.join(ci, '*.json')) + glob.glob(os.path.join(ci, '*.txt'))})
+    fails, reviews, lines = [], [], []
+    for name in present:
+        path = os.path.join(ci, name)
+        if name not in table:
+            fails.append(('%s: not classified in BASELINES - answer the question at the top of this file '
+                          'about its key, then add a line for it: does the key name the thing, or where the '
+                          'thing currently sits?' % path, 1))
+            continue
+        spec = table[name]
+        f, r, n = scan_file(path, spec)
+        fails.extend(f)
+        reviews.extend(r)
+        lines.append('  %-6s %s  %d key(s): %s' % ('FAIL' if f else ('review' if r else 'ok'),
+                                                   os.path.relpath(path, root), n, spec['note']))
+    return fails, reviews, lines
+
+
+def report(fails, reviews, lines):
+    print('baseline-keys: does the key name the thing, or where the thing currently sits?')
+    for ln in lines:
+        print(ln)
+    for r in reviews:
+        print('  review %s' % r)
+    for msg, code in fails:
+        print(('COULD NOT MEASURE: ' if code == 3 else 'FAIL: ') + msg)
+    print('baseline-keys: %d file(s) examined, %d key(s) bad, %d count map(s) reviewed'
+          % (len(lines), len(fails), len(reviews)))
+    if any(code == 3 for _, code in fails):
+        return 3
+    return 1 if fails else 0
+
+
+SELFTEST = [
+    ('a key carrying a line number',
+     {'a.json': dict(parts=[('records', 'entries')], note='x')},
+     {'a.json': {'entries': [{'file': 'w.yml', 'where': 'finalize :: Publish (line 141 of the step)'}]}}, 1),
+    ('the same key with the line gone',
+     {'a.json': dict(parts=[('records', 'entries')], note='x')},
+     {'a.json': {'entries': [{'file': 'w.yml', 'where': 'finalize :: Publish the release'}]}}, 0),
+    ('the (line N) placeholder, which is the right form',
+     {'a.json': dict(parts=[('strings', 'entries')], note='x')},
+     {'a.json': {'entries': ['m.sh|one-sample|in dims(): identify is read once (line N) and the row verdicts']}}, 0),
+    ('a key carrying a run id',
+     {'a.json': dict(parts=[('strings', 'entries')], note='x')},
+     {'a.json': {'entries': ['publish.yml|green|published from run 48706055479']}}, 1),
+    ('a key carrying a commit sha',
+     {'a.json': dict(parts=[('strings', 'entries')], note='x')},
+     {'a.json': {'entries': ['publish.yml|green|published from 0d15ce32']}}, 1),
+    ('a key carrying a date',
+     {'a.json': dict(parts=[('map', '.')], note='x')},
+     {'a.json': {'gate-2026-12-11': 'carried'}}, 1),
+    ('a reason carrying a date, which is fine',
+     {'a.json': dict(parts=[('records', 'entries')], note='x')},
+     {'a.json': {'entries': [{'file': 'a.sh', 'var': 'APK', 'reason': 'frozen 2026-12-09: owns this file'}]}}, 0),
+    ('a line field the reader only prints',
+     {'a.json': dict(parts=[('records', 'entries')], note='x', hint_line_ok=True)},
+     {'a.json': {'entries': [{'file': 'w.yml', 'line': 799, 'text': 'sha256sum x | tee y'}]}}, 0),
+    ('a line field nobody verified',
+     {'a.json': dict(parts=[('records', 'entries')], note='x')},
+     {'a.json': {'entries': [{'file': 'w.yml', 'line': 799, 'text': 'sha256sum x | tee y'}]}}, 1),
+    ('a version pin in the text is not a line number',
+     {'a.json': dict(parts=[('records', 'entries')], note='x', hint_line_ok=True)},
+     {'a.json': {'entries': [{'file': 'w.yml', 'line': 145,
+                              'text': 'npx --yes wrangler@4 pages deploy x --branch="$BRANCH"'}]}}, 0),
+    ('a date beside the key, which gate_verdict.py requires', {'a.json': dict(parts=[('records', 'waivers')], note='x')},
+     {'a.json': {'waivers': [{'row': 'nur-android/audio-probe', 'reason': 'no audio device', 'date': '2026-12-11'}]}}, 0),
+    ('a baseline line whose comment carries a deadline',
+     {'a.txt': dict(parts=[('lines', None)], note='x')},
+     {'a.txt': '# header 2026-01-01\nw.yml:build  # runs an exe until 2027-01-15\n'}, 0),
+    ('a baseline line whose key carries a line number',
+     {'a.txt': dict(parts=[('lines', None)], note='x')},
+     {'a.txt': 'w.yml:build (line 40)  # until 2027-01-15\n'}, 1),
+    ('a fixture whose recorded findings carry a line the reader only prints',
+     {'a.json': dict(parts=[('map', '.'), ('nested', 'findings')], note='x', hint_line_ok=True)},
+     {'a.json': {'g/lint-x.py': {'findings': [{'path': 'w.yml', 'line': 106, 'objection': 'no checkout'}],
+                                 'recorded': 'recorded 2026-12-11 from the tree at ab9228db5'}}}, 0),
+    ('a count map, which is reviewed and not failed',
+     {'a.json': dict(parts=[('counts', 'files')], note='x')},
+     {'a.json': {'files': {'a.sh': 3}}}, 0),
+    ('a baseline nobody classified', {}, {'a.json': {'entries': ['anything']}}, 1),
+]
+
+
+def self_test():
+    import tempfile
+    bad = 0
+    for name, table, files, want in SELFTEST:
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, 'tools', 'ci'))
+            for fname, body in files.items():
+                with open(os.path.join(tmp, 'tools', 'ci', fname), 'w', encoding='utf-8') as fh:
+                    fh.write(body if isinstance(body, str) else json.dumps(body))
+            fails, reviews, lines = sweep(tmp, table)
+            got = 3 if any(c == 3 for _, c in fails) else (1 if fails else 0)
+            if got != want:
+                bad += 1
+                print('  WRONG %s: wanted %d, got %d (%s)' % (name, want, got, fails[:1]))
+    print('self-test: %d planted case(s), %d wrong' % (len(SELFTEST), bad))
+    return 1 if bad else 0
+
+
+def main():
+    if '--self-test' in sys.argv:
+        return self_test()
+    fails, reviews, lines = sweep(ROOT, BASELINES)
+    return report(fails, reviews, lines)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
