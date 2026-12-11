@@ -145,6 +145,25 @@ What a gate now requires: the Windows leg puts that probe log on the release as
 `<PRODUCT>-<VERSION>-windows-probe.log`, and the job that makes a release public downloads it and refuses
 in three named ways without it (8f532fa3). A missing probe is exit 3, not a pass.
 
+## A reusable workflow does not inherit secrets, and an empty one answers 401
+
+`desktop-release.yml` is called with `uses:` from four workflows (Al-Hayat, EON, Nur, ORION). It reads
+`secrets.RELEASE_TOKEN` to write the release tag. A reusable workflow receives **no secrets unless the
+caller passes them**, so inside it that value is empty, and an empty `Authorization: Bearer` is a 401.
+
+Symptom, 11 December, EON run 48746212096, linux leg, step "Publish the Linux assets":
+`COULD-NOT-RUN: reading tag eon-desktop-v1.12.17 was refused with 401, so whether it exists was not
+measured and nothing is created`.
+
+Why it matters more than the fix: before the tag step named its status, the same condition read as "the tag
+does not exist", and the step would have gone on to create one - or died in the create with its stderr
+discarded, which is exactly the exit-4-with-no-message that EON's earlier run 783fff27 produced and that
+nobody could explain. The same trap is in every reusable workflow in this fleet that reads a secret, and
+none of them would have said 401 out loud.
+
+Fix (`4cf8adb0`): `secrets: inherit` on the `uses:` call in each caller. The callee needs no declaration
+when the caller inherits.
+
 ## The installation token may only write a ref at the current tip of a branch
 
 Measured on 11 December 2026 with one workflow, one commit and one set of permissions, so that only the
