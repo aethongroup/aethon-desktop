@@ -45,6 +45,11 @@ def scan(paths):
                 if stripped and (len(line) - len(line.lstrip())) < armed and not stripped.startswith('#'):
                     armed = None
                 elif PAT.search(line):
+                    # A pipeline whose status is explicitly discarded (`... | head -1 || true`) cannot
+                    # fail the step on SIGPIPE, so it is not a defect of this class. A fallback that
+                    # *says something* (`|| echo "no match"`) is not safe: it reports a miss on a hit.
+                    if re.search(r'\|\s*(grep\s+-q[^|]*|head[^|]*)\s*\|\|\s*true', line):
+                        continue
                     out.append((f, i, stripped))
                     continue
             if armed is None and PAT.search(line):
@@ -105,6 +110,15 @@ def self_test():
           grep -q stamp <<< "$B" || { echo FAIL; exit 1; }
 """
     ok(len(_fixture(herestring)) == 0, 'the herestring fix is not flagged')
+    guarded = """jobs:
+  a:
+    steps:
+      - name: x
+        run: |
+          set -euo pipefail
+          X=$(ls big | head -1 || true)
+"""
+    ok(len(_fixture(guarded)) == 0, 'a pipe whose status is discarded with || true is not flagged')
     print(f'\nself-test: {n} checks passed')
     return 0
 

@@ -201,7 +201,7 @@ jobs:
           found=0
           for d in dist/*.dmg; do
             mnt=$(hdiutil attach -nobrowse -readonly -mountpoint "/tmp/mnt-$$" "$d" | tail -1)
-            APP=$(ls -d "/tmp/mnt-$$"/*.app 2>/dev/null | head -1)
+            APP=$(ls -d "/tmp/mnt-$$"/*.app 2>/dev/null | head -1 || true)
             test -n "$APP" || { echo "FAIL: $d contains no .app"; hdiutil detach "/tmp/mnt-$$" >/dev/null 2>&1 || true; exit 1; }
             PLIST="$APP/Contents/Info.plist"
             SHORT=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")

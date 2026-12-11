@@ -66,7 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           cd island
-          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1 || true)
           test -f "$APK" || { echo "FAIL: no APK was produced"; exit 1; }
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           SHA=$(sha256sum "$APK" | cut -d' ' -f1)

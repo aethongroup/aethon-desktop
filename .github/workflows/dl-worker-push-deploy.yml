@@ -240,10 +240,10 @@ jobs:
             *) echo "ok   /latest/orion-sim/windows refuses the prerelease ($sim)" ;;
           esac
           v=$(curl -sS --max-time 25 "$U/version/sentrix/android?refresh=1" || echo '')
-          if printf '%s' "$v" | grep -q '"version"'; then
+          if grep -q '"version"' <<< "$v"; then
             echo "ok   /version/sentrix/android answers $(printf '%s' "$v" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("version"), d.get("file"))')"
           else
-            fail "FAIL /version/sentrix/android did not answer with a version: $(printf '%s' "$v" | head -c 200)"
+            fail "FAIL /version/sentrix/android did not answer with a version: $(printf '%s' "$v" | head -c 200 || true)"
           fi
 
           # The point of the whole readback: a redirect is not a download. Follow one route to the

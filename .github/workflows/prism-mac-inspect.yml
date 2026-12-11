@@ -32,14 +32,14 @@ jobs:
           gh release download "$REL_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir .
           ls -l
           hdiutil attach "$ASSET" -nobrowse -readonly -mountpoint mnt
-          APP=$(ls -d mnt/*.app | head -1)
+          APP=$(ls -d mnt/*.app | head -1 || true)
           echo "app bundle: $APP"
           echo "--- Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist" || true
           /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist" || true
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist" || true
           echo "--- Resources"
-          ls -l "$APP/Contents/Resources" | head -20
+          ls -l "$APP/Contents/Resources" | head -20 || true
           npx --yes @electron/asar extract "$APP/Contents/Resources/app.asar" ext
           python3 - <<'PY'
           import hashlib, json, os, re

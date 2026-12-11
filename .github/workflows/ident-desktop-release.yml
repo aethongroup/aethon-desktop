@@ -291,7 +291,7 @@ jobs:
           ls -l res/app.ico
           cp out0/Microsoft.Web.WebView2.Core.dll out0/Microsoft.Web.WebView2.WinForms.dll res/
           L=$(ls ~/.nuget/packages/microsoft.web.webview2/*/runtimes/win-x64/native/WebView2Loader.dll | tail -1) || true
-          [ -z "$L" ] && L=$(find out0 -name WebView2Loader.dll | head -1)
+          [ -z "$L" ] && L=$(find out0 -name WebView2Loader.dll | head -1 || true)
           echo "loader: $L"
           cp "$L" res/WebView2Loader.dll
           cp ../work/dist/${{ matrix.p }}-Payload.exe res/payload.exe

@@ -204,7 +204,7 @@ jobs:
           console.log('PROBE OK: bar, three dots left to right, updater bridge, page painted');
           ws.close();
           JS
-          APP=$(ls -d work/dist/mac/*.app | head -1)
+          APP=$(ls -d work/dist/mac/*.app | head -1 || true)
           echo "launching $APP"
           "$APP/Contents/MacOS/$(basename "$APP" .app)" --remote-debugging-port=9333 --no-sandbox --disable-gpu > app.log 2>&1 &
           echo $! > app.pid
@@ -251,8 +251,8 @@ jobs:
           gh release download "$REL_TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.dmg' --dir .
           gh release download "$REL_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'PRISM-macOS.sha256' --dir .
           shasum -a 256 -c PRISM-macOS.sha256
-          ARM=$(ls *arm64*.dmg | head -1); echo "attaching $ARM"; hdiutil attach "$ARM" -nobrowse -readonly -mountpoint mnt
-          APP=$(ls -d mnt/*.app | head -1)
+          ARM=$(ls *arm64*.dmg | head -1 || true); echo "attaching $ARM"; hdiutil attach "$ARM" -nobrowse -readonly -mountpoint mnt
+          APP=$(ls -d mnt/*.app | head -1 || true)
           npx --yes @electron/asar extract "$APP/Contents/Resources/app.asar" ext
           python3 - <<'PY'
           import hashlib, json, os, sys

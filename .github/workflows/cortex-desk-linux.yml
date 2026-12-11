@@ -93,7 +93,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APPIMG=$(ls work/dist/*.AppImage | head -1)
+          APPIMG=$(ls work/dist/*.AppImage | head -1 || true)
           chmod +x "$APPIMG"
           # Structure only. This does not launch the AppImage, so it proves what is inside the package
           # and says nothing about it starting; the deb gets the launch proof, and the two are not the
@@ -104,7 +104,7 @@ jobs:
           echo "AppImage payload version: $PV | ordered as: $VERSION"
           test "$PV" = "$VERSION" || { echo "FAIL: the AppImage carries $PV, not $VERSION"; exit 1; }
           test -x squashfs-root/AppRun || { echo "FAIL: the AppImage has no executable AppRun"; exit 1; }
-          DE=$(ls squashfs-root/*.desktop | head -1)
+          DE=$(ls squashfs-root/*.desktop | head -1 || true)
           test -n "$DE" || { echo "FAIL: the AppImage carries no desktop entry"; exit 1; }
           grep -qi '^Name=.*CORTEX' "$DE" || { echo "FAIL: the AppImage desktop entry does not name CORTEX"; exit 1; }
           grep -qi 'omniverse' "$DE" && { echo "FAIL: the AppImage desktop entry still carries the old name"; exit 1; }

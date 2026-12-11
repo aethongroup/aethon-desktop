@@ -82,8 +82,8 @@ jobs:
               echo "COULD-NOT-RUN: the APK for run $RUNID could not be fetched ($(tail -1 /tmp/fetch.err 2>/dev/null || echo no reason given)), so nothing was installed and nothing was probed."
               exit 3
             fi
-            APK=$(find /tmp/ci-build -name '*.apk' | head -1)
-            [ -n "$APK" ] || { echo "FAIL: run $RUNID carries no APK in artifact ${{ inputs.build_artifact }}"; find /tmp/ci-build -type f | head; exit 1; }
+            APK=$(find /tmp/ci-build -name '*.apk' | head -1 || true)
+            [ -n "$APK" ] || { echo "FAIL: run $RUNID carries no APK in artifact ${{ inputs.build_artifact }}"; find /tmp/ci-build -type f | head || true; exit 1; }
             cp "$APK" stash.apk
             echo "apk from CI run $RUNID: $(basename "$APK")"
           else

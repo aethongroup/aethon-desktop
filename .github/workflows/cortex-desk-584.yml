@@ -90,7 +90,7 @@ jobs:
           # "the mirror did not report a build stamp" - which reads as a broken mirror and was a pattern
           # written for a naming convention that had changed. Measured 2026-12-10: the mirror printed
           # "live build vaff0c99, 154 files" and this line refused it.
-          STAMP=$(grep -oE 'live build [A-Za-z0-9._-]+' mirror.log | head -1 | awk '{print $3}')
+          STAMP=$(grep -oE 'live build [A-Za-z0-9._-]+' mirror.log | head -1 | awk '{print $3}' || true)
           test -n "$STAMP" || { echo "FAIL: the mirror did not report a build stamp"; exit 1; }
           echo "packaged live build $STAMP"
           echo "live_build=$STAMP" >> "$GITHUB_OUTPUT"

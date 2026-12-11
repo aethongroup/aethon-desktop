@@ -71,7 +71,7 @@ jobs:
           # are the bytes the dispatch named.
           gh run download "${{ inputs.artifact_run_id }}" --repo "$GITHUB_REPOSITORY" \
             --name "${{ inputs.artifact_name }}" --dir apk
-          APK=$(ls apk/*.apk | head -1)
+          APK=$(ls apk/*.apk | head -1 || true)
           cp "$APK" .
           NAME=$(basename "$APK")
           GOT=$(sha256sum "$NAME" | cut -d' ' -f1)
@@ -96,7 +96,7 @@ jobs:
           echo "download: HTTP $CODE from the artifact URL"
           [ "$CODE" = "200" ] || { echo "FAIL: the artifact URL answered $CODE, so there is nothing to install"; exit 1; }
           unzip -oq artifact.zip -d artifact-unzipped
-          NAME=$(find artifact-unzipped -name '*.apk' | head -1)
+          NAME=$(find artifact-unzipped -name '*.apk' | head -1 || true)
           [ -n "$NAME" ] || { echo "FAIL: the artifact held no .apk"; exit 1; }
           cp "$NAME" .; NAME=$(basename "$NAME")
           GOT=$(sha256sum "$NAME" | cut -d' ' -f1)

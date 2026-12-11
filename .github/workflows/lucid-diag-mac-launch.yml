@@ -31,7 +31,7 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/art /tmp/b11012/dist/mac /tmp/b1105/dist/mac
           gh run download 48693391983 --repo "$GITHUB_REPOSITORY" -n lucid-mac-1.10.12 -D /tmp/art
-          echo "artifact:"; ls -l /tmp/art | head
+          echo "artifact:"; ls -l /tmp/art | head || true
           gh release download lucid-desktop-v1.10.5 --repo "$GITHUB_REPOSITORY" --pattern 'LUCID-1.10.5-x64.dmg' --dir /tmp/art --clobber
           ls -l /tmp/art
           take() { # dmg dest
@@ -39,13 +39,13 @@ jobs:
             mnt=$(mktemp -d)
             hdiutil attach -nobrowse -quiet -mountpoint "$mnt" "$dmg"
             local app
-            app=$(find "$mnt" -maxdepth 1 -name '*.app' | head -1)
+            app=$(find "$mnt" -maxdepth 1 -name '*.app' | head -1 || true)
             [ -n "$app" ] || { echo "FAIL: $dmg carries no .app"; exit 1; }
             cp -R "$app" "$dest/"
             hdiutil detach -quiet "$mnt" || true
             echo "took $(basename "$app") from $dmg -> $dest"
           }
-          take "$(find /tmp/art -maxdepth 1 -name '*1.10.12*x64*.dmg' | head -1)" /tmp/b11012/dist/mac
+          take "$(find /tmp/art -maxdepth 1 -name '*1.10.12*x64*.dmg' | head -1 || true)" /tmp/b11012/dist/mac
           take /tmp/art/LUCID-1.10.5-x64.dmg /tmp/b1105/dist/mac
           echo "1.10.12: $(file -b /tmp/b11012/dist/mac/LUCID.app/Contents/MacOS/LUCID)"
           echo "1.10.5 : $(file -b /tmp/b1105/dist/mac/LUCID.app/Contents/MacOS/LUCID)"

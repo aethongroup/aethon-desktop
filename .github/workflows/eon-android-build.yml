@@ -135,7 +135,7 @@ jobs:
             echo "FAIL: expect_stamp is empty. A build has to name the live build it must match;"
             echo "      with no stamp this check passes whatever the site serves."
             printf '      the site serves: '
-            curl -sS -m 30 https://aethon-eon.pages.dev/ | grep -o '<meta name="build" content="[^"]*"' | head -1 || echo 'no build stamp on the page'
+            BUILD=$(curl -sS -m 30 https://aethon-eon.pages.dev/ | grep -o '<meta name="build" content="[^"]*"' | head -1 || true); echo "${BUILD:-no build stamp on the page}"
             exit 1
           fi
           echo "this APK must ship build $EON_EXPECT_STAMP"

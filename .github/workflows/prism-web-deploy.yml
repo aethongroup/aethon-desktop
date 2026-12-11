@@ -102,7 +102,7 @@ jobs:
           # (deploy-prism step 1, make-payload, the web release guard) and this is the fourth. The tree is
           # checked for the placeholder; the id is written into the built copy, which the deploy stamps.
           grep -q 'const CACHE="prism-static-vunstamped"' prism/desk-src/app/sw.js \
-            || { echo "FAIL: prism/desk-src/app/sw.js does not carry the placeholder, so it is either stamped (an id describing bytes it may no longer have) or malformed"; grep -o 'prism-static-v[0-9a-z]*' prism/desk-src/app/sw.js | head -1; exit 1; }
+            || { echo "FAIL: prism/desk-src/app/sw.js does not carry the placeholder, so it is either stamped (an id describing bytes it may no longer have) or malformed"; grep -o 'prism-static-v[0-9a-z]*' prism/desk-src/app/sw.js | head -1 || true; exit 1; }
           echo "BUILD=$B" >> "$GITHUB_ENV"
           echo "the tree's own bytes are $B"
 

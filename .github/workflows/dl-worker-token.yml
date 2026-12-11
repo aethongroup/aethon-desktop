@@ -44,7 +44,7 @@ jobs:
               V=$(printf '%s' "$body" | jq -r '.version // empty' 2>/dev/null || true)
               E=$(printf '%s' "$body" | jq -r '.error // empty' 2>/dev/null || true)
               echo "== $H$P -> version=${V:-none} error=${E:-none}"
-              printf '%s' "$body" | tr -d '\n' | head -c 200; echo
+              printf '%s' "$body" | tr -d '\n' | head -c 200 || true; echo
               if [ -z "$V" ]; then echo "FAIL: $H cannot refresh its own answer, so it is still serving a cache it cannot renew"; exit 1; fi
             done
           done

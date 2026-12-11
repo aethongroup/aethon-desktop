@@ -96,7 +96,7 @@ jobs:
           set -euo pipefail
           R=$(curl -sS -m 30 -o /tmp/tr.json -w '%{http_code}' -X POST "$U/translate" -H 'content-type: application/json' \
             --data '{"source":"en","target":"fr","strings":["Archive project"]}' || echo 000)
-          echo "translate: http $R $(cat /tmp/tr.json 2>/dev/null | head -c 400)"
+          echo "translate: http $R $(cat /tmp/tr.json 2>/dev/null | head -c 400 || true)"
           python3 - "$R" /tmp/tr.json <<'PY'
           import json, sys
           status, path = sys.argv[1], sys.argv[2]

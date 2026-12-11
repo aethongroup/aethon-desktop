@@ -36,7 +36,7 @@ jobs:
           ls -l
           echo "--- silent mode present:"
           grep -c "WantsSilent" host/Program.cs
-          grep -n "RunPayload\|/silent\|--silent" host/Program.cs | head -6 || echo "host/Program.cs matched none of RunPayload, /silent, --silent"
+          HITS=$(grep -n "RunPayload\|/silent\|--silent" host/Program.cs | head -6 || true); echo "${HITS:-host/Program.cs matched none of RunPayload, /silent, --silent}"
           echo "--- notes present:"
           head -3 KIT-NOTES.md
       - name: Build the host from the kit

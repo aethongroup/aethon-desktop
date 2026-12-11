@@ -39,7 +39,7 @@ jobs:
         run: |
           set -euo pipefail
           gh run download "$RUN" --repo "$GITHUB_REPOSITORY" -D dl
-          APK=$(find dl -name '*.apk' | head -1)
+          APK=$(find dl -name '*.apk' | head -1 || true)
           test -n "$APK" || { echo "FAIL: run $RUN carries no .apk artifact, so there is nothing to prove"; exit 1; }
           cp "$APK" candidate.apk
           echo "candidate: $APK $(stat -c%s candidate.apk) bytes sha256 $(sha256sum candidate.apk | cut -d' ' -f1)"
@@ -51,7 +51,7 @@ jobs:
           # that matters because it describes the bytes that actually ran.
           set -uo pipefail
           AAPT=$(command -v aapt || true)
-          [ -n "$AAPT" ] || AAPT=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -name aapt 2>/dev/null | head -1)
+          [ -n "$AAPT" ] || AAPT=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -name aapt 2>/dev/null | head -1 || true)
           if [ -n "$AAPT" ]; then
             "$AAPT" dump badging candidate.apk | grep -E "^package:|^launchable-activity:" | head -3 || true
           else

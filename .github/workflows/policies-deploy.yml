@@ -245,7 +245,7 @@ jobs:
           set -euo pipefail
           for path in / /prism/ /lucid/ /eon/; do
             code=$(curl -sS -o /tmp/p.html -w '%{http_code}' "$SITE$path")
-            title=$(grep -o '<title>[^<]*</title>' /tmp/p.html | head -1)
+            title=$(grep -o '<title>[^<]*</title>' /tmp/p.html | head -1 || true)
             echo "$path -> $code $title $(stat -c%s /tmp/p.html) bytes"
             test "$code" = "200" || { echo "FAIL: $SITE$path answered $code"; exit 1; }
             case "$path" in

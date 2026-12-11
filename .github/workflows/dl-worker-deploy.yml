@@ -116,12 +116,12 @@ jobs:
         run: |
           set -euo pipefail
           echo "account:"
-          curl -sS -H "Authorization: Bearer $CF" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT" | tee /tmp/acc.json | head -c 400; echo
+          curl -sS -H "Authorization: Bearer $CF" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT" | tee /tmp/acc.json | head -c 400 || true; echo
           python3 -c "import json;d=json.load(open('/tmp/acc.json'));print('account name:', (d.get('result') or {}).get('name'));print('ok:', d.get('success'))"
           echo "live script $WORKER:"
           curl -sS -H "Authorization: Bearer $CF" \
             "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER" -o /tmp/live-before.txt
-          grep -o 'sentrix: {[^}]*}' /tmp/live-before.txt | head -1 || echo "(no sentrix line in the live bundle)"
+          SENTRIX=$(grep -o 'sentrix: {[^}]*}' /tmp/live-before.txt | head -1 || true); echo "${SENTRIX:-(no sentrix line in the live bundle)}"
           if grep -q 'ident-android-v' /tmp/live-before.txt; then echo "live script already names ident-android-v"; else echo "live script does NOT name ident-android-v yet"; fi
           echo "the route, before this deploy:"
           curl -sS "${{ vars.DL_WORKER_HOST }}/version/sentrix/android?refresh=1" -o /tmp/route-before.json || true
@@ -343,7 +343,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Named here, not defaulted inside the script: this is the endpoint the installed apps call,
           # and a check that silently substituted it would be measuring a host this run never chose.
-          DL_ROUTER: https://aethon-dl.aethongroup.workers.dev
+          DL_ROUTER: ${{ vars.DL_WORKER_HOST }}
         run: |
           set -uo pipefail
           for i in $(seq 1 5); do

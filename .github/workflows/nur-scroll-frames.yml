@@ -41,7 +41,7 @@ jobs:
           mkdir -p dl
           gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --dir dl --pattern 'nur-android-*' \
             || gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --dir dl
-          APK=$(find dl -name '*.apk' | head -1)
+          APK=$(find dl -name '*.apk' | head -1 || true)
           test -n "$APK" || { echo "FAIL: run $RUN carries no .apk artifact, so there is nothing to open"; exit 1; }
           cp "$APK" nur.apk
           echo "candidate: $APK $(stat -c%s nur.apk) bytes sha256 $(sha256sum nur.apk | cut -d' ' -f1)"

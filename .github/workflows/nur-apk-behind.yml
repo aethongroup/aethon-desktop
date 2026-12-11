@@ -71,7 +71,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/apk"
           gh release download "$tag" -R "$GITHUB_REPOSITORY" --pattern '*.apk' --dir "$RUNNER_TEMP/apk" \
             || notmeasured "$tag has no .apk asset that could be downloaded, so the packaged stamp cannot be read"
-          app=$(ls "$RUNNER_TEMP/apk"/*.apk 2>/dev/null | head -1)
+          app=$(ls "$RUNNER_TEMP/apk"/*.apk 2>/dev/null | head -1 || true)
           [ -s "$app" ] || notmeasured "$tag downloaded no .apk file"
           # The packaged stamp is read from the APK's own bytes. A release whose APK predates
           # build-stamp.json is not a pass and not a failure of the app: it is a thing this check

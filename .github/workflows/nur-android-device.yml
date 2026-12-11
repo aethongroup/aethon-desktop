@@ -116,7 +116,7 @@ jobs:
           fi
           echo "artifact from run ${{ inputs.source_run_id }}: $NAME"
           gh run download "${{ inputs.source_run_id }}" -R "${{ github.repository }}" -n "$NAME" -D /tmp/from-run
-          FOUND=$(find /tmp/from-run -name '*.apk' | head -1)
+          FOUND=$(find /tmp/from-run -name '*.apk' | head -1 || true)
           [ -n "$FOUND" ] || { echo "FAIL: the artifact holds no .apk"; exit 1; }
           cp "$FOUND" ./Nour.apk
           echo "apk from the build run: $(stat -c%s ./Nour.apk) bytes sha256 $(sha256sum ./Nour.apk | cut -d' ' -f1)"

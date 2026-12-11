@@ -254,7 +254,8 @@ jobs:
           echo "probe evidence for $NAME, $(wc -l < "$OUT") line(s):"
           tail -6 "$OUT"
           gh release upload "$TAG" "$OUT" --repo "$REPO" --clobber
-          gh release view "$TAG" --repo "$REPO" --json assets -q '.assets[].name' | grep -qx "$NAME" || { echo "FAIL: $NAME is not among the release's assets after the upload"; exit 1; }
+          ASSETS=$(gh release view "$TAG" --repo "$REPO" --json assets -q '.assets[].name' || true)
+          grep -qx "$NAME" <<< "$ASSETS" || { echo "FAIL: $NAME is not among the release's assets after the upload"; exit 1; }
           echo "$NAME is on $TAG"
 
       - name: Publish the draft, now that this platform's bytes are checked

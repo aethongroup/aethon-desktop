@@ -51,8 +51,8 @@ jobs:
           RUNID='${{ inputs.build_run_id }}'
           rm -rf /tmp/ci; mkdir -p /tmp/ci
           gh run download "$RUNID" -R "${{ github.repository }}" -n stash-apk -D /tmp/ci
-          APK=$(find /tmp/ci -name '*.apk' | head -1)
-          [ -n "$APK" ] || { echo "FAIL: run $RUNID carries no APK in artifact stash-apk, so there is nothing to publish"; find /tmp/ci -type f | head; exit 1; }
+          APK=$(find /tmp/ci -name '*.apk' | head -1 || true)
+          [ -n "$APK" ] || { echo "FAIL: run $RUNID carries no APK in artifact stash-apk, so there is nothing to publish"; find /tmp/ci -type f | head || true; exit 1; }
           echo "APK from run $RUNID: $APK"
           echo "bytes: $(stat -c%s "$APK")"
           sha256sum "$APK" | tee /tmp/apk.sha256
@@ -82,8 +82,8 @@ jobs:
           fi
           echo "signer: $SIGNER (the shipping certificate)"
           BADGE=$("$A2" dump badging "$APK_PATH")
-          GOTNAME=$(echo "$BADGE" | sed -n "s/^package: name='[^']*' versionCode='[0-9]*' versionName='\([^']*\)'.*/\1/p" | head -1)
-          GOTCODE=$(echo "$BADGE" | sed -n "s/^package: name='[^']*' versionCode='\([0-9]*\)' versionName='[^']*'.*/\1/p" | head -1)
+          GOTNAME=$(echo "$BADGE" | sed -n "s/^package: name='[^']*' versionCode='[0-9]*' versionName='\([^']*\)'.*/\1/p" | head -1 || true)
+          GOTCODE=$(echo "$BADGE" | sed -n "s/^package: name='[^']*' versionCode='\([0-9]*\)' versionName='[^']*'.*/\1/p" | head -1 || true)
           echo "the APK states: versionName $GOTNAME versionCode $GOTCODE"
           [ "$GOTNAME" = "$VNAME" ] || { echo "FAIL: the APK says versionName '$GOTNAME' and this release says '$VNAME' - the tag would name a build that does not exist"; exit 1; }
           [ "$GOTCODE" = "$VCODE" ] || { echo "FAIL: the APK says versionCode '$GOTCODE' and this release says '$VCODE'"; exit 1; }
@@ -181,7 +181,7 @@ jobs:
 
           # The code the pointer carries is the one the APK's own manifest states. A guessed code is a
           # phone that never updates, because the pointer then looks older than what is installed.
-          MANIFEST_CODE=$(python3 tools/release/apk-version.py "$APK_PATH" | awk '{for(i=1;i<=NF;i++) if($i=="versionCode") print $(i+1)}' | head -1)
+          MANIFEST_CODE=$(python3 tools/release/apk-version.py "$APK_PATH" | awk '{for(i=1;i<=NF;i++) if($i=="versionCode") print $(i+1)}' | head -1 || true)
           [ -n "$MANIFEST_CODE" ] || { echo "FAIL: the APK manifest states no versionCode, so the pointer would carry a guess"; exit 1; }
           test "$MANIFEST_CODE" = "$VCODE" || { echo "FAIL: the APK states versionCode $MANIFEST_CODE, this run says $VCODE"; exit 1; }
 
