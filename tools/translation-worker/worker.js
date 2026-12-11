@@ -315,14 +315,27 @@ const LANG_NAMES = {
 
 function langName(code) { return LANG_NAMES[code] || code; }
 
+/* The names a translation must never touch, and the one place this file gets them. The repo's list is
+   tools/release/i18n-invariant-tokens.json; a Worker cannot read the repo at runtime, so this is a
+   copy, and tools/translation-worker/test-invariant-names.mjs fails when the copy and the file differ.
+   It drifted once: the prompt carried a shorter, older list that had no "Code Canvas", so the fill was
+   told to keep names it never named, and 205 values in 71 packs came back with a translated product
+   name. A list in a prompt is only a rule if it is the same list the sweep checks. */
+const INVARIANT_NAMES = ["DATUM TECHNOLOGY GROUP", "Al-Hayat", "Al-Mahdi", "DATUM HQ", "LUCID AI", "ORION OS", "REDLINE", "SENTRIX", "CORTEX", "BENCH", "DATUM", "FORGE", "IDENT", "KELMO", "LUCID", "MAVIX", "ORION", "PRISM", "ROOMS", "APK", "EON", "NUR", "AETHON", "OMNIVERSE", "Code Canvas"];
+/* Platform and tool names that stay as written but are not product names, so the repo's invariant list
+   does not carry them. AETHON and OMNIVERSE used to sit here or in the old hardcoded list; both are in
+   the repo's file now, because a name the prompt protects and the sweep does not check is a name nobody
+   is measuring. */
+const PLATFORM_NAMES = ["Android", "Windows", "Visual Studio", "Developer Studio", "cortex://"];
+const KEEP_AS_WRITTEN = INVARIANT_NAMES.concat(PLATFORM_NAMES).join(", ");
+
 function instruction(source, target) {
   return "You are a software localizer. Translate the user's string from " + langName(source) +
     " to " + langName(target) + ". Reply with the translation only: no quotes, no notes, no " +
     "alternatives, no romanization, no explanation. Use the wording a native product interface " +
     "would use for that exact control or sentence, in " + langName(target) + " script. Keep " +
-    "product and brand names (DATUM, AETHON, PRISM, FORGE, CORTEX, LUCID, EON, SENTRIX, " +
-    "OMNIVERSE, REDLINE, ORION, Android, Windows, Visual Studio, Developer Studio, cortex://) " +
-    "exactly as written.";
+    "product and brand names (" + KEEP_AS_WRITTEN + ") " +
+    "exactly as written, in Latin letters, in every language.";
 }
 
 // A bare word carries no context, and OFF/ON/Allow/Trash are the words a UI shows most. For a label
@@ -337,7 +350,7 @@ function instructionFor(source, target, input) {
     "name. Reply with exactly the text a native " + langName(target) + " product interface shows " +
     "for that control: one word or a short phrase, in " + langName(target) + " script, no " +
     "explanation, no alternatives, no romanization, no quotes. Keep product and brand names " +
-    "exactly as written.";
+    "(" + KEEP_AS_WRITTEN + ") exactly as written, in Latin letters, in every language.";
 }
 
 async function instructRaw(env, modelId, sys, text, maxTokens) {
