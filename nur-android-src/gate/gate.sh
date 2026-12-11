@@ -1346,17 +1346,31 @@ if [ -n "$LANG_READER" ]; then
     echo "NOT MEASURED: the language control was not in the accessibility tree under the label the app uses for it (English), so nothing was switched"
   else
     if [ "$LANG_READER" = "the page's own text" ]; then
-      SW=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" lang-switch 2>/dev/null); SWRC=$?
-      case $SW in
-        *'"clicked": true'*|*'"clicked":true'*) echo "    switched by the page's own control: $(printf '%s' "$SW" | head -c 120)" ;;
-        *) if [ -n "$LANG_X" ]; then
-             echo "    the page named no language control (page-probe exit $SWRC), so the tap uses the tree's coordinates"
-             adb shell input tap "$LANG_X" "$LANG_Y"
-           else
-             echo "COULD-NOT-RUN: the page answered and has no language control, and the tree has none either,"
-             echo "               so the switch was not pressed. This is not a verdict about the app."
-             NM=1
-           fi ;;
+      # How the switch is made, and why: the app reads localStorage "mk-lang" in its inline script
+      # before app.js runs and honours it at load. Nothing listens for the key afterwards and there is
+      # no ?lang= parameter, so a row that only sets it on a running page measures a switch the app
+      # never received - which is what run 48889927790 did, reporting 122 of 214 chrome strings still
+      # Arabic while the live page measured 0 of 496 after its own picker was used. Writing the key and
+      # reloading is the mechanism a person's next launch uses, and it is deterministic: it does not
+      # depend on what the toggle currently says. The row prints which mechanism it used.
+      LS=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" lang-set en 2>/dev/null); LSRC=$?
+      case $LS in
+        *'"set": "en"'*|*'"set":"en"'*)
+          echo "    switched by writing localStorage mk-lang=en and reloading (the app reads it at boot): $(printf '%s' "$LS" | head -c 120)" ;;
+        *)
+          echo "    the key could not be written (page-probe exit $LSRC: $(printf '%s' "$LS" | head -c 120)), so the row presses the page's own control instead"
+          SW=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" lang-switch 2>/dev/null); SWRC=$?
+          case $SW in
+            *'"clicked": true'*|*'"clicked":true'*) echo "    switched by the page's own control: $(printf '%s' "$SW" | head -c 120)" ;;
+            *) if [ -n "$LANG_X" ]; then
+                 echo "    the page named no language control (page-probe exit $SWRC), so the tap uses the tree's coordinates"
+                 adb shell input tap "$LANG_X" "$LANG_Y"
+               else
+                 echo "COULD-NOT-RUN: the page answered and has no language control, and the tree has none either,"
+                 echo "               so the switch was not pressed. This is not a verdict about the app."
+                 NM=1
+               fi ;;
+          esac ;;
       esac
     else
       adb shell input tap "$LANG_X" "$LANG_Y"

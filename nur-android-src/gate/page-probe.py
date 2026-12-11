@@ -162,27 +162,37 @@ FIND_CARDS = r"""
 
 OPEN_STORY = r"""
 (() => {
-  const el = Array.from(document.querySelectorAll('a,button,article,li,div'))
-    .filter(e => e.offsetParent !== null && /^(قصة|قصة\s|سيرة)/.test((e.innerText||'').trim().slice(0,80)))[0];
-  // A row that says "no card" without saying what is on screen answers the wrong question. On run
-  // 48886920231 this came back twice, in the story leg and the audio leg, while another probe in the
-  // same session counted 90 cards - so the page was somewhere else, and the row could not say where.
-  // The view's own words are returned with the refusal, so the next log names the screen.
+  const vis = (e) => e.offsetParent !== null;
+  const txt = (e) => (e.innerText || '').trim().replace(/\s+/g, ' ');
+  // The card is found by the page's order, not by a label. The old selector wanted a card whose text
+  // began with "قصة" or "سيرة"; on the v216 home the cards read "رسول إلى ثمود · صالح · الأعراف ٧٣-٧٩",
+  // so the probe reported no card while the accessibility chooser opened one twice in the same run
+  // (run 48889927790, rounds 1 and 2 PASS). A probe that cannot see what the tree can see has the
+  // wrong selector. This is the chooser's rule in JS: find the stories heading, then take the first
+  // card after it in document order.
+  const heading = Array.from(document.querySelectorAll('h1,h2,h3'))
+    .filter(e => vis(e) && /قصص|stories/i.test(txt(e)))
+    .pop();
   const view = () => {
-    const vis = Array.from(document.querySelectorAll('h1,h2,h3,header,nav,a,button'))
-      .filter(e => e.offsetParent !== null && (e.innerText||'').trim())
-      .map(e => (e.innerText||'').trim().replace(/\s+/g,' ').slice(0,40));
     const seen = [];
-    for (const t of vis) if (seen.indexOf(t) < 0) seen.push(t);
+    Array.from(document.querySelectorAll('h1,h2,h3,header,nav,a,button'))
+      .filter(e => vis(e) && txt(e))
+      .forEach(e => { const t = txt(e).slice(0, 40); if (seen.indexOf(t) < 0) seen.push(t); });
     return { title: document.title || '', hash: location.hash || '',
-             heading: (document.querySelector('h1,h2') || {}).innerText || '',
+             heading: heading ? txt(heading).slice(0, 60) : '',
              visible: seen.slice(0, 10), visible_count: seen.length };
   };
-  if (!el) return { opened: false, why: 'no story card is in the page right now', view: view() };
-  const label = (el.innerText||'').trim().slice(0,60);
-  el.scrollIntoView({block:'center'});
-  el.click();
-  return { opened: true, label: label };
+  if (!heading) return { opened: false, why: 'the stories heading is not in the page', view: view() };
+  const after = Array.from(document.querySelectorAll('a,button,article,li,div'))
+    .filter(e => vis(e) && txt(e) && e !== heading
+                 && (heading.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)
+                 && !(e.contains(heading)));
+  const card = after.find(e => /^(رسول إلى|قصة|سيرة)/.test(txt(e).slice(0, 20))) || after[0];
+  if (!card) return { opened: false, why: 'the stories heading is in the page and nothing follows it', view: view() };
+  const label = txt(card).slice(0, 60);
+  card.scrollIntoView({ block: 'center' });
+  card.click();
+  return { opened: true, label: label, found_by: 'first card after the stories heading' };
 })()
 """
 
@@ -232,6 +242,20 @@ LANG_SWITCH = r"""
 })()
 """
 
+# The language is not a control the page listens to: the app reads localStorage "mk-lang" in its inline
+# script before app.js runs, and honours it at load. Nothing watches the key afterwards and there is no
+# ?lang= parameter. So a row that sets the key on a running page measures nothing - which is what run
+# 48889927790 did, reporting 122 of 214 chrome strings still Arabic while the live page measured 0 of
+# 496 after its own picker was used. This sets the key and reloads, so the app boots into the language
+# the row asked for, and it says which mechanism it used.
+LANG_SET = r"""
+(() => {
+  const before = localStorage.getItem('mk-lang');
+  localStorage.setItem('mk-lang', '%s');
+  return { set: '%s', was: before };
+})()
+"""
+
 THEME_SWITCH = r"""
 (() => {
   // The control is icon-only: <button id="themeBtn" aria-label="المظهر"><svg .../></button>, so its
@@ -270,7 +294,7 @@ def main():
         pkg = args[i + 1] if i + 1 < len(args) else ""
         del args[i:i + 2]
     if not pkg or not args:
-        print(__doc__.strip().splitlines()[-1] if False else "usage: page-probe.py --pkg PKG home|open-story|open-quran|read|theme-switch|lang-counts|lang-switch|eval JS")
+        print(__doc__.strip().splitlines()[-1] if False else "usage: page-probe.py --pkg PKG home|open-story|open-quran|read|theme-switch|lang-counts|lang-switch|lang-set en|eval JS")
         return 2
     ws, why = attach(pkg)
     if ws is None:
@@ -298,6 +322,18 @@ def main():
         out = page.ev(LANG_COUNTS)
     elif cmd == "lang-switch":
         out = page.ev(LANG_SWITCH)
+    elif cmd == "lang-set":
+        code = (args[1] if len(args) > 1 else "en").strip() or "en"
+        out = page.ev(LANG_SET % (code, code))
+        if isinstance(out, dict) and out.get("set"):
+            # Reload so the inline script reads the key. The reload tears down the evaluation, so its
+            # answer is expected to be lost; what matters is that the page comes back in that language,
+            # and the caller reads the counts after this returns.
+            try:
+                page.ev("(() => { location.reload(); return 'reloading'; })()")
+            except Exception:
+                pass
+            time.sleep(5)
     elif cmd == "eval":
         out = page.ev(" ".join(args[1:]))
         # A page that returns JSON as a string used to be printed a second time, so a caller that
