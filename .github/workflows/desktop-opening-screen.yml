@@ -100,6 +100,12 @@ jobs:
           export DISPLAY=:99
           # Record first, launch second: a capture that starts after the launch can miss the splash
           # entirely and then report "no splash", which is the instrument lying about the product.
+          # What this sequence can and cannot prove: on Xvfb's software renderer a 400ms window is
+          # composited late and inconsistently, so the screen frames are best-effort evidence that the
+          # screen never went empty between splash and page - they are NOT the proof that the splash
+          # appeared. The proof of appearance is the window's own capturePage (splash-window.png), and
+          # 60fps is here to make a 400ms window ~24 frames instead of 8, not to make the screen capture
+          # authoritative. Do not raise the splash duration to suit this instrument.
           CAP_START=$(date +%s%3N); export CAP_START
           echo "capture start: $CAP_START"
           ffmpeg -loglevel error -f x11grab -framerate 60 -video_size 1280x900 -i :99 -t 12 frames/%05d.png &
