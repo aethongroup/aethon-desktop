@@ -56,9 +56,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/fx/renderer
-          cat > /tmp/fx/renderer/index.html <<'HTML'
+          # The fixture's own colours, separate from anything the product does: a white page on a dark
+          # product is indistinguishable from an empty window in a frame, and that ambiguity cost time.
+          FG='#eef2ff'; case "${{ matrix.background }}" in '#f4efe8') FG='#101418' ;; esac
+          sed -e "s/__BG__/${{ matrix.background }}/" -e "s/__FG__/$FG/" > /tmp/fx/renderer/index.html <<'HTML'
           <!doctype html><html><head><meta charset="utf-8"><title>fixture</title>
-          <style>html,body{margin:0;height:100%;font:16px system-ui}
+          <style>html,body{margin:0;height:100%;font:16px system-ui;background:__BG__;color:__FG__}
           #s{height:100%;display:flex;align-items:center;justify-content:center;opacity:0}
           </style></head><body><div id="s">the page has arrived</div>
           <script>setTimeout(function(){document.getElementById('s').style.opacity=1},900)</script>
@@ -119,7 +122,7 @@ jobs:
           wait $APP 2>/dev/null || true; echo "app exit status (0 = still running when the capture ended)"
           # Electron's own picture of each window, if it wrote one: the X11 frame and this disagreeing
           # is the difference between a white window and a white surface over a dark one.
-          mkdir -p ev && cp /tmp/pkg/splash-window.png /tmp/pkg/main-window-first.png ev/ 2>/dev/null || true
+          mkdir -p ev && cp /tmp/pkg/splash-window.png /tmp/pkg/main-window-first.png /tmp/pkg/win-*.png ev/ 2>/dev/null || true
           node tools/desktop/splash-frames.mjs frames --bg "$BG"; rc=$?
           echo "splash-frames exit $rc"
           exit $rc

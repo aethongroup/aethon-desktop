@@ -249,6 +249,7 @@ function create() {
     setTimeout(() => {
       if (win.isDestroyed()) return;
       win.show();
+      console.log('handover: window shown after ' + (Date.now() - createdMs) + 'ms, visible=' + win.isVisible());
       // Not on the next tick: the window has to reach the screen before the splash goes, and on a
       // software-rendered display that took about seven frames (350ms) in run 48765347132 - the screen
       // went splash, seven empty frames, page. The splash stays until the page has had time to appear
@@ -265,7 +266,18 @@ function create() {
   // The cap. A page that never paints still gets a window, because a splash that waits forever is a
   // product that never opens.
   const cap = setTimeout(() => { if (!win.isDestroyed() && !win.isVisible()) win.show(); setImmediate(dropSplash); }, SPLASH_CAP_MS);
-  win.on('closed', () => { clearTimeout(cap); dropSplash(); });
+  // A frame-by-frame picture of the window itself, not of the screen: a blank window with a live
+  // renderer and a blank window with a dead one look the same in a screen recording, and this is the
+  // instrument that tells them apart (LUCID stays blank for twelve seconds and nobody knows which yet).
+  const shots = setInterval(() => {
+    if (win.isDestroyed()) return;
+    const n = String(Math.round((Date.now() - createdMs) / 400)).padStart(2, '0');
+    win.webContents.capturePage().then((img) => {
+      try { fs.writeFileSync(path.join(__dirname, 'win-' + n + '.png'), img.toPNG()); } catch (e) {}
+    }).catch(() => {});
+  }, 400);
+  setTimeout(() => clearInterval(shots), 8000);
+  win.on('closed', () => { clearTimeout(cap); clearInterval(shots); dropSplash(); });
   win.on('maximize', () => win.webContents.send('win:state', true));
   win.on('unmaximize', () => win.webContents.send('win:state', false));
 }
