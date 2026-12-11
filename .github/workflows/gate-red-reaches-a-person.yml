@@ -96,10 +96,17 @@ jobs:
             # out of not being able to read something. The rule itself is still proved by
             # tools/ci/run-verdict.sh --self-test in the sweep and in gates-local; this is ten lines of
             # the same rule at the one place that must not depend on a network read.
-            if ! FAILED_JOBS=$(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" \
-                 --jq '[.jobs[] | select(.conclusion == "failure") | .name] | join(", ")'); then
+            if ! JOBS_JSON=$(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100"); then
               echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION, and its jobs could not be read, so whether a red is buried in it is unknown - this is not a report and not a green"; exit 3
             fi
+            # One page is one hundred jobs, and this run's failures have to be inside it: a run with more
+            # than that would let a red sit on page two and this branch would answer "nothing to report",
+            # which is the one way an inlined rule can call a red green. Named, not guessed.
+            JOBS_TOTAL=$(printf '%s' "$JOBS_JSON" | jq '.total_count // 0')
+            if [ "${JOBS_TOTAL:-0}" -gt 100 ]; then
+              echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION and has $JOBS_TOTAL jobs, of which only the first 100 were read, so whether a red is buried in it is unknown"; exit 3
+            fi
+            FAILED_JOBS=$(printf '%s' "$JOBS_JSON" | jq -r '[.jobs[] | select(.conclusion == "failure") | .name] | join(", ")')
             if [ -z "${FAILED_JOBS:-}" ]; then
               echo "::warning::run $RUN concluded $CONCLUSION, so it measured nothing and there is nothing to tell anyone. The commit carries that fact as a hygiene/superseded record."
               exit 0
