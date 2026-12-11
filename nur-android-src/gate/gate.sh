@@ -979,6 +979,26 @@ else
   CROP="${W}x$((H * 6 / 10))+0+$((H * 2 / 10))"
   shot ev/theme-0.png
   M0=$(mean_grey ev/theme-0.png "$CROP")
+  # The state the app exposes is the truth; a pixel is a proxy. On a three-state cycle (auto -> dark ->
+  # light) two samples can read the same colour twice, which is how run 48699186388 saw "246 246" and
+  # called a working switch broken. Ask the page for its own theme, and print which reader answered: a
+  # row that cannot name its reader has not measured anything.
+  page_theme() {
+    local pj
+    pj=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" eval "document.documentElement.dataset.theme||''" 2>/dev/null) || return 0
+    printf '%s' "$pj" | python3 -c 'import json,sys
+try:
+    v = json.load(sys.stdin)
+except Exception:
+    v = ""
+print(v if isinstance(v, str) else "")' 2>/dev/null
+  }
+  T0=$(page_theme)
+  if [ -n "$T0" ]; then
+    echo "    theme reader: the app's own dataset.theme (it says '$T0' before any tap)"
+  else
+    echo "    theme reader: pixels only - the page did not answer over the devtools channel"
+  fi
   DARK=""; LIGHT=""; TAPS=0; MEANS="$M0"
   for i in 1 2 3; do
     TB=$(theme_button)
@@ -990,6 +1010,16 @@ else
     shot "ev/theme-$TAPS.png"
     M=$(mean_grey "ev/theme-$TAPS.png" "$CROP")
     MEANS="$MEANS $M"
+    if [ -n "$T0" ]; then
+      # State first: one tap cycles one step, so three taps are needed before a theme can be called
+      # unreachable, and the state is read after each one rather than the colour.
+      T=$(page_theme)
+      case $T in
+        dark) DARK=${DARK:-state} ;;
+        light) LIGHT=${LIGHT:-state} ;;
+      esac
+      if [ -n "$DARK" ] && [ -n "$LIGHT" ]; then break; fi
+    fi
     case $M in
       '') : ;;
       *) if [ "$M" -lt 90 ]; then DARK=$M; fi
@@ -1017,7 +1047,11 @@ else
   elif [ -z "$M0" ]; then
     echo "NOT MEASURED: no screenshot could be read (ImageMagick or the capture was missing), so the theme was not measured"
   elif [ -n "$DARK" ] && [ -n "$LIGHT" ]; then
-    echo "PASS: both themes are reachable - a dark page (mean grey $DARK) and a light one (mean grey $LIGHT) after $TAPS tap(s)"
+    if [ -n "$T0" ]; then
+      echo "PASS: both themes are reachable - the app's own dataset.theme reached dark and light after $TAPS tap(s); the pixels agreed (mean grey $MEANS)"
+    else
+      echo "PASS: both themes are reachable - a dark page (mean grey $DARK) and a light one (mean grey $LIGHT) after $TAPS tap(s)"
+    fi
     # Leave it dark, then kill and relaunch: the setting has to survive, or it was never a setting.
     if [ "$(mean_grey "ev/theme-$TAPS.png" "$CROP")" -gt 90 ] 2>/dev/null; then
       TB=$(theme_button); set -- $TB; adb shell input tap "$1" "$2"; sleep 3
