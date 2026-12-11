@@ -231,7 +231,14 @@ EB_FLAGS="--win nsis --x64 --publish never"
 # which is exactly EON's nsis block, the control that installs 8 of 8.
 if [ "$DIAG_ONECLICK" = "1" ]; then EB_FLAGS="$EB_FLAGS -c.nsis.oneClick=true -c.nsis.allowToChangeInstallationDirectory=false"; fi
 echo "electron-builder: $EB_FLAGS"
-for a in 1 2 3; do (npx --yes electron-builder@25.1.8 $EB_FLAGS) && break; echo "retry $a"; sleep 15; done
+# 25.1.8 carries a fixed-size read of the per-user Programs path in templates/nsis/multiUser.nsh. Only a
+# first install reaches that block, and what it does is die at 0xC0000005 in System.dll+0x1581 before the app
+# is written - which is the crash 1.9.97 shipped with. Upstream fixed it in 26.12.0; the guard below reads the
+# template this run actually resolved, not the version string.
+npm install --no-save --no-audit --no-fund electron-builder@26.18.0 2>&1 | tail -2
+test -f ../gate-common/nsis-template-guard.sh || { echo "FAIL: gate-common/nsis-template-guard.sh is not in the tree this run checked out, so the NSIS template is unguarded and this build must not proceed"; exit 1; }
+bash ../gate-common/nsis-template-guard.sh node_modules/app-builder-lib/templates/nsis/multiUser.nsh
+for a in 1 2 3; do (npx --no-install electron-builder $EB_FLAGS) && break; echo "retry $a"; sleep 15; done
 ls -l dist
 ls dist/*.exe >/dev/null || { echo 'FAIL: no installer was built'; exit 1; }
 # The packaged app, not the tree that fed it: agent-client.js spawns the desk agent from
@@ -411,6 +418,15 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File tools/release/install-measure.ps1 
 if [ $_im_rc -ne 0 ]; then
   if [ $_im_rc -eq 3 ]; then echo "COULD NOT MEASURE: this build's own installer could not be exercised, so it must not be published"; exit 3; fi
   echo "FAIL: this build's own installer did not install, launch and leave an uninstaller; nothing is published from this build"; exit 1
+fi
+# One install proves the installer works; it does not prove the first-install branch, which is where the
+# crash lived and which only runs on a machine with nothing installed. Twenty attempts, each after removing
+# what the last one wrote, and a single crash stops the build before it can tag anything.
+_fi_rc=0
+pwsh -NoProfile -ExecutionPolicy Bypass -File tools/release/first-install-probe.ps1 -Installer "$INSTALLER" -ExeName LUCID.exe -ProductName lucid -Attempts 20 || _fi_rc=$?
+if [ $_fi_rc -ne 0 ]; then
+  if [ $_fi_rc -eq 3 ]; then echo "COULD NOT MEASURE: an attempt never finished, so this build's first-install behaviour is unmeasured and it must not be published"; exit 3; fi
+  echo "FAIL: this build's setup did not survive twenty first installs; nothing is published from this build"; exit 1
 fi
 TAG="$TAG"
 if [ "$DIAG_ONECLICK" = "1" ]; then
