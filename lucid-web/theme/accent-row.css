@@ -2,7 +2,11 @@
    tokens so it belongs to whatever look is active rather than carrying one of its own. The swatch is the
    label: there is no word to translate on it, and the accessible name is the palette's name, which is
    translated where it is used as text. */
-.accent-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0 4px}
+/* Seven controls on one line at 390 and at 360. 7 x 44 = 308, so the gaps have 44px to share at 390 and
+   14px at 360: 4px apart at 390 and 2px at 360 keeps every hit area at 44 while never wrapping. A row that
+   wraps is not the row - it reads as six colours and a stray one. */
+.accent-row{display:flex;flex-wrap:nowrap;gap:4px;align-items:center;margin:8px 0 4px}
+@media (max-width:380px){.accent-row{gap:2px}}
 .accent-row .accent-swatch{width:34px;height:34px;min-width:34px;border-radius:50%;padding:0;cursor:pointer;
   border:1px solid var(--line,rgba(255,255,255,.18));background:var(--c);box-shadow:0 0 0 0 transparent;
   transition:box-shadow .14s ease,transform .14s ease}
