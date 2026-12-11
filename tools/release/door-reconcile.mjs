@@ -43,8 +43,14 @@ const EXPECT = opt('expect');
 const tagIn = (loc) => (String(loc || '').match(/\/gh\/[^/]+\/[^/]+\/([^/]+)\/|\/releases\/download\/([^/]+)\//) || []).slice(1).find(Boolean) || '';
 
 async function read(url, follow) {
-  const r = await fetch(url, { redirect: follow ? 'follow' : 'manual', signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'aethon-door-check' } });
-  return { status: r.status, loc: r.headers.get('location') || '', text: follow ? await r.text() : '' };
+  try {
+    const r = await fetch(url, { redirect: follow ? 'follow' : 'manual', signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'aethon-door-check' } });
+    return { status: r.status, loc: r.headers.get('location') || '', text: follow ? await r.text() : '' };
+  } catch (e) {
+    // A timeout, a refused connection, a DNS failure: the thing was not read. Status 0 carries that to
+    // the judgement instead of crashing the gate or, worse, being reported as the release's fault.
+    return { status: 0, loc: '', text: '', error: String((e && e.message) || e).split('\n')[0] };
+  }
 }
 
 // The router lists the products and platforms it serves in its own bad_path answer; reading them
@@ -59,20 +65,34 @@ async function served() {
 
 // One judgement, used by the live comparison and by --self-test, so the fixtures exercise the code
 // that runs rather than a copy of it.
+/* One rule decides which fault it is. A well-formed answer that names a different tag is a mismatch and
+   exit 1 - only the door saying a definite wrong thing is the release's problem. Everything else that
+   stops the comparison - a 5xx, a timeout, a refused connection, a 4xx that is not the door's own 404, or
+   a Location this file cannot parse, from either side - is could-not-read and exit 2. Measured
+   2026-12-11: a comparator that reported both with one code came one attempt from demoting a correct
+   release because it could not read GitHub's redirect, and an edge having a bad night must not read as a
+   bad publish either. */
+const unreadableStatus = (s) => s === 0 || s === undefined || s === null || s >= 500 || (s >= 400 && s < 500 && s !== 404);
+
 export function judge(row) {
-  // "I could not read this" and "this says the wrong thing" are different facts, and only the second one
-  // is the release's fault. A Location this file cannot parse is a comparator problem: it answers with
-  // exit 2 (could-not-read) rather than a mismatch, so a shape change in the redirect is never reported
-  // as a bad publish.
-  if (!row.truth && (row.truthStatus === 200 || row.truthStatus === 302)) {
+  if (unreadableStatus(row.truthStatus)) {
+    row.couldNotRead = true;
+    row.problem = 'could not read the router (HTTP ' + row.truthStatus + ')';
+  } else if (!row.truth) {
     row.couldNotRead = true;
     row.problem = 'the router answered ' + row.truthStatus + ' with a redirect this file cannot parse: ' + (row.truthLoc || '(no Location)');
-  } else if (!row.truth) row.problem = 'the router served no tag (HTTP ' + row.truthStatus + ')';
-  else if (row.doorStatus === 404 && !row.doorCarries) row.note = 'the door does not carry this route at all';
-  else if (row.doorStatus === 404) row.problem = 'the door answers 404 for a route its own feed advertises';
-  else if (row.doorStatus !== 302) row.problem = 'the door answered ' + row.doorStatus + ' where the router answers 302';
-  else if (!row.door) { row.couldNotRead = true; row.problem = 'the door answered 302 with a redirect this file cannot parse: ' + row.doorLoc; }
-  else if (row.door !== row.truth) row.problem = 'the door hands out ' + row.door + ' and the router says ' + row.truth;
+  } else if (row.doorStatus === 404 && !row.doorCarries) row.note = 'the door does not carry this route at all';
+  else if (unreadableStatus(row.doorStatus)) {
+    row.couldNotRead = true;
+    row.problem = 'could not read the door (HTTP ' + row.doorStatus + ')';
+  } else if (row.doorStatus === 404) row.problem = 'the door answers 404 for a route its own feed advertises';
+  else if (row.doorStatus !== 302) {
+    row.couldNotRead = true;
+    row.problem = 'the door answered ' + row.doorStatus + ' where the router answers 302, which is not an answer about this release';
+  } else if (!row.door) {
+    row.couldNotRead = true;
+    row.problem = 'the door answered 302 with a redirect this file cannot parse: ' + row.doorLoc;
+  } else if (row.door !== row.truth) row.problem = 'the door hands out ' + row.door + ' and the router says ' + row.truth;
   return row;
 }
 
@@ -152,15 +172,19 @@ if (flag('self-test')) {
     ['agree, release-asset shape', { product: 'p', os: 'o', truth: 'x-v1', truthStatus: 302, door: 'x-v1', doorStatus: 302, doorLoc: 'https://github.com/a/b/releases/download/x-v1/f.apk', doorCarries: true }, false],
     ['door has no route it advertises', { product: 'p', os: 'o', truth: 'x-v2', truthStatus: 200, door: '', doorStatus: 404, doorLoc: '', doorCarries: true }, true],
     ['hidden product absent from the door', { product: 'p', os: 'o', truth: 'x-v2', truthStatus: 200, door: '', doorStatus: 404, doorLoc: '', doorCarries: false }, false],
-    ['door redirect unreadable', { product: 'p', os: 'o', truth: 'x-v1', truthStatus: 302, truthLoc: '/releases/download/x-v1/f', door: '', doorStatus: 302, doorLoc: 'https://example.invalid/opaque', doorCarries: true }, true],
-    ['router redirect unreadable', { product: 'p', os: 'o', truth: '', truthStatus: 302, truthLoc: 'https://example.invalid/opaque', door: 'x-v1', doorStatus: 302, doorLoc: '/releases/download/x-v1/f', doorCarries: true }, true],
+    ['door redirect unreadable', { product: 'p', os: 'o', truth: 'x-v1', truthStatus: 302, truthLoc: '/releases/download/x-v1/f', door: '', doorStatus: 302, doorLoc: 'https://example.invalid/opaque', doorCarries: true }, true, true],
+    ['router redirect unreadable', { product: 'p', os: 'o', truth: '', truthStatus: 302, truthLoc: 'https://example.invalid/opaque', door: 'x-v1', doorStatus: 302, doorLoc: '/releases/download/x-v1/f', doorCarries: true }, true, true],
+    ['router 500', { product: 'p', os: 'o', truth: '', truthStatus: 500, door: 'x-v1', doorStatus: 302, doorLoc: '/releases/download/x-v1/f', doorCarries: true }, true, true],
+    ['door 502', { product: 'p', os: 'o', truth: 'x-v1', truthStatus: 302, truthLoc: '/releases/download/x-v1/f', door: '', doorStatus: 502, doorLoc: '', doorCarries: true }, true, true],
+    ['door unreachable', { product: 'p', os: 'o', truth: 'x-v1', truthStatus: 302, truthLoc: '/releases/download/x-v1/f', door: '', doorStatus: 0, doorLoc: '', doorCarries: true }, true, true],
   ];
   let bad = 0;
-  for (const [name, row, wantDrift] of cases) {
+  for (const [name, row, wantDrift, wantUnreadable] of cases) {
     const j = judge({ ...row });
     const got = j.problem ? 1 : 0;
-    const ok = wantDrift ? got === 1 : got === 0;
-    console.log((ok ? 'ok: ' : 'FAIL: ') + name + ' -> ' + (j.problem || j.note || 'no drift'));
+    const okKind = wantUnreadable ? j.couldNotRead === true : !j.couldNotRead;
+    const ok = (wantDrift ? got === 1 : got === 0) && okKind;
+    console.log((ok ? 'ok: ' : 'FAIL: ') + name + ' -> ' + (j.problem || j.note || 'no drift') + (j.couldNotRead ? ' [could-not-read]' : ''));
     if (!ok) bad++;
   }
   if (bad) { console.log('FAIL: the comparator does not judge these the way it must'); process.exit(1); }
@@ -198,6 +222,10 @@ if (EXPECT) {
   const rows = await compare(routes);
   report(rows);
   if (ftag !== want) { console.log('FAIL: the router resolves ' + key + ' to ' + ftag + ', not the ' + want + ' that was just published'); process.exit(1); }
+  if (d.status === 0 || d.status >= 500 || (d.status >= 400 && d.status < 500 && d.status !== 404)) {
+    console.log('FAIL: could not read the door for ' + key + ' (HTTP ' + d.status + ') - nothing was judged about the release');
+    process.exit(2);
+  }
   if (!dtag && d.status === 302) {
     console.log('FAIL: could not read the door for ' + key + ' - it answered 302 to a Location this file cannot parse (' + d.loc + '). That is a comparator problem, not a publish problem, and nothing was judged.');
     process.exit(2);
@@ -219,7 +247,7 @@ if (bad.length && FIX) {
 }
 const unreadable = rows.filter(r => r.couldNotRead);
 if (unreadable.length) {
-  console.log('FAIL: ' + unreadable.length + ' of ' + rows.length + ' routes could not be read at all (' + unreadable.map(r => r.product + '/' + r.os).join(', ') + '). Could-not-read, not a mismatch: nothing here says the door is wrong.');
+  console.log('FAIL: ' + unreadable.length + ' of ' + rows.length + ' routes could not be read at all (' + unreadable.map(r => r.product + '/' + r.os + ': ' + r.problem).join('; ') + '). Could-not-read, not a mismatch: nothing here says a release is wrong.');
   process.exit(2);
 }
 if (bad.length) {
