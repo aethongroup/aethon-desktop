@@ -205,12 +205,14 @@ function menu() {
 
 // Updates: noticed, offered, never taken.
 //
-// The package carries a feed address (app-config.json's updateFeed, which assemble.mjs writes from the
-// product's own slug). Once a launch it asks that feed whether a newer version exists for this
-// platform, and if one does it says so in a dialog that names both versions. "Download" opens that
-// release in the system browser. Nothing here replaces the app on its own: an update the user did not
-// take is a change that happened under them, and this shell does not do that.
-const UPDATE_FEED = String(CONFIG.updateFeed || '').trim();
+// The package carries the router's address and its own slug (app-config.json's updateBase and slug,
+// which assemble.mjs writes). Once a launch it asks the router for this product's row on this platform
+// - /version/<slug>/<platform>, one flat object - and if the version there is newer it says so in a
+// dialog that names both versions. "Download" opens that release in the system browser. Nothing here
+// replaces the app on its own: an update the user did not take is a change that happened under them,
+// and this shell does not do that.
+const UPDATE_BASE = String(CONFIG.updateBase || '').trim();
+const SLUG = String(CONFIG.slug || '').trim();
 const PLATFORM_KEY = process.platform === 'win32' ? 'windows'
   : process.platform === 'darwin' ? (process.arch === 'x64' ? 'mac-intel' : 'mac')
   : 'linux';
@@ -263,14 +265,16 @@ function rememberDismissed(v) {
 async function checkForUpdate(opts) {
   const quiet = !opts || opts.quiet !== false;
   const say = (o) => (quiet ? Promise.resolve() : dialog.showMessageBox(win, o));
-  if (!UPDATE_FEED) {
+  if (!UPDATE_BASE || !SLUG) {
     console.log('[update] this package carries no update feed');
     return say({ type: 'info', message: 'This package has no update feed.', detail: 'It was built without one, so it cannot tell you about newer versions.' });
   }
   let entry = null;
   try {
-    const feed = await fetchJson(UPDATE_FEED, 0);
-    entry = (feed && feed.platforms ? feed.platforms[PLATFORM_KEY] : null) || null;
+    // One row, not a document to walk: the router answers product, os, version, tag, repo, file, url,
+    // sha256. It carries no notes, so the dialog's detail line falls back to its own default sentence.
+    const row = await fetchJson(UPDATE_BASE + '/version/' + SLUG + '/' + PLATFORM_KEY, 0);
+    entry = (row && row.version ? row : null) || null;
   } catch (e) {
     console.log('[update] ' + e.message);
     return say({ type: 'warning', message: 'Could not reach the update feed.', detail: e.message + '\n' + UPDATE_FEED });

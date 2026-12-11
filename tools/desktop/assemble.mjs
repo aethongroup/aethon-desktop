@@ -35,7 +35,11 @@ const homepage = arg('homepage', false) || site;
 // The update feed: where the shell asks whether a newer package exists for this platform. It is
 // derived from the product's own slug, so a product whose slug is its download id gets its own feed
 // without a second list to keep, and a caller can override it for a product that publishes elsewhere.
-const updateFeed = arg('update-feed', false) || (slug ? `https://datum-dl.pages.dev/${slug}/latest.json` : '');
+/* The package carries the router's address and its slug, not a per-product feed URL: the shell builds
+   <updateBase>/version/<slug>/<platform> at runtime, so one address serves every product and the
+   row it answers is the router's own. datum-dl still answers the old paths for installs that ask
+   them, but nothing built from here asks. */
+const updateBase = arg('update-base', false) || (slug ? 'https://aethon-dl.aethongroup.workers.dev' : '');
 const icon = arg('icon');
 const background = arg('background', false) || '#05070f';
 // Who the app credits as its maker. Every DATUM product's menu entry and window title read
@@ -132,7 +136,7 @@ writeFileSync(join(out, 'package.json'), pkgFinal);
 // site here is the same provenance value. main.js reads product, background and serveScheme and nothing
 // else; the page it shows comes from ./renderer inside the package, so an unreachable address cannot
 // change what the app displays.
-writeFileSync(join(out, 'app-config.json'), JSON.stringify({ product, site, background, updateFeed, serveScheme: arg('serve-scheme', false) || '' }, null, 2));
+writeFileSync(join(out, 'app-config.json'), JSON.stringify({ product, site, background, updateBase, slug, serveScheme: arg('serve-scheme', false) || '' }, null, 2));
 
 cpSync(renderer, join(out, 'renderer'), { recursive: true });
 // site is provenance, not a dependency: it records the address the shell was fetched from, so a package

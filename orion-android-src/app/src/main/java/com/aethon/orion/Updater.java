@@ -49,8 +49,11 @@ final class Updater {
     // request (ORION 0.4.9 read "update check failed" on the phone), and a
     // client that needs credentials to learn its own version is the wrong
     // client for an app the person installs by hand.
+    // The router answers one row for this product and platform, so the nesting this file used to walk
+    // is gone. (The published 0.5.1 asks an older Worker route, /dl/versions, which still answers; this
+    // fixes the next build, and the installed copy keeps working until it is replaced.)
     private static final String VERSIONS =
-            "https://datum-dl.pages.dev/versions.json";
+            "https://aethon-dl.aethongroup.workers.dev/version/orion/android";
     private static final String PRODUCT = "orion";
     private static final String PLATFORM = "android";
 
@@ -333,24 +336,15 @@ final class Updater {
         } finally {
             c.disconnect();
         }
+        // The address answers the row itself now: one flat object per product and platform - product,
+        // os, version, tag, repo, file, url, sha256 - so there is no products.<product>.platforms.
+        // <platform> to walk. No fallback to the old shape on purpose: a reader that quietly accepts two
+        // shapes hides a shape change instead of reporting it.
         JSONObject root = new JSONObject(sb.toString());
-        JSONObject products = root.optJSONObject("products");
-        if (products == null) throw new Exception("the version list carries no products");
-        JSONObject product = products.optJSONObject(PRODUCT);
-        if (product == null) throw new Exception("the version list carries no products." + PRODUCT);
-        // products.<product>.platforms.<platform> is the shape the feed publishes, for every product
-        // and for datum-dl, the store and the site. Reading products.<product>.android found nothing
-        // on every check and the app reported that as "no build is listed" - the same defect Nur had.
-        // No fallback to the old path: a reader that quietly tries two shapes hides a shape change.
-        JSONObject platforms = product.optJSONObject("platforms");
-        if (platforms == null) {
-            throw new Exception("the " + PRODUCT + " entry carries no platforms object; it has "
-                    + keys(product));
-        }
-        JSONObject entry = platforms.optJSONObject(PLATFORM);
-        if (entry == null) {
-            throw new Exception("the feed carries no products." + PRODUCT + ".platforms." + PLATFORM
-                    + "; platforms has " + keys(platforms));
+        JSONObject entry = root;
+        if (!root.has("version")) {
+            throw new Exception("the router's row for " + PRODUCT + "/" + PLATFORM
+                    + " carries no version; it has " + keys(root));
         }
         String version = entry.optString("version", "");
         String url = entry.optString("url", "");

@@ -38,7 +38,9 @@ import java.net.URL;
 final class Updater {
 
     private static final String TAG = "NUR";
-    private static final String VERSIONS = "https://datum-dl.pages.dev/versions.json";
+    // The router answers one row for this product and platform: product, os, version, tag, repo, file,
+    // url, sha256. Asking it for the row directly means the nesting this file used to walk is gone.
+    private static final String VERSIONS = "https://aethon-dl.aethongroup.workers.dev/version/nur/android";
     private static final String PRODUCT = "nur";
     private static final String PLATFORM = "android";
 
@@ -141,27 +143,15 @@ final class Updater {
         } finally {
             c.disconnect();
         }
+        // The address this app asks now answers the row itself: the router publishes one flat object per
+        // product and platform - product, os, version, tag, repo, file, url, sha256 - so there is no
+        // products.<product>.platforms.<platform> to walk. The old shape is not tried as a fallback on
+        // purpose: a reader that quietly accepts two shapes hides a shape change instead of reporting it.
         JSONObject root = new JSONObject(sb.toString());
-        JSONObject products = root.optJSONObject("products");
-        if (products == null) throw new Exception("the version list carries no products");
-        JSONObject product = products.optJSONObject(PRODUCT);
-        if (product == null) throw new Exception("the version list carries no products." + PRODUCT);
-        // The feed publishes products.<product>.platforms.<platform>. That is one shape for every
-        // product, and datum-dl, the store and the site all read it - so this app was the side that
-        // was wrong when it read products.<product>.android and found nothing there, on every check,
-        // and reported "no nur android build is listed" as if the feed were empty.
-        //
-        // No fallback to the old path on purpose: a reader that quietly tries two shapes hides a
-        // shape change instead of reporting it, which is exactly how this one stayed invisible.
-        JSONObject platforms = product.optJSONObject("platforms");
-        if (platforms == null) {
-            throw new Exception("the " + PRODUCT + " entry carries no platforms object; it has "
-                    + keys(product));
-        }
-        JSONObject entry = platforms.optJSONObject(PLATFORM);
-        if (entry == null) {
-            throw new Exception("the feed carries no products." + PRODUCT + ".platforms." + PLATFORM
-                    + "; platforms has " + keys(platforms));
+        JSONObject entry = root;
+        if (!root.has("version")) {
+            throw new Exception("the router's row for " + PRODUCT + "/" + PLATFORM
+                    + " carries no version; it has " + keys(root));
         }
         String version = entry.optString("version", "");
         String url = entry.optString("url", "");
