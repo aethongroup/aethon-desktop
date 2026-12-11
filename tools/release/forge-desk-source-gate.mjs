@@ -28,6 +28,21 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { formatFinding } from '../ci/findings.mjs';
+
+/* Every finding is printed through tools/ci/findings.mjs, in the shape gate-vs-base reads:
+
+     forge-desk-src/app/index.html:41  "Forge AI" is back; the product is named FORGE and nothing else
+
+   The line is where the thing that is wrong sits in the file. Where the wrong thing is a sentence that is
+   MISSING, there is no line to point at, so the finding prints line 0 and the module says the position is
+   unknown - it does not point at the nearest line and call it the place. */
+const at = (text, needle) => {
+  if (!needle) return 0;
+  const i = String(text).indexOf(needle);
+  return i < 0 ? 0 : String(text).slice(0, i).split('\n').length;
+};
+const atRe = (text, m) => (m && typeof m.index === 'number') ? text.slice(0, m.index).split('\n').length : 0;
 
 const RETIRED = 'aethongroup.pages.dev';
 const WORKER = 'forge-publish.aethongroup.workers.dev';
@@ -48,22 +63,27 @@ function walk(d) {
 function check(dir) {
   const problems = [];
   const notes = [];
+  const f = (rel) => path.posix.join(dir.split(path.sep).join('/'), rel);
   const page = path.join(dir, 'app', 'index.html');
-  if (!fs.existsSync(page)) return { problems: [`${page} does not exist, so nothing below was checked`], notes: [], notChecked: [] };
+  if (!fs.existsSync(page)) {
+    return { problems: [formatFinding(f('app/index.html'), 0,
+      'does not exist, so nothing in the FORGE desk source was checked')], notes: [], notChecked: [] };
+  }
   const html = fs.readFileSync(page, 'utf8');
 
   // 1. the retired domain, across every text file in the tree. No exceptions: the one that used to be
   // excused here was the installer metadata's mail domain, and it is now the company's own address.
-  for (const f of walk(dir)) {
+  for (const file of walk(dir)) {
     let text;
-    try { text = fs.readFileSync(f, 'utf8'); } catch { continue; }
+    try { text = fs.readFileSync(file, 'utf8'); } catch { continue; }
     if (!text.includes(RETIRED)) continue;
     // Strip the worker URL before counting. Subtracting one count from another let a second allowed
     // URL hide a new retired one, which is the kind of arithmetic a gate must not do.
-    const bad = (text.split(WORKER).join('').split(RETIRED).length - 1);
-    if (bad === 0) continue;
-    const rel = path.relative(dir, f).split(path.sep).join('/');
-    problems.push(`${rel}: ${bad} reference(s) to the retired domain ${RETIRED}`);
+    const hits = (text.split(WORKER).join('').split(RETIRED).length - 1);
+    if (hits === 0) continue;
+    const rel = path.relative(dir, file).split(path.sep).join('/');
+    problems.push(formatFinding(f(rel), at(text, RETIRED),
+      `${hits} reference(s) to the retired domain ${RETIRED}`));
   }
 
   // 1b. and the address that is there instead is the one that was chosen, so a later edit to some
@@ -71,28 +91,38 @@ function check(dir) {
   const pkg = path.join(dir, 'package.json');
   if (fs.existsSync(pkg)) {
     const pj = fs.readFileSync(pkg, 'utf8');
-    if (!pj.includes(ADDRESS)) problems.push(`package.json: the installer metadata no longer carries ${ADDRESS}, which is the address that was chosen to replace the retired one`);
-  } else problems.push('package.json is not in this tree, so the installer metadata was NOT CHECKED');
+    if (!pj.includes(ADDRESS)) problems.push(formatFinding(f('package.json'), 0,
+      `the installer metadata no longer carries ${ADDRESS}, which is the address that was chosen to replace the retired one`));
+  } else problems.push(formatFinding(f('package.json'), 0, 'is not in this tree, so the installer metadata was NOT CHECKED'));
 
   // 2. the product name
-  if (/Forge AI/.test(html)) problems.push('app/index.html: "Forge AI" is back; the product is named FORGE and nothing else');
+  const forgeAi = /Forge AI/.exec(html);
+  if (forgeAi) problems.push(formatFinding(f('app/index.html'), atRe(html, forgeAi),
+    '"Forge AI" is back; the product is named FORGE and nothing else'));
 
   // 3. the picker comes from the manifest, and every language it offers has a dictionary
-  if (!html.includes('i18n/index.json')) problems.push('app/index.html: the picker no longer reads i18n/index.json, so it is a hand-typed list again');
-  if (!/HAVE_PACKS/.test(html)) problems.push('app/index.html: no HAVE_PACKS, so nothing tracks which languages have a dictionary behind them');
+  if (!html.includes('i18n/index.json')) problems.push(formatFinding(f('app/index.html'), 0,
+    'the picker no longer reads i18n/index.json, so it is a hand-typed list again'));
+  if (!/HAVE_PACKS/.test(html)) problems.push(formatFinding(f('app/index.html'), 0,
+    'no HAVE_PACKS, so nothing tracks which languages have a dictionary behind them'));
   const man = path.join(dir, 'app', 'i18n', 'index.json');
   const notChecked = [];
   if (!fs.existsSync(man)) notChecked.push('app/i18n/index.json is not in this tree (the packs come from the packs release), so "every offered language has a dictionary" was NOT CHECKED here; the picker-from-manifest check above still ran');
   if (fs.existsSync(man)) {
+    const manText = fs.readFileSync(man, 'utf8');
     let codes = [];
     try {
-      const d = JSON.parse(fs.readFileSync(man, 'utf8'));
+      const d = JSON.parse(manText);
       codes = (d.languages || d.have || []).filter((c) => typeof c === 'string');
-    } catch (e) { problems.push(`app/i18n/index.json does not parse: ${e.message}`); }
-    if (!codes.length) problems.push('app/i18n/index.json lists no languages, so the picker has nothing to offer and this check proved nothing');
+    } catch (e) {
+      problems.push(formatFinding(f('app/i18n/index.json'), 0, `does not parse: ${e.message}`));
+    }
+    if (!codes.length) problems.push(formatFinding(f('app/i18n/index.json'), 0,
+      'lists no languages, so the picker has nothing to offer and this check proved nothing'));
     for (const c of codes) {
       if (c === 'en' || c === 'ar') continue;
-      if (!fs.existsSync(path.join(dir, 'app', 'i18n', `${c}.json`))) problems.push(`app/i18n/index.json offers ${c} but app/i18n/${c}.json does not exist`);
+      if (!fs.existsSync(path.join(dir, 'app', 'i18n', `${c}.json`))) problems.push(formatFinding(
+        f('app/i18n/index.json'), at(manText, `"${c}"`), `offers ${c} but app/i18n/${c}.json does not exist`));
     }
   }
 
@@ -100,20 +130,30 @@ function check(dir) {
   // Scoped to the auto branch, not to the file: the page defines pickLang twice (the first is replaced
   // later), so "somewhere in this file a forge-tl key is removed" stays true after the live branch is
   // broken - which is what the self-test found here before this check was narrowed.
-  const autoBranches = html.split('if(c==="auto")').slice(1).map((t) => {
-    const i = t.indexOf('return');
-    return i > -1 ? t.slice(0, i + 6) : t.slice(0, 600);
+  const autoAt = [];
+  for (let i = html.indexOf('if(c==="auto")'); i > -1; i = html.indexOf('if(c==="auto")', i + 1)) autoAt.push(i);
+  const autoBranches = autoAt.map((i) => {
+    const t = html.slice(i);
+    const r = t.indexOf('return');
+    return r > -1 ? t.slice(0, r + 6) : t.slice(0, 600);
   });
-  if (!autoBranches.length) problems.push('app/index.html: no "auto" (follow the phone) branch found at all, so nothing offers the phone language');
+  if (!autoBranches.length) problems.push(formatFinding(f('app/index.html'), 0,
+    'no "auto" (follow the phone) branch found at all, so nothing offers the phone language'));
   autoBranches.forEach((b, i) => {
     const n = i + 1;
-    if (!/removeItem\(\s*["']forge-tl["']\s*\)/.test(b)) problems.push(`app/index.html: follow-the-phone branch ${n} does not clear forge-tl, so the app cannot go back to the phone language`);
-    if (/setItem\(\s*["']forge-tl["']/.test(b)) problems.push(`app/index.html: follow-the-phone branch ${n} stores a language instead of clearing the key`);
+    const line = html.slice(0, autoAt[i]).split('\n').length;
+    if (!/removeItem\(\s*["']forge-tl["']\s*\)/.test(b)) problems.push(formatFinding(f('app/index.html'), line,
+      `follow-the-phone branch ${n} does not clear forge-tl, so the app cannot go back to the phone language`));
+    if (/setItem\(\s*["']forge-tl["']/.test(b)) problems.push(formatFinding(f('app/index.html'), line,
+      `follow-the-phone branch ${n} stores a language instead of clearing the key`));
   });
 
   // 5. the privacy wording
-  if (!html.includes('The image files themselves are not sent.')) problems.push('app/index.html: the corrected privacy sentence is gone ("The image files themselves are not sent."), so the claim that images are never sent may be back');
-  if (/never (send|sends|sent)\s+(your\s+)?(images|photos|screenshots)/i.test(html)) problems.push('app/index.html: the page promises images are never sent, which is not true of the feature that reads text from them');
+  if (!html.includes('The image files themselves are not sent.')) problems.push(formatFinding(f('app/index.html'), 0,
+    'the corrected privacy sentence is gone ("The image files themselves are not sent."), so the claim that images are never sent may be back'));
+  const never = /never (send|sends|sent)\s+(your\s+)?(images|photos|screenshots)/i.exec(html);
+  if (never) problems.push(formatFinding(f('app/index.html'), atRe(html, never),
+    'the page promises images are never sent, which is not true of the feature that reads text from them'));
 
   return { problems, notes, notChecked };
 }
@@ -193,7 +233,8 @@ for (const n of notes) console.log(`note: ${n}`);
 console.log(`note: the installer metadata carries ${ADDRESS}. It is not a working mailbox - it mirrors the company's pages domain and is not a support address.`);
 for (const n of notChecked) console.log(`NOT CHECKED: ${n}`);
 if (problems.length) {
-  console.error(`FAIL: FORGE desk source (${dir})\n  ${problems.join('\n  ')}`);
+  for (const p of problems) console.log(p);
+  console.error(`FAIL: FORGE desk source (${dir}): ${problems.length} finding(s)`);
   process.exit(1);
 }
 // The summary says only what ran. A line that claims the dictionary check while the line above says it

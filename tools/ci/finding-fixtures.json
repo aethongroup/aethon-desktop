@@ -1,0 +1,26 @@
+{
+  "checkout/lint-checkout.py": {
+    "line": 106,
+    "objection": "job where-this-would-have-been-caught step 1 \"The same rules run in the lane, before the push\" runs tools/release/site-zip.mjs with no actions/checkout before it",
+    "path": ".github/workflows/lucid-site-guard.yml",
+    "recorded": "recorded 2026-12-11 from the tree at 976e2e308"
+  },
+  "empty-verdict-empty-read/lint-empty-verdict.py": {
+    "line": 47,
+    "objection": "\"$(wait_expired 3279 \"$d\")\"",
+    "path": "tools/release/publish-wait.sh",
+    "recorded": "recorded 2026-12-11 from the tree at 976e2e308"
+  },
+  "publish-gate/lint-publish-gate.py": {
+    "line": 121,
+    "objection": "a step that can exit 0 without a verdict: control :: Wrap the shipped main.js so the throw names itself (line 21 of the step)",
+    "path": ".github/workflows/lucid-diag-mac-launch.yml",
+    "recorded": "recorded 2026-12-11 from the tree at 976e2e308"
+  },
+  "tool-absence/lint-tool-absence.py": {
+    "line": 71,
+    "objection": "curl body=$(curl -fsS --max-time 20 \"$url?refresh=1\" 2>/dev/null) || return 1",
+    "path": "tools/release/android-dispatch-guard.sh",
+    "recorded": "recorded 2026-12-11 from the tree at 976e2e308"
+  }
+}

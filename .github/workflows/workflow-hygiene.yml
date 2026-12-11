@@ -483,6 +483,49 @@ jobs:
       - name: The FORGE desk source still holds what that work established
         run: python3 tools/ci/gate-vs-base.py forge-desk-source/forge-desk-source-gate.mjs node tools/release/forge-desk-source-gate.mjs
 
+  lint-finding-shape:
+    # Nine of the twenty-two gates that ran through gate-vs-base on 2026-12-11 printed a finding it could
+    # not read, so a defect the base already had could never be called pre-existing and those gates were
+    # red on every push until somebody fixed them. None of the nine was hiding information: a word sat in
+    # front of the path, or the line number was in prose at the end. That was enough.
+    #
+    # All twenty-five now print through tools/ci/findings.py or tools/ci/findings.mjs, and this job is what
+    # keeps the list from growing back. It reads the gate-vs-base invocations out of this file, so a gate
+    # added here is covered without anyone remembering to add it, runs each one on this tree, and reads what
+    # it printed: a red gate with no readable finding fails here. Where a gate is red and
+    # tools/ci/finding-fixtures.json holds the line a real run printed, the two are compared and a drifted
+    # wording fails with both lines shown - a fixture proves the parser, and this comparison is what makes
+    # it prove the gate too. Where a gate is green there is no live line, and the job says so per gate
+    # instead of letting the fixture stand for more than it is.
+    #
+    # It writes nothing: the gates are the ones this workflow already runs, the fixtures are a file in the
+    # tree, and no step here pushes, releases or deploys.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The check still fails on a planted case
+        run: python3 tools/ci/lint-finding-shape.py --self-test
+      - name: Every gate in this workflow prints a finding its attributor can read
+        run: python3 tools/ci/lint-finding-shape.py
+
   no-stray-packs:
     # forge-desk-src/app/i18n held 96 packs at 160 keys that nothing shipped: every FORGE packaging
     # job deletes that directory and copies in the packs release (96 packs at 295 keys). A second key

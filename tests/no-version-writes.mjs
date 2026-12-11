@@ -12,6 +12,7 @@
    may never grow - a new workflow that writes a version fails here before it can ship a label. */
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { formatFinding } from '../tools/ci/findings.mjs';
 
 const DIR = '.github/workflows';
 const EXC = 'tests/version-write-exceptions.json';
@@ -45,7 +46,13 @@ function run(dir, exc, quiet) {
     const hit = WRITES.find(([re]) => re.test(text));
     if (!hit) continue;
     if (exceptions.has(f)) still.push(f);
-    else grew.push(f + ' (' + hit[1] + ')');
+    else {
+      /* The line is where the version write sits, so a person reading the finding lands on the statement
+         rather than searching the workflow for it. A write this cannot locate prints line 0. */
+      const idx = text.search(hit[0]);
+      const line = idx < 0 ? 0 : text.slice(0, idx).split('\n').length;
+      grew.push(formatFinding(join(dir, f).split('\\').join('/'), line, hit[1]));
+    }
   }
   const stale = [...exceptions].filter((f) => !files.includes(f) || !WRITES.some(([re]) => re.test(readFileSync(join(dir, f), 'utf8'))));
   const out = [];

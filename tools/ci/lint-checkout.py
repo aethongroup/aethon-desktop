@@ -27,11 +27,22 @@ What it does not see, and does not claim to:
   * whether the file named actually exists. That is a different check.
 
 A silence from this lint means no job it could read has that shape, and nothing more.
+
+Each finding is printed through tools/ci/findings.py, in the shape gate-vs-base reads:
+
+    .github/workflows/x.yml:37  job finalize step 3 "Ask the feed" runs tools/release/ask-feed-rebuild.sh ...
+
+The line is the line in the workflow that names the repository file - the step that would fail on the
+empty workspace. A finding that cannot name one (a workflow file that would not parse) prints line 0 and
+says the position is unknown, rather than pointing at a line it guessed.
 """
 import glob
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import findings  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -50,6 +61,36 @@ def steps_of(job):
     return job.get('steps') or []
 
 
+def job_block(text, job_name):
+    """(first line index, one past last) of one job's block in the raw workflow, or None."""
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        m = re.match(r'^(\s+)' + re.escape(job_name) + r'\s*:\s*(#.*)?$', line)
+        if not m:
+            continue
+        indent = len(m.group(1))
+        for j in range(i + 1, len(lines)):
+            s = lines[j]
+            if not s.strip() or s.lstrip().startswith('#'):
+                continue
+            if len(s) - len(s.lstrip()) <= indent:
+                return i, j
+        return i, len(lines)
+    return None
+
+
+def line_naming(text, job_name, needle):
+    """The 1-based line in this job that names `needle`, or None when no line does."""
+    block = job_block(text, job_name)
+    if not block:
+        return None
+    lines = text.splitlines()
+    for i in range(block[0], block[1]):
+        if needle and needle in lines[i]:
+            return i + 1
+    return None
+
+
 def needs_repo(step):
     """The repository path this step names, or None."""
     uses = str(step.get('uses') or '')
@@ -65,12 +106,13 @@ def is_checkout(step):
 
 
 def check_file(path):
-    """Every (job, step index, step name, path) in one workflow that runs before any checkout."""
+    """Every (job, step index, step name, path, line) in one workflow that runs before any checkout."""
     try:
         import yaml
-        doc = yaml.safe_load(open(path, encoding='utf-8')) or {}
+        text = open(path, encoding='utf-8').read()
+        doc = yaml.safe_load(text) or {}
     except Exception as exc:
-        return [('?', 0, 'the file could not be read: %s' % exc, '')]
+        return [(None, 0, 'the file could not be read, so nothing in it was checked: %s' % exc, None, None)]
     out = []
     jobs = doc.get('jobs')
     if not isinstance(jobs, dict):
@@ -87,7 +129,8 @@ def check_file(path):
                 continue
             path_ref = needs_repo(step)
             if path_ref and not checked:
-                out.append((job_name, i + 1, str(step.get('name') or step.get('uses') or 'run'), path_ref))
+                out.append((job_name, i + 1, str(step.get('name') or step.get('uses') or 'run'), path_ref,
+                            line_naming(text, job_name, path_ref)))
     return out
 
 
@@ -139,7 +182,15 @@ jobs:
                 p = os.path.join(d, 'desktop-release.yml')
                 yaml.safe_dump(doc, open(p, 'w', encoding='utf-8'), sort_keys=False)
                 got = check_file(p)
-                named = any(j == 'finalize' for j, _, _, _ in got)
+                named = any(row[0] == 'finalize' for row in got)
+                if named:
+                    row = [r for r in got if r[0] == 'finalize'][0]
+                    print('  %-28s the finalize finding names line %s of the real file'
+                          % ('real file, line', row[4]))
+                    if not row[4]:
+                        print('  the finding for the real finalize job could not name a line, so a person '
+                              'reading it has to search the file')
+                        failures += 1
                 print('  %-28s %d violation(s) in the real finalize job, %s'
                       % ('real file, no checkout', len(got), 'names finalize' if named else 'DOES NOT NAME IT'))
                 if not named:
@@ -158,10 +209,14 @@ def main():
     files = sorted(glob.glob(os.path.join(ROOT, '.github/workflows/*.yml')))
     found = 0
     for f in files:
-        for job, idx, name, path_ref in check_file(f):
+        rel = os.path.relpath(f, ROOT).replace(os.sep, '/')
+        for job, idx, name, path_ref, line in check_file(f):
             found += 1
-            print('%s: job %s step %d "%s" runs %s with no actions/checkout before it'
-                  % (os.path.relpath(f, ROOT), job, idx, name[:60], path_ref))
+            if job is None:
+                findings.emit(rel, None, name)
+            else:
+                findings.emit(rel, line, 'job %s step %d "%s" runs %s with no actions/checkout before it'
+                              % (job, idx, name[:60], path_ref))
     if found:
         print('FAIL: %d step(s) run a repository file in a job that never checked the repository out.' % found)
         print('\ncheckout: %d step(s) run a repository file in a job that never checked the repository '
