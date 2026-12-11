@@ -221,7 +221,17 @@ self_test() {
   [ $rc -eq 3 ] || { echo "self-test FAILED: a manifest with no version was recorded instead of COULD-NOT-RUN (rc=$rc)"; fails=$((fails+1)); }
   jq -n '{payload_tag:"t", version:"1", web_build:"b", assets:{web:{name:"w",sha256:"aaa"}}}' > "$d/m1.json"
   jq -n '{payload_tag:"t", version:"1", web_build:"b", assets:{web:{name:"w",sha256:"bbb"}}}' > "$d/m2.json"
-  record_core "$d/m1.json" "$d/r1.json" >/dev/null; record_core "$d/m2.json" "$d/r2.json" >/dev/null
+  out=$(record_core "$d/m1.json" "$d/r1.json"); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: recording a valid manifest did not pass (rc=$rc)"; fails=$((fails+1)); }
+  # The record it claims to write. A record_core that returned 0 and wrote nothing, or wrote a record with
+  # the fields blank, would satisfy every case below it that only reads the digest back out of the same
+  # file: the digest of an empty record and the digest of another empty record are equal, and equal is what
+  # those cases check for.
+  [ -s "$d/r1.json" ] || { echo "self-test FAILED: record_core passed and wrote no record at $d/r1.json"; fails=$((fails+1)); }
+  jq -e '.version == "1" and .payload_tag == "t" and .web_build == "b" and (.assets.web.sha256 == "aaa")' "$d/r1.json" >/dev/null 2>&1 \
+    || { echo "self-test FAILED: the record does not carry the manifest's own facts: $(jq -c . "$d/r1.json" 2>/dev/null | cut -c1-160)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'recorded: t version 1' || { echo "self-test FAILED: the record line does not say what was recorded: $(printf '%s' "$out" | tail -1)"; fails=$((fails+1)); }
+  record_core "$d/m2.json" "$d/r2.json" >/dev/null
   d1=$(jq -r .payload_digest "$d/r1.json"); d2=$(jq -r .payload_digest "$d/r2.json")
   [ "$d1" != "$d2" ] || { echo "self-test FAILED: the payload digest did not move when a payload byte moved"; fails=$((fails+1)); }
   out=$(stamp "$d/r1.json")
