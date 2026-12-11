@@ -55,12 +55,27 @@ const WORKERS = Number(opt('workers', '6')) || 6;
 const CONSEC_FAIL = Number(opt('consec', '6')) || 6;
 const SIDECAR = path.resolve(opt('sidecar', 'tools/release/prism-i18n-provenance.json'));
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
-const WORKER = (process.env.PRISM_TRANSLATE_URL || 'https://datum-tr.aethongroup.workers.dev') + '/translate';
-const GOOGLE_BASE = process.env.PRISM_GOOGLE_URL || 'https://translate.googleapis.com/translate_a/single';
+/* Both hosts are inputs, never defaults: a fill that falls back to a live endpoint fills production
+   when someone runs it to see what it does. The translate route is always required; the Google host is
+   required only when --allow-google asks for it, and its empty default is paired with that test. */
+const TRANSLATE_URL = process.env.PRISM_TRANSLATE_URL;
+if (!TRANSLATE_URL) {
+  console.error('FAIL: PRISM_TRANSLATE_URL is required and is the worker this fill asks. Say which host you mean:');
+  console.error('  PRISM_TRANSLATE_URL=https://datum-tr.aethongroup.workers.dev node tools/release/prism-i18n-fill.mjs --strings ...');
+  console.error('It has no default on purpose: a fill that falls back to a live endpoint fills production.');
+  process.exit(2);
+}
+const WORKER = TRANSLATE_URL + '/translate';
+const GOOGLE_BASE = process.env.PRISM_GOOGLE_URL || '';
 const DECLARE = argv.includes('--declare');
 /* Google is opt-in. --no-google still means what it always meant, so a caller that passes it is not
    surprised by a flag that changed its default underneath it. */
 const ALLOW_GOOGLE = argv.includes('--allow-google') && !argv.includes('--no-google');
+if (ALLOW_GOOGLE && !GOOGLE_BASE) {
+  console.error('FAIL: --allow-google needs PRISM_GOOGLE_URL, because the host is an input and not a default:');
+  console.error('  PRISM_GOOGLE_URL=https://translate.googleapis.com/translate_a/single node tools/release/prism-i18n-fill.mjs --allow-google ...');
+  process.exit(2);
+}
 const BATCH = Number(opt('batch', '38')) || 38;
 const REDO = argv.includes('--redo-declared');
 

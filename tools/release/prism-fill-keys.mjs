@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* Fill one PRISM key in every pack, from the datum-tr worker, and leave a record for every locale.
  *
- *   node tools/release/prism-fill-keys.mjs --key "Follow the phone" [--write] [--verify]
+ *   PRISM_TRANSLATE_URL=https://datum-tr.aethongroup.workers.dev \
+ *     node tools/release/prism-fill-keys.mjs --key "Follow the phone" [--write] [--verify]
  *
  * Why this exists as a tool rather than a script per key: filling one string took four invocations and
  * still ended with a key that looked done on a dashboard and was not. Three things make that impossible
@@ -34,8 +35,18 @@ const SIDECAR = path.resolve(opt('sidecar', 'tools/release/prism-i18n-provenance
 const WRITE = args.includes('--write');
 const PREFLIGHT_ONLY = args.includes('--preflight-only');
 const VERIFY = args.includes('--verify');
-/* The route can be pointed at a stub for a test. Everything else about the fill is unchanged. */
-const WORKER = process.env.PRISM_TRANSLATE_URL || 'https://datum-tr.aethongroup.workers.dev';
+/* The route is a required input, not a default. A script that falls back to a live endpoint hits
+   production when someone runs it to see what it does, and the blast radius here is a fill against the
+   real service. The caller says which host it means; the error names the variable and the host it is
+   usually pointed at, so saying it is one line rather than a guess. */
+const TRANSLATE_URL = process.env.PRISM_TRANSLATE_URL;
+if (!TRANSLATE_URL) {
+  console.error('FAIL: PRISM_TRANSLATE_URL is required and is the worker this fill asks. Say which host you mean:');
+  console.error('  PRISM_TRANSLATE_URL=https://datum-tr.aethongroup.workers.dev node tools/release/prism-fill-keys.mjs --key "..."');
+  console.error('It has no default on purpose: a fill that falls back to a live endpoint fills production.');
+  process.exit(2);
+}
+const WORKER = TRANSLATE_URL;
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
 const AT = new Date().toISOString().slice(0, 10);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
