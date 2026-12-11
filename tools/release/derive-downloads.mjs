@@ -175,7 +175,39 @@ if (process.argv.includes('--self-test')) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed');
+  // 4-7. the edge rules come from the Worker, and every way that can go wrong stops the run. A
+  // fail-closed path nobody has seen fail is the thing this fleet keeps finding: these call the same
+  // function the generator calls, with the Worker replaced by an answer.
+  const goodAsset = 'https://github.com/aethongroup/aethon-desktop/releases/download/eon-android-v1.12.17/EON-Android-1.12.17.apk';
+  const ruleLine = `/latest/eon/android ${goodAsset} 302`;
+  const answers = {
+    agrees: async () => ({ status: 302, location: goodAsset }),
+    unpublished: async () => ({ status: 404, location: null }),
+    noLocation: async () => ({ status: 302, location: null }),
+    behind: async () => ({ status: 302, location: 'https://github.com/aethongroup/aethon-desktop/releases/download/eon-android-v1.12.16/EON-Android-1.12.16.apk' }),
+  };
+  const edgeCases = [
+    ['agrees', 0, null],
+    ['unpublished', 1, 'has not published this route yet'],
+    ['noLocation', 1, 'with no Location'],
+    ['behind', 1, 'One of the two layers is behind'],
+  ];
+  for (const [name, wantThrow, needle] of edgeCases) {
+    let wrote = null; let threw = null;
+    try { wrote = await deriveEdgeRules([ruleLine], 'https://example.invalid', answers[name]); }
+    catch (e) { threw = e.message; }
+    if (wantThrow === 0) {
+      if (!wrote || wrote.length !== 1 || wrote[0] !== ruleLine) failures.push(`edge rule: the agreeing Worker did not produce the rule from its own Location: ${JSON.stringify({ wrote, threw })}`);
+    } else {
+      if (!threw) failures.push(`edge rule: the ${name} Worker was accepted and a rule written: ${JSON.stringify(wrote)}`);
+      else if (needle && !threw.includes(needle)) failures.push(`edge rule: the ${name} Worker failed with a message that does not name the reason (${needle}): ${threw}`);
+    }
+  }
+  if (failures.length) {
+    for (const f of failures) console.error('self-test FAIL: ' + f);
+    process.exit(1);
+  }
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run');
   process.exit(0);
 }
 
@@ -1384,6 +1416,72 @@ for (const product of allKeys()) {
 lines.push('/index.html / 301');
 lines.push('/versions /versions.json 200');
 lines.push('/build /build.json 200');
+
+// ---- what the edge answers for /latest is the Worker's own answer -------------------------------
+// The Pages _redirects is answered before the Worker is ever invoked, so it is a copy of the Worker's
+// resolution unless somebody asks the Worker what that resolution is. It used to be rebuilt here by a
+// second implementation of the Worker's rule, and on 2026-12-11 the two layers disagreed for the length
+// of one deploy: the page named EON 1.12.17 while the Worker still answered 1.12.16, so every /latest
+// link on the new page pointed at a file the router did not name.
+//
+// Now each edge rule is the Location the Worker itself answers with. The Worker's own static table is
+// NOT built this way and must not be: a generator that asks the Worker to learn what the Worker serves
+// would freeze at whatever it last served and look correct for ever, because its only witness would be
+// itself. That table keeps coming from the releases feed (the `lines` above), and the feed's answer
+// stays the independent fact the Worker's answer is held to here.
+//
+// Two ways this stops instead of writing a rule the layers disagree about:
+//   * the Worker has not published the route yet (any answer that is not a redirect with a Location)
+//   * the Worker answers a different asset than the feed resolves - one of the two layers is behind
+async function workerLatest(base, route) {
+  const res = await fetch(base + route, { method: 'HEAD', redirect: 'manual' });
+  return { status: res.status, location: res.headers.get('location') };
+}
+
+export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = workerLatest) {
+  const out = [];
+  for (const line of latestLines) {
+    const m = /^\/latest\/([^/]+)\/([^ ]+) +(\S+) 302$/.exec(line);
+    if (!m) throw new Error(`a /latest rule is not in the shape this reads: ${line}`);
+    const [, product, shapeOs, feedTarget] = m;
+    const route = `/latest/${product}/${shapeOs}`;
+    const { status, location } = await ask(base, route);
+    if (![301, 302, 307, 308].includes(status) || !location) {
+      throw new Error(
+        `${route}: the Worker has not published this route yet - it answered ${status}${location ? ' with ' + location : ' with no Location'}. ` +
+        'The edge rule is the Worker\'s answer, so nothing is written until the Worker answers with the release. ' +
+        'The router deploy runs before this one; if it has, read the Worker\'s own route table.'
+      );
+    }
+    if (location !== feedTarget) {
+      throw new Error(
+        `${route}: the Worker answers ${location} and the release feed resolves ${feedTarget}. One of the two layers is behind, ` +
+        'so nothing is written: an edge rule that disagrees with the router is the 1.12.17 defect.'
+      );
+    }
+    out.push(`${route} ${location} 302`);
+  }
+  return out;
+}
+
+const latestInFeed = lines.filter((l) => l.startsWith('/latest/'));
+// Only the Pages tree derives its edge rules from the Worker. When --assets is given this run is
+// generating the Worker's OWN static table (dl-worker-deploy passes it), and a Worker that learned its
+// routes by asking the Worker would freeze at whatever it last served - the one thing this must never do.
+if (ASSETS_OUT) {
+  console.log(`the Worker's own /latest table: ${latestInFeed.length} rule(s), computed from the release feed, not asked of the Worker`);
+} else if (latestInFeed.length) {
+  const edge = await deriveEdgeRules(latestInFeed);
+  const byRoute = new Map(edge.map((r) => [r.split(' ')[0], r]));
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i].startsWith('/latest/')) continue;
+    const route = lines[i].split(' ')[0];
+    const derived = byRoute.get(route);
+    if (!derived) throw new Error(`no edge rule was derived for ${route}, so the page would answer a route the Worker never named`);
+    lines[i] = derived;
+  }
+  console.log(`edge /latest rules: ${edge.length}, each one the Worker's own Location`);
+}
 writeFileSync(join(OUT, '_redirects'), lines.join('\n') + '\n');
 
 // ---- the router's own static rules ---------------------------------------------------------
@@ -1402,7 +1500,7 @@ if (ASSETS_OUT) {
     '# Generated by tools/release/derive-downloads.mjs. Do not edit: the router deploy writes this.',
     '# One exact /latest rule per product and platform the feed resolves, cut from the same rules the',
     '# static site publishes. Anything else falls through to the Worker.'
-  ].concat(lines.filter((l) => l.startsWith('/latest/')));
+  ].concat(latestInFeed);
   mkdirSync(ASSETS_OUT, { recursive: true });
   writeFileSync(join(ASSETS_OUT, '_redirects'), assetLines.join('\n') + '\n');
   console.log(`static /latest rules: ${assetLines.length - 3}`);

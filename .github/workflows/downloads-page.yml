@@ -243,6 +243,13 @@ jobs:
         with:
           node-version: '22'
 
+      - name: The derive step still refuses a Worker that disagrees, before it is used on this run
+        # The edge rules on this page are the Worker's own answers. A fail-closed path nobody has seen
+        # fail is how a check stops being a check, so the generator's own cases run here, in the job that
+        # depends on them: an unpublished route, a redirect with no Location, and a Worker answering a
+        # different asset must each stop the run rather than write a rule the two layers disagree about.
+        run: node tools/release/derive-downloads.mjs --self-test
+
       - name: Generate the page and the feeds from the release feed
         id: gen
         env:
