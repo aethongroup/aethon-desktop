@@ -100,8 +100,9 @@ on:
 
 jobs:
   android:
-    # Signs from the `signing` environment: a job that has not declared it cannot read a keystore. The
-    # environment allows main only and has no required reviewer, so a dispatch still signs without a person.
+    # Reads its keystore from the `signing` environment: main only, no required reviewer, so a dispatch
+    # still signs without a person. The same names also exist at repo scope today; this declaration is what
+    # applies the branch restriction, and it becomes the only source when those copies are removed.
     environment: signing
     runs-on: ubuntu-latest
     timeout-minutes: 60
