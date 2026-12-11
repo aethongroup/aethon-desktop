@@ -19,6 +19,7 @@ Run: python3 tests/fetch-alhayat-web-selftest.py
 """
 import contextlib
 import functools
+import re
 import hashlib
 import http.server
 import importlib.util
@@ -26,6 +27,7 @@ import io
 import os
 import shutil
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -225,6 +227,44 @@ def case_fallback(tmp):
         fx.close()
 
 
+def case_narrow_stdout(tmp):
+    """The run must survive a stdout that cannot encode the paths it prints.
+
+    On 2026-12-11 a Windows runner's cp1252 stdout raised UnicodeEncodeError on the Arabic sample
+    paths after the page had been read and before build-identity.json was written, so the leg died
+    with "the fetcher exited without saying which files it compared". The log is read as UTF-8
+    everywhere it lands; this runs the fetcher as a real process with a deliberately narrow
+    PYTHONIOENCODING and expects it to finish.
+    """
+    root = os.path.join(tmp, 'narrow')
+    write(root, 'index.html', page())
+    write(root, 'manifest.webmanifest', '{"name":"alhayat"}\n')
+    write(root, 'privacy/index.html', '<html><body>privacy</body></html>\n')
+    write(root, 'terms/index.html', '<html><body>terms</body></html>\n')
+    fx = Fixture(root)
+    try:
+        body = _served(fx.site)
+        src = open(FETCHER, encoding='utf-8').read()
+        src = re.sub(r"PINNED_SHA256 = '[^']*'", "PINNED_SHA256 = '%s'" % hashlib.sha256(body).hexdigest(), src, count=1)
+        src = re.sub(r'PINNED_BYTES = \d+', 'PINNED_BYTES = %d' % len(body), src, count=1)
+        src = re.sub(r"PINNED_STAMP = '[^']*'", "PINNED_STAMP = '%s'" % STAMP, src, count=1)
+        patched = os.path.join(tmp, 'narrow-fetcher.py')
+        with open(patched, 'w', encoding='utf-8') as f:
+            f.write(src)
+        dest = os.path.join(tmp, 'out-narrow')
+        env = dict(os.environ, PYTHONIOENCODING='ascii', LC_ALL='C', LANG='C')
+        r = subprocess.run([sys.executable, patched, fx.site, dest], capture_output=True, env=env)
+        out = r.stdout.decode('utf-8', 'replace') + r.stderr.decode('utf-8', 'replace')
+        check('narrow stdout: the fetch finishes on a stdout that cannot encode the paths',
+              r.returncode == 0, out.strip().splitlines()[-1] if out else 'no output')
+        check('narrow stdout: it still reports both counts',
+              'references: 3 from markup, 5 skipped inside script text' in out, out)
+        check('narrow stdout: build-identity.json was written',
+              os.path.exists(os.path.join(dest, 'build-identity.json')), out)
+    finally:
+        fx.close()
+
+
 def case_pin(tmp):
     """A page that does not match the pin is still refused."""
     root = os.path.join(tmp, 'pin')
@@ -253,6 +293,7 @@ def main():
         case_missing_real_asset(tmp)
         case_both_places(tmp)
         case_fallback(tmp)
+        case_narrow_stdout(tmp)
         case_pin(tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

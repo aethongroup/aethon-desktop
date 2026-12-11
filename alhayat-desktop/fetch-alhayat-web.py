@@ -107,6 +107,16 @@ def get(url, timeout=30):
 
 
 def main():
+    # A Windows runner's stdout is cp1252, and this run prints paths that hold Arabic. On 2026-12-11 the
+    # print of a skipped sample raised UnicodeEncodeError after the page had been read and before
+    # build-identity.json was written, so the Windows leg died with "the fetcher exited without saying
+    # which files it compared" and the release went red for a printing bug, not for a page. The log is
+    # read as UTF-8 everywhere it lands, so the stream is told that here, and a character it still
+    # cannot take is escaped rather than fatal.
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='backslashreplace')
+    except Exception:
+        pass
     if len(sys.argv) != 3:
         fail('usage: fetch-alhayat-web.py <site> <dest>')
     site = sys.argv[1].rstrip('/')
