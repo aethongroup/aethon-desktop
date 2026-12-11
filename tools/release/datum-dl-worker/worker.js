@@ -897,6 +897,13 @@ function describe(product, os, env, origin, refresh, memo, light) {
   });
 }
 
+// A filename alone does not identify an asset across releases. Never use an opaque URL in
+// place of the release tag and filename, even for a cached answer.
+function hasTaggedAsset(row) {
+  return !!(row && typeof row.tag === "string" && row.tag.trim() &&
+    typeof row.file === "string" && row.file.trim());
+}
+
 function sniffOs(request) {
   var ua = request.headers.get("user-agent") || "";
   if (/android/i.test(ua)) return "android";
@@ -1148,30 +1155,31 @@ async function handle(request, env) {
         // fallback started refusing prereleases, /version/orion-sim/windows answered 404 not_available,
         // and /latest/orion-sim/windows kept handing out orion-sim-v0.3.4 from this cache with
         // x-dl-stale: 1. The cache is for an allowance running out, not for overruling the answer.
-        var whyText = await resolved.text();
+        // Inspect a clone so the original response remains usable on a cold-cache miss. Reading the
+        // response itself and then returning it is what turned tonight's rate limit into three 500s:
+        // a Response whose body has been read cannot be returned.
         var whyCode = null;
-        try { whyCode = JSON.parse(whyText).error || null; } catch (e) { whyCode = null; }
-        if (whyCode && /^(not_available|no_release|no_asset|no_hash|unknown_product|unknown_os|os_required)$/.test(whyCode)) {
-          return new Response(whyText, { status: resolved.status, headers: resolved.headers });
-        }
+        try { whyCode = (await resolved.clone().json()).error || null; } catch (e) { whyCode = null; }
+        var transient = whyCode === "lookup_failed" || resolved.status === 403 || resolved.status >= 500;
+        if (!transient) return resolved;
         var latestLast = await readLastGood("os", product2 + "/" + os2);
-        if (latestLast && latestLast.url) {
+        // Only a bound answer can be replayed: the stored row must name the release and the file, or
+        // the redirect would name a file with no release behind it.
+        var canUseLast = hasTaggedAsset(latestLast);
+        console.warn("dl_lookup_failed", product2, os2, resolved.status, canUseLast ? "stale" : "cold");
+        if (canUseLast) {
           // The same one-hop rule on the stale path. The stored answer carries tag and file but not
           // repo, so the repo comes from the product the route names - which is where every other
           // lookup in this worker takes it from too.
-          var staleTarget = (latestLast.tag && latestLast.file)
-            ? githubAssetUrl(repoFor(product2), latestLast.tag, latestLast.file)
-            : latestLast.url.replace(origin, "");
+          var staleTarget = githubAssetUrl(repoFor(product2), latestLast.tag, latestLast.file);
           return new Response(null, { status: 302, headers: { location: staleTarget + (url.search || ""), "cache-control": "public, max-age=30", "x-dl-stale": "1" } });
         }
-        // The body was read three lines up to find out why, and a Response whose body has been read
-        // cannot be returned: the second read throws and the visitor gets a 500. That is how three
-        // products answered 500 to a person trying to install them when GitHub rate-limited the shared
-        // token - the "could not ask" path, which exists to keep the door open, was the one that broke
-        // it. Build a new response from the text already in hand instead.
-        return new Response(whyText, { status: resolved.status, headers: resolved.headers });
+        return resolved;
       }
       var body = await resolved.json();
+      if (!hasTaggedAsset(body)) {
+        return jsonOut({ error: "unbound_asset", product: product2, os: os2, message: "Download selection has no release tag and filename; no redirect issued." }, 502);
+      }
       if (body && body.version) await writeLastGood("os", product2 + "/" + os2, body);
       // Straight to GitHub, not back through our own /gh path. This used to hand back a relative
       // /gh location, so an install cost a second Worker request to be told an answer this handler
@@ -1184,9 +1192,7 @@ async function handle(request, env) {
       // first version of this line required body.repo, so the condition was never true and every route
       // kept handing back the same relative /gh path the commit said it had removed - a fix that could
       // not run, reading as done.
-      var latestTarget = (body.tag && body.file)
-        ? githubAssetUrl(repoFor(product2), body.tag, body.file)
-        : body.url.replace(origin, "");
+      var latestTarget = githubAssetUrl(repoFor(product2), body.tag, body.file);
       var headers = { location: latestTarget + (url.search || ""), "cache-control": refresh ? "no-store" : "public, max-age=300" };
       return new Response(null, { status: 302, headers: headers });
     }
