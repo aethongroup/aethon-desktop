@@ -119,11 +119,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: lucid-island-verify-${{ github.sha }}
+          # The frames are kept. A verification whose evidence evaporates with the runner is a
+          # verification nobody can check tomorrow, and these are screenshots of our own window in a
+          # private artifact - there was never a reason to drop them. Video stays out: it is the one
+          # thing here that can be tens of megabytes for a few seconds of the same window.
           path: |
             lucid-island/verify-out/
-            !lucid-island/verify-out/**/*.png
-            !lucid-island/verify-out/**/*.jpg
-            !lucid-island/verify-out/**/*.jpeg
             !lucid-island/verify-out/**/*.mp4
             lucid-island/dist/*.zip
           if-no-files-found: error
