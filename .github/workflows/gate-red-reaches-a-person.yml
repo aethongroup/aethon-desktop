@@ -94,7 +94,15 @@ jobs:
             case "$VRC" in
               1) RED_IN_CANCELLED=yes
                  echo "a job inside this cancelled run completed and failed, so it is reported as the red it is" ;;
-              3) exit 3 ;;
+              # The reporter answers "has a human been told", not "was this commit measured". A
+              # cancelled subject means there is nothing to tell, so this ends green with a warning
+              # annotation naming the run - the NOT MEASURED fact belongs on the commit, where the
+              # coverage record puts it, not in an issue. Measured 2026-12-11: exit 3 here made the
+              # reporter itself the loudest red in the fleet, 21 failures in 64 minutes, each one a
+              # mail saying the red-reporter failed. The verdict tool still answers 3 for the commit;
+              # this is the different question, and it gets the different answer.
+              3) echo "::warning::run $RUN concluded $CONCLUSION, so it measured nothing and there is nothing to tell anyone. The commit carries that fact as a hygiene/superseded record."
+                 exit 0 ;;
               *) echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION and the verdict script answered neither red nor could-not-run, so its conclusion is not a verdict about the commit"; exit 3 ;;
             esac
           fi
@@ -141,6 +149,18 @@ jobs:
 
           if [ "$POST" = no ]; then
             echo "red #$STREAK of a streak already reported on issue #$OPEN; not posting again"
+            exit 0
+          fi
+
+          # One report per push. This workflow fires on every completed run of two gates, and main
+          # pushes about a hundred times an hour - measured 2026-12-11, 100 runs of this reporter in 64
+          # minutes, four issues opened for the same path. A report that arrives a hundred times is not
+          # a report, so before anything is written: has this commit already been named on the open
+          # issue? The comment is the record, so the comment is what is read.
+          ALREADY=$(gh issue view "$OPEN" --repo "$REPO" --json comments \
+            -q "[.comments[].body | select(contains(\"${SHA:-no-sha}\"))] | length" 2>/dev/null) || ALREADY=0
+          if [ "${ALREADY:-0}" != "0" ]; then
+            echo "already reported: the open issue #$OPEN already names ${SHA:0:9}, so this run writes nothing"
             exit 0
           fi
 
