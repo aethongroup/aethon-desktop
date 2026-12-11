@@ -143,6 +143,9 @@ function classify(img, bg) {
 const args = process.argv.slice(2);
 const dir = args[0];
 const windowPng = (() => { const i = args.indexOf('--window'); return i >= 0 ? args[i + 1] : ''; })();
+const appStartArg = (() => { const i = args.indexOf('--app-start'); return i >= 0 ? Number(args[i + 1]) : 0; })();
+const capStartArg = (() => { const i = args.indexOf('--cap-start'); return i >= 0 ? Number(args[i + 1]) : 0; })();
+const fpsArg = (() => { const i = args.indexOf('--fps'); return i >= 0 ? Number(args[i + 1]) : 20; })();
 const bgArg = (args[args.indexOf('--bg') + 1] || '#05070f');
 const bg = [parseInt(bgArg.slice(1, 3), 16), parseInt(bgArg.slice(3, 5), 16), parseInt(bgArg.slice(5, 7), 16)];
 
@@ -163,6 +166,16 @@ for (const f of files) {
   catch (e) { console.error(`COULD-NOT-RUN: ${f} could not be decoded (${e.message})`); process.exit(3); }
 }
 
+// Which frames came before the app existed. A blank frame before the app started is the harness, not
+// the product, and the two must never be reported as one thing.
+let appStartFrame = -1;
+if (appStartArg && capStartArg) {
+  appStartFrame = Math.max(0, Math.round(((appStartArg - capStartArg) / 1000) * fpsArg));
+  console.log(`app started at frame ~${appStartFrame} of ${rows.length} (${appStartArg - capStartArg}ms into the capture)`);
+} else {
+  console.log('NOTE: no app-start marker was given, so frames cannot be attributed to before or after the app existed');
+}
+
 const seq = rows.map((r) => r.kind[0]).join('');
 console.log(`frames: ${rows.length}  sequence: ${seq}`);
 const firstSplash = rows.findIndex((r) => r.kind === 'splash');
@@ -174,8 +187,19 @@ console.log(`first page frame:   ${firstPage < 0 ? 'none' : files[firstPage]}`);
 // window's own contents are judged from --window, below; the screen frames are here for one thing only:
 // whether the screen ever went empty between the splash and the page.
 const isWindowUp = (r) => r.kind === 'splash' || r.kind === 'splash-wrong' || r.kind === 'splash-empty';
-const firstWindow = rows.findIndex(isWindowUp);
-const firstPageFrame = rows.findIndex((r) => r.kind === 'page');
+// The three states, named separately, because collapsing them is how a crash reads as a slow start.
+const from = appStartFrame >= 0 ? appStartFrame : 0;
+const firstWindow = rows.findIndex((r, i) => i >= from && isWindowUp(r));
+const firstPageFrame = rows.findIndex((r, i) => i >= from && r.kind === 'page');
+if (appStartArg && firstPageFrame < 0) {
+  console.error('FAIL: the app started and painted nothing - the marker says it was running from frame ~' + appStartFrame + ', and no frame after that shows a page.');
+  console.error('  That is not a slow start and not a missing app: the process existed and nothing came of it.');
+  process.exit(1);
+}
+if (!appStartArg && firstPageFrame < 0) {
+  console.error('COULD-NOT-RUN: no frame shows a page and no start marker was given, so "the app painted nothing" cannot be told from "the app never started"');
+  process.exit(3);
+}
 if (firstWindow >= 0 && firstPageFrame > firstWindow) {
   const gap = rows.slice(firstWindow + 1, firstPageFrame).filter((r) => r.kind === 'blank');
   if (gap.length) {

@@ -10,6 +10,20 @@
 try {
   const _fs0 = require('fs'), _os0 = require('os'), _path0 = require('path');
   const _crashLog = process.env.DATUM_CRASH_LOG || _path0.join(_os0.tmpdir(), '__PRODUCT__-main-crash.log');
+  // The start marker, written before anything else in this file can fail - including the crash handler
+  // below. Every question about a blank window was ambiguous without it: a capture that shows twelve
+  // blank seconds cannot tell "the app painted nothing" from "the app did not exist yet", and those are a
+  // broken product and a broken harness. This file says when the process started, in the same clock the
+  // capture uses, so a frame can be attributed instead of guessed at.
+  try {
+    _fs0.writeFileSync(_path0.join(__dirname, 'app-start.json'), JSON.stringify({
+      t: Date.now(),
+      uptime_ms: Math.round(process.uptime() * 1000),
+      pid: process.pid,
+      platform: process.platform,
+      argv: process.argv.slice(1)
+    }) + '\n');
+  } catch (_) { /* a marker that cannot be written must not stop the app from starting */ }
   process.on('uncaughtException', (e) => {
     const line = JSON.stringify({
       at: new Date().toISOString(), pid: process.pid, platform: process.platform, arch: process.arch,

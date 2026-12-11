@@ -100,7 +100,9 @@ jobs:
           export DISPLAY=:99
           # Record first, launch second: a capture that starts after the launch can miss the splash
           # entirely and then report "no splash", which is the instrument lying about the product.
-          ffmpeg -loglevel error -f x11grab -framerate 20 -video_size 1280x900 -i :99 -t 12 frames/%05d.png &
+          CAP_START=$(date +%s%3N); export CAP_START
+          echo "capture start: $CAP_START"
+          ffmpeg -loglevel error -f x11grab -framerate 60 -video_size 1280x900 -i :99 -t 12 frames/%05d.png &
           FF=$!
           sleep 1
           ( cd /tmp/pkg && npx --yes electron@31.0.0 --no-sandbox . >/tmp/app.log 2>&1 ) &
@@ -122,8 +124,16 @@ jobs:
           wait $APP 2>/dev/null || true; echo "app exit status (0 = still running when the capture ended)"
           # Electron's own picture of each window, if it wrote one: the X11 frame and this disagreeing
           # is the difference between a white window and a white surface over a dark one.
-          mkdir -p ev && cp /tmp/pkg/splash-window.png /tmp/pkg/main-window-first.png /tmp/pkg/win-*.png ev/ 2>/dev/null || true
-          node tools/desktop/splash-frames.mjs frames --bg "$BG"; rc=$?
+          mkdir -p ev && cp /tmp/pkg/splash-window.png /tmp/pkg/main-window-first.png /tmp/pkg/win-*.png /tmp/pkg/app-start.json ev/ 2>/dev/null || true
+          APP_START=$(python3 -c "import json;print(json.load(open('/tmp/pkg/app-start.json'))['t'])" 2>/dev/null || echo "")
+          if [ -z "$APP_START" ]; then
+            echo "NOTE: the app wrote no start marker, so the frames cannot be attributed to before or after it existed."
+          else
+            echo "app start: $APP_START, capture start: $CAP_START, delta $((APP_START - CAP_START))ms"
+          fi
+          WIN=""; [ -f ev/splash-window.png ] && WIN="--window ev/splash-window.png"
+          node tools/desktop/splash-frames.mjs frames --bg "$BG" --fps 60 \
+            ${APP_START:+--app-start "$APP_START"} --cap-start "$CAP_START" $WIN; rc=$?
           echo "splash-frames exit $rc"
           exit $rc
 
