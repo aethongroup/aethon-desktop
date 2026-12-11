@@ -1244,5 +1244,13 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      # The mapping the reporter in gate-red-reaches-a-person.yml uses, proved here: this job is the
+      # only one that already owns "what a cancelled run means", and the reporter itself has no
+      # checkout, so the rule is tested where a checkout exists. The planted case is a run that is
+      # cancelled overall with one failed job inside it: it must come out as one red that names the job
+      # and one could-not-run, not as a bare could-not-run, because a cancellation is not allowed to
+      # bury a finding.
+      - name: A run's conclusion maps to green, red or could-not-run, and a red inside a cancelled run survives
+        run: bash tools/ci/run-verdict.sh --self-test
       - name: Each cancelled run on an ancestor of this commit gets a record naming the run that covers it
         run: bash tools/ci/record-superseded-runs.sh

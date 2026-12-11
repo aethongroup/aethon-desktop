@@ -70,10 +70,33 @@ jobs:
           fi
           echo "run $RUN concluded '$CONCLUSION' at ${SHA:-unknown}"
 
-          # A cancelled run is the concurrency lever working: superseded work, not a verdict.
+          # Three endings and no fourth: success is green, failure is red, cancelled and skipped
+          # measured nothing - COULD-NOT-RUN, never green. A watcher that reads only success and failure
+          # folds cancelled into green, and a commit then looks confirmed by a run that never looked at
+          # it. The clause that matters most sits inside cancelled: such a run can already have
+          # completed a job that failed. Run 48725961895 was cancelled by the next push after its
+          # tool-absence job had gone red, so a reader who takes a conclusion at face value loses a real
+          # finding. tools/ci/run-verdict.sh holds the mapping and a planted self-test for it; it is
+          # read from main because this workflow has no checkout, on purpose.
+          RED_IN_CANCELLED=no
           if [ "$CONCLUSION" = cancelled ] || [ "$CONCLUSION" = skipped ]; then
-            echo "cancelled or skipped: this run measured nothing, so there is nothing to report"
-            exit 0
+            if ! gh api "repos/$REPO/contents/tools/ci/run-verdict.sh?ref=main" --jq '.content' > /tmp/rv.b64 2>/dev/null; then
+              echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION, and the verdict script could not be read from main, so nothing about this run was reported"; exit 3
+            fi
+            if ! base64 -d < /tmp/rv.b64 > /tmp/run-verdict.sh 2>/dev/null; then
+              echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION, and the verdict script came back from main unreadable, so nothing about this run was reported"; exit 3
+            fi
+            if ! grep -q 'run-verdict' /tmp/run-verdict.sh; then
+              echo "COULD-NOT-RUN: what came back from main is not the verdict script, so nothing about run $RUN was reported"; exit 3
+            fi
+            VERDICT=$(bash /tmp/run-verdict.sh "$RUN" "$REPO" 2>&1) && VRC=0 || VRC=$?
+            printf '%s\n' "$VERDICT"
+            case "$VRC" in
+              1) RED_IN_CANCELLED=yes
+                 echo "a job inside this cancelled run completed and failed, so it is reported as the red it is" ;;
+              3) exit 3 ;;
+              *) echo "COULD-NOT-RUN: run $RUN concluded $CONCLUSION and the verdict script answered neither red nor could-not-run, so its conclusion is not a verdict about the commit"; exit 3 ;;
+            esac
           fi
 
           OPEN=$(gh issue list --repo "$REPO" --state open --search "[$TAG] in:title" --json number -q '.[0].number // empty')
@@ -124,6 +147,10 @@ jobs:
           {
             echo "**Workflow hygiene is red. $STREAK consecutive runs have failed.**"
             echo
+            if [ "${RED_IN_CANCELLED:-no}" = yes ]; then
+              echo "**This run concluded \`$CONCLUSION\`, so it measured nothing as a whole. The red below is a job that completed and failed inside it, promoted rather than buried.**"
+              echo
+            fi
             echo "Newest: [$RUN]($GITHUB_SERVER_URL/$REPO/actions/runs/$RUN) at \`${SHA:-unknown}\`."
             echo
             echo "## Checks that failed"
