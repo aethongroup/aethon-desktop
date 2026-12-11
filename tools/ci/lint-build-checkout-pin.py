@@ -240,8 +240,13 @@ def main(argv):
     for name, text in gen_files:
         for line, ref in verdict(text):
             gen_found.append((name, line, ref))
-    print('generators: %d workflow(s) read back from %d generator(s), %d checkout(s) that do not pin bytes '
-          'among them' % (len(gen_files), len(GENERATORS), len(gen_found)))
+    if not GENERATORS:
+        # A rule with nothing to judge must not look green: say so where the count would be.
+        print('generators: none listed, so the generator rule has nothing to judge in this tree - it is '
+              'neither passing nor failing')
+    else:
+        print('generators: %d workflow(s) read back from %d generator(s), %d checkout(s) that do not pin '
+              'bytes among them' % (len(gen_files), len(GENERATORS), len(gen_found)))
     for name, line, ref in gen_found:
         if ref:
             print('FAIL: generator output %s:%d pins ref %s, which moves - every workflow this generator emits '
@@ -253,8 +258,8 @@ def main(argv):
         print('FAIL: fix the generator, not the files it wrote - ref: ${{ github.sha }} in the template pins '
               'every workflow it will ever emit.')
         return 1
-    print('PASS: every workflow that builds or ships pins the tree it builds, or says why it does not, and so '
-          'does every workflow the generators emit')
+    print('PASS: every workflow that builds or ships pins the tree it builds, or says why it does not'
+          + (', and so does every workflow the generators emit' if GENERATORS else ''))
     return 0
 
 

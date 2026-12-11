@@ -1,6 +1,7 @@
 """Run the workflow generators and read back what they write.
 
-A generator is a script that emits workflows: tools/mkdesk.py writes the LUCID desktop build files, and
+A generator is a script that emits workflows: tools/mkdesk.py wrote the LUCID desktop build files (it was
+deleted on 11 December 2026, because nothing ran what it emitted), and
 the files do not exist in the tree until someone runs it. A lint that reads only committed workflows reads
 yesterday's mistake and misses every product that generator has not emitted yet - and a defect in a
 generator is every workflow that will ever come out of it. tools/mkdesk.py emitted a cut whose linux and
@@ -19,9 +20,14 @@ import subprocess
 import sys
 import tempfile
 
-GENERATORS = [
-    ('tools/mkdesk.py', ['9.9.9', '999999', 'main', 'aethon/aethon-desktop'], '.github/workflows'),
-]
+# Empty on 11 December 2026, and that is a fact rather than a gap: tools/mkdesk.py was the only generator in
+# the tree, and nothing ran it. It emitted the per-version lucid-desk-<slug>-<platform>.yml shape, which
+# shipped for a few hours on 6 December and was replaced the same day by the parameterised lucid-build-*.yml
+# workflows that read the payload tag as an input. Its output was therefore never executed, which is also why
+# a four-brace `${{{{ secrets.GITHUB_TOKEN }}}}` in both its templates never broke a run. A generator nobody
+# runs can only be proved by a fixture of our own making, so it is a rule that measures itself; it is gone.
+# The list stays, and each lint that reads it says out loud when it is empty instead of claiming a pass.
+GENERATORS = []
 
 
 def generator_output(root, generators=None):

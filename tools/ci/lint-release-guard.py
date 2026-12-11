@@ -275,8 +275,13 @@ def main(argv):
     for name, line, snippet in gen_found:
         print('FAIL: generator output %s:%d creates a release from a guard that cannot tell absent from '
               'unreadable :: %s' % (name, line, snippet))
-    print('generators: %d workflow(s) read back from %d generator(s), %d finding(s)'
-          % (len(gen_files), len(GENERATORS), len(gen_racing) + len(gen_found)))
+    if not GENERATORS:
+        # A rule with nothing to judge must not look green: say so where the count would be.
+        print('generators: none listed, so the generator rule has nothing to judge in this tree - it is '
+              'neither passing nor failing')
+    else:
+        print('generators: %d workflow(s) read back from %d generator(s), %d finding(s)'
+              % (len(gen_files), len(GENERATORS), len(gen_racing) + len(gen_found)))
     racing = racing + gen_racing
 
     sites = ask_then_create(ROOT, files)
