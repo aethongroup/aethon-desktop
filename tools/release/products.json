@@ -416,6 +416,7 @@
  },
  "eon": {
   "_note_owner": "EON's site lives in aethongroup/eon, which is why the paths below are relative to that repo's root and not this one. Declared here rather than in a file beside the tree because this is the one table the tools that need an id read.",
+  "_note_version": "EON declares no desktop.dir and no version_from on purpose, and tree-version.sh's SKIP names that. The desktop package is assembled from the live site rather than from a tree in this repository, so the number is asserted by the guard that compares the dispatched version with what the site actually serves - not by a file here, and not by this script reading a URL, which would fail when a deploy is down and pass when the site is wrong the same way the dispatch is. The only version.json for EON in this repository is eon-android-src/www/version.json, the Android payload, and it is not this product's number.",
   "owner": "aethongroup/eon",
   "site": "https://aethon-eon.pages.dev",
   "web": {
