@@ -148,3 +148,14 @@ jobs:
             throw ("{0} of {1} attempts exited cleanly but left no IDENT.exe - a green exit that installed nothing is not a pass" -f $notInstalled.Count, $rows.Count)
           }
           Write-Host ("all {0} first installs exited 0 and placed IDENT.exe" -f $rows.Count)
+      - name: Keep the crash dumps
+        # The table's job is "did it crash", but a dump is the only thing that can say which module and
+        # offset faulted when a future crash does not look like this one. Uploaded after the counting step
+        # runs, and uploaded even when it fails, so a red probe still leaves evidence behind.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-crash-dumps
+          path: C:\dumps
+          if-no-files-found: warn
+          retention-days: 7
