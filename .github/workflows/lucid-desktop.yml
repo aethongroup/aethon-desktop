@@ -118,6 +118,9 @@ jobs:
     steps:
       - name: Dispatch the ${{ matrix.leg }} leg
         if: inputs.platforms == 'all' || inputs.platforms == matrix.leg
+        # Declared, because this file can run on a Windows runner and an undeclared body runs under
+        # PowerShell there: the Windows leg is the one that matters most, and it would be the one to break.
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
