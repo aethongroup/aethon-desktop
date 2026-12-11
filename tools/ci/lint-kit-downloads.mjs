@@ -20,6 +20,7 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { emitShaped } from './findings.mjs';
 
 // The kit assets, by the id the authenticated API serves them under. One id per kit generation, so a
 // workflow pinned to an older kit is still caught.
@@ -91,7 +92,14 @@ for (const f of files) {
   const ids = KIT_ASSET_IDS.filter((id) => body.includes('releases/assets/' + id));
   if (!ids.length) continue;
   const verified = VERIFY_PATTERNS.some((re) => re.test(body));
-  rows.push({ f, ids, verified });
+  // The line of the first asset id, so the finding names a place a person can open. A finding without one
+  // is a finding gate-vs-base cannot attribute and a reader has to hunt for.
+  const lines = body.split('\n');
+  let line = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    if (KIT_ASSET_IDS.some((id) => lines[i].includes('releases/assets/' + id))) { line = i + 1; break; }
+  }
+  rows.push({ f, ids, verified, line });
 }
 
 const bad = rows.filter((r) => !r.verified);
@@ -111,8 +119,13 @@ if (!bad.length) {
   process.exit(0);
 }
 
-console.error(`FAIL: ${bad.length} of ${rows.length} workflow(s) download a kit and never check the bytes:`);
-for (const r of bad) console.error(`  ${r.f}  (asset ${r.ids.join(', ')})`);
+// The finding shape gate-vs-base reads: `path:line  objection`. These used to go out as an indented list
+// under a FAIL line, which the attributor could not parse, so a defect this gate found could never be called
+// pre-existing - and lint-finding-shape was red for the same reason.
+for (const r of bad) {
+  emitShaped(`${r.f}:${r.line}  downloads kit asset ${r.ids.join(', ')} and never checks the bytes it extracted`);
+}
+console.error(`FAIL: ${bad.length} of ${rows.length} workflow(s) download a kit and never check the bytes`);
 console.error('');
 console.error('Each of these extracts a downloaded kit and builds with it. Verify the bytes against');
 console.error('tools/release/asset-baseline.json - or fetch it with tools/release/fetch-kit.sh, which');
