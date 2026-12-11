@@ -36,6 +36,46 @@ names, so its 211 cells cannot change a rendered string and the population a fil
 over 13 families, not 2,954 over 14. Count the families from the call sites, for the same reason you read
 the selector before counting the forms.
 
+## Second caution: a cell is a phrase, and it needs an empty slot
+
+A cell is a whole counted phrase, not a noun: `{n} Kerne`, `3 cores`, `نواة واحدة`. The selector
+substitutes it into the slot where the number was, so it can only land in a slot the sentence leaves
+empty. A form cannot be added to a pack whose sentence already carries the noun, because the reader then
+gets the noun twice and loses the number.
+
+The English source is already in that shape. Its frames leave the slot empty:
+
+    items_here_folders_and_files   "{v1} here: {v2} and {v3}."
+    has_words_characters_and_lines '"${v1}" has {v2}, {v3} and {v4}.'  ->  '"{v1}" has {v2}, {v3} and {v4}.'
+    lucid_monitor                  "System Monitor is open: {v1}, {v2} of uptime, {v3} running."
+    lucid_files_one                "Files is in {v1} with {v3}: {v2}"
+    arc_created                    "Wrote {p} with {n}"
+
+English gets its nouns from the fallback table (one file / {n} files, and so on), and `ar.json` is the
+only pack that writes its sentences the same way. The other 96 packs were translated as sentences with the
+noun written in, so today every count in them renders one fixed form - `ru` reads "1 языков", `de` "1
+Kerne", `pl` "1 rdzeni", `mt` "1 cores". That is a wrong form, not a missing noun.
+
+Filling or aliasing a cell into one of those sentences does not fix the form, it breaks the sentence.
+Rendered from the packs with the page's own selector, before and after a legacy-prefix fallback:
+
+    de  "Systemmonitor ist offen: 1 Kerne"    ->  "Systemmonitor ist offen: Kern Kerne"
+    ru  "Системный монитор открыт: 1 ядер"     ->  "... ядро ядер"
+    pl  "1 rdzeni"                             ->  "rdzeń rdzeni"
+    it  "1 core"                               ->  "core core"
+    cy  "1 craidd"                             ->  "craidd craidd"
+    sr  "1 jezgara"                            ->  "jezgara jezgara"
+    de  third slot "2 läuft"                   ->  "Fenster läuft"
+
+So the order of work is fixed: the sentence drops the noun first, then the cell can carry it. That is
+per-language work - Russian puts the counted noun before the number in `items_here_folders_and_files`
+("Элементов здесь: {v1}"), Welsh mutates a noun after a numeral, Arabic already reads correctly - and it
+belongs in the same native pass as the cells it unblocks.
+
+One more thing to check before relying on an alias: 14 of the 97 packs carry no legacy values at all
+(bn es fr fy haw ht ig ku la lb mg mt my zh-TW), so a legacy-prefix fallback changes nothing in them, and
+Spanish and French are among the 14.
+
 ## The format
 
 Packs stay flat maps of one key to one string. A count string keeps its existing key, and the key's value is
