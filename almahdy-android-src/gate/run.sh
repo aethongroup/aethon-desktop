@@ -397,8 +397,9 @@ verdict() {  # verdict [state] [exit code]
   # itself. The pairs are named rather than inferred: "opposite" is a fact about what two rows mean,
   # and a machine cannot derive it from their text. A contradiction can only ever move a run off a
   # verdict, never towards a pass.
-  local contra=""
+  local contra="" contra_pairs=0
   contra_pair() {  # contra_pair <subject> <pass-pattern> <fail-pattern>
+    contra_pairs=$((contra_pairs + 1))
     if grep -qE "^PASS\|.*$2" "$ROWS" 2>/dev/null && grep -qE "^FAIL\|.*$3" "$ROWS" 2>/dev/null; then
       contra="${contra}
     $1: a PASS row says \"$2\", a FAIL row says \"$3\""
@@ -415,6 +416,10 @@ verdict() {  # verdict [state] [exit code]
     cnm=$((cnm + 1))
     state=COULD-NOT-MEASURE
     echo "CONTRADICTION: two rows assert opposite things about the same subject, so neither is believed and this run has no verdict on them:${contra}"
+  else
+    # The list is the gate's blind spot, so it says so on every run that did not hit it. A reader
+    # then knows exactly what was checked and what was not, instead of reading silence as safety.
+    echo "CONTRADICTION CHECK: this run's rows were checked against ${contra_pairs} listed pair(s) of opposite claims and none matched. A contradiction outside that list would not be caught here."
   fi
   VERDICT_STATE=$state
   # The verdict as a file, because the publish job is a different machine that cannot read a log line
