@@ -1,7 +1,7 @@
 {
   "name": "forge-desktop",
   "productName": "FORGE",
-  "version": "1.0.30",
+  "version": "1.0.31",
   "description": "FORGE - describe it, get a website. A product of DATUM.",
   "author": {
     "name": "DATUM",
@@ -28,7 +28,9 @@
       "barpreload.js",
       "app/**/*",
       "icon.png",
-      "preload.js"
+      "preload.js",
+      "icon.ico",
+      "icon.icns"
     ],
     "win": {
       "target": [
@@ -39,7 +41,7 @@
           ]
         }
       ],
-      "icon": "icon.png"
+      "icon": "icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -58,7 +60,7 @@
           ]
         }
       ],
-      "icon": "icon.png",
+      "icon": "icon.icns",
       "identity": null,
       "category": "public.app-category.productivity",
       "artifactName": "FORGE-macOS-${arch}-${version}.${ext}"
