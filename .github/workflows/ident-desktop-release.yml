@@ -245,8 +245,19 @@ jobs:
       - name: Build the styled setup host
         shell: bash
         run: |
-          set -e
-          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/855079840" -o kit.tgz
+          set -euo pipefail
+          # The kit comes from the download worker, not the API: the worker reads the release at request
+          # time, needs no token, and does not spend the installation's hourly quota, which is what made
+          # this step and 50 others fail together on 11 December. With an unauthenticated fetch the sha
+          # pin is the whole guarantee, so it is checked and the step fails closed before tar.
+          KIT_URL="https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/setup-kit-v6/kit-v6.tgz"
+          KIT_SHA="e055f93cf3c3528c6ff7e3c475bb0212bb71c8b2cf1b341398d2216a5e5a62f1"
+          code=$(curl -sS -o kit.tgz -w '%{http_code}' "$KIT_URL") || code="000"
+          echo "kit: HTTP $code from $KIT_URL, $(stat -c%s kit.tgz 2>/dev/null || echo 0) bytes"
+          if [ "$code" != "200" ]; then echo "FAIL: the kit fetch answered HTTP $code, not 200"; head -c 400 kit.tgz || true; exit 1; fi
+          got=$(sha256sum kit.tgz | cut -d' ' -f1)
+          if [ "$got" != "$KIT_SHA" ]; then echo "FAIL: the kit is $got, this workflow pins $KIT_SHA"; exit 1; fi
+          echo "kit sha256 $got matches the pin"
           tar -xzf kit.tgz
           cd host
           # The four fields a right-click shows come from the kit's csproj, which ships
