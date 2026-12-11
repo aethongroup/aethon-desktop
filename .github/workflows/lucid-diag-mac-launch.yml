@@ -1,0 +1,65 @@
+name: LUCID mac launch - the same probe on a build that published and the one that did not
+# Run 48693391983 reported, for dist/mac (the x64 bundle): "main.js ran: yes", then no window, no app.log,
+# no targets.json, no listener. The script's own doctrine says two bundles silent with Electron logging on
+# is a real Mac defect - but this runner is an intel one, so the arm64 bundle can never be asked (exit 126,
+# Bad CPU type), and only one bundle was measured. Before that silence is written down as a product
+# failure, it has to be told apart from "an intel CI runner draws no window at all".
+#
+# So the same instrument, the same runner, on two artifacts: the 1.10.12 x64 bundle this run built, and
+# the 1.10.5 x64 bundle that published on 10 Dec. If the published build opens a window here and 1.10.12
+# does not, that is a regression in the product. If neither does, this runner cannot show a window and the
+# row is unmeasured rather than failed - and the control is what says so.
+#
+# It measures only: nothing is published, and no release is touched.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  control:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take both x64 bundles, the one that published and the one that did not
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/art /tmp/b11012/dist/mac /tmp/b1105/dist/mac
+          gh run download 48693391983 --repo "$GITHUB_REPOSITORY" -n lucid-mac-1.10.12 -D /tmp/art
+          echo "artifact:"; ls -l /tmp/art | head
+          gh release download lucid-desktop-v1.10.5 --repo "$GITHUB_REPOSITORY" --pattern 'LUCID-1.10.5-x64.dmg' --dir /tmp/art --clobber
+          ls -l /tmp/art
+          take() { # dmg dest
+            local dmg="$1" dest="$2" mnt
+            mnt=$(mktemp -d)
+            hdiutil attach -nobrowse -quiet -mountpoint "$mnt" "$dmg"
+            local app
+            app=$(find "$mnt" -maxdepth 1 -name '*.app' | head -1)
+            [ -n "$app" ] || { echo "FAIL: $dmg carries no .app"; exit 1; }
+            cp -R "$app" "$dest/"
+            hdiutil detach -quiet "$mnt" || true
+            echo "took $(basename "$app") from $dmg -> $dest"
+          }
+          take "$(find /tmp/art -maxdepth 1 -name '*1.10.12*x64*.dmg' | head -1)" /tmp/b11012/dist/mac
+          take /tmp/art/LUCID-1.10.5-x64.dmg /tmp/b1105/dist/mac
+          echo "1.10.12: $(file -b /tmp/b11012/dist/mac/LUCID.app/Contents/MacOS/LUCID)"
+          echo "1.10.5 : $(file -b /tmp/b1105/dist/mac/LUCID.app/Contents/MacOS/LUCID)"
+
+      - name: Run the same probe on both, the published one first
+        run: |
+          set -uo pipefail
+          echo "runner arch: $(uname -m)"
+          for tree in /tmp/b1105 /tmp/b11012; do
+            echo "############ $tree"
+            ( cd "$tree" && bash "$GITHUB_WORKSPACE/tools/release/mac-launch-check.sh" ) 2>&1 | grep -E 'runner arch|BUNDLE INSPECTION|OUTCOME|main.js ran|FOREGROUND PROBE|LAUNCH RESULT|asar:' || true
+          done
+          echo "############ verdict"
+          echo "The verdict is read off the two LAUNCH RESULT lines above, not asserted here: if the 1.10.5"
+          echo "bundle (which published) opened a window on this runner and the 1.10.12 bundle did not, the"
+          echo "product regressed. If neither opened one, this runner draws no window and the 1.10.12 row is"
+          echo "unmeasured on mac, not failed."
