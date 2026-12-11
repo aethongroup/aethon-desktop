@@ -55,10 +55,20 @@ jobs:
       - name: Silent install on a machine that never had FERRY
         run: |
           $ErrorActionPreference = 'Stop'
+          # An installer that waits for a dialog nobody can answer on a runner hangs the job, and a
+          # hung job is neither a pass nor a refusal. Every run below waits with a limit and kills.
+          function Invoke-Installer([string]$Exe, [string]$Arguments, [int]$LimitSeconds) {
+            $p = Start-Process -FilePath $Exe -ArgumentList $Arguments -PassThru
+            if (-not $p.WaitForExit($LimitSeconds * 1000)) {
+              try { $p.Kill() } catch {}
+              return "timeout after $LimitSeconds s"
+            }
+            return "$($p.ExitCode)"
+          }
           $exe = (Get-ChildItem ferry/dist -Filter '*-win-x64.exe' | Select-Object -First 1).FullName
-          $p = Start-Process -FilePath $exe -ArgumentList '/S' -PassThru -Wait
-          "silent install exit code: $($p.ExitCode)"
-          if ($p.ExitCode -ne 0) { throw "FAIL: /S exited $($p.ExitCode) - it did not install" }
+          $code = Invoke-Installer $exe '/S' 240
+          "silent install result: $code"
+          if ($code -ne '0') { throw "FAIL: /S gave $code - it did not install" }
           Start-Sleep -Seconds 6
           $app = Join-Path $env:LOCALAPPDATA 'Programs\FERRY'
           "install dir: $app exists=$([bool](Test-Path $app))"
@@ -119,18 +129,28 @@ jobs:
       - name: The silent shapes the shared include refuses when it cannot honour them
         run: |
           $ErrorActionPreference = 'Stop'
+          # An installer that waits for a dialog nobody can answer on a runner hangs the job, and a
+          # hung job is neither a pass nor a refusal. Every run below waits with a limit and kills.
+          function Invoke-Installer([string]$Exe, [string]$Arguments, [int]$LimitSeconds) {
+            $p = Start-Process -FilePath $Exe -ArgumentList $Arguments -PassThru
+            if (-not $p.WaitForExit($LimitSeconds * 1000)) {
+              try { $p.Kill() } catch {}
+              return "timeout after $LimitSeconds s"
+            }
+            return "$($p.ExitCode)"
+          }
           $exe = (Get-ChildItem ferry/dist -Filter '*-win-x64.exe' | Select-Object -First 1).FullName
           # a folder it can write, named by the caller
           $ok = Join-Path $env:TEMP 'ferry-silent-ok'
-          $p = Start-Process -FilePath $exe -ArgumentList "/S /D=$ok" -PassThru -Wait
-          "into a writable folder: exit $($p.ExitCode)"
+          $codeOk = Invoke-Installer $exe "/S /D=$ok" 240
+          "into a writable folder: $codeOk"
           $landed = Test-Path (Join-Path $ok 'ferry.exe')
           "  ferry.exe there: $landed"
-          if ($p.ExitCode -ne 0 -or -not $landed) { throw "FAIL: /S /D into a writable folder did not install (exit $($p.ExitCode), exe $landed)" }
+          if ($codeOk -ne '0' -or -not $landed) { throw "FAIL: /S /D into a writable folder did not install ($codeOk, exe there: $landed)" }
           # a folder a per-user install cannot write: it must refuse with 3, not exit 0 having done nothing
           $denied = 'C:\Program Files\FERRY-silent-check'
-          $q = Start-Process -FilePath $exe -ArgumentList "/S /D=$denied" -PassThru -Wait
-          "into Program Files: exit $($q.ExitCode)"
+          $codeDenied = Invoke-Installer $exe "/S /D=$denied" 240
+          "into Program Files: $codeDenied"
           "  FERRY there: $([bool](Test-Path (Join-Path $denied 'ferry.exe')))"
           # where did it actually put the files? The exit code alone cannot tell an install that
           # ignored the folder it was given from one that honoured it, and that difference is the
@@ -143,12 +163,13 @@ jobs:
           }
           $unins = Get-ChildItem 'C:\Program Files' -Recurse -Filter 'Uninstall*FERRY*' -ErrorAction SilentlyContinue | Select-Object -First 3
           foreach ($u in $unins) { "  uninstaller: $($u.FullName)" }
-          if ($q.ExitCode -eq 0 -and -not (Test-Path (Join-Path $denied 'ferry.exe'))) {
+          if ($codeDenied -eq '0' -and -not (Test-Path (Join-Path $denied 'ferry.exe'))) {
             throw "FAIL: it exited 0 and installed nothing - a deployment tool would believe it"
           }
           # 3 cannot write the folder, 4 the executable never arrived, 5 the folder it was given was
           # ignored. Any of them is the installer telling the truth; 0 with nothing at $denied is not.
-          if ($q.ExitCode -in 3,4,5) { "it refused: exit $($q.ExitCode), which is the include telling the truth" }
+          if ($codeDenied -in '3','4','5') { "it refused: $codeDenied, which is the include telling the truth" }
+          if ($codeDenied -like 'timeout*') { throw "FAIL: the installer hung ($codeDenied) - a run that never finishes tells a deployment tool nothing" }
 
       - name: Uninstall, so a later run starts from nothing
         if: always()
