@@ -40,6 +40,39 @@ jobs:
           $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
           "drew $path: $((Get-Item $path).Length) bytes"
 
+      - name: The encoding experiment - does powershell.exe 5.1 hand back Arabic, or a half-written object
+        # The prime suspect, and it needs no OCR pack to test: a Windows runner's powershell.exe writes
+        # stdout in the console codepage, and Arabic is not in cp1252. If the writer throws mid-line the
+        # object is truncated, the script's own catch then prints a SECOND object, and ps.parseJson sees
+        # one '{' at the start and one '}' at the end of two concatenated answers - which is bad_json
+        # exactly. So: the same object three ways, with the bytes shown, and the fix tried beside it.
+        shell: pwsh
+        run: |
+          $probe = Join-Path $env:RUNNER_TEMP 'probe.mjs'
+          @'
+          import { spawnSync } from 'node:child_process';
+          const cases = [
+            ['as the product runs it today', "@{ ok = $true; text = 'اسم العميل'; n = 2 } | ConvertTo-Json -Compress"],
+            ['with OutputEncoding set to UTF-8 first', "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; @{ ok = $true; text = 'اسم العميل'; n = 2 } | ConvertTo-Json -Compress"],
+            ['an OCR-shaped answer, today', "@{ ok = $true; lang = 'ar-SA'; lines = @(@{ text = 'اسم العميل'; words = @(@{ text = 'اسم'; x = 1; y = 2 }) }) } | ConvertTo-Json -Compress -Depth 5"],
+            ['an OCR-shaped answer, with OutputEncoding set first', "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; @{ ok = $true; lang = 'ar-SA'; lines = @(@{ text = 'اسم العميل'; words = @(@{ text = 'اسم'; x = 1; y = 2 }) }) } | ConvertTo-Json -Compress -Depth 5"]
+          ];
+          for (const [name, cmd] of cases) {
+            const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd]);
+            const out = r.stdout || Buffer.alloc(0);
+            const text = out.toString('utf8');
+            let parsed = 'no';
+            try { JSON.parse(text.trim()); parsed = 'yes'; } catch (e) { parsed = 'no: ' + e.message.slice(0, 80); }
+            console.log('== ' + name);
+            console.log('   exit=' + r.status + ' stdout=' + out.length + ' bytes stderr=' + (r.stderr || Buffer.alloc(0)).length + ' bytes');
+            console.log('   hex(first 80): ' + out.subarray(0, 80).toString('hex'));
+            console.log('   text as JSON.parse would see it: ' + JSON.stringify(text));
+            console.log('   parses: ' + parsed);
+            if ((r.stderr || Buffer.alloc(0)).length) console.log('   stderr: ' + JSON.stringify((r.stderr || Buffer.alloc(0)).toString('utf8').slice(0, 300)));
+          }
+          '@ | Set-Content -Path $probe -Encoding utf8
+          node $probe
+
       - name: Ask the script through the product's own module, and print the result whole
         # This is the faithful path: node spawns powershell.exe over pipes exactly as the packaged agent
         # does, so whatever the app would have seen is what this prints - the raw string included.
