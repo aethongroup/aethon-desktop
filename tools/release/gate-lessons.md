@@ -830,3 +830,17 @@ A reporter may not manufacture a red out of not being able to read something. Th
 workflow as ten inlined lines, the tool keeps the full mapping and its planted self-test for the sweep
 and the local gates, and the only ways the reporter ends non-green are a real red in the subject run or
 a named inability to read that run's jobs.
+
+## A bound smaller than the data does not fail, it answers
+
+11 December, twice in one night. The reporter read a run's jobs with `per_page=100` and, for a cancelled
+run, concluded "nothing to report" when that page held no failed job - so a run with more than a hundred
+jobs would let a red sit on page two and the branch would answer nothing. And the asset baseline keyed
+by tag answered with the empty twin of a duplicated release and reported eight real files as new. Neither
+check failed. Both were confident, and both were answering a question about less data than the question
+named.
+
+The rule for every lane that reads a list: compare what you read against the total the API reports, and
+when the page does not cover the whole list, say COULD-NOT-RUN naming both numbers. Never draw a
+conclusion from what fit. A pagination cap is not a safety limit on effort; it is a silent edit to the
+data.
