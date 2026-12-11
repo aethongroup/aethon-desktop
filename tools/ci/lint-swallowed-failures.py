@@ -50,6 +50,11 @@ MARKER = 'no-fail:'
 SET_E = re.compile(r'^\s*set\s+(-[a-zA-Z]*e[a-zA-Z]*|-o\s+errexit)\b')
 SET_PLUS_E = re.compile(r'^\s*set\s+\+e\b')
 OR_TRUE = re.compile(r'\|\|\s*(true|:)\s*(;|$|\))')
+# `cmd || return 0` throws a command's failure away and reports success to the caller. `[ -n "$x" ] ||
+# return 0` is a guard on a test, not on a command, and is not this shape: the test asked a question
+# whose answer was "nothing to do". The two are told apart by what sits to the left of the ||.
+OR_RETURN0 = re.compile(r'\|\|\s*return\s+0\b')
+TEST_ON_LEFT = re.compile(r'^\s*(\[|\[\[|test\b|:|!\s|\{?\s*\[)')
 DEVNULL = re.compile(r'2>\s*/dev/null')
 GUARDED = re.compile(r'^\s*(if|elif|while|until)\b')
 
@@ -159,6 +164,10 @@ def kind_of(line, errexit):
     """The swallow this line makes, or None. One line makes one finding, the first it makes."""
     if OR_TRUE.search(line) and judged(line):
         return 'or-true'
+    if OR_RETURN0.search(line) and judged(line):
+        left = line.split('||')[0].strip()
+        if not TEST_ON_LEFT.match(left):
+            return 'or-return-zero'
     if SET_PLUS_E.match(line):
         return 'set-plus-e'
     return None
@@ -277,11 +286,23 @@ def self_test():
         'set -euo pipefail\n'
         'N=$(grep -c x /tmp/f 2>/dev/null || true)\n'
         'if [ -z "$M" ]; then echo "NOT MEASURED"; exit 3; fi\n'))
+    ret0_caught = write('ret0caught.sh', (
+        '#!/usr/bin/env bash\n'
+        'probe() {\n'
+        "  pj=$(python3 tools/page-probe.py eval 'x' 2>/dev/null) || return 0\n"
+        '  printf %s "$pj"\n'
+        '}\n'))
+    ret0_guard = write('ret0guard.sh', (
+        '#!/usr/bin/env bash\n'
+        'probe() {\n'
+        '  [ -n "${WANT:-}" ] || return 0\n'
+        '  echo yes\n'
+        '}\n'))
     plus_e = write('pluse.sh', '#!/usr/bin/env bash\nset +e\nmake test\n')
     plus_back = write('plusback.sh', '#!/usr/bin/env bash\nset +e\nmake test\nset -e\nmake other\n')
 
     got = findings([caught, reasons, empty, guarded, teardown, plus_e, plus_back,
-                    read_guarded, read_case, read_unguarded, read_wrongvar])
+                    read_guarded, read_case, read_unguarded, read_wrongvar, ret0_caught, ret0_guard])
     by = {}
     for p, n, kind, text in got:
         by.setdefault(os.path.basename(p), []).append(kind)
@@ -295,6 +316,10 @@ def self_test():
         problems.append('an empty no-fail marker was accepted as a reason')
     if 'guarded.sh' in by:
         problems.append('a set -e file with a captured value, an if condition and a && chain were flagged')
+    if by.get('ret0caught.sh') != ['or-return-zero']:
+        problems.append('a command whose failure is thrown away with || return 0 was not caught')
+    if 'ret0guard.sh' in by:
+        problems.append('a test guard, [ -n "$x" ] || return 0, was flagged as a swallowed failure')
     if by.get('pluse.sh') != ['set-plus-e']:
         problems.append('set +e with no later set -e was not caught')
     if 'plusback.sh' in by:
