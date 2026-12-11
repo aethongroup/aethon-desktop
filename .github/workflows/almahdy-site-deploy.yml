@@ -217,9 +217,26 @@ jobs:
             || { echo "FAIL: the preview does not render a login, so it is not promoted. Nothing in production changed."; exit 1; }
           GOT_ID=$(curl -s "$PREVIEW_URL/version.json?cb=$RANDOM" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("id",""))' || true)
           test "$GOT_ID" = "$BUILT_ID" || { echo "FAIL: the preview serves id ${GOT_ID:-none}, the build is $BUILT_ID"; exit 1; }
-          bash rel/tools/release/assert-pages-api.sh "$PREVIEW_URL" /api/health --expect-json \
-            || { echo "FAIL: the preview answers an API path as the shell page, so the worker is not in the upload"; exit 1; }
-          echo "PREVIEW OK: $PREVIEW_URL serves $BUILT_ID and its API answers as an API"
+          # What a preview can prove about the API, and what it cannot. A preview deployment has no
+          # production bindings: on 11 Dec this preview answered /api/health with 500 and the body
+          # {"error":"no-db"} while production answered 401 - the function was in the upload and
+          # answering as data, which is the thing this check exists to prove, and the database was
+          # simply not attached to that environment. So the row here is "the API path answers as
+          # data, not as the shell page", and the 401 proof stays where the bindings are, after the
+          # promote. A shell page with 200 is the failure this refuses; a JSON error is not.
+          S=$(curl -s -o /tmp/papi -w '%{http_code}' "$PREVIEW_URL/api/health" || true)
+          CT=$(curl -s -o /dev/null -w '%{content_type}' "$PREVIEW_URL/api/health" || true)
+          BODY=$(head -c 200 /tmp/papi | tr -d '\n')
+          echo "preview /api/health -> $S ($CT) $BODY"
+          case "$CT" in
+            application/json*) ;;
+            *) echo "FAIL: the preview answers an API path with '$CT', not data - that is the shell page, so the worker is not in the upload"; exit 1 ;;
+          esac
+          if [ "$S" = "401" ]; then
+            echo "PREVIEW OK: $PREVIEW_URL serves $BUILT_ID and its API answers as an API (401)"
+          else
+            echo "PREVIEW OK: $PREVIEW_URL serves $BUILT_ID and its API answers as data (HTTP $S, $BODY). The preview has no production bindings, so 401 is proven after the promote, not here."
+          fi
 
       - name: Promote to production
         id: promote
